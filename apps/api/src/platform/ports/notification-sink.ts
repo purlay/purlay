@@ -21,6 +21,17 @@ export interface ModuleNotice {
   readonly params: NoticeParams;
 }
 
+/**
+ * A notice of work no person is doing now (a worker's, a fact's consumer's). When it tells of a person's own earlier act (the
+ * Sonra they gave, the work they made of an idea), `actorId` names that person: the notice says it is theirs and is not owed to
+ * them, as a request's notice is not owed to the one acting. Without one the notice has no actor.
+ */
+export interface TurnNotice extends ModuleNotice {
+  readonly actorId?: string | null;
+  /** A reminder of the actor's own act (a Sonra's day): owed to them too, still as theirs. */
+  readonly remindsActor?: true;
+}
+
 /** A notice as it was written: what the commit's after-step needs to tell the person it exists (`announce`, D-286 §3). */
 export interface WrittenNotice {
   readonly entryId: string;
@@ -59,20 +70,22 @@ export interface NotificationSink {
   ) => Promise<readonly WrittenNotice[]>;
   /**
    * `notify` for work no person is doing: a worker's sweep or a fact's consumer, for the workspace of a `turn` the framework handed
-   * it (`perWorkspaceWorker`, a delivery). The notice has no actor, so it is owed to the recipient even if they were the cause,
-   * and a workspace that lost the module hears nothing. Every other rule of `notify` holds: the kind must be the calling module's
-   * own, the recipient a current member, the transaction the caller's.
+   * it (`perWorkspaceWorker`, a delivery). Its actor is the one the notice names (`TurnNotice`), who is not told of it unless it
+   * is a reminder (`remindsActor`); a notice
+   * that names none has no actor and is owed to the recipient even if they were the cause. A workspace that lost the module hears
+   * nothing. Every other rule of `notify` holds: the kind must be the calling module's own, the recipient a current member, the
+   * transaction the caller's.
    */
   readonly notifyIn: (
     transaction: Transaction,
     turn: WorkspaceScope,
-    notice: ModuleNotice,
+    notice: TurnNotice,
   ) => Promise<WrittenNotice | undefined>;
   /** `notifyMany` for work no person is doing, with the rules of `notifyIn`. */
   readonly notifyManyIn: (
     transaction: Transaction,
     turn: WorkspaceScope,
-    notices: readonly ModuleNotice[],
+    notices: readonly TurnNotice[],
   ) => Promise<readonly WrittenNotice[]>;
   /**
    * Called once the caller's transaction has **committed**, with what `notify` answered: counts the notices and tells each

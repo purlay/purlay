@@ -17,7 +17,11 @@ import { fixedClock } from '../../platform/clock';
 import { NO_LOG, userTopic, type EventBus } from '../../platform/events';
 import { renderMetrics, serverMetrics } from '../../platform/metrics';
 import { readExposition, sampleOf } from '../../testing/exposition';
-import type { ModuleNotice, WrittenNotice } from '../../platform/ports/notification-sink';
+import type {
+  ModuleNotice,
+  TurnNotice,
+  WrittenNotice,
+} from '../../platform/ports/notification-sink';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../platform/tenancy';
 import { NOW } from '../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
@@ -258,6 +262,22 @@ describe('integration: the notification sink', () => {
       const workspaceId = await aWorkspace(db);
       const bob = await aMember(db, workspaceId, 'bob');
       expect(await sinkOn().notify(db, bob.context, noticeFor(bob.userId))).toBeUndefined();
+      expect(await entriesOf(db, bob.userId)).toEqual([]);
+    });
+  });
+
+  test('a request’s notice is the one acting’s, whatever actor or reminder it names', async () => {
+    await withRollback(async (db) => {
+      const workspaceId = await aWorkspace(db);
+      const bob = await aMember(db, workspaceId, 'bob');
+      const ada = await aMember(db, workspaceId, 'ada');
+      const forged: TurnNotice = { ...noticeFor(ada.userId), actorId: ada.userId };
+      expect((await sinkOn().notify(db, bob.context, forged))?.recipientId).toBe(ada.userId);
+      expect((await entriesOf(db, ada.userId)).map((entry) => entry.actor_id)).toEqual([
+        bob.userId,
+      ]);
+      const toSelf: TurnNotice = { ...noticeFor(bob.userId), remindsActor: true };
+      expect(await sinkOn().notify(db, bob.context, toSelf)).toBeUndefined();
       expect(await entriesOf(db, bob.userId)).toEqual([]);
     });
   });

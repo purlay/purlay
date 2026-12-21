@@ -9,7 +9,8 @@
  *   the row is written as that module: a module cannot write a notice as another, or list one under another's name.
  * - **A person who is not a current member** of the workspace, or is the one acting, is told nothing: nobody is owed a notice
  *   of what they did themselves or of a workspace they have left. The membership is read under a share lock, so a member
- *   removed at that moment is not told.
+ *   removed at that moment is not told. A worker's or a consumer's notice has the actor it names (the person whose earlier act
+ *   it tells of), or none; a reminder of that act (`remindsActor`) is owed to them too.
  * - **A kind declared `pushed`** is also pushed to the person's devices once the notice has committed (`announce`), by the push
  *   sender, which holds it for Deep Work and quiet hours (`modules/push/sender.ts`, D-286 §9).
  * - **Too many unread**: a person has at most `UNREAD_PER_MODULE_MAX` unread notices of one module in one workspace. The notice
@@ -34,6 +35,7 @@ import type { Counter } from '../../platform/metrics';
 import type {
   ModuleNotice,
   NotificationSink,
+  TurnNotice,
   WrittenNotice,
 } from '../../platform/ports/notification-sink';
 import type { WorkspaceScope } from '../../platform/ports/record-ref';
@@ -77,8 +79,10 @@ const isShortText = (value: unknown): boolean =>
 export type KindOwners = ReadonlyMap<string, string>;
 
 /** What is wrong with a notice a module sent, or `undefined` when it is well formed. */
-const problemWith = (notice: ModuleNotice): string | undefined => {
+const problemWith = (notice: TurnNotice): string | undefined => {
   if (!Value.Check(Uuid, notice.recipientId)) return 'the recipient is not an id';
+  const actorId = notice.actorId ?? null;
+  if (actorId !== null && !Value.Check(Uuid, actorId)) return 'the actor is not an id';
   if (!Value.Check(Uuid, notice.subject.id)) return 'the subject is not an id';
   if (notice.subject.type.length === 0 || notice.subject.type.length > SUBJECT_TYPE_MAX) {
     return `the subject's type is not 1 to ${String(SUBJECT_TYPE_MAX)} characters`;
@@ -140,13 +144,17 @@ const collapseOldestUnread = async (
 /** Who writes a batch: a person in a workspace (`notify`) or a turn no person is taking (`notifyIn`). */
 interface Caller {
   /** Read after the notices have been judged, so a call with nothing to write for names no workspace. */
-  readonly whoFor: () => { readonly workspaceId: string; readonly actorId: string | null };
+  readonly whoFor: () => { readonly workspaceId: string };
+  /** A notice's actor: the person acting for a request, whatever the notice says; the one a turn's notice names, else none. */
+  readonly actorOf: (notice: TurnNotice) => string | null;
+  /** Whether the notice is owed to its actor too: never for a request; for a turn's notice, when it is a reminder. */
+  readonly reminds: (notice: TurnNotice) => boolean;
   /** Asked once the notices are known well formed and the module not stopped: throws for a workspace that was forged, false for one that may not be told. */
   readonly authorized: () => boolean;
 }
 
 /** One row per person and subject: a second notice of one subject to one person in a batch is the later one, as it would be one after the other. */
-const lastOfEachSubject = (notices: readonly ModuleNotice[]): ModuleNotice[] => [
+const lastOfEachSubject = <Notice extends ModuleNotice>(notices: readonly Notice[]): Notice[] => [
   ...new Map(
     notices.map((notice) => [
       JSON.stringify([notice.recipientId, notice.kind, notice.subject.id]),
@@ -174,7 +182,7 @@ export const notificationSink = (dependencies: {
   readonly suspended?: () => boolean;
 }): NotificationSink => {
   /** Refuses a notice the calling module may not send or that is not well formed: a mistake of the module, thrown. */
-  const check = (notice: ModuleNotice): void => {
+  const check = (notice: TurnNotice): void => {
     const { module } = dependencies;
     const declaredBy = dependencies.kinds.get(notice.kind);
     if (declaredBy === undefined) {
@@ -191,9 +199,8 @@ export const notificationSink = (dependencies: {
 
   const write = async (
     transaction: Transaction,
-    whoFor: Caller['whoFor'],
-    notices: readonly ModuleNotice[],
-    authorized: Caller['authorized'],
+    { whoFor, actorOf, reminds, authorized }: Caller,
+    notices: readonly TurnNotice[],
   ): Promise<WrittenNotice[]> => {
     const { module } = dependencies;
     for (const notice of notices) check(notice);
@@ -201,7 +208,9 @@ export const notificationSink = (dependencies: {
     if (dependencies.suspended?.() === true) return [];
     if (!authorized()) return [];
     const who = whoFor();
-    const owed = lastOfEachSubject(notices).filter((notice) => notice.recipientId !== who.actorId);
+    const owed = lastOfEachSubject(notices).filter(
+      (notice) => notice.recipientId !== actorOf(notice) || reminds(notice),
+    );
     if (owed.length === 0) return [];
     // Erasure locks the workspace before its user; take the insert's foreign-key lock in that order.
     const workspace = await transaction
@@ -238,7 +247,7 @@ export const notificationSink = (dependencies: {
           user_id: notice.recipientId,
           module,
           kind: notice.kind,
-          actor_id: who.actorId,
+          actor_id: actorOf(notice),
           subject_type: notice.subject.type,
           subject_id: notice.subject.id,
           params: JSON.stringify(notice.params),
@@ -299,14 +308,18 @@ export const notificationSink = (dependencies: {
     return withCollapsed;
   };
   const contextOf = (context: WorkspaceContext): Caller => ({
-    whoFor: () => ({ workspaceId: context.workspaceId, actorId: context.userId }),
+    whoFor: () => ({ workspaceId: context.workspaceId }),
+    actorOf: () => context.userId,
+    reminds: () => false,
     authorized: (): boolean => {
       assertMinted(context);
       return true;
     },
   });
   const turnOf = (turn: WorkspaceScope): Caller => ({
-    whoFor: () => ({ workspaceId: turn.workspaceId, actorId: null }),
+    whoFor: () => ({ workspaceId: turn.workspaceId }),
+    actorOf: (notice) => notice.actorId ?? null,
+    reminds: (notice) => notice.remindsActor === true,
     authorized: (): boolean => {
       assertTurn(turn);
       // A workspace that lost the module hears nothing from its loops, as it hears nothing from its routes (D-289).
@@ -315,23 +328,17 @@ export const notificationSink = (dependencies: {
   });
   return {
     notify: async (transaction, context, notice): Promise<WrittenNotice | undefined> => {
-      const { whoFor, authorized } = contextOf(context);
-      const [written] = await write(transaction, whoFor, [notice], authorized);
+      const [written] = await write(transaction, contextOf(context), [notice]);
       return written;
     },
-    notifyMany: async (transaction, context, notices): Promise<readonly WrittenNotice[]> => {
-      const { whoFor, authorized } = contextOf(context);
-      return await write(transaction, whoFor, notices, authorized);
-    },
+    notifyMany: async (transaction, context, notices): Promise<readonly WrittenNotice[]> =>
+      await write(transaction, contextOf(context), notices),
     notifyIn: async (transaction, turn, notice): Promise<WrittenNotice | undefined> => {
-      const { whoFor, authorized } = turnOf(turn);
-      const [written] = await write(transaction, whoFor, [notice], authorized);
+      const [written] = await write(transaction, turnOf(turn), [notice]);
       return written;
     },
-    notifyManyIn: async (transaction, turn, notices): Promise<readonly WrittenNotice[]> => {
-      const { whoFor, authorized } = turnOf(turn);
-      return await write(transaction, whoFor, notices, authorized);
-    },
+    notifyManyIn: async (transaction, turn, notices): Promise<readonly WrittenNotice[]> =>
+      await write(transaction, turnOf(turn), notices),
     announce: async (written): Promise<void> => {
       for (const { module, kind, collapsed } of written) {
         dependencies.written.inc({ module, kind });

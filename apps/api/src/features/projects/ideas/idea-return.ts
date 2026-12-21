@@ -1,6 +1,7 @@
 /**
  * Sonra's return (D-450 §7): on the day a Sonra was given, in the workspace's time zone, the idea goes back to evaluating, marked
- * returned, with its old reason on a `returned` line that has no actor, and its author is told (`idea_returned`). The worker
+ * returned, with its old reason on a `returned` line that has no actor, and its author is told (`idea_returned`, said by the one
+ * who gave the Sonra). The worker
  * `return:later` runs this for each workspace every quarter of an hour, so an idea returns within a quarter of an hour of its
  * day's start.
  *
@@ -35,7 +36,7 @@ export const returnLaterIdeas = async (
   const today = dayInZone(zoneOfDays(workspace.time_zone), now);
   const due = await transaction
     .selectFrom('ideas')
-    .select(['id', 'title', 'author_id', 'decision_reason', 'revisit_on'])
+    .select(['id', 'title', 'author_id', 'decided_by', 'decision_reason', 'revisit_on'])
     .where('workspace_id', '=', workspaceId)
     .where('decision', '=', 'later')
     .where((eb) => eb('revisit_on', '<=', eb.cast<Date>(eb.val(today), 'date')))

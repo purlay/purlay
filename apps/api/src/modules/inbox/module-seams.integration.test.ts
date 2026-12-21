@@ -1,5 +1,6 @@
 /**
- * What a worker's visit and a fact's consumer may tell the build (D-283 §2, D-286): a notice with no actor and a follow-up fact,
+ * What a worker's visit and a fact's consumer may tell the build (D-283 §2, D-286): a notice with no actor, or the one it names,
+ * and a follow-up fact,
  * both in the caller's transaction, as the calling module only, for the workspace the framework handed out, announced after the
  * commit; and the chain of facts a consumer can start is bounded.
  */
@@ -145,6 +146,43 @@ describe('integration: a worker’s visit tells the build something', () => {
       { user_id: bob, actor_id: null, module: 'wiki' },
     ]);
     expect(announced.map((batch) => batch.length)).toEqual([1]);
+  });
+
+  test('a notice that names the person whose act it tells of has them as its actor, and is not written for them', async () => {
+    const room = await aRoom(cloned.db, ['alice', 'bob']);
+    const alice = room.members['alice']?.userId ?? '';
+    const bob = room.members['bob']?.userId ?? '';
+    const turn = mintTurn({ workspaceId: room.workspaceId, modules: null });
+    const told = await inWorkspace(seamsOf('wiki'), cloned.db, turn, async (_tx, seam) => [
+      await seam.notify({ ...notice(bob), actorId: alice }),
+      await seam.notify({ ...notice(alice), actorId: alice }),
+    ]);
+    expect(told.map((written) => written?.recipientId)).toEqual([bob, undefined]);
+    expect(await inboxOf(room.workspaceId)).toEqual([
+      { user_id: bob, actor_id: alice, module: 'wiki' },
+    ]);
+    // A reminder of their own act is owed to them too, and is still theirs.
+    const reminded = await inWorkspace(
+      seamsOf('wiki'),
+      cloned.db,
+      turn,
+      async (_tx, seam) =>
+        await seam.notify({ ...notice(alice), actorId: alice, remindsActor: true }),
+    );
+    expect(reminded?.recipientId).toBe(alice);
+    const both = await inboxOf(room.workspaceId);
+    expect(both).toHaveLength(2);
+    expect(both).toContainEqual({ user_id: alice, actor_id: alice, module: 'wiki' });
+    const refused = await inWorkspace(
+      seamsOf('wiki'),
+      cloned.db,
+      turn,
+      async (_tx, seam) => await seam.notify({ ...notice(bob), actorId: 'not an id' }),
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(Error);
   });
 
   test('a kind the module does not declare is refused, whether nobody declares it or another module does, and writes nothing', async () => {

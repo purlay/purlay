@@ -9,8 +9,9 @@
  *   once, or a reopen and a second finish write no second line and tell nobody again (D-450 §8). A reopened item takes the stage
  *   back to in progress by itself, the stage being derived; the history keeps the first shipping and the people were told
  *   then. The history has no kind for a reopen, and the next wave's GitHub states bring one (W1).
- * - **Late and with no actor**: a consumer is delivered at least once, after the change committed, and writes at its delivery's
- *   time; its notices have no actor (`seam.notify`).
+ * - **Late, said by the converter**: a consumer is delivered at least once, after the change committed, and writes at its
+ *   delivery's time; its notices name the one who made the idea's work as their actor, who is not told (`seam.notify`), and
+ *   the line has no actor.
  * - **Not heard**: work that ships by a delete of its last open item, by a move out from under an open milestone, or an idea
  *   decided Yap again over work already finished, writes no status fact, so no line and no notice until a later finish reaches
  *   the idea; its stage shows shipped regardless.
@@ -89,6 +90,19 @@ const writeShipped = async (
   return written !== undefined;
 };
 
+/** Who made the idea's work (its first link's maker), the one its `idea_shipped` is said by; `null` when they are gone. */
+const converterOf = async (transaction: ProjectsTx, ideaId: string): Promise<string | null> => {
+  const link = await transaction
+    .selectFrom('idea_work_items')
+    .select('created_by')
+    .where('idea_id', '=', ideaId)
+    .orderBy('created_at')
+    .orderBy('work_item_id')
+    .limit(1)
+    .executeTakeFirst();
+  return link?.created_by ?? null;
+};
+
 export const shipIdeas: FactHandler<typeof PROJECTS_ITEM_STATUS_CHANGED> = async (
   fact,
   transaction,
@@ -119,7 +133,13 @@ export const shipIdeas: FactHandler<typeof PROJECTS_ITEM_STATUS_CHANGED> = async
     if (idea.status !== 'decided' || idea.decision !== 'do' || work === undefined) continue;
     if (!ideaWorkShipped(work.works, work.milestones)) continue;
     if (await writeShipped(transaction, workspaceId, idea.id, payload.itemId, deliveredAt))
-      await tellShipped(transaction, seam, workspaceId, idea);
+      await tellShipped(
+        transaction,
+        seam,
+        workspaceId,
+        idea,
+        await converterOf(transaction, idea.id),
+      );
   }
   return 'done';
 };

@@ -2,7 +2,8 @@
  * What a worker's visit and a fact's consumer are handed to tell the rest of the build something (`MODULES.md` §4, D-283 §2, D-286):
  * the module's `notify` and `publishFact`, bound to its transaction, to the workspace the framework is acting for and to the
  * module they speak as. A request has these on `ModuleRouteDependencies`, with a person to act as; here nobody is acting, so the
- * workspace is the `WorkspaceScope` the framework handed out (`workspace-turn.ts`), a notice has no actor, and a fact published
+ * workspace is the `WorkspaceScope` the framework handed out (`workspace-turn.ts`), a notice has no actor unless it names the
+ * person whose earlier act it tells of, and a fact published
  * from a delivery says which fact it is a consequence of, which bounds the chain (`FACT_CHAIN_DEPTH_MAX`).
  *
  * The notices a seam writes are announced (counted, pushed, told to the person's tabs) only once the transaction has committed:
@@ -15,12 +16,15 @@ import { publishFact } from '../outbox';
 import { atomicallyOn } from '../transactions';
 import { assertTurn } from '../workspace-turn';
 import type { SharedFactContext } from './fact-publisher';
-import type { ModuleNotice, NotificationSink, WrittenNotice } from './notification-sink';
+import type { NotificationSink, TurnNotice, WrittenNotice } from './notification-sink';
 import type { WorkspaceScope } from './record-ref';
 
 export interface WorkspaceSeam {
-  /** The module's notice to a member of the workspace: its own declared kind, no actor; `undefined` when nobody is owed it. */
-  readonly notify: (notice: ModuleNotice) => Promise<WrittenNotice | undefined>;
+  /**
+   * The module's notice to a member of the workspace: its own declared kind, with no actor unless it names the person whose
+   * earlier act it tells of (`TurnNotice`); `undefined` when nobody is owed it.
+   */
+  readonly notify: (notice: TurnNotice) => Promise<WrittenNotice | undefined>;
   /** A fact of the module's own (`publishes`), written in this transaction; refused as any publish is, and past the chain's depth. */
   readonly publishFact: <Fact extends FactDeclaration>(
     fact: Fact,

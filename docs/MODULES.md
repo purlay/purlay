@@ -1202,10 +1202,11 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   followers are tables of the module's own (`projects/0009`): a member who leaves, or is erased, stops following; their comments
   stay; both are purged and exported, the person's own in their export. A sixth kind, `work_item_unblocked` (D-378), is an inbox
   line for the assignee and followers of an item whose last open blocker finished or went, the actor never; links between items
-  (`projects/0024`) are the work's, anonymised under an erased maker, exported with the workspace and purged. Two more are
+  (`projects/0024`) are the work's, anonymised under an erased maker, exported with the workspace and purged. Three more are
   Fikirler's (D-450 §14), inbox lines for full members only: `idea_decided`, to an idea's author, voters and followers when it is
-  decided or its decision changes, the decider never; and `idea_returned`, to its author when it comes back from Sonra, by "reconsider
-  now" (the actor never) or on its day by the `return:later` worker (no actor).
+  decided or its decision changes, the decider never; `idea_returned`, to its author when it comes back from Sonra, by "reconsider
+  now" (the actor never) or on its day by the `return:later` worker (said by the one who gave the Sonra, a reminder even when that is the author); and
+  `idea_shipped`, to its author, voters and followers the first time its work ships (said by the one who made the work, never told).
 - **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
   workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`

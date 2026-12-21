@@ -1,9 +1,10 @@
 /**
  * Who is told what of an idea (D-450 §14), through the core's inbox in the change's own transaction: `idea_decided` to its
  * author, its voters and its followers when it is decided or its decision changes; `idea_returned` to its author when it comes
- * back from Sonra, on its day (the worker, with no actor) or by "reconsider now"; `idea_shipped` to its author, voters and
- * followers the first time its work ships (the fact's consumer, with no actor). The one acting is never told (the sink's rule),
- * and only a full member who still reaches projects is: a guest never sees Fikirler, so a guest is told nothing of it.
+ * back from Sonra, on its day (the worker, said by the one who gave the Sonra, a reminder even to them) or by "reconsider
+ * now"; `idea_shipped` to its author, voters and followers the first time its work ships (the fact's consumer, said by the one
+ * who made the idea's work), so an inbox names a person and not a deleted user. The one acting is otherwise never told (the
+ * sink's rule), and only a full member who still reaches projects is: a guest never sees Fikirler, so a guest is told nothing.
  *
  * A notice is not taken back: a decision undone from its toast leaves the `idea_decided` it sent, and the idea it opens shows
  * the decision as it is now.
@@ -116,14 +117,16 @@ export const tellReturned = async (
 };
 
 /**
- * `idea_shipped` to the author, voters and followers of an idea whose work has shipped: the fact's consumer's, with no actor, so
- * nobody is left out as the one acting. Who may still read ideas is one read; the seam writes a notice at a time.
+ * `idea_shipped` to the author, voters and followers of an idea whose work has shipped: the fact's consumer's, said by
+ * `converter`, who made the idea's work and is not told (no actor when they are gone). Who may still read ideas is one read; the
+ * seam writes a notice at a time.
  */
 export const tellShipped = async (
   transaction: ProjectsTx,
   seam: WorkspaceSeam,
   workspaceId: string,
   idea: { readonly id: string; readonly title: string; readonly author_id: string | null },
+  converter: string | null,
 ): Promise<void> => {
   const recipients = await whoMayReadIdeas(
     transaction,
@@ -136,12 +139,17 @@ export const tellShipped = async (
       recipientId,
       subject: subjectOf(idea.id),
       params: { title: idea.title },
+      actorId: converter,
     });
 };
 
+/** `params.reminder` of an `idea_returned` whose author gave the Sonra themselves: the web says it as their own. */
+const OWN_REMINDER = 'own';
+
 /**
- * `idea_returned` to the authors of the ideas Sonra's day brought back: the worker's, with no actor. Who may still read ideas is
- * one read for all of them; the seam writes a notice at a time.
+ * `idea_returned` to the authors of the ideas Sonra's day brought back: the worker's, each said by the one who gave it its Sonra
+ * (`decided_by`, no actor when they are gone). It is a reminder, so an author who gave their own Sonra is told too. Who may
+ * still read ideas is one read for all of them; the seam writes a notice at a time.
  */
 export const tellReturnedOnTheirDay = async (
   transaction: ProjectsTx,
@@ -151,6 +159,7 @@ export const tellReturnedOnTheirDay = async (
     readonly id: string;
     readonly title: string;
     readonly author_id: string | null;
+    readonly decided_by: string | null;
   }[],
 ): Promise<void> => {
   const reached = new Set(
@@ -166,7 +175,13 @@ export const tellReturnedOnTheirDay = async (
       kind: 'idea_returned',
       recipientId: idea.author_id,
       subject: subjectOf(idea.id),
-      params: { title: idea.title },
+      // An author who gave their own Sonra is reminded of it in words of their own.
+      params:
+        idea.author_id === idea.decided_by
+          ? { title: idea.title, reminder: OWN_REMINDER }
+          : { title: idea.title },
+      actorId: idea.decided_by,
+      remindsActor: true,
     });
   }
 };

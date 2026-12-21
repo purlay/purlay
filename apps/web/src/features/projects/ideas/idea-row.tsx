@@ -1,7 +1,7 @@
 /**
  * One idea's row in Fikirler (D-451, approved design): its kind and key, its title with a bug's severity and a "back from
- * Sonra" chip (in Kararlar its reason's first line), its trace, score, votes, source and who wrote it when. The row is a link
- * to the idea's panel; the list moves the focus between rows and gives a digit to the score (`ideas-list.tsx`). On a phone the
+ * Sonra" chip (in Kararlar its reason's first line, under it), its trace, score, votes, source and who wrote it when. The
+ * row is a link to the idea's panel; the list moves the focus between rows and gives a digit to the score (`ideas-list.tsx`). On a phone the
  * row is its title, its severity and its trace under it, and its score.
  */
 import { ideaKey, type Idea } from '@purlay/types';
@@ -83,9 +83,18 @@ export const IdeaRow = memo(function IdeaRow({
           <span className="text-meta text-ink-tertiary tabular-nums max-phone:hidden">{key}</span>
           <VisuallyHidden>{t(`projects.ideas.kind.${idea.detail.kind}`)}</VisuallyHidden>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 phone:flex-row phone:items-center phone:gap-3">
+        {/* A decided idea's reason is a line of its own under its title, at a desk too: in Kararlar it is read. */}
+        <span
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-1',
+            reason === null ? 'phone:flex-row phone:items-center phone:gap-3' : 'phone:gap-0-5',
+          )}
+        >
           <span className="flex min-w-0 items-center gap-3 max-phone:flex-col max-phone:items-start max-phone:gap-1">
-            <span className="min-w-0 font-medium phone:truncate">{idea.title}</span>
+            {/* Cut at a desk, its whole title is its tooltip. */}
+            <span title={idea.title} className="min-w-0 font-medium phone:truncate">
+              {idea.title}
+            </span>
             {bug === null ? null : <SeverityMark severity={bug.severity} />}
             {returned ? (
               <span className={cn(pillLook('amber', 'sm'), 'shrink-0')}>
@@ -103,7 +112,10 @@ export const IdeaRow = memo(function IdeaRow({
             ) : null}
           </span>
           {reason === null ? null : (
-            <span className="min-w-0 truncate text-meta text-ink-tertiary max-phone:w-full phone:flex-1 phone:basis-0">
+            <span
+              title={reason}
+              className="min-w-0 truncate text-meta text-ink-tertiary max-phone:w-full"
+            >
               {firstLine(reason)}
             </span>
           )}

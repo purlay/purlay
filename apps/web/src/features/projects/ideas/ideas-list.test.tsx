@@ -104,7 +104,10 @@ describe('the tabs and their rows', () => {
     const { view } = await openIdeas([done, later, withReason], {}, '?tab=decided');
     for (const group of [/^Do/, /^Later/, /^No/])
       expect(view.getByRole('heading', { name: group })).toBeTruthy();
-    expect(within(rowOf(withReason)).getByText('İlk satır')).toBeTruthy();
+    // Its first line shown, cut where it must be: the whole reason, and the whole title, are each its tooltip.
+    const reason = within(rowOf(withReason)).getByText('İlk satır');
+    expect(reason.getAttribute('title')).toBe('İlk satır\nİkinci satır');
+    expect(within(rowOf(withReason)).getByText('Hayır').getAttribute('title')).toBe('Hayır');
     expect(within(rowOf(withReason)).queryByText('İkinci satır')).toBeNull();
     expect(within(rowOf(later)).getByText(/^Back on /)).toBeTruthy();
     expect(view.getByRole('link', { name: 'Decisions' }).getAttribute('aria-current')).toBe('page');

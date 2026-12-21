@@ -391,6 +391,72 @@ describe('the window of a long list', () => {
     expectFocusOn(cell);
   });
 
+  test('the cell that holds the stop, asked for again, is focused without drawing the rows again (D-448: its editor closed)', () => {
+    observeResizes();
+    const handle: { current: WindowedRowsHandle | null } = { current: null };
+    let drawnRows = 0;
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(50)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        handle={handle}
+        cellsOf={() => ['title', 'status']}
+        renderRow={(row, attributes, _index, stopCell) => {
+          drawnRows += 1;
+          return (
+            <div {...attributes} role="row">
+              {['title', 'status'].map((column) => (
+                <div
+                  key={column}
+                  role="gridcell"
+                  data-cell={column}
+                  tabIndex={stopCell === column ? 0 : -1}
+                >
+                  {`${row} ${column}`}
+                </div>
+              ))}
+            </div>
+          );
+        }}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    act(() => {
+      handle.current?.focusCell(2, 'status');
+    });
+    const cell = view.getByText('Row 3 status');
+    expectFocusOn(cell);
+    // The cell's editor took the focus and is gone with it: the focus comes back to the cell, and no row is drawn for it.
+    // Asked twice: React may render a component once more for a state set to what it holds just after it changed, which
+    // asks nothing of the rows; the second time holds no such render.
+    const editorGone = (): void => {
+      act(() => {
+        cell.blur();
+      });
+      act(() => {
+        handle.current?.focusCell(2, 'status');
+      });
+      expectFocusOn(cell);
+    };
+    editorGone();
+    drawnRows = 0;
+    editorGone();
+    expect(drawnRows).toBe(0);
+    // Another column of the same row is still asked of a render, its cell taking the stop.
+    act(() => {
+      handle.current?.focusCell(2, 'title');
+    });
+    expectFocusOn(view.getByText('Row 3 title'));
+    expect(view.getByText('Row 3 title').tabIndex).toBe(0);
+    expect(drawnRows).toBeGreaterThan(0);
+  });
+
   test('an arrow held with Alt or Ctrl is not the list’s: it is left to the screen (a row moved among its siblings)', () => {
     const view = aList(50, 320);
     act(() => {

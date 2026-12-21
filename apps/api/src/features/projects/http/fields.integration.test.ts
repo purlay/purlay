@@ -27,11 +27,13 @@ import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { snapshotOn } from '../../../platform/transactions';
+import { atomicallyOn, snapshotOn } from '../../../platform/transactions';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { countStatements } from '../../../testing/statement-counter';
 import { aUniqueSlug } from '../../../testing/users';
+import { createProject } from '../projects';
+import { shippedTemplate, type ShippedTemplate } from '../shipped-templates';
 import { projectSnapshot } from '../snapshot';
 
 afterAll(async () => {
@@ -1490,6 +1492,171 @@ describe('integration: the values an item holds (D-457)', () => {
         });
       }
       expect(await statementsOfFullRead()).toBe(few);
+    });
+  });
+});
+
+/**
+ * A template with fields (D-457 point 14). No shipped template has any, and no template is written yet, so the test gives
+ * `createProject` its own: Simple list's shape, one ready-made item, and fields of four kinds.
+ */
+const WITH_FIELDS: ShippedTemplate = ((): ShippedTemplate => {
+  const simple = shippedTemplate('simple-list');
+  if (simple === undefined) throw new Error('Simple list is not shipped');
+  return {
+    id: 'with-fields',
+    name: { en: 'With fields', tr: 'Alanlı' },
+    definition: {
+      ...simple.definition,
+      items: [
+        { key: 'offer', typeKey: 'task', title: { en: 'Write the offer', tr: 'Teklif yaz' } },
+      ],
+      fields: [
+        { key: 'customer', name: { en: 'Customer', tr: 'Müşteri' }, kind: 'text' },
+        {
+          key: 'amount',
+          name: 'Tutar',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 2 },
+        },
+        {
+          key: 'city',
+          name: { en: 'City', tr: 'İl' },
+          kind: 'select',
+          options: [{ name: 'IĞDIR', tone: 'amber' }, { name: 'İzmir' }],
+        },
+        {
+          key: 'teams',
+          name: 'Ekipler',
+          kind: 'multi_select',
+          options: [{ name: 'Hukuk', tone: 'violet' }, { name: 'Satış' }],
+        },
+      ],
+    },
+  };
+})();
+
+/** The same template without its fields: what a project made from it costs is the measure of what the fields add. */
+const WITHOUT_FIELDS: ShippedTemplate = {
+  ...WITH_FIELDS,
+  id: 'without-fields',
+  definition: { ...WITH_FIELDS.definition, fields: [] },
+};
+
+describe('integration: a project made from a template with fields (D-457 point 14)', () => {
+  test('starts with them and their options in order, in its maker’s words, holding no value; one statement each, recorded as the project’s making', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const context = await requireWorkspaceMembership(db, world.oz.userId, world.workspace);
+      const templateOf = (id: string): ShippedTemplate | undefined =>
+        [WITH_FIELDS, WITHOUT_FIELDS].find((template) => template.id === id);
+      const make = async (
+        executor: Executor,
+        templateId: string,
+        name: string,
+      ): Promise<ProjectDetail> =>
+        await atomicallyOn(executor)(
+          async (transaction) =>
+            await createProject(
+              transaction,
+              nextClock(),
+              context,
+              { templateId, name, leadId: world.lea.userId, locale: 'tr' },
+              templateOf,
+            ),
+        );
+      const project = await make(db, WITH_FIELDS.id, 'Şablondan');
+      const snapshot = await snapshotOf(world, project);
+      expect(
+        (snapshot.fields ?? []).map((field) => ({
+          ...field,
+          id: typeof field.id,
+          ...('options' in field
+            ? { options: field.options.map((option) => ({ ...option, id: typeof option.id })) }
+            : {}),
+        })),
+      ).toEqual([
+        { id: 'string', name: 'Müşteri', kind: 'text' },
+        {
+          id: 'string',
+          name: 'Tutar',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 2 },
+        },
+        {
+          id: 'string',
+          name: 'İl',
+          kind: 'select',
+          options: [
+            { id: 'string', name: 'IĞDIR', tone: 'amber' },
+            { id: 'string', name: 'İzmir', tone: 'neutral' },
+          ],
+        },
+        {
+          id: 'string',
+          name: 'Ekipler',
+          kind: 'multi_select',
+          options: [
+            { id: 'string', name: 'Hukuk', tone: 'violet' },
+            { id: 'string', name: 'Satış', tone: 'neutral' },
+          ],
+        },
+      ]);
+      // The ready-made item is made, and holds no value: a template carries none.
+      expect(snapshot.items.map((item) => [item.title, 'values' in item])).toEqual([
+        ['Teklif yaz', false],
+      ]);
+      const held = async (
+        table: 'work_item_field_values' | 'work_item_field_choices',
+      ): Promise<number> =>
+        (
+          await db
+            .selectFrom(table)
+            .select('work_item_id')
+            .where('project_id', '=', project.id)
+            .execute()
+        ).length;
+      expect([await held('work_item_field_values'), await held('work_item_field_choices')]).toEqual(
+        [0, 0],
+      );
+      // The names are keyed as the API keys them: İ, I and ı are one letter, so "IL" is the İl the template made.
+      expect(
+        outcome(
+          await world.call('POST', fieldsOf(world, project), world.lea, {
+            id: anId(),
+            name: 'IL',
+            kind: 'text',
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'FIELD_NAME_TAKEN' });
+      // Its fields are its own from now on: its lead renames one, and the rename is recorded as any field's.
+      const city = snapshot.fields?.[2];
+      if (city === undefined) throw new Error('no city field');
+      expect(
+        outcome(
+          await world.call('PATCH', `${fieldsOf(world, project)}/${city.id}`, world.lea, {
+            name: 'Şehir',
+          }),
+        ),
+      ).toEqual({ status: 200, code: undefined });
+      // Made with the project, as its types and statuses are: recorded once, as its making, and not field by field.
+      const trail = await db
+        .selectFrom('audit_log')
+        .select('action')
+        .where('workspace_id', '=', world.workspace)
+        .where('target_id', '=', project.id)
+        .orderBy('id')
+        .execute();
+      expect(trail.map((row) => row.action)).toEqual(['project.created', 'project.fields_changed']);
+      // Two statements more than the same template without fields, whatever their number: one for the fields, one for the options.
+      const statementsOf = async (templateId: string, name: string): Promise<number> => {
+        const { db: counted, count } = countStatements(db);
+        await make(counted, templateId, name);
+        return count();
+      };
+      expect(await statementsOf(WITH_FIELDS.id, 'Alanlı')).toBe(
+        (await statementsOf(WITHOUT_FIELDS.id, 'Alansız')) + 2,
+      );
     });
   });
 });

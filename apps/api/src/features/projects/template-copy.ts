@@ -2,23 +2,29 @@
  * A template copied into the rows of a new project (design §6.2): its types, statuses and ready-made items, each with a
  * new id, the words in the language of the one who makes it, each item's dates their offsets from the project's start, its
  * level under its parents and its estimate, and the links between its items (version 2, D-366; a version-1 definition has
- * neither starts, estimates nor links).
+ * neither starts, estimates nor links); its fields and their options, in their order (version 3, D-457 point 14), each name
+ * kept and keyed as the API keeps one, and never a value.
  * Pure: the ids come from `newId`, and nothing is read or written. A copy is the project's from then on; changing the
  * template later reaches no project made from it.
  */
 import {
+  isOptionFieldKind,
   rankSpread,
+  savedViewName,
+  savedViewNameKey,
   statusLooks,
+  type FieldKind,
+  type FieldNumberFormat,
+  type OptionFieldKind,
   type PushLocale,
   type StatusGlyph,
   type StatusTone,
+  type TemplateFieldShape,
   type TemplateLink,
+  type TemplateWords,
   type WorkItemGlyph,
   type WorkItemState,
 } from '@purlay/types';
-
-/** Words as a template holds them: a saved template's are the words its project had; a shipped one's are per language. */
-export type TemplateWords = string | Readonly<Record<PushLocale, string>>;
 
 /** A template's definition (`TemplateDefinition`), its words in either form. */
 export interface CopiedDefinition {
@@ -46,6 +52,7 @@ export interface CopiedDefinition {
     readonly estimateMinutes?: number;
   }[];
   readonly links?: readonly TemplateLink[];
+  readonly fields?: readonly TemplateFieldShape[];
 }
 
 export interface CopiedRows {
@@ -85,6 +92,25 @@ export interface CopiedRows {
     readonly kind: TemplateLink['kind'];
     readonly sourceId: string;
     readonly targetId: string;
+  }[];
+  /** The project's fields in the template's order; a number with its look, any other kind with none. */
+  readonly fields: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly nameKey: string;
+    readonly kind: FieldKind;
+    readonly number: FieldNumberFormat | undefined;
+    readonly position: number;
+  }[];
+  /** Every field's options, each field's in its order; `tone` `neutral` where the template gives none. */
+  readonly options: readonly {
+    readonly id: string;
+    readonly fieldId: string;
+    readonly kind: OptionFieldKind;
+    readonly name: string;
+    readonly nameKey: string;
+    readonly tone: StatusTone;
+    readonly position: number;
   }[];
 }
 
@@ -175,5 +201,32 @@ export const rowsFromTemplate = (
     const [first, second] = link.kind === 'blocks' || from < to ? [from, to] : [to, from];
     return { id: newId(), kind: link.kind, sourceId: first, targetId: second };
   });
-  return { types, statuses, items, links };
+  // A name kept and keyed as the API keeps a field's or an option's (`fields.ts`), so the copy meets the same unique keys.
+  const named = (words: TemplateWords): { readonly name: string; readonly nameKey: string } => {
+    const name = savedViewName(wordsIn(words, language));
+    return { name, nameKey: savedViewNameKey(name) };
+  };
+  const copied = (definition.fields ?? []).map((field, position) => {
+    const id = newId();
+    const { kind } = field;
+    const options = isOptionFieldKind(kind)
+      ? (field.options ?? []).map((option, at) => ({
+          id: newId(),
+          fieldId: id,
+          kind,
+          ...named(option.name),
+          tone: option.tone ?? 'neutral',
+          position: at,
+        }))
+      : [];
+    return { field: { id, ...named(field.name), kind, number: field.number, position }, options };
+  });
+  return {
+    types,
+    statuses,
+    items,
+    links,
+    fields: copied.map((each) => each.field),
+    options: copied.flatMap((each) => each.options),
+  };
 };

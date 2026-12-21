@@ -1387,6 +1387,17 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/projects.integration.test.ts'],
   },
   {
+    id: 'projects-template-field-keyed-by-case-alone',
+    why: 'a field a template makes is keyed by its lower case, not the API’s folding, so "IL" is made beside the template’s İl and a project holds one name twice (D-457 point 14)',
+    file: 'apps/api/src/features/projects/template-copy.ts',
+    find: '    return { name, nameKey: savedViewNameKey(name) };\n',
+    replace: '    return { name, nameKey: name.toLowerCase() };\n',
+    tests: [
+      'apps/api/src/features/projects/template-copy.test.ts',
+      'apps/api/src/features/projects/http/fields.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-template-items-leave-the-count-at-zero',
     why: 'a project made from a template numbers its ready-made items but not its count, so the next item made is given a number one of them holds (design §6.26)',
     file: 'apps/api/src/features/projects/projects.ts',

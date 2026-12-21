@@ -166,6 +166,21 @@ describe('the Updates section', () => {
     view.unmount();
   });
 
+  test('on a phone the sentence wraps to two lines, so the item it names is still read, and the time stays on its first line', async () => {
+    const view = await visit({ inbox: () => Promise.resolve(page([entry(1)])) });
+    const panel = await openUpdates(view);
+    const row = await within(panel).findByRole('button', { name: /Renew the domain/ });
+    const sentence = row.querySelector('span.min-w-0.flex-1 span.min-w-0');
+    expect(sentence).not.toBeNull();
+    // At a desk it is one line with an ellipsis; at a phone it wraps and clamps at two lines.
+    expect(sentence?.className).toContain('truncate');
+    expect(sentence?.className).toContain('max-phone:line-clamp-2');
+    expect(sentence?.className).toContain('max-phone:whitespace-normal');
+    // The line it sits on may wrap; the time may not.
+    expect(row.querySelector('time')?.className).toContain('whitespace-nowrap');
+    view.unmount();
+  });
+
   test('a notice that carries no title is still said, by who did it, and still opens its item', async () => {
     const view = await visit({
       inbox: () => Promise.resolve(page([entry(1, { params: {} })])),

@@ -192,13 +192,22 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
           <Avatar name={name} username={actor?.username ?? name} />
         )}
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2 whitespace-nowrap text-label text-ink-muted">
+          <span className="flex items-baseline gap-2 text-label text-ink-muted">
             <Icon name="notifications" size="sm" />
-            <span className={cn('min-w-0 truncate', unread && 'font-semibold text-ink')}>
+            {/* One line at a desk; on a phone two, so the item the sentence names is still read before the time. */}
+            <span
+              className={cn(
+                'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',
+                unread && 'font-semibold text-ink',
+              )}
+            >
               {unread ? <VisuallyHidden>{`${t('sidebar.unread')} `}</VisuallyHidden> : null}
               {sentence}
             </span>
-            <time dateTime={entry.createdAt} className="ml-auto shrink-0 tabular-nums text-caption">
+            <time
+              dateTime={entry.createdAt}
+              className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-caption"
+            >
               {format.time(entry.createdAt, clock.now())}
             </time>
           </span>

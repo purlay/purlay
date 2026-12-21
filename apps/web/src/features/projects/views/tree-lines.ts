@@ -323,6 +323,21 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
   return count;
 };
 
+const NOTE_LINE = 'note:';
+
+/** A note line's key: its item's, so a new note of the same item reuses the line (D-458). */
+export const noteLineKey = (itemId: string): string => `${NOTE_LINE}${itemId}`;
+
+/**
+ * Of the lines' keys a List has measured, those of note lines whose note is gone (answered, dismissed, cleared by another
+ * view): their heights are let go with them, so they do not pile up (D-458). Every other key is left alone.
+ */
+export const goneNoteKeys = (
+  keys: Iterable<string>,
+  notes: Pick<ProjectWork, 'notes'>['notes'],
+): readonly string[] =>
+  [...keys].filter((key) => key.startsWith(NOTE_LINE) && !notes.has(key.slice(NOTE_LINE.length)));
+
 /**
  * The line under an item, while its note stands: a finish refused over open blockers (G2 design §3.1); else a cell's save
  * another person's write of the same field beat (spec §7.4), or another person's change said meanwhile (D-458). A refusal of
@@ -349,7 +364,7 @@ const pushNoteLine = (
   if (note.refused && note.conflict === undefined) return;
   lines.push({
     kind: 'note',
-    key: `note:${item.id}`,
+    key: noteLineKey(item.id),
     item,
     words: note.words,
     conflict: note.conflict,

@@ -89,6 +89,12 @@ after it.
     person's, as labels). The workspace purge empties them by name.
 14. **Templates** (the owner, 2026-12-21): a project template carries its fields' definitions and their options, in order; a
     project made from it starts with them. Values are never carried: they are the items', and a template's items are new.
+    A stored definition with fields is **version 3** (`TemplateDefinition`; 1 and 2 read as 3 without fields), not an optional
+    member of version 2, which a version-2 reader would pass over and copy a project without its fields (rejected below).
+    Today it changes nothing at run time: only shipped templates exist, carrying no version and rolling back with the code,
+    and nothing reads `project_templates`; the version is what its first writer stamps and its reader checks.
+    `templateDefinitionProblems` holds the fields to the API's rules, so a wrong template fails the shipped set's test,
+    never a project's making. The copy is two statements (fields, options) and is recorded as the making, `project.created`.
 15. **Release** (the owner, 2026-12-21): `projects/0031` and this API ship in v0.19.0, with `0024` and `0030`, in one release
     (its migration is a section of the v0.19.0 migrations runbook). An earlier note that they would wait for a v0.20 with the
     web's screens is withdrawn.

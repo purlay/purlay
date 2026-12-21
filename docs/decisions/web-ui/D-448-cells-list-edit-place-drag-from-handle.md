@@ -82,6 +82,10 @@ time). A trace of the key's task (10 saves, medians, the trace's own cost includ
 The toast and its words are not in this frame: they follow the server's answer. Cutting further would mean the screen not
 drawn again for one item's change, or the request sent after the frame (against D-366).
 
+The owner accepted the save as it stands for v0.19 (2026-12-21). The 16 ms line stays in the budget as information and is not
+loosened. Revisiting D-369 (one redraw per item change) or D-366 (the request in the key's turn) to get under it is #2108, for
+v0.20.
+
 **Rejected.**
 - *Blur cancels the title*: the spec saves on blur; a title typed and left is a title meant.
 - *Drag from anywhere and click-to-edit only on a second click*: a press that might become a drag delays every edit, and a

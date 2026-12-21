@@ -41,8 +41,9 @@ export const isOptionFieldKind = (kind: FieldKind): kind is OptionFieldKind =>
   kind === 'select' || kind === 'multi_select';
 
 /**
- * The most fields a project holds (D-457 point 3): the snapshot carries every value of every item, and a full project stays
- * within its gzipped ceiling at eight; loading only the fields a view shows comes later and raises it. Eight also fit a saved
+ * The most fields a project holds (D-457 point 3): the snapshot carries every value of every item, and a full project whose
+ * texts are of about forty characters stays within its gzipped ceiling at eight (every text at its longest does not); loading
+ * only the fields a view shows comes later and raises it. Eight also fit a saved
  * view's `SAVED_VIEW_COLUMNS_MAX` (32) beside the List's eleven columns. `409 FIELDS_LIMIT` past it, counted under the
  * project's row.
  */

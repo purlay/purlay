@@ -113,6 +113,11 @@ head and column rules with soft tags, brought back the column lines the owner re
 - **Point 11's name rule is the menus'.** The Status and the Priority menus are named by their column. The cell editors that
   are fields or searches keep "{column} of {key}" ("Assignee of IZM-6", "Labels of IZM-6", as Title, Estimate, Start and
   Due): what is typed there changes that item, and the name says which one.
+- **Point 10's well in light is the hover tint, off a chosen row (owner's choice, 2026-12-21, #2109).** A white well on the
+  grey hovered row read as an input field and inverted the approved darker well. In light the well is `tint-hover`
+  (#e1e3e7 over the hovered row, 1.17:1 from it; the empty cell's hint 4.63:1, the assignee 7.41:1, the keyboard ring 4.04:1).
+  A chosen row and the row open in the panel keep the white surface, where the translucent tint would take the hint to
+  3.95:1; dark keeps the surface, as before. No token changes.
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.

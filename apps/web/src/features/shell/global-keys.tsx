@@ -168,6 +168,7 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
             open={overlay === 'shortcuts'}
             mac={mac}
             modules={modules}
+            here={match.name}
             onOpenChange={shortcuts}
           />
         </>

@@ -11,7 +11,8 @@ import { Fragment } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import type { ModuleShortcut } from '../../modules/manifest';
-import { running } from '../../modules/registry';
+import { MODULES, running } from '../../modules/registry';
+import { moduleOf, type Match } from '../../router/routes';
 import { Dialog } from '../../ui/dialog';
 import { Kbd } from '../../ui/kbd';
 import { keyLabels, type KeyLabels } from './platform';
@@ -23,12 +24,16 @@ export interface ShortcutsDialogProps {
   readonly mac: boolean;
   /** The modules the server runs (D-250): the keys of one that is not run are not listed. */
   readonly modules: readonly string[];
+  /** The route of the screen it is opened over: that place's keys are listed first (`groupsFor`). */
+  readonly here?: Match['name'];
 }
 
 interface Row {
   readonly label: PlainKey;
   /** Where the keys do this, under the label, where the same keys do something else elsewhere. */
   readonly scope?: PlainKey;
+  /** The route whose own keys these are: opened there, the row comes first in its group. */
+  readonly place?: string;
   /** Alternatives; each is the keys pressed together, in order. */
   readonly keys: (k: KeyLabels) => readonly (readonly string[])[];
 }
@@ -57,7 +62,7 @@ const CORE_GROUPS: readonly Group[] = [
  * The groups of the modules a server runs: the core's, with each module's rows after the row its manifest names
  * (or last in its group), and a group of its own where no core group has the name.
  */
-const groupsFor = (modules: readonly string[]): readonly Group[] =>
+const allGroupsFor = (modules: readonly string[]): readonly Group[] =>
   running(modules)
     .flatMap((module): readonly ModuleShortcut[] => module.shortcuts)
     .reduce<readonly Group[]>((groups, row) => {
@@ -72,14 +77,44 @@ const groupsFor = (modules: readonly string[]): readonly Group[] =>
       });
     }, CORE_GROUPS);
 
+/**
+ * The groups as read where the reference is opened (`here`, the screen's route): the core's first as always, then the groups
+ * of the module whose screen it is, then the rest; in each, the rows of that very place first (Fikirler's own keys, in
+ * Fikirler). With no place, or a core one, the order is the manifests'.
+ */
+const groupsFor = (modules: readonly string[], here?: Match['name']): readonly Group[] => {
+  const groups = allGroupsFor(modules);
+  const home = here === undefined || here === 'notFound' ? null : moduleOf(here);
+  if (home === null) return groups;
+  // The address is the home module's, so it runs: its manifest is read as it is.
+  const homeGroups = new Set(
+    MODULES.find((module) => module.id === home)?.shortcuts.map((row) => row.group),
+  );
+  const rank = (group: Group): number =>
+    CORE_GROUPS.some((core) => core.title === group.title)
+      ? 0
+      : homeGroups.has(group.title)
+        ? 1
+        : 2;
+  return groups
+    .map((group) => ({
+      ...group,
+      rows: group.rows.toSorted((a, b) => Number(b.place === here) - Number(a.place === here)),
+    }))
+    .toSorted((a, b) => rank(a) - rank(b));
+};
+
 /** The reference itself: the groups and their rows, as the dialog and the settings page both show it. */
 export const ShortcutList = ({
   mac,
   modules,
+  here,
   level = 3,
 }: {
   readonly mac: boolean;
   readonly modules: readonly string[];
+  /** The route of the screen the list is opened over; the settings page has none. */
+  readonly here?: Match['name'];
   /** The groups' heading level: below a dialog's title, or a page's. */
   readonly level?: 2 | 3;
 }): React.JSX.Element => {
@@ -88,7 +123,7 @@ export const ShortcutList = ({
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
     <>
-      {groupsFor(modules).map((group) => (
+      {groupsFor(modules, here).map((group) => (
         <section key={group.title} aria-labelledby={group.title} className="flex flex-col gap-2">
           <Heading id={group.title} className="text-label text-ink-muted">
             {t(group.title)}
@@ -134,6 +169,7 @@ export const ShortcutsDialog = ({
   onOpenChange,
   mac,
   modules,
+  here,
 }: ShortcutsDialogProps): React.JSX.Element => {
   const { t } = useI18n();
   return (
@@ -154,7 +190,7 @@ export const ShortcutsDialog = ({
         // The padding is the ring's room: a list focused on open is ringed around it, not on its words.
         className="-m-2 flex flex-col gap-6 rounded-row p-2"
       >
-        <ShortcutList mac={mac} modules={modules} />
+        <ShortcutList mac={mac} modules={modules} {...(here === undefined ? {} : { here })} />
       </div>
     </Dialog>
   );

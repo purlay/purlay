@@ -607,7 +607,7 @@
  * A List cell that edits in place (D-448, spec §4.5): under the pointer one inset, rounded well in the table's own surface, cut
  * into the row's hover or chosen fill, 4px in from the row's edges and 2px from the cell's sides, under the cell's words (D-458:
  * no outline). The surface, not a tint of the ink: an empty cell's hint (`ink-tertiary`) keeps over 4.5:1 on it in both themes,
- * on a chosen row too, where an 8% tint drops it under 4. In forced colours, which drop a fill, a 1px line in the system's text
+ * on a chosen row too, where an 8% tint drops it under 4 (the light theme's unchosen rows differ, below). In forced colours, which drop a fill, a 1px line in the system's text
  * colour. The pointer's text cursor where it is typed into, its hand where it is chosen from (a menu, a picker). While its editor
  * is open the cell holds the focus colour's 2px inward edge on the editing fill, as the field over a title does (the title's own
  * field draws it there).
@@ -629,6 +629,17 @@
   @media (forced-colors: active) {
     border: var(--stroke-hairline) solid CanvasText;
   }
+}
+/*
+ * In the light theme the well is the design's hover tint, a step darker than the hovered row (D-458, owner's choice of
+ * 2026-12-21): the empty cell's hint keeps 4.6:1 on it. A chosen row, and the row open in the panel, hold the white surface
+ * instead: the tint is translucent, so on their blue fill the hint would fall to 3.95:1. Dark keeps the surface above.
+ */
+:root[data-theme='light']
+  .work-type
+  [role='row']:not([aria-selected='true'], [aria-current='true'])
+  [data-edits]:hover:not([data-editing])::after {
+  background-color: var(--tint-hover);
 }
 /*
  * An item row's fill of the List, held as `--row-fill` (D-458): the row paints it, and its quick actions' fade ends in it, so the

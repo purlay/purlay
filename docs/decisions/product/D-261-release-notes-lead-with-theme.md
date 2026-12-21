@@ -17,8 +17,9 @@ the fireworks to be one smooth four-to-five-second show, and for the scrollbar t
 2. **The parser types a bullet**: `ReleaseNotesItem { markdown, area, body }`, where the area is the bold word a
    bullet starts with (`**Messages** — …`). A bullet with no area is its words alone.
 3. **The window**: Featured is a light blue block (`bg-accent-subtle`) of titles and sentences, above everything.
-   Every other category is a plain list under a quiet heading — a dot, a word, a count — with the area in a column of
-   its own and a hairline between lines. **No pills**: a pill is the shape of a button, and only buttons are buttons;
+   Every other category is a plain list under a quiet heading — a dot, a word, a count — with the area named once over its bullets
+   (the bullets of one area kept together, first-seen order; each later bullet of it keeps the area as hidden text for a
+   screen reader) and a hairline between lines. **No pills**: a pill is the shape of a button, and only buttons are buttons;
    the dots are the status tokens' colours and the word is always beside them. Display names are i18n (*New*,
    *Improved*, *Fixed*, …); the file headings are not translated, so nothing about the files changes. A link at the foot
    opens the release on GitHub.

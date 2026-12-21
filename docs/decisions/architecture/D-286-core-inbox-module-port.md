@@ -133,3 +133,11 @@ and whose notice is in the inbox in any case; a held push that is lost to a rest
 **Amended by D-307:** accepted browser delivery work, per-device attempts and admission now survive
 restart in PostgreSQL; RAM wake-ups no longer own the work. Current source/device authority is checked
 on every bounded attempt, and disabling cancels accepted work without cascading through busy devices.
+
+**Amended 2026-12-21 (§13, for D-450):** a worker's or a consumer's notice that tells of a person's own earlier act may name
+that person (`TurnNotice.actorId`): it is written as theirs and is not owed to them, as a request's notice is not owed to the
+one acting, unless it is a reminder of that act (`remindsActor`), which is owed to them too. Fikirler's `idea_returned` on its
+day names the one who gave the Sonra and reminds them when they wrote the idea; `idea_shipped` names the one who made the
+idea's work and does not tell them; so an inbox says a person and not a deleted user. A notice that names nobody has no actor,
+as before; a request's notice keeps the person acting, whatever actor or reminder it names. *Rejected:* a sender named "Purlay" in the web's inbox for an actorless
+notice, which the owner turned down.

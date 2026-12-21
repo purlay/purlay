@@ -229,9 +229,9 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     id: 'sink-many-writes-one-at-a-time',
     why: "a fan-out writes each notice in statements of its own, so a notice to a whole workspace costs a round trip per person inside the caller's transaction (D-327)",
     file: 'apps/api/src/modules/inbox/sink.ts',
-    find: '      return await write(transaction, whoFor, notices, authorized);\n    },\n    notifyIn:',
+    find: 'notices): Promise<readonly WrittenNotice[]> =>\n      await write(transaction, contextOf(context), notices),\n    notifyIn:',
     replace:
-      '      const each: WrittenNotice[] = [];\n      for (const notice of notices) each.push(...(await write(transaction, whoFor, [notice], authorized)));\n      return each;\n    },\n    notifyIn:',
+      'notices): Promise<readonly WrittenNotice[]> => {\n      const each: WrittenNotice[] = [];\n      for (const notice of notices) each.push(...(await write(transaction, contextOf(context), [notice])));\n      return each;\n    },\n    notifyIn:',
     tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
   },
   {
@@ -246,8 +246,8 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     id: 'sink-notifies-the-actor',
     why: 'a person who assigns a work item to themselves is told of their own act, and the badge counts it (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
-    find: 'lastOfEachSubject(notices).filter((notice) => notice.recipientId !== who.actorId)',
-    replace: 'lastOfEachSubject(notices)',
+    find: '(notice) => notice.recipientId !== actorOf(notice) || reminds(notice),',
+    replace: '() => true,',
     tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
   },
   {

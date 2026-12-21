@@ -129,11 +129,12 @@ const aWorld = async (name: string): Promise<World> => {
   };
 };
 
-/** Mel's idea, voted by May, followed by Ada, decided Yap by the owner and converted into the software project. */
+/** Mel's idea, voted by May, followed by Ada, decided Yap by the owner and converted into the software project by `converter`. */
 const aConverted = async (
   world: World,
   title: string,
   shape: Record<string, unknown> = { shape: 'single' },
+  converter: SignedInUser = world.oz,
 ): Promise<ConvertedIdea> => {
   const idea = (await ok('POST', world.ideas, world.mel, {
     id: anId(),
@@ -144,7 +145,7 @@ const aConverted = async (
   await call('PUT', `${world.ideas}/${idea.id}/vote`, world.may);
   await call('PUT', `${world.ideas}/${idea.id}/follow`, world.ada);
   await ok('POST', `${world.ideas}/${idea.id}/decision`, world.oz, { value: 'do', basedOn: null });
-  return (await ok('POST', `${world.ideas}/${idea.id}/convert`, world.oz, {
+  return (await ok('POST', `${world.ideas}/${idea.id}/convert`, converter, {
     id: anId(),
     projectId: world.software.id,
     ...shape,
@@ -186,6 +187,16 @@ const toldOf = async (ideaId: string): Promise<readonly string[]> =>
        order by user_id`.execute(cloned.db)
   ).rows.map((row) => row.recipient);
 
+/** Who the idea's `idea_shipped` notices say it, each once: `null` for a notice with no actor. */
+const saidBy = async (ideaId: string): Promise<readonly (string | null)[]> =>
+  (
+    await sql<{ actor: string | null }>`
+      select distinct actor_id::text as actor from inbox_entries
+       where subject_type = 'idea' and subject_id = ${ideaId} and kind = 'idea_shipped'`.execute(
+      cloned.db,
+    )
+  ).rows.map((row) => row.actor);
+
 /** Every inbox entry about the idea, as it stands: one raised again would be newer or unread. */
 const entriesOf = async (ideaId: string): Promise<readonly unknown[]> =>
   await cloned.db
@@ -199,7 +210,7 @@ const sorted = (people: readonly SignedInUser[]): readonly string[] =>
   people.map((person) => person.userId).sort();
 
 describe('integration: an idea ships when its work has, once', () => {
-  test('a single item done ships it: one line with no actor, its author, voter and follower told; again, and a reopen and a second finish, tell nobody again', async () => {
+  test('a single item done ships it: one line with no actor, its author, voter and follower told by its converter; again, and a reopen and a second finish, tell nobody again', async () => {
     const world = await aWorld('ship1');
     const made = await aConverted(world, 'Karanlık mod');
     const [item] = made.items;
@@ -211,6 +222,8 @@ describe('integration: an idea ships when its work has, once', () => {
       { actorId: null, workItemId: item?.id },
     ]);
     expect(await toldOf(made.idea.id)).toEqual(sorted([world.mel, world.may, world.ada]));
+    // Said by the owner, who made the work, and not by nobody.
+    expect(await saidBy(made.idea.id)).toEqual([world.oz.userId]);
 
     // Read by everyone told, so a notice raised again would be seen: an unread entry, or a newer one.
     await cloned.db
@@ -320,5 +333,13 @@ describe('integration: an idea ships when its work has, once', () => {
     await moved(world, made.items[0], 'done');
     expect(await shippedLines(world, made.idea.id)).toEqual([]);
     expect(await toldOf(made.idea.id)).toEqual([]);
+  });
+
+  test('a follower who made the work is the one it is said by, and is not told', async () => {
+    const world = await aWorld('ship5');
+    const made = await aConverted(world, 'Takipçinin işi', { shape: 'single' }, world.ada);
+    await moved(world, made.items[0], 'done');
+    expect(await toldOf(made.idea.id)).toEqual(sorted([world.mel, world.may]));
+    expect(await saidBy(made.idea.id)).toEqual([world.ada.userId]);
   });
 });

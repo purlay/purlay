@@ -81,7 +81,12 @@ reason, and handed on as work in a project, with its life after the decision rea
     project, then its items. Written into that file's comment by the change that first takes the lock. *As built
     (2026-12-20):* the workspace's row first, as every make takes it, then the idea, then the make's own order.
 14. **Notifications.** `idea_decided` (author, voters and followers), `idea_returned` (author), `idea_shipped` (author, voters
-    and followers), through the existing notification channel; Sonra's return has no setting of its own.
+    and followers), through the existing notification channel; Sonra's return has no setting of its own. *Decided by the
+    owner (2026-12-21):* a notice the background sends names a person: `idea_returned` on its day is the one who gave the
+    Sonra, `idea_shipped` the one who made the idea's work (D-286 §13, amended); the lines in the history keep no actor.
+    `idea_returned` is a reminder, so it reaches the author even when the author gave the Sonra, in words of their own
+    that name nobody, with no face beside them ("“{title}”, which you put on Later, is back for a decision"; decided by
+    the owner, 2026-12-21); the one who made the work is not told it shipped.
 15. **First release, left out on purpose** (the next wave, each its own decision): GitHub's two-way state and `not planned`
     (Durdu), GitHub sub-issues, an offline queue, the share target and the app shortcut, attachments, personal tokens with a
     CLI and an MCP tool, similar-idea suggestions beyond a plain title match, and a note under a converted message that every

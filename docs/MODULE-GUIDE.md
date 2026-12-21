@@ -171,9 +171,9 @@ has no grant to lose and may write a plain `work`.
 
 **Notify from a worker.** The visit of a per-workspace worker is handed `inWorkspace(turn, work)`: `work(transaction, seam)` runs in one
 transaction of your module's database for that workspace, and `seam.notify` and `seam.publishFact` (as in §5) write in it as your module. The
-notice has no actor, because nobody is acting; its kind must be one your manifest lists under `notifications`, and its recipient a
-current member. It is committed with what `work` writes, announced after the commit, and not written for a workspace that lost the
-module or while the module is stopped.
+notice has no actor, unless it names as `actorId` the person whose earlier act it tells of, not told but by a reminder (D-286 §13); its kind
+must be one your manifest lists under `notifications`, its recipient a current member. It is committed with what `work` writes,
+announced after the commit, and not written for a workspace that lost the module or while the module is stopped.
 
 ```ts
 work: perWorkspaceWorker(async (workspace, { database, clock, inWorkspace }) => {

@@ -168,21 +168,37 @@ const returnedLinesOf = async (
     .where('kind', '=', 'returned')
     .execute();
 
-const noticesOf = async (db: Executor, ideaId: string): Promise<readonly { recipient: string }[]> =>
+interface Told {
+  readonly recipient: string;
+  readonly actor: string | null;
+}
+
+const noticesOf = async (db: Executor, ideaId: string): Promise<readonly Told[]> =>
   (
-    await sql<{ recipient: string }>`
-      select user_id::text as recipient from inbox_entries
+    await sql<Told>`
+      select user_id::text as recipient, actor_id::text as actor from inbox_entries
        where subject_type = 'idea' and subject_id = ${ideaId} and kind = 'idea_returned'`.execute(
       db,
     )
   ).rows;
+
+const paramsOf = async (db: Executor, ideaId: string): Promise<readonly unknown[]> =>
+  (
+    await db
+      .selectFrom('inbox_entries')
+      .select('params')
+      .where('subject_type', '=', 'idea')
+      .where('subject_id', '=', ideaId)
+      .where('kind', '=', 'idea_returned')
+      .execute()
+  ).map((row) => row.params);
 
 describe('integration: Sonra comes back on its day (return:later)', () => {
   test('looks at least every quarter of an hour', () => {
     expect(returnLater().intervalMs).toBe(QUARTER_HOUR_MS);
   });
 
-  test('on its day in each workspace’s zone, with its old reason and no actor, its author told once however often it looks', async () => {
+  test('on its day in each workspace’s zone, with its old reason and no actor on its line, its author told once by its decider however often it looks', async () => {
     await withRollback(async (db) => {
       // 02:00 UTC on 9 September: 05:00 in Istanbul and 14:00 in Auckland, the same day in both.
       const clock = aMovableClock(new Date('2026-09-09T02:00:00.000Z'));
@@ -212,7 +228,8 @@ describe('integration: Sonra comes back on its day (return:later)', () => {
       };
       expect(await returnedLinesOf(db, there.id)).toEqual([line]);
       expect(await returnedLinesOf(db, here.id)).toEqual([]);
-      expect(await noticesOf(db, there.id)).toEqual([{ recipient: mel.userId }]);
+      // Said by Oz, who gave the Sonra, not by nobody.
+      expect(await noticesOf(db, there.id)).toEqual([{ recipient: mel.userId, actor: oz.userId }]);
       const back = (await auckland.call(
         'GET',
         `${auckland.ideas}/${there.id}`,
@@ -235,7 +252,7 @@ describe('integration: Sonra comes back on its day (return:later)', () => {
       expect(await returnedLinesOf(db, here.id)).toEqual([
         { ...line, dedupe_key: `returned:${here.id}:2026-09-23` },
       ]);
-      expect(await noticesOf(db, here.id)).toEqual([{ recipient: mel.userId }]);
+      expect(await noticesOf(db, here.id)).toEqual([{ recipient: mel.userId, actor: oz.userId }]);
     });
   });
 
@@ -304,6 +321,45 @@ describe('integration: Sonra comes back on its day (return:later)', () => {
       expect(await returnedLinesOf(db, changed.id)).toEqual([]);
       expect(await returnedLinesOf(db, orphan.id)).toHaveLength(1);
       expect(await noticesOf(db, orphan.id)).toEqual([]);
+    });
+  });
+
+  test('an author who gave their own idea its Sonra is reminded of it on its day, as theirs; another author’s notice is not a reminder', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock(new Date('2026-09-09T09:00:00.000Z'));
+      const oz = await aSignedInUser(db, clock, 'oz');
+      const mel = await aSignedInUser(db, clock, 'mel');
+      const place = await aPlace(db, clock, 'Europe/Istanbul', oz, mel);
+      const own = await aSonra(place, clock, oz, oz);
+      const others = await aSonra(place, clock, oz, mel);
+      clock.advance(15 * 24 * 60 * 60_000);
+      expect(await runOnce(db, clock)).toEqual([]);
+      expect(await returnedLinesOf(db, own.id)).toHaveLength(1);
+      expect(await noticesOf(db, own.id)).toEqual([{ recipient: oz.userId, actor: oz.userId }]);
+      expect(await paramsOf(db, own.id)).toEqual([
+        { title: 'Çevrimdışı çalışma', reminder: 'own' },
+      ]);
+      expect(await paramsOf(db, others.id)).toEqual([{ title: 'Çevrimdışı çalışma' }]);
+    });
+  });
+
+  test('a Sonra whose decider’s account is gone returns with a notice that has no actor', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock(new Date('2026-09-09T09:00:00.000Z'));
+      const oz = await aSignedInUser(db, clock, 'oz');
+      const mel = await aSignedInUser(db, clock, 'mel');
+      const ada = await aSignedInUser(db, clock, 'ada');
+      const place = await aPlace(db, clock, 'Europe/Istanbul', oz, mel);
+      const workspaceId = place.ideas.split('/')[3] ?? '';
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: workspaceId, user_id: ada.userId, role: 'admin' })
+        .execute();
+      const sonra = await aSonra(place, clock, ada, mel);
+      await db.deleteFrom('users').where('id', '=', ada.userId).execute();
+      clock.advance(15 * 24 * 60 * 60_000);
+      expect(await runOnce(db, clock)).toEqual([]);
+      expect(await noticesOf(db, sonra.id)).toEqual([{ recipient: mel.userId, actor: null }]);
     });
   });
 });

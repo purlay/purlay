@@ -89,8 +89,9 @@ after it.
     person's, as labels). The workspace purge empties them by name.
 14. **Templates** (the owner, 2026-12-21): a project template carries its fields' definitions and their options, in order; a
     project made from it starts with them. Values are never carried: they are the items', and a template's items are new.
-15. **Release** (the owner, 2026-12-21): `projects/0031` and this API ship in v0.20, with the web's screens, not in v0.19.0
-    (its migrations runbook is v0.20.0's).
+15. **Release** (the owner, 2026-12-21): `projects/0031` and this API ship in v0.19.0, with `0024` and `0030`, in one release
+    (its migration is a section of the v0.19.0 migrations runbook). An earlier note that they would wait for a v0.20 with the
+    web's screens is withdrawn.
 16. **Not in this wave**: the workspace find does not read values, and My work and the Overview do not show them. Chat is not
     touched.
 

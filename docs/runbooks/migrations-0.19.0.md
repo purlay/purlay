@@ -1,6 +1,7 @@
-# Runbook: the migration of Fikirler (planned for v0.19.0)
+# Runbook: the migrations of Fikirler and of project fields (planned for v0.19.0)
 
-What upgrading a server to the release that first carries `projects/0030_projects_ideas` does to its database, what to do
+What upgrading a server to the release that first carries `projects/0030_projects_ideas` and `projects/0031_projects_fields`
+does to its database, what to do
 before it, how to see that it worked, and how to go back. The general procedure stays in
 [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) ("Upgrading and rolling back") and, for a Dockhand server, in
 [DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand); this page adds what is particular to this migration, with the
@@ -12,15 +13,16 @@ migration is applied and seen to have worked, then the image is moved. The owner
 
 ## What runs
 
-One new migration. It creates eight new tables, empty, with no backfill, and changes no existing table.
+Two new migrations. They create twelve new tables, empty, with no backfill, and change no existing table.
 
 | File | Changes | Locks on existing tables |
 |---|---|---|
 | `projects/0030_projects_ideas` | creates `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events` and `idea_work_items`, with their keys and indexes, and the function `idea_steps_are_lines` that a bug's steps are checked by | `SHARE ROW EXCLUSIVE` on `workspaces`, `users` and `work_items`, for the keys that point at them |
+| `projects/0031_projects_fields` (D-457) | creates `project_fields`, `project_field_options`, `work_item_field_values` and `work_item_field_choices`, with their keys and indexes | `SHARE ROW EXCLUSIVE` on `projects`, `users` and `work_items`, for the keys that point at them |
 
 `SHARE ROW EXCLUSIVE` lets reads go on and makes writes to those tables wait until the file commits: a make, change or delete
-of a workspace, an account or a work item waits for it. The file is one transaction (D-86) with a 10 s `lock_timeout`. Every
-table is new, so no index on an existing table is built and no row is checked. The API applies it as it starts
+of a workspace, a project, an account or a work item waits for it. Each file is one transaction (D-86) with a 10 s
+`lock_timeout`. Every table is new, so no index on an existing table is built and no row is checked. The API applies it as it starts
 (`MIGRATE_ON_START=true` in the Dockhand stack).
 
 ## Measured
@@ -31,11 +33,13 @@ rolled back.
 
 | | Result |
 |---|---|
-| The whole file | 24 ms |
-| Locks held until the commit | `workspaces`, `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
+| The whole of `0030` | 24 ms |
+| Locks `0030` holds until the commit | `workspaces`, `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
+| The whole of `0031` (2026-12-20, the same volume, on a private PostgreSQL a laptop runs) | 12 ms |
+| Locks `0031` holds until the commit | `projects`, `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
 
 Not rehearsed: this apply step as written, the stacks' server, a database of production size, and a long transaction holding a
-write lock on `workspaces`, `users` or `work_items` while it runs (expected, as for v0.10.3: the start waits 10 s, fails on its
+write lock on `workspaces`, `projects`, `users` or `work_items` while it runs (expected, as for v0.10.3: the start waits 10 s, fails on its
 lock timeout, records nothing, and the next start applies it).
 
 ## Before the update
@@ -43,7 +47,7 @@ lock timeout, records nothing, and the next start applies it).
 1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](migrations-0.10.2.md#before-the-release-is-published)
    step 1, named `pre-<release>-<time>.dump`.
 2. **Note the running image**, so going back can pin it: `docker inspect <stack>-api-1 --format '{{.Config.Image}}'`.
-3. **Look for long transactions.** One older than 10 s that has written `workspaces`, `users` or `work_items` makes the start
+3. **Look for long transactions.** One older than 10 s that has written `workspaces`, `projects`, `users` or `work_items` makes the start
    fail and retry:
 
    ```bash
@@ -62,11 +66,12 @@ previous release still serves (the image's entrypoint is `bun`, and it carries t
 docker run --rm --network <stack>_default --env-file production.env \
   …-api:<release> packages/db/src/cli/migrate.ts
 # … applied projects/0030_projects_ideas
+# … applied projects/0031_projects_fields
 ```
 
 The image is the release's (`PURLAY_IMAGE` names it), the `--network` the stack's (`docker network ls`), and `production.env`
 holds the `DATABASE_URL` the API uses. The previous release keeps serving while it runs: it reads none of the new tables, and
-its writes to `workspaces`, `users` and `work_items` wait the milliseconds the file takes. **Once 0030 is recorded, a container
+its writes to `workspaces`, `projects`, `users` and `work_items` wait the milliseconds the file takes. **Once 0030 is recorded, a container
 of the previous release that restarts does not start** (`previously applied migration projects/0030_projects_ideas is
 missing`, below): move to the release's image now, by changing `PURLAY_IMAGE` and `up -d --wait`, which finds nothing to apply.
 Without this step, `MIGRATE_ON_START=true` applies the file as the new API starts, which is the same SQL under the same lock
@@ -76,13 +81,13 @@ timeout.
 
 ```bash
 docker logs <stack>-api-1 2>&1 | grep 'migrations are current'
-# … "applied":["projects/0030_projects_ideas"] …
-docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from ideas; select count(*) from idea_counters;"
+# … "applied":["projects/0030_projects_ideas","projects/0031_projects_fields"] …
+docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from ideas; select count(*) from project_fields;"
 # 0
 # 0
 ```
 
-If the API restarts in a loop with `migrating on start failed at projects/0030_projects_ideas` and `could not get a lock it
+If the API restarts in a loop with `migrating on start failed at projects/0030_projects_ideas` (or `0031_projects_fields`) and `could not get a lock it
 needs in time`, step 3 above is the cause. Nothing is half-applied; end the long transaction and it finishes on the next
 restart.
 
@@ -95,14 +100,20 @@ projects/0030_projects_ideas is missing`, as for every release, ARCHITECTURE §1
 [the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
 **Everything written after the dump is lost.**
 
-**B. Take the change back (only with the owner's agreement: an exception to D-86).** Possible because the file only adds.
-**It deletes every idea, decision, vote, follow, note and history line**, which exist nowhere else; the work items made from
-ideas stay. Take an export of what is to be kept first: nothing writes the ideas to the workspace's export until the API of
-Fikirler does. The reversing SQL is the one in the file's header:
+**B. Take the change back (only with the owner's agreement: an exception to D-86).** Possible because both files only add.
+**It deletes every idea, decision, vote, follow, note and history line, and every project field, option and value**, which
+exist nowhere else; the work items made from ideas, and the items that held values, stay. Take an export of what is to be kept
+first: the workspace's export holds the fields from the API that first writes them, the ideas from the API of Fikirler. The
+reversing SQL is the one in each file's header, the newest file first:
 
 ```bash
 docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   set local lock_timeout = '10s';
+  drop table if exists work_item_field_choices;
+  drop table if exists work_item_field_values;
+  drop table if exists project_field_options;
+  drop table if exists project_fields;
+  delete from kysely_migration where name = 'projects/0031_projects_fields';
   drop table if exists idea_work_items;
   drop table if exists idea_events;
   drop table if exists idea_notes;
@@ -117,8 +128,10 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
 ```
 
 Stop `api` and `scheduler` first, run the statement, pin `PURLAY_IMAGE` to the previous release, and start the stack. What is
-lost: every idea and everything hanging on it. No item, project or view is otherwise changed. Not rehearsed on a server; the
-reversing SQL is run by the migration's test (`projects-migration.integration.test.ts`), which then applies the file anew.
+lost: every idea and everything hanging on it, every field and its values. No item, project or view is otherwise changed. Not
+rehearsed on a server; each
+reversing SQL is run by its migration's test (`projects-migration.integration.test.ts`), which then applies the file anew.
+`0031`'s keys lean on the projects' key `0029` made: undoing `0029` needs `0031` undone first.
 
 ## Kept in this release
 
@@ -127,3 +140,6 @@ reversing SQL is run by the migration's test (`projects-migration.integration.te
   export.ts`), each person's seen marks excepted; a person's own export holds the ideas and notes they wrote and their votes,
   follows and seen marks (`personal-export.ts`). The account's erasure deletes a person's votes, follows and seen marks and leaves what they wrote or decided under the
   anonymised account (`TABLE_LIFECYCLE`); the workspace purge empties every table by name.
+- The four tables of project fields are in the workspace's export, and in no person's own (D-457: a value is the project's).
+  The account's erasure leaves a field's maker and a person value under the anonymised account; the workspace purge empties
+  every table by name.

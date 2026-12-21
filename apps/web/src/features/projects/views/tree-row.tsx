@@ -668,15 +668,16 @@ export const RowBody = memo(function RowBody({
                 aria-label={t('projects.list.quick')}
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
-                // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). Under the
-                // title's field they are hidden, not taken out: putting them back cost the save its frame (D-448). Inline, not
+                // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). While any cell is
+                // edited they are hidden, not taken out (putting them back cost the save its frame, D-448): under the title's
+                // field they would cover it, under another cell's editor they would cover the words of the item being changed. Inline, not
                 // a floating card (D-458): just past the title's words where the cell has room for them, taking none of the
                 // title's (`quickTakesNoRoom`); where it has not, stuck 4px from the cell's end (clear of its inward ring) over
                 // the title's words faded into the row's fill (a sticky box stops at its scroller's content edge: -4 there is
                 // 4px from the cell's own). As tall as the buttons.
                 className={cn(
                   'pointer-events-none sticky -right-1 z-sticky flex shrink-0 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
-                  editing === 'title' && 'hidden',
+                  editing !== null && 'hidden',
                 )}
                 style={quickTakesNoRoom(addsUnder)}
               >

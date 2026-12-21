@@ -77,9 +77,11 @@ head and column rules with soft tags, brought back the column lines the owner re
     move on a timer, as the page's ten-second toast would make them. The words end with a full stop; Turkish names the field and the value with "olarak" ("{name} siz
     düzenlerken önceliği Acil olarak değiştirdi."), so no ending is put on a person's or a status's name. The cell's red
     underline under a conflict is gone: the line under the row says it. Measured (1440, light/dark): words 8.94/9.99,
-    names and values 16.68/16.58, the alert 5.65/11.70, the info glyph 5.59/6.48, Use mine 17.72/15.78; the line is 46px at
-    a desk (one line of words) and 108px on a phone (two), measured into the rows' heights, kept while its note stands (a
-    line scrolled out of the window keeps its height) and let go with the note; DOM per row at rest unchanged (60–84, mean
+    names and values 16.68/16.58, the alert 5.65/11.70, the info glyph 5.59/6.48, Use mine 17.72/15.78; the card is 46px at
+    a desk (one line of words), the line 55px with its inset and hairline, and 108px on a phone (two), measured into the
+    rows' heights, kept while its note stands (a line scrolled out of the window keeps its height) and let go with the note;
+    the List places a new line at a desk's 55 before it is measured, so a line of one line of words is drawn once, and a
+    note puts its line in under its row alone, the 5 000 rows not drawn anew (the conflict's dialog to its frame, D-369); DOM per row at rest unchanged (60–84, mean
     68).
 
 **Corrections (L5, #2090).**

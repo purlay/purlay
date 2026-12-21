@@ -18,6 +18,7 @@ import {
   id,
   item,
   leave,
+  must,
   open,
   rowOf,
   settle,
@@ -283,6 +284,26 @@ describe('More filters… beyond its first choices', () => {
       expect(panel.querySelector('[data-filter-section][aria-label="Labels"]')).toBeNull();
       await leave(world);
     });
+  });
+
+  test('a priority is its bars and its word, not a capsule, as the List draws it (D-458)', async () => {
+    const world = await open();
+    const panel = await moreFilters(world);
+    const section = must(
+      panel.querySelector<HTMLElement>('[data-filter-section][aria-label="Priority"]'),
+    );
+    const marks = [...section.querySelectorAll<HTMLElement>('[data-priority]')];
+    expect(marks.map((mark) => mark.dataset['priority'])).toEqual([
+      'urgent',
+      'high',
+      'medium',
+      'low',
+    ]);
+    // A capsule is a pill with words in it; the bars' own ends are round and hold none.
+    expect(
+      [...section.querySelectorAll('.rounded-pill')].filter((each) => each.textContent !== ''),
+    ).toEqual([]);
+    await leave(world);
   });
 
   test('a priority is a choice of its own, kept in the address and taken back by choosing it again', async () => {

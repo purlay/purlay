@@ -212,7 +212,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-47 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+48 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -265,6 +265,7 @@ record that allows it and names it.
 | `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame; Item's 312 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 3 |
 | `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
+| `list-key-on-phone` | raw-value | an item's key out of sight on a phone's List row | The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk. | D-458 | 1 |
 
 ### `dashboard-dark-ramps`
 
@@ -604,3 +605,7 @@ record that allows it and names it.
 ### `fields-word-below-desk`
 
 - `raw-value max-desk:sr-only in FieldsPopover`
+
+### `list-key-on-phone`
+
+- `raw-value max-phone:sr-only in RowBody`

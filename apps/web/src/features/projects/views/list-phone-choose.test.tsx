@@ -9,8 +9,12 @@ import { act, fireEvent, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  ITEMS,
+  blocksLink,
   clearToasts,
+  id,
   leave,
+  must,
   open,
   PROJECT_ID,
   rowOf,
@@ -365,5 +369,66 @@ describe('choosing List rows on a phone', () => {
     expect(world.here()).not.toBe(before);
     expect(rowsBox(world).parentElement?.style.marginBottom).toBe('');
     await leave(world);
+  });
+});
+
+describe('a phone’s card (D-458)', () => {
+  const TADILAT = 'Tadilat firması seçimi';
+
+  test('where no row opens the List is not marked nested; the line under the title says status, day, face, priority and the first label', async () => {
+    await onPhone(async () => {
+      // The fixture's one item under an item taken out: no row of this List opens.
+      const items = ITEMS.filter((each) => each.parentId !== id(4)).map((each) =>
+        each.title === TADILAT ? { ...each, priority: 'high' as const, labelRefs: [0, 1] } : each,
+      );
+      const labels = [
+        { id: id(700), name: 'Tadilat', tone: 'amber' as const },
+        { id: id(701), name: 'Hukuk', tone: 'blue' as const },
+      ];
+      const world = await open({
+        path: '?cols=status,assignee,due,priority,labels',
+        items,
+        over: {
+          projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items, labels }),
+        },
+      });
+      expect(rowsBox(world).hasAttribute('data-nested')).toBe(false);
+      const row = rowOf(world, TADILAT);
+      const title = within(row).getByTitle(TADILAT);
+      // 15/20 on its line, two lines at most; one in a windowed List.
+      expect(title.parentElement?.className).toContain('max-phone:text-row-phone');
+      expect(title.className).toContain('max-phone:line-clamp-2');
+      expect(title.className).toContain('max-phone:[[data-windowed]_&]:line-clamp-1');
+      const line = within(row).getByRole('button', { name: /^Status of / }).parentElement;
+      // The first label alone, last: the one the line cuts short where it runs out of room.
+      expect(line?.textContent).toMatch(
+        /^In progressNov 25, \d+ days? overdue[A-Z]{2}HighTadilat$/,
+      );
+      // The face keeps the assignee's name for a screen reader.
+      expect(within(must(line)).getByRole('img').getAttribute('aria-label')).not.toBe('');
+      await leave(world);
+    });
+  });
+
+  test('Blocked’s and Blocks’ words stay on the line, after the status', async () => {
+    await onPhone(async () => {
+      const world = await open({ links: [blocksLink(1, id(4), id(6))] });
+      const lineOf = (title: string): string | null | undefined =>
+        within(rowOf(world, title)).getByRole('button', { name: /^Status of / }).parentElement
+          ?.textContent;
+      expect(lineOf(TADILAT)).toMatch(/^In progressBlocks1/);
+      expect(lineOf('Raf montajı')).toMatch(/^To doBlocked/);
+      await leave(world);
+    });
+  });
+
+  test('the status hidden by the view leaves the line without its pill', async () => {
+    await onPhone(async () => {
+      const world = await open({ path: '?cols=assignee,due,priority' });
+      expect(
+        within(rowOf(world, TADILAT)).queryByRole('button', { name: /^Status of / }),
+      ).toBeNull();
+      await leave(world);
+    });
   });
 });

@@ -43,8 +43,8 @@ const far: LinkedItem = {
 };
 const keyOf = (n: number): string => itemKeyOf(PROJECT.key, n);
 /**
- * What a row's marks of one kind read: the desk's beside the title first (its glyph and count alone, D-458), then the phone's
- * line under the title, which keeps the word.
+ * What a row's marks of one kind read: at a desk the one beside the title, its glyph and count alone (D-458); the phone's line
+ * under the title, which keeps the word, is drawn on a phone alone (`list-phone-choose.test.tsx`).
  */
 const marksOf = (row: HTMLElement, kind: 'blocked' | 'blocks'): (string | null)[] =>
   [...row.querySelectorAll(`[data-chip="${kind}"]`)].map((mark) => mark.textContent);
@@ -56,9 +56,9 @@ describe('Blocked on the List and the Board', () => {
       linkedItems: [far],
     });
     const raf = rowOf(world, 'Raf montajı');
-    expect(marksOf(raf, 'blocked')).toEqual(['2', 'Blocked2']);
+    expect(marksOf(raf, 'blocked')).toEqual(['2']);
     expect(raf.textContent).toContain(`Blocked by ${keyOf(4)} Tadilat firması seçimi and 1 more`);
-    expect(marksOf(rowOf(world, 'Tadilat firması seçimi'), 'blocks')).toEqual(['1', 'Blocks1']);
+    expect(marksOf(rowOf(world, 'Tadilat firması seçimi'), 'blocks')).toEqual(['1']);
     expect(rowOf(world, 'Kira sözleşmesi').querySelector('[data-chip]')).toBeNull();
 
     // Done from its status menu: one blocker is left, the far one.
@@ -69,7 +69,7 @@ describe('Blocked on the List and the Board', () => {
     );
     await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
     await waitFor(() => {
-      expect(marksOf(rowOf(world, 'Raf montajı'), 'blocked')).toEqual(['', 'Blocked']);
+      expect(marksOf(rowOf(world, 'Raf montajı'), 'blocked')).toEqual(['']);
     });
     expect(rowOf(world, 'Raf montajı').textContent).toContain(
       'Blocked by TED-9 Tedarikçi onayı (Tedarik)',

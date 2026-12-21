@@ -2802,7 +2802,6 @@ export const tr = {
   'projects.work.collapse': '{title} altındakileri gizle',
   'projects.work.statusOf': '{title} durumu: {status}',
   'projects.work.status': 'Durum',
-  'projects.work.dueLate': '{date}, gecikmiş',
   'projects.list.column.item': 'İş',
   'projects.list.column.status': 'Durum',
   'projects.list.column.start': 'Başlangıç',

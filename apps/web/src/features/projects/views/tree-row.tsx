@@ -334,8 +334,7 @@ export const RowBody = memo(function RowBody({
     ) : null;
   /** Whether this person edits the column's cells in place here (a desk's row, with the right to). */
   const editsHere = (column: EditableColumn): boolean => ctx.editable.includes(column);
-  // Where the List shows its manual order at a desk, a row is carried from its grip, at its box's start edge under the pointer
-  // (D-458): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
+  // Where the List shows its manual order at a desk, a row is carried from its grip, beside its box under the pointer (D-458): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).
   const handled = ctx.order === 'ready' && columns !== null;
   // A phone's row is the box, the title with its line under it, and the status pill: no table of columns (D-429).
   const phoneColumns = hidden.has('status') ? PHONE_COLUMNS : PHONE_COLUMNS_STATUS;
@@ -355,14 +354,15 @@ export const RowBody = memo(function RowBody({
               PINNED_BOX,
             )}
           >
-            {/* Where the List shows its manual order at a desk, a row is carried from its grip, at the box's start edge under
-            the pointer: the title no longer wears a glyph every row repeats (D-458), and a press anywhere else is a click (D-448).
+            {/* Where the List shows its manual order at a desk, a row is carried from its grip, in the 12 px between the box and
+            Item under the pointer: the title no longer wears a glyph every row repeats (D-458), and a press anywhere else is a
+            click (D-448). Not before the box: the frame clips at its edge, and the 8 px there would put the grip on the box.
             Raised over the box's own wider press, which would otherwise take a press on the grip as a choice. */}
             {handled ? (
               <span
                 data-drag-handle=""
                 aria-hidden="true"
-                className="absolute inset-y-0 -left-0-5 z-raised grid w-2-5 cursor-grab place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 active:cursor-grabbing"
+                className="absolute inset-y-0 right-0 z-raised grid w-3 cursor-grab place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 active:cursor-grabbing"
               >
                 <WorkGlyph name="grip" size="sm" />
               </span>

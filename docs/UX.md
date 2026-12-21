@@ -1208,7 +1208,7 @@ offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in 
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
-**dragged** among its siblings of its kind — an item row from its grip, shown under the pointer at the start edge of its box
+**dragged** among its siblings of its kind — an item row from its grip, shown under the pointer between its box and Item
 (`cursor: grab`; D-458), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with

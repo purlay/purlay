@@ -103,6 +103,9 @@ describe('a choice another person’s write of the same field refused, the perso
     expect(within(shown).queryByRole('button', { name: 'Close' })).toBeNull();
     expect(said(shown, 'aria-describedby')).toBe('Your change to Low wasn’t saved.');
     expect(focused()?.textContent).toBe('Keep theirs');
+    // Its line's row holds the List's one stop while it asks, so the row with the focus stays drawn wherever the List scrolls.
+    expect(shown.closest('[role="row"]')?.getAttribute('tabindex')).toBe('0');
+    expect(cellOf(rowOf(world, 'Raf montajı'), 'priority').getAttribute('tabindex')).not.toBe('0');
     // The cell shows their value meanwhile, and nothing says it as saved.
     expect(
       within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Urgent'),

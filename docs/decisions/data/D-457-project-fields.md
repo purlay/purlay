@@ -69,11 +69,15 @@ after it.
    already is changes nothing.
 7. **Snapshot.** The project's fields with their options once, in order; on each item that has a value its `values`, keyed by
    the field's place in that list, each value compact: an option by its place among its field's options, a person by id, a day
-   as text, a tick as `true`. Read in one statement each for values and choices (never one an item) and hashed into the
-   validator in the items' own statement, so a field or option renamed, reordered or deleted answers `200`. Budget: the
-   volume project of 5 000 items with labels, every item holding a value in each of the eight fields a project may have, stays
-   within the snapshot's 600 KB gzipped ceiling with texts of about forty characters (measured in the API's pull request:
-   about 390 KB); the longest texts in every item pass it (point 3).
+   as text, a tick as `true`. Read in one statement each for values and choices (never one an item). The fields and options
+   are hashed into the validator in the items' own statement, with when each was made and the transaction that wrote it, so a
+   field or option made, renamed, reordered or deleted, or made again with a deleted one's id, answers `200`. The values are
+   not hashed: a value changes only with its item's change (point 6), which writes the item's row, and each item's row is hashed
+   with the transaction that last wrote it, so two changes in one millisecond are two. Hashing the values read every value of
+   the project on each unchanged answer, about 9 ms of 22 at the volume project.
+   Budget: the volume project of 5 000 items with labels, every item holding a value in each of the eight fields a project may
+   have, stays within the snapshot's 600 KB gzipped ceiling with texts of about forty characters (measured in the API's pull
+   request: about 390 KB); the longest texts in every item pass it (point 3).
 8. **A move to another project, or out of every one, takes the item's values off in the move's transaction**, as its labels
    (D-439): a field is its project's, and the database would refuse the move otherwise. The same change may give the
    destination's values.

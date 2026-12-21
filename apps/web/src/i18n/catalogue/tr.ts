@@ -2269,6 +2269,8 @@ export const tr = {
   'projects.ideas.notice.decidedTitled': '{name}, “{title}” fikri için karar verdi',
   'projects.ideas.notice.returned': '{name}, yazdığınız bir fikri yeniden karara açtı',
   'projects.ideas.notice.returnedTitled': '{name}, “{title}” fikrini yeniden karara açtı',
+  'projects.ideas.notice.returnedOwn': 'Sonra’ya aldığınız bir fikir yeniden karara açıldı',
+  'projects.ideas.notice.returnedOwnTitled': 'Sonra’ya aldığınız “{title}” yeniden karara açıldı',
   'projects.ideas.notice.shipped':
     '{name}, takip ettiğiniz bir fikrin son işini bitirdi: fikir yayında',
   'projects.ideas.notice.shippedTitled':

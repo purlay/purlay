@@ -25,6 +25,7 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { NoticeSentences } from '../../modules/manifest';
 import { noticesOf } from '../../modules/registry';
 import { useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
@@ -149,26 +150,31 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   // One kind may say several things by a param (a finish or a reopen): that value's words, else the kind's.
   const by = declared?.byParam;
   const value = by === undefined ? undefined : entry.params[by.param];
-  const notice =
+  const said: NoticeSentences | undefined =
     declared === undefined
       ? undefined
-      : { ...declared, ...(typeof value === 'string' ? by?.values[value] : undefined) };
+      : ((typeof value === 'string' ? by?.values[value] : undefined) ?? declared);
   const unread = entry.readAt === null;
   const title = entry.params['title'];
+  const named = typeof title === 'string' && title !== '' ? title : undefined;
   const sentence =
-    notice === undefined
+    said === undefined
       ? t('inbox.updates.unknown', { name: entry.module })
-      : notice.titled !== undefined && typeof title === 'string' && title !== ''
-        ? t(notice.titled, { name, title })
-        : t(notice.words, { name });
+      : said.unsigned === true
+        ? said.titled !== undefined && named !== undefined
+          ? t(said.titled, { title: named })
+          : t(said.words)
+        : said.titled !== undefined && named !== undefined
+          ? t(said.titled, { name, title: named })
+          : t(said.words, { name });
   return (
     <li className={cn('group relative', listRowClasses)}>
       <button
         type="button"
         onClick={() => {
           if (unread) readIds([entry.id]);
-          if (notice === undefined) return;
-          navigate(`/w/${workspace.slug}/${notice.path(entry.subject.id)}`);
+          if (declared === undefined) return;
+          navigate(`/w/${workspace.slug}/${declared.path(entry.subject.id)}`);
         }}
         className={listButtonClasses()}
       >
@@ -179,7 +185,12 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
             unread ? 'bg-accent' : 'bg-transparent',
           )}
         />
-        <Avatar name={name} username={actor?.username ?? name} />
+        {/* Words that name nobody have no face beside them; the column keeps its width, so the rows stay aligned. */}
+        {said?.unsigned === true ? (
+          <span aria-hidden="true" className="size-avatar shrink-0" />
+        ) : (
+          <Avatar name={name} username={actor?.username ?? name} />
+        )}
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 whitespace-nowrap text-label text-ink-muted">
             <Icon name="notifications" size="sm" />

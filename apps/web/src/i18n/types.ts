@@ -84,6 +84,17 @@ export type NamedKey = {
       : never;
 }[MessageKey];
 
+/** The keys whose message takes exactly a `{title}`: a notice's sentence that names its subject and nobody who did it. */
+export type TitleKey = {
+  readonly [K in MessageKey]: IsPlural<K> extends true
+    ? never
+    : [keyof ParamsOf<K>] extends ['title']
+      ? 'title' extends keyof ParamsOf<K>
+        ? K
+        : never
+      : never;
+}[MessageKey];
+
 /** The keys whose message takes exactly a `{name}` and a `{title}`: a notice's sentence that names its subject. */
 export type TitledKey = {
   readonly [K in MessageKey]: IsPlural<K> extends true

@@ -426,4 +426,63 @@ describe('a notice that says one of two things', () => {
     expect(within(main).getByText('Alice reopened “Kira”')).toBeDefined();
     expect(within(main).getByText('Alice finished or reopened “Afiş”')).toBeDefined();
   });
+
+  test('an idea back from a Later its author gave is a reminder naming nobody, with no face; any other return as before', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, { kind: 'idea_returned', params: { title: 'Karanlık mod', reminder: 'own' } }),
+            entry(2, { kind: 'idea_returned', params: { title: 'Çevrimdışı' } }),
+            entry(3, { kind: 'idea_returned', params: { reminder: 'own' } }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    expect(within(main).getByText('An idea you put on Later is back for a decision')).toBeDefined();
+    const own = within(main).getByRole('button', {
+      name: /“Karanlık mod”, which you put on Later, is back for a decision/,
+    });
+    expect(own.textContent).not.toContain('Alice');
+    expect(own.querySelector('[data-avatar]')).toBeNull();
+    const other = within(main).getByRole('button', {
+      name: /Alice brought “Çevrimdışı” back for a decision/,
+    });
+    expect(other.querySelector('[data-avatar]')).not.toBeNull();
+  });
+
+  test('in Turkish, the reminder of one’s own Later names nobody either', async () => {
+    const view = await renderApp(
+      <>
+        <Outlet />
+        <Toaster dismissLabel="Kapat" />
+      </>,
+      {
+        path: '/w/acme/updates',
+        locale: 'tr',
+        api: aSignedInApi({
+          me: () => Promise.resolve(session(['projects'])),
+          projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 1, myOpenCount: 1 }),
+          workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+          readInbox: () => Promise.resolve(),
+          inbox: () =>
+            Promise.resolve(
+              page([
+                entry(1, {
+                  kind: 'idea_returned',
+                  params: { title: 'Karanlık mod', reminder: 'own' },
+                }),
+              ]),
+            ),
+        }),
+      },
+    );
+    expect(await view.findByRole('heading', { level: 1, name: 'Güncellemeler' })).toBeDefined();
+    await settle();
+    const own = view.getByRole('button', {
+      name: /Sonra’ya aldığınız “Karanlık mod” yeniden karara açıldı/,
+    });
+    expect(own.textContent).not.toContain('Alice');
+    expect(own.querySelector('[data-avatar]')).toBeNull();
+  });
 });

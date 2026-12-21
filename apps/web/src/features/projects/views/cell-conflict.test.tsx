@@ -123,6 +123,28 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
+  test('the List’s stop moves to the asking line in a commit of its own, after the dialog’s frame, not nested in it (D-458)', async () => {
+    let sends = 0;
+    // The phase of each commit whose asking line holds the List's one stop.
+    const stopHeldIn: string[] = [];
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: { workItem: () => Promise.resolve(theirs()) },
+      onCommit: (_id, phase) => {
+        const line = dialog()?.closest('[role="row"]');
+        if (line?.getAttribute('tabindex') === '0') stopHeldIn.push(phase);
+      },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    expect(focused()?.textContent).toBe('Keep theirs');
+    expect(must(dialog()).closest('[role="row"]')?.getAttribute('tabindex')).toBe('0');
+    // A nested update is React drawing the List again inside the commit that drew the dialog, before the browser may paint
+    // it: the frame the conflict dialog's budget holds. The stop is a transition, drawn after that frame.
+    expect(stopHeldIn[0]).toBe('update');
+    await leave(world);
+  });
+
   test('Keep theirs pressed keeps theirs and gives the cell back; a press elsewhere keeps theirs and leaves the focus there', async () => {
     // Each send meets a newer write of theirs: Urgent, High, then Medium, each choice of Low asked about.
     let reads = 0;

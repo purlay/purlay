@@ -59,6 +59,29 @@ sets of its 5 000 ids in `useKeptPlace`; the closed bulk delete's words). What i
 screen drawn again, the rows' second pass that hands the focus back, and the layout the held heading reads (status change
 p95 16–20 ms in the same runs, against 14 ms here before: this machine reads slower now). The line stays in the test.
 
+#2106 took three more passes out of the save's task. The focus handed back to a cell that already holds the tab stop is
+given at once, not asked of two more renders of every drawn row (`windowed-rows.tsx`). The Projects toast is one object, so
+the views' bar, memoised on it, is no longer drawn again for an item's change (D-369). A parent's row is drawn again only
+when its children's count or done count changes, not when a child's title does. Measured p95 15.9–16.5 ms in four of five
+runs and 21.9 ms in the fifth (a busy machine: the row steps were slow in that run too); 50 saves pooled, p50 13.9 and p95
+16.5 ms. #2073's code, measured between them in the same session on 2026-12-21, gave p95 22.2–25.3 ms (pooled p50 18.2,
+p95 24.5). So the line is met at the median and stands at its edge at p95. The first save of a page is the slowest
+(16.1–17.8 ms: its code runs for the first time); the nine after it take 11.4–16.0 ms. A trace of the key's task (10 saves,
+medians, the trace's own cost included) gives 20.7 → 15.0 ms:
+
+| Part | Before | After |
+|---|---|---|
+| React's render: the screen, the List, the edited row (the views' bar and two row passes before) | 9.8 | 5.9 |
+| Commit's layout effects: the focus handed back, one forced style and layout (two layouts before) | 3.1 | 2.4 |
+| Commit's DOM changes: the field and its hint taken away | 2.5 | 2.1 |
+| The request sent in the key's turn (D-366) | 1.0 | 0.9 |
+| The snapshot's patch and the cancelled read | 0.5 | 0.5 |
+| Passive effects | 0.4 | 0.5 |
+| Other: the browser's own, microtasks, the key's handler | 3.2 | 2.6 |
+
+The toast and its words are not in this frame: they follow the server's answer. Cutting further would mean the screen not
+drawn again for one item's change, or the request sent after the frame (against D-366).
+
 **Rejected.**
 - *Blur cancels the title*: the spec saves on blur; a title typed and left is a title meant.
 - *Drag from anywhere and click-to-edit only on a second click*: a press that might become a drag delays every edit, and a
@@ -96,7 +119,8 @@ Created by, Edited by and Last edited.
 **Budgets of the choice editors** (the same run's way). A cell's menu opened by Enter, to its frame: ≤ 100 ms (p95 34–35 ms
 locally). A choice in it, the new priority in the document: the spec's 16 ms line, measured p95 24–27 ms locally since
 #2073 (p50 21–22; from p95 33–36 ms before it), about a title's save above, so not met yet either; the line stays in the
-test. The status pill's own
+test. Since #2106, p95 19.0–23.8 ms (p50 16.2–18.6) in the five runs above, against 23.5–27.2 (p50 20.1–22.4) for #2073's
+code in the same session: still over the line. The status pill's own
 change is as on main: p50 to the document 7.4 ms, to the frame 25.4 ms, against main's 7.5–8.2 and 25.1–27.2 ms. (While the
 pill's press began the cell's edit, its frame was p50 31–33 ms: that is why the pill keeps its own menu.)
 

@@ -33,9 +33,11 @@ after it.
    items, every item holding a value in each field: eight fields of mixed kinds with texts of about forty characters stay
    within its 600 KB gzipped ceiling (about 390 KB, with labels and links); with every text at its 200 characters, eight mixed
    fields are about 670 KB and eight texts about 1.9 MB, where twenty mixed fields were about 1.5 MB and twenty texts 4.3 MB.
-   The ceiling is held for the expected project, not for every item filling every text to its end. Loading the values of only
-   the fields a view shows, when it shows them, comes later and raises the limit with it. Eight also fits every saved view (32 columns, D-431's `SAVED_VIEW_COLUMNS_MAX`, the List
-   having eleven of its own with Labels). 50 options a field (`FIELD_OPTIONS_MAX`); a multi-select item may tick every one.
+   So: about 392 KB with realistic data, about 1.9 MB at the worst. The worst is accepted and measured (the volume test prints
+   it), not refused by the server (the owner and the coordinator, 2026-12-21). Loading the values of only the fields a view
+   shows, when it shows them, comes with the web's field screens in v0.20 or right after (#2102), and raises the limit with
+   it. Eight also fits every saved view (32 columns, D-431's `SAVED_VIEW_COLUMNS_MAX`, the List having eleven of its own with
+   Labels). 50 options a field (`FIELD_OPTIONS_MAX`); a multi-select item may tick every one.
 4. **The data model: a definition table, an option table, and a value a row** (option B of the road map; A and C rejected
    below). `projects/0031`:
    - `project_fields` (`name`, `name_key`, `kind`, the number's `number_format`, `currency`, `decimals` as columns of their
@@ -84,7 +86,7 @@ after it.
     and a filter keeps clauses on fields. A view naming a field since deleted reads without it, as one naming a deleted label
     does; the server does not check that a view's fields exist.
 12. **Trail**: `project.fields_changed` for a field or an option made, renamed or deleted (their words, as
-    `project.labels_changed`); a new format, tone or order is not recorded, nor an item's values (as its other fields are not).
+    `project.labels_changed`), a field's first options each, as an option made later is; a new format, tone or order is not recorded, nor an item's values (as its other fields are not).
 13. **Exports and erasure.** The workspace's export holds all four tables; a person's own export holds none (the work's, not a
     person's, as labels). The workspace purge empties them by name.
 14. **Templates** (the owner, 2026-12-21): a project template carries its fields' definitions and their options, in order; a

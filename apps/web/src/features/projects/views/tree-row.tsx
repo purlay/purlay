@@ -236,6 +236,17 @@ interface RowBodyProps {
   readonly ctx: RowContext;
 }
 
+/** How many of the items under a row are done: with how many there are, all the row draws of them (its "2/5"). */
+const doneAmong = (under: readonly SnapshotItem[]): number =>
+  under.filter((child) => child.state === 'done').length;
+
+/**
+ * Whether the items under a row draw it the same: as many, as many of them done. A child's title or date saved leaves its
+ * parent's row as drawn (D-448).
+ */
+export const sameUnder = (a: readonly SnapshotItem[], b: readonly SnapshotItem[]): boolean =>
+  a === b || (a.length === b.length && doneAmong(a) === doneAmong(b));
+
 /** The same row, whatever new line object a change of another item made for it. */
 const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.line.item === b.line.item &&
@@ -245,7 +256,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.line.hasChildren === b.line.hasChildren &&
   a.line.expanded === b.line.expanded &&
   a.line.overdueBelow === b.line.overdueBelow &&
-  a.under === b.under &&
+  sameUnder(a.under, b.under) &&
   a.noted === b.noted &&
   a.movingBack === b.movingBack &&
   a.opened === b.opened &&
@@ -326,7 +337,7 @@ export const RowBody = memo(function RowBody({
   const overdue = item.state === 'open' && due !== null && due < work.today;
   const done = item.state === 'done';
   const key = keyOf(item);
-  const childrenDone = children.filter((child) => child.state === 'done').length;
+  const childrenDone = doneAmong(children);
   const worn = labelsWorn(item, work.labels);
   /** An editor of this row's cell: its item, its key, and the List's side of it for the column it edits. */
   const choiceOf = (column: EditableColumn): ChoiceEditorProps => ({

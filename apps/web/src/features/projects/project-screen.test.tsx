@@ -2264,26 +2264,73 @@ describe('waiting and failing', () => {
 });
 
 describe('somebody else’s write', () => {
-  test('landing between is said beside the row, with their name', async () => {
-    const world = await open({
-      over: {
-        updateWorkItem: (_workspace, itemId, request) =>
-          Promise.resolve({
-            ...recordOf(ITEMS.find((each) => each.id === itemId) ?? item(99)),
-            statusId: request.status ?? TODO,
-            title: 'Raf montajı ve etiket',
-            previousUpdatedBy: IDS.alice,
-          } as ChangedWorkItem),
-      },
-    });
+  /** The List's note line under a row (D-458): what it says, and where. */
+  const noteLine = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('[data-note-line]');
+  const landedMeanwhile = {
+    updateWorkItem: (
+      _workspace: string,
+      itemId: string,
+      request: { status?: string },
+    ): Promise<ChangedWorkItem> =>
+      Promise.resolve({
+        ...recordOf(ITEMS.find((each) => each.id === itemId) ?? item(99)),
+        statusId: request.status ?? TODO,
+        title: 'Raf montajı ve etiket',
+        previousUpdatedBy: IDS.alice,
+      } as ChangedWorkItem),
+  };
+
+  test('landing between is said on the List’s line under the row, whole, and stays until its OK (D-458, #2026)', async () => {
+    const world = await open({ over: landedMeanwhile });
+    jest.useFakeTimers();
+    try {
+      const clocked = person({ advanceTimers: jest.advanceTimersByTime });
+      await clocked.click(
+        within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
+      );
+      await onTheClock(0);
+      await clocked.click(world.view.getByRole('menuitemradio', { name: /In progress/ }));
+      await onTheClock(0);
+      const line = must(noteLine());
+      expect(line.textContent).toContain('Changed by Ayşe Yılmaz meanwhile: title');
+      // Not beside the title, where it was cut to an ellipsis.
+      expect(rowOf(world, 'Raf montajı').textContent).not.toContain('meanwhile');
+      // The page's ten seconds pass: on the List it stays, so the rows under it never move by themselves.
+      await onTheClock(11_000);
+      expect(noteLine()).toBe(line);
+      act(() => {
+        within(line).getByRole('button', { name: 'OK' }).focus();
+      });
+      await clocked.keyboard('{Enter}');
+      await onTheClock(0);
+      expect(noteLine()).toBeNull();
+      expect(document.activeElement?.closest('[data-item-id]')?.getAttribute('data-item-id')).toBe(
+        id(6),
+      );
+    } finally {
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      jest.useRealTimers();
+    }
+    await leave(world);
+  });
+
+  test('said on the List and the Board then chosen, it goes: it is not carried beside the card', async () => {
+    const world = await open({ over: landedMeanwhile });
     await person().click(
       within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
     );
     await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
     await settle();
-    expect(rowOf(world, 'Raf montajı').textContent).toContain(
-      'Changed by Ayşe Yılmaz meanwhile: title',
-    );
+    expect(noteLine()?.textContent).toContain('Changed by Ayşe Yılmaz meanwhile: title');
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
+    await settle();
+    // Only the page's spoken line still holds the words it said; the card says nothing of it.
+    const card = must(world.main().querySelector<HTMLElement>(`[data-item-id="${id(6)}"]`));
+    expect(card.textContent).toContain('Raf montajı ve etiket');
+    expect(card.textContent).not.toContain('meanwhile');
     await leave(world);
   });
 
@@ -2303,7 +2350,7 @@ describe('somebody else’s write', () => {
     );
     await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
     await settle();
-    expect(rowOf(world, 'Raf montajı').textContent).toContain('Changed elsewhere meanwhile: title');
+    expect(noteLine()?.textContent).toContain('Changed elsewhere meanwhile: title');
     await leave(world);
   });
 

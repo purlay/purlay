@@ -50,12 +50,32 @@ interface FieldConflict {
 }
 
 /**
- * How the view said a conflict: in its dialog under the cell, the person still there; or not, the person having moved on, so
- * the screen says these words on the row's refusal line (`role="alert"`) with Use mine, and takes no focus.
+ * A piece of a sentence the List says: plain words, a person's name (kept on one line) or a value (named in the ink), so the
+ * name and the values read first.
  */
-export type ConflictSaid =
-  | { readonly in: 'dialog' }
-  | { readonly in: 'line'; readonly words: string; readonly more: string };
+export interface Phrase {
+  readonly text: string;
+  readonly mark: 'plain' | 'name' | 'value';
+}
+export type Sentence = readonly Phrase[];
+
+/** What a conflict says: whose value stands, and that the person's was not saved. */
+export interface ConflictWords {
+  readonly theirs: Sentence;
+  readonly mine: Sentence;
+}
+
+/** A sentence's words, as a toast or a screen reader's text says them. */
+export const plainOf = (sentence: Sentence): string =>
+  sentence.map((phrase) => phrase.text).join('');
+
+/**
+ * How the view said a conflict: always on the note line under the row (D-458), which the screen keeps until it is answered.
+ * Whether that line asks as a dialog, the person still on the cell, is the view's own.
+ */
+export interface ConflictSaid {
+  readonly words: ConflictWords;
+}
 
 /**
  * What the view that asked for a change says itself, instead of the screen beside its row (a cell edited in place, D-448):
@@ -119,10 +139,10 @@ export interface Note {
   /** A refused finish over open blockers: kept until dismissed or the row's next change, with its line under the row. */
   readonly blocked?: BlockedRefusal | undefined;
   /**
-   * A same-field conflict the List could not ask in its dialog (the person moved on, spec §7.4): kept until dismissed, Use mine
-   * pressed or the row's next change, said by its line under the row alone (`role="alert"`), never by a toast as well.
+   * A same-field conflict of a List cell (spec §7.4, D-458): kept until Keep theirs, Use mine or the row's next change, said by
+   * its note line under the row alone, never by a toast as well; `words` are the line's, `words`/`more` above their plain text.
    */
-  readonly conflict?: { readonly useMine: () => void } | undefined;
+  readonly conflict?: { readonly useMine: () => void; readonly words: ConflictWords } | undefined;
 }
 
 /** The project's items and what is drawn around them, from the screen: what every view of a project draws from. */

@@ -1,12 +1,15 @@
 /**
- * A List cell's save another person's write beat to the same field (spec §7.4, shot 15): the cell shows their value, underlined,
- * and a dialog under it says who changed it to what, and that the person's value was not saved — Keep theirs (the focus, and
- * Escape) or Use mine, of equal weight. Its name and description are its only announcement. It takes the focus only from its own
- * cell: a person who moved on is told on the row's refusal line instead (`tree-view.tsx`), and nothing is taken from them.
+ * The List's note line under a row (D-458): one quiet look, the table head's surface and a hairline, for what the List says of a
+ * row that is not an error. A same-field conflict of a cell's save (spec §7.4, D-448), the amber alert: who changed the field
+ * to what, and that the person's value was not saved, with **Keep theirs** (ghost) and **Use mine** (secondary). Another
+ * person's change to other fields meanwhile, the info mark and OK. Its words wrap; nothing is cut beside the title (#2026).
+ *
+ * A conflict asks as a dialog (`role="alertdialog"`, named by its first sentence, described by its second) while the person is
+ * still on the cell it is about: Keep theirs takes the focus, Tab and Shift+Tab stay on its two answers, Escape and Keep theirs
+ * give the cell its focus back, and a press or the focus elsewhere keeps theirs and leaves the focus where it went. Moved on,
+ * it is said (`role="alert"`) and takes nothing. The line under the row moves the rows below it; its height is read as drawn.
  */
-import * as Popover from '@radix-ui/react-popover';
-import { useId, useRef } from 'react';
-import { lengthPx } from '@purlay/tokens';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { labelsWorn, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
@@ -14,17 +17,10 @@ import { cn } from '../../../ui/cn';
 import { timeWords } from '../estimate';
 import { shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
-import { workMenuContentClasses } from '../parts/work-menu';
+import { WorkGlyph } from '../parts/work-glyph';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { isChosenColumn, type EditableColumn } from './cell-edit';
-import { EditorScope, isOnCell } from './cell-editor';
-import type { ProjectWork } from './project-views';
-
-/** What the dialog says: whose value stands, and that the person's was not saved. */
-export interface ConflictWords {
-  readonly theirs: string;
-  readonly mine: string;
-}
+import type { ConflictWords, Phrase, ProjectWork, Sentence } from './project-views';
 
 /** What a cell's value reads as in a sentence; null where the cell holds none (no date, nobody, no priority). */
 const valueOf = (
@@ -59,9 +55,28 @@ const valueOf = (
   }
 };
 
+/** Where a name or a value goes in a sentence of the catalogue's: a mark the catalogue never holds. */
+const NAME_SLOT = '\u{E000}';
+const VALUE_SLOT = '\u{E001}';
+
+/** A sentence of the catalogue's, its slots filled with the name and the value, each a phrase of its own. */
+const sentenceOf = (text: string, name: string, value: string | null): Sentence =>
+  text
+    .split(/(\u{E000}|\u{E001})/u)
+    .filter((part) => part !== '')
+    .map((part): Phrase =>
+      part === NAME_SLOT
+        ? { text: name, mark: 'name' }
+        : part === VALUE_SLOT
+          ? { text: value ?? '', mark: 'value' }
+          : { text: part, mark: 'plain' },
+    );
+
 /**
- * The dialog's two sentences (spec §12): "Jonas Berg changed the priority to Urgent while you were editing" and "Your change
- * to Low wasn't saved." `current` is the item with their value; `wanted`, with the person's.
+ * The note's two sentences (spec §12, #2025): "Jonas Berg changed the priority to Urgent while you were editing." and "Your
+ * change to Low wasn't saved." — each ending in its full stop, the name and the values marked. Turkish names the field with
+ * "olarak değiştirdi", so no suffix is put on a person's name or a status ("… yaptı" read oddly for both). `current` is the
+ * item with their value; `wanted`, with the person's.
  */
 export const conflictWords = (
   t: Translate,
@@ -77,11 +92,14 @@ export const conflictWords = (
   const theirs = valueOf(t, locale, work, column, current);
   const mine = valueOf(t, locale, work, column, wanted);
   return {
-    theirs:
+    theirs: sentenceOf(
       theirs === null
-        ? t('projects.list.conflict.cleared', { name, field })
-        : t('projects.list.conflict.changed', { name, field, value: theirs }),
-    mine:
+        ? t('projects.list.conflict.cleared', { name: NAME_SLOT, field })
+        : t('projects.list.conflict.changed', { name: NAME_SLOT, field, value: VALUE_SLOT }),
+      name,
+      theirs,
+    ),
+    mine: sentenceOf(
       mine === null
         ? t('projects.list.conflict.mineCleared', {
             field: t(`projects.list.conflict.clearing.${column}`),
@@ -90,129 +108,220 @@ export const conflictWords = (
             isChosenColumn(column)
               ? 'projects.list.conflict.mineChosen'
               : 'projects.list.conflict.mineTyped',
-            {
-              value: mine,
-            },
+            { value: VALUE_SLOT },
           ),
+      name,
+      mine,
+    ),
   };
 };
 
-/** How the dialog closed: by a key or a button (the focus goes back to the cell), or by a press or a focus elsewhere. */
+/** How a note was answered: by a key or a button (the focus goes back to the cell), or by a press or a focus elsewhere. */
 export type ConflictEnd = 'key' | 'away';
 
-/** The conflict the List asks under a cell, one at a time: which cell, what it says, and the person's two answers. */
-export interface ShownConflict {
-  readonly itemId: string;
-  readonly column: EditableColumn;
-  readonly words: ConflictWords;
-  readonly keep: (how: ConflictEnd) => void;
-  readonly useMine: () => void;
+/** A sentence drawn: a name kept on one line, a value in the ink, both a step heavier than the words around them. */
+const Said = ({
+  sentence,
+  id,
+}: {
+  readonly sentence: Sentence;
+  readonly id?: string;
+}): React.JSX.Element => (
+  <span id={id}>
+    {sentence.map((phrase, at) =>
+      phrase.mark === 'plain' ? (
+        phrase.text
+      ) : (
+        <b
+          // A sentence's phrases are fixed in place: their order is their identity.
+          key={at}
+          className={cn('font-medium text-ink', phrase.mark === 'name' && 'whitespace-nowrap')}
+        >
+          {phrase.text}
+        </b>
+      ),
+    )}
+  </span>
+);
+
+interface NoteLineBase {
+  /** Its height as drawn, read again whenever it changes: the List's window places the rows under it by it. */
+  readonly onHeight: (height: number) => void;
 }
 
-/** Where the dialog stands: a step under the cell, two steps in from the window's edge, as a cell's menu does. */
-const CARD_GAP_PX = lengthPx['space-1'];
-const CARD_EDGE_PX = lengthPx['space-2'];
+export type NoteLineProps = NoteLineBase &
+  (
+    | {
+        /** A same-field conflict: their value stands until the person decides. */
+        readonly kind: 'conflict';
+        readonly words: ConflictWords;
+        /** Asked as a dialog: the person is still on the cell it is about. */
+        readonly asking: boolean;
+        /** Keep theirs: nothing is sent, their value stays. */
+        readonly onKeep: (how: ConflictEnd) => void;
+        /** Use mine: the person's value sent again, against the item as it now is. */
+        readonly onUseMine: () => void;
+      }
+    | {
+        /** Another person's change to other fields, said meanwhile (already said aloud by the screen). */
+        readonly kind: 'changed';
+        readonly words: string;
+        readonly onDone: () => void;
+      }
+  );
 
-export const CellConflict = ({
-  column,
-  words,
-  onKeep,
-  onUseMine,
-}: {
-  /** The cell's column: what counts as the person being on it (`isOnCell`). */
-  readonly column: EditableColumn;
-  readonly words: ConflictWords;
-  /** Keep theirs: nothing is sent, their value stays. */
-  readonly onKeep: (how: ConflictEnd) => void;
-  /** Use mine: the person's value sent again, against the item as it now is. */
-  readonly onUseMine: () => void;
-}): React.JSX.Element => {
+/**
+ * The note line's own box, closed by the rows' hairline: past the box's column, its card starting on the item's key and
+ * ending a step in from the frame.
+ */
+const LINE = 'border-b-hairline border-table-divider pl-9 max-phone:pl-0';
+const LINE_INSET = 'pb-2 pr-2 pl-8 max-phone:px-4';
+const CARD =
+  'flex items-start gap-2-5 rounded-row border-hairline border-table-divider bg-table-head px-3 py-2 text-note text-ink-secondary max-phone:flex-wrap';
+const ACTIONS = 'flex shrink-0 items-center gap-1-5 max-phone:w-full max-phone:justify-end';
+
+export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
   const { t } = useI18n();
+  const { onHeight } = props;
   const nameId = useId();
   const descriptionId = useId();
-  const anchor = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const settled = useRef(false);
-  const end = (then: () => void): void => {
-    if (settled.current) return;
+  const asking = props.kind === 'conflict' && props.asking;
+  // Read before the frame is painted, so the rows under it are placed by its height, never first by a guess.
+  useLayoutEffect(() => {
+    const drawn = box.current;
+    if (drawn === null) return;
+    const measure = (): void => {
+      onHeight(drawn.offsetHeight);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(drawn);
+    return (): void => {
+      watch.disconnect();
+    };
+  }, [onHeight]);
+  // Asked, Keep theirs takes the focus, once; the line scrolls into view with it.
+  useLayoutEffect(() => {
+    if (asking) keep.current?.focus();
+  }, [asking]);
+  const keepWith = (how: ConflictEnd): void => {
+    if (props.kind !== 'conflict' || settled.current) return;
     settled.current = true;
-    then();
+    props.onKeep(how);
   };
+  // A press anywhere outside the asked line keeps theirs, as a dialog's outside press closes it.
+  useLayoutEffect(() => {
+    if (!asking) return;
+    const outside = (event: PointerEvent): void => {
+      if (event.target instanceof Node && dialog.current?.contains(event.target) === true) return;
+      keepWith('away');
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return (): void => {
+      document.removeEventListener('pointerdown', outside, true);
+    };
+  });
+
+  if (props.kind === 'changed')
+    return (
+      <div ref={box} data-note-line="" className={LINE}>
+        <div className={LINE_INSET}>
+          <div data-note-card="" className={CARD}>
+            <WorkGlyph name="info" className="mt-0-5 shrink-0 text-ink-tertiary" />
+            <p className="m-0 min-w-0 flex-1 self-center text-pretty">{props.words}</p>
+            <div className={ACTIONS}>
+              <WorkButton tier="ghost" height="small" press="grown" onClick={props.onDone}>
+                {t('projects.list.note.done')}
+              </WorkButton>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+  const { words, onUseMine } = props;
   return (
-    <Popover.Root open>
-      {/* Under the whole cell, at its end edge, where its value is read. */}
-      <Popover.Anchor ref={anchor} className="pointer-events-none absolute inset-0" />
-      <Popover.Portal>
-        <EditorScope>
-          <Popover.Content
-            {...{ [CELL_EDITOR]: '' }}
-            role="alertdialog"
-            aria-labelledby={nameId}
-            aria-describedby={descriptionId}
-            side="bottom"
-            align="end"
-            sideOffset={CARD_GAP_PX}
-            collisionPadding={CARD_EDGE_PX}
-            // Keep theirs takes the focus only from the cell it is about: the person is still there (spec §7.4).
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              const cell = anchor.current?.parentElement;
-              if (cell !== undefined && cell !== null && isOnCell(cell, column))
-                keep.current?.focus({ preventScroll: true });
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-            }}
-            onEscapeKeyDown={(event) => {
-              event.preventDefault();
-              end(() => {
-                onKeep('key');
-              });
-            }}
-            onPointerDownOutside={() => {
-              end(() => {
-                onKeep('away');
-              });
-            }}
-            onFocusOutside={() => {
-              end(() => {
-                onKeep('away');
-              });
-            }}
-            // Its two buttons hold the focus while it is open, as an alert dialog's do: the popover's focus scope loops Tab
-            // and Shift+Tab between them.
-            className={cn(workMenuContentClasses, 'flex w-hovercard flex-col gap-3 p-3')}
-          >
-            <div className="flex flex-col gap-1 px-0-5">
-              <p id={nameId} className="m-0 text-row text-ink">
-                {words.theirs}
-              </p>
-              <p id={descriptionId} className="m-0 text-row text-ink-secondary">
-                {words.mine}
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <WorkButton
-                ref={keep}
-                onClick={() => {
-                  end(() => {
-                    onKeep('key');
-                  });
-                }}
-              >
-                {t('projects.list.conflict.keepTheirs')}
-              </WorkButton>
-              <WorkButton
-                onClick={() => {
-                  end(onUseMine);
-                }}
-              >
-                {t('projects.panel.useMine')}
-              </WorkButton>
-            </div>
-          </Popover.Content>
-        </EditorScope>
-      </Popover.Portal>
-    </Popover.Root>
+    <div ref={box} data-note-line="" className={LINE}>
+      <div className={LINE_INSET}>
+        <div
+          ref={dialog}
+          data-note-card=""
+          {...(asking
+            ? {
+                role: 'alertdialog',
+                'aria-labelledby': nameId,
+                'aria-describedby': descriptionId,
+                // Keys pressed in it are its own, never a step of the List's (`windowed-rows.tsx`) or an editor's.
+                [CELL_EDITOR]: '',
+                onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>): void => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    keepWith('key');
+                    return;
+                  }
+                  if (event.key !== 'Tab') return;
+                  // Its two answers hold the focus while it asks, as an alert dialog's do.
+                  const answers = [...(dialog.current?.querySelectorAll('button') ?? [])];
+                  const first = answers[0];
+                  const last = answers.at(-1);
+                  const from = document.activeElement;
+                  const to = event.shiftKey
+                    ? from === first
+                      ? last
+                      : undefined
+                    : from === last
+                      ? first
+                      : undefined;
+                  if (to === undefined) return;
+                  event.preventDefault();
+                  to.focus();
+                },
+                onBlur: (event: React.FocusEvent<HTMLDivElement>): void => {
+                  const to = event.relatedTarget;
+                  if (to === null || dialog.current?.contains(to) === true) return;
+                  keepWith('away');
+                },
+              }
+            : { role: 'alert' })}
+          className={CARD}
+        >
+          <WorkGlyph name="alert" className="mt-0-5 shrink-0 text-pill-amber-ink" />
+          <p className="m-0 min-w-0 flex-1 self-center text-pretty">
+            <Said sentence={words.theirs} id={nameId} />{' '}
+            <Said sentence={words.mine} id={descriptionId} />
+          </p>
+          <div className={ACTIONS}>
+            <WorkButton
+              ref={keep}
+              tier="ghost"
+              height="small"
+              press="grown"
+              onClick={() => {
+                keepWith('key');
+              }}
+            >
+              {t('projects.list.conflict.keepTheirs')}
+            </WorkButton>
+            <WorkButton
+              tier="secondary"
+              height="small"
+              press="grown"
+              onClick={() => {
+                if (settled.current) return;
+                settled.current = true;
+                onUseMine();
+              }}
+            >
+              {t('projects.panel.useMine')}
+            </WorkButton>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

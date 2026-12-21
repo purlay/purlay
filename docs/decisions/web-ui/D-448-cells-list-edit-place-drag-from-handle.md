@@ -4,6 +4,8 @@
 
 *Amended by D-458 (point 11): the Status and Priority menus open 4px under the whole cell, on the chosen value, named by their column, each digit a keycap said as `aria-keyshortcuts` (points 9 and 10).*
 
+*Amended by D-458 (point 12): the conflict's dialog and its refusal line are one note line under the row, in the table head's surface, Keep theirs a ghost and Use mine a secondary, the words ending with a full stop; the cell's red underline is gone; a write that landed meanwhile is the same line with OK, kept on the List until answered (point 13).*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 8; the number
 is provisional and may be renumbered at merge).**
 After D-446 a cell of the List took the focus but edited nothing: Enter and F2 opened the item in the panel, so a title or an

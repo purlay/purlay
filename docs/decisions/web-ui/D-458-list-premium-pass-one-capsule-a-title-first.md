@@ -58,6 +58,22 @@ head and column rules with soft tags, brought back the column lines the owner re
     by its key ("Priority of {key}"). The pill keeps its own name. On a phone, where a row has no cells, the pill's menu is
     as it was. Measured (1440, light/dark): keycap digit 5.93/6.16 on the card, 5.40/5.40 on the reached choice; the check
     6.10/7.25; DOM per row unchanged (60–84, mean 68).
+12. **Somebody else's write is a note line under the row** (L5, #2025, #2026). A conflict and a write that landed
+    meanwhile are one line in the flow under their row (`NoteLine` in `cell-conflict.tsx`, a `note` line of the tree): a
+    card in `table-head` with a hairline in `table-divider` and the row radius, starting on the item's key, its words
+    13/20 in `ink-secondary`, a person's name and the values in 500 `ink`, never cut (`text-pretty`, wrapping). A conflict
+    wears the amber alert (`pill-amber-ink`) and two answers, **Keep theirs** as a ghost and **Use mine** as a secondary,
+    28px; no ×, no red. Asked on the cell, the line is the dialog D-448 point 13 drew (`role="alertdialog"`, named by its
+    first sentence, described by its second, Keep theirs focused, Tab kept between the two, Escape keeping theirs with the
+    cell's focus back, a press or the focus outside keeping theirs); moved on, it is `role="alert"` and takes no focus. A
+    write that landed meanwhile wears the info glyph in `ink-tertiary` and one ghost **OK**; on the List it stays until OK
+    or the row's next change (the page's ten seconds would move the rows under it by themselves), and choosing another
+    view clears it. The words end with a full stop; Turkish names the field and the value with "olarak" ("{name} siz
+    düzenlerken önceliği Acil olarak değiştirdi."), so no ending is put on a person's or a status's name. The cell's red
+    underline under a conflict is gone: the line under the row says it. Measured (1440, light/dark): words 8.94/9.99,
+    names and values 16.68/16.58, the alert 5.65/11.70, the info glyph 5.59/6.48, Use mine 17.72/15.78; the line is 46px at
+    a desk (one line of words) and 108px on a phone (two), measured into the rows' heights; DOM per row at rest unchanged
+    (60–84, mean 68).
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.

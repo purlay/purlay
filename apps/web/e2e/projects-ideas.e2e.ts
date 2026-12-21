@@ -6,7 +6,7 @@
  *
  * Each test is a newcomer in a workspace of their own (`workspaceFor`), so what it photographs and counts is its own.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { messageId, type Idea } from '@purlay/types';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 import { admitGuest } from './guest-fixture';
@@ -176,6 +176,88 @@ test.describe('Fikirler', () => {
     await page.keyboard.press('y');
     await expect(panel.getByRole('textbox', { name: 'Reason' })).toHaveCount(0);
     await expectNoAxe(page.locator('html'));
+  });
+
+  test('the decision bar fits a phone’s width in each of its states, in English and Turkish, no word broken and nothing past its edge (#2097)', async ({
+    newcomer,
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const { owner, workspace } = await aPlace(newcomer);
+    const awaiting = await capture(owner, workspace.id, 'Projeyi şablon olarak kaydet');
+    const later = await capture(owner, workspace.id, 'Takvimde haftayı pazartesi başlat');
+    await owner.api.post(`/api/workspaces/${workspace.id}/ideas/${later.id}/decision`, {
+      value: 'later',
+      reason: 'Önce hafta başı ayarı gelsin.',
+      revisitIn: '1m',
+      basedOn: null,
+    });
+    const english = await owner.page();
+    await openIdeas(english, workspace.slug);
+    // The same owner whose browser is Turkish: its words are the longest the bar holds.
+    const context = await browser.newContext({
+      baseURL: new URL(english.url()).origin,
+      reducedMotion: 'reduce',
+      locale: 'tr-TR',
+      storageState: await english.context().storageState(),
+    });
+    await skipReleaseNotes(context);
+    const turkish = await context.newPage();
+    for (const page of [english, turkish]) {
+      const panel = page.locator('[data-idea-panel]');
+      /**
+       * The foot `inBar` is in: every line of a control's words laid on one line, the three choices on one, the foot as wide as
+       * its box and the page as wide as the window.
+       */
+      const expectFits = async (inBar: Locator, state: string): Promise<void> => {
+        const broken = await inBar.evaluate((control) => {
+          const found: string[] = [];
+          // The panel's foot: its child that holds the bar, whatever comes before it.
+          const element = control.closest('[data-idea-panel] > *');
+          if (element === null) return ['no foot'];
+          if (element.scrollWidth > element.clientWidth) found.push('the foot overflows');
+          if (document.documentElement.scrollWidth > window.innerWidth)
+            found.push('the page is wider than the window');
+          // Do, Later and No keep one line together.
+          const choices = [...element.querySelectorAll('button[aria-keyshortcuts]')].map((choice) =>
+            Math.round(choice.getBoundingClientRect().top),
+          );
+          if (new Set(choices).size > 1) found.push('the three choices break across lines');
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            const words = node.textContent?.trim() ?? '';
+            // A sentence of help may wrap; a control's words may not.
+            if (words === '' || node.parentElement?.closest('button, [role="group"]') === null)
+              continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+            if (lines.size > 1) found.push(`“${words}” wraps`);
+          }
+          return found;
+        });
+        expect(broken, state).toEqual([]);
+      };
+      for (const width of [390, 320]) {
+        const at = `${page === english ? 'en' : 'tr'} ${String(width)}`;
+        await page.setViewportSize({ width, height: 844 });
+        // Opened by its address: on a phone the panel is a dialog over the shell, so the panel is what is waited for.
+        await page.goto(`/w/${workspace.slug}/projects/ideas?idea=${awaiting.id}`);
+        const choice = panel.getByRole('button', { name: /^(Do|Yap)$/ });
+        await expect(choice).toBeVisible();
+        await expectFits(choice, `${at}: the three choices`);
+        await panel.getByRole('button', { name: /^(Later|Sonra)$/ }).click();
+        await expect(panel.getByRole('textbox', { name: /^(Reason|Gerekçe)$/ })).toBeFocused();
+        await expectFits(choice, `${at}: Later's return and its reason`);
+        await page.goto(`/w/${workspace.slug}/projects/ideas?tab=decided&idea=${later.id}`);
+        const reconsider = panel.getByRole('button', {
+          name: /^(Reconsider now|Şimdi yeniden değerlendir)$/,
+        });
+        await expect(reconsider).toBeVisible();
+        await expectFits(reconsider, `${at}: a Later decided`);
+      }
+    }
+    await context.close();
   });
 
   test('a guest has no Fikirler: not on the rail, and its address says it is not theirs', async ({

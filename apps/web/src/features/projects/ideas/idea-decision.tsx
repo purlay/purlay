@@ -23,7 +23,7 @@ import { Kbd } from '../../../ui/kbd';
 import { shortDay } from '../health-words';
 import { segmentLook } from '../parts/density-switch';
 import { Face } from '../parts/face';
-import { pillLook, type Hue } from '../parts/pill';
+import { PILL_HUE, pillLook, type Hue } from '../parts/pill';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
 import { FieldError, fieldClasses } from '../parts/work-field';
@@ -187,15 +187,17 @@ export const DecisionBar = ({
 
   if (choosing === null && decided !== null) {
     return (
+      // On a phone the day it comes back is a line of its own, and the buttons share the next, each a line where both do not fit.
       <div className="flex flex-wrap items-center justify-end gap-2">
         {decided.value === 'later' ? (
-          <span className="mr-auto text-meta text-ink-tertiary">
+          <span className="mr-auto text-meta text-ink-tertiary max-phone:basis-full">
             {t('projects.ideas.decision.backOn', { day: shortDay(locale, decided.revisitOn) })}
           </span>
         ) : null}
         <WorkButton
           ref={changeButton}
           tier="ghost"
+          className="max-phone:flex-auto"
           onClick={() => {
             onChoose(decided.value);
           }}
@@ -203,7 +205,9 @@ export const DecisionBar = ({
           {t('projects.ideas.decision.change')}
         </WorkButton>
         {decided.value === 'later' ? (
-          <WorkButton onClick={onReconsider}>{t('projects.ideas.decision.reconsider')}</WorkButton>
+          <WorkButton className="max-phone:flex-auto" onClick={onReconsider}>
+            {t('projects.ideas.decision.reconsider')}
+          </WorkButton>
         ) : null}
       </div>
     );
@@ -232,37 +236,41 @@ export const DecisionBar = ({
         <span id={`${fieldId}-label`} className="mr-2 text-control font-semibold text-ink">
           {t('projects.ideas.decision.title')}
         </span>
-        {DECISION_VALUES.map((value) => {
-          const chosen = choosing === value;
-          return (
-            <button
-              key={value}
-              ref={(button) => {
-                choiceButtons.current[value] = button;
-              }}
-              type="button"
-              aria-pressed={chosen}
-              aria-keyshortcuts={DECISION_KEY[value]}
-              onClick={() => {
-                onChoose(chosen ? null : value);
-                setTried(false);
-              }}
-              className={cn(
-                'press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
-                chosen
-                  ? cn(pillLook(DECISION_HUE[value], 'md'), 'h-control rounded-md px-3 font-medium')
-                  : 'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover',
-              )}
-            >
-              <WorkGlyph name={DECISION_GLYPH[value]} size="sm" />
-              {t(`projects.ideas.decision.${value}`)}
-              {/* Said by `aria-keyshortcuts`: the name a reader hears is the decision alone. */}
-              <span aria-hidden="true" className="ml-1 max-phone:hidden">
-                <Kbd>{DECISION_KEY[value]}</Kbd>
-              </span>
-            </button>
-          );
-        })}
+        {/* The three keep a line together: where they do not fit beside the label (a 320 phone) they go under it, whole. */}
+        <span className="flex gap-2 max-phone:flex-1">
+          {DECISION_VALUES.map((value) => {
+            const chosen = choosing === value;
+            return (
+              <button
+                key={value}
+                ref={(button) => {
+                  choiceButtons.current[value] = button;
+                }}
+                type="button"
+                aria-pressed={chosen}
+                aria-keyshortcuts={DECISION_KEY[value]}
+                onClick={() => {
+                  onChoose(chosen ? null : value);
+                  setTried(false);
+                }}
+                // Chosen, it takes its hue and keeps its size: the bar does not move under the pointer as a choice is made.
+                className={cn(
+                  'press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control whitespace-nowrap transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
+                  chosen
+                    ? cn(PILL_HUE[DECISION_HUE[value]], 'border-transparent font-medium')
+                    : 'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover',
+                )}
+              >
+                <WorkGlyph name={DECISION_GLYPH[value]} size="sm" />
+                {t(`projects.ideas.decision.${value}`)}
+                {/* Said by `aria-keyshortcuts`: the name a reader hears is the decision alone. */}
+                <span aria-hidden="true" className="ml-1 max-phone:hidden">
+                  <Kbd>{DECISION_KEY[value]}</Kbd>
+                </span>
+              </button>
+            );
+          })}
+        </span>
       </div>
       {choosing === null ? null : (
         <div className="mt-3">
@@ -285,9 +293,10 @@ export const DecisionBar = ({
                     onClick={() => {
                       setRevisitIn(each);
                     }}
+                    // On a phone a third of the width holds no "2 hafta 4 Oca" on one line: the day goes under its span.
                     className={cn(
                       segmentLook(revisitIn === each, 'control', 'touch'),
-                      'min-w-0 flex-1 justify-center',
+                      'min-w-0 flex-1 justify-center whitespace-nowrap max-phone:flex-col max-phone:gap-0 max-phone:px-1',
                     )}
                   >
                     <span className={revisitIn === each ? 'font-medium' : undefined}>
@@ -324,7 +333,11 @@ export const DecisionBar = ({
             </FieldError>
           )}
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-            <span id={`${fieldId}-note`} className="mr-auto text-meta text-ink-tertiary">
+            {/* On a phone the note is a line of its own, and Cancel and Save share the next. */}
+            <span
+              id={`${fieldId}-note`}
+              className="mr-auto text-meta text-ink-tertiary max-phone:basis-full"
+            >
               {t('projects.ideas.decision.note')}
             </span>
             <WorkButton tier="ghost" onClick={close}>

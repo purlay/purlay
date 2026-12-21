@@ -110,9 +110,11 @@ import {
   groupedLines,
   groupsOf,
   inPlanOrder,
+  isNoteLineKey,
   keyOfLine,
   linesOf,
   listTotalsOf,
+  notedLines,
   patchedLines,
   stageCount,
   withAddUnder,
@@ -373,9 +375,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
     return totalsKept.current.totals;
   }, [work.project, work.items, work.today]);
-  // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
-  // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
-  // walked again for one status (D-369).
+  // The rows, drawn again only from what they are drawn from: an item opened in the panel leaves them as they were, a change of
+  // a few items that moves nothing swaps those rows in (`patchedLines`), and a note puts its line in under its row alone
+  // (`notedLines`, D-458) — 5 000 rows are not walked again for one status or one conflict (D-369).
   const drawn = useRef<Drawn | null>(null);
   const { lines: treeLines, index: treeIndex } = useMemo(() => {
     const shape = [
@@ -385,7 +387,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       work.members,
       work.rights,
       work.today,
-      work.notes,
       actions.addContainer === undefined,
       sortContext,
       t,
@@ -399,13 +400,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       was.expanded === expanded &&
       was.shape.length === shape.length &&
       was.shape.every((each, at) => each === shape[at]);
-    if (sameShape && was.tree === tree) return was;
-    const patched = sameShape
-      ? patchedLines(was, tree, work.items, work, view, rowChangesBetween(was.items, work.items))
-      : null;
+    if (sameShape && was.tree === tree && was.notes === work.notes) return was;
+    const patched = !sameShape
+      ? null
+      : was.tree === tree
+        ? was.lines
+        : patchedLines(was, tree, work.items, work, view, rowChangesBetween(was.items, work.items));
+    if (patched !== null && was !== null) {
+      const noted = notedLines(patched, was.index, was.notes, work.notes);
+      drawn.current = { tree, items: work.items, expanded, shape, notes: work.notes, ...noted };
+      return drawn.current;
+    }
     const next =
-      patched ??
-      (groups === null
+      groups === null
         ? linesOf(
             work,
             {
@@ -421,16 +428,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             user.id,
             folded,
           )
-        : groupedLines(groups, folded, work));
-    const index =
-      patched !== null && was !== null
-        ? was.index
-        : new Map(
-            next.flatMap((line, at) =>
-              line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
-            ),
-          );
-    drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
+        : groupedLines(groups, folded, work);
+    const index = new Map(
+      next.flatMap((line, at) =>
+        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+      ),
+    );
+    drawn.current = {
+      tree,
+      items: work.items,
+      expanded,
+      shape,
+      notes: work.notes,
+      lines: next,
+      index,
+    };
     return drawn.current;
   }, [work, view, actions, tree, expanded, sortContext, t, user.id, folded, groups, groupWords]);
   // The items a row's quick add opened an add line under (owner, after v0.10.0), each drawn after its branch. `from` is the row
@@ -503,6 +515,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // The chosen rows' bar over the List's foot.
       bulkBar: barRoomPixels(),
       refusal: tokenPixels('--size-refusal'),
+      // A note line at a desk with one line of words (D-458, `cell-conflict.tsx`): its 28 buttons, the card's 8 above and
+      // below them inside its two hairlines, the line's 8 under the card and its own hairline. As drawn, so its first
+      // measure sets nothing and the List is drawn once.
+      deskNote:
+        3 * tokenPixels('--stroke-hairline') +
+        3 * tokenPixels('--space-2') +
+        tokenPixels('--size-small'),
       // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
       phoneRefusalMore: textLinePixels('note'),
       // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
@@ -520,14 +539,25 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // height as drawn, by its key, too (D-458).
   const [addingTo, setAddingTo] = useState<ReadonlySet<string>>(new Set());
   const [addReason, setAddReason] = useState<ReadonlyMap<string, number>>(new Map());
-  // One stable callback per line, so a line's reason is measured again only when it changes.
+  // A note line's height until it is measured; on a phone its words and buttons wrap, so a refusal's (D-458).
+  const noteGuess = phone ? sizes.refusal : sizes.deskNote;
+  const noteGuessNow = useRef(noteGuess);
+  noteGuessNow.current = noteGuess;
+  // One stable callback per line, so a line's reason is measured again only when it changes. A height the window already
+  // places the line by (the one last said, else the guess) sets nothing: even an update that ends in the same state has React
+  // draw the whole List again before the frame to find so, which a note line's first measure did (D-458).
   const saidCallbacks = useRef(new Map<string, (height: number) => void>());
+  const saidHeights = useRef(new Map<string, number>());
   const saidFor = useCallback((key: string): ((height: number) => void) => {
     const known = saidCallbacks.current.get(key);
     if (known !== undefined) return known;
     const made = (height: number): void => {
+      const placedBy =
+        saidHeights.current.get(key) ?? (isNoteLineKey(key) ? noteGuessNow.current : 0);
+      if (placedBy === height) return;
+      if (height === 0) saidHeights.current.delete(key);
+      else saidHeights.current.set(key, height);
       setAddReason((was) => {
-        if ((was.get(key) ?? 0) === height) return was;
         const next = new Map(was);
         if (height === 0) next.delete(key);
         else next.set(key, height);
@@ -542,7 +572,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   useEffect(() => {
     const gone = goneNoteKeys(saidCallbacks.current.keys(), work.notes);
     if (gone.length === 0) return;
-    for (const key of gone) saidCallbacks.current.delete(key);
+    for (const key of gone) {
+      saidCallbacks.current.delete(key);
+      saidHeights.current.delete(key);
+    }
     setAddReason((was) => {
       const next = new Map(was);
       for (const key of gone) next.delete(key);
@@ -572,13 +605,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           ? sizes.refusal +
               (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
           : sizes.refusal;
-      // A note's words wrap as the window narrows: it is as tall as it was drawn, a refusal's height until it is (D-458).
-      if (line.kind === 'note') return addReason.get(line.key) ?? sizes.refusal;
+      // A note's words wrap as the window narrows: it is as tall as it was drawn, its guess until it is (D-458).
+      if (line.kind === 'note') return addReason.get(line.key) ?? noteGuess;
       if (line.kind === 'add' || line.kind === 'add-stage')
         return deskRow + (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0);
       return rowHeight;
     },
-    [rowHeight, deskRow, phone, sizes, addingTo, addReason],
+    [rowHeight, deskRow, phone, sizes, noteGuess, addingTo, addReason],
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.

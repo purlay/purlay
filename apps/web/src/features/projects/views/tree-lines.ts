@@ -328,6 +328,9 @@ const NOTE_LINE = 'note:';
 /** A note line's key: its item's, so a new note of the same item reuses the line (D-458). */
 export const noteLineKey = (itemId: string): string => `${NOTE_LINE}${itemId}`;
 
+/** Whether a line's key is a note line's. */
+export const isNoteLineKey = (key: string): boolean => key.startsWith(NOTE_LINE);
+
 /**
  * Of the lines' keys a List has measured, those of note lines whose note is gone (answered, dismissed, cleared by another
  * view): their heights are let go with them, so they do not pile up (D-458). Every other key is left alone.
@@ -336,39 +339,109 @@ export const goneNoteKeys = (
   keys: Iterable<string>,
   notes: Pick<ProjectWork, 'notes'>['notes'],
 ): readonly string[] =>
-  [...keys].filter((key) => key.startsWith(NOTE_LINE) && !notes.has(key.slice(NOTE_LINE.length)));
+  [...keys].filter((key) => isNoteLineKey(key) && !notes.has(key.slice(NOTE_LINE.length)));
+
+type Notes = ProjectWork['notes'];
+
+/** A stage's line under its heading, while a refusal of it stands (G0a B2): a close refused, said with why. */
+const stageRefusalOf = (note: Note | undefined, stage: SnapshotItem): Line | null =>
+  note?.refused === true
+    ? {
+        kind: 'refusal',
+        key: `refusal:${stage.id}`,
+        stage,
+        words: note.words,
+        more: note.more,
+        blocked: note.blocked,
+      }
+    : null;
 
 /**
  * The line under an item, while its note stands: a finish refused over open blockers (G2 design §3.1); else a cell's save
  * another person's write of the same field beat (spec §7.4), or another person's change said meanwhile (D-458). A refusal of
  * any other kind is said beside the title.
  */
-const pushNoteLine = (
-  lines: Line[],
-  work: Pick<ProjectWork, 'notes'>,
-  item: SnapshotItem,
-): void => {
-  const note = work.notes.get(item.id);
-  if (note === undefined) return;
-  if (note.blocked !== undefined) {
-    lines.push({
+const noteLineOf = (note: Note | undefined, item: SnapshotItem): Line | null => {
+  if (note === undefined) return null;
+  if (note.blocked !== undefined)
+    return {
       kind: 'refusal',
       key: `refusal:${item.id}`,
       stage: item,
       words: note.words,
       more: note.more,
       blocked: note.blocked,
-    });
-    return;
-  }
-  if (note.refused && note.conflict === undefined) return;
-  lines.push({
+    };
+  if (note.refused && note.conflict === undefined) return null;
+  return {
     kind: 'note',
     key: noteLineKey(item.id),
     item,
     words: note.words,
     conflict: note.conflict,
-  });
+  };
+};
+
+const pushNoteLine = (
+  lines: Line[],
+  work: Pick<ProjectWork, 'notes'>,
+  item: SnapshotItem,
+): void => {
+  const line = noteLineOf(work.notes.get(item.id), item);
+  if (line !== null) lines.push(line);
+};
+
+/** The line a row's note puts under it, by the row's kind: a stage's refusal, or an item's note line. */
+const lineUnder = (row: Line & { readonly kind: 'item' | 'stage' }, notes: Notes): Line | null =>
+  row.kind === 'stage'
+    ? stageRefusalOf(notes.get(row.item.id), row.item)
+    : noteLineOf(notes.get(row.item.id), row.item);
+
+/**
+ * The lines after only the notes changed (D-458): the line under each row whose note came, changed or went put in, swapped or
+ * taken out, and the rows below it moved in the index, instead of the whole List drawn again — a conflict said under a row of
+ * 5 000 walks no tree. The same lines as drawn anew with `now`; a note of a row not drawn draws nothing, as there.
+ */
+export const notedLines = (
+  lines: readonly Line[],
+  index: ReadonlyMap<string, number>,
+  was: Notes,
+  now: Notes,
+): { readonly lines: readonly Line[]; readonly index: ReadonlyMap<string, number> } => {
+  // The rows whose note is another, from the last row up, so a row's place is not moved by a line put in above it first.
+  const rows = [...new Set([...was.keys(), ...now.keys()])]
+    .filter((id) => was.get(id) !== now.get(id))
+    .flatMap((id) => {
+      const at = index.get(id);
+      return at === undefined ? [] : [at];
+    })
+    .toSorted((a, b) => b - a);
+  if (rows.length === 0) return { lines, index };
+  const next = [...lines];
+  // How many lines each changed row's line adds (1), takes away (-1), or neither (0), by the row's place.
+  const moves: { readonly at: number; readonly by: number }[] = [];
+  for (const at of rows) {
+    const row = next[at];
+    if (row?.kind !== 'item' && row?.kind !== 'stage') continue;
+    const under = next[at + 1];
+    const had =
+      (under?.kind === 'note' || under?.kind === 'refusal') &&
+      (under.key === noteLineKey(row.item.id) || under.key === `refusal:${row.item.id}`);
+    const line = lineUnder(row, now);
+    if (line === null) {
+      if (had) next.splice(at + 1, 1);
+    } else next.splice(at + 1, had ? 1 : 0, line);
+    const by = (line === null ? 0 : 1) - (had ? 1 : 0);
+    if (by !== 0) moves.push({ at, by });
+  }
+  if (moves.length === 0) return { lines: next, index };
+  const moved = new Map<string, number>();
+  for (const [id, at] of index) {
+    let by = 0;
+    for (const move of moves) if (move.at < at) by += move.by;
+    moved.set(id, at + by);
+  }
+  return { lines: next, index: moved };
 };
 
 /** The rows the tree shows, in order: a stage's heading, its items, its add line; the items in no stage under a heading. */
@@ -424,17 +497,8 @@ const planLines = (
     if (container) {
       lines.push({ kind: 'stage', ...row });
       stage = row.item;
-      const refused = work.notes.get(row.item.id);
-      if (refused?.refused === true) {
-        lines.push({
-          kind: 'refusal',
-          key: `refusal:${row.item.id}`,
-          stage: row.item,
-          words: refused.words,
-          more: refused.more,
-          blocked: refused.blocked,
-        });
-      }
+      const refused = stageRefusalOf(work.notes.get(row.item.id), row.item);
+      if (refused !== null) lines.push(refused);
       return;
     }
     const depth = stage === null ? row.level : row.level - 1;
@@ -639,7 +703,9 @@ export interface Drawn {
   readonly items: readonly SnapshotItem[];
   readonly expanded: ReadonlySet<string>;
   readonly shape: readonly unknown[];
-  readonly lines: Line[];
+  /** The notes its lines under the rows were drawn from (`notedLines`). */
+  readonly notes: Notes;
+  readonly lines: readonly Line[];
   readonly index: ReadonlyMap<string, number>;
 }
 

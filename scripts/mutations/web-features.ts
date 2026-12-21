@@ -1586,6 +1586,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-list-note-line-doubled',
+    why: "a row's new note puts a second line under it beside its old one instead of swapping it, so the List says both (D-458)",
+    file: 'apps/web/src/features/projects/views/tree-lines.ts',
+    find: '    } else next.splice(at + 1, had ? 1 : 0, line);',
+    replace: '    } else next.splice(at + 1, 0, line);',
+    tests: ['apps/web/src/features/projects/views/tree-lines.test.ts'],
+  },
+  {
     id: 'projects-list-old-fields-link-shows-new-columns',
     why: 'a List link written before the column model (`fields=`) draws Start and Estimate, though it named every field it hid (D-433)',
     file: 'apps/web/src/features/projects/views/view-state.ts',

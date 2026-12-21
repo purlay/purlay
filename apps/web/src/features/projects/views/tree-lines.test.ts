@@ -11,7 +11,7 @@ import {
   type SortContext,
   type TreeSort,
 } from '@purlay/types';
-import type { ProjectWork } from './project-views';
+import type { Note, ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
 import {
   blockOf,
@@ -26,6 +26,7 @@ import {
   linesOf,
   linesWithout,
   listTotalsOf,
+  notedLines,
   patchedLines,
   stageCount,
   type GroupWords,
@@ -262,6 +263,7 @@ describe('the List after a change that moves nothing', () => {
       items: late,
       expanded: new Set(['stage-a']),
       shape: [],
+      notes: new Map(),
       lines,
       index,
     };
@@ -844,6 +846,100 @@ describe('a row carried in the List (addendum A4, g1c triage §3)', () => {
     expect(nearestGap(gaps, tops, 95)?.after).toBe('a');
     expect(nearestGap(gaps, tops, 400)?.after).toBe('b');
     expect(nearestGap([], tops, 10)).toBeNull();
+  });
+});
+
+describe('the List after its notes changed (D-458)', () => {
+  const indexOf = (lines: readonly Line[]): Map<string, number> =>
+    new Map(
+      lines.flatMap((line, at) =>
+        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+      ),
+    );
+  const conflict: Note = {
+    words: 'Ayşe changed the priority to Urgent.',
+    refused: true,
+    conflict: {
+      useMine: (): void => undefined,
+      words: {
+        theirs: [{ text: 'Ayşe changed the priority to Urgent.', mark: 'plain' }],
+        mine: [{ text: 'Yours, Low, was not saved.', mark: 'plain' }],
+      },
+    },
+  };
+  type Notes = ProjectWork['notes'];
+  const steps: readonly Notes[] = [
+    new Map(),
+    // A conflict under an item, and another person's change under another.
+    new Map([
+      ['task-1', conflict],
+      ['loose-2', { words: 'Ayşe changed the due date.', refused: false }],
+    ]),
+    // The conflict's line swapped for a finish refused over a blocker; a stage's close refused; a refusal said beside its
+    // title draws no line; a hidden row's note none.
+    new Map([
+      [
+        'task-1',
+        {
+          words: 'task-1 can’t be done yet: something it waits on is still open.',
+          refused: true,
+          blocked: {
+            blockers: [
+              { id: 'task-2', key: 'IZM-4', title: 'task-2', projectId: null, archived: false },
+            ],
+            count: 1,
+            mayOverride: false,
+            shown: { statusId: 'done' },
+            request: { status: 'done' },
+          },
+        },
+      ],
+      ['loose-2', { words: 'Ayşe changed the due date.', refused: false }],
+      ['stage-a', { words: 'Kapatılamadı', more: 'Önce bitirin', refused: true }],
+      ['task-2', { words: 'Kaydedilemedi', refused: true }],
+      ['task-3', { words: 'Ayşe changed the title.', refused: false }],
+    ]),
+    // The same item's note again, as a new note: its line is swapped, not doubled.
+    new Map([
+      ['loose-2', { words: 'Ayşe changed the title.', refused: false }],
+      ['stage-a', { words: 'Kapatılamadı', more: 'Önce bitirin', refused: true }],
+    ]),
+    new Map(),
+  ];
+  const open = new Set(['stage-a', 'task-1']);
+  const drawnWith = (notes: Notes, grouping: 'status' | null): Line[] =>
+    linesOf(
+      workOf(items, { notes }),
+      { ...ungrouped, grouping },
+      tree,
+      open,
+      compare,
+      words,
+      true,
+      'me',
+    );
+
+  for (const grouping of [null, 'status'] as const) {
+    test(`a note's line is put in, swapped and taken out under its row alone, as the List drawn anew (${grouping ?? 'ungrouped'})`, () => {
+      let lines: readonly Line[] = drawnWith(new Map(), grouping);
+      let index: ReadonlyMap<string, number> = indexOf(lines);
+      steps.forEach((notes, at) => {
+        const was = steps[at - 1] ?? new Map();
+        ({ lines, index } = notedLines(lines, index, was, notes));
+        const anew = drawnWith(notes, grouping);
+        expect(lines).toEqual(anew);
+        expect(index).toEqual(indexOf(anew));
+      });
+    });
+  }
+
+  test('notes the same as before leave the lines and their index as they were', () => {
+    const notes: Notes = new Map([['task-1', conflict]]);
+    const lines = drawnWith(notes, null);
+    const index = indexOf(lines);
+    const same = notedLines(lines, index, notes, new Map(notes));
+    expect(same.lines).toBe(lines);
+    expect(same.index).toBe(index);
   });
 });
 

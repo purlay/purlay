@@ -66,14 +66,31 @@ head and column rules with soft tags, brought back the column lines the owner re
     28px; no ×, no red. Asked on the cell, the line is the dialog D-448 point 13 drew (`role="alertdialog"`, named by its
     first sentence, described by its second, Keep theirs focused, Tab kept between the two, Escape keeping theirs with the
     cell's focus back, a press or the focus outside keeping theirs); moved on, it is `role="alert"` and takes no focus. A
-    write that landed meanwhile wears the info glyph in `ink-tertiary` and one ghost **OK**; on the List it stays until OK
-    or the row's next change (the page's ten seconds would move the rows under it by themselves), and choosing another
-    view clears it. The words end with a full stop; Turkish names the field and the value with "olarak" ("{name} siz
+    press outside keeps theirs once it is let go, after its click: kept as it went down, the line left under the pointer
+    and the rows below moved up before the release, so the click landed on another row or none. A line that does not ask
+    is no Tab stop of its own (D-446's one stop): its row is one of the List's lines, reached by ↑ ↓ as a heading is; → enters
+    its buttons, ← → Home End walk them, ← on the first or Escape gives the row back. A blocked finish's refusal line
+    (D-378) keeps its buttons in the Tab order, as before this pass. A write that landed meanwhile wears the info glyph in
+    `ink-tertiary` and one ghost **OK**; on the List it stays until OK or the row's next change, and choosing another view
+    clears it. The rows under the line move twice, each time on the person's own act or what they see arrive: down by its
+    height as it appears, and up as it is answered (OK, Keep theirs, Use mine, a press outside once let go). They never
+    move on a timer, as the page's ten-second toast would make them. The words end with a full stop; Turkish names the field and the value with "olarak" ("{name} siz
     düzenlerken önceliği Acil olarak değiştirdi."), so no ending is put on a person's or a status's name. The cell's red
     underline under a conflict is gone: the line under the row says it. Measured (1440, light/dark): words 8.94/9.99,
     names and values 16.68/16.58, the alert 5.65/11.70, the info glyph 5.59/6.48, Use mine 17.72/15.78; the line is 46px at
-    a desk (one line of words) and 108px on a phone (two), measured into the rows' heights; DOM per row at rest unchanged
-    (60–84, mean 68).
+    a desk (one line of words) and 108px on a phone (two), measured into the rows' heights, kept while its note stands (a
+    line scrolled out of the window keeps its height) and let go with the note; DOM per row at rest unchanged (60–84, mean
+    68).
+
+**Corrections (L5, #2090).**
+
+- **Point 10's hint contrast holds on a hovered row, not on every row.** On the table's surface the empty cell's hint is
+  5.93:1 (light) and 6.16:1 (dark) under the pointer. On a chosen row reached by the keys it is 4.78/5.05, and on a chosen
+  row under the pointer 4.61/4.80 (computed from the tokens). Every case is over AA's 4.5:1, with less room than point 10
+  said.
+- **Point 11's name rule is the menus'.** The Status and the Priority menus are named by their column. The cell editors that
+  are fields or searches keep "{column} of {key}" ("Assignee of IZM-6", "Labels of IZM-6", as Title, Estimate, Start and
+  Due): what is typed there changes that item, and the name says which one.
 
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.

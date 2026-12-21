@@ -437,35 +437,53 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     await expect(quick).toHaveCSS('opacity', '1');
     await expect(quick).toHaveCSS('box-shadow', 'none');
     await expect.poll(fadeEndsInRowFill, { message: 'the fade on the hovered row' }).toBe(true);
-    // They follow the title: just past its words where the cell has room, else at the cell's end; never past it.
-    const place = await row.evaluate((element) => {
-      const cellBox = element.querySelector('[data-cell="title"]');
-      // The title's line: its key, its words and the marks after them.
-      const line = cellBox?.querySelector('span[title]')?.parentElement;
-      const buttons = [...element.querySelectorAll('[role="group"] button')];
-      if (cellBox === null || line === null || line === undefined || buttons.length === 0)
-        return null;
-      const end = line.getBoundingClientRect().right;
-      const first = buttons[0]?.getBoundingClientRect();
-      const last = buttons.at(-1)?.getBoundingClientRect();
-      const box = cellBox.getBoundingClientRect();
-      return first === undefined || last === undefined
-        ? null
-        : {
-            past: first.left - end,
-            width: last.right - first.left,
-            room: box.right - end,
-            end: box.right - last.right,
-          };
-    });
-    expect(place, 'the title, its cell and the quick actions').not.toBeNull();
-    if (place !== null) {
-      // 24 px of fade, the buttons, and 4 px from the cell's end, where they stick.
-      if (place.room >= 24 + place.width + 4)
-        expect(Math.round(place.past), 'just past the title').toBe(24);
-      else expect(Math.round(place.end), 'at the cell’s end').toBe(4);
-      expect(place.end, 'inside the cell').toBeGreaterThanOrEqual(4);
-    }
+    /** Where the quick actions stand: past the title's line, and before the title cell's inner end (its border not counted). */
+    const quickPlace = (): Promise<{ past: number; end: number } | null> =>
+      row.evaluate((element) => {
+        const cellBox = element.querySelector('[data-cell="title"]');
+        // The title's line: its key, its words and the marks after them.
+        const line = cellBox?.querySelector('span[title]')?.parentElement;
+        const first = element.querySelector('[role="group"] button:first-child');
+        const last = element.querySelector('[role="group"] button:last-child');
+        if (
+          cellBox === null ||
+          line === null ||
+          line === undefined ||
+          first === null ||
+          last === null
+        )
+          return null;
+        const inner =
+          cellBox.getBoundingClientRect().left + cellBox.clientLeft + cellBox.clientWidth;
+        return {
+          past: first.getBoundingClientRect().left - line.getBoundingClientRect().right,
+          end: inner - last.getBoundingClientRect().right,
+        };
+      });
+    const itemId = await row.getAttribute('data-item-id');
+    if (itemId === null) throw new Error('no item row');
+    /** Renames the row's item and hovers it again once the screen shows the new title. */
+    const retitle = async (title: string): Promise<void> => {
+      await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`, { title });
+      // The screen reads its project again as when the window takes the focus back.
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(row.locator('[data-cell="title"] span[title]').first()).toHaveAttribute(
+        'title',
+        title,
+      );
+      await cell.hover();
+    };
+    // A short title: the quick actions follow it, 24 px past its words.
+    await retitle('Kısa');
+    const short = await quickPlace();
+    expect(short, 'the title, its cell and the quick actions').not.toBeNull();
+    expect(Math.round(short?.past ?? 0), 'just past a short title').toBe(24);
+    expect(short?.end ?? 0, 'inside the cell').toBeGreaterThan(4);
+    // A title that fills its cell: they stop 4 px from its end, over the title's last words.
+    await retitle('Uzun başlık '.repeat(16).trim());
+    const long = await quickPlace();
+    expect(Math.round(long?.end ?? 0), 'at the cell’s end').toBe(4);
+    expect(long?.past ?? 0, 'over the title’s end').toBeLessThan(0);
 
     await row.getByRole('checkbox').click();
     await cell.hover();

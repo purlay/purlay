@@ -470,8 +470,14 @@ export const RowBody = memo(function RowBody({
             ) : (
               <span aria-hidden="true" className="w-5 shrink-0" />
             )}
-            {/* At a desk as wide as its words, so the quick actions after it stand just past them; on a phone the row's width. */}
-            <span className="flex min-w-0 flex-initial flex-col gap-0-5 max-phone:flex-1">
+            {/* At a desk as wide as its words, so the quick actions after it stand just past them; on a phone, or with its field
+            open, to the cell's end. */}
+            <span
+              className={cn(
+                'flex min-w-0 flex-col gap-0-5',
+                editing === 'title' ? 'flex-1' : 'flex-initial max-phone:flex-1',
+              )}
+            >
               <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
                 {key === '' ? null : (
                   <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">

@@ -622,6 +622,17 @@ describe('the note line, drawn alone', () => {
     };
   };
 
+  test('a new conflict that reuses the line (its key is its row’s) is answered afresh: Keep theirs keeps theirs again', async () => {
+    const { kept, say } = await drawLine(false);
+    const keep = (): HTMLElement => must(document.querySelector('[role="alert"] button'));
+    await person().click(keep());
+    expect(kept).toEqual(['key']);
+    // Still drawn (its note not yet gone), a newer write of theirs is said on it: its Keep theirs answers that one.
+    say(wordsOf('High'));
+    await person().click(keep());
+    expect(kept).toEqual(['key', 'key']);
+  });
+
   test('asked, a press outside keeps theirs once it is done, not as it goes down: the rows under it stay put under the pointer', async () => {
     const { kept, elsewhere } = await drawLine(true);
     expect(focused()?.textContent).toBe('Keep theirs');

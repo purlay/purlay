@@ -470,7 +470,7 @@ export const DayPicker = ({
                       aria-label={weekdayLong.format(asUtc(day))}
                       className="flex h-control items-center justify-center text-fine-loose text-ink-tertiary"
                     >
-                      {weekday.format(asUtc(day)).slice(0, 2)}
+                      {weekday.format(asUtc(day))}
                     </span>
                   ))}
                 </div>

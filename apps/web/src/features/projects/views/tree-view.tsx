@@ -192,13 +192,14 @@ const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
 
 /**
- * The cues that the columns go on past an edge (D-433): a soft shadow cast in from the right edge while any column lies past it
- * (macOS hides the scrollbar), and one cast from the pinned Item's edge while columns have gone under it. Each fades in and out
- * with the scroll. Forced colours drop shadows; Windows, the one system with them, then draws its scrollbar, which says it.
+ * The cues that the columns go on past an edge (D-433): the columns fade into the table's surface at the right edge while any
+ * column lies past it (macOS hides the scrollbar; a shadow cast on the dark page said nothing there, scan 0.19), and a soft shadow
+ * is cast from the pinned Item's edge while columns have gone under it. Each fades in and out with the scroll. Forced colours drop
+ * both; Windows, the one system with them, then draws its scrollbar, which says it.
  */
-/** A strip just past the frame's right edge (which clips it) casts its shadow in over the columns. */
+/** A strip inside the frame's right edge, from clear to the table's surface, over the columns that are cut there. */
 const EDGE_CUE_MORE =
-  'pointer-events-none absolute inset-y-0 left-full z-raised w-6 opacity-0 shadow-float transition-opacity duration-hover ease-standard [[data-more-x]~&]:opacity-100';
+  'pointer-events-none absolute inset-y-0 right-0 z-raised w-8 opacity-0 edge-fade-end transition-opacity duration-hover ease-standard [[data-more-x]~&]:opacity-100';
 /** A box from the pinned Item's edge on, which clips a strip just before it to the shadow it casts in. */
 const EDGE_CUE_UNDER =
   'pointer-events-none absolute inset-y-0 z-raised w-8 overflow-clip opacity-0 transition-opacity duration-hover ease-standard [[data-scrolled-x]~&]:opacity-100';

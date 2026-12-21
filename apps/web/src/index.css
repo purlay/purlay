@@ -673,6 +673,13 @@
     background-color: Canvas;
   }
 }
+/* The columns going on past the List's right edge fade into the table's surface (`EDGE_CUE_MORE`); forced colours draw none. */
+@utility edge-fade-end {
+  background-image: linear-gradient(to left, var(--table-surface), transparent);
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
 .work-type [data-editing]:not([data-editing='title']) {
   background-color: var(--accent-soft);
   box-shadow: var(--shadow-title-focus-inset);

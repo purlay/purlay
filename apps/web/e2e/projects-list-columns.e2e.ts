@@ -244,7 +244,7 @@ test.describe('the List’s columns (D-433)', () => {
     }
   });
 
-  test('a shadow at the right edge says more columns lie past it, and one by the pinned Item says some went under it', async ({
+  test('a fade at the right edge says more columns lie past it, and a shadow by the pinned Item says some went under it', async ({
     page,
     signIn,
     api,
@@ -260,6 +260,9 @@ test.describe('the List’s columns (D-433)', () => {
     const more = page.locator('[data-edge-cue="more"]');
     const under = page.locator('[data-edge-cue="under"]');
     await expect(more).toHaveCSS('opacity', '1');
+    // The columns fade into the table's surface in both themes: a shadow cast on the dark page says nothing (scan 0.19, LATER-2).
+    await expect(more).toHaveCSS('background-image', /linear-gradient/);
+    await expect(more).toHaveCSS('box-shadow', 'none');
     await expect(under).toHaveCSS('opacity', '0');
     await grid.evaluate((element) => {
       element.scrollLeft = element.scrollWidth;

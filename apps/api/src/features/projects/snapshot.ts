@@ -7,7 +7,8 @@
  * (design §6.20, as amended). `max(updated_at)` and the count, the design's first word, miss a change that leaves `updated_at`
  * behind (the erasure hook clears an assignee without it, a departure's fact stamps the moment it was delivered) and a write
  * that commits after another stamped later, which would answer `304` over a changed project. A save of what an item already
- * holds changes no column, and the reader is still answered `304`.
+ * holds changes no column, and the reader is still answered `304`. Each item's row is hashed with the transaction that last
+ * wrote it (`rowWriter`), so the fields' values, below, need no hash of their own.
  *
  * **Links** (plan G2, design §6.29): the snapshot carries every link with an end in the project and the items of other projects,
  * or of none, at the far ends, which the browser derives the Blocked chip from (`blockedIds`). Both are hashed into the validator
@@ -20,12 +21,16 @@
  *
  * **Fields** (D-457): the project's own fields once, in its order with their options, and on each item that holds a value its
  * `values`, keyed by the field's place, read in one statement for the single values and one for the options ticked (never one an
- * item). The fields, their options, the values and the options ticked are hashed into the validator in the items' own statement,
- * so the unchanged answer stays three statements: a field or an option renamed, reordered or deleted, or a value set or cleared,
- * changes it.
+ * item). The fields and their options are hashed into the validator in the items' own statement, so a field or an option made,
+ * renamed, reordered or deleted changes it, and so does one made again with a deleted one's id (each is hashed with when it was
+ * made and the transaction that wrote it). The values are not hashed: a value is set or cleared only by its item's change, which
+ * writes the item's row (D-457 point 6), so its writer changes even when two changes share a millisecond; the only values that go
+ * without it go with their field or option. Hashing them read every value and option ticked on each unchanged answer: about 9
+ * of its 22 ms at the volume project's eight fields.
  */
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
+import { rowWriter } from '@purlay/db';
 import {
   Uuid,
   type LinkedItem,
@@ -119,13 +124,16 @@ export const projectSnapshot = async (
       builder.fn.countAll<string>().as('rows'),
       builder.fn
         .sum<string | null>(
-          rowHash(
-            builder,
-            builder.ref('id'),
-            SNAPSHOT_COLUMNS.filter((column) => column !== 'id').map((column) =>
+          rowHash(builder, builder.ref('id'), [
+            ...SNAPSHOT_COLUMNS.filter((column) => column !== 'id').map((column) =>
               builder.ref(column),
             ),
-          ),
+            // The transaction that wrote the row last: a change of the item's values writes the row, even in the millisecond
+            // an earlier change of the same values by the same person was stamped with (D-457 point 6).
+            // Never sent. Every writer of an item's row today changes a column the snapshot sends too; one that did not would
+            // answer 200 once more than it needs to, never 304 over a change. A save of what the item holds writes nothing.
+            rowWriter(builder, 'work_items'),
+          ]),
         )
         .as('sum'),
       // The project's labels, by what the snapshot says of each: its name, its tone and its place in the order, each row's hash
@@ -167,7 +175,9 @@ export const projectSnapshot = async (
         )
         .where('label.project_id', '=', projectId)
         .as('worn'),
-      // The project's fields (D-457), by what the snapshot says of each: its name, kind, look and place, each seeded by its id.
+      // The project's fields (D-457), by what the snapshot says of each: its name, kind, look and place, each seeded by its id;
+      // and the transaction that wrote it, since a field deleted takes its values without stamping the items, and one made again
+      // with the same id, name and place, at any moment, would otherwise sum as the one whose values went.
       builder
         .selectFrom('project_fields as field')
         .select((inner) =>
@@ -180,13 +190,16 @@ export const projectSnapshot = async (
                 inner.ref('field.currency'),
                 inner.ref('field.decimals'),
                 inner.ref('field.position'),
+                inner.ref('field.created_at'),
+                rowWriter(inner, 'field'),
               ]),
             )
             .as('fields'),
         )
         .where('field.project_id', '=', projectId)
         .as('fields'),
-      // Their options, read through the project's fields by their key: name, tone and place, each seeded by its id.
+      // Their options, read through the project's fields by their key: name, tone and place, each seeded by its id, and the
+      // transaction that wrote it, for the same reason.
       builder
         .selectFrom('project_fields as field')
         .innerJoin('project_field_options as option', 'option.field_id', 'field.id')
@@ -197,57 +210,14 @@ export const projectSnapshot = async (
                 inner.ref('option.name'),
                 inner.ref('option.tone'),
                 inner.ref('option.position'),
+                inner.ref('option.created_at'),
+                rowWriter(inner, 'option'),
               ]),
             )
             .as('options'),
         )
         .where('field.project_id', '=', projectId)
         .as('options'),
-      // The values its items hold, through the fields: a value row has no id of its own, so its hash is seeded by its item and
-      // its field, and two items that trade a value, or one value that moves to another field, change the sum.
-      builder
-        .selectFrom('project_fields as field')
-        .innerJoin('work_item_field_values as held', 'held.field_id', 'field.id')
-        .select((inner) =>
-          inner.fn
-            .sum<string | null>(
-              inner.fn('hash_record_extended', [
-                inner.fn('row', [
-                  inner.ref('held.text_value'),
-                  inner.ref('held.number_value'),
-                  inner.ref('held.date_value'),
-                  inner.ref('held.user_id'),
-                ]),
-                inner.fn('uuid_hash_extended', [
-                  inner.ref('held.field_id'),
-                  inner.fn('uuid_hash_extended', [inner.ref('held.work_item_id'), inner.lit(0)]),
-                ]),
-              ]),
-            )
-            .as('held'),
-        )
-        .where('field.project_id', '=', projectId)
-        .as('held'),
-      // The options its items tick, as the labels they wear are: each option's hash seeded by its item and place (an option is
-      // one field's, so the field is in it).
-      builder
-        .selectFrom('project_fields as field')
-        .innerJoin('work_item_field_choices as ticked', 'ticked.field_id', 'field.id')
-        .select((inner) =>
-          inner.fn
-            .sum<string | null>(
-              inner.fn('uuid_hash_extended', [
-                inner.ref('ticked.option_id'),
-                inner.fn('uuid_hash_extended', [
-                  inner.ref('ticked.work_item_id'),
-                  inner.ref('ticked.position'),
-                ]),
-              ]),
-            )
-            .as('ticked'),
-        )
-        .where('field.project_id', '=', projectId)
-        .as('ticked'),
     ])
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
@@ -255,7 +225,7 @@ export const projectSnapshot = async (
   const validator = createHash('sha256')
     .update(
       `${hashed.rows}:${hashed.sum ?? '0'}:${linked}:${hashed.labels ?? '0'}:${hashed.worn ?? '0'}:` +
-        `${hashed.fields ?? '0'}:${hashed.options ?? '0'}:${hashed.held ?? '0'}:${hashed.ticked ?? '0'}`,
+        `${hashed.fields ?? '0'}:${hashed.options ?? '0'}`,
     )
     .digest('hex')
     .slice(0, 32);

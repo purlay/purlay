@@ -1185,6 +1185,7 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | typed, `↑` `↓` `Enter`; `Tab`; `Esc` | A List cell's person picker | Search (`I` is typed there, never Assign to me), walk, take the active choice (Assign to me first, Nobody last); leave it for the next editable cell; close it, sending nothing, the focus back on the cell (D-448) |
 | the day picker's keys; `Esc` | A List cell's day picker (Start · Due) | As the panel's (a day, a week, a month; Enter picks); a day past the other of the pair is off and says why when picked; Escape closes it, the focus back on the cell (D-448) |
 | `Tab` `Shift+Tab`; `Enter` `Space`; `Esc` | A List cell's conflict note line, asked on the cell | Move between Keep theirs (focused as it opens) and Use mine, never out of it; press the one focused; keep theirs, the focus back on the cell (D-448, D-458) |
+| `↑` `↓`, `→`; `←` `→` `Home` `End`; `Enter` `Space`; `←` `Esc` | A List note line that does not ask (a conflict after the person moved on, a write said meanwhile) | Reach its row as any line; enter its buttons (Keep theirs and Use mine, or OK); walk them; press the one focused; back to its row (← on the first). The line is no Tab stop of its own: the grid keeps its one (D-446, D-458) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
@@ -1438,9 +1439,12 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   values in 500 ink, with **Keep theirs** ("Onunki kalsın", a ghost, focused) and **Use mine** ("Benimkini kullan", a
   secondary); no ×, no red. While the cell itself still has the focus the line is a dialog (`role="alertdialog"`): Tab stays
   between the two; Keep theirs or Escape keeps theirs, the focus back on the cell; a press or the focus outside keeps theirs
-  and leaves the focus where it went. Use mine sends the person's value again against their write, guarded by it (a write
+  and leaves the focus where it went, a press once it is let go, so the rows below stay put under the pointer until its
+  click has landed. Use mine sends the person's value again against their write, guarded by it (a write
   landing meanwhile is asked about afresh). Moved on, the same line is said once (`role="alert"`, no toast as well) and
-  takes no focus; the row not drawn (folded, scrolled away), a toast says it with Use mine. Their write to another field
+  takes no focus; it is no Tab stop either: ↓ reaches its row, → its buttons (D-446). The row not drawn (folded, scrolled
+  away), a toast says it with Use mine. The rows below move down as the line appears and up as it is answered, never on a
+  timer. Their write to another field
   is no conflict: the person's change is sent again at once and the same note line, an info glyph before it and one
   **OK** ("Tamam"), names theirs ("Ayşe Yılmaz changed the due date while you were editing. Showing theirs."), whole, not
   beside the title; on the List it stays until OK or the row's next change, and choosing another view clears it (#2026).

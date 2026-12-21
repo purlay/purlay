@@ -166,6 +166,8 @@ export interface RowContext {
   readonly measure: () => void;
   readonly copyLink: (item: SnapshotItem) => void;
   readonly keyOf: (item: SnapshotItem) => string;
+  /** The digits of the project's highest item number: every key is held to the width of the longest, so titles start on one edge. */
+  readonly keyDigits: number;
   readonly askDelete: (id: string) => void;
   /** Moves an item under a place, said as every move is (`item-moves.ts`). */
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
@@ -300,8 +302,20 @@ export const RowBody = memo(function RowBody({
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, actions, reduced, inner, choose, open, measure, keyOf, hidden, dayOf, columns } =
-    ctx;
+  const {
+    work,
+    actions,
+    reduced,
+    inner,
+    choose,
+    open,
+    measure,
+    keyOf,
+    keyDigits,
+    hidden,
+    dayOf,
+    columns,
+  } = ctx;
   /** A cell's place among the columns drawn, for a screen reader; none where the row is no table of columns. */
   const at = (column: string): number | undefined =>
     columns === null ? undefined : columns.indexOf(column) + 1;
@@ -499,8 +513,17 @@ export const RowBody = memo(function RowBody({
               <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap max-phone:text-row-phone">
                 {key === '' ? null : (
                   // A phone's card shows no key, as drawn (D-458); a screen reader still hears it first in the row's name.
-                  <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:sr-only">
+                  // The figures a shorter number lacks are drawn unseen (tabular, so as wide as any figure), so IZM-9 and IZM-10 hold one width.
+                  <span
+                    data-item-key=""
+                    className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums max-phone:sr-only"
+                  >
                     {key}
+                    {keyDigits > String(item.number).length ? (
+                      <span aria-hidden="true" className="invisible">
+                        {'0'.repeat(keyDigits - String(item.number).length)}
+                      </span>
+                    ) : null}
                   </span>
                 )}
                 {/* Edited, the title's field takes the title's place and what follows it, to the cell's end (spec §7). */}

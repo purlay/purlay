@@ -48,10 +48,11 @@ const BOX_WIDTH = lengthPx['space-9'];
 /** The item's labels (D-439): hidden until a view shows it. */
 export const LABELS_COLUMN = 'labels';
 /**
- * Item's standard width while Labels is drawn (spec §3.2): the launch set and Labels then come to 1 036 px, within the 1 040 px
- * frame a 1440 window gives the List, so showing Labels never scrolls the grid sideways on its own. On the 4 px step.
+ * Item's standard width while Labels is drawn (spec §3.2, D-439): the launch set and Labels then come to 1 036 px, within the
+ * 1 038 px a 1440 window with its sidebar gives the List's columns, so showing Labels never pins Item or scrolls the grid
+ * sideways on its own. 312 since the Estimate column is 96, wide enough for its word beside its type icon. On the 4 px step.
  */
-const ITEM_WIDTH_BESIDE_LABELS = 328;
+const ITEM_WIDTH_BESIDE_LABELS = 312;
 
 const COLUMNS: readonly ListColumn[] = [
   {
@@ -128,7 +129,7 @@ const COLUMNS: readonly ListColumn[] = [
     min: 96,
     max: 360,
     shown: false,
-    // Hidden by default (spec §3.2): beside it Item measures 330 at 1440 and most titles truncate, so showing it is a choice.
+    // Hidden by default (spec §3.2): beside it Item measures 314 at 1440 and long titles truncate, so showing it is a choice.
     sinceModel: true,
   },
   {

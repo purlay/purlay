@@ -233,13 +233,13 @@ describe('widths', () => {
     expect(widthOf(widths, 'status')).toBe(128);
   });
 
-  test('Item is 328 wide, not 360, while Labels is drawn beside it', () => {
+  test('Item is 312 wide, not 360, while Labels is drawn beside it', () => {
     expect(standardWidthOf('title')).toBe(360);
     expect(standardWidthOf('title', ['check', 'title', 'status'])).toBe(360);
-    expect(standardWidthOf('title', ['check', 'title', 'status', 'labels'])).toBe(328);
+    expect(standardWidthOf('title', ['check', 'title', 'status', 'labels'])).toBe(312);
     expect(standardWidthOf('status', ['check', 'title', 'labels'])).toBe(128);
     expect(standardWidthOf('stickers')).toBe(0);
-    expect(widthOf([], 'title', ['check', 'title', 'labels'])).toBe(328);
+    expect(widthOf([], 'title', ['check', 'title', 'labels'])).toBe(312);
     expect(widthOf([['title', 440]], 'title', ['check', 'title', 'labels'])).toBe(440);
   });
 
@@ -305,6 +305,19 @@ describe('the frame', () => {
     });
     // 964 px of columns fit 1 000: nothing to pin.
     expect(columnTemplate(launch, [], 1000).pinned).toBe(false);
+  });
+
+  test('the launch set with Labels fits the 1 038 px a 1440 window with its sidebar gives the List: nothing pinned', () => {
+    const withLabels = drawnColumns(
+      STANDARD_ORDER,
+      new Set(['start', 'createdBy', 'editedBy', 'edited']),
+    );
+    expect(columnTemplate(withLabels, [], 1038)).toEqual({
+      template: '36px minmax(312px, 1fr) 128px 148px 96px 100px 96px 120px',
+      pinned: false,
+      width: 1036,
+      pinnedWidth: 0,
+    });
   });
 
   test('pinned columns that would take more than half the frame unpin', () => {

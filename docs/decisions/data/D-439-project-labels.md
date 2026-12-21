@@ -49,7 +49,8 @@ web's label interface is the next pull request.
 **The web (plan pull request 12, 2026-12-20).** The List draws labels; the API and schema above are unchanged.
 
 1. **A Labels column**, hidden by default (`shown: false` in `list-columns.ts`), 120 px (96–360). Shown, it moves Item's
-   default minimum from its own to 328 px, so a title keeps room beside a row of chips. Its cell draws as many chips as its width holds (one per
+   default minimum from its own to 312 px (328 until Estimate became 96 px wide, #2048, so the set still fits a 1440
+   window beside the sidebar), so a title keeps room beside a row of chips. Its cell draws as many chips as its width holds (one per
    84 px after the cell's padding, at least one), then "+N" with "and N more labels" said to a screen reader; the cell's
    title names them all, and an item with none shows a dash. The phone's second line shows the first label while the view
    shows Labels.

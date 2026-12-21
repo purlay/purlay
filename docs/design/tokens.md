@@ -259,7 +259,7 @@ record that allows it and names it.
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
 | `composer-focus-edge` | contrast | 1.65–2.77:1 | The focused composer’s edge is a neutral grey a step firmer than at rest; the caret is the other focus cue. It was held to 1.6 in pairs.ts; under the 3:1 floor it is a named exception until the composer’s focus is reviewed. | D-401 | 12 |
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
-| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame; Item's 328 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 3 |
+| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame; Item's 312 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 3 |
 | `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 
@@ -592,7 +592,7 @@ record that allows it and names it.
 
 - `COLUMNS holds 44 64 80 96 140 160 180 240 280 360 720 in columnTemplate`
 - `ITEM_PINNED_SHARE = 0.4 in columnTemplate`
-- `ITEM_WIDTH_BESIDE_LABELS = 328 in columnTemplate`
+- `ITEM_WIDTH_BESIDE_LABELS = 312 in columnTemplate`
 
 ### `list-column-width-step-large`
 

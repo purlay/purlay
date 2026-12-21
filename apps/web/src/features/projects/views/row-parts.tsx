@@ -2,14 +2,20 @@
  * What a project's views draw alike (D-366): a type's glyph, the status pill whose menu moves an item between statuses, the
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
-import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
 import { DOT_TEXT, PILL_HOVER, hueOfTone, pillLook, type Hue } from '../parts/pill';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
-import { MENU_GAP_PX, WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
+import {
+  MENU_GAP_PX,
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuLabel,
+  type MenuOffsets,
+} from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
@@ -58,12 +64,6 @@ export const lookOf = (
 export interface StatusCell {
   readonly open: boolean;
   readonly onEnd: (how: EditEnd) => void;
-}
-
-/** How far the menu opens from its pill. */
-export interface MenuOffsets {
-  readonly side: number;
-  readonly align: number;
 }
 
 /**
@@ -118,15 +118,14 @@ export const StatusMenu = ({
   // which are leaving, are not drawn again with it (D-369's budget).
   const [leaving, setLeaving] = useState<string | null>(null);
   const pill = useRef<HTMLButtonElement>(null);
-  // In a List cell the menu hangs under the cell, not the pill (#2025): measured as it opens, before it is first drawn.
-  const [offsets, setOffsets] = useState<MenuOffsets | null>(null);
   const inCell = cell !== undefined;
-  useLayoutEffect(() => {
+  // In a List cell the menu hangs under the cell, not the pill (#2025): measured by the menu's card as it opens, so a row whose
+  // menu is closed keeps no state and runs no effect for it (the windowed List's budget).
+  const placeUnderCell = (): MenuOffsets | null => {
     const box = pill.current?.closest('[role="gridcell"]');
-    if (!open || !inCell || pill.current === null || box === null || box === undefined) return;
-    setOffsets(underCell(pill.current.getBoundingClientRect(), box.getBoundingClientRect()));
-    // Measured once an opening, as the row stands then.
-  }, [open]);
+    if (pill.current === null || box === null || box === undefined) return null;
+    return underCell(pill.current.getBoundingClientRect(), box.getBoundingClientRect());
+  };
   useEffect(() => {
     if (!open) return;
     seen.current = item;
@@ -215,9 +214,7 @@ export const StatusMenu = ({
       // A List cell's menu is named by its column, opens on the status the item has and says its keys (D-458, #2025).
       label={t(inCell ? 'projects.list.column.status' : 'projects.work.status')}
       inCell={inCell}
-      {...(inCell && offsets !== null
-        ? { sideOffset: offsets.side, alignOffset: offsets.align }
-        : {})}
+      {...(inCell ? { placeOnOpen: placeUnderCell } : {})}
       cellEditor={byCell}
       // Read as it closes, when the cell has already let it go: the List puts the focus on the cell, not the pill.
       onCloseAutoFocus={(event: Event): void => {

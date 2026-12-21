@@ -151,7 +151,18 @@ interface WorkMenuContentProps {
   readonly cellEditor?: boolean;
   /** A List cell's menu, however it opened (D-458): see `InCell`. */
   readonly inCell?: boolean;
+  /**
+   * Where it opens from, measured once as the card is first drawn, over `sideOffset` and `alignOffset`: the status pill's
+   * menu hangs under its List cell (D-458). The card is drawn only while open, so a closed menu (a row's) measures nothing.
+   */
+  readonly placeOnOpen?: () => MenuOffsets | null;
   readonly children: React.ReactNode;
+}
+
+/** How far a menu opens from its button's edges. */
+export interface MenuOffsets {
+  readonly side: number;
+  readonly align: number;
 }
 
 /**
@@ -182,9 +193,12 @@ export const WorkMenuContent = ({
   onEscapeKeyDown,
   cellEditor = false,
   inCell = false,
+  placeOnOpen,
   children,
 }: WorkMenuContentProps): React.JSX.Element => {
   const card = useRef<HTMLDivElement>(null);
+  // Read before the card is first placed, as the page stands then: no second draw to move it (D-369's budget).
+  const [placed] = useState(() => placeOnOpen?.() ?? null);
   return (
     <RadixMenu.Content
       ref={card}
@@ -192,8 +206,8 @@ export const WorkMenuContent = ({
       className={cn(useWorkMenuContentClasses(), ROOM, className)}
       align={align}
       side={side}
-      alignOffset={alignOffset}
-      sideOffset={sideOffset}
+      alignOffset={placed?.align ?? alignOffset}
+      sideOffset={placed?.side ?? sideOffset}
       collisionPadding={EDGE_PX}
       loop
       {...(label === undefined ? {} : { 'aria-label': label })}
@@ -247,9 +261,8 @@ interface WorkMenuProps {
   readonly cellEditor?: boolean;
   /** A List cell's menu, however it opened (D-458): see `InCell`. */
   readonly inCell?: boolean;
-  /** How far from its button's edges it opens, when that is not the gap: the status pill's menu opens under its cell. */
-  readonly sideOffset?: number;
-  readonly alignOffset?: number;
+  /** Where it opens from, measured as it opens, when that is not its button's edge: see `WorkMenuContent`'s. */
+  readonly placeOnOpen?: () => MenuOffsets | null;
 }
 
 export const WorkMenu = ({
@@ -266,8 +279,7 @@ export const WorkMenu = ({
   onEscapeKeyDown,
   cellEditor = false,
   inCell = false,
-  sideOffset,
-  alignOffset,
+  placeOnOpen,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
   const [openHere, setOpenHere] = useState(false);
@@ -293,8 +305,7 @@ export const WorkMenu = ({
           {...(onKeyDown === undefined ? {} : { onKeyDown })}
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
           {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
-          {...(sideOffset === undefined ? {} : { sideOffset })}
-          {...(alignOffset === undefined ? {} : { alignOffset })}
+          {...(placeOnOpen === undefined ? {} : { placeOnOpen })}
           cellEditor={cellEditor}
           inCell={inCell}
         >

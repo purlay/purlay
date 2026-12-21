@@ -14,7 +14,15 @@
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   WORK_ITEM_DEPTH_MAX,
   buildTree,
@@ -2001,10 +2009,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             if (line.kind === 'note') {
               const itemId = line.item.id;
               const { conflict: asked } = line;
+              const asks = asked !== undefined && asking?.itemId === itemId && askingNow;
               return (
                 <div
                   {...attributes}
                   role="row"
+                  // The line asking takes the focus as its dialog opens, in the commit that draws it: the stop and the window
+                  // follow as a transition, so the dialog's frame is not held for a third drawing of the List (D-369, D-458).
+                  // Its scroll clear of the head and the foot is still made at once.
+                  onFocus={(event) => {
+                    if (!asks) {
+                      attributes.onFocus(event);
+                      return;
+                    }
+                    startTransition(() => {
+                      attributes.onFocus(event);
+                    });
+                  }}
                   // → enters the line's buttons, as it enters an item's cells; ← or Escape gives the row back (D-446, D-458).
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget || event.key !== 'ArrowRight') return;
@@ -2034,7 +2055,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       <NoteLine
                         kind="conflict"
                         words={asked.words}
-                        asking={asking?.itemId === itemId && askingNow}
+                        asking={asks}
                         onHeight={saidFor(line.key)}
                         onKeep={(how) => {
                           answerNote(itemId, how, () => {

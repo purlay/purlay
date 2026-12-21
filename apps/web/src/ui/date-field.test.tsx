@@ -10,9 +10,12 @@ installDom();
 
 const open = async (
   props: Partial<React.ComponentProps<typeof DateField>> = {},
+  locale: 'en' | 'tr' = 'en',
 ): Promise<Awaited<ReturnType<typeof renderApp>> & { onChange: (value: string) => void }> => {
   const onChange = mock<(value: string) => void>(() => undefined);
-  const view = await renderApp(<DateField label="From" value="" onChange={onChange} {...props} />);
+  const view = await renderApp(<DateField label="From" value="" onChange={onChange} {...props} />, {
+    locale,
+  });
   fireEvent.click(view.getByRole('button', { name: /From/ }));
   await waitFor(() => {
     view.getByRole('grid');
@@ -37,6 +40,42 @@ describe('DateField', () => {
     await waitFor(() => {
       expect(queryByRole('grid')).toBeNull();
     });
+  });
+
+  test('the column heads are the language’s own short weekday names, each named by its whole day', async () => {
+    const english = await open({ value: '2026-03-09' });
+    const englishHeads = within(english.getByRole('grid')).getAllByRole('columnheader');
+    expect(englishHeads.map((head) => head.textContent)).toEqual([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    english.unmount();
+    // In Turkish two letters made Monday read Pz, which is Sunday.
+    const turkish = await open({ value: '2026-03-09' }, 'tr');
+    const heads = within(turkish.getByRole('grid')).getAllByRole('columnheader');
+    expect(heads.map((head) => head.textContent)).toEqual([
+      'Pzt',
+      'Sal',
+      'Çar',
+      'Per',
+      'Cum',
+      'Cmt',
+      'Paz',
+    ]);
+    expect(heads.map((head) => head.getAttribute('aria-label'))).toEqual([
+      'Pazartesi',
+      'Salı',
+      'Çarşamba',
+      'Perşembe',
+      'Cuma',
+      'Cumartesi',
+      'Pazar',
+    ]);
   });
 
   test('arrows and paging move the focused day', async () => {

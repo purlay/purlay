@@ -19,6 +19,7 @@ import {
   WorkItemPriority,
 } from './projects';
 import { FIELD_ID_TEXT, FIELD_OPTIONS_MAX, FIELDS_PER_PROJECT_MAX } from './projects-fields';
+import { savedViewNameKey } from './projects-names';
 
 /**
  * A project's own field as a view names it (D-457 point 11): `f:` and the field's id, in a column, a hidden field, a sort key or a
@@ -354,49 +355,6 @@ const SavedViewName = /* @__PURE__ */ Type.String({
   maxLength: SAVED_VIEW_NAME_MAX,
   format: 'name',
 });
-
-/** A space or an invisible format character (a zero-width space, a soft hyphen, a joiner, a byte order mark): one character. */
-const NAME_EDGE = /^[\s\p{Cf}]$/u;
-
-/**
- * A saved view's name as it is kept: its edges trimmed of space and of the invisible format characters a name may hold
- * inside, so "List" with a trailing zero-width space is kept as "List". What is inside stays as written, an emoji's joiner too.
- * Walked from each end by code point rather than matched by `[…]+$`, which retries from every space of an inner run and so
- * takes time in the square of a name's length before the length is checked.
- */
-export const savedViewName = (name: string): string => {
-  let start = 0;
-  while (start < name.length) {
-    const character = String.fromCodePoint(name.codePointAt(start) ?? 0);
-    if (!NAME_EDGE.test(character)) break;
-    start += character.length;
-  }
-  let end = name.length;
-  while (end > start) {
-    // The character that ends at `end`: a surrogate pair's two code units, or one.
-    const width =
-      end - 2 >= start && name.codePointAt(end - 2) !== name.charCodeAt(end - 2) ? 2 : 1;
-    if (!NAME_EDGE.test(name.slice(end - width, end))) break;
-    end -= width;
-  }
-  return name.slice(start, end);
-};
-
-/**
- * The one folding names are compared by, the same in every language, so the database's unique index and the API agree and
- * "Istanbul" never meets "istanbul" as a 500: the invisible format characters dropped wherever they are (so "Ek\u200Bip" is
- * "Ekip" and "List\u200B" a standard view's name), the edges trimmed and inner runs of space made one, the Turkish dotted and
- * dotless i and the capital I made `i` after NFKC (so a decomposed İ is caught too) and before lower case, which a locale's own
- * folding would do differently.
- */
-export const savedViewNameKey = (name: string): string =>
-  name
-    .replace(/\p{Cf}/gu, '')
-    .trim()
-    .replace(/\s+/gu, ' ')
-    .normalize('NFKC')
-    .replace(/[İIı]/gu, 'i')
-    .toLowerCase();
 
 /**
  * The longest name key the table holds: NFKC spells some characters out (one ligature is eighteen letters), so a name of

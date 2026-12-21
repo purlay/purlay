@@ -13,8 +13,8 @@
  *   names a make compares are read under them, so two makes at a limit or of one name take turns.
  * - **A delete** takes the values off every item by the database's key; the items' times stay (the field went, nobody changed
  *   the item).
- * - **Recorded:** a field or an option made, renamed or deleted (`project.fields_changed`), the project's words; a new look, tone
- *   or order is not.
+ * - **Recorded:** a field or an option made, renamed or deleted (`project.fields_changed`), the project's words, a field's first
+ *   options each as an option made later is; a new look, tone or order is not.
  */
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -38,7 +38,7 @@ import {
   type UpdateFieldOptionRequest,
   type UpdateProjectFieldRequest,
 } from '@purlay/types';
-import { recordAudit } from '../../modules/audit/audit';
+import { recordAudits } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
@@ -306,6 +306,36 @@ const requireOptionRoom = async (transaction: ProjectsTx, fieldId: string): Prom
   return held.last === null ? 0 : held.last + 1;
 };
 
+/** A line of the trail of a field or an option: which, and its name before and after, empty for none. */
+interface FieldsChange {
+  readonly field: string;
+  readonly option?: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+/** What the trail says of fields and options changed by one request, in one statement whatever their number. */
+const recordChanges = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  projectId: string,
+  changes: readonly FieldsChange[],
+): Promise<void> => {
+  await recordAudits(
+    transaction,
+    clock,
+    changes.map((change) => ({
+      workspaceId: context.workspaceId,
+      actorUserId: context.userId,
+      action: 'project.fields_changed',
+      targetType: 'project',
+      targetId: projectId,
+      metadata: { ...change },
+    })),
+  );
+};
+
 /** What the trail says of a field or an option: which, and its name before and after, empty for none. */
 const record = async (
   transaction: ProjectsTx,
@@ -315,14 +345,7 @@ const record = async (
   subject: { readonly field: string; readonly option?: string },
   change: { readonly from: string; readonly to: string },
 ): Promise<void> => {
-  await recordAudit(transaction, clock, {
-    workspaceId: context.workspaceId,
-    actorUserId: context.userId,
-    action: 'project.fields_changed',
-    targetType: 'project',
-    targetId: projectId,
-    metadata: { ...subject, ...change },
-  });
+  await recordChanges(transaction, clock, context, projectId, [{ ...subject, ...change }]);
 };
 
 /** The options of the given fields, each field's in its order, in one statement. */
@@ -488,14 +511,11 @@ export const createField = async (
           .execute();
   if (made.length !== options.length)
     throw invalid('options', 'An option id names another option: make it under a new id.');
-  await record(
-    transaction,
-    clock,
-    context,
-    projectId,
-    { field: row.id },
-    { from: '', to: row.name },
-  );
+  // The field and each of its first options, as an option made later is recorded.
+  await recordChanges(transaction, clock, context, projectId, [
+    { field: row.id, from: '', to: row.name },
+    ...made.map((option) => ({ field: row.id, option: option.id, from: '', to: option.name })),
+  ]);
   return {
     value: toField(
       row,

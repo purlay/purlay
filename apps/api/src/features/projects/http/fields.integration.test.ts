@@ -451,10 +451,31 @@ describe('integration: a project’s fields (D-457)', () => {
         ),
       ).toEqual({ status: 409, code: 'FIELD_OPTION_NAME_TAKEN' });
       expect(names(await snapshotOf(world))).toEqual(['Müşteri', 'Tutar', 'Aşama']);
-      expect(await recorded(world)).toEqual([
+      // A field made with its first options records each option too, as an option made later is; the lines of one request
+      // share a moment, so their order among themselves is not held. Its repeat records nothing again.
+      const repeated = await world.call('POST', world.fields, world.lea, {
+        id: stage.id,
+        name: 'Aşama',
+        kind: 'select',
+        options: [
+          { id: a, name: 'Teklif' },
+          { id: b, name: 'Sözleşme' },
+        ],
+      });
+      expect(repeated.status).toBe(200);
+      const lines = await recorded(world);
+      expect(lines.slice(0, 2)).toEqual([
         { from: '', to: 'Müşteri', option: false },
         { from: '', to: 'Tutar', option: false },
+      ]);
+      expect(
+        lines
+          .slice(2)
+          .toSorted((one, other) => String(one['to']).localeCompare(String(other['to']))),
+      ).toEqual([
         { from: '', to: 'Aşama', option: false },
+        { from: '', to: 'Sözleşme', option: true },
+        { from: '', to: 'Teklif', option: true },
       ]);
     });
   });
@@ -857,7 +878,8 @@ describe('integration: a project’s fields (D-457)', () => {
       });
       await world.call('DELETE', `${world.fields}/${stage.id}/options/${two ?? ''}`, world.lea);
       await world.call('DELETE', `${world.fields}/${b.id}`, world.lea);
-      expect((await recorded(world)).slice(4)).toEqual([
+      // Four fields made and the select's two first options, then the changes in their order.
+      expect((await recorded(world)).slice(6)).toEqual([
         { from: 'A', to: 'Ä', option: false },
         { from: 'Bir', to: 'Birinci', option: true },
         { from: 'İki', to: '', option: true },

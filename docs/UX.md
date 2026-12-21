@@ -1184,7 +1184,7 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | `↑` `↓` `Enter`, `1`…`9` · `1`…`4` `0`; `Tab`; `Esc` | A List cell's menu (Status · Priority) | Choose, or choose by the place its key shows (a status's place, the first nine only; Urgent to Low, None 0), the focus back on the cell; leave it for the next editable cell; close it, sending nothing, the focus back on the cell. A digit is the menu's, never the row's status (D-448) |
 | typed, `↑` `↓` `Enter`; `Tab`; `Esc` | A List cell's person picker | Search (`I` is typed there, never Assign to me), walk, take the active choice (Assign to me first, Nobody last); leave it for the next editable cell; close it, sending nothing, the focus back on the cell (D-448) |
 | the day picker's keys; `Esc` | A List cell's day picker (Start · Due) | As the panel's (a day, a week, a month; Enter picks); a day past the other of the pair is off and says why when picked; Escape closes it, the focus back on the cell (D-448) |
-| `Tab` `Shift+Tab`; `Enter` `Space`; `Esc` | A List cell's conflict dialog | Move between Keep theirs (focused as it opens) and Use mine, never out of it; press the one focused; keep theirs, the focus back on the cell (D-448, plan PR 9b) |
+| `Tab` `Shift+Tab`; `Enter` `Space`; `Esc` | A List cell's conflict note line, asked on the cell | Move between Keep theirs (focused as it opens) and Use mine, never out of it; press the one focused; keep theirs, the focus back on the cell (D-448, D-458) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
 | `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
@@ -1431,16 +1431,20 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   fill) and said as its `aria-keyshortcuts`. Each is named by its column's title, "Status" ("Durum") and "Priority"
   ("Öncelik"), never by the item; the pill keeps its own name ("Status of {title}: {status}"). A phone's row, which has no
   cells, keeps the pill's menu as it was.
-- **A cell's change that meets another's write to the same field is decided under the cell** (D-448, plan PR 9b). A small
-  dialog (`role="alertdialog"`, the menus' card, 320 wide) opens under the cell, a red line under the cell's value: "Ayşe
-  Yılmaz changed the priority to Urgent while you were editing" · "Your change to Low wasn't saved." with **Keep theirs**
-  (focused) and **Use mine**, of one weight; Tab stays between them. Keep theirs, Escape or a press outside keeps theirs, the
-  focus back on the cell (a press outside leaves it where it went); Use mine sends the person's value again against their
-  write, guarded by it (a write landing meanwhile is asked about afresh). The focus is moved into it only while the cell
-  itself still has the focus: moved on, the same words are said once on the row's refusal line (`role="alert"`, no toast as
-  well) with **Use mine** there, or, the row not drawn (folded, scrolled away), in a toast with Use mine. Their write to another field is no
-  conflict: the person's change is sent again at once and the row names theirs ("Ayşe Yılmaz changed the due date while you
-  were editing. Showing theirs."), as D-366 does. A write the person made
+- **A cell's change that meets another's write to the same field is decided on a note line under the row** (D-448, D-458
+  point 12). The line is a card in the table head's surface starting on the item's key, an amber alert before its words,
+  never cut: "Ayşe Yılmaz changed the priority to Urgent while you were editing." · "Your change to Low wasn't saved."
+  ("Ayşe Yılmaz siz düzenlerken önceliği Acil olarak değiştirdi." · "Seçtiğiniz Düşük kaydedilmedi."), the name and the
+  values in 500 ink, with **Keep theirs** ("Onunki kalsın", a ghost, focused) and **Use mine** ("Benimkini kullan", a
+  secondary); no ×, no red. While the cell itself still has the focus the line is a dialog (`role="alertdialog"`): Tab stays
+  between the two; Keep theirs or Escape keeps theirs, the focus back on the cell; a press or the focus outside keeps theirs
+  and leaves the focus where it went. Use mine sends the person's value again against their write, guarded by it (a write
+  landing meanwhile is asked about afresh). Moved on, the same line is said once (`role="alert"`, no toast as well) and
+  takes no focus; the row not drawn (folded, scrolled away), a toast says it with Use mine. Their write to another field
+  is no conflict: the person's change is sent again at once and the same note line, an info glyph before it and one
+  **OK** ("Tamam"), names theirs ("Ayşe Yılmaz changed the due date while you were editing. Showing theirs."), whole, not
+  beside the title; on the List it stays until OK or the row's next change, and choosing another view clears it (#2026).
+  A write the person made
   themselves elsewhere is never said as someone else's: their change is sent again. **Try again** after a change the network
   never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
   saved and nothing is sent twice.

@@ -12,7 +12,7 @@ import type { RailGlyphName } from '../components/drawn-glyphs';
 import type { GlyphName } from '../components/icon';
 import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
-import type { CountKey, NamedKey, PlainKey, TitledKey } from '../i18n/types';
+import type { CountKey, NamedKey, PlainKey, TitleKey, TitledKey } from '../i18n/types';
 import type { NavDeclaration, NavSource } from './navigation';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
@@ -160,11 +160,17 @@ export interface ModuleNotice {
    */
   readonly byParam?: {
     readonly param: string;
-    readonly values: Readonly<
-      Record<string, { readonly words: NamedKey; readonly titled?: TitledKey }>
-    >;
+    readonly values: Readonly<Record<string, NoticeSentences>>;
   };
 }
+
+/**
+ * What a notice says: words that take who did it, or, `unsigned`, words that name nobody, drawn with no face beside them (a
+ * reminder of the reader's own act, D-450 §14).
+ */
+export type NoticeSentences =
+  | { readonly words: NamedKey; readonly titled?: TitledKey; readonly unsigned?: never }
+  | { readonly unsigned: true; readonly words: PlainKey; readonly titled?: TitleKey };
 
 export interface ModuleManifest {
   /** The id the server lists in `MODULES` (D-250). */

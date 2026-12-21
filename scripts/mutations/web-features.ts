@@ -550,7 +550,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'inbox-updates-unknown-kind-opens-a-place',
     why: 'a kind from a newer server opens a place that does not exist (D-286)',
     file: 'apps/web/src/features/updates/updates.tsx',
-    find: '          if (notice === undefined) return;\n',
+    find: '          if (declared === undefined) return;\n',
     replace: '',
     tests: ['apps/web/src/features/updates/updates.test.tsx'],
   },

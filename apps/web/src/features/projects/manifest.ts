@@ -249,6 +249,17 @@ export const projects = defineModule({
       words: 'projects.ideas.notice.returned',
       titled: 'projects.ideas.notice.returnedTitled',
       path: ideaPath,
+      // A Sonra the author gave themselves, back on its day: a reminder to them, naming nobody.
+      byParam: {
+        param: 'reminder',
+        values: {
+          own: {
+            unsigned: true,
+            words: 'projects.ideas.notice.returnedOwn',
+            titled: 'projects.ideas.notice.returnedOwnTitled',
+          },
+        },
+      },
     },
     // D-450 §8: the work an idea became has shipped, told once to its author, voters and followers.
     idea_shipped: {

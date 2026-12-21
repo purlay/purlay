@@ -208,23 +208,30 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
   useLayoutEffect(() => {
     if (asking) keep.current?.focus();
   }, [asking]);
+  // A new conflict on the same row reuses this line (its key is the row's): it is answered afresh.
+  const said = props.words;
+  useLayoutEffect(() => {
+    settled.current = false;
+  }, [said]);
   const keepWith = (how: ConflictEnd): void => {
     if (props.kind !== 'conflict' || settled.current) return;
     settled.current = true;
     props.onKeep(how);
   };
+  const keepWithNow = useRef(keepWith);
+  keepWithNow.current = keepWith;
   // A press anywhere outside the asked line keeps theirs, as a dialog's outside press closes it.
   useLayoutEffect(() => {
     if (!asking) return;
     const outside = (event: PointerEvent): void => {
       if (event.target instanceof Node && dialog.current?.contains(event.target) === true) return;
-      keepWith('away');
+      keepWithNow.current('away');
     };
     document.addEventListener('pointerdown', outside, true);
     return (): void => {
       document.removeEventListener('pointerdown', outside, true);
     };
-  });
+  }, [asking]);
 
   if (props.kind === 'changed')
     return (

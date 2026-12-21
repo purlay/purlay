@@ -2331,6 +2331,11 @@ describe('somebody else’s write', () => {
     const card = must(world.main().querySelector<HTMLElement>(`[data-item-id="${id(6)}"]`));
     expect(card.textContent).toContain('Raf montajı ve etiket');
     expect(card.textContent).not.toContain('meanwhile');
+    // Back on the List the note is gone: leaving cleared it, not only hid it.
+    await person().click(within(world.main()).getByRole('link', { name: 'List' }));
+    await settle();
+    expect(rowOf(world, 'Raf montajı ve etiket')).toBeTruthy();
+    expect(noteLine()).toBeNull();
     await leave(world);
   });
 

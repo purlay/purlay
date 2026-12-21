@@ -574,7 +574,7 @@ export const updateField = async (
 
 /**
  * A field deleted, with its options, and taken off every item that held a value in it by the keys (`projects/0031`). Those items'
- * times stay: the field went, not a change somebody made to them; the snapshot's validator moves with the values.
+ * times stay: the field went, not a change somebody made to them; the snapshot's validator moves with the fields' own share.
  */
 export const deleteField = async (
   transaction: ProjectsTx,

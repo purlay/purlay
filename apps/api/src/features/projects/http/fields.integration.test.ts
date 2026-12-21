@@ -8,7 +8,12 @@
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+} from '@purlay/db';
 import {
   FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
@@ -39,6 +44,19 @@ import { projectSnapshot } from '../snapshot';
 afterAll(async () => {
   await closeIntegrationDatabase();
 });
+
+/**
+ * A test on a database of its own, where each request commits as it does on a server: the snapshot's validator holds the
+ * transaction that last wrote a row, which one rolled-back transaction around the whole test would make one for every row.
+ */
+const committed = async (run: (db: Executor) => Promise<void>): Promise<void> => {
+  const cloned = await cloneIntegrationDatabase();
+  try {
+    await run(cloned.db);
+  } finally {
+    await cloned.drop();
+  }
+};
 
 const ORIGIN = 'https://purlay.test';
 let tick = 0;
@@ -1489,13 +1507,26 @@ describe('integration: the values an item holds (D-457)', () => {
           etag = answer.etag;
         }
       }
-      // A field's delete takes its values off without moving the items' times, and answers 200.
+      // An option's delete, and a field's, take their values off without moving the items' times: the options' and the
+      // fields' own shares of the validator answer 200, as the values are not hashed.
+      const optionGone = await world.call(
+        'DELETE',
+        `${fields}/${stage.id}/options/${b ?? ''}`,
+        world.lea,
+      );
+      expect(optionGone.status).toBeLessThan(300);
+      const afterOption = await read(etag);
+      expect(afterOption.status).toBe(200);
+      expect(
+        (afterOption.body as ProjectSnapshot).items.find((each) => each.id === first.id)?.values,
+      ).toEqual({ '0': 'y', '1': [0] });
+      etag = afterOption.etag;
       await world.call('DELETE', `${fields}/${text.id}`, world.lea);
       const after = await read(etag);
       expect(after.status).toBe(200);
       const snapshot = after.body as ProjectSnapshot;
       expect(names(snapshot)).toEqual(['Aşama', 'Gün']);
-      expect(snapshot.items.find((each) => each.id === first.id)?.values).toEqual({ '0': [0, 1] });
+      expect(snapshot.items.find((each) => each.id === first.id)?.values).toEqual({ '0': [0] });
       expect(snapshot.items.find((each) => each.id === second.id)).not.toHaveProperty('values');
       // The full read is as many statements for two items holding values as for twelve.
       const context = await requireWorkspaceMembership(db, world.mel.userId, world.workspace);
@@ -1510,12 +1541,126 @@ describe('integration: the values an item holds (D-457)', () => {
       for (let at = 0; at < 10; at += 1) {
         const more = await anItem(world, `Daha ${String(at)}`);
         await world.call('PATCH', itemPath(world, more.id), world.mel, {
-          fieldValues: { [stage.id]: [b], [snapshot.fields?.[1]?.id ?? '']: '2027-01-04' },
+          fieldValues: { [stage.id]: [a], [snapshot.fields?.[1]?.id ?? '']: '2027-01-04' },
         });
       }
       expect(await statementsOfFullRead()).toBe(few);
     });
   });
+
+  test('two changes of one item’s values by one person stamped the same instant are two changes to the validator: a reader of the first is answered 200', async () => {
+    await committed(async (db) => {
+      const world = await aWorld(db);
+      const text = await made(world, { name: 'Metin', kind: 'text' });
+      const item = await anItem(world, 'Bir');
+      const sameInstant = createApp(
+        testDependencies({ database: db, clock: nextClock(), composition }),
+      );
+      const patch = async (value: string): Promise<{ status: number; updatedAt: unknown }> => {
+        const response = await sameInstant.handle(
+          new Request(`${ORIGIN}${itemPath(world, item.id)}`, {
+            method: 'PATCH',
+            headers: { cookie: world.mel.cookie, 'content-type': 'application/json' },
+            body: JSON.stringify({ fieldValues: { [text.id]: value } }),
+          }),
+        );
+        const body = (await response.json()) as { updatedAt?: unknown };
+        return { status: response.status, updatedAt: body.updatedAt };
+      };
+      const snapshotPath = `/api/workspaces/${world.workspace}/projects/${world.project.id}/items`;
+      const once = await patch('x');
+      const { etag } = await world.call('GET', snapshotPath, world.mel);
+      const twice = await patch('y');
+      expect([once.status, twice.status, twice.updatedAt]).toEqual([200, 200, once.updatedAt]);
+      const after = await world.call('GET', snapshotPath, world.mel, undefined, {
+        'if-none-match': etag ?? '',
+      });
+      expect(after.status).toBe(200);
+      expect(
+        (after.body as ProjectSnapshot).items.find((each) => each.id === item.id)?.values,
+      ).toEqual({ '0': 'y' });
+    });
+  }, 60_000);
+
+  for (const clock of ['a clock that moves', 'one instant for every request'] as const)
+    test(`a field or an option deleted and made again with the same id, name and place answers 200, on ${clock}: its values went without stamping the items`, async () => {
+      await committed(async (db) => {
+        const world = await aWorld(db);
+        const frozen = createApp(
+          testDependencies({ database: db, clock: nextClock(), composition }),
+        );
+        // Every request of this test, the first makes too, at one instant when the clock does not move.
+        const call = async (
+          method: string,
+          path: string,
+          who: SignedInUser,
+          body?: unknown,
+          headers: Record<string, string> = {},
+        ): Promise<Answer> => {
+          if (clock === 'a clock that moves')
+            return await world.call(method, path, who, body, headers);
+          const sent: Record<string, string> = { cookie: who.cookie, ...headers };
+          if (body !== undefined) sent['content-type'] = 'application/json';
+          const response = await frozen.handle(
+            new Request(`${ORIGIN}${path}`, {
+              method,
+              headers: sent,
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            }),
+          );
+          const text = await response.text();
+          return {
+            status: response.status,
+            body: text === '' ? null : (JSON.parse(text) as unknown),
+            etag: response.headers.get('etag'),
+          };
+        };
+        const fields = world.fields;
+        const [stageId, textId, a, b] = [anId(), anId(), anId(), anId()];
+        const stage = await call('POST', fields, world.lea, {
+          id: stageId,
+          name: 'Aşama',
+          kind: 'multi_select',
+          options: [
+            { id: a, name: 'A' },
+            { id: b, name: 'B' },
+          ],
+        });
+        const text = await call('POST', fields, world.lea, {
+          id: textId,
+          name: 'Metin',
+          kind: 'text',
+        });
+        expect([stage.status, text.status]).toEqual([201, 201]);
+        const item = await anItem(world, 'Bir');
+        const set = await call('PATCH', itemPath(world, item.id), world.mel, {
+          fieldValues: { [stageId]: [a, b], [textId]: 'x' },
+        });
+        expect(set.status).toBe(200);
+        const snapshotPath = `/api/workspaces/${world.workspace}/projects/${world.project.id}/items`;
+        const valuesOf = (answer: Answer): unknown =>
+          (answer.body as ProjectSnapshot).items.find((each) => each.id === item.id)?.values;
+        let etag = (await call('GET', snapshotPath, world.mel)).etag;
+        const again = async (gone: string, make: () => Promise<Answer>): Promise<Answer> => {
+          expect((await call('DELETE', gone, world.lea)).status).toBeLessThan(300);
+          expect((await make()).status).toBe(201);
+          const answer = await call('GET', snapshotPath, world.mel, undefined, {
+            'if-none-match': etag ?? '',
+          });
+          expect(answer.status).toBe(200);
+          etag = answer.etag;
+          return answer;
+        };
+        const afterOption = await again(`${fields}/${stageId}/options/${b}`, () =>
+          call('POST', `${fields}/${stageId}/options`, world.lea, { id: b, name: 'B' }),
+        );
+        expect(valuesOf(afterOption)).toEqual({ '0': [0], '1': 'x' });
+        const afterField = await again(`${fields}/${textId}`, () =>
+          call('POST', fields, world.lea, { id: textId, name: 'Metin', kind: 'text' }),
+        );
+        expect(valuesOf(afterField)).toEqual({ '0': [0] });
+      });
+    }, 60_000);
 });
 
 /**

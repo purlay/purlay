@@ -130,14 +130,21 @@ export const TraceBar = ({
   const spoken = t('projects.ideas.trace', { stage: stageWord });
   if (labelled) {
     return (
-      <ol aria-label={spoken} className={cn('m-0 grid list-none grid-cols-6 gap-1 p-0', className)}>
+      <ol aria-label={spoken} className={cn('m-0 flex list-none gap-1 p-0', className)}>
         {TRACE_STEPS.map((step, index) => {
           const mark = trace.marks[index] ?? 'future';
+          const name = mark === 'current' ? stageWord : t(`projects.ideas.stage.${step}`);
           return (
             <li
               key={step}
               {...(mark === 'current' ? { 'aria-current': 'step' as const } : {})}
-              className="min-w-0"
+              // A sixth of the width each; the current step is never narrower than its name, and the others give way.
+              // On a phone the name overflows into the next steps' room instead, so the six bars stay level.
+              className={
+                mark === 'current'
+                  ? 'min-w-max flex-none basis-1/6 max-phone:min-w-0 max-phone:flex-1'
+                  : 'min-w-0 flex-1'
+              }
             >
               <span
                 data-mark={mark}
@@ -151,16 +158,17 @@ export const TraceBar = ({
                 )}
               />
               <span
+                title={name}
                 className={cn(
-                  'mt-1-5 block truncate text-fine',
+                  'mt-1-5 block text-fine',
                   // On a phone a sixth of the width holds no name: the current step's alone, over the next ones' room.
                   mark === 'current'
-                    ? 'font-medium text-ink max-phone:overflow-visible'
-                    : 'text-ink-tertiary max-phone:invisible',
+                    ? 'whitespace-nowrap pr-2 font-medium text-ink max-phone:overflow-visible'
+                    : 'truncate text-ink-tertiary max-phone:invisible',
                 )}
               >
                 {/* The current step says the idea's own stage (Durdu, Birleştirildi), the others their place's name. */}
-                {mark === 'current' ? stageWord : t(`projects.ideas.stage.${step}`)}
+                {name}
               </span>
             </li>
           );

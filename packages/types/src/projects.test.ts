@@ -11,6 +11,7 @@ import {
   PutProjectStatusesRequest,
   TemplateDefinition,
   templateDefinitionProblems,
+  type TemplateFieldShape,
   type TemplateProblem,
   type TemplateShape,
   UpdateProjectRequest,
@@ -55,6 +56,12 @@ import {
 } from './projects';
 import { NO_WORK_LEFT, projectHealth, type ProjectFacts } from './projects-health';
 import { MyWorkQuery } from './projects-my-work';
+import {
+  FIELD_NAME_MAX,
+  FIELD_NUMBER_DECIMALS_MAX,
+  FIELD_OPTIONS_MAX,
+  FIELDS_PER_PROJECT_MAX,
+} from './projects-fields';
 
 const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
 
@@ -363,7 +370,7 @@ describe('a project on the wire', () => {
         items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: -1 }],
       }),
     ).toBe(false);
-    expect(Value.Check(TemplateDefinition, { ...definition, version: 3 })).toBe(false);
+    expect(Value.Check(TemplateDefinition, { ...definition, version: 4 })).toBe(false);
   });
 
   test('version 2 may link two of its items, blocking or related, by their keys (design §6.2)', () => {
@@ -689,6 +696,160 @@ describe('what is wrong with a template, each problem by its name (D-366)', () =
         ),
       ),
     ).toEqual([]);
+  });
+
+  test('fields (D-457 point 14): eight of every kind’s shape, Turkish words in either form, is nothing wrong', () => {
+    const fields: TemplateFieldShape[] = [
+      { key: 'customer', name: { en: 'Customer', tr: 'Müşteri' }, kind: 'text' },
+      {
+        key: 'amount',
+        name: 'Tutar',
+        kind: 'number',
+        number: { style: 'currency', currency: 'TRY', decimals: FIELD_NUMBER_DECIMALS_MAX },
+      },
+      { key: 'share', name: 'Pay', kind: 'number', number: { style: 'percent', decimals: 0 } },
+      {
+        key: 'region',
+        name: { en: 'Region', tr: 'İl' },
+        kind: 'select',
+        options: Array.from({ length: FIELD_OPTIONS_MAX }, (_, at) => ({
+          name: `Seçenek ${String(at)}`,
+        })),
+      },
+      { key: 'teams', name: 'Ekipler', kind: 'multi_select' },
+      { key: 'review', name: 'Gözden geçirme', kind: 'date' },
+      { key: 'legal', name: 'Hukuk onayı', kind: 'checkbox' },
+      { key: 'link', name: 'Sözleşme bağlantısı', kind: 'url' },
+    ];
+    expect(fields).toHaveLength(FIELDS_PER_PROJECT_MAX);
+    expect(templateDefinitionProblems(shape(fine, { fields }))).toEqual([]);
+    expect(templateDefinitionProblems(shape(fine, { fields: [] }))).toEqual([]);
+  });
+
+  test('each problem of a field is named once: too many, too many options, a setting of another kind, a name that does not fit, a name or key twice', () => {
+    const text = (key: string, name: TemplateFieldShape['name'] = key): TemplateFieldShape => ({
+      key,
+      name,
+      kind: 'text',
+    });
+    const options = (...names: string[]): TemplateFieldShape => ({
+      key: 'choice',
+      name: 'Seçim',
+      kind: 'select',
+      options: names.map((name) => ({ name })),
+    });
+    const cases: readonly [TemplateProblem, readonly TemplateFieldShape[]][] = [
+      [
+        'fields',
+        Array.from({ length: FIELDS_PER_PROJECT_MAX + 1 }, (_, at) => text(`f${String(at)}`)),
+      ],
+      [
+        'options',
+        [options(...Array.from({ length: FIELD_OPTIONS_MAX + 1 }, (_, at) => `o${String(at)}`))],
+      ],
+      ['repeated-key', [text('same', 'Bir'), text('same', 'İki')]],
+      // Options only on a select or a multi-select; a look only on a number, which must have one the table holds.
+      ['field-settings', [{ ...text('note'), options: [{ name: 'Bir' }] }]],
+      ['field-settings', [{ ...text('note'), number: { style: 'plain', decimals: 0 } }]],
+      ['field-settings', [{ key: 'amount', name: 'Tutar', kind: 'number' }]],
+      [
+        'field-settings',
+        [{ key: 'amount', name: 'Tutar', kind: 'number', number: { style: 'plain', decimals: 5 } }],
+      ],
+      [
+        'field-settings',
+        [
+          {
+            key: 'amount',
+            name: 'Tutar',
+            kind: 'number',
+            number: { style: 'currency', currency: 'try', decimals: 2 },
+          },
+        ],
+      ],
+      ['field-name', [text('blank', ' \u200B ')]],
+      ['field-name', [text('long', 'ş'.repeat(FIELD_NAME_MAX + 1))]],
+      ['field-name', [text('english', { en: 'Fine', tr: '' })]],
+      ['field-name', [options('Bir', 'x'.repeat(FIELD_NAME_MAX + 1))]],
+      // The API's folding: İ, I and ı are one letter, and a name's edges are not part of it.
+      ['repeated-name', [text('city', 'İZMİR'), text('town', 'izmir ')]],
+      [
+        'repeated-name',
+        [text('a', { en: 'Owner', tr: 'Sahip' }), text('b', { en: 'Lead', tr: 'SAHİP' })],
+      ],
+      ['repeated-name', [options('Işık', 'ışık')]],
+    ];
+    for (const [problem, fields] of cases) {
+      expect({ problem, found: templateDefinitionProblems(shape(fine, { fields })) }).toEqual({
+        problem,
+        found: [problem],
+      });
+    }
+    // The same words in two fields' options, or in two languages of one name, are not one name twice.
+    expect(
+      templateDefinitionProblems(
+        shape(fine, {
+          fields: [
+            { ...options('Evet', 'Hayır'), key: 'one', name: 'Bir' },
+            { ...options('Evet', 'Hayır'), key: 'two', name: { en: 'Two', tr: 'two' } },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('version 3 carries fields with their options in order, and the contract holds their shapes (D-457 point 14)', () => {
+    const third = {
+      version: 3,
+      types: [{ key: 'task', name: 'İş', glyph: 'task', contains: false }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [],
+      fields: [
+        {
+          key: 'amount',
+          name: 'Tutar',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 2 },
+        },
+        {
+          key: 'region',
+          name: 'İl',
+          kind: 'multi_select',
+          options: [{ name: 'İzmir', tone: 'teal' }, { name: 'Iğdır' }],
+        },
+        { key: 'legal', name: 'Hukuk onayı', kind: 'checkbox' },
+      ],
+    };
+    expect(Value.Check(TemplateDefinition, third)).toBe(true);
+    // Version 2 and 1 stay readable, a fourth is not one.
+    expect(Value.Check(TemplateDefinition, { ...third, version: 2, fields: undefined })).toBe(true);
+    expect(Value.Check(TemplateDefinition, { ...third, version: 4 })).toBe(false);
+    const field = (wrong: unknown): boolean =>
+      Value.Check(TemplateDefinition, { ...third, fields: [wrong] });
+    expect(field({ key: 'x', name: 'X', kind: 'formula' })).toBe(false);
+    expect(field({ key: 'x', name: '', kind: 'text' })).toBe(false);
+    expect(field({ key: 'x', name: 'X', kind: 'number' })).toBe(false);
+    expect(
+      field({ key: 'x', name: 'X', kind: 'select', options: [{ name: 'A', tone: 'orange' }] }),
+    ).toBe(false);
+    expect(
+      field({
+        key: 'x',
+        name: 'X',
+        kind: 'select',
+        options: Array.from({ length: FIELD_OPTIONS_MAX + 1 }, (_, at) => ({ name: String(at) })),
+      }),
+    ).toBe(false);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...third,
+        fields: Array.from({ length: FIELDS_PER_PROJECT_MAX + 1 }, (_, at) => ({
+          key: `f${String(at)}`,
+          name: `F${String(at)}`,
+          kind: 'text',
+        })),
+      }),
+    ).toBe(false);
   });
 
   test('a definition past its octets is named, counted as UTF-8', () => {

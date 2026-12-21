@@ -11,12 +11,23 @@ import { RANK_PATTERN } from './projects-rank';
 import { StatusTone } from './projects-tones';
 import {
   FIELD_ID_TEXT,
+  FIELD_NAME_KEY_MAX,
+  FIELD_NAME_MAX,
+  FIELD_NUMBER_DECIMALS_MAX,
+  FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
+  FieldName,
+  FieldNumberFormat,
   FieldValue,
   FieldValueInput,
+  OPTION_FIELD_KINDS,
+  PLAIN_FIELD_KINDS,
   ProjectField,
   SnapshotFieldValue,
+  isOptionFieldKind,
+  type FieldKind,
 } from './projects-fields';
+import { savedViewName, savedViewNameKey } from './projects-names';
 
 /**
  * The limits of projects (D-364), one constant each and the one home of each number. Counts, not bytes, for D-254 §5's
@@ -1245,17 +1256,57 @@ const TemplateKey = /* @__PURE__ */ Type.String({ minLength: 1, maxLength: 64 })
 
 const OffsetDays = /* @__PURE__ */ Type.Integer({ minimum: 0 });
 
+/** An option of a template's field: its name, and its tone (`neutral` when not given, as the API makes one). */
+const TemplateFieldOption = /* @__PURE__ */ Type.Object({
+  name: FieldName,
+  tone: /* @__PURE__ */ Type.Optional(StatusTone),
+});
+
 /**
- * A template (design §6.2), version 2 (D-366): types and statuses, and ready-made items, each named by a key of the template's
+ * A field of a template (version 3, D-457 point 14): its definition, a number's look, a select's or a multi-select's options
+ * in their order; never a value, which is an item's, and a template's items are new.
+ */
+const TemplateField = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Object({
+    key: TemplateKey,
+    name: FieldName,
+    kind: /* @__PURE__ */ Type.Literal('number'),
+    number: FieldNumberFormat,
+  }),
+  /* @__PURE__ */ Type.Object({
+    key: TemplateKey,
+    name: FieldName,
+    kind: /* @__PURE__ */ Type.Union(
+      OPTION_FIELD_KINDS.map((kind) => /* @__PURE__ */ Type.Literal(kind)),
+    ),
+    options: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Array(TemplateFieldOption, { maxItems: FIELD_OPTIONS_MAX }),
+    ),
+  }),
+  /* @__PURE__ */ Type.Object({
+    key: TemplateKey,
+    name: FieldName,
+    kind: /* @__PURE__ */ Type.Union(
+      PLAIN_FIELD_KINDS.map((kind) => /* @__PURE__ */ Type.Literal(kind)),
+    ),
+  }),
+]);
+
+/**
+ * A template (design §6.2), version 3 (D-457): types and statuses, and ready-made items, each named by a key of the template's
  * own, nested up to three levels by their parents' keys. An item's dates are offsets in days from the project's start, since
  * calendar dates mean nothing for the next project, and its estimate is whole minutes; its links join two of its items, one
- * blocking the other or the two related. Version 1 is read as version 2 without starts, estimates and links. Copied whole,
- * never referenced; what the schema cannot say is `templateDefinitionProblems`'.
+ * blocking the other or the two related; its fields are the project's own fields, with their options. Version 1 is read as
+ * version 2 without starts, estimates and links, and version 2 as version 3 without fields. A new version, not only a new
+ * member, so that a reader of version 2, which would pass `fields` over unread, refuses a stored definition with them rather
+ * than make a project without them (D-457 point 14); nothing stores or reads one yet, and the shipped templates carry no
+ * version. Copied whole, never referenced; what the schema cannot say is `templateDefinitionProblems`'.
  */
 export const TemplateDefinition = /* @__PURE__ */ Type.Object({
   version: /* @__PURE__ */ Type.Union([
     /* @__PURE__ */ Type.Literal(1),
     /* @__PURE__ */ Type.Literal(2),
+    /* @__PURE__ */ Type.Literal(3),
   ]),
   types: /* @__PURE__ */ Type.Array(
     /* @__PURE__ */ Type.Object({
@@ -1302,8 +1353,26 @@ export const TemplateDefinition = /* @__PURE__ */ Type.Object({
       }),
     ),
   ),
+  // Version 3: the project's own fields, in their order (D-457 point 14).
+  fields: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(TemplateField, { maxItems: FIELDS_PER_PROJECT_MAX }),
+  ),
 });
 export type TemplateDefinition = Static<typeof TemplateDefinition>;
+
+/** Words as a template holds them: a saved template's are the words its project had; a shipped one's are per language. */
+export type TemplateWords = string | Readonly<Record<PushLocale, string>>;
+
+/** A template's field as its rules read it, whatever words it holds (`TemplateDefinition`'s `fields`). */
+export interface TemplateFieldShape {
+  readonly key: string;
+  readonly name: TemplateWords;
+  readonly kind: FieldKind;
+  /** A number's look; no other kind takes one. */
+  readonly number?: FieldNumberFormat;
+  /** A select's or a multi-select's options, in their order; no other kind takes any. */
+  readonly options?: readonly { readonly name: TemplateWords; readonly tone?: StatusTone }[];
+}
 
 /** A link of a template: `fromKey` blocks `toKey`, or the two are related (a pair the same whichever is named first). */
 export interface TemplateLink {
@@ -1327,6 +1396,7 @@ export interface TemplateShape {
     readonly estimateMinutes?: number;
   }[];
   readonly links?: readonly TemplateLink[];
+  readonly fields?: readonly TemplateFieldShape[];
 }
 
 /** One thing wrong with a template, by name, so a refusal can say which. */
@@ -1344,7 +1414,12 @@ export type TemplateProblem =
   | 'offset'
   | 'estimate'
   | 'start-after-due'
-  | 'link';
+  | 'link'
+  | 'fields'
+  | 'options'
+  | 'field-settings'
+  | 'field-name'
+  | 'repeated-name';
 
 /** An offset that is a whole number of days from the start, not before it. */
 const isOffset = (days: number | undefined): boolean =>
@@ -1401,11 +1476,73 @@ const hasBadLink = (
   );
 };
 
+/** The languages a shipped template's words are given in; a saved template's plain words are the same in each. */
+const TEMPLATE_LANGUAGES: readonly PushLocale[] = PushLocale.anyOf.map(
+  (language) => language.const,
+);
+
+const inLanguage = (words: TemplateWords, language: PushLocale): string =>
+  typeof words === 'string' ? words : words[language];
+
+/** A name's key as the API keeps it (`savedViewNameKey` of the trimmed name), in one language. */
+const nameKeyIn = (words: TemplateWords, language: PushLocale): string =>
+  savedViewNameKey(savedViewName(inLanguage(words, language)));
+
+/**
+ * Whether a field's or an option's name, as kept, is one its table holds (`projects/0031`): 1 to `FIELD_NAME_MAX` characters
+ * once its edges are trimmed, and a key of at most `FIELD_NAME_KEY_MAX`, as the API refuses a longer one.
+ */
+const fieldNameFits = (words: string): boolean => {
+  const kept = savedViewName(words);
+  // Code points, as the table's `char_length` counts them.
+  const characters = Array.from(kept).length;
+  const key = savedViewNameKey(kept);
+  return (
+    characters >= 1 &&
+    characters <= FIELD_NAME_MAX &&
+    key.length >= 1 &&
+    key.length <= FIELD_NAME_KEY_MAX
+  );
+};
+
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+
+/**
+ * Whether a field holds only the settings its kind takes, as the table's checks hold them: a number its look (whole decimals
+ * to `FIELD_NUMBER_DECIMALS_MAX`, a currency's code of three capitals), a select or a multi-select options, no other kind either.
+ */
+const fieldSettingsFit = (field: TemplateFieldShape): boolean => {
+  if (field.options !== undefined && !isOptionFieldKind(field.kind)) return false;
+  if (field.kind !== 'number') return field.number === undefined;
+  const look = field.number;
+  if (look === undefined) return false;
+  if (
+    !Number.isInteger(look.decimals) ||
+    look.decimals < 0 ||
+    look.decimals > FIELD_NUMBER_DECIMALS_MAX
+  )
+    return false;
+  return look.style !== 'currency' || CURRENCY_CODE.test(look.currency);
+};
+
+/** Whether two fields, or two options of one field, share a name by the API's folding, in any language. */
+const hasRepeatedFieldName = (fields: readonly TemplateFieldShape[]): boolean =>
+  TEMPLATE_LANGUAGES.some(
+    (language) =>
+      hasRepeats(fields.map((field) => nameKeyIn(field.name, language))) ||
+      fields.some((field) =>
+        hasRepeats((field.options ?? []).map((option) => nameKeyIn(option.name, language))),
+      ),
+  );
+
 /**
  * What is wrong with a template (D-366, design §6.2): more types or statuses than a board has columns, more items than one
  * copy makes, more octets than the column holds, no open or no done status, a key used twice or naming nothing, a container
  * under another item, a fourth level (a loop of parents is deeper than any), an offset before the start or not whole days, an
- * estimate past the bound, a start after the due day, a link naming no item or breaking a link's rules. Each problem once, in this order; `[]` for a template that is whole.
+ * estimate past the bound, a start after the due day, a link naming no item or breaking a link's rules. Of its fields (D-457):
+ * more than a project holds, more options than a field holds, a setting its kind does not take, a name its table does not hold,
+ * or one name twice by the API's folding (Turkish İ and I one letter). Each problem once, in this order; `[]` for a template that
+ * is whole, which a project is made from without a database error.
  */
 export const templateDefinitionProblems = (definition: TemplateShape): TemplateProblem[] => {
   const problems = new Set<TemplateProblem>();
@@ -1466,6 +1603,19 @@ export const templateDefinitionProblems = (definition: TemplateShape): TemplateP
     problems.add('unknown-key');
   if (hasBadLink(links, new Map(items.map((item) => [item.key, item.parentKey]))))
     problems.add('link');
+  const fields = definition.fields ?? [];
+  if (fields.length > FIELDS_PER_PROJECT_MAX) problems.add('fields');
+  if (fields.some((field) => (field.options?.length ?? 0) > FIELD_OPTIONS_MAX))
+    problems.add('options');
+  if (hasRepeats(fields.map((field) => field.key))) problems.add('repeated-key');
+  if (!fields.every(fieldSettingsFit)) problems.add('field-settings');
+  const names = fields.flatMap((field) => [
+    field.name,
+    ...(field.options ?? []).map((option) => option.name),
+  ]);
+  if (names.some((words) => TEMPLATE_LANGUAGES.some((at) => !fieldNameFits(inLanguage(words, at)))))
+    problems.add('field-name');
+  if (hasRepeatedFieldName(fields)) problems.add('repeated-name');
   const order: readonly TemplateProblem[] = [
     'types',
     'statuses',
@@ -1481,6 +1631,11 @@ export const templateDefinitionProblems = (definition: TemplateShape): TemplateP
     'estimate',
     'start-after-due',
     'link',
+    'fields',
+    'options',
+    'field-settings',
+    'field-name',
+    'repeated-name',
   ];
   return order.filter((problem) => problems.has(problem));
 };

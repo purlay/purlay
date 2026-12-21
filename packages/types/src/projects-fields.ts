@@ -41,7 +41,7 @@ export type FieldKind = Static<typeof FieldKind>;
 export const OPTION_FIELD_KINDS = ['select', 'multi_select'] as const;
 export type OptionFieldKind = (typeof OPTION_FIELD_KINDS)[number];
 /** The kinds with neither options nor a number's look. */
-const PLAIN_FIELD_KINDS = ['text', 'date', 'person', 'checkbox', 'url', 'email'] as const;
+export const PLAIN_FIELD_KINDS = ['text', 'date', 'person', 'checkbox', 'url', 'email'] as const;
 
 /** Whether a kind's value is options of its field. */
 export const isOptionFieldKind = (kind: FieldKind): kind is OptionFieldKind =>
@@ -119,7 +119,7 @@ const FieldNumberFormatInput = /* @__PURE__ */ Type.Union([
 ]);
 
 /** A field's or an option's name: one line a person reads, as a label's is. */
-const FieldName = /* @__PURE__ */ Type.String({
+export const FieldName = /* @__PURE__ */ Type.String({
   minLength: 1,
   maxLength: FIELD_NAME_MAX,
   format: 'name',

@@ -37,6 +37,31 @@ const STAGED: CopiedDefinition = {
   ],
 };
 
+/** STAGED with fields of four kinds (version 3, D-457 point 14): words in both forms, a number's look, options with and without a tone. */
+const FIELDED: CopiedDefinition = {
+  ...STAGED,
+  fields: [
+    { key: 'customer', name: { en: 'Customer', tr: 'Müşteri' }, kind: 'text' },
+    {
+      key: 'amount',
+      name: 'Tutar',
+      kind: 'number',
+      number: { style: 'currency', currency: 'TRY', decimals: 2 },
+    },
+    {
+      key: 'region',
+      name: { en: 'Region', tr: 'İl' },
+      kind: 'multi_select',
+      options: [
+        { name: 'IĞDIR', tone: 'amber' },
+        { name: 'İzmir' },
+        { name: 'Kırşehir', tone: 'teal' },
+      ],
+    },
+    { key: 'legal', name: 'Hukuk onayı', kind: 'checkbox' },
+  ],
+};
+
 describe('a template copied into a project', () => {
   test('Simple list in Turkish is Görev, Yapılacak and Bitti, in their order, with no items', () => {
     expect(rowsFromTemplate(simpleList(), null, 'tr', counting())).toEqual({
@@ -54,6 +79,8 @@ describe('a template copied into a project', () => {
       ],
       items: [],
       links: [],
+      fields: [],
+      options: [],
     });
   });
 
@@ -236,6 +263,90 @@ describe('a template copied into a project', () => {
       { id: 'id-9', kind: 'relates', sourceId: 'id-6', targetId: 'id-7' },
     ]);
     expect(rowsFromTemplate(STAGED, null, 'en', counting()).links).toEqual([]);
+  });
+
+  test('version 3: the fields and their options in the template’s order, a number’s look and the tones kept, a tone not given neutral (D-457)', () => {
+    // Two types, two statuses, three items (id-1 to id-7), then each field and its options in turn.
+    expect(rowsFromTemplate(FIELDED, null, 'en', counting())).toMatchObject({
+      fields: [
+        { id: 'id-8', name: 'Customer', nameKey: 'customer', kind: 'text', position: 0 },
+        {
+          id: 'id-9',
+          name: 'Tutar',
+          nameKey: 'tutar',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 2 },
+          position: 1,
+        },
+        { id: 'id-10', name: 'Region', nameKey: 'region', kind: 'multi_select', position: 2 },
+        { id: 'id-14', name: 'Hukuk onayı', nameKey: 'hukuk onayi', kind: 'checkbox', position: 3 },
+      ],
+      options: [
+        {
+          id: 'id-11',
+          fieldId: 'id-10',
+          kind: 'multi_select',
+          name: 'IĞDIR',
+          tone: 'amber',
+          position: 0,
+        },
+        {
+          id: 'id-12',
+          fieldId: 'id-10',
+          kind: 'multi_select',
+          name: 'İzmir',
+          tone: 'neutral',
+          position: 1,
+        },
+        {
+          id: 'id-13',
+          fieldId: 'id-10',
+          kind: 'multi_select',
+          name: 'Kırşehir',
+          tone: 'teal',
+          position: 2,
+        },
+      ],
+    });
+    const rows = rowsFromTemplate(FIELDED, null, 'en', counting());
+    // Only a number carries a look.
+    expect(rows.fields.map((field) => field.number)).toEqual([
+      undefined,
+      { style: 'currency', currency: 'TRY', decimals: 2 },
+      undefined,
+      undefined,
+    ]);
+    // A copy is a project's shape, never a value: nothing else is made.
+    expect(Object.keys(rows)).toEqual(['types', 'statuses', 'items', 'links', 'fields', 'options']);
+  });
+
+  test('a definition without fields still copies, and makes none', () => {
+    const rows = rowsFromTemplate(STAGED, null, 'en', counting());
+    expect(rows.items).toHaveLength(3);
+    expect({ fields: rows.fields, options: rows.options }).toEqual({ fields: [], options: [] });
+  });
+
+  test('Turkish names are kept trimmed and keyed as the API keys them: İ, I and ı one letter (D-457 point 1)', () => {
+    const rows = rowsFromTemplate(FIELDED, null, 'tr', counting());
+    expect(rows.fields.map((field) => [field.name, field.nameKey])).toEqual([
+      ['Müşteri', 'müşteri'],
+      ['Tutar', 'tutar'],
+      ['İl', 'il'],
+      ['Hukuk onayı', 'hukuk onayi'],
+    ]);
+    expect(rows.options.map((option) => [option.name, option.nameKey])).toEqual([
+      ['IĞDIR', 'iğdir'],
+      ['İzmir', 'izmir'],
+      ['Kırşehir', 'kirşehir'],
+    ]);
+    // A name's edges, a space or an invisible character, are not kept, as the API keeps none.
+    const padded = rowsFromTemplate(
+      { ...STAGED, fields: [{ key: 'note', name: ' Not\u200B ', kind: 'text' }] },
+      null,
+      'tr',
+      counting(),
+    );
+    expect(padded.fields.map((field) => [field.name, field.nameKey])).toEqual([['Not', 'not']]);
   });
 
   test('a link naming a key it does not hold is a mistake in the definition, said as one', () => {

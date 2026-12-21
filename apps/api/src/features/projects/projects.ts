@@ -40,6 +40,7 @@ import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { PROJECTS_OVERRIDE_BLOCK, passHeldBack, projectsHeldBackFrom } from './blocking';
 import { dayOf } from './dates';
+import { numberColumns } from './fields';
 import { whoReachTheItem } from './followers';
 import { recordArchive, recordProjectChange, watchProject } from './events';
 import { holdProjects, lockItems, lockWorkspace, type HeldProjects } from './lock-order';
@@ -53,7 +54,7 @@ import {
   type ShapeRules,
   type Wanted,
 } from './shape';
-import { shippedTemplate } from './shipped-templates';
+import { shippedTemplate, type ShippedTemplate } from './shipped-templates';
 import { requireWriter } from './item-row';
 import { projectArchived } from './write-rule';
 import { requireWorkspaceLinksRoom } from './links';
@@ -343,14 +344,19 @@ export const languageOf = async (executor: ProjectsDb, userId: string): Promise<
   return person?.locale === 'tr' ? 'tr' : 'en';
 };
 
+/**
+ * A project made from a template, with the template's copy (`rowsFromTemplate`) in the same transaction. The templates are the
+ * shipped ones (`project_templates` has no writer yet); `templateOf` is where a test gives a definition none of them has.
+ */
 export const createProject = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
   input: CreateProjectRequest,
+  templateOf: (id: string) => ShippedTemplate | undefined = shippedTemplate,
 ): Promise<ProjectDetail> => {
   requireWriter(context);
-  const template = shippedTemplate(input.templateId);
+  const template = templateOf(input.templateId);
   if (template === undefined)
     throw new AppError({ code: 'TEMPLATE_NOT_FOUND', message: 'Template not found.' });
   const startsOn = input.startsOn ?? null;
@@ -365,7 +371,7 @@ export const createProject = async (
   const key = input.key ?? uniqueProjectKey(projectKeyFrom(name), taken);
   const language = input.locale ?? (await languageOf(transaction, context.userId));
   const now = clock.now();
-  const { types, statuses, items, links } = rowsFromTemplate(
+  const { types, statuses, items, links, fields, options } = rowsFromTemplate(
     template.definition,
     startsOn,
     language,
@@ -443,6 +449,46 @@ export const createProject = async (
           target_id: link.targetId,
           created_by: context.userId,
           created_at: now,
+        })),
+      )
+      .execute();
+  }
+  // Its fields and their options, one statement each whatever their number (D-457 point 14); never a value. Made with the
+  // project, as its types and statuses are: `project.created` is their record, not `project.fields_changed`.
+  if (fields.length > 0) {
+    await transaction
+      .insertInto('project_fields')
+      .values(
+        fields.map((field) => ({
+          id: field.id,
+          ...owned,
+          name: field.name,
+          name_key: field.nameKey,
+          kind: field.kind,
+          ...numberColumns(field.number),
+          position: field.position,
+          created_by: context.userId,
+          created_at: now,
+          updated_at: now,
+        })),
+      )
+      .execute();
+  }
+  if (options.length > 0) {
+    await transaction
+      .insertInto('project_field_options')
+      .values(
+        options.map((option) => ({
+          id: option.id,
+          workspace_id: context.workspaceId,
+          field_id: option.fieldId,
+          kind: option.kind,
+          name: option.name,
+          name_key: option.nameKey,
+          tone: option.tone,
+          position: option.position,
+          created_at: now,
+          updated_at: now,
         })),
       )
       .execute();

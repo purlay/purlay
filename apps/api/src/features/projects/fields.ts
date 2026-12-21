@@ -125,8 +125,8 @@ const toField = (row: FieldRow, options: readonly OptionRow[]): ProjectField => 
   return { id: row.id, name: row.name, kind };
 };
 
-/** The three columns a number's look is kept in; none for any other kind. */
-const numberColumns = (
+/** The three columns a number's look is kept in; none for any other kind. A project made from a template writes them too. */
+export const numberColumns = (
   format: FieldNumberFormat | undefined,
 ): { number_format: string | null; currency: string | null; decimals: number | null } =>
   format === undefined

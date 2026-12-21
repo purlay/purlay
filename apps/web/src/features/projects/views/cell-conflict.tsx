@@ -6,8 +6,9 @@
  *
  * A conflict asks as a dialog (`role="alertdialog"`, named by its first sentence, described by its second) while the person is
  * still on the cell it is about: Keep theirs takes the focus, Tab and Shift+Tab stay on its two answers, Escape and Keep theirs
- * give the cell its focus back, and a press or the focus elsewhere keeps theirs and leaves the focus where it went. Moved on,
- * it is said (`role="alert"`) and takes nothing. The line under the row moves the rows below it; its height is read as drawn.
+ * give the cell its focus back, and a press (once let go) or the focus elsewhere keeps theirs and leaves the focus where it
+ * went. Moved on, it is said (`role="alert"`) and takes nothing, no Tab stop either (`walkButtons`). The line under the row
+ * moves the rows below it; its height is read as drawn.
  */
 import { useId, useLayoutEffect, useRef } from 'react';
 import { labelsWorn, type SnapshotItem } from '@purlay/types';
@@ -186,6 +187,36 @@ const ACTIONS = 'flex shrink-0 items-center gap-1-5 max-phone:w-full max-phone:j
  */
 const PRESS_ENDS = ['pointerup', 'pointercancel', 'contextmenu'] as const;
 
+/**
+ * A line that does not ask is one of the List's lines, never a Tab stop of its own (D-446's one stop): its row takes the focus
+ * on the way, → from it enters its buttons (`tree-view.tsx`), ← → Home End walk them, and ← on the first or Escape gives the
+ * row back (D-458).
+ */
+const walkButtons = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+  const buttons = [...event.currentTarget.querySelectorAll('button')];
+  const at = buttons.findIndex((button) => button === document.activeElement);
+  if (at === -1) return;
+  const row = event.currentTarget.closest<HTMLElement>('[role="row"]');
+  const to =
+    event.key === 'ArrowRight'
+      ? buttons[Math.min(at + 1, buttons.length - 1)]
+      : event.key === 'ArrowLeft'
+        ? at === 0
+          ? row
+          : buttons[at - 1]
+        : event.key === 'Home'
+          ? buttons[0]
+          : event.key === 'End'
+            ? buttons.at(-1)
+            : event.key === 'Escape'
+              ? row
+              : undefined;
+  if (to === undefined || to === null) return;
+  event.preventDefault();
+  event.stopPropagation();
+  to.focus();
+};
+
 export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
   const { t } = useI18n();
   const { onHeight } = props;
@@ -261,11 +292,17 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
     return (
       <div ref={box} data-note-line="" className={LINE}>
         <div className={LINE_INSET}>
-          <div data-note-card="" className={CARD}>
+          <div data-note-card="" className={CARD} onKeyDown={walkButtons}>
             <WorkGlyph name="info" className="mt-0-5 shrink-0 text-ink-tertiary" />
             <p className="m-0 min-w-0 flex-1 self-center text-pretty">{props.words}</p>
             <div className={ACTIONS}>
-              <WorkButton tier="ghost" height="small" press="grown" onClick={props.onDone}>
+              <WorkButton
+                tier="ghost"
+                height="small"
+                press="grown"
+                tabIndex={-1}
+                onClick={props.onDone}
+              >
                 {t('projects.list.note.done')}
               </WorkButton>
             </div>
@@ -320,7 +357,7 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
                   keepWith('away');
                 },
               }
-            : { role: 'alert' })}
+            : { role: 'alert', onKeyDown: walkButtons })}
           className={CARD}
         >
           <WorkGlyph name="alert" className="mt-0-5 shrink-0 text-pill-amber-ink" />
@@ -334,6 +371,7 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
               tier="ghost"
               height="small"
               press="grown"
+              {...(asking ? {} : { tabIndex: -1 })}
               onClick={() => {
                 keepWith('key');
               }}
@@ -344,6 +382,7 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
               tier="secondary"
               height="small"
               press="grown"
+              {...(asking ? {} : { tabIndex: -1 })}
               onClick={() => {
                 if (settled.current) return;
                 settled.current = true;

@@ -470,6 +470,60 @@ describe('a choice refused that way after the person moved on', () => {
     expect(rowWithFocus()).toBe(id(6));
     await leave(world);
   });
+
+  test('is no Tab stop of its own: its row is reached by ↓, → enters its buttons, ← and Escape give the row back (D-446)', async () => {
+    let sends = 0;
+    let answer: (item: WorkItem) => void = () => undefined;
+    const world = await open({
+      path: EVERY_FIELD,
+      refuse: () => (sends++ === 0 ? STALE : false),
+      over: {
+        workItem: () =>
+          new Promise<WorkItem>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    await chooseLow(rowOf(world, 'Raf montajı'));
+    // Back on the row, then the answer: the line is drawn under it, said, taking nothing.
+    await press('{Escape}');
+    await act(async () => {
+      answer(theirs());
+      await Promise.resolve();
+    });
+    await settle();
+    const line = must(document.querySelector<HTMLElement>('[role="alert"]'));
+    const keep = within(line).getByRole('button', { name: 'Keep theirs' });
+    const useMine = within(line).getByRole('button', { name: 'Use mine' });
+    expect([keep.tabIndex, useMine.tabIndex]).toEqual([-1, -1]);
+    const lineRow = must(line.closest<HTMLElement>('[role="row"]'));
+    await press('{ArrowDown}');
+    expect(focused()).toBe(lineRow);
+    await press('{ArrowRight}');
+    expect(focused()).toBe(keep);
+    await press('{ArrowRight}');
+    expect(focused()).toBe(useMine);
+    await press('{ArrowRight}');
+    expect(focused()).toBe(useMine);
+    await press('{Home}');
+    expect(focused()).toBe(keep);
+    await press('{End}');
+    expect(focused()).toBe(useMine);
+    await press('{ArrowLeft}');
+    expect(focused()).toBe(keep);
+    await press('{ArrowLeft}');
+    expect(focused()).toBe(lineRow);
+    await press('{ArrowRight}');
+    await press('{Escape}');
+    expect(focused()).toBe(lineRow);
+    await press('{ArrowRight}');
+    expect(focused()).toBe(keep);
+    // Enter presses the one focused, as before.
+    await press('{Enter}');
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    await leave(world);
+  });
 });
 
 describe('a choice refused that way after its row was folded away', () => {

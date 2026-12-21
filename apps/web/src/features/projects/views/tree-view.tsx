@@ -1972,6 +1972,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 <div
                   {...attributes}
                   role="row"
+                  // → enters the line's buttons, as it enters an item's cells; ← or Escape gives the row back (D-446, D-458).
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.key !== 'ArrowRight') return;
+                    const first = event.currentTarget.querySelector<HTMLElement>('button');
+                    if (first === null) return;
+                    event.preventDefault();
+                    first.focus();
+                  }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div

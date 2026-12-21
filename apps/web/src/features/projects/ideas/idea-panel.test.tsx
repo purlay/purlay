@@ -158,6 +158,28 @@ describe('what the panel says of an idea', () => {
     await leave({ view });
   });
 
+  test('the stage trail says the current stage whole and gives every step its full name as a title; the other steps are the ones that shorten', async () => {
+    const idea = anIdea({ state: { status: 'evaluating' }, title: 'Değerlendirilen' });
+    const { view } = await openIdeas([idea], {}, `?idea=${idea.id}`);
+    const steps = within(
+      within(panelOf()).getByRole('list', { name: /Stage: Evaluating/ }),
+    ).getAllByRole('listitem');
+    const labels = steps.map((step) => step.lastElementChild as HTMLElement);
+    expect(labels.map((label) => label.getAttribute('title'))).toEqual(
+      labels.map((label) => label.textContent),
+    );
+    const current = must(steps.find((step) => step.getAttribute('aria-current') === 'step'));
+    const currentLabel = current.lastElementChild as HTMLElement;
+    expect(currentLabel.textContent).toBe('Evaluating');
+    // Its column keeps the width of its name (it does not shrink), and its name is not cut with an ellipsis.
+    expect(current.className).toContain('min-w-max');
+    expect(currentLabel.className).not.toContain('truncate');
+    for (const step of steps.filter((other) => other !== current)) {
+      expect((step.lastElementChild as HTMLElement).className).toContain('truncate');
+    }
+    await leave({ view });
+  });
+
   test('an idea the server cannot read says so and reads again on Retry; while it reads the panel says it is loading', async () => {
     let reads = 0;
     const { view } = await openIdeas(

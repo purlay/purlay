@@ -95,7 +95,8 @@ head and column rules with soft tags, brought back the column lines the owner re
     across only, so the press is not cut), Blocked's and Blocks' words (point 2), the due day (late: the clock and the red, said
     with its days to a screen reader, as the cell), the face (its name to a screen reader), the priority's word and the
     first label. It is one line: the last fact takes only the room left, cut with an ellipsis, and where Blocked's and Blocks'
-    words leave too little, the priority's word is cut too. The box keeps its place out of sight (D-415). Measured (390,
+    words leave too little, the priority keeps its mark and drops its word whole (never cut to a letter; a screen reader
+    still hears it). The box keeps its place out of sight (D-415). Measured (390,
     light/dark): title 17.72/15.78 (done 5.93/6.16), line words 9.5/9.5, late day 6.47/9.48, pill words 5.02–7.91 /
     7.46–8.46; a row 65 px with one line of title, 85 with two (was 59/79); DOM per row on a phone 34–57 → 39–62 (the
     priority, the clock), at a desk 61–85 → 57–72 (the line under the title is no longer drawn hidden there). A desk's List

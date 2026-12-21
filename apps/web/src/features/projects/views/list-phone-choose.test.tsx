@@ -404,6 +404,15 @@ describe('a phone’s card (D-458)', () => {
       expect(line?.textContent).toMatch(
         /^In progressNov 25, \d+ days? overdue[A-Z]{2}HighTadilat$/,
       );
+      // Crowded, the priority keeps its mark and drops its word whole, never cut to a letter: the word wraps under the mark
+      // in a one-line box that hides it, and stays in the row's text for a screen reader.
+      const priority = must(line?.querySelector('[data-priority]'));
+      expect(priority.textContent).toBe('High');
+      expect(line?.className).toContain('*:data-priority:flex-wrap');
+      expect(line?.className).toContain('*:data-priority:h-5');
+      expect(line?.className).toContain('*:data-priority:gap-y-5');
+      expect(line?.className).toContain('*:data-priority:overflow-hidden');
+      expect(line?.className).toContain('*:data-priority:min-w-4');
       // The face keeps the assignee's name for a screen reader.
       expect(within(must(line)).getByRole('img').getAttribute('aria-label')).not.toBe('');
       await leave(world);

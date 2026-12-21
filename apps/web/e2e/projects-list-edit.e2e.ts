@@ -387,6 +387,7 @@ test.describe('the List’s cells edited in place (D-448)', () => {
 
   test('a title the server took fades from the editing fill over 1.2s; none under reduced motion, none in forced colours (spec §7)', async ({
     page,
+    browserName,
     signIn,
     api,
     tenant,
@@ -484,6 +485,9 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     ).toBe('0s');
 
     // Forced colours paint every ground the system's: the fade's first frame is the row's own ground under it, no fill seen.
+    // Chromium alone: Playwright's WebKit answers `(forced-colors: active)` when it is emulated but does not force the palette,
+    // so the fill there is the page's own and says nothing about forced colours.
+    if (browserName !== 'chromium') return;
     await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
     await holdFades(true);
     await rename('Kira sözleşmesi — son');

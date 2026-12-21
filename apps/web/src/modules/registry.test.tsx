@@ -151,6 +151,16 @@ describe('every module’s palette places', () => {
   });
 });
 
+describe('every module’s shortcut places', () => {
+  test('are the module’s own routes, so a misspelt one cannot quietly stop leading its group', () => {
+    for (const module of MODULES) {
+      for (const row of module.shortcuts) {
+        if (row.place !== undefined) expect(Object.keys(module.routes)).toContain(row.place);
+      }
+    }
+  });
+});
+
 describe('where a module’s pages and keys sit', () => {
   test('a settings page is after the page its manifest names, and the page exists', () => {
     const ids = sectionsFor('owner', true, allIds).map((section) => section.id as string);

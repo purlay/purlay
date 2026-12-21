@@ -120,6 +120,8 @@ export interface ModuleShortcut {
   readonly after?: PlainKey;
   /** Where the keys do this, said under the row: the same keys do something else elsewhere (Alt+↑ on a List row, in chat). */
   readonly scope?: PlainKey;
+  /** The module's route whose own keys these are (Fikirler's C): opened there, the reference lists the row first in its group. */
+  readonly place?: string;
   /** Alternatives; each is the keys pressed together, in order. */
   readonly keys: (k: KeyLabels) => readonly (readonly string[])[];
 }
@@ -231,12 +233,14 @@ export const shortcut = (
   keys: ModuleShortcut['keys'],
   after?: PlainKey,
   scope?: PlainKey,
+  place?: string,
 ): ModuleShortcut => ({
   group,
   label,
   keys,
   ...(after === undefined ? {} : { after }),
   ...(scope === undefined ? {} : { scope }),
+  ...(place === undefined ? {} : { place }),
 });
 
 /** Says what a manifest must be and keeps what it is: the literal routes and ids, which the types are made of. */

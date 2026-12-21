@@ -8,6 +8,7 @@ import { installDom } from '../../testing/dom';
 import { en } from '../../i18n/catalogue/en';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
+import type { RouteName } from '../../router/routes';
 import { isMacPlatform, keyLabels } from './platform';
 import { ShortcutsDialog } from './shortcuts-dialog';
 
@@ -219,5 +220,52 @@ describe('the platform', () => {
     );
     expect(getByText(en['shortcuts.projects.reorderScope'])).toBeDefined();
     expect(getByText(en['shortcuts.channelsScope'])).toBeDefined();
+  });
+});
+
+describe('where it is opened', () => {
+  const groupsAt = async (
+    here?: RouteName,
+  ): Promise<{
+    readonly groups: readonly (string | null)[];
+    readonly projects: readonly (string | null | undefined)[];
+  }> => {
+    const view = await renderApp(
+      <ShortcutsDialog
+        open
+        mac={false}
+        modules={['chat', 'projects']}
+        onOpenChange={() => undefined}
+        {...(here === undefined ? {} : { here })}
+      />,
+    );
+    const groups = view.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    const projects = [
+      ...view.getByRole('region', { name: en['shortcuts.group.projects'] }).querySelectorAll('li'),
+    ].map((row) => row.querySelector('[data-shortcut-label]')?.textContent);
+    view.unmount();
+    return { groups, projects };
+  };
+
+  test('in Fikirler, after Navigation, Projects leads, and Fikirler’s own keys lead Projects', async () => {
+    const { groups, projects } = await groupsAt('projectsIdeas');
+    expect(groups).toEqual(['Navigation', 'Projects', 'Messages', 'Composer']);
+    expect(projects.slice(0, 3)).toEqual([
+      en['shortcuts.projects.newIdea'],
+      en['shortcuts.projects.score'],
+      en['shortcuts.projects.decide'],
+    ]);
+    expect(projects[3]).toBe(en['shortcuts.projects.walk']);
+  });
+
+  test('on a project, Projects leads in its own order; in chat, and with no place, the order is as it was', async () => {
+    const onProject = await groupsAt('project');
+    expect(onProject.groups).toEqual(['Navigation', 'Projects', 'Messages', 'Composer']);
+    expect(onProject.projects[0]).toBe(en['shortcuts.projects.walk']);
+    for (const here of ['channel', 'settingsHome', undefined] as const) {
+      const { groups, projects } = await groupsAt(here);
+      expect(groups).toEqual(['Navigation', 'Messages', 'Composer', 'Projects']);
+      expect(projects[0]).toBe(en['shortcuts.projects.walk']);
+    }
   });
 });

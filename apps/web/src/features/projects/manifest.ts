@@ -132,13 +132,15 @@ export const projects = defineModule({
     shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.newItem', () => [['C']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.step', () => [['J'], ['K']]),
-    // Fikirler's keys follow the place (D-452): C captures an idea there, a digit is a score step on an idea's row.
+    // Fikirler's keys follow the place (D-452): C captures an idea there, a digit is a score step on an idea's row. Opened in
+    // Fikirler, the reference lists them first.
     shortcut(
       'shortcuts.group.projects',
       'shortcuts.projects.newIdea',
       () => [['C']],
       undefined,
       'shortcuts.projects.inIdeas',
+      'projectsIdeas',
     ),
     shortcut(
       'shortcuts.group.projects',
@@ -146,6 +148,7 @@ export const projects = defineModule({
       () => [['1…9']],
       undefined,
       'shortcuts.projects.inIdeas',
+      'projectsIdeas',
     ),
     shortcut(
       'shortcuts.group.projects',
@@ -153,6 +156,7 @@ export const projects = defineModule({
       () => [['Y'], ['S'], ['H']],
       undefined,
       'shortcuts.projects.inIdeas',
+      'projectsIdeas',
     ),
     shortcut(
       'shortcuts.group.projects',

@@ -6,6 +6,7 @@ import { useCallback, useEffect } from 'react';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { itemKeyFrom, typingAt } from './keys';
 import { useCanEditProjects } from './projects-api';
 
@@ -58,10 +59,12 @@ export const useNewItem = (): (() => void) => {
 export const useNewItemKey = (): void => {
   const canEdit = useCanEditProjects();
   const open = useNewItem();
+  const { allowed } = useSingleKeys();
   useEffect(() => {
     if (!canEdit) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (typingAt(event.target) || itemKeyFrom(event, 'screen')?.kind !== 'new-item') return;
+      if (typingAt(event.target) || itemKeyFrom(event, 'screen', allowed)?.kind !== 'new-item')
+        return;
       event.preventDefault();
       open();
     };
@@ -69,5 +72,5 @@ export const useNewItemKey = (): void => {
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [canEdit, open]);
+  }, [canEdit, open, allowed]);
 };

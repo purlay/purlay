@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { ownRowOf } from '../../ui/grid-focus';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { useAssignMe } from './assign-me';
 import { itemKeyFrom, typingAt, type KeyPlace } from './keys';
 import type { ProjectWork, WorkActions } from './views/project-views';
@@ -51,6 +52,8 @@ const placeOf = (
 
 export const useScreenKeys = (keys: ScreenKeys): void => {
   const assignMe = useAssignMe(keys.work, keys.actions, keys.me);
+  // Stable for the provider's life, and current at every key: the listener is bound once.
+  const { allowed } = useSingleKeys();
   const latest = useRef({ ...keys, assignMe });
   latest.current = { ...keys, assignMe };
   useEffect(() => {
@@ -59,7 +62,7 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
       const { work, actions, openId, onNewItem } = latest.current;
       if (work === null) return;
       const { place, itemId } = placeOf(event.target, openId);
-      const asked = itemKeyFrom(event, place);
+      const asked = itemKeyFrom(event, place, allowed);
       if (asked === null || asked.kind === 'status') return;
       if (asked.kind === 'new-item') {
         // Not from under the panel while it covers a phone's page: the add line would open where nobody sees it.
@@ -88,5 +91,5 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [allowed]);
 };

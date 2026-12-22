@@ -26,6 +26,7 @@ import { Kbd } from '../../../ui/kbd';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useShortcutsDoor } from '../../shell/overlay';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt } from '../keys';
 import { Face } from '../parts/face';
 import { TOAST_STACK, tabRound } from '../parts/phone-cycle';
@@ -291,6 +292,7 @@ const ReviewCard = ({
   const idea = detail.data?.idea ?? taken.get(ideaId);
   const decides = useDecidesIdeas();
   const actions = useIdeaActions();
+  const singleKeys = useSingleKeys();
   const [choosing, setChoosing] = useState<DecisionValue | null>(null);
   const [asked, setAsked] = useState<{
     readonly axis: ScoreAxis;
@@ -353,7 +355,7 @@ const ReviewCard = ({
         else back();
         return;
       }
-      const press = ideaKeyFrom(event, 'review');
+      const press = ideaKeyFrom(event, 'review', singleKeys.allowed);
       if (press === null) return;
       if (press.kind === 'step') {
         event.preventDefault();
@@ -377,7 +379,7 @@ const ReviewCard = ({
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [idea, decides, choosing, skip, back, onEnd]);
+  }, [idea, decides, choosing, skip, back, onEnd, singleKeys.allowed]);
 
   const save = async (request: DecideIdeaRequest): Promise<boolean> => {
     if (idea === undefined) return false;
@@ -463,17 +465,22 @@ const ReviewCard = ({
             <WorkButton
               tier="ghost"
               glyph="arrow-left"
-              aria-keyshortcuts="K ArrowLeft"
+              // With single keys off (D-453) the arrow is the one key left.
+              aria-keyshortcuts={singleKeys.on ? 'K ArrowLeft' : 'ArrowLeft'}
               // Nothing before the first idea: its room kept, so Skip never moves under the pointer.
               className={session.at === 0 ? 'invisible' : undefined}
               onClick={back}
             >
               {t('projects.ideas.review.back')}
-              <Kbd>K</Kbd>
+              {singleKeys.on ? <Kbd>K</Kbd> : null}
             </WorkButton>
-            <WorkButton tier="ghost" aria-keyshortcuts="J ArrowRight" onClick={skip}>
+            <WorkButton
+              tier="ghost"
+              aria-keyshortcuts={singleKeys.on ? 'J ArrowRight' : 'ArrowRight'}
+              onClick={skip}
+            >
               {t('projects.ideas.review.skip')}
-              <Kbd>J</Kbd>
+              {singleKeys.on ? <Kbd>J</Kbd> : null}
             </WorkButton>
           </div>
         </div>

@@ -52,9 +52,20 @@ export const pressOf = (event: React.KeyboardEvent): KeyPress => ({
 /** The I key, as a Turkish layout types it too (ı, İ). */
 const ASSIGN = new Set(['i', 'ı', 'İ']);
 
-export const itemKeyFrom = (press: KeyPress, place: KeyPlace): ItemKey | null => {
+/**
+ * Whether a single key may act: the person's setting (D-453), read through `useSingleKeys().allowed`. Every key this layer
+ * binds is a letter or a digit, so with single keys off none of them asks for anything.
+ */
+export type SingleKeyGate = (key: string) => boolean;
+
+export const itemKeyFrom = (
+  press: KeyPress,
+  place: KeyPlace,
+  allowed: SingleKeyGate,
+): ItemKey | null => {
   if (press.metaKey || press.ctrlKey || press.altKey) return null;
   if (press.isComposing || press.defaultPrevented || press.repeat) return null;
+  if (!allowed(press.key)) return null;
   const key = press.key.length === 1 ? press.key.toLocaleLowerCase('en') : press.key;
   if (key === 'c') return { kind: 'new-item' };
   if (place === 'screen') return null;
@@ -88,9 +99,14 @@ const DECIDE_KEYS: Readonly<Record<string, 'do' | 'later' | 'no'>> = {
   h: 'no',
 };
 
-export const ideaKeyFrom = (press: KeyPress, place: IdeaKeyPlace): IdeaKey | null => {
+export const ideaKeyFrom = (
+  press: KeyPress,
+  place: IdeaKeyPlace,
+  allowed: SingleKeyGate,
+): IdeaKey | null => {
   if (press.metaKey || press.ctrlKey || press.altKey) return null;
   if (press.isComposing || press.defaultPrevented || press.repeat) return null;
+  if (!allowed(press.key)) return null;
   const key = press.key.length === 1 ? press.key.toLocaleLowerCase('en') : press.key;
   // The review session covers the screen: nothing is captured from under it.
   if (key === 'c') return place === 'review' ? null : { kind: 'capture' };

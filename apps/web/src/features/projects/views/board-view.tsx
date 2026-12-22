@@ -63,6 +63,7 @@ import {
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
 import { itemKeyFrom, pressOf } from '../keys';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { removeFromSnapshot } from '../project-store';
 import { revealFocused } from '../reveal';
 import { useProjectsApi } from '../projects-api';
@@ -779,6 +780,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const { show } = useWorkToast();
   const { user } = useSession();
   const { workspace } = useWorkspace();
+  const { allowed } = useSingleKeys();
   const api = useProjectsApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
@@ -1222,7 +1224,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       return;
     }
     // A number moves the card to that status, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
-    const asked = itemKeyFrom(pressOf(event), 'card');
+    const asked = itemKeyFrom(pressOf(event), 'card', allowed);
     const to = work.rights.edit && asked?.kind === 'status' ? statuses[asked.index] : undefined;
     if (to !== undefined) {
       if (to.id === item.statusId) return;

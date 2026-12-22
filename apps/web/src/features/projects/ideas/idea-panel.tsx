@@ -25,6 +25,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { Face } from '../parts/face';
 import { PANEL_BODY, PANEL_FRAME, PANEL_HEAD } from '../parts/panel-waiting';
 import { tabRound } from '../parts/phone-cycle';
@@ -113,6 +114,7 @@ export const IdeaPanel = ({
   const { t, format } = useI18n();
   const phone = usePhone(useContext(NarrowPortContext));
   const reduced = useReducedMotion();
+  const singleKeys = useSingleKeys();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const decides = useDecidesIdeas();
@@ -225,7 +227,7 @@ export const IdeaPanel = ({
         <WorkIconButton
           glyph="chevron-up"
           label={t('projects.ideas.panel.previous')}
-          shortcut="K"
+          shortcut={singleKeys.shown('K')}
           disabled={stepFrom(-1) === null}
           onClick={() => {
             step(-1);
@@ -234,7 +236,7 @@ export const IdeaPanel = ({
         <WorkIconButton
           glyph="chevron"
           label={t('projects.ideas.panel.next')}
-          shortcut="J"
+          shortcut={singleKeys.shown('J')}
           disabled={stepFrom(1) === null}
           onClick={() => {
             step(1);

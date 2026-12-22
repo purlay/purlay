@@ -256,6 +256,47 @@ describe('setting a value in the List', () => {
   });
 });
 
+describe('a select of many options', () => {
+  const CITY_FIELD: ProjectField = {
+    id: id(940),
+    name: 'Şehir',
+    kind: 'select',
+    options: [
+      'Adana',
+      'Ankara',
+      'Antalya',
+      'Bursa',
+      'Çanakkale',
+      'Diyarbakır',
+      'Edirne',
+      'Erzurum',
+      'İstanbul',
+      'İzmir',
+      'Kayseri',
+    ].map((name, at) => ({ id: id(1000 + at), name, tone: 'neutral' as const })),
+  };
+
+  test('past ten options is found by typing, by the names’ Turkish folding, and Enter takes the one found', async () => {
+    const server = serving([CITY_FIELD], ITEMS);
+    const world = await open({ over: server.over });
+    const cell = cellOf(world, 'Tadilat firması seçimi', CITY_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    const box = await world.view.findByRole('combobox', { name: /Şehir/ });
+    expect(
+      within(world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole('option'),
+    ).toHaveLength(11);
+    await person().type(box, 'ist');
+    const found = within(world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole('option');
+    expect(found.map((option) => option.textContent)).toEqual(['İstanbul']);
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [CITY_FIELD.id]: id(1008) });
+    expect(cellOf(world, 'Tadilat firması seçimi', CITY_FIELD).textContent).toBe('İstanbul');
+    await leave(world);
+  });
+});
+
 describe('where a link or an address opens', () => {
   test('a link opens on http or https alone, an e-mail as a new message', () => {
     expect(openAddressOf(SITE_FIELD, 'https://acme.example/raf')).toBe('https://acme.example/raf');

@@ -7,10 +7,11 @@
  * takes it; how it ended goes back too, so the focus returns to the cell or walks on.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { startTransition, useId, useRef, useState } from 'react';
+import { startTransition, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   FIELD_OPTIONS_MAX,
   FIELD_TEXT_MAX,
+  savedViewNameKey,
   type FieldValueInput,
   type ProjectField,
   type SnapshotFieldValue,
@@ -31,8 +32,11 @@ import {
   WorkMenuChoice,
   WorkMenuItem,
   WorkMenuSeparator,
+  useWorkMenuContentClasses,
   workMenuContentClasses,
+  workMenuItemClasses,
 } from '../parts/work-menu';
+import { WorkGlyph } from '../parts/work-glyph';
 import { sameValue } from '../same-value';
 import type { EditEnd } from '../views/cell-edit';
 import {
@@ -174,6 +178,171 @@ const SelectEditor = ({
         </WorkMenuItem>
       ) : null}
     </WorkMenu>
+  );
+};
+
+/** Past this many options a select's editor is found by typing (the approved plan), as a person or a label is. */
+const SEARCHED_PAST = 10;
+
+/** One row of a searched select: an option by its place, or the choice that clears the field. */
+type OptionRow = { readonly kind: 'option'; readonly place: number } | { readonly kind: 'clear' };
+
+/**
+ * A select of many options (more than `SEARCHED_PAST`): a field to type in over the options, as the person picker's, which
+ * finds an option by the one folding of a project's names (`savedViewNameKey`: `ist` finds "İstanbul"). The arrows walk the
+ * rows, Enter takes one, Escape and Tab end it as the menu's do; Clear choice is last while nothing is typed.
+ */
+const SearchedSelectEditor = ({
+  field,
+  value,
+  label,
+  onChoose,
+  onEnd,
+}: FieldEditorProps & {
+  readonly field: Extract<ProjectField, { readonly options: unknown }>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const menuCard = useWorkMenuContentClasses();
+  const listId = useId();
+  const [typed, setTyped] = useState('');
+  const [active, setActive] = useState(0);
+  const ended = useRef<EditEnd>('away');
+  const over = useRef(false);
+  const rows = useMemo((): readonly OptionRow[] => {
+    const key = savedViewNameKey(typed.trim());
+    const found = field.options.flatMap((option, place): OptionRow[] =>
+      key === '' || savedViewNameKey(option.name).includes(key) ? [{ kind: 'option', place }] : [],
+    );
+    return key === '' && value !== undefined ? [...found, { kind: 'clear' }] : found;
+  }, [field.options, typed, value]);
+  const shown = Math.min(active, Math.max(rows.length - 1, 0));
+  const rowId = (at: number): string => `${listId}-${String(at)}`;
+  // The List's end of it in a transition, as the menu's (D-369): the value chosen is drawn first.
+  const end = (): void => {
+    if (over.current) return;
+    over.current = true;
+    const how = ended.current;
+    startTransition(() => {
+      onEnd(how);
+    });
+  };
+  const take = (row: OptionRow): void => {
+    ended.current = 'enter';
+    const place = row.kind === 'clear' ? null : row.place;
+    if (place !== (value ?? null))
+      onChoose(place === null ? null : (field.options[place]?.id ?? null));
+    end();
+  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    const last = rows.length - 1;
+    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
+    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
+    else if (event.key === 'Enter') {
+      const row = rows[shown];
+      if (row !== undefined) take(row);
+    } else if (event.key === 'Tab') {
+      ended.current = event.shiftKey ? 'shift-tab' : 'tab';
+      end();
+    } else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const row = document.getElementById(rowId(shown));
+    if (typeof row?.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+  }, [shown]);
+  return (
+    <Popover.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) end();
+      }}
+    >
+      <Popover.Anchor asChild>{cellAnchor()}</Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          {...{ [CELL_EDITOR]: '' }}
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={label}
+          className={cn(menuCard, 'flex flex-col')}
+          onEscapeKeyDown={() => {
+            ended.current = 'escape';
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+        >
+          <input
+            type="text"
+            role="combobox"
+            aria-label={label}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={rows.length === 0 ? undefined : rowId(shown)}
+            placeholder={t('projects.fields.editor.find')}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
+          />
+          <div className="mx-2 mb-1 h-hair bg-table-divider" />
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={label}
+            className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
+          >
+            {rows.map((row, at) => {
+              const option = row.kind === 'option' ? field.options[row.place] : undefined;
+              const checked = row.kind === 'option' && row.place === value;
+              return (
+                <li
+                  key={option?.id ?? 'clear'}
+                  id={rowId(at)}
+                  role="option"
+                  aria-selected={checked}
+                  data-highlighted={at === shown ? '' : undefined}
+                  onPointerMove={() => {
+                    if (at !== shown) setActive(at);
+                  }}
+                  // The field keeps the focus: a press chooses without taking it.
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  onClick={() => {
+                    take(row);
+                  }}
+                  className={cn(workMenuItemClasses, 'text-ink')}
+                >
+                  {option === undefined ? (
+                    <WorkGlyph name="close" className="text-ink-tertiary" />
+                  ) : (
+                    <LabelDot hue={hueOfTone(option.tone)} />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
+                    {option?.name ?? t('projects.fields.editor.clear')}
+                  </span>
+                  {checked ? <WorkGlyph name="check" className="text-accent-text" /> : null}
+                </li>
+              );
+            })}
+          </ul>
+          {rows.length === 0 ? (
+            <p role="status" className="m-0 px-3 py-2 text-control text-ink-tertiary">
+              {t('projects.picker.none')}
+            </p>
+          ) : null}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 };
 
@@ -359,7 +528,11 @@ export const FieldEditor = (props: FieldEditorProps): React.JSX.Element | null =
   const editor = ((): React.JSX.Element | null => {
     switch (field.kind) {
       case 'select':
-        return <SelectEditor {...props} field={field} />;
+        return field.options.length > SEARCHED_PAST ? (
+          <SearchedSelectEditor {...props} field={field} />
+        ) : (
+          <SelectEditor {...props} field={field} />
+        );
       case 'multi_select': {
         const worn = optionsOf(field, value).map((option) => option.id);
         return (

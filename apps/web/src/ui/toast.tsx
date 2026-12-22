@@ -24,6 +24,7 @@ import { useStore } from 'zustand';
 import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
+import { cn } from './cn';
 import { IconButton } from './icon-button';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */
@@ -51,7 +52,7 @@ interface ToastInput {
   readonly durationMs?: number;
 }
 
-export interface ToastAction {
+interface ToastAction {
   readonly label: string;
   readonly run: () => void;
 }
@@ -217,9 +218,7 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
         return (
           <div
             key={toast.id}
-            className={
-              toast.firstAction === null ? toastClasses : `${toastClasses} flex-wrap gap-y-0`
-            }
+            className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
             onPointerEnter={() => {
               pause(toast.id);
             }}

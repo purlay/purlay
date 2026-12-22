@@ -105,7 +105,8 @@ const refocusOf = (messageId: string) => (): void => {
 
 /**
  * The action as its item may draw it: its letter is gone while single keys are off (D-453), so neither its key cap, its
- * `aria-keyshortcuts` nor the letter that chooses it is there. The gate is read here, once, for every module's item.
+ * `aria-keyshortcuts` nor the letter that chooses it is there. Chat applies the gate in this one place for every module's item
+ * (its stand-in included), on every render, so a menu that is open when the setting changes is drawn again with it.
  */
 const gated = (
   action: ModuleMessageAction,

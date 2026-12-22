@@ -186,6 +186,13 @@ describe('the platform', () => {
       [en['shortcuts.projects.newIdea'], ['C']],
       [en['shortcuts.projects.score'], ['1…9']],
       [en['shortcuts.projects.decide'], ['Y', 'S', 'H']],
+      // The review session's card (D-452).
+      [en['shortcuts.projects.reviewScore'], ['1…9']],
+      [en['shortcuts.projects.reviewDecide'], ['Y', 'S', 'H']],
+      [en['shortcuts.projects.reviewSave'], ['Enter']],
+      [en['shortcuts.projects.reviewSkip'], ['J', '→']],
+      [en['shortcuts.projects.reviewBack'], ['K', '←']],
+      [en['shortcuts.projects.reviewEnd'], ['Esc']],
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.sort'], ['Enter', 'Space']],
       [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],

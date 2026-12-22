@@ -41,6 +41,7 @@ describe('the address', () => {
       source: null,
       ideaId: null,
       capture: false,
+      review: false,
     });
     expect(ideasSearch(readIdeasAddress(''))).toBe('');
   });
@@ -53,6 +54,7 @@ describe('the address', () => {
       source: 'chat' as const,
       ideaId: ID,
       capture: true,
+      review: false,
     };
     expect(readIdeasAddress(ideasSearch(address))).toEqual(address);
     expect(
@@ -62,9 +64,32 @@ describe('the address', () => {
 
   test('refuses what is not a choice or an id, as the default', () => {
     const read = readIdeasAddress(
-      '?tab=lifecycle&sort=rice&kind=task&source=fax&idea=F-12&new=item',
+      '?tab=triage&sort=rice&kind=task&source=fax&idea=F-12&new=item&review=yes',
     );
     expect(read).toEqual(readIdeasAddress(''));
+  });
+
+  test('Fikirden ürüne is a tab of its own, newest first, with no filters and no other order', () => {
+    expect(readIdeasAddress(`?tab=lifecycle&idea=${ID}`)).toEqual({
+      ...readIdeasAddress(''),
+      tab: 'lifecycle',
+      sort: 'newest',
+      ideaId: ID,
+    });
+    // Its road is every idea: a filter or an order a link carries over is not read into it.
+    expect(readIdeasAddress('?tab=lifecycle&kind=bug&source=chat&sort=votes')).toEqual({
+      ...readIdeasAddress(''),
+      tab: 'lifecycle',
+      sort: 'newest',
+    });
+    const filtered = readIdeasAddress('?kind=bug');
+    expect(ideasSearch(onTab(filtered, 'lifecycle'))).toBe('?tab=lifecycle');
+  });
+
+  test('the review session is on the address, over the tab it was opened from', () => {
+    const reviewing = readIdeasAddress('?tab=decided&review=1');
+    expect(reviewing).toMatchObject({ tab: 'decided', review: true });
+    expect(ideasSearch(reviewing)).toBe('?tab=decided&review=1');
   });
 
   test('a notice’s id in capitals is the same idea', () => {
@@ -79,6 +104,7 @@ describe('the address', () => {
       sort: 'newest',
       ideaId: null,
       capture: false,
+      review: false,
     });
   });
 });

@@ -34,6 +34,8 @@ const GLYPHS = {
     </>
   ),
   move: <path d="M4 12h13M13 7l5 5-5 5M21 5v14" />,
+  // Fikirler's review (D-450 §5): a list being ticked off, one line at a time.
+  review: <path d="m3 7 2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8" />,
   // A label (D-439): a tag with its hole, as the Group menu's Label and More filters' Labels draw it.
   tag: (
     <>

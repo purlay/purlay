@@ -1174,6 +1174,7 @@ it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
 | `1`…`9` | A focused idea's row, the review card in Fikirler | A score step: `1`–`3` Impact, `4`–`6` Effort, `7`–`9` Confidence (D-452) |
 | `Y` `S` `H` | An idea's panel awaiting a decision or being changed, the review card in Fikirler | Yap, Sonra, Hayır; the reason's field opens (D-452) |
 | `J` `K` | The open panel | The next / previous item in the view's order |
+| `J` `→`, `K` `←`; `Enter`, `Shift+Enter`; `Esc` | The review card in Fikirler | Skip to the next idea, back to the one before (its decision there to change, written "changed the decision" in its history); in the reason, save the decision and go on, a new line; drop the open decision, then end the session for its summary (D-452) |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
 | `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Narrower / Wider (32px a press, the menu staying open), Reset width, Width…; Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
@@ -2086,8 +2087,13 @@ tabs: **Awaiting** (the ideas awaiting a decision, in groups New and Evaluating,
 (each idea's six-step trace and the shipped ones by milestone). A row opens the idea's panel (title, author and source, stage,
 vote, follow, note, the Impact, Effort and Confidence of its score, notes and history); owners and admins find a decision bar at
 its foot (Yap, Sonra with its return in two weeks, one month or three months, Hayır; a reason for Sonra and Hayır and for any
-change), and a member finds the sentence that says who decides. **Review** walks the awaiting ideas one at a time, in the order
-critical bugs, high bugs, then oldest. **Capture** is a dialog on a desk (`C`; a title first; Idea or Bug; a bug's severity,
+change), and a member finds the sentence that says who decides. **Review** (the head's second button, `?review=1`) covers the
+page and walks the awaiting ideas one at a time, in a queue taken as it opens: critical bugs, high bugs, then the oldest; its
+card is the idea with its evaluation, its foot the panel's decision bar (Enter saves and goes on) and Skip; a member scores and
+skips. Its summary counts what was looked at (Do, Later, No, Skipped) and leads to the Do decisions or back to Awaiting.
+**From idea to product** is one ratio bar of the six steps with their counts, then a table in groups (Shipped by release with
+its day and each idea's days to it, On the way, Waiting, Stopped, Merged into which idea); beside the open panel a row says its
+stage in words. **Capture** is a dialog on a desk (`C`; a title first; Idea or Bug; a bug's severity,
 environment, steps, expected and actual) and a sheet on a phone; Enter saves and closes, ⌘/Ctrl Enter saves and keeps it open,
 and a title closed unsaved is there again. **Convert** (a Yap with no work; one item or an epic with named sub-items, then
 optionally GitHub, D-454) is a three-step dialog. A guest has no place and its address says Fikirler is not open to guests; a

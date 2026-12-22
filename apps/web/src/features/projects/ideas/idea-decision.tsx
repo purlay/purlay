@@ -111,6 +111,11 @@ interface DecisionBarProps {
   readonly onChoose: (value: DecisionValue | null) => void;
   readonly onSave: (request: DecideIdeaRequest) => Promise<boolean>;
   readonly onReconsider: () => void;
+  /**
+   * What saves from the reason: ⌘↵ in the panel; in the review session ↵ too, ⇧↵ a new line (spec §5), as a session decides one
+   * idea after another.
+   */
+  readonly submit?: 'chord' | 'enter';
 }
 
 /** The decision bar: the three choices, or a decided idea's change, and the form a choice opens. */
@@ -120,6 +125,7 @@ export const DecisionBar = ({
   onChoose,
   onSave,
   onReconsider,
+  submit = 'chord',
 }: DecisionBarProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { zone } = useWorkspaceDays();
@@ -223,7 +229,14 @@ export const DecisionBar = ({
           close();
           return;
         }
-        if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+        if (event.key !== 'Enter') return;
+        const chord = event.metaKey || event.ctrlKey;
+        const plain =
+          submit === 'enter' &&
+          !event.shiftKey &&
+          !event.altKey &&
+          event.target === reasonField.current;
+        if (!chord && !plain) return;
         event.preventDefault();
         void save();
       }}
@@ -338,7 +351,11 @@ export const DecisionBar = ({
               id={`${fieldId}-note`}
               className="mr-auto text-meta text-ink-tertiary max-phone:basis-full"
             >
-              {t('projects.ideas.decision.note')}
+              {t(
+                submit === 'enter'
+                  ? 'projects.ideas.decision.noteEnter'
+                  : 'projects.ideas.decision.note',
+              )}
             </span>
             <WorkButton tier="ghost" onClick={close}>
               {t('projects.ideas.cancel')}

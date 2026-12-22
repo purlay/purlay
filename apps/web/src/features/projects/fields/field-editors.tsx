@@ -7,7 +7,7 @@
  * takes it; how it ended goes back too, so the focus returns to the cell or walks on.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useRef, useState } from 'react';
+import { startTransition, useId, useRef, useState } from 'react';
 import {
   FIELD_OPTIONS_MAX,
   FIELD_TEXT_MAX,
@@ -94,10 +94,15 @@ const SelectEditor = ({
   // the menu hands the focus back, the dialog would lose it.
   const manage = useRef(false);
   const over = useRef(false);
+  // The List's end of it in a transition: the value chosen is drawn first, and the menu's close after it, as the status's and
+  // the priority's menus do (D-369, `cell-choice-editors.tsx`).
   const end = (): void => {
     if (over.current) return;
     over.current = true;
-    onEnd(ended.current);
+    const how = ended.current;
+    startTransition(() => {
+      onEnd(how);
+    });
   };
   const choose = (place: number | null): void => {
     ended.current = 'enter';

@@ -17,6 +17,7 @@ import type {
 import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { openAddressOf } from './field-cell';
 import {
@@ -137,13 +138,7 @@ describe('the List’s field columns', () => {
       .getAllByRole('columnheader')
       .map((head) => head.textContent.trim());
     // The "+" that adds a field is a control cell of the head row, not a column's head: the fields' heads are the last.
-    expect(heads.slice(-FIELDS.length)).toEqual([
-      'Aşama',
-      'Bedel',
-      'İmzalandı',
-      'Site',
-      'Sorumlu',
-    ]);
+    expect(heads.slice(-FIELDS.length)).toEqual(['Aşama', 'Bedel', 'İmzalandı', 'Site', 'Sorumlu']);
     await leave(world);
   });
 
@@ -156,6 +151,18 @@ describe('the List’s field columns', () => {
     expect(empty.getAttribute('data-hint')).toBe('Enter an amount');
     // An unticked box is blank in the List (the owner's ruling).
     expect(cellOf(world, 'Tadilat firması seçimi', SIGNED_FIELD).textContent).toBe('');
+    await leave(world);
+  });
+
+  test('a value whose option is gone since is drawn, named and hinted as an empty cell', async () => {
+    const gone = HELD.map((each) =>
+      each.title === 'Tadilat firması seçimi' ? { ...each, values: { '0': 7 } } : each,
+    );
+    const world = await open({ over: serving(FIELDS, gone).over });
+    const cell = cellOf(world, 'Tadilat firması seçimi', STAGE_FIELD);
+    expect(cell.childElementCount).toBe(0);
+    expect(cell.getAttribute('aria-label')).toBe('Empty');
+    expect(cell.hasAttribute('data-hint')).toBe(true);
     await leave(world);
   });
 
@@ -252,6 +259,101 @@ describe('setting a value in the List', () => {
     cell.focus();
     fireEvent.keyDown(cell, { key: 'Enter', ctrlKey: true });
     expect(opened).toBe(1);
+    await leave(world);
+  });
+
+  test('a choice made while another’s write lands is sent against the item as its editor opened (#1980)', async () => {
+    const server = serving();
+    const world = await open({ over: server.over });
+    const opened = must(ITEMS.find((each) => each.title === 'Tadilat firması seçimi'));
+    const cell = cellOf(world, 'Tadilat firması seçimi', STAGE_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    const menu = await world.view.findByRole('menu', { name: /Aşama/ });
+    await world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === opened.id ? { ...each, updatedAt: '2026-12-01T08:00:00.000Z' } : each,
+      ),
+    );
+    await person().click(within(menu).getByRole('menuitemradio', { name: /Sözleşme/ }));
+    await settle();
+    expect(server.sent.at(-1)?.request).toEqual({
+      fieldValues: { [STAGE_FIELD.id]: id(952) },
+      expectedUpdatedAt: opened.updatedAt,
+    });
+    await leave(world);
+  });
+});
+
+describe('each kind’s editor in its cell', () => {
+  const TAGS_FIELD: ProjectField = {
+    id: id(1100),
+    name: 'Etiketler',
+    kind: 'multi_select',
+    options: [
+      { id: id(1101), name: 'Acil', tone: 'red' },
+      { id: id(1102), name: 'Şantiye', tone: 'green' },
+    ],
+  };
+  const DAY_FIELD: ProjectField = { id: id(1110), name: 'Teslim', kind: 'date' };
+  const NOTE_FIELD: ProjectField = { id: id(1120), name: 'Not', kind: 'text' };
+  const KINDS = [TAGS_FIELD, DAY_FIELD, NOTE_FIELD, OWNER_FIELD];
+  const ROW = 'Tadilat firması seçimi';
+
+  const opening = async (
+    field: ProjectField,
+  ): Promise<{ readonly server: Server; readonly world: World }> => {
+    const server = serving(KINDS, ITEMS);
+    const world = await open({ over: server.over });
+    const cell = cellOf(world, ROW, field);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await settle();
+    return { server, world };
+  };
+
+  test('a multi-select’s picker ticks options by their names, Ş by its own letter, and saves them once', async () => {
+    const { server, world } = await opening(TAGS_FIELD);
+    await person().keyboard('acil{Enter}');
+    await person().keyboard('{Control>}a{/Control}{Backspace}şan{Enter}');
+    await person().keyboard('{Control>}{Enter}{/Control}');
+    await settle();
+    expect(server.sent).toHaveLength(1);
+    expect(server.sent[0]?.request.fieldValues).toEqual({ [TAGS_FIELD.id]: [id(1101), id(1102)] });
+    expect(cellOf(world, ROW, TAGS_FIELD).textContent).toContain('Acil');
+    await leave(world);
+  });
+
+  test('a date’s picker sends the day picked with the keys', async () => {
+    const { server, world } = await opening(DAY_FIELD);
+    await person().keyboard('{ArrowRight}{Enter}');
+    await settle();
+    const sent = server.sent.at(-1)?.request.fieldValues?.[DAY_FIELD.id];
+    expect(typeof sent === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(sent)).toBe(true);
+    expect(cellOf(world, ROW, DAY_FIELD).textContent).not.toBe('');
+    await leave(world);
+  });
+
+  test('a person’s picker searches first, and Enter takes the first found', async () => {
+    const { server, world } = await opening(OWNER_FIELD);
+    const search = await world.view.findByRole('combobox', { name: /Sorumlu/ });
+    expectFocusOn(search);
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [OWNER_FIELD.id]: IDS.me });
+    await leave(world);
+  });
+
+  test('a text is typed in its card, Turkish letters and all, and Enter saves it', async () => {
+    const { server, world } = await opening(NOTE_FIELD);
+    const box = await world.view.findByRole('textbox', { name: /Not/ });
+    await person().type(box, 'Kadıköy şubesi önce');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({
+      [NOTE_FIELD.id]: 'Kadıköy şubesi önce',
+    });
+    expect(cellOf(world, ROW, NOTE_FIELD).textContent).toBe('Kadıköy şubesi önce');
     await leave(world);
   });
 });

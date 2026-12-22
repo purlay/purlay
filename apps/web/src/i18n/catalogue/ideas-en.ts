@@ -346,4 +346,6 @@ export const ideasEn = {
   'shortcuts.projects.reviewBack': 'The previous idea, its decision there to change',
   'shortcuts.projects.reviewEnd': 'Drop the open decision, then finish',
   'shortcuts.projects.inReview': 'In a review',
+  'shortcuts.projects.messageIdea': 'Turn the message into an idea',
+  'shortcuts.projects.inMessageMenu': 'In a message’s open More menu',
 } as const;

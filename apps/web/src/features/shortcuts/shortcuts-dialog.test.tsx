@@ -194,6 +194,8 @@ describe('the platform', () => {
       [en['shortcuts.projects.reviewSkip'], ['J', '→']],
       [en['shortcuts.projects.reviewBack'], ['K', '←']],
       [en['shortcuts.projects.reviewEnd'], ['Esc']],
+      // A chat message's open menu: Turn into idea (D-460).
+      [en['shortcuts.projects.messageIdea'], ['F']],
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.sort'], ['Enter', 'Space']],
       [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],

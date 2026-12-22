@@ -21,6 +21,7 @@ import { handledByBrowser, useRoute } from '../../../router/router-provider';
 import { MenuItem } from '../../../ui/menu';
 import { useModulesIfAny } from '../../session/session';
 import { RenderBoundary } from '../../shell/failure-boundary';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 
 type Load = ModuleMessageAction['load'];
@@ -102,6 +103,19 @@ const refocusOf = (messageId: string) => (): void => {
   if (row instanceof HTMLElement) row.focus();
 };
 
+/**
+ * The action as its item may draw it: its letter is gone while single keys are off (D-453), so neither its key cap, its
+ * `aria-keyshortcuts` nor the letter that chooses it is there. The gate is read here, once, for every module's item.
+ */
+const gated = (
+  action: ModuleMessageAction,
+  shown: (shortcut: string) => string | undefined,
+): ModuleMessageAction => {
+  const { shortcut, ...rest } = action;
+  const key = shortcut === undefined ? undefined : shown(shortcut);
+  return key === undefined ? rest : { ...rest, shortcut: key };
+};
+
 export const ModuleMessageItems = ({
   actions,
   message,
@@ -109,6 +123,7 @@ export const ModuleMessageItems = ({
   readonly actions: readonly MessageActionOf[];
   readonly message: Message;
 }): React.JSX.Element => {
+  const { shown } = useSingleKeys();
   const items = useStore(loaded);
   // A menu opened before any bar was shown (from the keyboard) asks for them itself.
   useEffect(() => {
@@ -118,11 +133,12 @@ export const ModuleMessageItems = ({
     <>
       {actions.map(({ module, action }) => {
         const Item = items.get(action.load);
-        const waiting = <Waiting action={action} />;
+        const drawn = gated(action, shown);
+        const waiting = <Waiting action={drawn} />;
         if (Item === undefined) return <Fragment key={module}>{waiting}</Fragment>;
         return (
           <RenderBoundary key={module} fallback={waiting}>
-            <Item action={action} message={message} refocus={refocusOf(message.id)} />
+            <Item action={drawn} message={message} refocus={refocusOf(message.id)} />
           </RenderBoundary>
         );
       })}

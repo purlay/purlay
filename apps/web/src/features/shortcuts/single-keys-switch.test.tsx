@@ -86,4 +86,23 @@ describe('the switch in the shortcut list', () => {
     });
     expect(rowOf(view, 'Kendi mesajınızı düzenle').querySelector('kbd')?.textContent).toBe('E');
   });
+
+  test('kept off, a chat message’s F (Fikre dönüştür, D-460) says it is off; on, its key is F', async () => {
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey('user-1'), 'off');
+    const view = await renderApp(
+      <SingleKeysProvider userId="user-1">
+        <ShortcutsDialog open mac modules={['chat', 'projects']} onOpenChange={() => undefined} />
+      </SingleKeysProvider>,
+      { locale: 'tr', storage },
+    );
+    const row = (): HTMLElement => rowOf(view, 'Mesajı fikre dönüştür');
+    expect(row().querySelector('kbd')).toBeNull();
+    expect(row().textContent).toContain('Kapalı');
+    expect(row().textContent).toContain('Bir mesajın açık Daha fazla menüsünde');
+    act(() => {
+      fireEvent.click(view.getByRole('checkbox', { name: 'Tek tuşlu kısayollar' }));
+    });
+    expect(row().querySelector('kbd')?.textContent).toBe('F');
+  });
 });

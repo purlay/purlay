@@ -202,6 +202,14 @@ export const projects = defineModule({
       undefined,
       'shortcuts.projects.inReview',
     ),
+    // Fikre dönüştür's F (D-460), in a chat message's open menu: Projects' key, so in its group, a single key D-453 turns off.
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.messageIdea',
+      () => [['F']],
+      undefined,
+      'shortcuts.projects.inMessageMenu',
+    ),
     shortcut(
       'shortcuts.group.projects',
       'shortcuts.projects.reorder',

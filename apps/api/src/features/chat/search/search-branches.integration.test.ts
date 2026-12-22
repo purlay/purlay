@@ -458,6 +458,77 @@ describe('integration: the words, the note and the answer, each its own query (#
       }, ownDatabase().db);
     });
 
+    test('what the reader may not see is not found among the older matches, and paging across the newest repeats and misses none', async () => {
+      await withRollback(async (db) => {
+        const { room, oldWords, oldNoted, oldAsked, oldReply } = basalt;
+        const alice = member(room, 'alice');
+        const bob = member(room, 'bob');
+        const elsewhere = await db
+          .insertInto('channels')
+          .values({ workspace_id: room.workspaceId, name: 'elsewhere', type: 'private' })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await db
+          .insertInto('channel_members')
+          .values({ channel_id: elsewhere.id, user_id: bob.userId })
+          .execute();
+        // Older than every message of the world, so that only the look past the newest can come to them.
+        const oldest = (at: number): string => messageId(new Date(ID_EPOCH - at));
+        const [unseen, deleted, hidden] = [oldest(1), oldest(2), oldest(3)] as const;
+        const older = { workspace_id: room.workspaceId, sender_id: bob.userId };
+        await db
+          .insertInto('messages')
+          .values([
+            { ...older, id: unseen, channel_id: elsewhere.id, content: 'basalt, privately' },
+            {
+              ...older,
+              id: deleted,
+              channel_id: room.channelId,
+              content: 'basalt, taken back',
+              deleted_at: NOW,
+            },
+            { ...older, id: hidden, channel_id: room.channelId, content: 'basalt, hidden' },
+          ])
+          .execute();
+        await db
+          .insertInto('hidden_messages')
+          .values({
+            user_id: alice.userId,
+            message_id: hidden,
+            channel_id: room.channelId,
+            workspace_id: room.workspaceId,
+          })
+          .execute();
+
+        const forAlice = await bothFind(db, room, alice.userId, { q: 'basalt' });
+        expect(forAlice.ids.slice(5)).toEqual([oldReply, oldAsked, oldNoted, oldWords]);
+        const forBob = await bothFind(db, room, bob.userId, { q: 'basalt' });
+        expect(forBob.ids.slice(5)).toEqual([
+          oldReply,
+          oldAsked,
+          oldNoted,
+          oldWords,
+          unseen,
+          hidden,
+        ]);
+
+        for (const limit of [1, 2, 4, 5, 6, 11]) {
+          const walked: string[] = [];
+          let before: string | undefined;
+          do {
+            const page = await bothFind(db, room, bob.userId, {
+              q: 'basalt',
+              limit,
+              ...(before === undefined ? {} : { before }),
+            });
+            walked.push(...page.ids);
+            before = page.nextCursor ?? undefined;
+          } while (before !== undefined);
+          expect(walked).toEqual(forBob.ids);
+        }
+      }, ownDatabase().db);
+    });
+
     test('a term in every one of the newest messages fills the page from them', async () => {
       await withRollback(async (db) => {
         const as = member(granite, 'alice').userId;

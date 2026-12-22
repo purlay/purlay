@@ -16,6 +16,7 @@ import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import {
   addLabelToSnapshot,
+  answeredRowOf,
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
@@ -238,5 +239,71 @@ describe('a label made, in the held snapshot (D-439)', () => {
     const client = seeded();
     addLabelToSnapshot(client, WORKSPACE, OTHER_PROJECT, acil);
     expect(client.getQueryData(projectSnapshotKey(WORKSPACE, OTHER_PROJECT))).toBeUndefined();
+  });
+});
+
+describe('an answer’s field values, as its row holds them (D-457)', () => {
+  const stage = id(600);
+  const amount = id(601);
+  const [kurumsal, kobi] = [id(610), id(611)];
+  const fielded = (values?: SnapshotItem['values']): QueryClient => {
+    const client = new QueryClient();
+    const snapshot: ProjectSnapshot = {
+      projectId: PROJECT,
+      items: [row(1, values === undefined ? {} : { values })],
+      fields: [
+        {
+          id: stage,
+          name: 'Segment',
+          kind: 'select',
+          options: [
+            { id: kurumsal, name: 'Kurumsal', tone: 'blue' },
+            { id: kobi, name: 'KOBİ', tone: 'green' },
+          ],
+        },
+        {
+          id: amount,
+          name: 'Bedel',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 0 },
+        },
+      ],
+    };
+    client.setQueryData(projectSnapshotKey(WORKSPACE, PROJECT), snapshot);
+    return client;
+  };
+
+  test('an answer that says them is read into places: an option by its place, a number as it is', () => {
+    const client = fielded();
+    const { row: made, unknownRefs } = answeredRowOf(client, WORKSPACE, PROJECT, {
+      ...answer(1),
+      fieldValues: { [stage]: kobi, [amount]: 412_500 },
+    });
+    expect(made?.values).toEqual({ '0': 1, '1': 412_500 });
+    expect(unknownRefs).toBe(false);
+  });
+
+  test('an answer that does not say them keeps the row’s, so a title saved never takes them off', () => {
+    const client = fielded({ '0': 0, '1': 96_000 });
+    expect(answeredRowOf(client, WORKSPACE, PROJECT, answer(1)).row?.values).toEqual({
+      '0': 0,
+      '1': 96_000,
+    });
+  });
+
+  test('an answer that holds none leaves the row with none', () => {
+    const client = fielded({ '1': 96_000 });
+    const made = answeredRowOf(client, WORKSPACE, PROJECT, { ...answer(1), fieldValues: {} });
+    expect(made.row).not.toHaveProperty('values');
+  });
+
+  test('a field or an option made since the snapshot was read keeps the row’s and asks for it again', () => {
+    const client = fielded({ '1': 96_000 });
+    const made = answeredRowOf(client, WORKSPACE, PROJECT, {
+      ...answer(1),
+      fieldValues: { [stage]: id(699) },
+    });
+    expect(made.row?.values).toEqual({ '1': 96_000 });
+    expect(made.unknownRefs).toBe(true);
   });
 });

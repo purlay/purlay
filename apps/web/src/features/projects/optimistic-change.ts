@@ -17,6 +17,7 @@ import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import {
   answeredRowOf,
+  type AnsweredItem,
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
@@ -118,7 +119,7 @@ export const optimisticChanges = ({
   readonly projectId: string;
   readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
   /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
-  readonly read: (itemId: string) => Promise<WorkItem & { readonly labelIds?: readonly string[] }>;
+  readonly read: (itemId: string) => Promise<AnsweredItem>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const queues = new Map<string, Promise<unknown>>();
@@ -186,7 +187,7 @@ export const optimisticChanges = ({
           ) {
             settle(itemId, pending);
             patchSnapshot(client, workspaceId, projectId, withPending(fresh.row, itemId));
-            if (fresh.unknownLabels) relearn();
+            if (fresh.unknownRefs) relearn();
             return {
               kind: 'settled',
               item: answerOfRead(stored),
@@ -206,7 +207,7 @@ export const optimisticChanges = ({
           writes.set(against, item.updatedAt);
           ownWrites.set(itemId, writes);
         }
-        const { row: answered, unknownLabels } = answeredRowOf(
+        const { row: answered, unknownRefs } = answeredRowOf(
           client,
           workspaceId,
           projectId,
@@ -217,7 +218,7 @@ export const optimisticChanges = ({
           removeFromSnapshot(client, workspaceId, projectId, itemId);
         } else {
           patchSnapshot(client, workspaceId, projectId, withPending(answered, itemId));
-          if (unknownLabels) relearn();
+          if (unknownRefs) relearn();
         }
         const expected: Partial<SnapshotItem> = { ...before, ...optimistic };
         const changedElsewhere =
@@ -243,7 +244,7 @@ export const optimisticChanges = ({
           const fresh = reread?.row ?? null;
           if (fresh !== null) {
             patchSnapshot(client, workspaceId, projectId, withPending(fresh, itemId));
-            if (reread?.unknownLabels === true) relearn();
+            if (reread?.unknownRefs === true) relearn();
             return { kind: 'conflict', shown: seenRow, current: fresh };
           }
         }
@@ -287,14 +288,12 @@ export const optimisticChanges = ({
 
 /**
  * An item read, given as the answer to a change it already holds: nothing was written now, so the writer before it is the
- * one it names. Its labels are copied, as an answer's are the caller's to keep.
+ * one it names. Its labels and values are copied, as an answer's are the caller's to keep.
  */
-const answerOfRead = ({
-  labelIds,
-  ...item
-}: WorkItem & { readonly labelIds?: readonly string[] }): ChangedWorkItem => ({
+const answerOfRead = ({ labelIds, fieldValues, ...item }: AnsweredItem): ChangedWorkItem => ({
   ...item,
   ...(labelIds === undefined ? {} : { labelIds: [...labelIds] }),
+  ...(fieldValues === undefined ? {} : { fieldValues: { ...fieldValues } }),
   previousUpdatedBy: item.updatedBy,
 });
 

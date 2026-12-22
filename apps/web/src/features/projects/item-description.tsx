@@ -132,15 +132,15 @@ export const Description = ({
           base.current = written.text;
           // The row's time follows, so the panel's next change is not taken for somebody else's.
           if (answer.projectId !== null) {
-            const { row, unknownLabels } = answeredRowOf(
+            const { row, unknownRefs } = answeredRowOf(
               client,
               workspace.id,
               answer.projectId,
               answer,
             );
             if (row !== null) patchSnapshot(client, workspace.id, answer.projectId, row);
-            // A label made since the snapshot was read is learnt by reading it again.
-            if (unknownLabels)
+            // A label, a field or an option made since the snapshot was read is learnt by reading it again.
+            if (unknownRefs)
               void client.invalidateQueries({
                 queryKey: projectSnapshotKey(workspace.id, answer.projectId),
               });

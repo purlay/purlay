@@ -2,6 +2,8 @@
 
 *Amended by D-467: the focused composer's edge is the focus ring, not a calmer blue of its own.*
 
+*Amended by D-470: the ring is Projects' focus colour in every module, `#2563eb` in light and `#6f8fe8` in dark and midnight.*
+
 **Decided by the owner, 2026-11-19**, after a live review of both themes. The dark theme's grounds were neutral zinc greys (`#1a1a1d` for the page, `#171719` for the navigation) and read as charcoal, not as the near-black a product people sit in all day is drawn in; its focus ring was a pale grey (`#c4c4cc`) that glared on them. In the light theme the ring had been the accent fill's `#2563eb`, which shouted next to the quiet surfaces, and then, since the first pass of this review, a slate `#475f9a` that was too dull to read as the accent's family.
 
 **The dark grounds.** One hue (228°) at 14% saturation, stepped in lightness: ground `#08080a`, navigation rail `#0a0b0d`, navigation `#0d0e11`, page `#101216`, raised `#16171d` and `#1b1d24`, code `#0b0c0f`, edges `#1f2129` and `#191b21`, hover `#17191f`, selected `#1e202f`, the accent's wash `#181b25`. The steps between layers are small and every one is kept above the edge contrast the build computes; the midnight theme (`#12122a` and its indigo) stays the saturated blue one, so the two dark themes are still two.

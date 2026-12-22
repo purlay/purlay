@@ -612,12 +612,6 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'the edge of a chosen option card (Preferences, the setup wizard)',
   ),
-  ...cross(
-    ['composer-focus'],
-    SURFACES,
-    CONTROL_EDGE,
-    'the focused composer’s edge, a neutral grey a step firmer than its resting one; the caret is the other cue',
-  ),
   // The Overview's dashboard (approved v1.5): every cell of the due calendar prints its count on its own level.
   ...cross(
     ['dash-heat-ink-lo'],

@@ -204,6 +204,17 @@ describe('the limit of eight', () => {
 });
 
 describe('the field dialog: making a field', () => {
+  test('opens with its empty name not yet wrong, and says so once the name is left for the dialog’s next control', async () => {
+    const world = await open({ over: serving([]).over });
+    const dialog = await chooseKind(world, 'Text');
+    await settle();
+    expect(within(dialog).queryByText('Give the field a name')).toBeNull();
+    expect(nameBox(dialog).getAttribute('aria-invalid')).not.toBe('true');
+    expectFocusOn(nameBox(dialog));
+    await person().tab();
+    expect(within(dialog).getByText('Give the field a name')).toBeDefined();
+  });
+
   test('refuses an empty name without asking the server, then makes the field with the name as the server keeps it', async () => {
     const server = serving([]);
     const world = await open({ over: server.over });

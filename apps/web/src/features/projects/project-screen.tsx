@@ -27,6 +27,7 @@ import {
   itemKeyOf,
   type ItemFilter,
   type ProjectDetail,
+  type ProjectField,
   type ProjectLabel,
   type ProjectStatus,
   type ProjectSnapshot,
@@ -85,6 +86,7 @@ import {
   useNoProjectSnapshot,
 } from './no-project';
 import { NoProjectHead } from './no-project-head';
+import { FieldManagementProvider } from './fields/field-management';
 import {
   addContainerWords,
   containerLabel,
@@ -164,6 +166,7 @@ const ITEM_PARAM = 'item';
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
 const NO_LABELS: readonly ProjectLabel[] = [];
+const NO_FIELDS: readonly ProjectField[] = [];
 
 /** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
 const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
@@ -1494,233 +1497,241 @@ const WorkScreen = ({
     containerType === undefined ? null : addContainerWords(t, locale, containerType);
 
   return (
-    <WorkPage
-      // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
-      // nothing is said twice (views spec §2).
-      title={t('projects.title')}
-      fill
-      overlays={
-        <>
-          {openId !== null && work !== null && !absent && (
-            <Suspense fallback={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}>
-              <ItemPanel
-                key={openId}
-                itemId={openId}
-                slideIn={!panelArrived}
-                work={work}
-                actions={actions}
-                onClose={closePanel}
-                order={order}
-                ask={ask}
-              />
-            </Suspense>
-          )}
-          {overriding !== null && overriddenItem !== undefined ? (
-            <FinishAnywayDialog
-              item={overriddenItem}
-              itemKey={itemKeyOf(shape.key, overriddenItem.number)}
-              refusal={overriding.refusal}
-              changes={changes}
-              onDone={() => {
-                note(overriddenItem.id, null);
-              }}
-              onClose={() => {
-                setOverriding(null);
-              }}
-              returnFocus={() => {
-                focusItem.current?.(overriddenItem.id);
-              }}
-            />
-          ) : null}
-          {newItemDialog !== null && (
-            <Suspense fallback={null}>
-              <NewItemDialog
-                projectId={noProject ? '' : shape.id}
-                typeId={newItemDialog}
-                onClose={() => {
-                  setNewItemDialog(null);
-                }}
-              />
-            </Suspense>
-          )}
-          {editing && (
-            <Suspense fallback={null}>
-              <EditProjectDialog
-                project={shape}
-                onClose={() => {
-                  setEditing(false);
-                }}
-              />
-            </Suspense>
-          )}
-        </>
-      }
+    <FieldManagementProvider
+      projectId={projectId}
+      fields={noProject ? NO_FIELDS : (snapshot.data?.fields ?? NO_FIELDS)}
+      items={allItems ?? NO_ITEMS}
+      canManage={!noProject && rights.containers}
     >
-      <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
-        {noProject ? (
-          <NoProjectHead items={allItems ?? []} />
-        ) : (
-          <ProjectHeader
-            project={shape}
-            done={progress.done}
-            total={progress.total}
-            assigneeIds={assigneeIds}
-            members={people ?? NO_MEMBERS}
-            onEdit={editProject}
-            itemsNow={itemsNow}
-          />
-        )}
-        {viewsTop}
-        {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
-          <SummaryStrip
-            project={shape}
-            items={allItems}
-            today={today}
-            done={progress.done}
-            total={progress.total}
-            overdue={overdueCount}
-            currentStageId={currentStage?.id}
-            board={view.id === 'board'}
-            hiddenFinished={filter.hideFinished === true ? progress.done : 0}
-            onShowFinished={showFinished}
-          />
-        )}
-        {adding !== null && rights.edit && (
-          <NewItem
-            projectId={noProject ? null : projectId}
-            stage={noProject ? undefined : currentStage}
-            types={addTypes}
-            typeId={adding}
-            onType={setAdding}
-            onClose={() => {
-              setAdding(null);
-            }}
-            onMade={madeHere}
-          />
-        )}
-        <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
-          {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
-          <div
-            ref={motion.layer}
-            data-view-layer=""
-            aria-hidden="true"
-            inert
-            className="pointer-events-none absolute inset-x-0 top-0 z-raised"
-          />
-          <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
-            {views.pending ? (
-              <ProjectSkeleton {...boardSkeleton} />
-            ) : snapshot.isError || work === null || allItems === undefined ? (
-              <WorkError
-                className="mt-6"
-                title={t('projects.work.error.title')}
-                body={describe(snapshot.error)}
-                failure={snapshot.error}
-                retryLabel={t('common.retry')}
-                onRetry={retry}
-              />
-            ) : allItems.length === 0 && adding === null ? (
-              <WorkState
-                className="mt-6"
-                glyph="projects"
-                title={
-                  noProject
-                    ? t('projects.items.empty.all')
-                    : t('projects.list.emptyTitle', { name: shape.name })
-                }
-                body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
-                {...(newItemType === undefined
-                  ? {}
-                  : {
-                      actions: (
-                        <>
-                          <WorkButton
-                            tier="primary"
-                            glyph="plus"
-                            press="grown"
-                            onClick={() => {
-                              setNewItemDialog(newItemType.id);
-                            }}
-                          >
-                            {t('projects.toolbar.newItem')}
-                          </WorkButton>
-                          {containerType === undefined || addContainerLabel === null ? null : (
-                            <WorkButton
-                              glyph="flag"
-                              press="grown"
-                              onClick={() => {
-                                setAdding(containerType.id);
-                              }}
-                            >
-                              {addContainerLabel}
-                            </WorkButton>
-                          )}
-                        </>
-                      ),
-                    })}
-              />
-            ) : query.trim() !== '' && work.items.length === 0 ? (
-              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                  }}
-                  className="font-medium text-accent-text hover:underline"
-                >
-                  {t('projects.toolbar.clearSearch')}
-                </button>
-              </p>
-            ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
-              // Blocked only, and nothing waits on open work (G2 design §3.3).
-              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                {t('projects.filter.blockedEmpty')}{' '}
-                <button
-                  type="button"
-                  onClick={toolbar.onClearFilters}
-                  className="font-medium text-accent-text hover:underline"
-                >
-                  {t('projects.filter.showAll')}
-                </button>
-              </p>
-            ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
-              // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
-              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                {t('projects.toolbar.noFilterMatch')}{' '}
-                <button
-                  type="button"
-                  onClick={toolbar.onClearFilters}
-                  className="font-medium text-accent-text hover:underline"
-                >
-                  {t('projects.toolbar.clearFilter')}
-                </button>
-              </p>
-            ) : (
-              <Suspense fallback={<ProjectSkeleton {...boardSkeleton} />}>
-                <View
+      <WorkPage
+        // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
+        // nothing is said twice (views spec §2).
+        title={t('projects.title')}
+        fill
+        overlays={
+          <>
+            {openId !== null && work !== null && !absent && (
+              <Suspense fallback={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}>
+                <ItemPanel
+                  key={openId}
+                  itemId={openId}
+                  slideIn={!panelArrived}
                   work={work}
-                  view={shown}
                   actions={actions}
-                  items={work.items}
-                  label={shape.name}
+                  onClose={closePanel}
+                  order={order}
+                  ask={ask}
                 />
-                {createdItem !== null && work.items.some((item) => item.id === createdItem.id) && (
-                  <RevealCreatedItem
-                    item={createdItem}
-                    showItem={showItem}
-                    clear={setCreatedItem}
-                  />
-                )}
               </Suspense>
             )}
+            {overriding !== null && overriddenItem !== undefined ? (
+              <FinishAnywayDialog
+                item={overriddenItem}
+                itemKey={itemKeyOf(shape.key, overriddenItem.number)}
+                refusal={overriding.refusal}
+                changes={changes}
+                onDone={() => {
+                  note(overriddenItem.id, null);
+                }}
+                onClose={() => {
+                  setOverriding(null);
+                }}
+                returnFocus={() => {
+                  focusItem.current?.(overriddenItem.id);
+                }}
+              />
+            ) : null}
+            {newItemDialog !== null && (
+              <Suspense fallback={null}>
+                <NewItemDialog
+                  projectId={noProject ? '' : shape.id}
+                  typeId={newItemDialog}
+                  onClose={() => {
+                    setNewItemDialog(null);
+                  }}
+                />
+              </Suspense>
+            )}
+            {editing && (
+              <Suspense fallback={null}>
+                <EditProjectDialog
+                  project={shape}
+                  onClose={() => {
+                    setEditing(false);
+                  }}
+                />
+              </Suspense>
+            )}
+          </>
+        }
+      >
+        <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
+          {noProject ? (
+            <NoProjectHead items={allItems ?? []} />
+          ) : (
+            <ProjectHeader
+              project={shape}
+              done={progress.done}
+              total={progress.total}
+              assigneeIds={assigneeIds}
+              members={people ?? NO_MEMBERS}
+              onEdit={editProject}
+              itemsNow={itemsNow}
+            />
+          )}
+          {viewsTop}
+          {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
+            <SummaryStrip
+              project={shape}
+              items={allItems}
+              today={today}
+              done={progress.done}
+              total={progress.total}
+              overdue={overdueCount}
+              currentStageId={currentStage?.id}
+              board={view.id === 'board'}
+              hiddenFinished={filter.hideFinished === true ? progress.done : 0}
+              onShowFinished={showFinished}
+            />
+          )}
+          {adding !== null && rights.edit && (
+            <NewItem
+              projectId={noProject ? null : projectId}
+              stage={noProject ? undefined : currentStage}
+              types={addTypes}
+              typeId={adding}
+              onType={setAdding}
+              onClose={() => {
+                setAdding(null);
+              }}
+              onMade={madeHere}
+            />
+          )}
+          <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+            {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
+            <div
+              ref={motion.layer}
+              data-view-layer=""
+              aria-hidden="true"
+              inert
+              className="pointer-events-none absolute inset-x-0 top-0 z-raised"
+            />
+            <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
+              {views.pending ? (
+                <ProjectSkeleton {...boardSkeleton} />
+              ) : snapshot.isError || work === null || allItems === undefined ? (
+                <WorkError
+                  className="mt-6"
+                  title={t('projects.work.error.title')}
+                  body={describe(snapshot.error)}
+                  failure={snapshot.error}
+                  retryLabel={t('common.retry')}
+                  onRetry={retry}
+                />
+              ) : allItems.length === 0 && adding === null ? (
+                <WorkState
+                  className="mt-6"
+                  glyph="projects"
+                  title={
+                    noProject
+                      ? t('projects.items.empty.all')
+                      : t('projects.list.emptyTitle', { name: shape.name })
+                  }
+                  body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
+                  {...(newItemType === undefined
+                    ? {}
+                    : {
+                        actions: (
+                          <>
+                            <WorkButton
+                              tier="primary"
+                              glyph="plus"
+                              press="grown"
+                              onClick={() => {
+                                setNewItemDialog(newItemType.id);
+                              }}
+                            >
+                              {t('projects.toolbar.newItem')}
+                            </WorkButton>
+                            {containerType === undefined || addContainerLabel === null ? null : (
+                              <WorkButton
+                                glyph="flag"
+                                press="grown"
+                                onClick={() => {
+                                  setAdding(containerType.id);
+                                }}
+                              >
+                                {addContainerLabel}
+                              </WorkButton>
+                            )}
+                          </>
+                        ),
+                      })}
+                />
+              ) : query.trim() !== '' && work.items.length === 0 ? (
+                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                  {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                    }}
+                    className="font-medium text-accent-text hover:underline"
+                  >
+                    {t('projects.toolbar.clearSearch')}
+                  </button>
+                </p>
+              ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
+                // Blocked only, and nothing waits on open work (G2 design §3.3).
+                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                  {t('projects.filter.blockedEmpty')}{' '}
+                  <button
+                    type="button"
+                    onClick={toolbar.onClearFilters}
+                    className="font-medium text-accent-text hover:underline"
+                  >
+                    {t('projects.filter.showAll')}
+                  </button>
+                </p>
+              ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
+                // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
+                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                  {t('projects.toolbar.noFilterMatch')}{' '}
+                  <button
+                    type="button"
+                    onClick={toolbar.onClearFilters}
+                    className="font-medium text-accent-text hover:underline"
+                  >
+                    {t('projects.toolbar.clearFilter')}
+                  </button>
+                </p>
+              ) : (
+                <Suspense fallback={<ProjectSkeleton {...boardSkeleton} />}>
+                  <View
+                    work={work}
+                    view={shown}
+                    actions={actions}
+                    items={work.items}
+                    label={shape.name}
+                  />
+                  {createdItem !== null &&
+                    work.items.some((item) => item.id === createdItem.id) && (
+                      <RevealCreatedItem
+                        item={createdItem}
+                        showItem={showItem}
+                        clear={setCreatedItem}
+                      />
+                    )}
+                </Suspense>
+              )}
+            </div>
           </div>
+          <VisuallyHidden>
+            <span role="status">{said}</span>
+          </VisuallyHidden>
         </div>
-        <VisuallyHidden>
-          <span role="status">{said}</span>
-        </VisuallyHidden>
-      </div>
-    </WorkPage>
+      </WorkPage>
+    </FieldManagementProvider>
   );
 };
 

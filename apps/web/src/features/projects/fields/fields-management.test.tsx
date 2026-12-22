@@ -1,0 +1,400 @@
+/**
+ * Making, changing and deleting a project's fields from the List (D-457, F4): who is offered the "+", the kind menu and its limit,
+ * the dialog's rules (the name's Turkish folding, the options, the keys that reorder them), the delete's confirmation, and what
+ * the screen says when the server refuses.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { fireEvent, within } from '@testing-library/react';
+import type {
+  CreateProjectFieldRequest,
+  ProjectDetail,
+  ProjectField,
+  ProjectSnapshot,
+  SnapshotItem,
+} from '@purlay/types';
+import { ApiError } from '../../../data/errors';
+import type { Api } from '../../../data/api';
+import { IDS } from '../../../testing/fixtures';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import {
+  ITEMS,
+  PROJECT,
+  PROJECT_ID,
+  clearToasts,
+  item,
+  must,
+  open,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const fieldId = (n: number): string =>
+  `0197a2c0-0000-7000-8000-0000000002${String(n).padStart(2, '0')}`;
+const optionId = (n: number): string =>
+  `0197a2c0-0000-7000-8000-0000000003${String(n).padStart(2, '0')}`;
+
+const STAGE_FIELD: ProjectField = {
+  id: fieldId(1),
+  name: 'Aşama',
+  kind: 'select',
+  options: [
+    { id: optionId(1), name: 'Teklif', tone: 'blue' },
+    { id: optionId(2), name: 'Sözleşme', tone: 'green' },
+  ],
+};
+const NOTE_FIELD: ProjectField = { id: fieldId(2), name: 'Işık', kind: 'text' };
+
+/** A project's snapshot that holds fields and the items' values in them, which a test's server keeps as it is changed. */
+const serving = (
+  fields: ProjectField[],
+  items: readonly SnapshotItem[] = ITEMS,
+): {
+  readonly over: Partial<Api>;
+  readonly made: CreateProjectFieldRequest[];
+  readonly deletedFields: string[];
+} => {
+  const made: CreateProjectFieldRequest[] = [];
+  const deletedFields: string[] = [];
+  return {
+    made,
+    deletedFields,
+    over: {
+      projectSnapshot: () =>
+        Promise.resolve<ProjectSnapshot>({
+          projectId: PROJECT_ID,
+          items: [...items],
+          links: [],
+          linkedItems: [],
+          fields: [...fields],
+        }),
+      createField: (_workspace, _project, input): Promise<ProjectField> => {
+        made.push(input);
+        const field: ProjectField =
+          input.kind === 'number'
+            ? { id: input.id, name: input.name, kind: 'number', number: input.number }
+            : input.kind === 'select' || input.kind === 'multi_select'
+              ? {
+                  id: input.id,
+                  name: input.name,
+                  kind: input.kind,
+                  options: (input.options ?? []).map((each) => ({
+                    id: each.id,
+                    name: each.name,
+                    tone: each.tone ?? 'neutral',
+                  })),
+                }
+              : { id: input.id, name: input.name, kind: input.kind };
+        fields.push(field);
+        return Promise.resolve(field);
+      },
+      deleteField: (_workspace, _project, id): Promise<void> => {
+        deletedFields.push(id);
+        const at = fields.findIndex((field) => field.id === id);
+        if (at >= 0) fields.splice(at, 1);
+        return Promise.resolve();
+      },
+    },
+  };
+};
+
+const addButton = (world: World): HTMLElement | null =>
+  world.main().querySelector<HTMLElement>('[data-add-field]');
+
+const openKindMenu = async (world: World): Promise<HTMLElement> => {
+  await person().click(must(addButton(world)));
+  // A menu is named by its button, as Radix wires it.
+  return await world.view.findByRole('menu', { name: 'Add field' });
+};
+
+const chooseKind = async (world: World, kind: string): Promise<HTMLElement> => {
+  const menu = await openKindMenu(world);
+  await person().click(within(menu).getByRole('menuitem', { name: new RegExp(`^${kind}`) }));
+  return await world.view.findByRole('dialog', { name: 'New field' });
+};
+
+const nameBox = (dialog: HTMLElement): HTMLElement => within(dialog).getByLabelText('Name');
+
+const typeInto = async (box: HTMLElement, words: string): Promise<void> => {
+  await person().clear(box);
+  await person().type(box, words);
+};
+
+describe('who is offered the "+" that adds a field', () => {
+  test('an owner is, and the kind menu lists the nine kinds in their four groups with how many of the eight are used', async () => {
+    const server = serving([STAGE_FIELD]);
+    const world = await open({ over: server.over });
+    const menu = await openKindMenu(world);
+    for (const group of ['Choices', 'Numbers and dates', 'People and contact', 'Text'])
+      expect(within(menu).getByRole('group', { name: group })).toBeDefined();
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(9);
+    expect(within(menu).getByText('1/8 fields in use')).toBeDefined();
+  });
+
+  test('the project’s lead is, though only a member', async () => {
+    const lead: ProjectDetail = { ...PROJECT, leadId: IDS.me };
+    const world = await open({ role: 'member', project: lead, over: serving([]).over });
+    expect(addButton(world)).not.toBeNull();
+  });
+
+  test('a member who does not lead the project is not', async () => {
+    const world = await open({ role: 'member', over: serving([]).over });
+    expect(addButton(world)).toBeNull();
+  });
+
+  test('a guest is not', async () => {
+    const world = await open({ guest: true, over: serving([]).over });
+    expect(addButton(world)).toBeNull();
+  });
+
+  test('nobody is in an archived project, not even its owner', async () => {
+    const world = await open({
+      project: { ...PROJECT, archivedAt: '2026-12-01T09:00:00.000Z' },
+      over: serving([]).over,
+    });
+    expect(addButton(world)).toBeNull();
+  });
+
+  test('a member sees the project’s fields in Fields, with no way to change them and the reason', async () => {
+    const world = await open({ role: 'member', over: serving([STAGE_FIELD]).over });
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    expect(within(popover).getByText('Aşama')).toBeDefined();
+    expect(within(popover).queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(within(popover).queryByRole('button', { name: /Options for/ })).toBeNull();
+    expect(within(popover).getByText(/lead, owners and admins change its fields/)).toBeDefined();
+  });
+});
+
+describe('the limit of eight', () => {
+  const eight = (): ProjectField[] =>
+    Array.from({ length: 8 }, (_, n) => ({
+      id: fieldId(10 + n),
+      name: `Alan ${String(n)}`,
+      kind: 'text',
+    }));
+
+  test('the kind menu says why there is no kind to choose and leads to Fields', async () => {
+    const world = await open({ over: serving(eight()).over });
+    const menu = await openKindMenu(world);
+    expect(within(menu).getByText(/uses all 8 of its fields/)).toBeDefined();
+    expect(within(menu).queryByText('Text')).toBeNull();
+    await person().click(within(menu).getByRole('menuitem', { name: 'Manage fields…' }));
+    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    expect(within(popover).getByText('8/8')).toBeDefined();
+    expect(within(popover).getByText('Limit reached')).toBeDefined();
+  });
+});
+
+describe('the field dialog: making a field', () => {
+  test('refuses an empty name without asking the server, then makes the field with the name as the server keeps it', async () => {
+    const server = serving([]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Text');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    expect(within(dialog).getByText('Give the field a name')).toBeDefined();
+    expect(server.made).toEqual([]);
+    await typeInto(nameBox(dialog), '  Sözleşme no ');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(server.made).toHaveLength(1);
+    expect(server.made[0]).toMatchObject({ kind: 'text', name: 'Sözleşme no' });
+    expect(world.view.queryByRole('dialog', { name: 'New field' })).toBeNull();
+    expect(await world.view.findByText('“Sözleşme no” added')).toBeDefined();
+  });
+
+  test('refuses a name another field holds by the Turkish folding: ı, I and İ are one letter', async () => {
+    const server = serving([NOTE_FIELD]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'IŞIK');
+    expect(within(dialog).getByText(/already has a “Işık” field/)).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    expect(server.made).toEqual([]);
+  });
+
+  test('a choice starts with two options; an option named twice blocks the save, a new one never named is dropped', async () => {
+    const server = serving([]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(nameBox(dialog), 'Segment');
+    const first = within(dialog).getByLabelText('Option 1 of 2');
+    const second = within(dialog).getByLabelText('Option 2 of 2');
+    await typeInto(first, 'Kurumsal');
+    await typeInto(second, 'KURUMSAL');
+    expect(
+      within(dialog).getByText('This field already has an option with this name'),
+    ).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    expect(server.made).toEqual([]);
+    await person().clear(second);
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(server.made).toHaveLength(1);
+    const request = server.made[0];
+    expect(request).toMatchObject({ kind: 'select', name: 'Segment' });
+    expect(request !== undefined && 'options' in request ? request.options : null).toEqual([
+      expect.objectContaining({ name: 'Kurumsal', tone: 'blue' }),
+    ]);
+  });
+
+  test('Alt+↓ moves an option down a place and the move is said', async () => {
+    const world = await open({ over: serving([]).over });
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(within(dialog).getByLabelText('Option 1 of 2'), 'Bir');
+    await typeInto(within(dialog).getByLabelText('Option 2 of 2'), 'İki');
+    fireEvent.keyDown(within(dialog).getByLabelText('Option 1 of 2'), {
+      key: 'ArrowDown',
+      altKey: true,
+    });
+    await settle();
+    expect(within(dialog).getByRole('status').textContent).toBe('“Bir” moved to position 2');
+    const names = within(dialog)
+      .getAllByRole('textbox')
+      .map((box) => (box as HTMLInputElement).value);
+    expect(names.slice(-2)).toEqual(['İki', 'Bir']);
+  });
+
+  test('a number starts as lira with no decimals; percent and a sample follow the choice', async () => {
+    const server = serving([]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Number');
+    expect(within(dialog).getByText(/412,50/)).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Percent' }));
+    expect(within(dialog).getByText(/45/)).toBeDefined();
+    await typeInto(nameBox(dialog), 'Oran');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(server.made[0]).toMatchObject({
+      kind: 'number',
+      number: { style: 'percent', decimals: 0 },
+    });
+  });
+});
+
+describe('when the server refuses a make', () => {
+  const refusing = (code: ConstructorParameters<typeof ApiError>[1]): Partial<Api> => ({
+    ...serving([]).over,
+    createField: () => Promise.reject(new ApiError(409, code, 'Refused.')),
+  });
+
+  test('a name taken meanwhile is said under the name, and the dialog stays open', async () => {
+    const world = await open({ over: refusing('FIELD_NAME_TAKEN') });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(within(dialog).getByText(/already has a “Not” field/)).toBeDefined();
+  });
+
+  test('the limit reached meanwhile is said above the buttons', async () => {
+    const world = await open({ over: refusing('FIELDS_LIMIT') });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(
+      within(dialog).getByText('A project holds at most 8 fields. Delete one first.'),
+    ).toBeDefined();
+  });
+
+  test('a refusal of the person’s right says it in the Projects words, not a generic one', async () => {
+    const world = await open({ over: refusing('FORBIDDEN') });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(within(dialog).getByText(/The field was not saved\./)).toBeDefined();
+  });
+});
+
+describe('deleting a field', () => {
+  const holding = (n: number, place: number): SnapshotItem =>
+    item(n, { values: { [String(place)]: 0 } });
+
+  const askDelete = async (world: World, fieldName: string): Promise<HTMLElement> => {
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    await person().click(within(popover).getByRole('button', { name: `Options for ${fieldName}` }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete field…' }));
+    return await world.view.findByRole('dialog', { name: `Delete “${fieldName}”?` });
+  };
+
+  test('says how many items lose a value, counted over every item, and deletes when confirmed', async () => {
+    const server = serving([STAGE_FIELD, NOTE_FIELD], [holding(1, 1), holding(2, 1), item(3)]);
+    const world = await open({ over: server.over });
+    const confirm = await askDelete(world, 'Işık');
+    expect(
+      within(confirm).getByText(
+        'The field and its values on 2 items will be deleted. This cannot be undone.',
+      ),
+    ).toBeDefined();
+    await person().click(within(confirm).getByRole('button', { name: 'Delete field' }));
+    await settle();
+    expect(server.deletedFields).toEqual([NOTE_FIELD.id]);
+    expect(await world.view.findByText('“Işık” deleted')).toBeDefined();
+  });
+
+  test('says so when no item has a value in it', async () => {
+    const server = serving([STAGE_FIELD], [holding(1, 1)]);
+    const world = await open({ over: server.over });
+    const confirm = await askDelete(world, 'Aşama');
+    expect(
+      within(confirm).getByText(
+        'No item has a value in this field yet. The field will be deleted, and this cannot be undone.',
+      ),
+    ).toBeDefined();
+  });
+
+  test('a delete the server refuses is said in a toast and the field stays', async () => {
+    const server = serving([NOTE_FIELD]);
+    const world = await open({
+      over: {
+        ...server.over,
+        deleteField: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'Refused.')),
+      },
+    });
+    const confirm = await askDelete(world, 'Işık');
+    await person().click(within(confirm).getByRole('button', { name: 'Delete field' }));
+    await settle();
+    expect(await world.view.findByText(/The field was not deleted\./)).toBeDefined();
+  });
+});
+
+describe('changing a field', () => {
+  test('a used option asks before it goes, and saving sends only the option’s removal', async () => {
+    const used = item(1, { values: { '0': 1 } });
+    const calls: string[] = [];
+    const server = serving([{ ...STAGE_FIELD }], [used]);
+    const world = await open({
+      over: {
+        ...server.over,
+        deleteFieldOption: (_workspace, _project, _field, option) => {
+          calls.push(option);
+          return Promise.resolve();
+        },
+      },
+    });
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    await person().click(within(popover).getByRole('button', { name: 'Options for Aşama' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Edit field…' }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Edit field' });
+    await person().click(within(dialog).getByRole('button', { name: 'Remove “Sözleşme”' }));
+    expect(
+      within(dialog).getByText(/“Sözleşme” is chosen on 1 item\. Saving removes it from there/),
+    ).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Remove option' }));
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(calls).toEqual([optionId(2)]);
+  });
+});

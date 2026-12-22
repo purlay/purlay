@@ -38,7 +38,13 @@ describe('the calculations in the address (F8)', () => {
   });
 
   test('pairs in their keys’ order, whatever order they were made in', () => {
-    expect(inKeyOrder([['b', 1], ['a', 2], ['b', 3]]).map(([key]) => key)).toEqual(['a', 'b', 'b']);
+    expect(
+      inKeyOrder([
+        ['b', 1],
+        ['a', 2],
+        ['b', 3],
+      ]).map(([key]) => key),
+    ).toEqual(['a', 'b', 'b']);
   });
 });
 

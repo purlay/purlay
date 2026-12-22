@@ -146,7 +146,10 @@ const summaryOf = (tally: Tally, work: number): FieldSummary => {
     case 'sum':
       return { calc: 'sum', value: sumOf(tally.sum) };
     case 'average':
-      return { calc: 'average', value: tally.filled === 0 ? null : sumOf(tally.sum) / tally.filled };
+      return {
+        calc: 'average',
+        value: tally.filled === 0 ? null : sumOf(tally.sum) / tally.filled,
+      };
     case 'min':
       return { calc: 'min', value: tally.least };
     case 'max':
@@ -166,8 +169,11 @@ const talliesOf = (fields: readonly ProjectField[], calcs: SavedCalcs | undefine
   });
 
 /** The same calculations of the same fields: what the last count can be counted on from. */
-const sameCalcs = (a: readonly Tally[], b: readonly Tally[]): boolean =>
-  a.length === b.length && a.every((tally, at) => tally.key === b[at]?.key && tally.calc === b[at]?.calc);
+const sameCalcs = (a: readonly Tally[], b: readonly Tally[]): boolean => {
+  const named = (tallies: readonly Tally[]): string =>
+    tallies.map((tally) => `${tally.key}.${tally.calc}`).join(',');
+  return named(a) === named(b);
+};
 
 /** The summaries made again, kept as they were where every one says the same: the row is not drawn again for nothing. */
 const summariesOf = (

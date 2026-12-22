@@ -1,7 +1,7 @@
 /**
  * A project's fields as the List's column heads (D-457, D-458): each its kind's glyph and its name; for who may manage the
  * fields, the head is the button of its menu, Edit… and Delete… (`FieldManageChoices`), as the Fields popover's rows offer. A
- * field's column is not sorted, grouped, hidden or resized from its head here: those are a view's (F6).
+ * field's column is sorted, grouped and hidden from the toolbar's Sort, Group and Fields (F6), not from its head.
  */
 import type { ProjectField } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';

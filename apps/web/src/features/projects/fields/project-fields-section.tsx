@@ -1,8 +1,9 @@
 /**
- * The project's own fields in the List's Fields popover (D-457): their names with their count of the eight, and, for the one who
- * may, each field's menu (Edit…, Delete…) and the way to add one. Beneath the List's own columns, which it leaves as they are.
+ * The project's own fields in the List's Fields popover (D-457): their names with their count of the eight, each with the box
+ * that shows or hides its column in the view (F6), and, for the one who may, each field's menu (Edit…, Delete…) and the way to
+ * add one. Beneath the List's own columns, which it leaves as they are.
  */
-import { FIELDS_PER_PROJECT_MAX } from '@purlay/types';
+import { FIELDS_PER_PROJECT_MAX, type ProjectField } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
@@ -12,7 +13,15 @@ import { glyphOf } from './field-kinds';
 import { useFieldManagement } from './field-management';
 import { FieldManageChoices, KindChoices } from './field-menus';
 
-export const ProjectFieldsSection = (): React.JSX.Element | null => {
+export const ProjectFieldsSection = ({
+  boxOf,
+}: {
+  /**
+   * The box that shows or hides a field's column in the view (D-457, F6), drawn by the popover that owns the view's columns:
+   * everyone's, a guest's too, as a view's state is; the field's menu beside it is the manager's alone.
+   */
+  readonly boxOf: (field: ProjectField) => React.ReactNode;
+}): React.JSX.Element | null => {
   const { t } = useI18n();
   const management = useFieldManagement();
   if (management === null) return null;
@@ -39,6 +48,7 @@ export const ProjectFieldsSection = (): React.JSX.Element | null => {
               key={field.id}
               className="flex h-9 items-center gap-2 rounded-md pr-1 pl-2 text-control text-ink"
             >
+              {boxOf(field)}
               <WorkGlyph name={glyphOf(field)} size="sm" className="shrink-0 text-ink-tertiary" />
               <span className="min-w-0 flex-1 truncate">{field.name}</span>
               {canManage ? (

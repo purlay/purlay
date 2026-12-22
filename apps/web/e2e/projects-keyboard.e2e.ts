@@ -657,7 +657,7 @@ test.describe('the projects module by keyboard alone', () => {
     const fields = page.getByRole('main').getByRole('button', { name: /^Fields/ });
     await fields.click();
     await page
-      .getByRole('dialog', { name: 'Fields shown in this view' })
+      .getByRole('dialog', { name: 'The List’s columns' })
       .getByRole('checkbox', { name: 'Estimate' })
       .click();
     await page.keyboard.press('Escape');

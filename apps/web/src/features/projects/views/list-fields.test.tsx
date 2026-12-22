@@ -40,7 +40,7 @@ describe('the List’s Fields', () => {
     const button = within(world.main()).getByRole('button', { name: 'Fields 5 of 10 shown' });
     expect(button.textContent).toContain('5/10');
     await person().click(button);
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     const createdBy = within(dialog).getByRole('checkbox', { name: 'Created by' });
     expect(createdBy.getAttribute('aria-checked')).toBe('false');
     expect(
@@ -81,7 +81,7 @@ describe('the List’s Fields', () => {
   test('Item is listed first and locked: it has no box to clear and no place to move to', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     const items = within(dialog).getAllByRole('listitem');
     const [first] = items;
     if (first === undefined) throw new Error('Fields lists its columns');
@@ -110,7 +110,7 @@ describe('the List’s Fields', () => {
   test('Alt+↓ moves a column one place: the head follows, the address says the order, the focus stays, and it is said', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     within(dialog).getByRole('checkbox', { name: 'Status' }).focus();
     await person().keyboard('{Alt>}{ArrowDown}{/Alt}');
     await settle();
@@ -136,7 +136,7 @@ describe('the List’s Fields', () => {
   test('Alt+↑ moves a column past a hidden one, as the address keeps it; a hidden column does not move', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     // Start is hidden between Assignee and Due: Due goes over it, to Assignee's place.
     within(dialog).getByRole('checkbox', { name: 'Due' }).focus();
     await person().keyboard('{Alt>}{ArrowUp}{/Alt}');
@@ -164,7 +164,7 @@ describe('the List’s Fields', () => {
   test('a column dragged by its row lands before the one it is dropped on, a line showing where while it is carried', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     const line = (name: string): HTMLElement => {
       const found = within(dialog).getByRole('checkbox', { name }).closest('li');
       if (found === null) throw new Error(`${name} has no row`);
@@ -200,7 +200,7 @@ describe('the List’s Fields', () => {
       trigger.focus();
     });
     await person().keyboard('{Enter}');
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     expectFocusOn(within(dialog).getByRole('checkbox', { name: 'Status' }));
     await leave(world);
   });
@@ -208,7 +208,7 @@ describe('the List’s Fields', () => {
   test('a column’s name is its box’s label: a click on it shows or hides the column', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     await person().click(within(dialog).getByText('Start'));
     await settle();
     expect(
@@ -221,7 +221,7 @@ describe('the List’s Fields', () => {
   test('the width’s way back, Show the default fields and the density keys are 32px targets', async () => {
     const world = await open({ path: '?w=due.120' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     const back = within(dialog).getByRole('button', {
       name: 'Due: 120px. Back to the standard 96px',
     });
@@ -239,7 +239,7 @@ describe('the List’s Fields', () => {
   test('a changed width is shown with its way back to the standard one', async () => {
     const world = await open({ path: '?w=due.120' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     expect(within(dialog).getAllByText('96px').length).toBeGreaterThan(0);
     await person().click(
       within(dialog).getByRole('button', { name: 'Due: 120px. Back to the standard 96px' }),
@@ -271,7 +271,7 @@ describe('the List’s Fields', () => {
     // Narrower than a desk the button is its glyph and count, its name kept for a screen reader.
     expect(within(trigger).getByText('Fields').className).toContain('max-desk:sr-only');
     await person().click(trigger);
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     expect(within(dialog).getByText('Rows')).toBeDefined();
     await person().click(
       within(within(dialog).getByRole('group', { name: 'Row density' })).getByRole('button', {
@@ -340,7 +340,7 @@ describe('the List’s Fields', () => {
     expect(world.view.queryByText('Make a view of your own')).toBeNull();
     await person().keyboard('{Escape}');
     await settle();
-    expect(world.view.queryByRole('dialog', { name: 'Fields shown in this view' })).toBeNull();
+    expect(world.view.queryByRole('dialog', { name: 'The List’s columns' })).toBeNull();
     await leave(world);
   });
 });

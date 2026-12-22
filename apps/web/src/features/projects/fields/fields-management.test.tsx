@@ -175,7 +175,7 @@ describe('who is offered the "+" that adds a field', () => {
   test('a member sees the project’s fields in Fields, with no way to change them and the reason', async () => {
     const world = await open({ role: 'member', over: serving([STAGE_FIELD]).over });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     expect(within(popover).getByText('Aşama')).toBeDefined();
     expect(within(popover).queryByRole('button', { name: 'Add field' })).toBeNull();
     expect(within(popover).queryByRole('button', { name: /Options for/ })).toBeNull();
@@ -197,7 +197,7 @@ describe('the limit of eight', () => {
     expect(within(menu).getByText(/uses all 8 of its fields/)).toBeDefined();
     expect(within(menu).queryByText('Text')).toBeNull();
     await person().click(within(menu).getByRole('menuitem', { name: 'Manage fields…' }));
-    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     expect(within(popover).getByText('8/8')).toBeDefined();
     expect(within(popover).getByText('Limit reached')).toBeDefined();
   });
@@ -347,7 +347,7 @@ describe('deleting a field', () => {
 
   const askDelete = async (world: World, fieldName: string): Promise<HTMLElement> => {
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     await person().click(within(popover).getByRole('button', { name: `Options for ${fieldName}` }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete field…' }));
     return await world.view.findByRole('dialog', { name: `Delete “${fieldName}”?` });
@@ -417,7 +417,7 @@ describe('changing a field', () => {
       },
     });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     await person().click(within(popover).getByRole('button', { name: 'Options for Aşama' }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Edit field…' }));
     const dialog = await world.view.findByRole('dialog', { name: 'Edit field' });
@@ -434,7 +434,7 @@ describe('changing a field', () => {
 
 const openEditDialog = async (world: World, fieldName: string): Promise<HTMLElement> => {
   await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-  const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+  const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
   await person().click(within(popover).getByRole('button', { name: `Options for ${fieldName}` }));
   await person().click(await world.view.findByRole('menuitem', { name: 'Edit field…' }));
   return await world.view.findByRole('dialog', { name: 'Edit field' });
@@ -662,7 +662,7 @@ describe('the delete confirmation', () => {
   test('gives the focus to the "+" when it is cancelled, for what opened it has gone from the page', async () => {
     const world = await open({ over: serving([STAGE_FIELD, NOTE_FIELD]).over });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     await person().click(within(popover).getByRole('button', { name: 'Options for Işık' }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete field…' }));
     const confirm = await world.view.findByRole('dialog', { name: 'Delete “Işık”?' });

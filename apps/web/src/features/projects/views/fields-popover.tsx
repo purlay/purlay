@@ -1,5 +1,5 @@
 /**
- * The List's Fields popover (D-433, spec §4.2): "Fields shown in this view", every column in its order, Item locked first; each
+ * The List's Fields popover (D-433, spec §4.2): "The List's columns", every column in its order, Item locked first; each
  * row a grip, a box that shows or hides the column, its name and its width, with a way back to the standard width where it was
  * changed. A column moves by a drag or by Alt+↑/↓ on its box (↑/↓ alone walk the boxes); Rows sets the rows' density; Show the
  * default fields gives back the standard List's columns. Every change applies at once and is the view's state, so Modified says
@@ -9,7 +9,7 @@
  * item keeps its line (review visual S10). The density is the view's, as the toolbar's is (plan PR 5c).
  */
 import { cssVar } from '@purlay/tokens';
-import type { SavedViewDensity } from '@purlay/types';
+import type { ProjectField, SavedViewDensity } from '@purlay/types';
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -41,6 +41,9 @@ import {
 import { chooseBoxClasses } from './tree-row';
 import { useFieldManagement } from '../fields/field-management';
 import { ProjectFieldsSection } from '../fields/project-fields-section';
+import { fieldColumnOf } from '../fields/field-text';
+
+const NO_FIELDS: readonly ProjectField[] = [];
 
 /** A line of the popover: 36 px, its grip, box, name and width in one row. */
 const lineClasses =
@@ -78,10 +81,15 @@ export const FieldsPopover = ({
   // Opened by a pointer, the popover takes the focus itself, so no box shows the keyboard's ring for a click (as Sort).
   const byPointer = useRef(false);
   const hiddenSet = new Set(hidden);
-  const shown = shownOrder(order, hiddenSet).length;
+  // The project's own fields are columns of the List too (D-457, F6): counted with its own, each shown unless the view hides it.
+  const fields = management?.fields ?? NO_FIELDS;
+  const fieldsShown = fields.filter((field) => !hiddenSet.has(fieldColumnOf(field))).length;
+  const shown = shownOrder(order, hiddenSet).length + fieldsShown;
+  const total = STANDARD_ORDER.length + fields.length;
   const nameOf = (key: string): string => {
     const column = columnOf(key);
-    return column === undefined ? key : t(column.label);
+    if (column !== undefined) return t(column.label);
+    return fields.find((field) => fieldColumnOf(field) === key)?.name ?? key;
   };
   const change = (next: Partial<ListColumnsState>, words: string, focus?: string): void => {
     focusAfter.current = focus ?? null;
@@ -197,12 +205,9 @@ export const FieldsPopover = ({
           {/* Its name is its words: "Fields" (out of sight narrower than a desk), then the count said in full (WCAG 2.5.3). */}
           <span className="max-desk:sr-only">{t('projects.toolbar.fields')}</span>
           <span aria-hidden="true" className="font-normal text-ink-tertiary tabular-nums">
-            {`${String(shown)}/${String(STANDARD_ORDER.length)}`}
+            {`${String(shown)}/${String(total)}`}
           </span>
-          <VisuallyHidden>
-            {' '}
-            {t('projects.toolbar.fieldsCount', { shown, total: STANDARD_ORDER.length })}
-          </VisuallyHidden>
+          <VisuallyHidden> {t('projects.toolbar.fieldsCount', { shown, total })}</VisuallyHidden>
         </WorkButton>
       </Popover.Trigger>
       <Popover.Portal>
@@ -229,13 +234,13 @@ export const FieldsPopover = ({
           <ul role="list" className="m-0 flex list-none flex-col p-0">
             {item === undefined ? null : (
               <li className={cn(lineClasses, 'text-ink-tertiary')}>
-                <WorkGlyph name="lock" size="sm" className="shrink-0" />
+                {/* Locked: its lock where the others' box is, under no grip (the approved Fields menu, D-457 F6). */}
+                <span aria-hidden="true" className="size-icon-compact shrink-0" />
                 <span
                   aria-hidden="true"
-                  className={chooseBoxClasses(true)}
-                  style={{ opacity: DIMMED }}
+                  className="inline-grid size-check shrink-0 place-items-center"
                 >
-                  <WorkGlyph name="check" size="xs" />
+                  <WorkGlyph name="lock" size="sm" />
                 </span>
                 <span>{t(item.label)}</span>
                 <VisuallyHidden>{t('projects.toolbar.fieldsLocked')}</VisuallyHidden>
@@ -318,7 +323,36 @@ export const FieldsPopover = ({
               );
             })}
           </ul>
-          <ProjectFieldsSection />
+          <ProjectFieldsSection
+            boxOf={(field) => {
+              const key = fieldColumnOf(field);
+              const on = !hiddenSet.has(key);
+              return (
+                // A field's place is the project's, not the view's: no grip (its slot kept, so the boxes line up), and ↑/↓
+                // alone walk the boxes.
+                <>
+                  <span aria-hidden="true" className="size-icon-compact shrink-0" />
+                  <button
+                    type="button"
+                    role="checkbox"
+                    data-field-box={key}
+                    aria-checked={on}
+                    aria-label={field.name}
+                    onClick={() => {
+                      toggle(key);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.altKey) return;
+                      onBoxKey(key, event);
+                    }}
+                    className={chooseBoxClasses(on)}
+                  >
+                    {on ? <WorkGlyph name="check" size="xs" /> : null}
+                  </button>
+                </>
+              );
+            }}
+          />
           <div aria-hidden="true" className={workMenuSeparatorClasses} />
           <div className={cn(lineClasses, 'justify-between')}>
             <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>

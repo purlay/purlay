@@ -176,4 +176,16 @@ describe('a conflict’s words', () => {
       ),
     ).toBe('Ayşe Yılmaz siz düzenlerken Bedel alanını boşalttı.');
   });
+
+  test('a field deleted meanwhile is said to be gone, not named "a field field" (D-457)', () => {
+    const gone = `f:${id(999)}` as const;
+    expect(read(conflictWords(TR, 'tr', WORK, gone, AYSE, FULL, FULL))).toEqual({
+      theirs: 'Ayşe Yılmaz siz düzenlerken bu işi değiştirdi; bu alan artık yok.',
+      mine: 'Bu alana yaptığınız değişiklik kaydedilmedi.',
+    });
+    expect(read(conflictWords(EN, 'en', WORK, gone, AYSE, FULL, FULL))).toEqual({
+      theirs: 'Ayşe Yılmaz changed this item while you were editing; this field is gone.',
+      mine: 'Your change to this field wasn’t saved.',
+    });
+  });
 });

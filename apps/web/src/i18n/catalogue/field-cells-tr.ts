@@ -58,6 +58,8 @@ export const fieldCellsTr: Words = {
     '{name} siz düzenlerken {field} alanını {value} olarak değiştirdi.',
   'projects.fields.conflict.cleared': '{name} siz düzenlerken {field} alanını boşalttı.',
   'projects.fields.conflict.mineCleared': '{field} alanını boşaltmanız kaydedilmedi.',
+  'projects.fields.conflict.gone': '{name} siz düzenlerken bu işi değiştirdi; bu alan artık yok.',
+  'projects.fields.conflict.mineGone': 'Bu alana yaptığınız değişiklik kaydedilmedi.',
 
   'projects.fields.panel.title': 'Alanlar',
   'projects.fields.panel.invite':

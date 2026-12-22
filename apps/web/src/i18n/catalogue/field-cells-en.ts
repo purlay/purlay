@@ -53,6 +53,9 @@ export const fieldCellsEn = {
     '{name} changed the {field} field to {value} while you were editing.',
   'projects.fields.conflict.cleared': '{name} cleared the {field} field while you were editing.',
   'projects.fields.conflict.mineCleared': 'Your change to clear the {field} field wasn’t saved.',
+  'projects.fields.conflict.gone':
+    '{name} changed this item while you were editing; this field is gone.',
+  'projects.fields.conflict.mineGone': 'Your change to this field wasn’t saved.',
 
   'projects.fields.panel.title': 'Fields',
   'projects.fields.panel.invite':

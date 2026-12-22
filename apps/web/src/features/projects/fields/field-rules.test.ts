@@ -202,6 +202,21 @@ describe('editing a field sends only what changed, in an order the server takes'
     expect(steps.map((each) => each.step)).toEqual(['deleteOption', 'createOption']);
   });
 
+  test('an option somebody made while the dialog was open is kept, never removed by this save', () => {
+    const draft = draftOf(stage);
+    const meanwhile: ProjectField = {
+      ...stage,
+      options: [...('options' in stage ? stage.options : []), option(7, 'Sonradan')],
+    };
+    const steps = editStepsOf(
+      meanwhile,
+      { ...draft, options: draft.options.slice(0, 2) },
+      original,
+    );
+    expect(steps).toEqual([{ step: 'deleteOption', optionId: idOf(3) }]);
+    expect(editStepsOf(meanwhile, draft, original)).toEqual([]);
+  });
+
   test('a number’s new look is sent and a look it already has is not', () => {
     const price: ProjectField = {
       id: FIELD_ID,

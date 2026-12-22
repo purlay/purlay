@@ -189,8 +189,13 @@ export const editStepsOf = (
   const currentOptions: readonly ProjectFieldOption[] = 'options' in current ? current.options : [];
   const wanted = keptOptions(draft.options, original);
   const wantedIds = new Set(wanted.map((option) => option.id));
+  // Only an option the person saw is removed with their save: one somebody made meanwhile is not theirs to take away.
   for (const option of currentOptions)
-    if (!wantedIds.has(option.id)) steps.push({ step: 'deleteOption', optionId: option.id });
+    if (original.has(option.id) && !wantedIds.has(option.id))
+      steps.push({ step: 'deleteOption', optionId: option.id });
+  const unseen = currentOptions.filter(
+    (option) => !original.has(option.id) && !wantedIds.has(option.id),
+  );
 
   const name = savedViewName(draft.name);
   const change: { name?: string; number?: FieldNumberFormat } = {};
@@ -219,10 +224,13 @@ export const editStepsOf = (
 
   // What the steps above leave: the options that stay in their order, then the new ones as they were made.
   const left = [
-    ...currentOptions.filter((option) => wantedIds.has(option.id)).map((option) => option.id),
+    ...currentOptions
+      .filter((option) => wantedIds.has(option.id) || !original.has(option.id))
+      .map((option) => option.id),
     ...created.map((option) => option.id),
   ];
-  const ids = wanted.map((option) => option.id);
+  // Options made meanwhile by somebody else keep their place after the person's own.
+  const ids = [...wanted.map((option) => option.id), ...unseen.map((option) => option.id)];
   if (left.join() !== ids.join()) steps.push({ step: 'reorderOptions', ids });
   return steps;
 };

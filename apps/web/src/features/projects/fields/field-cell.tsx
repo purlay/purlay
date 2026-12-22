@@ -42,21 +42,18 @@ export type FieldColumns = ReadonlyMap<
 /** How many of a multi-select's choices a cell shows before "+n": the approved screens' two. */
 const CHOICES_SHOWN = 2;
 
-/** How much faster than the first a later choice of a multi-select narrows: it is all but gone before the first is cut. */
-const GIVES_WAY_FIRST: React.CSSProperties = { flexShrink: 1000 };
-
 /**
  * A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). A multi-select's first keeps its whole
- * name while the cell has room for it (`first`): the later ones give way first, so a narrow cell reads one name, not two halves.
+ * name while the cell has room for it (`first`: it does not shrink, and is cut only at the cell's own width); the later ones
+ * take what is left, so a narrow cell reads one name, not two halves.
  */
 const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element => (
   <span
     key={option.id}
     className={cn(
       'inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap',
-      !first && 'overflow-hidden',
+      first ? 'max-w-full shrink-0' : 'overflow-hidden',
     )}
-    style={first ? undefined : GIVES_WAY_FIRST}
   >
     <span
       aria-hidden="true"

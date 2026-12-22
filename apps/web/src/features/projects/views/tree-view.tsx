@@ -26,6 +26,7 @@ import {
 import {
   WORK_ITEM_DEPTH_MAX,
   buildTree,
+  fieldOfRef,
   itemKeyOf,
   type ItemTree,
   type SnapshotItem,
@@ -251,12 +252,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // What the sort reads besides the items: names in the screen's language, the statuses' order (D-432).
-  const sortContext = useSortContext(collator, work.project.statuses, work.members);
+  const sortContext = useSortContext(collator, work.project.statuses, work.members, work.fields);
   // The columns the view hides (notion-gap #1) and the order it draws the rest in (D-433): the head and every row leave the
   // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
   // every column at its width and scrolls sideways, Item pinned (spec §3.4).
   const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
-  // The project's own fields, each a column after the List's, in the project's order (D-457); a view shows or hides them in F6.
+  // The project's own fields, each a column after the List's, in the project's order (D-457); the view hides any it names (F6).
   const fieldColumns = useMemo(
     (): FieldColumns =>
       new Map(work.fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
@@ -269,10 +270,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column. Its card
   // shows no field; the panel does.
+  const shownFields = useMemo(
+    () => work.fields.filter((field) => !hidden.has(fieldColumnOf(field))),
+    [work.fields, hidden],
+  );
   const columns = useMemo(
     () =>
-      phone ? null : [...drawnColumns(columnOrder(view.order), hidden), ...fieldColumns.keys()],
-    [phone, hidden, view.order, fieldColumns],
+      phone
+        ? null
+        : [...drawnColumns(columnOrder(view.order), hidden), ...shownFields.map(fieldColumnOf)],
+    [phone, hidden, view.order, shownFields],
   );
   // The columns whose cells the keys walk in an item's row (D-446); none on a phone.
   const cellColumns = useMemo(() => (columns === null ? null : cellColumnsOf(columns)), [columns]);
@@ -374,6 +381,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       noPriority: t('projects.priority.none'),
       noDue: t('projects.list.due.none'),
       noLabel: t('projects.work.group.noLabel'),
+      empty: t('projects.fields.value.none'),
+      yes: t('projects.fields.value.yes'),
+      no: t('projects.fields.value.no'),
       priority: {
         urgent: t('projects.priority.urgent'),
         high: t('projects.priority.high'),
@@ -404,6 +414,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               members: work.members,
               today: work.today,
               labels: work.labels,
+              fields: work.fields,
             },
             view.grouping,
             view.sort,
@@ -420,6 +431,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       work.members,
       work.today,
       work.labels,
+      work.fields,
       tree,
       sortContext,
       groupWords,
@@ -527,26 +539,25 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // A new grouping is said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said
   // on the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
   // Read when it is said, not counted on every render.
-  const grouped = useRef({ groups, lines: treeLines, say: actions.say, t });
-  grouped.current = { groups, lines: treeLines, say: actions.say, t };
+  const grouped = useRef({ groups, lines: treeLines, say: actions.say, t, fields: work.fields });
+  grouped.current = { groups, lines: treeLines, say: actions.say, t, fields: work.fields };
   const groupedAs = useRef(view.grouping);
   useEffect(() => {
     if (groupedAs.current === view.grouping) return;
     groupedAs.current = view.grouping;
     const grouping = view.grouping;
     const frame = requestAnimationFrame(() => {
-      const { groups: made, lines: drawn, say, t: words } = grouped.current;
+      const { groups: made, lines: drawn, say, t: words, fields } = grouped.current;
       const count =
         made?.length ??
         drawn.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-      say?.(
-        words('projects.list.grouped', {
-          grouping: words(
-            grouping === null ? 'projects.toolbar.groupStage' : `projects.work.group.${grouping}`,
-          ),
-          count,
-        }),
-      );
+      const name =
+        grouping === null
+          ? words('projects.toolbar.groupStage')
+          : isFieldRef(grouping)
+            ? (fieldOfRef(fields, grouping)?.name ?? words('projects.work.field.fields'))
+            : words(`projects.work.group.${grouping}`);
+      say?.(words('projects.list.grouped', { grouping: name, count }));
     });
     return (): void => {
       cancelAnimationFrame(frame);
@@ -1947,8 +1958,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           groupBy={actions.groupBy}
         />
         <FieldHeads
-          fields={work.fields}
-          firstColIndex={shown.length - work.fields.length + 1}
+          fields={shownFields}
+          firstColIndex={shown.length - shownFields.length + 1}
           cell={cell}
         />
         <AddFieldHead cell={cell(ADD_FIELD)} colIndex={shown.length + 1} />

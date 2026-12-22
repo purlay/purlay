@@ -36,13 +36,27 @@ import {
   WorkMenuGroup,
   WorkMenuItem,
   WorkMenuLabel,
+  WorkMenuNote,
   WorkMenuSeparator,
 } from './parts/work-menu';
 import { crumbLinkClasses, pageTitleClasses } from './parts/work-page';
 import { SkeletonBar } from './parts/work-states';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
-import type { ItemFilter, SavedViewDensity, TreeGrouping, TreeSort } from '@purlay/types';
+import {
+  fieldOfRef,
+  groupsByKind,
+  isFieldRef,
+  type ItemFilter,
+  type ItemGrouping,
+  type ProjectField,
+  type SavedViewDensity,
+  type SortKey,
+  type TreeGrouping,
+  type TreeSort,
+} from '@purlay/types';
+import { glyphOf } from './fields/field-kinds';
+import { fieldColumnOf } from './fields/field-text';
 import { GROUPINGS } from './views/project-views';
 import { SORT_KEYS, withFirst } from './views/sort-chain';
 import { SortMenu } from './views/sort-menu';
@@ -538,6 +552,8 @@ export interface Toolbar {
   readonly totalCount: number;
   readonly grouping: TreeGrouping | null;
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
+  /** The project's own fields in its order (D-457, F6): the List groups by and sorts by them too. */
+  readonly fields: readonly ProjectField[];
   /** Folds or opens every group of the List on this device (D-445): its stages in the plan, its groups otherwise. */
   readonly onFoldAll: (fold: boolean) => void;
   readonly sort: TreeSort;
@@ -581,7 +597,7 @@ export interface Toolbar {
 type MoreAt = 'filter' | 'options';
 
 /** Each grouping's mark in the group menu. */
-const GROUP_GLYPH: Readonly<Record<Exclude<TreeGrouping, 'stage'>, WorkGlyphName>> = {
+const GROUP_GLYPH: Readonly<Record<Exclude<ItemGrouping, 'stage'>, WorkGlyphName>> = {
   status: 'task',
   assignee: 'user',
   priority: 'signal',
@@ -613,12 +629,23 @@ const BOARD_GROUP_CHOICES: readonly {
   { value: 'assignee', glyph: 'user', label: 'projects.work.group.assignee' },
 ];
 
-const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
-  grouping === null || grouping === 'stage'
-    ? staged
-      ? 'projects.toolbar.groupStage'
-      : 'projects.work.group.none'
-    : `projects.work.group.${grouping}`;
+/** What the Group button says after its label: the grouping's name, a field's own (D-457, F6), or the stages'. */
+const groupWord = (
+  t: Translate,
+  grouping: TreeGrouping | null,
+  staged: boolean,
+  fields: readonly ProjectField[],
+): string => {
+  if (grouping !== null && isFieldRef(grouping))
+    return fieldOfRef(fields, grouping)?.name ?? t('projects.work.group.none');
+  return t(
+    grouping === null || grouping === 'stage'
+      ? staged
+        ? 'projects.toolbar.groupStage'
+        : 'projects.work.group.none'
+      : `projects.work.group.${grouping}`,
+  );
+};
 
 /**
  * The views' bar (memoised): drawn again when what it shows changes, never for a change of an item that leaves its toolbar
@@ -786,11 +813,42 @@ export const ViewRow = memo(function ViewRow({
         >
           {choice.value === null && toolbar.staged
             ? toolbar.containerLabel
-            : t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
+            : choice.value === null
+              ? groupWord(t, null, toolbar.staged, toolbar.fields)
+              : t(choice.label)}
         </WorkMenuChoice>
       ))}
     </WorkMenuGroup>
   );
+  // The project's own fields a List groups by, after its own groupings (D-457, F6): a select, a person, a checkbox, one value
+  // an item, so every item stands in one group; why the others are not here is said under them.
+  const groupedFields = toolbar.fields.filter((field) => groupsByKind(field.kind));
+  const fieldGroupChoices =
+    toolbar.fields.length === 0 ? null : (
+      <>
+        <WorkMenuSeparator />
+        <WorkMenuGroup label={t('projects.fieldViews.heading')}>
+          {groupedFields.map((field) => {
+            const ref = fieldColumnOf(field);
+            return (
+              <WorkMenuChoice
+                key={field.id}
+                checked={toolbar.grouping === ref}
+                mark={<WorkGlyph name={glyphOf(field)} className="text-ink-tertiary" />}
+                onSelect={() => {
+                  toolbar.onGrouping(ref);
+                }}
+              >
+                {field.name}
+              </WorkMenuChoice>
+            );
+          })}
+          {groupedFields.length === toolbar.fields.length ? null : (
+            <WorkMenuNote>{t('projects.fieldViews.groupNote')}</WorkMenuNote>
+          )}
+        </WorkMenuGroup>
+      </>
+    );
   // Every group folded or opened at once (spec §4.4), on this device as each fold is; the chevrons point as a heading's do.
   // A plan without stages has no heading to fold.
   const foldChoices =
@@ -853,6 +911,34 @@ export const ViewRow = memo(function ViewRow({
   // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
   // after it and named (D-432, spec §10). A desk's List has the Sort popover, whose rows make the whole chain.
   const [firstLink, ...keptLinks] = toolbar.sort;
+  const sortChoice = (key: SortKey): React.JSX.Element => {
+    const chosen = firstLink?.key === key ? firstLink : undefined;
+    return (
+      <WorkMenuChoice
+        key={key}
+        checked={chosen !== undefined}
+        onSelect={() => {
+          // The key already first turns, so a phone, which has no head to click, sorts either way (spec §10).
+          toolbar.onSort(
+            chosen !== undefined
+              ? [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...keptLinks]
+              : withFirst(toolbar.sort, key),
+          );
+        }}
+        // Its direction and the keys kept after it, each with its own, under the key and read with it (D-432): a phone
+        // has no head to show an arrow on.
+        {...(chosen === undefined
+          ? {}
+          : {
+              description: (
+                <SortChainLine first={chosen} kept={keptLinks} fields={toolbar.fields} />
+              ),
+            })}
+      >
+        {sortKeyWord(t, key, toolbar.fields)}
+      </WorkMenuChoice>
+    );
+  };
   const sortChoices = (
     <WorkMenuGroup label={t('projects.toolbar.sortLabel')}>
       <WorkMenuChoice
@@ -863,30 +949,16 @@ export const ViewRow = memo(function ViewRow({
       >
         {t('projects.work.sort.manual')}
       </WorkMenuChoice>
-      {SORT_KEYS.map((key) => {
-        const chosen = firstLink?.key === key ? firstLink : undefined;
-        return (
-          <WorkMenuChoice
-            key={key}
-            checked={chosen !== undefined}
-            onSelect={() => {
-              // The key already first turns, so a phone, which has no head to click, sorts either way (spec §10).
-              toolbar.onSort(
-                chosen !== undefined
-                  ? [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...keptLinks]
-                  : withFirst(toolbar.sort, key),
-              );
-            }}
-            // Its direction and the keys kept after it, each with its own, under the key and read with it (D-432): a phone
-            // has no head to show an arrow on.
-            {...(chosen === undefined
-              ? {}
-              : { description: <SortChainLine first={chosen} kept={keptLinks} /> })}
-          >
-            {sortKeyWord(t, key)}
-          </WorkMenuChoice>
-        );
-      })}
+      {SORT_KEYS.map(sortChoice)}
+      {/* The List's phone sorts by the project's own fields too (D-457, F6); the Board reads its own keys alone. */}
+      {list && toolbar.fields.length > 0 ? (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuLabel>{t('projects.fieldViews.heading')}</WorkMenuLabel>
+          {toolbar.fields.map((field) => sortChoice(fieldColumnOf(field)))}
+          <WorkMenuNote>{t('projects.fieldViews.sortEmptyLast')}</WorkMenuNote>
+        </>
+      ) : null}
       {toolbar.drag === 'sort' || toolbar.drag === 'narrowed' ? (
         <>
           <WorkMenuSeparator />
@@ -906,6 +978,7 @@ export const ViewRow = memo(function ViewRow({
       chain={toolbar.sort}
       onSort={toolbar.onSort}
       drag={toolbar.drag}
+      fields={toolbar.fields}
       className="max-phone:hidden"
     />
   ) : (
@@ -916,7 +989,7 @@ export const ViewRow = memo(function ViewRow({
         <WorkButton glyph="sort" className="max-phone:hidden">
           {t('projects.toolbar.sort')}
           <span className="font-normal text-ink-tertiary">
-            {sortValue(t, toolbar.sort.slice(0, 1))}
+            {sortValue(t, toolbar.sort.slice(0, 1), toolbar.fields)}
           </span>
         </WorkButton>
       }
@@ -982,12 +1055,13 @@ export const ViewRow = memo(function ViewRow({
                 <span className="font-normal text-ink-tertiary">
                   {(toolbar.grouping === null || toolbar.grouping === 'stage') && toolbar.staged
                     ? toolbar.containerLabel
-                    : t(groupWord(toolbar.grouping, toolbar.staged))}
+                    : groupWord(t, toolbar.grouping, toolbar.staged, toolbar.fields)}
                 </span>
               </WorkButton>
             }
           >
             {groupChoices}
+            {fieldGroupChoices}
             {foldChoices}
           </WorkMenu>
           {sortMenu}
@@ -1070,6 +1144,7 @@ export const ViewRow = memo(function ViewRow({
                 <>
                   <WorkMenuSeparator />
                   {list ? groupChoices : boardColumnChoices}
+                  {list ? fieldGroupChoices : null}
                   <WorkMenuSeparator />
                   {sortChoices}
                 </>

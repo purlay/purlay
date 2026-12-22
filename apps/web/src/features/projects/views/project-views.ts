@@ -4,11 +4,13 @@
  * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
-import type {
-  ProjectViewKindStored,
-  SavedViewDensity,
-  TreeGrouping,
-  TreeSort,
+import {
+  isFieldRef,
+  type ItemGrouping,
+  type ProjectViewKindStored,
+  type SavedViewDensity,
+  type TreeGrouping,
+  type TreeSort,
 } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
 import type { ViewLanes } from './board-lanes';
@@ -350,7 +352,7 @@ export const UPCOMING_VIEWS: readonly UpcomingView[] = [];
 export const standardView = (kind: ShippedViewKind): StandardView =>
   PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
 
-export const GROUPINGS: readonly TreeGrouping[] = [
+export const GROUPINGS: readonly ItemGrouping[] = [
   'status',
   'assignee',
   'stage',
@@ -358,11 +360,18 @@ export const GROUPINGS: readonly TreeGrouping[] = [
   'due',
   'label',
 ];
+/**
+ * A grouping as written down (an address's `group=`, a saved view's `group`): one of the List's own, or any project's field by
+ * `f:` and its id (D-457, F6), which the screen reads against the project's fields (`known-fields.ts`); none for anything else.
+ */
+export const groupingOf = (named: string | null | undefined): TreeGrouping | null =>
+  named !== null && named !== undefined && isFieldRef(named)
+    ? named
+    : (GROUPINGS.find((grouping) => grouping === named) ?? null);
+
 /** The grouping an address names (`?group=`), none for anything else. */
-export const groupingIn = (search: string): TreeGrouping | null => {
-  const named = new URLSearchParams(search).get('group');
-  return GROUPINGS.find((grouping) => grouping === named) ?? null;
-};
+export const groupingIn = (search: string): TreeGrouping | null =>
+  groupingOf(new URLSearchParams(search).get('group'));
 
 /**
  * The chain of sorts an address names (`?sort=due`, `?sort=priority.desc,due.asc`, D-432), the manual order for none; an old

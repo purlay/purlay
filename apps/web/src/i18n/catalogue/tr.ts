@@ -19,6 +19,7 @@ import { dashboardExportTr } from './dashboard-export-tr';
 import { ideasTr } from './ideas-tr';
 import { fieldsTr } from './fields-tr';
 import { fieldCellsTr } from './field-cells-tr';
+import { fieldViewsTr } from './field-views-tr';
 import { myWorkTr } from './my-work-tr';
 
 export const tr = {
@@ -2835,7 +2836,7 @@ export const tr = {
   'projects.list.column.editedBy': 'Son düzenleyen',
   'projects.list.column.edited': 'Son düzenleme',
   'projects.toolbar.fields': 'Alanlar',
-  'projects.toolbar.fieldsLabel': 'Bu görünümde gösterilen alanlar',
+  'projects.toolbar.fieldsLabel': 'List’in sütunları',
   'projects.toolbar.fieldsReset': 'Varsayılan alanları göster',
   'projects.toolbar.fieldsCount': '{total} alandan {shown} tanesi gösteriliyor',
   'projects.toolbar.fieldsHint': 'Sürükleyin ya da Alt+↑ ↓',
@@ -5818,4 +5819,5 @@ export const tr = {
   ...ideasTr,
   ...fieldsTr,
   ...fieldCellsTr,
+  ...fieldViewsTr,
 } as const satisfies Catalogue;

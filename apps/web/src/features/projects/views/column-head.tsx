@@ -17,7 +17,7 @@
  * go or Enter keeps it. Escape writes back what the view says.
  */
 import { cssVar } from '@purlay/tokens';
-import type { SortKey, TreeGrouping, TreeSort } from '@purlay/types';
+import type { ItemGrouping, SortKey, TreeGrouping, TreeSort } from '@purlay/types';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -133,7 +133,7 @@ export interface ColumnHeadsProps {
 }
 
 /** The columns the List can be grouped by, and the grouping each makes (spec §4.1: Group by *column*). */
-const GROUPING_OF_COLUMN: ReadonlyMap<string, Exclude<TreeGrouping, 'stage'>> = new Map([
+const GROUPING_OF_COLUMN: ReadonlyMap<string, Exclude<ItemGrouping, 'stage'>> = new Map([
   ['status', 'status'],
   ['assignee', 'assignee'],
   ['priority', 'priority'],

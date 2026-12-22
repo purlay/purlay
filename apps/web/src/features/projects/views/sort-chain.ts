@@ -6,10 +6,10 @@
 import {
   SAVED_VIEW_SORTS,
   TREE_SORTS_MAX,
+  isFieldRef,
   naturalDirection,
   type SavedSort,
   type SavedViewDefinition,
-  type SavedViewSortKey,
   type SortDirection,
   type SortKey,
   type SortLink,
@@ -44,8 +44,12 @@ export const SORT_KEY_OF_COLUMN: ReadonlyMap<string, SortKey> = new Map(
   ),
 );
 
+/**
+ * A key the List sorts by: one of its own, or any project's field by `f:` and its id (D-457, F6). Whether the field is still the
+ * project's is the screen's to read (`known-fields.ts`), as a filter's statuses are: the chain itself knows no project.
+ */
 const offered = (key: string | undefined): SortKey | undefined =>
-  SORT_KEYS.find((each) => each === key);
+  key !== undefined && isFieldRef(key) ? key : SORT_KEYS.find((each) => each === key);
 
 const DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'];
 const LINKS = ',';
@@ -85,9 +89,12 @@ export const chainAddress = (chain: TreeSort): string | null => {
   return lone(chain) ?? chain.map((link) => `${link.key}${WAY}${link.dir}`).join(LINKS);
 };
 
-/** A key as a saved view keeps it; every key the List sorts by is one (`remaining` is not, and is never offered). */
-const keptKey = (key: SortKey): SavedViewSortKey | undefined =>
-  SAVED_VIEW_SORTS.find((each) => each === key);
+/**
+ * A key as a saved view keeps it; every key the List sorts by is one, a field's as `f:` and its id (`remaining` is not, and is
+ * never offered).
+ */
+const keptKey = (key: SortKey): SavedSort['key'] | undefined =>
+  isFieldRef(key) ? key : SAVED_VIEW_SORTS.find((each) => each === key);
 
 /**
  * A chain as a saved view keeps it: nothing for the manual order, `sort` for one key in its natural direction (what a tab of an
@@ -127,7 +134,7 @@ export const chainOfDefinition = (definition: SavedViewDefinition): TreeSort => 
 
 /**
  * Whether a saved view's sort is drawn exactly: false for a chain the List cuts short (`chainOfDefinition`), and for a lone key it
- * does not sort by, a project's own field (`f:` and its id, D-457) until the List sorts by fields.
+ * does not sort by. A project's own field (`f:` and its id, D-457) is one it sorts by since F6.
  */
 export const drawsWholeSort = (definition: SavedViewDefinition): boolean => {
   if ('sorts' in definition)

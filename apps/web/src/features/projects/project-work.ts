@@ -7,6 +7,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   WORK_ITEM_DEPTH_MAX,
+  fieldsMatcher,
   filterClauses,
   itemKeyOf,
   labelPlacesOf,
@@ -15,6 +16,7 @@ import {
   type ItemFilter,
   type LinkedItem,
   type ProjectDetail,
+  type ProjectField,
   type ProjectLabel,
   type SnapshotItem,
   type WorkItemLink,
@@ -827,6 +829,8 @@ export const itemsShown = (
     readonly blocked?: { readonly has: (id: string) => boolean };
     /** The project's labels in its order, which the items' `labelRefs` count into: what a labels clause is read against. */
     readonly labels?: readonly Pick<ProjectLabel, 'id'>[];
+    /** The project's own fields in its order, which the items' `values` are keyed into: what a field's clause is read against. */
+    readonly fields?: readonly ProjectField[];
   },
 ): readonly SnapshotItem[] => {
   const words = searchFold(asked.query.trim());
@@ -838,11 +842,14 @@ export const itemsShown = (
     filter.labels === undefined || filter.labels.length === 0
       ? null
       : labelPlacesOf(filter.labels, asked.labels ?? []);
+  // The clauses on the fields, each field and its options read once for the pass (D-457, F6).
+  const fieldsPass = fieldsMatcher(filter.fields ?? [], asked.fields ?? [], asked.today);
   const passes = (item: SnapshotItem): boolean => {
     if (filtering && !asked.isWork(item)) return false;
     if (!matchesFilter(item, filter)) return false;
     if (filter.blocked === true && asked.blocked?.has(item.id) !== true) return false;
     if (labelPlaces !== null && !wearsAnyOf(item, labelPlaces)) return false;
+    if (fieldsPass !== null && !fieldsPass(item)) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

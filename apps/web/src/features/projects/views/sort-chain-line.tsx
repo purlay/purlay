@@ -4,7 +4,7 @@
  * descending, Item ↑ ascending"; the words alone are what is said. Each key keeps its direction on its own line when the line
  * wraps, and every part sits on one centre line, the arrows with the words.
  */
-import type { SortDirection, SortLink } from '@purlay/types';
+import type { ProjectField, SortDirection, SortLink } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { WorkGlyph } from '../parts/work-glyph';
 import { sortKeyWord } from './sort-words';
@@ -31,9 +31,12 @@ const SortWay = ({
 export const SortChainLine = ({
   first,
   kept,
+  fields,
 }: {
   readonly first: SortLink;
   readonly kept: readonly SortLink[];
+  /** The project's own fields, which a kept key may name (D-457, F6). */
+  readonly fields: readonly ProjectField[];
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
@@ -54,7 +57,7 @@ export const SortChainLine = ({
           {' '}
           <SortWay
             dir={link.dir}
-            lead={`${place === 0 ? `${t('projects.toolbar.sortThen')} ` : ''}${sortKeyWord(t, link.key)}`}
+            lead={`${place === 0 ? `${t('projects.toolbar.sortThen')} ` : ''}${sortKeyWord(t, link.key, fields)}`}
             word={t(`projects.list.sortWay.${link.dir}`)}
             last={place === kept.length - 1}
           />

@@ -730,8 +730,9 @@ const WorkScreen = ({
             // The members and the people the project names: a guest's members list holds only their conversations' people.
             people: idsOf(knownPeople(members, shape.people)),
             labels: labelsRead ? new Set(labels.map((label) => label.id)) : null,
+            fields: labelsRead ? projectFields : null,
           },
-    [shape, members, labels, labelsRead],
+    [shape, members, labels, labelsRead, projectFields],
   );
   const nameOfPerson = useCallback(
     (userId: string): string | null =>
@@ -806,9 +807,10 @@ const WorkScreen = ({
             isWork: (item) => isWork(shape, item),
             blocked: blockedBy,
             labels,
+            fields: projectFields,
           }),
-    // The blocked set narrows only while Blocked only is chosen, and the labels only while a labels clause is: a status change
-    // or a label made does not filter again for them otherwise.
+    // The blocked set narrows only while Blocked only is chosen, the labels only while a labels clause is, and the fields only
+    // while a clause on them is: a status change, a label or a field made does not filter again for them otherwise.
     [
       allItems,
       shape,
@@ -819,6 +821,7 @@ const WorkScreen = ({
       today,
       filter.blocked === true ? blockedBy : null,
       filter.labels === undefined ? null : labels,
+      filter.fields === undefined ? null : projectFields,
     ],
   );
   // Blocked only's count: the chips of the work in this project (G2 design §3.3), counted when what is blocked changes.
@@ -1082,8 +1085,18 @@ const WorkScreen = ({
     slug: workspace.slug,
     views,
     t,
+    fields: projectFields,
   });
-  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug, views, t };
+  latestActions.current = {
+    go,
+    change,
+    containerType,
+    navigate,
+    slug: workspace.slug,
+    views,
+    t,
+    fields: projectFields,
+  };
   const addsContainer = containerType !== undefined;
   const actions: WorkActions = useMemo(
     () => ({
@@ -1134,7 +1147,7 @@ const WorkScreen = ({
         const latest = latestActions.current;
         latest.views.change({ ...latest.views.state, sort: next });
         // The new order is said politely (spec §11), from the heads and from Sort alike.
-        const words = sortSentence(latest.t, next);
+        const words = sortSentence(latest.t, next, latest.fields);
         setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
       columnsBy: (next, words): void => {
@@ -1272,8 +1285,9 @@ const WorkScreen = ({
       types: shape?.types.filter((type) => !type.contains) ?? [],
       people: knownPeople(members, shape?.people) ?? [],
       labels,
+      fields: projectFields,
     }),
-    [shape, members, labels],
+    [shape, members, labels, projectFields],
   );
   // How many items the filters leave: counted only while something narrows the List.
   const shownCount = useMemo(
@@ -1339,6 +1353,7 @@ const WorkScreen = ({
       onGrouping: (next): void => {
         changeView({ ...viewState, grouping: next });
       },
+      fields: projectFields,
       onFoldAll: (fold): void => {
         foldGroups.current?.(fold);
       },

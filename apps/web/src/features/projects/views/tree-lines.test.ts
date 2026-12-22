@@ -7,9 +7,11 @@ import {
   buildTree,
   updateTree,
   type ProjectDetail,
+  type ProjectField,
   type SnapshotItem,
   type SortContext,
   type TreeSort,
+  type WorkspaceMember,
 } from '@purlay/types';
 import type { Note, ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
@@ -87,6 +89,9 @@ const words: GroupWords = {
   noPriority: 'Öncelik yok',
   noDue: 'Son tarihi yok',
   noLabel: 'Etiketsiz',
+  empty: 'Boş',
+  yes: 'Evet',
+  no: 'Hayır',
   priority: { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
   due: {
     overdue: 'Gecikmiş',
@@ -501,6 +506,97 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
       ['label-istanbul', 'blue', { kind: 'dot' }],
       ['none', 'neutral', null],
     ]);
+  });
+
+  describe('by a project’s own field (D-457, F6)', () => {
+    const SEGMENT = '0199155c-8100-7b7f-8c11-2a4d3f9e1c01';
+    const OWNER = '0199155c-8100-7b7f-8c11-2a4d3f9e1c02';
+    const LEGAL = '0199155c-8100-7b7f-8c11-2a4d3f9e1c03';
+    const fields: readonly ProjectField[] = [
+      {
+        id: SEGMENT,
+        name: 'Segment',
+        kind: 'select',
+        options: [
+          { id: 'opt-corporate', name: 'Kurumsal', tone: 'blue' },
+          { id: 'opt-sme', name: 'KOBİ', tone: 'green' },
+        ],
+      },
+      { id: OWNER, name: 'Onaylayan', kind: 'person' },
+      { id: LEGAL, name: 'Hukuk onayı', kind: 'checkbox' },
+    ];
+    const member = (id: string, displayName: string): WorkspaceMember => ({
+      user: { id, username: id, displayName, avatarUrl: null },
+      role: 'member',
+      joinedAt: '2026-11-01T09:00:00.000Z',
+      profile: { title: null, timeZone: null, status: null },
+    });
+    const members = [member('ada', 'Ada Yıldız'), member('ilker', 'İlker Aydın')];
+    // Values by the field's place: the select's option place, a person's id, a box ticked.
+    const valued = work.map((each) => {
+      const values: Readonly<Record<string, SnapshotItem['values']>> = {
+        'urgent-late': { '0': 1, '1': 'ilker', '2': true },
+        'high-today': { '0': 0, '1': 'ada' },
+        'low-next': { '0': 1 },
+      };
+      const own = values[each.id];
+      return own === undefined ? each : { ...each, values: own };
+    });
+    const byField = (field: string): Line[] =>
+      linesOf(
+        workOf(valued, { fields, members }),
+        { ...ungrouped, grouping: `f:${field}` },
+        buildTree(valued, BY_CREATED, compare),
+        new Set(),
+        { ...compare, fields },
+        words,
+        true,
+        'me',
+        new Set(),
+      );
+    const heads = (lines: readonly Line[]): unknown[] =>
+      lines.flatMap((line) => (line.kind === 'group' ? [[line.title, line.hue, line.mark]] : []));
+
+    test('by a select: its options in the field’s order, each in its tone with its dot; Empty last', () => {
+      const lines = byField(SEGMENT);
+      expect(shapeOf(lines)).toEqual([
+        'group:Kurumsal:1',
+        'item:high-today:1:last',
+        'group:KOBİ:2',
+        'item:urgent-late:1',
+        'item:low-next:1:last',
+        'group:Boş:2',
+        'item:none-done:1',
+        'item:urgent-undated:1:last',
+      ]);
+      expect(heads(lines)).toEqual([
+        ['Kurumsal', 'blue', { kind: 'dot' }],
+        ['KOBİ', 'green', { kind: 'dot' }],
+        ['Boş', 'neutral', null],
+      ]);
+    });
+
+    test('by a person: each named, in the people’s order; Nobody last', () => {
+      const lines = byField(OWNER);
+      expect(heads(lines)).toEqual([
+        ['Ada Yıldız', 'neutral', { kind: 'glyph', glyph: 'user' }],
+        ['İlker Aydın', 'neutral', { kind: 'glyph', glyph: 'user' }],
+        ['Kimse', 'neutral', { kind: 'glyph', glyph: 'user' }],
+      ]);
+      expect(shapeOf(lines)).toContain('group:Kimse:3');
+    });
+
+    test('by a checkbox: Yes, then No for every box left empty', () => {
+      expect(shapeOf(byField(LEGAL))).toEqual([
+        'group:Evet:1',
+        'item:urgent-late:1:last',
+        'group:Hayır:4',
+        'item:high-today:1',
+        'item:none-done:1',
+        'item:low-next:1',
+        'item:urgent-undated:1:last',
+      ]);
+    });
   });
 
   test('in the plan, folding the heading of items in no stage hides that run, its sub-tasks too, and keeps its count', () => {

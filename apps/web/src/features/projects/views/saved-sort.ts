@@ -1,11 +1,11 @@
 /**
  * A saved view's sort and grouping as this build's List draws them (D-431, D-432, D-433, D-445). The definition may keep more than
- * the List groups by yet (a grouping by label), so a view a later build saved opens here rather than reading as unreadable: a
- * grouping it cannot draw is the stage tree. The List sorts by every key a view keeps; only a chain the web never writes (one
- * holding `manual`) is drawn up to that link. The List's groupings widen in later builds, and this mapping shrinks with them.
+ * the List groups by yet, so a view a later build saved opens here rather than reading as unreadable: a grouping it cannot draw is
+ * the stage tree. The List sorts by every key a view keeps; only a chain the web never writes (one holding `manual`) is drawn up
+ * to that link. The List's groupings widen in later builds, and this mapping shrinks with them.
  */
 import type { SavedViewDefinition, TreeGrouping, TreeSort } from '@purlay/types';
-import { GROUPINGS } from './project-views';
+import { groupingOf } from './project-views';
 import { keepsUnknownColumns } from './list-columns';
 import { chainOfDefinition, drawsWholeSort } from './sort-chain';
 
@@ -15,18 +15,17 @@ export const treeSortOf = (definition: SavedViewDefinition): TreeSort =>
 
 /** The grouping a view asks, as the List draws it: one it cannot draw yet is the stage tree. */
 export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | null =>
-  GROUPINGS.find((grouping) => grouping === definition.group) ?? null;
+  groupingOf(definition.group);
 
 /**
  * Whether a view keeps more than this build draws: a column this build has no key for (a later build's), a grouping the List
  * lacks, or a chain it cuts short. Such a view opens as the nearest view this build can show, and is never saved over, since
  * Save writes only what is shown and would drop the rest (D-431). The List draws every column it knows since D-433, so a view
- * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439). A view that names
- * a project's own field (D-457) in its columns, sort or grouping keeps more by those rules, and one that filters by fields keeps a
- * clause this build does not draw yet.
+ * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439), and one that
+ * sorts, groups, filters by or hides a project's own field (D-457, F6). A field's place or width among the columns is not drawn
+ * per view: the fields stand after the List's own in the project's order, so a view that orders or sizes one keeps more.
  */
 export const keepsMoreThanDrawn = (definition: SavedViewDefinition): boolean =>
   keepsUnknownColumns(definition.columns) ||
   !drawsWholeSort(definition) ||
-  treeGroupingOf(definition) !== (definition.group ?? null) ||
-  definition.filter?.fields !== undefined;
+  treeGroupingOf(definition) !== (definition.group ?? null);

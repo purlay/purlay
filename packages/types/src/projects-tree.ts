@@ -13,14 +13,26 @@ import {
   type WorkItemState,
 } from './projects';
 import { addDays, mondayOf } from './projects-dashboard';
+import {
+  comparePlaces,
+  fieldGroupKeyOf,
+  fieldRules,
+  fieldSortReader,
+  fieldValuesAlike,
+} from './projects-field-views';
+import type { ProjectField } from './projects-fields';
 import { isOverdue } from './projects-health';
+import { isFieldRef, type FieldClause, type FieldRef } from './projects-views';
 
 /**
  * A key a list is sorted by (D-432): the priority (urgent first, none last, design §6.34), the due day, the start, when it was
  * made, its title, what is left of it, its status (in the project's order), its assignee and who made it (by name), its estimate,
- * and when it was last changed.
+ * and when it was last changed; or one of the project's own fields, `f:` and its id (D-457, `projects-field-views.ts`).
  */
-export type SortKey =
+export type SortKey = ItemSortKey | FieldRef;
+
+/** A key of the item's own facts, as `SortKey` names them. */
+export type ItemSortKey =
   | 'priority'
   | 'due'
   | 'start'
@@ -62,9 +74,12 @@ export const naturalDirection = (key: SortKey): SortDirection =>
 
 /**
  * What is grouped by: its status, its assignee, the item at the top of its branch (a stage), its priority, when it is due
- * (`dueBucketOf`), or its first label (D-439).
+ * (`dueBucketOf`), its first label (D-439), or one of the project's own select, person or checkbox fields (D-457, F6).
  */
-export type TreeGrouping = 'status' | 'assignee' | 'stage' | 'priority' | 'due' | 'label';
+export type TreeGrouping = ItemGrouping | FieldRef;
+
+/** A grouping by the item's own facts, as `TreeGrouping` names them. */
+export type ItemGrouping = 'status' | 'assignee' | 'stage' | 'priority' | 'due' | 'label';
 
 /**
  * The id of the label an item wears first (D-439), which a List grouped by label puts it under: its first `labelRefs` place
@@ -140,6 +155,8 @@ export interface SortContext {
   readonly compareTitles: CompareTitles;
   readonly statusPlace?: (statusId: string) => number | undefined;
   readonly nameOf?: (personId: string) => string | undefined;
+  /** The project's own fields in its order (D-457), which a sort or a grouping by a field reads; none, and such a key orders nothing. */
+  readonly fields?: readonly ProjectField[];
 }
 
 type Compare = (a: SnapshotItem, b: SnapshotItem) => number;
@@ -184,8 +201,23 @@ const byNumbered: Compare = (a, b) => a.number - b.number || byText(a.id, b.id);
 export const remainingOf = (item: SnapshotItem): number | null =>
   item.state === 'done' ? 0 : (item.remainingMinutes ?? item.estimateMinutes);
 
+/** A field's comparison in its direction, its reader built once (`fieldSortReader`); a field since deleted orders nothing. */
+const byField = (ref: FieldRef, dir: SortDirection, context: SortContext): Compare => {
+  const reader = fieldSortReader(context.fields ?? [], ref, (id) => context.nameOf?.(id));
+  if (reader === null) return () => 0;
+  switch (reader.by) {
+    case 'text':
+      return byNullable(reader.read, context.compareTitles, dir);
+    case 'number':
+      return byNullable(reader.read, byNumber, dir);
+    case 'places':
+      return byNullable(reader.read, comparePlaces, dir);
+  }
+};
+
 /** One key's comparison in its direction, nothing broken yet. */
 const byLink = ({ key, dir }: SortLink, context: SortContext): Compare => {
+  if (isFieldRef(key)) return byField(key, dir, context);
   const nameOf = (personId: string | null): string | null =>
     personId === null ? null : (context.nameOf?.(personId) ?? null);
   switch (key) {
@@ -335,6 +367,8 @@ class OverlayMap implements ReadonlyMap<string, SnapshotItem> {
 
 /** Whether two versions of an item read alike to one key of a sort. */
 const linkAlike = (a: SnapshotItem, b: SnapshotItem, key: SortKey): boolean => {
+  // A field's value is keyed by its place, which the link does not know here: every value alike, or the tree is built again.
+  if (isFieldRef(key)) return fieldValuesAlike(a, b);
   switch (key) {
     case 'priority':
       return a.priority === b.priority;
@@ -531,7 +565,8 @@ export const itemOrder = (
 
 /**
  * The items grouped across every level: by status, by assignee, by priority (none: no priority), by when they are due on
- * `today` (`dueBucketOf`; none: no due date), by their first label (`firstLabelId` in `labels`; none: no label), or by the
+ * `today` (`dueBucketOf`; none: no due date), by their first label (`firstLabelId` in `labels`; none: no label), by a field of
+ * the project's (`fieldGroupKeyOf` in the context's `fields`: an option's id, a person, yes or no; none: no value), or by the
  * stage at the top of their branch (an item at the top that is no stage, and everything under it, is in the group of none).
  * `isStage` says which items at the top are stages, by their type; `order` is the groups' order (the statuses' positions, the
  * people as the list shows them, `PRIORITY_GROUPS`, `DUE_BUCKETS`, the labels' ids in the project's order), with any key it
@@ -552,9 +587,12 @@ export const groupItems = (
 ): ItemGroup[] => {
   const byId = new Map(items.map((item) => [item.id, item]));
   const groups = new Map<string | null, SnapshotItem[]>();
+  // A field's group of an item, its field and options read once for the pass (`fieldGroupKeyOf`).
+  const fieldKey = isFieldRef(grouping) ? fieldGroupKeyOf(options.fields ?? [], grouping) : null;
   for (const item of items) {
     let key: string | null;
-    if (grouping === 'status') key = item.statusId;
+    if (fieldKey !== null) key = fieldKey(item);
+    else if (grouping === 'status') key = item.statusId;
     else if (grouping === 'assignee') key = item.assigneeId;
     else if (grouping === 'priority') key = item.priority === 'none' ? null : item.priority;
     else if (grouping === 'due') key = dueBucketOf(item, options.today);
@@ -605,6 +643,11 @@ export interface ItemFilter {
    * as a clause like the rest.
    */
   readonly labels?: readonly string[];
+  /**
+   * Clauses on the project's own fields (D-457, F6), each one field's, every one at once. An item says its values by its fields'
+   * places, so `matchesFilter` leaves them to the caller, which holds the fields (`fieldsMatcher`); each rule counts.
+   */
+  readonly fields?: readonly FieldClause[];
 }
 
 /**
@@ -647,7 +690,10 @@ export const matchesFilter = (item: SnapshotItem, filter: ItemFilter): boolean =
   (!asked(filter.types) || filter.types.includes(item.typeId)) &&
   (filter.due === undefined || dueMatches(item.dueOn, filter.due));
 
-/** How many clauses a filter holds: what the Filter button counts. */
+/**
+ * How many clauses a filter holds: what the Filter button counts. A clause of the item's own facts counts once; on the project's
+ * fields every rule counts (`fieldRules`, the approved prototype).
+ */
 export const filterClauses = (filter: ItemFilter): number =>
   [
     filter.hideFinished === true,
@@ -658,7 +704,7 @@ export const filterClauses = (filter: ItemFilter): number =>
     filter.due !== undefined,
     filter.blocked === true,
     asked(filter.labels),
-  ].filter(Boolean).length;
+  ].filter(Boolean).length + fieldRules(filter.fields ?? []);
 
 /** An item as blocking reads it: whether it is open. */
 interface Stated {

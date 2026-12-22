@@ -786,7 +786,7 @@ const Column = ({
 const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-  const sortContext = useSortContext(collator, work.project.statuses, work.members);
+  const sortContext = useSortContext(collator, work.project.statuses, work.members, work.fields);
   const { show } = useWorkToast();
   const { user } = useSession();
   const { workspace } = useWorkspace();

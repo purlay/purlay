@@ -31,6 +31,7 @@ import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-m
 import { VIEW_PARAM } from './item-views';
 import { NewView, type NewViewAsk } from './new-view';
 import { PROJECT_VIEWS, standardView } from './project-views';
+import { knownFields } from './known-fields';
 import { knownFilter, filterIn, type KnownValues } from './more-filters';
 import {
   freeName,
@@ -221,9 +222,14 @@ export const useViewBar = ({
   const knownOf = useCallback(
     (state: ViewState): { readonly state: ViewState; readonly dropped: boolean } => {
       if (known === null) return { state, dropped: false };
-      const kept = knownFilter(state.filter, known);
+      // A field since deleted is passed over without a word (D-457 point 11); a status or a label gone is said.
+      const fielded =
+        known.fields === undefined || known.fields === null
+          ? state
+          : knownFields(state, known.fields);
+      const kept = knownFilter(fielded.filter, known);
       return {
-        state: kept.dropped ? { ...state, filter: kept.filter } : state,
+        state: kept.dropped ? { ...fielded, filter: kept.filter } : fielded,
         dropped: kept.dropped,
       };
     },

@@ -42,6 +42,7 @@ export * from './item-references';
 export * from './projects-critical-path';
 export * from './projects-dashboard';
 export * from './projects-events';
+export * from './projects-field-views';
 export * from './projects-fields';
 export * from './projects-github';
 export * from './projects-health';

@@ -136,12 +136,16 @@ const valueConflictWords = (
 ): ConflictWords => {
   const place = work.fields.findIndex((each) => fieldColumnOf(each) === column);
   const field = work.fields[place];
+  // A field deleted meanwhile has no name and no value to say: the note says it is gone.
+  if (field === undefined)
+    return {
+      theirs: sentenceOf(t('projects.fields.conflict.gone', { name: NAME_SLOT }), name, null),
+      mine: sentenceOf(t('projects.fields.conflict.mineGone'), name, null),
+    };
   const people = knownPeople(work.members, work.project.people) ?? [];
   const valueIn = (item: SnapshotItem): string | null =>
-    field === undefined
-      ? null
-      : valueWords(t, locale, field, item.values?.[placeKey(place)], people);
-  const fieldName = field?.name ?? t('projects.work.field.fields');
+    valueWords(t, locale, field, item.values?.[placeKey(place)], people);
+  const fieldName = field.name;
   const theirs = valueIn(current);
   const mine = valueIn(wanted);
   return {
@@ -160,7 +164,7 @@ const valueConflictWords = (
       mine === null
         ? t('projects.fields.conflict.mineCleared', { field: fieldName })
         : t(
-            field !== undefined && !isChosenKind(field.kind)
+            !isChosenKind(field.kind)
               ? 'projects.list.conflict.mineTyped'
               : 'projects.list.conflict.mineChosen',
             { value: VALUE_SLOT },

@@ -11,7 +11,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { __unstable__loadDesignSystem } from 'tailwindcss';
 import { defaultTheme } from '@purlay/tokens';
 import { contrastRatio } from '@purlay/tokens/contrast';
 import { checkVocabulary, rawValueIn, resolveStylesheet } from '@purlay/tokens/vocabulary';
@@ -147,6 +148,24 @@ describe('the List’s hover well (D-458)', () => {
   test('is why a chosen row keeps the surface: the tint there would take the hint under 4.5:1', () => {
     const tinted = over(tokenIn('light', 'tint-hover'), tokenIn('light', 'table-selected-hover'));
     expect(contrastRatio(tokenIn('light', 'ink-tertiary'), tinted)).toBeLessThan(TEXT);
+  });
+});
+
+describe('the coarse-pointer variant (D-440)', () => {
+  // A comma in the one-line form of `@custom-variant` splits it: the second query was written out as a selector, which the
+  // build drops, so a pointer that is coarse and can hover got none of the `coarse:` styles (#2245).
+  test('holds for a pointer that cannot hover and for a coarse one', async () => {
+    const entry = join(root, 'index.css');
+    const design = await __unstable__loadDesignSystem(readFileSync(entry, 'utf8'), {
+      base: root,
+      loadStylesheet: (id) => {
+        const path = resolveStylesheet(id);
+        return Promise.resolve({ path, base: dirname(path), content: readFileSync(path, 'utf8') });
+      },
+    });
+    const [built] = design.candidatesToCss(['coarse:opacity-100']);
+    expect(built).toContain('@media (hover: none), (pointer: coarse)');
+    expect(built).not.toMatch(/^\s*\(pointer: coarse\)\s*\{/m);
   });
 });
 

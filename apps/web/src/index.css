@@ -30,7 +30,12 @@
  * shown on hover is shown always and a grip is wider (the List's column heads, D-440). Wider than
  * `touch-only`, which is a device with nothing but touch.
  */
-@custom-variant coarse (@media (hover: none), (pointer: coarse));
+@custom-variant coarse {
+  /* The block form: in the one-line form the comma splits the query, and its second half is dropped. */
+  @media (hover: none), (pointer: coarse) {
+    @slot;
+  }
+}
 
 @layer components {
   .purlay-rich-editor {

@@ -153,14 +153,6 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: [GITHUB_ISSUES_TESTS],
   },
   {
-    id: 'github-issue-never-gives-up',
-    why: 'GitHub’s reads never show an issue and the operation stays unknown for ever, so the person can neither retry nor stop waiting (D-246 §4)',
-    file: GITHUB_ISSUES,
-    find: 'const RECONCILE_GIVE_UP_MS = 15 * 60_000;\n',
-    replace: 'const RECONCILE_GIVE_UP_MS = 15 * 60_000 * 1_000_000;\n',
-    tests: [GITHUB_ISSUES_TESTS],
-  },
-  {
     id: 'github-issue-private-words-copied-silently',
     why: 'the words of a private conversation are copied to GitHub without the person saying so (D-246 §2)',
     file: GITHUB_ISSUES,

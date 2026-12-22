@@ -9,6 +9,8 @@ const GITHUB_ERASURE = 'apps/api/src/modules/github/erasure.ts';
 
 const GITHUB_CONNECTION_EVENTS = 'apps/api/src/modules/github/connection-events.ts';
 
+const GITHUB_ISSUE_OPERATIONS = 'apps/api/src/modules/github/issue-operations.ts';
+
 const GITHUB_APP_TESTS = 'apps/api/src/features/chat/http/github-app.integration.test.ts';
 
 const GITHUB_ISSUES_TESTS = 'apps/api/src/features/chat/http/github-issues.integration.test.ts';
@@ -114,6 +116,14 @@ export const API_MODULES_GITHUB: readonly Mutation[] = [
     find: "    .where('expires_at', '>', clock.now())\n",
     replace: '',
     tests: [GITHUB_APP_TESTS],
+  },
+  {
+    id: 'github-issue-never-gives-up',
+    why: 'GitHub’s reads never show an issue and the operation stays unknown for ever, so the person can neither retry nor stop waiting (D-246 §4)',
+    file: GITHUB_ISSUE_OPERATIONS,
+    find: 'const RECONCILE_GIVE_UP_MS = 15 * 60_000;\n',
+    replace: 'const RECONCILE_GIVE_UP_MS = 15 * 60_000 * 1_000_000;\n',
+    tests: [GITHUB_ISSUES_TESTS],
   },
   {
     id: 'github-issue-refused-token-kept',

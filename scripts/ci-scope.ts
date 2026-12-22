@@ -17,12 +17,15 @@
  *   moves main to the commit it tested (D-399). A pull request run in which a heavy job only reused a proof is no
  *   proof for main, since a pull request's own proofs are its code's to write; the queue's run may have reused one,
  *   since the queue believes only main's and its own (`scripts/ci-proof.ts`).
+ * - **reuse** and **measured** (the merge queue): the entry's tree is its pull request's own, and that pull request's one
+ *   run proved it (`pullRequestProof`, D-469). `measured` leaves the measurements out too, which main never does: its
+ *   own are the next baselines.
  *
- *   bun run ci:scope        in CI: writes `light=…` and `reuse=…` to its output
+ *   bun run ci:scope        in CI: writes `light=…`, `reuse=…` and `measured=…` to its output
  */
 import { appendFileSync } from 'node:fs';
 import { run, type Run } from './ci-changes';
-import { REUSED_STEP } from './ci-proof';
+import { isoWeek, REUSED_STEP } from './ci-proof';
 
 /** Documents a test can read, and that no code reads as input to anything but a test: `docs/` and the root `*.md`. */
 const DOCUMENT = /^(docs\/|[^/]+\.md$)/;
@@ -195,7 +198,7 @@ const newestRun = (repository: string, head: string, event: string, spawn: Run):
     '[.workflow_runs[] | select(.status == "completed")] | sort_by(.created_at) | last | .id // empty',
   ]);
 
-/** The jobs of a run, by name. */
+/** The jobs of a run, or of one attempt of it (`<run>/attempts/<n>`), by name. */
 const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> => {
   const marker = JSON.stringify(REUSED_STEP);
   return new Map(
@@ -362,15 +365,148 @@ const queueIsLight = (repository: string, base: string, commit: string, spawn: R
   }
 };
 
+/** The queue's branch for a pull request into main, and nothing longer or shorter: `…/main/pr-<number>-<base>`. */
+const QUEUE_BRANCH = /^gh-readonly-queue\/main\/pr-(\d+)-[0-9a-f]{40,64}$/;
+
+/** What a queue entry leaves out when it is proved: each must have run and succeeded in the run that stands for it. */
+const LEFT_OUT = [...HEAVY, 'schema-area', 'api-measurements', 'cohort-measurements'] as const;
+
+interface PullRequest {
+  readonly head: string;
+  readonly repository: string | null;
+  readonly base: string;
+}
+
+interface PullRequestRun {
+  readonly id: number;
+  readonly status: string;
+  readonly attempt: number;
+  readonly created_at: string;
+  readonly repository: string | null;
+  readonly pulls: readonly { readonly number: number; readonly base: string }[];
+}
+
+/** The run that stands for a queue entry, or why none does. */
+export type PullRequestProof = { readonly run: string } | { readonly refused: string };
+
+/**
+ * Whether the pull request's own run proved exactly what this queue entry would run (D-469): the entry's tree is the tree
+ * of the pull request's head, and that head was run once, this ISO week, on that very tree, with every job the entry
+ * would leave out run and green. GitHub's record of the run is the evidence, never anything the run wrote.
+ *
+ * The run checked out the pull request merged into main as main was, which GitHub does not report. It was the head's
+ * tree, because the head is built on the entry's base, which holds every commit main had then: merging what a branch
+ * already holds changes nothing. That is why the base branch must have been main since the run began.
+ *
+ * Whatever is not certain is a refusal, which is the full run, and so is an answer GitHub did not give.
+ */
+export const pullRequestProof = (
+  environment: Readonly<Record<string, string | undefined>>,
+  spawn: Run,
+  now: Date,
+): PullRequestProof => {
+  const refused = (why: string): PullRequestProof => ({ refused: why });
+  if (environment['REUSE'] === 'off') return refused('CI_PROOF_REUSE is off');
+  const repository = environment['REPOSITORY'] ?? '';
+  const number = QUEUE_BRANCH.exec(environment['BRANCH'] ?? '')?.[1];
+  if (number === undefined) return refused('the branch is not a queue entry of a pull request');
+  try {
+    const pull = JSON.parse(
+      ask(spawn, [
+        `repos/${repository}/pulls/${number}`,
+        '--jq',
+        '{head: .head.sha, repository: .head.repo.full_name, base: .base.ref} | tojson',
+      ]),
+    ) as PullRequest;
+    if (pull.repository !== repository) return refused('its pull request is from a fork');
+    if (pull.base !== 'main') return refused('its pull request does not merge into main');
+    const { head } = pull;
+    const tree = treeOfCommit(repository, environment['COMMIT'] ?? '', spawn);
+    if (tree === '' || treeOfCommit(repository, head, spawn) !== tree) {
+      return refused('its tree is not the tree of its pull request');
+    }
+    const built = ask(spawn, [
+      `repos/${repository}/compare/${environment['BASE_SHA'] ?? ''}...${head}`,
+      '--jq',
+      '.status',
+    ]);
+    if (built !== 'ahead') return refused('its pull request is not built on the commit it is on');
+
+    const runs = ask(spawn, [
+      `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=20`,
+      '--jq',
+      '.workflow_runs[] | {id, status, attempt: .run_attempt, created_at, repository: .head_repository.full_name, pulls: [.pull_requests[] | {number, base: .base.ref}]} | tojson',
+    ])
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as PullRequestRun);
+    const [proving] = runs;
+    // Two runs of one head are two answers, or the runs of two pull requests: neither says which one to believe.
+    if (proving === undefined || runs.length > 1) {
+      return refused(`its head has ${String(runs.length)} runs, not one`);
+    }
+    const run = String(proving.id);
+    if (proving.status !== 'completed') return refused(`its run ${run} is not finished`);
+    if (proving.repository !== repository) return refused(`its run ${run} is of a fork`);
+    const [ranFor] = proving.pulls;
+    if (
+      proving.pulls.length !== 1 ||
+      String(ranFor?.number) !== number ||
+      ranFor?.base !== 'main'
+    ) {
+      return refused(`its run ${run} is not of this pull request into main alone`);
+    }
+    // Green after red is a tree that answered both ways: one of the two is wrong, and the queue finds out which.
+    if (proving.attempt !== 1) {
+      return refused(`its run ${run} was run again: attempt ${String(proving.attempt)}`);
+    }
+    const began = new Date(proving.created_at);
+    if (isoWeek(began) !== isoWeek(now)) return refused(`its run ${run} is of another week`);
+    const retargeted = ask(spawn, [
+      `repos/${repository}/issues/${number}/events`,
+      '--paginate',
+      '--jq',
+      '.[] | select(.event == "base_ref_changed" or .event == "automatic_base_change_succeeded") | .created_at',
+    ])
+      .split('\n')
+      .filter(Boolean);
+    if (!retargeted.every((moment) => Date.parse(moment) < began.getTime())) {
+      return refused(`its pull request was given another base after its run ${run} began`);
+    }
+
+    const attempt = `${run}/attempts/1`;
+    const jobs = jobsOf(repository, attempt, spawn);
+    const count = ask(spawn, [
+      `repos/${repository}/actions/runs/${attempt}/jobs?per_page=1`,
+      '--jq',
+      '.total_count',
+    ]);
+    if (count !== String(jobs.size))
+      return refused(`the jobs of its run ${run} are not all listed`);
+    if ([...jobs.values()].some((job) => job.reused)) {
+      return refused(`a job of its run ${run} only reused a proof`);
+    }
+    const missing = ['verify', ...LEFT_OUT].find((name) => !ran(jobs, name));
+    if (missing !== undefined) return refused(`${missing} did not run and pass in its run ${run}`);
+    return { run };
+  } catch (error) {
+    return refused(
+      `GitHub could not be read: ${error instanceof Error ? error.message : 'unknown'}`,
+    );
+  }
+};
+
 /** The lines CI reads: written to `GITHUB_OUTPUT` when there is one, and returned. */
 export const main = (
   environment: Readonly<Record<string, string | undefined>>,
   spawn: Run = run,
+  now: Date = new Date(),
 ): string => {
   const event = environment['EVENT'] ?? '';
   const repository = environment['REPOSITORY'] ?? '';
   let light = false;
   let reuse = false;
+  let measured = false;
   if (event === 'pull_request') {
     light = isLight(filesWithPatches(repository, environment['NUMBER'] ?? '', spawn));
   } else if (event === 'merge_group') {
@@ -380,10 +516,24 @@ export const main = (
       environment['COMMIT'] ?? '',
       spawn,
     );
+    if (!light) {
+      const proof = pullRequestProof(environment, spawn, now);
+      reuse = 'run' in proof;
+      measured = reuse;
+      console.error(
+        'run' in proof
+          ? `scope — the pull request's run ${proof.run} proved this very tree: it stands for this entry`
+          : `scope — every job runs: ${proof.refused}`,
+      );
+    }
   } else if (event === 'push' && environment['BRANCH'] === 'main') {
     reuse = reuses(repository, environment['COMMIT'] ?? '', spawn);
   }
-  const lines = [`light=${String(light)}`, `reuse=${String(reuse)}`].join('\n');
+  const lines = [
+    `light=${String(light)}`,
+    `reuse=${String(reuse)}`,
+    `measured=${String(measured)}`,
+  ].join('\n');
   const output = environment['GITHUB_OUTPUT'];
   if (output !== undefined) appendFileSync(output, `${lines}\n`);
   return lines;

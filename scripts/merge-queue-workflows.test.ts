@@ -21,6 +21,9 @@ interface Step {
 interface Job {
   if?: string;
   name?: string;
+  needs?: string | string[];
+  outputs?: Record<string, string>;
+  'runs-on'?: string;
   steps: Step[];
 }
 interface Workflow {
@@ -130,6 +133,41 @@ describe('what a queue entry judges against', () => {
     }
   });
 
+  describe('an entry its pull request’s run proved (D-469)', () => {
+    const measured = "needs.scope.outputs.measured != 'true'";
+
+    test('leaves the measuring jobs out for that reason, which only scope can give', () => {
+      expect(ci.jobs['scope']?.outputs?.['measured']).toBe('${{ steps.scope.outputs.measured }}');
+      for (const name of ['browser', 'api-measurements', 'cohort-measurements']) {
+        expect(ci.jobs[name]?.if, name).toContain(measured);
+        expect([ci.jobs[name]?.needs].flat(), name).toContain('scope');
+      }
+      // And no other job: what is cheap runs on every entry.
+      const leaving = Object.entries(ci.jobs).filter(([, job]) => job.if?.includes('measured'));
+      expect(leaving.map(([name]) => name).toSorted()).toEqual([
+        'api-measurements',
+        'browser',
+        'cohort-measurements',
+      ]);
+    });
+
+    test('is decided from the entry’s own branch, base and commit, and by the switch that turns reuse off', () => {
+      const decide = ci.jobs['scope']?.steps.find((one) => one.run === 'bun run ci:scope');
+      expect(decide?.env).toMatchObject({
+        BRANCH: '${{ github.ref_name }}',
+        COMMIT: '${{ github.sha }}',
+        BASE_SHA: '${{ github.event.merge_group.base_sha }}',
+        REUSE: '${{ vars.CI_PROOF_REUSE }}',
+      });
+    });
+
+    test('ran on the system it would run on: the workflow, which is in the tree, names its version', () => {
+      for (const [name, job] of Object.entries(ci.jobs)) {
+        expect(job['runs-on'], name).toMatch(/^ubuntu-\d+\.\d+$/);
+      }
+    });
+  });
+
   test('the changed mutations are judged against the merge group base commit', () => {
     const mutate = step('mutations-changed', /every mutation this change/);
     expect(mutate.env?.['BASE']).toContain('github.event.merge_group.base_sha');
@@ -228,13 +266,19 @@ describe('the scripts on a merge_group event', () => {
     throw new Error('a queue entry reads no pull request');
   };
 
-  test('scope proves everything: not light, nothing reused, and GitHub is not asked', () => {
+  test('scope proves everything when GitHub cannot be read: not light, nothing reused, nothing left unmeasured', () => {
     expect(
       scope(
-        { EVENT: 'merge_group', REPOSITORY: 'o/r', BRANCH: 'gh-readonly-queue/main/pr-1-a' },
+        {
+          EVENT: 'merge_group',
+          REPOSITORY: 'o/r',
+          BRANCH: `gh-readonly-queue/main/pr-1-${'a'.repeat(40)}`,
+          BASE_SHA: 'B',
+          COMMIT: 'Q',
+        },
         nothingAsked,
       ),
-    ).toBe('light=false\nreuse=false');
+    ).toBe('light=false\nreuse=false\nmeasured=false');
   });
 
   test('changes runs every job it can skip, and GitHub is not asked', () => {

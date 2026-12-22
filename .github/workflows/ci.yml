@@ -27,10 +27,12 @@ permissions:
 jobs:
   # What this run has to prove (D-332, `scripts/ci-scope.ts`): whether the change is light — documents, or a version
   # bump — and, on main, whether the commit's content was already verified, by the queue's run of that very commit
-  # (D-399) or by the pull request that brought it. It reads GitHub and installs nothing, so the heavy jobs wait on it
+  # (D-399) or by the pull request that brought it; and, in the queue, whether the entry is its pull request's very tree,
+  # proved by that pull request's own run (D-469). It reads GitHub and installs nothing, so the heavy jobs wait on it
   # for seconds, not minutes. Within a job, a leg proven on exactly its inputs is not run again (D-399, `ci:proof`).
+  # Every job here names its runner's version: a run stands for another of the same tree only if the system is in the tree.
   scope:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -40,6 +42,7 @@ jobs:
     outputs:
       light: ${{ steps.scope.outputs.light }}
       reuse: ${{ steps.scope.outputs.reuse }}
+      measured: ${{ steps.scope.outputs.measured }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +59,8 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          # The switch: the repository variable CI_PROOF_REUSE=off makes a queue entry run everything (D-469).
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:scope
 
   # Everything that needs no service: the types, the linters, the build and its budget, the guards. The
@@ -63,9 +68,9 @@ jobs:
   # check that requires both (#791).
   static:
     needs: scope
-    # Skipped only for content a pull request already ran this on, tree for tree (D-332).
+    # Skipped only for content a pull request already ran this on, tree for tree (D-332, D-469).
     if: needs.scope.outputs.reuse != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     # Reading the pull request and the issues it names; nothing is written.
     permissions:
@@ -198,7 +203,7 @@ jobs:
   # request they run only when one of these paths changed. On main they always run. The same for the
   # `modules` job, which starts the API and so reads the API, the packages and the dependencies, not the client.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The module matrix needs the dependencies installed: a minute or two with the cache cold.
     timeout-minutes: 5
     permissions:
@@ -239,7 +244,7 @@ jobs:
   modules:
     needs: changes
     if: needs.changes.outputs.modules == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -292,7 +297,7 @@ jobs:
       fail-fast: false
       matrix:
         cell: ${{ fromJSON(needs.changes.outputs.cells) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -374,8 +379,8 @@ jobs:
   # over-budget case gets D-227's one fresh confirmation; every other failure refuses immediately.
   cohort-measurements:
     needs: [changes, scope]
-    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true'
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -430,7 +435,7 @@ jobs:
       fail-fast: false
       matrix:
         index: [1, 2, 3, 4]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A large changed list exceeded one job's 30 minutes. Disjoint shards retain every entry and
     # the same ceiling; needs.mutations-changed.result succeeds only when every shard does.
     timeout-minutes: 30
@@ -481,7 +486,9 @@ jobs:
   # repository's required checks until its first week of runs has been read.
   browser:
     needs: [changes, scope]
-    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.light != 'true'
+    # On main, content already verified leaves the suite's steps out and still measures; a queue entry its pull request's
+    # run proved leaves the measurements out too, and so the whole job (D-469).
+    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
     # suite rather than after it, so measuring alone adds no time to the run.
@@ -515,7 +522,7 @@ jobs:
           - project: chromium-light
             part: measurements
             shard: 3
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: ${{ matrix.part == 'measurements' && 40 || 20 }}
     permissions:
       contents: read
@@ -770,7 +777,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
@@ -885,7 +892,7 @@ jobs:
     needs: scope
     # A light change runs `light-suite` instead, and content a pull request already ran this on is not run again (D-332).
     if: needs.scope.outputs.light != 'true' && needs.scope.outputs.reuse != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
@@ -1027,7 +1034,7 @@ jobs:
   schema:
     needs: [scope, schema-area]
     if: always() && needs.scope.outputs.light != 'true' && needs.scope.outputs.reuse != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1057,7 +1064,7 @@ jobs:
   light-suite:
     needs: scope
     if: needs.scope.outputs.light == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1075,8 +1082,8 @@ jobs:
   # These remain required by verify; a latency regression is visible without waiting for every test.
   api-measurements:
     needs: scope
-    if: needs.scope.outputs.light != 'true'
-    runs-on: ubuntu-latest
+    if: needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -1217,7 +1224,7 @@ jobs:
         mutations-changed,
       ]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # Checkout and Bun's download, then a few milliseconds of judging; the margin is for a slow download.
     timeout-minutes: 5
     steps:
@@ -1235,7 +1242,7 @@ jobs:
         run: bun run ci:gate
 
   documents:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

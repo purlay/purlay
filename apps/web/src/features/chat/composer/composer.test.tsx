@@ -336,21 +336,39 @@ describe('what it shows', () => {
     expect(pressed).toBe(false);
   });
 
-  test('the card turns its hairline a firmer grey while focus is inside it, and draws no ring of its own', async () => {
+  // The owner's rule for a place to type, and the message editor's look (D-467, #2220): focused, the edge turns the focus
+  // colour and is 2px, drawn over the hairline from inside so nothing moves; no glow, and the box inside draws no ring.
+  const FOCUSED_EDGE = [
+    'outline-solid',
+    'outline-focus',
+    'outline-focus-ring',
+    '-outline-offset-focus',
+  ];
+
+  test('the card’s edge turns the focus colour and thickens over its hairline while focus is inside it', async () => {
     const { view, box, user } = await mount();
     const card = view.container.querySelector('[data-composer-card]');
-    expect(card?.className).toContain('border-composer-rest');
+    const classes = (): string[] => card?.className.split(/\s+/) ?? [];
+    expect(classes()).toContain('border-composer-rest');
+    expect(classes().filter((name) => FOCUSED_EDGE.includes(name))).toEqual([]);
     expect(box().className).toContain('outline-none');
     await user.click(box());
-    // One line, one weight: the edge changes colour, and no 2px ring is laid over it.
-    expect(card?.className).toContain('border-composer-focus');
-    expect(card?.className).not.toContain('border-composer-rest');
-    expect(card?.className).not.toContain('outline-focus');
+    expect(FOCUSED_EDGE.filter((name) => !classes().includes(name))).toEqual([]);
+    expect(classes()).toContain('border-focus-ring');
+    expect(classes()).not.toContain('border-composer-rest');
+    // The grey of D-207's amendment is gone: it was 1.86:1 on white.
+    expect(card?.className).not.toContain('composer-focus');
+    // An outline, not a shadow: a shadow is not drawn under forced colours, and a glow is what the rule forbids.
+    expect(
+      classes().filter((name) =>
+        /^(ring|inset-ring|shadow-(input|field|comment)-focus)/.test(name),
+      ),
+    ).toEqual([]);
     act(() => {
       box().blur();
     });
-    expect(card?.className).toContain('border-composer-rest');
-    expect(card?.className).not.toContain('border-composer-focus');
+    expect(classes()).toContain('border-composer-rest');
+    expect(classes().filter((name) => FOCUSED_EDGE.includes(name))).toEqual([]);
   });
 
   test('the send button says it is off while there is nothing to send, and on once there is', async () => {

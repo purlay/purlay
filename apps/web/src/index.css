@@ -1516,6 +1516,14 @@
     outline: var(--stroke-focus) solid Highlight;
     outline-offset: calc(var(--stroke-focus) * -1);
   }
+  /*
+   * The composer's focused edge is its card's outline (D-467): forced colours would draw it in the text's colour, the same as
+   * its resting edge, so it takes the system's highlight, as a focused field does above.
+   */
+  [data-composer-card]:focus-within {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
 }
 
 /*

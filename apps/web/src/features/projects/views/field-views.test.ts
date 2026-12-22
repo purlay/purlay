@@ -124,7 +124,7 @@ describe('a field’s clauses in the address (field=)', () => {
     expect(fieldFilterIn(`${SEGMENT}.o.none~none`)).toEqual([{ field: SEGMENT, options: [null] }]);
   });
 
-  test('more people than a saved view keeps is no clause, so what is shown can always be saved', () => {
+  test('more people than a saved view’s clause holds is no clause, so the address never makes one the schema refuses', () => {
     const many = Array.from(
       { length: SAVED_VIEW_ASSIGNEES_MAX + 1 },
       (_, at) => `0199155c-8100-7b7f-8c11-${String(at).padStart(12, '0')}`,

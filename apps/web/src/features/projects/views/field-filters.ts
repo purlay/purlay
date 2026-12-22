@@ -58,8 +58,9 @@ export const fieldFilterAddress = (clauses: readonly FieldClause[] | undefined):
         .join(CLAUSES);
 
 /**
- * Values each once, `none` read as `null`; one that is not an id, or more than a saved view keeps (`most`), reads as no clause, so
- * what is shown can always be saved.
+ * Values each once, `none` read as `null`; one that is not an id, or more than a saved view's clause holds (`most`), reads as no
+ * clause, so a clause from the address is always one the schema takes. The whole definition may still be past its bound in
+ * octets: Save refuses that with its reason (`definitionFits`).
  */
 const idsIn = (written: string, most: number): (string | null)[] | null => {
   const values = [...new Set(written.split(VALUES))];

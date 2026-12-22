@@ -194,6 +194,11 @@ export const MEASURES = [
     at: ['editorOpen', 'toFrame', 'p50'],
   },
   {
+    name: 'projects grouping by a field at 4× CPU, to the frame, median',
+    file: 'projects-list-fields-cpu4',
+    at: ['fieldGrouping', 'toFrame', 'p50'],
+  },
+  {
     name: 'projects field saved at 4× CPU, to the document, median',
     file: 'projects-field-saved-cpu4',
     at: ['fieldSaved', 'toDocument', 'p50'],

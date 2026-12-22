@@ -1195,9 +1195,10 @@ describe('coloured columns (D-392)', () => {
     if (todo === undefined || doing === undefined || done === undefined)
       throw new Error('no column');
     for (const column of [todo, doing, done]) {
-      // The well: its own ground (D-421) inside a hairline, the same for every status, so the hue tints nothing at rest.
+      // The well: its own ground inside the List rows' quieter hairline (D-463), the same for every status, so the hue tints
+      // nothing at rest and the cards' firmer line leads.
       expect(classes(column)).toContain('bg-board-well');
-      expect(classes(column)).toContain('inset-ring-edge-container');
+      expect(classes(column)).toContain('inset-ring-table-divider');
       expect(classes(column).filter((name) => name.startsWith('bg-'))).toEqual(['bg-board-well']);
       expect(classes(body(column)).some((name) => name.startsWith('bg-'))).toBe(false);
       // No band and no hue line on the head: the pill carries the status.

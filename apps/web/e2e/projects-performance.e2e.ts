@@ -39,6 +39,7 @@
  * every run against the same server would bring it to its cap (`WORK_ITEMS_PER_WORKSPACE_MAX`) and refuse other tests'.
  */
 import type { Locator, Page } from '@playwright/test';
+import type { ProjectSnapshot } from '@purlay/types';
 import { expect, test } from './fixtures';
 import {
   aLargeWorld,
@@ -832,5 +833,128 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       }
       underTheLine(numbers.viewSwitch.cachedToFrame.p95, SWITCH_CACHED_MS, 'cached view switch');
     });
+
+    // The fields are measured on their own project, once at each speed.
+    if (links === 0) {
+      test(`the List at ${String(profile.cpu)}× CPU with eight fields (D-457): scrolling every branch open, a select field's editor opened and a choice saved`, async ({
+        newcomer,
+        world,
+      }, info) => {
+        test.setTimeout(300_000);
+        const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
+          newcomer,
+          world.database,
+          0,
+          false,
+          1,
+          false,
+          'large',
+          false,
+          true,
+        );
+        const { items, fields } = await client.get<ProjectSnapshot>(
+          `/api/workspaces/${workspaceId}/projects/${projectId}/items`,
+        );
+        const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
+        const select = fields?.find((field) => field.kind === 'select');
+        if (select === undefined || fields === undefined)
+          throw new Error('the world has no fields');
+        await watchInputs(page);
+        await page.addInitScript(
+          ({ key, open }) => {
+            localStorage.setItem(key, JSON.stringify(open));
+          },
+          { key: EXPANDED_KEY + projectId, open: [...parents] },
+        );
+        const cdp = await page.context().newCDPSession(page);
+        await slowed(cdp, profile.cpu);
+        await page.goto(`/w/${slug}/projects/p/${projectId}`);
+        const grid = page.getByRole('main').getByRole('treegrid');
+        await expect(grid.locator('[data-item-row]').first()).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+        const refresh = await refreshInterval(page);
+
+        const scrolled = await framesWhile(page, async () => {
+          await fling(page, '[role="treegrid"]');
+        });
+
+        // A select field's cell, ten rows down its column: Enter opens its menu (to its frame), a digit chooses an option other
+        // than the one the cell holds (in the document at once, before the server answers), the choice read back in the cell.
+        await grid.evaluate((element) => {
+          element.scrollTop = 0;
+        });
+        const firstRow = grid.locator('[data-item-row]').first();
+        await firstRow.focus();
+        const firstIndex = Number(await firstRow.getAttribute('aria-rowindex'));
+        const walked = page.locator(`[role="row"][aria-rowindex="${String(firstIndex + 10)}"]`);
+        await expect(walked).not.toHaveAttribute('aria-expanded', 'false');
+        await expect(
+          walked.locator('[data-cell^="f:"]'),
+          'the row draws a cell for each of the project’s fields',
+        ).toHaveCount(fields.length);
+        const selectColumn = `f:${select.id}`;
+        await walked.focus();
+        for (let step = 0; step < 20; step++) {
+          const at = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'));
+          if (at === selectColumn) break;
+          await page.keyboard.press('ArrowRight');
+        }
+        const editorOpen: Latency[] = [];
+        const fieldSaved: Latency[] = [];
+        for (let turn = 0; turn < 10; turn++) {
+          const row = `[role="row"][aria-rowindex="${String(firstIndex + 10 + turn)}"]`;
+          const cell = page.locator(`${row} [data-cell="${selectColumn}"]`);
+          await expect(cell).toBeFocused();
+          // Options are named by their place from 0, each in a tone of its own (neutral, then blue): the first digit chooses
+          // "Seçenek 0", the second "Seçenek 1", and the change is in the document when the cell draws that option's dot.
+          const holdsFirst = ((await cell.textContent()) ?? '').includes('Seçenek 0');
+          await arm(page, '[data-cell-editor][role="menu"]');
+          await page.keyboard.press('Enter');
+          editorOpen.push(await taken(page));
+          await arm(
+            page,
+            `${row} [data-cell="${selectColumn}"] .text-pill-${holdsFirst ? 'blue' : 'neutral'}-dot`,
+          );
+          await page.keyboard.press(holdsFirst ? '2' : '1');
+          fieldSaved.push(await taken(page));
+          await expect(cell).toContainText(holdsFirst ? 'Seçenek 1' : 'Seçenek 0');
+          await page.waitForTimeout(150);
+          await page.keyboard.press('ArrowDown');
+          await page.waitForTimeout(100);
+        }
+        await slowed(cdp, 1);
+
+        const numbers = {
+          items: ITEMS,
+          rows: items.length,
+          fields: fields.length,
+          cpuSlowdown: profile.cpu,
+          refreshIntervalMs: refresh,
+          scroll: framesOf(scrolled.frames, scrolled.long),
+          editorOpen: {
+            toDocument: summary(editorOpen.map((one) => one.toDocument)),
+            toFrame: summary(editorOpen.map((one) => one.toFrame)),
+          },
+        };
+        const saved = {
+          cpuSlowdown: profile.cpu,
+          fieldSaved: {
+            toDocument: summary(fieldSaved.map((one) => one.toDocument)),
+            toFrame: summary(fieldSaved.map((one) => one.toFrame)),
+          },
+        };
+        say(runName('list-fields', 0, profile), info.project.name, numbers);
+        say(`projects-field-saved-cpu${String(profile.cpu)}`, info.project.name, saved);
+
+        framesUnderTheLine(numbers.scroll, profile, 'List scroll, eight fields');
+        if (profile.cpu === 1) return;
+        underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a field’s editor: to its frame');
+        underTheLine(
+          saved.fieldSaved.toDocument.p95,
+          NEXT_FRAME_WORK_MS,
+          'a field’s value saved: in the document',
+        );
+      });
+    }
   }
 });

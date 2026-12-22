@@ -1,6 +1,7 @@
 /**
- * A copy of the repository for a test of the document check to plant a defect in, and the check run on it
- * (`check-docs.test.ts`, `check-docs-base-numbers.test.ts`, `check-docs-after-release.test.ts`), and the edits they plant it with.
+ * A copy of the repository for a test of the document check to plant a defect in
+ * (`check-docs-base-numbers.test.ts`, `check-docs-after-release.test.ts`), and what every test of the check shares: the
+ * run and the edits a defect is planted with (also `check-docs.test.ts`, on the small tree of `testing/docs-tree.ts`).
  *
  * A copy is the whole tree, some four thousand files, so it is removed as soon as the test that made it ends
  * (`removeCopies` in an `afterEach`): left for one hook at the end, forty-five copies took 79 s to delete on a CI
@@ -58,9 +59,12 @@ export const removeCopies = (): void => {
   for (const copy of copies.splice(0)) rmSync(copy, { recursive: true, force: true });
 };
 
-/** The check run on a copy: its exit status and what it printed. */
-export const run = (root: string): { status: number; output: string } => {
-  const result = Bun.spawnSync(['python3', SCRIPT], { cwd: root });
+/** The check run on a tree: its exit status and what it printed. */
+export const run = (
+  root: string,
+  args: readonly string[] = [],
+): { status: number; output: string } => {
+  const result = Bun.spawnSync(['python3', SCRIPT, ...args], { cwd: root });
   return { status: result.exitCode, output: result.stdout.toString() };
 };
 

@@ -1,7 +1,7 @@
 /**
  * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
  * fields it hides, the List's column order and widths (D-433), the density of a List's rows and a Board's cards (D-394, D-436)
- * and the Board's columns it leaves out (D-464).
+ * and the Board's columns it leaves out (D-464), and the List's calculations under its fields (`calc=`, F8).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -30,6 +30,7 @@ import {
   isFieldRef,
   savedViewDefinitionBytes,
   type ItemFilter,
+  type SavedCalcs,
   type SavedViewDensity,
   type TreeGrouping,
   type TreeSort,
@@ -52,6 +53,7 @@ import {
   withShownOrder,
   type ColumnWidths,
 } from './list-columns';
+import { calcsAddress, calcsIn, calcsPart } from './calcs-address';
 import { filterAddress, filterIn } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
 import { treeGroupingOf, treeSortOf } from './saved-sort';
@@ -75,6 +77,8 @@ export interface ViewState {
    * column. Made through `lanesOf`, so it is never empty.
    */
   readonly lanes?: ViewLanes | undefined;
+  /** The List's calculations under its fields that differ from their defaults (F8, `calcs-address.ts`); left out, none. */
+  readonly calcs?: SavedCalcs | undefined;
 }
 
 const LANE_KEY = new RegExp(SAVED_VIEW_LANE_KEY_PATTERN);
@@ -167,6 +171,7 @@ const STATE_PARAMS = [
   'density',
   'lanes',
   'empty',
+  'calc',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
 /** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
@@ -193,6 +198,7 @@ export const CLEARED_STATE: StateAddress = {
   density: null,
   lanes: null,
   empty: null,
+  calc: null,
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
@@ -292,6 +298,7 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
     lanes: state.lanes?.hidden?.join(LIST) ?? null,
     empty: state.lanes?.empty ?? null,
+    calc: list ? calcsAddress(state.calcs) : null,
   };
   for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
   return written;
@@ -343,6 +350,7 @@ export const stateIn = (search: string, base: ViewState, list = false): ViewStat
     ...(list ? columnsIn(asked, read, base) : fieldsIn(read)),
     ...densityIn(read),
     ...lanesIn(read),
+    ...(list ? calcsIn(read) : {}),
   };
 };
 
@@ -406,6 +414,7 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
     ...(list ? savedColumnsOf(state) : {}),
     ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
     ...(state.lanes === undefined ? {} : { lanes: savedLanesOf(state.lanes) }),
+    ...(list ? calcsPart(state.calcs) : {}),
   };
 };
 
@@ -445,6 +454,7 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
       : { density: definition.density }),
     // Read as an address's are, so one another client saved unsorted is the same state as this build's.
     ...lanesOf(definition.lanes?.hidden ?? [], definition.lanes?.empty === 'hidden'),
+    ...(list ? calcsPart(definition.calcs) : {}),
   };
 };
 

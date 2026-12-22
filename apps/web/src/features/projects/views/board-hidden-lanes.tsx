@@ -100,9 +100,10 @@ export const NoLanes = forwardRef<
 >(({ onlyEmpty, onShowAll }, ref): React.JSX.Element => {
   const { t } = useI18n();
   return (
+    // As tall as what it says, at the row's top (`self-start`): the row stretches columns to one line, a note has none to end on.
     <div
       data-board-no-lanes=""
-      className="flex w-full flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-6 py-12 text-center"
+      className="flex w-full flex-col items-center gap-1 self-start rounded-2 border-hairline border-dashed border-edge-strong px-6 py-12 text-center"
     >
       <p className="text-row font-medium text-ink">{t('projects.board.noColumns')}</p>
       <p className="text-control text-ink-secondary">

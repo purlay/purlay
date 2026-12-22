@@ -1225,8 +1225,8 @@ dashed place a card would take, the status's glyph over the words. A **Board col
 opens it again. A **Board column is hidden in the view** (D-464) from its menu's Hide column, for everyone, and kept with
 the view as its `lanes`; the Group menu's Hide empty columns (on a phone, the view options) leaves out every column the filter
 gives no card, a check that keeps the menu open. While a column is hidden by name, a ghost button ends the row of columns
-("2 gizli sütun"), its menu showing each again or all of them; the focus goes to it when a column is hidden, and to the column
-shown again. A hidden column takes no drop and its cards are drawn nowhere, as filtered ones; a column a drop empties goes once
+("2 hidden columns"), its menu showing each again or all of them; the focus goes to it when a column is hidden (to the board's Show all columns
+when it was the last), and to the column shown again. A hidden column takes no drop and its cards are drawn nowhere, as filtered ones; a column a drop empties goes once
 the drop is taken; every column gone says so in the board's place with Show all columns, or Show empty columns. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
 the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.

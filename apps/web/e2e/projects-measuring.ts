@@ -95,11 +95,12 @@ const seedLargeProject = (
   inMonth = false,
   shape: keyof typeof WORLD_ITEMS = 'large',
   labelled = false,
+  fielded = false,
 ): string => {
   const script = `
     const { createDatabase, sql } = await import('./packages/db/src/index.ts');
-    const { aLabelSet, aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, links, dated, spread, shape, labelled, ...people] = process.argv.slice(1);
+    const { aFieldSet, aLabelSet, aProjectWorld, PROJECT_WORLDS, VOLUME_FIELDS, VOLUME_TEXT_LENGTH } = await import('./apps/api/src/testing/projects-volume.ts');
+    const [workspaceId, ownerId, links, dated, spread, shape, labelled, fielded, ...people] = process.argv.slice(1);
     const calendarItems = ${String(CALENDAR_ITEMS)};
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
@@ -144,6 +145,8 @@ const seedLargeProject = (
         }
         // The labelled run (D-439): the volume test's palette, a hundred labels, every item wearing three.
         if (labelled === 'labelled') await aLabelSet(tx, made, ${String(LABELS)}, ${String(LABELS_EACH)});
+        // The fielded run (D-457): the snapshot's volume test's eight fields, every item holding a value in each.
+        if (fielded === 'fielded') await aFieldSet(tx, made, VOLUME_FIELDS, VOLUME_TEXT_LENGTH);
         return made;
       });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));
@@ -164,6 +167,7 @@ const seedLargeProject = (
       String(spread),
       shape,
       labelled ? 'labelled' : 'bare',
+      fielded ? 'fielded' : 'bare',
       personId,
     ],
     {
@@ -390,6 +394,7 @@ export const aLargeWorld = async (
   inMonth = false,
   shape: keyof typeof WORLD_ITEMS = 'large',
   labelled = false,
+  fielded = false,
 ): Promise<{
   page: Page;
   slug: string;
@@ -412,6 +417,7 @@ export const aLargeWorld = async (
     inMonth,
     shape,
     labelled,
+    fielded,
   );
   return {
     page: await person.page(),

@@ -2,7 +2,7 @@
 
 *Amended by D-421: the well's ground is its own token, `board-well`, a step below the page in dark and midnight (`#060607`: 1.05:1 off the page, a card 1.18:1 off it); light is unchanged.*
 
-*Amended by D-463: the well is the List head's near-white in light (`#f7f8fb`) and the page in dark and midnight (`#0e0e10`); a column and a card are parted by their hairlines first.*
+*Amended by D-463: the well is the List head's near-white in light (`#f7f8fb`) and the page in dark and midnight (`#0e0e10`); a column and a card are parted by their hairlines first, the column's the List rows' quieter `table-divider`, the card's `edge-container`.*
 
 **Decided (2026-12-15: the builder's choice, within the owner's standing "work without asking"; issue #1804).** The owner looked at
 the Board and said it was too empty and white, and that its columns and cards must stand apart from each other. Measured on main

@@ -15,7 +15,8 @@ light Board read as grey boxes holding white boxes, and the dark one as black ho
   (`table-surface`), its contact shadow and its `edge-container` ring. A column's hairline is the List rows' quieter
   `table-divider` (was `edge-container`, the List table frame's), so a column reads as a lane and the cards lead: 1.12:1 on
   the well and 1.19:1 on the page in light, 1.35:1 in dark. An empty column's dashed frame is `edge-container` (was
-  `edge-strong`: 1.56 → 1.39:1 on the light well, 1.97 → 1.47:1 in dark), the card's own line, so it reads as a card's place.
+  `edge-strong`: 1.56 → 1.39:1 on the light well, 1.97 → 1.47:1 in dark), the card's own line, so it reads as a card's place. A column's Add item takes the List rows' hover tint (`tint-hover`)
+  under the pointer: the card's white was 1.06:1 off the near-white well.
 - **Measured with computed colours** (Chromium, 1440, the column and the card read with `getComputedStyle`):
 
   | Measure | Light before → after | Dark and midnight before → after |
@@ -40,4 +41,4 @@ then stood 1.09:1 or less off it. *A lighter card surface of the Board's own in 
 measured on `table-surface`; one more card surface doubles those pairs for one view.
 
 **Cost of reversing.** `board-well`'s three values and the floors in `pairs.ts`; `COLUMN_WELL`'s ring (`column-hues.ts`) and
-the empty column's border class (`board-view.tsx`).
+the empty column's border and Add item's hover classes (`board-view.tsx`).

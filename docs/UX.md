@@ -1215,7 +1215,7 @@ A search or a filter shows what it finds inside folded stages and parents. In Ma
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
 one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): its own ground inside the List rows' quieter hairline (its cards keep the firmer one), the List head's near-white in light and the page itself in dark and midnight, the hairlines parting columns and cards (`board-well`, D-463, amending D-421), the same for every
-status, every well as tall as the fullest column and at least the board's view, its cards raised white on it; its head is the
+status, every well as tall as the fullest column and at least the board's view, its cards raised on it in their surface and firmer hairline, its Add item a hover tint under the pointer; its head is the
 status's pill as the List's group heads draw it (glyph, name and count in the tone's tint and words; a passed work limit keeps its
 solid badge in the pill, D-400), and a line of late cards and estimate; while a card is carried over a column the whole well, its
 head included, takes the hue's tint inside a 2px focus-blue ring (in dark and midnight the tint stands a hair above the well, which is the

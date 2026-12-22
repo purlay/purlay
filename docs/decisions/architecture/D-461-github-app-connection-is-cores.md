@@ -15,9 +15,12 @@ handshakes and tokens to write either. The App's settings were already the core'
 **What changed.** A move of ownership, with no migration and nothing on the wire changed:
 
 1. **The three tables are the core's** (`packages/db/src/table-owners.ts`), and their lifecycle classes are unchanged. Chat
-   reads `github_app_installations` as a core read (`CORE_READS`, for the installation its work events lock). No entry of
-   `CORE_WRITES` is added.
-2. **The code is `apps/api/src/modules/github/`**, opened to every module (`scripts/module-reach.mjs`): `app.ts` (the App's
+   reads `github_app_installations` as a core read (`CORE_READS`): a plain read, in the subquery that picks which links a
+   work event updates; nothing locks it. No entry of `CORE_WRITES` is added: chat's issue flow writes
+   `github_user_authorizations` only through the core's functions in `access.ts` (a refreshed token kept, a refused one
+   forgotten), as it writes the audit trail through `recordAudit`. The six `server_settings.github_app_*` columns leave
+   `CORE_COLUMNS_FOR_A_MODULE`, whose cap falls from nine to three: they are the core's App, not chat's.
+2. **The code is `apps/api/src/modules/github/`**, the names chat uses opened to every module (`scripts/module-reach.mjs`): `app.ts` (the App's
    status, the installation and the authorization, the trip back), `access.ts` (a person's token, the workspace's
    installation and its token, the repositories both reach), `connection-events.ts`, `erasure.ts` and `sweep.ts`. The code
    is chat's as it was, the same queries, refusals and audit lines. Its erasure is not opened to a module, and `github`,
@@ -37,7 +40,11 @@ handshakes and tokens to write either. The App's settings were already the core'
    workspace deletes its installation and handshakes; both exports exclude the three tables as before, now in the core's
    lists; `github_app_handshakes.state_digest` is a collated column of the core's. The expired handshakes are still swept by
    chat's `sweep:github-deliveries`, which calls the core's `sweepGitHubHandshakes`; a server without chat does not sweep
-   them, and each is refused when read once its ten minutes are over.
+   them, and each is refused when read once its ten minutes are over. That is a known gap, left because moving the sweep
+   renames a job and its tests in what is a move of ownership: a server without chat can start a trip
+   (the routes are the core's) but has nothing that needs one yet, so the sweep becomes a job of the core's with the first
+   thing that does, D-454's issues from work items. Until then the rows it leaves are at most one per trip started,
+   each useless after ten minutes.
 6. **The audit actions** `integration.app_connected` and `integration.app_disconnected` are the core's
    (`CORE_AUDIT_ACTIONS`), since only the core records them now; the list of every action is the same.
 

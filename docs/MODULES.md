@@ -165,7 +165,7 @@ of every **bundled** module and uses them in one `.use(moduleRoutes)`; it regist
 so a module is added by its slot and not by an edit of the core's door, and the table is the same whether or not a module runs.
 The application's hooks (the deadline's `wrap`, the edge, the closed-path check, the rate limit, the error handler) apply to a
 plugin's routes as to the chain's. The aggregate type of the table is read by nobody: `createApp` returns `HttpApplication`, and
-the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): projects' 66 routes and chat's 113 (a method and a path each, as each plugin registers them), in `features/projects/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
+the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): projects' four routes and chat's 113 (a method and a path each, as its plugin registers them), in `features/projects/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
 `404` of any unknown route, with the generic body and no code that says *disabled*, so what a closed route says is the
 same as what an unknown path says (its status, for a caller with no session, is not: see below). A closed job exits `0` (`closedJob`), a closed frame is answered as an
 operation nobody has (`closedFrame`), and a closed event is not delivered (`closedEvent`).
@@ -404,14 +404,13 @@ moves into that module.
 
 ### Columns of core tables that exist for a module
 
-A table has one owner, and a column does not: chat's away, missed-mail marker and retention days, and
-the credentials of its GitHub App, are columns of `users`, `workspace_members`, `workspaces` and `server_settings`, which are
-the core's, because they were made before there were modules (D-275). They are **not moved**: a move is a migration on the
+A table has one owner, and a column does not: chat's away, missed-mail marker and retention days are columns of
+`users` and `workspaces`, which are the core's, because they were made before there were modules (D-275). They are **not moved**: a move is a migration on the
 tables every request reads, and nobody has felt the cost of leaving them. They are **listed, capped and held**:
 
 - `CORE_COLUMNS_FOR_A_MODULE` (`packages/db/src/table-owners.ts`) names each as `table.column` with the module and why, and
-  the core's files that may name it (the route that sets it, the erasure that clears it, the export that lists it). Nine
-  today. `core-columns.test.ts` fails when the list is not as long as its cap, when a file of the core names a listed column
+  the core's files that may name it (the route that sets it, the erasure that clears it, the export that lists it). Three
+  today; the six `server_settings.github_app_*` columns left it with the GitHub App's connection, which is the core's (D-461). `core-columns.test.ts` fails when the list is not as long as its cap, when a file of the core names a listed column
   outside its entry, when another module names it, when an entry's file no longer names it, and when a module's migration
   adds a column to a core table (`migration-cells.integration.test.ts` holds the same against the database). **The list only
   shrinks**; raising the cap is a decision.

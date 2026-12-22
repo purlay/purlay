@@ -107,7 +107,7 @@ const LifecycleView = ({
         <div
           aria-hidden="true"
           className={cn(
-            'flex min-h-9 items-center gap-3 px-4 py-1 text-fine-loose font-medium text-ink-secondary max-phone:hidden',
+            'flex h-9 items-center gap-3 px-4 text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
             TABLE_HEAD,
           )}
         >
@@ -117,13 +117,11 @@ const LifecycleView = ({
           {beside ? null : (
             <span className="flex min-w-0 flex-6">
               {TRACE_STEPS.map((step) => (
-                // A long step's name breaks where its language allows, never cut short.
+                // A long step's name (Değerlendiriliyor) stands whole over its node, reaching a little past its column
+                // into the short names beside it, never cut short or broken mid-word.
                 <span
                   key={step}
-                  className={cn(
-                    COL.step,
-                    'px-0-5 text-center leading-tight hyphens-auto break-words',
-                  )}
+                  className={cn(COL.step, 'flex justify-center overflow-visible whitespace-nowrap')}
                 >
                   {t(`projects.ideas.stage.${step}`)}
                 </span>

@@ -91,9 +91,10 @@ export const FieldManagementProvider = ({
   const [dialog, setDialog] = useState<FieldDialogTarget | null>(null);
   const [deleting, setDeleting] = useState<ProjectField | null>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const dialogOpen = useRef(false);
+  // The dialog that is open now: a refusal that comes for another one (closed, or since replaced) is not said there.
+  const openDialog = useRef<FieldDialogTarget | null>(null);
   useEffect(() => {
-    dialogOpen.current = dialog !== null;
+    openDialog.current = dialog;
   }, [dialog]);
 
   const preload = useCallback((): void => {
@@ -191,8 +192,8 @@ export const FieldManagementProvider = ({
         // What was done before the refusal is the project's: read it again, so the screen and a save tried again start from it.
         await reloadSnapshot(client, workspace.id, projectId);
         const refusal = refusalOf(failure, draft);
-        // The dialog was closed while the save ran: it is no longer there to say why, so a toast does.
-        if (!dialogOpen.current) toast.show({ message: refusal.message, tone: 'error' });
+        // The dialog that asked was closed while the save ran: it is no longer there to say why, so a toast does.
+        if (openDialog.current !== target) toast.show({ message: refusal.message, tone: 'error' });
         return refusal;
       }
     },

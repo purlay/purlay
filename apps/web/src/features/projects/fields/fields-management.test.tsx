@@ -411,8 +411,14 @@ const openEditDialog = async (world: World, fieldName: string): Promise<HTMLElem
 
 describe('a save that goes half way', () => {
   /** A server that keeps the options and numbers an item's option by its place, as the snapshot does; the first rename is refused. */
-  const keeping = (): { readonly over: Partial<Api>; readonly calls: string[] } => {
+  const keeping = (): {
+    readonly over: Partial<Api>;
+    readonly calls: string[];
+    /** Holds every read of the project from now on, until the returned function lets them through. */
+    readonly holdReads: () => () => void;
+  } => {
     const calls: string[] = [];
+    let gate: Promise<void> = Promise.resolve();
     let options = [
       { id: optionId(1), name: 'Teklif', tone: 'blue' },
       { id: optionId(2), name: 'Sözleşme', tone: 'green' },
@@ -421,17 +427,26 @@ describe('a save that goes half way', () => {
     let refused = false;
     return {
       calls,
+      holdReads: (): (() => void) => {
+        let release: () => void = () => undefined;
+        gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return release;
+      },
       over: {
         projectSnapshot: () =>
-          Promise.resolve<ProjectSnapshot>({
-            projectId: PROJECT_ID,
-            items: [
-              item(1, { values: { '0': options.findIndex((each) => each.id === optionId(3)) } }),
-            ],
-            links: [],
-            linkedItems: [],
-            fields: [{ id: fieldId(1), name: 'Aşama', kind: 'select', options: [...options] }],
-          }),
+          gate.then(() =>
+            Promise.resolve<ProjectSnapshot>({
+              projectId: PROJECT_ID,
+              items: [
+                item(1, { values: { '0': options.findIndex((each) => each.id === optionId(3)) } }),
+              ],
+              links: [],
+              linkedItems: [],
+              fields: [{ id: fieldId(1), name: 'Aşama', kind: 'select', options: [...options] }],
+            }),
+          ),
         deleteFieldOption: (_workspace, _project, _field, option): Promise<void> => {
           calls.push(`delete ${option}`);
           options = options.filter((each) => each.id !== option);
@@ -477,6 +492,31 @@ describe('a save that goes half way', () => {
     // The first option is gone, so “Teslim” is now the second: the dialog's own list would count the item on “Sözleşme”.
     await person().click(within(dialog).getByRole('button', { name: 'Remove “Teslimat”' }));
     expect(within(dialog).getByText(/“Teslimat” is chosen on 1 item/)).toBeDefined();
+  });
+
+  test('is not saved again before the re-read is in: the screen and the retry start from what the server holds', async () => {
+    const server = keeping();
+    const world = await open({ over: server.over });
+    const dialog = await openEditDialog(world, 'Aşama');
+    const release = server.holdReads();
+    await person().click(within(dialog).getByRole('button', { name: 'Remove “Teklif”' }));
+    await typeInto(within(dialog).getByDisplayValue('Teslim'), 'Teslimat');
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await person().click(save);
+    await settle();
+    // The refusal is not said yet, for the project is still being read again: a second press goes nowhere.
+    await person().click(within(dialog).getByRole('button', { name: /Saving|Save/ }));
+    await settle();
+    expect(server.calls).toEqual([`delete ${optionId(1)}`, `update ${optionId(3)}`]);
+    release();
+    await settle();
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.calls).toEqual([
+      `delete ${optionId(1)}`,
+      `update ${optionId(3)}`,
+      `update ${optionId(3)}`,
+    ]);
   });
 
   test('saved again, it sends only what is left: the removal made is not made twice', async () => {
@@ -555,6 +595,35 @@ describe('a make whose answer was lost', () => {
     expect(
       await world.view.findByText('A project holds at most 8 fields. Delete one first.'),
     ).toBeDefined();
+  });
+});
+
+describe('a refusal that comes late', () => {
+  test('is said in a toast even while another dialog is open, for it is not that one to say', async () => {
+    let refuse: (error: Error) => void = () => undefined;
+    const world = await open({
+      over: {
+        ...serving([]).over,
+        createField: () =>
+          new Promise<ProjectField>((_resolve, reject) => {
+            refuse = reject;
+          }),
+      },
+    });
+    const first = await chooseKind(world, 'Text');
+    await typeInto(nameBox(first), 'Not');
+    await person().click(within(first).getByRole('button', { name: 'Add field' }));
+    await person().click(within(first).getByRole('button', { name: 'Cancel' }));
+    const second = await chooseKind(world, 'Checkbox');
+    refuse(new ApiError(409, 'FIELDS_LIMIT', 'Full.'));
+    await settle();
+    expect(
+      (await world.view.findAllByText('A project holds at most 8 fields. Delete one first.'))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      within(second).queryByText('A project holds at most 8 fields. Delete one first.'),
+    ).toBeNull();
   });
 });
 

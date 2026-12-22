@@ -18,6 +18,7 @@ import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
+import { openAddressOf } from './field-cell';
 import {
   ITEMS,
   PROJECT,
@@ -252,6 +253,19 @@ describe('setting a value in the List', () => {
     fireEvent.keyDown(cell, { key: 'Enter', ctrlKey: true });
     expect(opened).toBe(1);
     await leave(world);
+  });
+});
+
+describe('where a link or an address opens', () => {
+  test('a link opens on http or https alone, an e-mail as a new message', () => {
+    expect(openAddressOf(SITE_FIELD, 'https://acme.example/raf')).toBe('https://acme.example/raf');
+    expect(openAddressOf(SITE_FIELD, 'HTTP://acme.example')).toBe('HTTP://acme.example');
+    expect(openAddressOf(SITE_FIELD, 'javascript:alert(1)')).toBeNull();
+    expect(openAddressOf(SITE_FIELD, 'data:text/html,x')).toBeNull();
+    expect(openAddressOf({ id: id(981), name: 'E-posta', kind: 'email' }, 'a@b.co')).toBe(
+      'mailto:a@b.co',
+    );
+    expect(openAddressOf(STAGE_FIELD, 'https://acme.example')).toBeNull();
   });
 });
 

@@ -141,6 +141,13 @@ describe('who is offered the "+" that adds a field', () => {
     expect(within(menu).getByText('1/8 fields in use')).toBeDefined();
   });
 
+  test('the "+" is a control cell of the head row, not a column head: no column stands under it, so no row has a cell for it', async () => {
+    const world = await open({ over: serving([]).over });
+    const cell = must(must(addButton(world)).closest('[role="gridcell"], [role="columnheader"]'));
+    expect(cell.getAttribute('role')).toBe('gridcell');
+    expect(cell.closest('[role="row"]')?.getAttribute('aria-rowindex')).toBe('1');
+  });
+
   test('the project’s lead is, though only a member', async () => {
     const lead: ProjectDetail = { ...PROJECT, leadId: IDS.me };
     const world = await open({ role: 'member', project: lead, over: serving([]).over });

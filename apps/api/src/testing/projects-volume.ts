@@ -361,6 +361,19 @@ const VALUE_WORDS = [
   'call',
 ];
 
+/** A project's own fields at volume (D-457): eight of mixed kinds, every item holding a value in each, texts of about forty. */
+export const VOLUME_FIELDS = [
+  'text',
+  'number',
+  'date',
+  'select',
+  'multi_select',
+  'person',
+  'checkbox',
+  'url',
+] as const;
+export const VOLUME_TEXT_LENGTH = 40;
+
 /**
  * A project's own fields at volume (D-457): one field of each kind in `kinds`, in that order, each select and multi-select with
  * its options, and every item holding a value in every field: a text and a link of up to `textLength` characters made of words,

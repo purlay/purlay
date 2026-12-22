@@ -38,6 +38,8 @@ import {
   aLinkGraph,
   aProjectWorld,
   PROJECT_WORLDS,
+  VOLUME_FIELDS,
+  VOLUME_TEXT_LENGTH,
 } from '../../../testing/projects-volume';
 import { aSignedInUser } from '../../../testing/signed-in';
 import { countStatements } from '../../../testing/statement-counter';
@@ -47,18 +49,6 @@ import { projectSnapshot } from '../snapshot';
 const VOLUME_LINKS = 2_000;
 /** Labels each item wears at volume (D-439): the plan's 5 000 × 3, from a full palette of the project's. */
 const LABELS_WORN = 3;
-/** A project's own fields at volume (D-457): eight of mixed kinds, every item holding a value in each, texts of about forty. */
-const VOLUME_FIELDS = [
-  'text',
-  'number',
-  'date',
-  'select',
-  'multi_select',
-  'person',
-  'checkbox',
-  'url',
-] as const;
-const VOLUME_TEXT_LENGTH = 40;
 /** The tables a project's fields and their values are in, analysed with the world. */
 const FIELD_TABLES = [
   'project_fields',

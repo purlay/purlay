@@ -1297,6 +1297,9 @@ fails when any box that clips cuts a ring.
 A filled control — the primary, a destructive button, a checked checkbox, a status bar's segment, a calendar day — takes
 the outline on it too, with no gap (owner, 2026-12-03: "on the control, no gap, and never spilling onto a neighbour or
 clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
+Where a control outside Projects draws its ring inward over its own accent fill — chat's Send, a checked box, a chosen radio
+button, setup's link to the right address — the ring is `focus-on-fill` too, and Send and the link keep their resting fill
+while it shows (D-380); `focus.e2e.ts` holds Send's and a checked box's to 3:1.
 
 **Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
 `polish-spec-20261201-1945.md`), in the tokens and nowhere else:

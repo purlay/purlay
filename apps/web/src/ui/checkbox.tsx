@@ -8,7 +8,8 @@
  * is the input's own state and cannot disagree with it.
  *
  * The edge is `border-strong`, the colour the contrast gate holds to 3:1 for the edge of a control; the
- * keyboard ring is the global one, inset over the edge like every bordered control's (`index.css`).
+ * keyboard ring is the global one, inset over the edge like every bordered control's (`index.css`). Checked, the box is
+ * filled with the accent, so its ring takes the ink that shows on a fill (`work-on-fill`): blue on blue was not seen.
  *
  * A choice drawn as a whole card (a tile) is the one radio that draws nothing of its own: `TileRadio` is the input
  * alone, unseen, and the label around it is its drawing, chosen and focused by `:has(input:checked)` and
@@ -20,7 +21,7 @@ import { cn } from './cn';
 type InputProps = Omit<React.ComponentPropsWithRef<'input'>, 'type' | 'children'>;
 
 const boxClasses =
-  'peer absolute inset-0 m-0 size-full cursor-pointer appearance-none border-hairline border-border-strong bg-surface-100 transition-colors duration-hover ease-standard checked:border-accent checked:bg-accent not-checked:not-disabled:hover:bg-surface-200 disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200';
+  'peer absolute inset-0 m-0 size-full cursor-pointer appearance-none border-hairline border-border-strong bg-surface-100 transition-colors duration-hover ease-standard checked:work-on-fill checked:border-accent checked:bg-accent not-checked:not-disabled:hover:bg-surface-200 disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200';
 
 export const Checkbox = ({ className, ...rest }: InputProps): React.JSX.Element => (
   <span className="relative mt-1 inline-flex size-icon-md shrink-0">

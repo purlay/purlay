@@ -18,6 +18,7 @@ import { moduleOf, type Match } from '../../router/routes';
 import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/dialog';
 import { Kbd } from '../../ui/kbd';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { keyLabels, type KeyLabels } from './platform';
 import { isSingleKeySequence } from './single-keys';
 import { useSingleKeys } from './single-keys-context';
@@ -159,8 +160,10 @@ export const ShortcutList = ({
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     {off ? (
+                      // "Off" alone, read after the row's words, would say the act is off: a reader hears that its key is.
                       <span className="whitespace-nowrap text-caption text-ink-muted">
-                        {t('shortcuts.singleKeysOff')}
+                        <span aria-hidden="true">{t('shortcuts.singleKeysOff')}</span>
+                        <VisuallyHidden>{t('shortcuts.singleKeysOffSaid')}</VisuallyHidden>
                       </span>
                     ) : null}
                     {sequences.map((sequence, at) => (
@@ -205,7 +208,7 @@ export const ShortcutsDialog = ({
     >
       {/* First, so the first focus is on it (D-453): a person who opens the list learns the keys can be turned off,
           and one Escape still closes the dialog (a check box has no tooltip to take it). */}
-      <SingleKeysSwitch />
+      <SingleKeysSwitch mac={mac} />
       {/* Focusable on purpose: the list scrolls, and a keyboard reaches it by a stop of its own — never the close
           button, whose tooltip would take the first Escape. */}
       <div

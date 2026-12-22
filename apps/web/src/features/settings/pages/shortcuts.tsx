@@ -7,7 +7,7 @@ import { useId, useMemo } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Checkbox } from '../../../ui/checkbox';
 import { useModules } from '../../session/session';
-import { isMacPlatform } from '../../shortcuts/platform';
+import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { ShortcutList } from '../../shortcuts/shortcuts-dialog';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { SettingsCard, SettingsPage, SettingsRow } from '../page';
@@ -23,13 +23,15 @@ export const ShortcutsPage = (): React.JSX.Element => {
       <SettingsCard>
         <SettingsRow
           label={t('shortcuts.singleKeys')}
-          description={t('shortcuts.singleKeysHint')}
+          description={t('shortcuts.singleKeysHint', { mod: keyLabels(mac).mod })}
           htmlFor={id}
+          descriptionId={`${id}-hint`}
           toggle
         >
           <Checkbox
             id={id}
             checked={on}
+            aria-describedby={`${id}-hint`}
             onChange={(event) => {
               change(event.target.checked);
             }}

@@ -4938,8 +4938,9 @@ export const en = {
   // The switch at the top of the list and of the settings page (D-453, WCAG 2.1.4).
   'shortcuts.singleKeys': 'Single-key shortcuts',
   'shortcuts.singleKeysHint':
-    'Letters and digits pressed on their own, such as C, J or 1–9. Turned off, they do nothing; shortcuts with Ctrl or ⌘, the arrows, Enter and Esc still work. Kept on this device.',
+    'Keys pressed on their own, such as C, J or 1–9; turned off, they do nothing. Shortcuts with {mod}, the arrows, Enter and Esc always work. Kept on this device.',
   'shortcuts.singleKeysOff': 'Off',
+  'shortcuts.singleKeysOffSaid': 'No key: single-key shortcuts are off',
 
   // ── The setup wizard (D-179 §4, UX §11) ─────────────────────────────────
   'shortcuts.channelsScope':

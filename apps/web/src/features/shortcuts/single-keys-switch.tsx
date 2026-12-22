@@ -6,9 +6,10 @@
 import { useId } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Checkbox } from '../../ui/checkbox';
+import { keyLabels } from './platform';
 import { useSingleKeys } from './single-keys-context';
 
-export const SingleKeysSwitch = (): React.JSX.Element => {
+export const SingleKeysSwitch = ({ mac }: { readonly mac: boolean }): React.JSX.Element => {
   const { t } = useI18n();
   const { on, change } = useSingleKeys();
   const id = useId();
@@ -19,7 +20,7 @@ export const SingleKeysSwitch = (): React.JSX.Element => {
           {t('shortcuts.singleKeys')}
         </label>
         <p id={`${id}-hint`} className="text-label font-normal text-ink-muted">
-          {t('shortcuts.singleKeysHint')}
+          {t('shortcuts.singleKeysHint', { mod: keyLabels(mac).mod })}
         </p>
       </div>
       <Checkbox

@@ -16,6 +16,7 @@ import type {
   UpdateWorkItemRequest,
 } from '@purlay/types';
 import type { Api } from '../../../data/api';
+import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -73,17 +74,26 @@ interface Server {
   readonly sent: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
 }
 
-/** A server that keeps the items' values by field id and answers a change with all of them, as the API does. */
+/**
+ * A server that keeps the items' values by field id, answers a change with all of them, as the API does, and reads them back
+ * into the snapshot it serves (a Segment option by its place in the field).
+ */
 const serving = (fields: readonly ProjectField[] = FIELDS): Server => {
   const sent: Server['sent'] = [];
   const values = new Map<string, Record<string, FieldValue>>([[id(6), { [SEGMENT.id]: id(952) }]]);
+  const segmentOf = (item: SnapshotItem): SnapshotItem => {
+    const held = values.get(item.id);
+    if (held === undefined) return item;
+    const option = SEGMENT.options.findIndex((each) => each.id === held[SEGMENT.id]);
+    return { ...item, values: option === -1 ? {} : { '0': option } };
+  };
   return {
     sent,
     over: {
       projectSnapshot: () =>
         Promise.resolve<ProjectSnapshot>({
           projectId: PROJECT_ID,
-          items: [...HELD],
+          items: HELD.map(segmentOf),
           links: [],
           linkedItems: [],
           fields: [...fields],
@@ -345,6 +355,79 @@ describe('a card carried between a field’s columns', () => {
     await settle();
     expect(fieldsSent(server)).toEqual([[id(4), { [SEGMENT.id]: id(952) }]]);
     expect(titlesIn(columnOf(world, 1))).toContain('IZM-6 Raf montajı');
+    await leave(world);
+  });
+
+  test('changed by someone since: refused as stale, read again and sent again over theirs, as a status drag is', async () => {
+    const server = serving();
+    let tries = 0;
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`,
+      over: {
+        ...server.over,
+        updateWorkItem: (workspace, itemId, request) => {
+          tries += 1;
+          if (tries === 1) return Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'stale'));
+          return must(server.over.updateWorkItem)(workspace, itemId, request);
+        },
+        workItem: () =>
+          Promise.resolve(
+            recordOf({
+              ...must(HELD.find((each) => each.id === id(6))),
+              updatedAt: '2026-12-01T08:00:00.000Z',
+            }),
+          ),
+      },
+    });
+    await carry(world, /Raf montajı/, 1, 0);
+    expect(tries).toBe(2);
+    expect(fieldsSent(server)).toEqual([[id(6), { [SEGMENT.id]: id(951) }]]);
+    expect(titlesIn(columnOf(world, 0))).toEqual(['IZM-6 Raf montajı']);
+    await leave(world);
+  });
+
+  test('of many carried together, one refused goes back and the rest stay moved', async () => {
+    const server = serving();
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`,
+      over: {
+        ...server.over,
+        updateWorkItem: (workspace, itemId, request) =>
+          itemId === id(4)
+            ? Promise.reject(new Error('refused'))
+            : must(server.over.updateWorkItem)(workspace, itemId, request),
+      },
+    });
+    const empty = columnOf(world, 2);
+    for (const title of ['Tadilat firması seçimi', 'Açılış daveti'])
+      fireEvent.click(within(empty).getByRole('listitem', { name: new RegExp(title) }), {
+        metaKey: true,
+      });
+    await settle();
+    await carry(world, /Tadilat firması seçimi/, 2, 1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await settle();
+    const kobi = titlesIn(columnOf(world, 1));
+    expect(kobi.some((title) => title.includes('Açılış daveti'))).toBe(true);
+    expect(kobi.some((title) => title.includes('Tadilat firması seçimi'))).toBe(false);
+    expect(
+      titlesIn(columnOf(world, 2)).some((title) => title.includes('Tadilat firması seçimi')),
+    ).toBe(true);
+    await leave(world);
+  });
+
+  test('a guest, who changes nothing in the project, carries no card to another column', async () => {
+    const server = serving();
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`,
+      guest: true,
+      over: server.over,
+    });
+    await carry(world, /Raf montajı/, 1, 0);
+    expect(server.sent).toEqual([]);
+    expect(titlesIn(columnOf(world, 1))).toEqual(['IZM-6 Raf montajı']);
     await leave(world);
   });
 });

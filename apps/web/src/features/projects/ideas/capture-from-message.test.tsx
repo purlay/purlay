@@ -167,9 +167,14 @@ describe('a message becomes an idea', () => {
       expect(view.getByRole('button', { name: 'Undo' })).toBeDefined();
       const note = noteOf(view, said.id);
       expect(note?.textContent).toBe('F-12 added to Ideas');
-      expect(note?.getAttribute('href')).toBe(
-        `/w/acme/projects/ideas?idea=${server.conversions[0]?.id ?? ''}`,
-      );
+      const address = `/w/acme/projects/ideas?idea=${server.conversions[0]?.id ?? ''}`;
+      expect(note?.getAttribute('href')).toBe(address);
+      // A click with a modifier is the browser's (a new tab); a plain one opens the idea here.
+      const before = view.world.history.stack.length;
+      if (note !== null) fireEvent.click(note, { ctrlKey: true });
+      expect(view.world.history.stack).toHaveLength(before);
+      if (note !== null) fireEvent.click(note);
+      expect(view.world.history.stack.at(-1)).toBe(address);
     } finally {
       view.unmountAll();
     }

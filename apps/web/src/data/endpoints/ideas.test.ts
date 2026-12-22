@@ -194,6 +194,41 @@ describe('the ideas endpoints', () => {
     expect(made.calls).toEqual([{ method: 'POST', url: `${ideaUrl}/convert`, body: request }]);
   });
 
+  test('the idea a chat message became is read by the message, and none is null (D-460)', async () => {
+    const message = '0199155c-8100-7b7f-8c11-2a4d3f9e1b73';
+    const found = harness({ data: [idea], nextCursor: null });
+    expect(await found.api.ideaOfMessage(WORKSPACE, message)).toEqual(idea);
+    expect(found.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${WORKSPACE}/ideas?messageId=${message}`,
+        body: undefined,
+      },
+    ]);
+    const none = harness({ data: [], nextCursor: null });
+    expect(await none.api.ideaOfMessage(WORKSPACE, message)).toBeNull();
+  });
+
+  test('a chat message becomes an idea through chat’s door, with its id and title (D-460)', async () => {
+    const message = '0199155c-8100-7b7f-8c11-2a4d3f9e1b73';
+    const made = harness(idea, 201);
+    const request = { id: idea.id, title: 'Karanlık tema' };
+    expect(await made.api.ideaFromMessage(message, request)).toEqual(idea);
+    expect(made.calls).toEqual([
+      { method: 'POST', url: `/api/messages/${message}/idea`, body: request },
+    ]);
+  });
+
+  test('an idea is changed by PATCH and taken away by DELETE at its own path', async () => {
+    const changed = harness(idea);
+    const request = { title: 'Karanlık tema' };
+    expect(await changed.api.updateIdea(WORKSPACE, idea.id, request)).toEqual(idea);
+    expect(changed.calls).toEqual([{ method: 'PATCH', url: ideaUrl, body: request }]);
+    const gone = harness(null, 204);
+    await gone.api.deleteIdea(WORKSPACE, idea.id);
+    expect(gone.calls).toEqual([{ method: 'DELETE', url: ideaUrl, body: undefined }]);
+  });
+
   test('an answer of another shape is refused, and a refusal of the server is an ApiError with its code', async () => {
     const odd = await harness({ data: [{ id: 'not-an-id' }], nextCursor: null })
       .api.ideas(WORKSPACE, { view: 'awaiting' })

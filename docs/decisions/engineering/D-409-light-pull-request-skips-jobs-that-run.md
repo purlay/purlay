@@ -1,5 +1,7 @@
 # D-409. A light pull request skips the jobs that run the code; the merge queue runs them on the commit it merges — amends D-332
 
+*Amended 2026-12-22: the merge queue no longer runs `webkit`, which is reported and not required; "runs every one of them" and "run in full before main moves" below hold for the other four. Accepted risk: a WebKit failure that only the combination of a pull request with a newer `main` produces can reach `main`, and is first seen by a later pull request's run or the weekly one.*
+
 *Amended by D-410: the merge queue's commit is light as well when it only adds light files to a commit main has proved.*
 
 **Decided (the owner, 2026-12-14: "verimli olsun hep PR'lar … sürüm akışındaki verimsizlikleri düzelt").** A *light* pull request

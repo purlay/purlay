@@ -44,6 +44,7 @@ export type CollatedColumn = readonly [table: string, column: string];
  */
 export const CORE_COLLATED_COLUMNS: readonly CollatedColumn[] = [
   ['apns_subscriptions', 'device_token'],
+  ['github_app_handshakes', 'state_digest'],
   ['users', 'email'],
   ['users', 'username'],
   ['workspace_identity_bindings', 'issuer'],

@@ -20,6 +20,11 @@ export const TABLE_OWNERS = {
   apns_subscriptions: 'core',
   attachments: 'core',
   audit_log: 'core',
+  // The workspace's GitHub App installation, a person's own authorization of the App and the trips to GitHub between
+  // them: workspace infrastructure any module acts through, as the App's settings are (D-461).
+  github_app_handshakes: 'core',
+  github_app_installations: 'core',
+  github_user_authorizations: 'core',
   // The notices of any module for one person, written through the `NotificationSink` port (D-286).
   inbox_entries: 'core',
   invitation_passports: 'core',
@@ -100,14 +105,11 @@ export const TABLE_OWNERS = {
   channel_member_capabilities: 'chat',
   channels: 'chat',
   github_app_deliveries: 'chat',
-  github_app_handshakes: 'chat',
-  github_app_installations: 'chat',
   github_deliveries: 'chat',
   github_integrations: 'chat',
   github_links: 'chat',
   github_operations: 'chat',
   github_repo_feeds: 'chat',
-  github_user_authorizations: 'chat',
   incident_responders: 'chat',
   incident_updates: 'chat',
   incidents: 'chat',

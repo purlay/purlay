@@ -31,7 +31,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-hooks-not-run',
     why: 'what the modules keep of an erased person — saved items, inbox, missed-mail letters — outlives them (D-139 §5, D-250)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: '  await userErased.run(executor, person.id, (task) => {\n    afterCommit.push(task);\n  });\n',
+    find: '  await userErased.run(executor, person.id, later);\n',
     replace: '',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },

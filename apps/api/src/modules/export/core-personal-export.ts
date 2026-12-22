@@ -217,7 +217,10 @@ export type CorePersonalExcluded =
   | 'personal_exports'
   | 'server_operational_status'
   | 'server_settings'
-  | 'setup_state';
+  | 'setup_state'
+  | 'github_app_installations'
+  | 'github_user_authorizations'
+  | 'github_app_handshakes';
 
 export const CORE_PERSONAL_EXCLUDED: Readonly<Record<CorePersonalExcluded, string>> = {
   workspace_directory_native_initializations:
@@ -300,4 +303,9 @@ export const CORE_PERSONAL_EXCLUDED: Readonly<Record<CorePersonalExcluded, strin
   server_operational_status: 'the operator’s bounded checks, not personal or workspace data',
   server_settings: 'the operator’s settings for the whole server',
   setup_state: 'where the server’s setup stands: the server’s',
+  github_app_installations: 'the workspace’s connection to the server’s GitHub App (D-246)',
+  github_user_authorizations:
+    'the person’s sealed GitHub App tokens: credentials, never exported (D-246)',
+  github_app_handshakes:
+    'digests and a sealed verifier of a trip to GitHub, ten minutes long: credentials',
 };

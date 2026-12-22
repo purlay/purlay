@@ -16,6 +16,9 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/attachments/:attachmentId/thumbnail',
   '/api/auth/methods',
   '/api/client',
+  // The GitHub App's connection: a person's authorization and GitHub's way back (D-461).
+  '/api/github-app/authorization',
+  '/api/github-app/callback',
   '/api/images',
   '/api/invitations/accept',
   '/api/invitations/passport',
@@ -114,6 +117,10 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/workspaces/:workspaceId/exports',
   '/api/workspaces/:workspaceId/exports/:exportId/download',
   '/api/workspaces/:workspaceId/find',
+  // The workspace's GitHub App installation, and the repositories the caller and the App both reach (D-461).
+  '/api/workspaces/:workspaceId/github-app',
+  '/api/workspaces/:workspaceId/github-app/installation',
+  '/api/workspaces/:workspaceId/github-repositories',
   '/api/workspaces/:workspaceId/inbox',
   '/api/workspaces/:workspaceId/inbox/read',
   '/api/workspaces/:workspaceId/invitation-recipients',

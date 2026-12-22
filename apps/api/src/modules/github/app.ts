@@ -1,5 +1,6 @@
 /**
- * A workspace's GitHub App installation and a person's own authorization (D-246 §1–2).
+ * A workspace's GitHub App installation and a person's own authorization (D-246 §1–2): the core's, as the App's
+ * settings are, so that any module may act through them (D-461).
  *
  * - **Nothing without an App.** A server whose settings hold no App (D-179 §6) offers none of this: the status
  *   says `available: false`, and every route that would start something is `404 ROUTE_NOT_FOUND`.
@@ -16,26 +17,26 @@
  *   refresh token — sealed by the one cipher with the row's id and the column bound in (D-39 §6), never
  *   logged, never returned, never used for anything every member sees (D-246 §2).
  * - **Revocation is believed from three places**: the person forgetting it here, GitHub saying the person
- *   revoked the App (`github_app_authorization`, `github-app-webhook.ts`), and GitHub answering `401` to the
+ *   revoked the App (`github_app_authorization`, `connection-events.ts`), and GitHub answering `401` to the
  *   token. An installation removed on GitHub is let go everywhere it was connected; a suspended one is kept,
  *   said, and used for nothing.
  */
-import type { ChatDb } from '../schema';
+import type { Executor } from '@purlay/db';
 import {
   GITHUB_APP_CALLBACK,
   type GitHubAppRedirect,
   type GitHubAppStatus,
   type GitHubCallbackOutcome,
 } from '@purlay/types';
-import type { Clock } from '../../../platform/clock';
-import type { CredentialCipher } from '../../../platform/crypto';
-import { AppError } from '../../../platform/errors';
-import type { Logger } from '../../../platform/logging';
-import type { WorkspaceContext } from '../../../platform/tenancy';
-import { randomToken, tokenDigest } from '../../../platform/tokens';
-import { atomicallyOn } from '../../../platform/transactions';
-import { recordAudit } from '../../../modules/audit/audit';
-import type { GitHubAppSettings } from '../../../modules/setup/settings';
+import type { Clock } from '../../platform/clock';
+import type { CredentialCipher } from '../../platform/crypto';
+import { AppError } from '../../platform/errors';
+import type { Logger } from '../../platform/logging';
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { randomToken, tokenDigest } from '../../platform/tokens';
+import { atomicallyOn } from '../../platform/transactions';
+import { recordAudit } from '../audit/audit';
+import type { GitHubAppSettings } from '../setup/settings';
 import {
   GitHubRateLimited,
   GitHubRevocationRefused,
@@ -45,15 +46,14 @@ import {
   type GitHubAppApi,
   type GitHubAppUrls,
   type UserTokens,
-} from '../../../platform/github-app-api';
-import { appJwt } from '../../../platform/github-app-key';
-import type { ErasureServices } from '../../../modules/users/erasure';
+} from '../../platform/github-app-api';
+import { appJwt } from '../../platform/github-app-key';
 
 /** How long a trip to GitHub and back may take: GitHub's own codes last ten minutes. */
 const HANDSHAKE_TTL_MS = 10 * 60 * 1000;
 
 export interface GitHubAppDependencies {
-  readonly database: ChatDb;
+  readonly database: Executor;
   readonly clock: Clock;
   readonly cipher: CredentialCipher;
   readonly log: Logger;
@@ -205,7 +205,7 @@ export const startAuthorization = async (
 
 /** A person's tokens kept, under their row's lock: one row per person, the seal bound to it. */
 export const keepAuthorization = async (
-  executor: ChatDb,
+  executor: Executor,
   { clock, cipher }: Pick<GitHubAppDependencies, 'clock' | 'cipher'>,
   userId: string,
   account: GitHubAccount,
@@ -248,6 +248,16 @@ export const forgetAuthorization = async (
   await database.deleteFrom('github_user_authorizations').where('user_id', '=', userId).execute();
 };
 
+/**
+ * What revoking at GitHub needs once an erasure has committed: the erasure's own services (`ErasureServices`), named
+ * here so this file does not import the erasure that imports it.
+ */
+export interface RevocationServices {
+  readonly log: Logger;
+  readonly cipher: CredentialCipher;
+  readonly githubApp: { readonly app: GitHubAppSettings | undefined; readonly api: GitHubAppApi };
+}
+
 /** What the log says when the renewal an expired access token needed could not be had. */
 const REFRESH_REFUSED = 'GitHub refused the refresh token';
 const NO_REFRESH_TOKEN = 'the access token was refused and no refresh token is kept';
@@ -267,7 +277,7 @@ const isRefusedToken = (error: unknown): boolean =>
  * throws.
  */
 export const revokeErasedAuthorization = async (
-  { log, cipher, githubApp }: ErasureServices,
+  { log, cipher, githubApp }: RevocationServices,
   sealed: {
     readonly id: string;
     readonly access_token_encrypted: string;
@@ -394,7 +404,7 @@ export const completeCallback = async (
 };
 
 /** Where a trip returns to: the workspace's Integrations page, or the path the person came from. */
-const placeOf = async (database: ChatDb, trip: Handshake): Promise<string> => {
+const placeOf = async (database: Executor, trip: Handshake): Promise<string> => {
   if (trip.purpose === 'authorize') return trip.return_to ?? '/';
   const workspace =
     trip.workspace_id === null

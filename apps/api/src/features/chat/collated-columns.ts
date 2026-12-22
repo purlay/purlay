@@ -11,7 +11,6 @@ export const CHAT_COLLATED_COLUMNS: readonly CollatedColumn[] = [
   ['missed_mail_letters', 'stop_digest'],
   ['github_repo_feeds', 'repository_full_name'],
   ['github_deliveries', 'delivery_id'],
-  ['github_app_handshakes', 'state_digest'],
   ['github_app_deliveries', 'delivery_id'],
   ['github_app_deliveries', 'body_digest'],
   ['github_operations', 'content_digest'],

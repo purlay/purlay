@@ -38,6 +38,7 @@ import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { revokeAllSessions } from '../auth/sessions';
 import { authenticatedWithin } from '../auth/authentication-evidence';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
+import { forgetGitHubConnectionOf } from '../github/erasure';
 import type { Hooks } from '../../platform/hooks';
 import { PUSH_PERSON_LOCK } from '../../platform/push-policy';
 
@@ -333,9 +334,13 @@ export const eraseAccount = async (
   // What the modules keep for a person — chat's saved searches and messages, followed threads, inbox and
   // missed-mail letters — forgotten by the hooks, here, in this transaction (D-250).
   const afterCommit: AfterErasure[] = [];
-  await userErased.run(executor, person.id, (task) => {
+  const later = (task: AfterErasure): void => {
     afterCommit.push(task);
-  });
+  };
+  // What the GitHub App holds of them (D-246, D-461): after the `users` row took its placeholder name, which a
+  // personal installation's login is replaced with, and revoked at GitHub once this has committed.
+  await forgetGitHubConnectionOf(executor, person.id, later);
+  await userErased.run(executor, person.id, later);
   // A copy of their own data they asked for (D-241): no longer downloadable, its archive swept.
   await endPersonalExports(executor, clock, person.id);
   // Native membership remains anonymised; its external identity must not remain recoverable.

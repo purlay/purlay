@@ -62,6 +62,7 @@ import { companyIdentityRoutes } from './routes/company-identity-routes';
 import { workspaceSecurityRoutes } from './routes/workspace-security-routes';
 import { workspaceProvisioningRoutes } from './routes/workspace-provisioning-routes';
 import { workspaceDirectoryRoutes } from './routes/workspace-directory-routes';
+import { githubAppRoutes } from './routes/github-app-routes';
 import { attachmentRoutes } from './routes/attachment-routes';
 import { clientRoutes } from './routes/client-routes';
 import { errorHook } from './error-hook';
@@ -352,6 +353,12 @@ export const createApp = (given: Dependencies): HttpApplication => {
     workspaceSecurityRoutes(context, cipher),
     workspaceProvisioningRoutes(context),
     workspaceDirectoryRoutes(context),
+    githubAppRoutes(context, {
+      cipher,
+      settings: githubAppSettings,
+      api: appApi,
+      urls: githubUrls,
+    }),
     ...moduleRoutes,
     attachmentRoutes(context),
     clientRoutes(context),

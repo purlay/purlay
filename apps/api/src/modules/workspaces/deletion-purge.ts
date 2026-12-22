@@ -68,6 +68,9 @@ export const CORE_REMAINING_TABLES = [
   'workspace_modules',
   'workspace_quotas',
   'outbox_ledger',
+  // The workspace's GitHub App installation and the trips to GitHub its owner started (D-461).
+  'github_app_installations',
+  'github_app_handshakes',
 ] as const;
 
 /** A table with a `workspace_id` to empty it by. */

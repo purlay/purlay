@@ -1,7 +1,8 @@
 /**
- * GitHub issues from a thread over HTTP (D-246 §2, `API.md` §7): the repositories a person may choose and the
- * creation of an issue. Each route takes the session, validates, calls one function of
- * `features/chat/integrations/github-issues.ts` and says which of the four outcomes it came to.
+ * GitHub issues from a thread over HTTP (D-246 §2, `API.md` §7): the creation of an issue and the link to work that
+ * exists. Each route takes the session, validates, calls one function of
+ * `features/chat/integrations/github-issues.ts` and says which of the four outcomes it came to. The repositories a
+ * person may choose are the core's route (D-461).
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import type { ChatRouteDependencies } from './dependencies';
@@ -11,35 +12,15 @@ import {
   LinkGitHubWorkRequest,
   type GitHubWorkLink,
   type GitHubIssueOutcome,
-  type GitHubRepositoryList,
 } from '@purlay/types';
-import {
-  allowedRepositories,
-  createIssue,
-  linkWork,
-  type GitHubIssueDependencies,
-} from '../integrations/github-issues';
+import { createIssue, linkWork, type GitHubIssueDependencies } from '../integrations/github-issues';
 import type { SessionAuth } from '../../../modules/auth/sessions';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
 
 export interface GitHubIssueRouteDependencies extends GitHubIssueDependencies {
   readonly auth: SessionAuth;
 }
-
-/** `GET /api/workspaces/:workspaceId/github-repositories` — any member: what they may choose, never more. */
-const readGitHubRepositories = async (
-  dependencies: GitHubIssueRouteDependencies,
-  request: Request,
-  workspaceId: string,
-): Promise<GitHubRepositoryList> => {
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireWorkspaceMembership(dependencies.database, userId, workspaceId);
-  return {
-    repositories: [...(await allowedRepositories(dependencies, context.workspaceId, userId))],
-  };
-};
 
 /** What status each outcome is answered with: made is `201`, being made or not known `202`, refused `200`. */
 const STATUS_OF_OUTCOME: Readonly<Record<GitHubIssueOutcome['status'], 200 | 201 | 202>> = {
@@ -82,11 +63,6 @@ export const githubIssueRoutes = (
   wiring: GitHubWiring,
 ): AnyElysia =>
   new Elysia()
-    .get(
-      '/api/workspaces/:workspaceId/github-repositories',
-      async ({ request, params }) =>
-        await readGitHubRepositories(wiring.githubIssues(), request, params.workspaceId),
-    )
     .post('/api/messages/:messageId/github-link', async ({ request, params, body, set }) => {
       const { link, created } = await linkGitHubWork(
         wiring.githubIssues(),

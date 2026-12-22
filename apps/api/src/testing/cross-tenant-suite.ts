@@ -48,7 +48,7 @@ import {
 import { aRecordingOutbox, NOW, testDependencies } from './doubles';
 import { aGitHubAppStub, GITHUB_APP_STUB } from './github-app-stub';
 import { aGitHubStub } from './github-stub';
-import { keepAuthorization } from '../features/chat/integrations/github-app';
+import { keepAuthorization } from '../modules/github/app';
 import { credentialCipher } from '../platform/crypto';
 import { DEVELOPMENT_ENCRYPTION_KEY } from '../platform/config';
 import { fixedClock } from '../platform/clock';

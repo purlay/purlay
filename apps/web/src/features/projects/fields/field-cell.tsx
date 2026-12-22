@@ -95,6 +95,7 @@ export const fieldValueOf = (
     }
     case 'multi_select': {
       const chosen = optionsOf(field, value);
+      if (chosen.length === 0) return null;
       const shown = chosen.slice(0, fit);
       const more = chosen.length - shown.length;
       return (
@@ -226,8 +227,10 @@ export interface FieldCellOptions {
 /** A field's cell in a List row, keyed by its column (drawn with its row, which is memoised): one node while empty. */
 export const fieldCellOf = (key: string, options: FieldCellOptions): React.JSX.Element => {
   const { t, locale, field, value, colIndex, cell, edits, people, editor } = options;
-  const empty = value === undefined;
-  const href = empty ? null : openAddressOf(field, value);
+  // A value the field no longer reads (its options gone since) is drawn, named and hinted as an empty cell.
+  const shown = value === undefined ? null : fieldValueOf(t, locale, field, value, people);
+  const empty = shown === null;
+  const href = value === undefined ? null : openAddressOf(field, value);
   return (
     <div
       key={key}
@@ -250,7 +253,7 @@ export const fieldCellOf = (key: string, options: FieldCellOptions): React.JSX.E
         empty && edits && 'field-hint',
       )}
     >
-      {empty ? null : fieldValueOf(t, locale, field, value, people)}
+      {shown}
       {href === null
         ? null
         : openAction(

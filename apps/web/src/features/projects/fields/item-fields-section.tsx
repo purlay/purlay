@@ -70,8 +70,10 @@ const FieldRow = ({
   const { item, canEdit, people } = props;
   const value = item.values?.[placeKey(place)];
   const none = <span className="text-ink-tertiary">{t(noneOf(field.kind))}</span>;
+  // A value the field no longer reads (its options gone since) reads as none, as in its List cell.
   const shown =
-    value === undefined ? none : fieldValueOf(t, locale, field, value, people, PANEL_CHOICES);
+    (value === undefined ? null : fieldValueOf(t, locale, field, value, people, PANEL_CHOICES)) ??
+    none;
   const href = value === undefined ? null : openAddressOf(field, value);
   const open = href === null ? null : <OpenAddress field={field} href={href} />;
   const after = props.after?.(field, place);

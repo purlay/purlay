@@ -27,6 +27,7 @@ import {
   auditActionsOf,
   messageActionsOf,
   noticesOf,
+  phoneCreateOf,
   running,
   sidebarModule,
 } from './registry';
@@ -390,5 +391,23 @@ describe('what the modules add to a chat message’s menu (D-460)', () => {
       expect(tr[action.label]).toBeTruthy();
       if (action.shortcut !== undefined) expect(action.shortcut).toMatch(/^[A-Z]$/);
     }
+  });
+});
+
+describe('what the person can make from anywhere on a phone (D-450)', () => {
+  test('is Projects’ New idea where Projects runs, and nothing for a guest or where it does not', () => {
+    const create = phoneCreateOf(['chat', 'projects'], false);
+    expect(create?.label).toBe('projects.ideas.new');
+    expect(create?.glyph).toBe('idea');
+    expect(phoneCreateOf(['chat'], false)).toBeNull();
+    expect(phoneCreateOf(['chat', 'projects'], true)).toBeNull();
+  });
+
+  test('is named in both languages', () => {
+    const create = phoneCreateOf(['projects'], false);
+    expect(create).not.toBeNull();
+    if (create === null) return;
+    expect(en[create.label]).toBe('New idea');
+    expect(tr[create.label]).toBe('Yeni fikir');
   });
 });

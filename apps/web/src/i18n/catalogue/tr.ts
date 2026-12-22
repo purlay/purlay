@@ -913,6 +913,7 @@ export const tr = {
   'nav.description': 'Kanallar, kişiler ve açık sorular',
   'nav.description.noChat': 'Çalışma alanının yerleri ve listeleri',
   'nav.close': 'Gezinmeyi kapat',
+  'nav.createFailed': 'Açılmadı. Bağlantınızı kontrol edip tekrar deneyin.',
   'nav.sidebar.hide': 'Kenar çubuğunu gizle',
   'nav.sidebar.shortcut': 'Kenar çubuğunu gizle ya da göster',
 

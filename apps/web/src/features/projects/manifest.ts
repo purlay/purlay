@@ -95,6 +95,13 @@ export const projects = defineModule({
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
     { route: 'projectsIdeas', glyph: 'idea', label: 'projects.ideas.title', fullMembers: true },
   ],
+  // New idea from anywhere on a phone (D-450): chat's header and the drawer's head draw it; never a guest's, as Fikirler is not.
+  phoneCreate: {
+    label: 'projects.ideas.new',
+    glyph: 'idea',
+    fullMembers: true,
+    load: () => import('./ideas/new-idea-anywhere'),
+  },
   // Each project by its name and New item on a project's screen: rows from the module's own data, in a chunk of their own.
   paletteSource: { load: () => import('./palette-source') },
   // The keys a project's List, Board and item panel answer, in a group of their own (Task 3.17).

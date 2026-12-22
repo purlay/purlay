@@ -74,7 +74,7 @@ const REQUEST_ID_SHOWN = 9;
  * 6 s of a plain line, which is read but not acted on, so a slow reader or a keyboard user reaches it (WCAG 2.2.1). Hover and
  * focus still hold it while they are on it.
  */
-const ACTION_TOAST_MS = 12_000;
+export const ACTION_TOAST_MS = 12_000;
 
 /** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
 const workStore = createToastStore(browserSchedule);

@@ -21,6 +21,7 @@ import { GroupFace } from '../../../ui/group-face';
 import { cn } from '../../../ui/cn';
 import { useOpenCount } from '../questions/use-open-count';
 import { NavToggle } from '../../shell/nav';
+import { PhoneCreateHeadButton } from '../../shell/phone-create';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { IconButton } from '../../../ui/icon-button';
@@ -308,6 +309,8 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
             )}
           </>
         )}
+        {/* What the person can make from anywhere, on a phone alone, last and filled (D-450: New idea). */}
+        <PhoneCreateHeadButton />
       </div>
     </header>
   );

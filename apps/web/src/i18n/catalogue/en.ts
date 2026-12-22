@@ -907,6 +907,7 @@ export const en = {
   'nav.description': 'Channels, people and open questions',
   'nav.description.noChat': 'Places of the workspace and their lists',
   'nav.close': 'Close navigation',
+  'nav.createFailed': 'It did not open. Check your connection and try again.',
   'nav.sidebar.hide': 'Hide sidebar',
   'nav.sidebar.shortcut': 'Hide or show the sidebar',
 

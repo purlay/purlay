@@ -39,6 +39,12 @@ const sizeClasses = {
    * it fits the band, and every target on the bar is the same (above the 24px WCAG minimum).
    */
   bar: 'h-control aspect-square rounded-md text-ink-muted hover:bg-surface-200 hover:text-ink active:bg-border-subtle active:text-ink aria-pressed:text-ink',
+  /**
+   * The one thing a header offers to make (D-450: chat's phone New idea), filled as a primary button is, its ring outside
+   * with its gap: inset, a blue ring on a blue fill was not seen.
+   */
+  primary:
+    'h-control max-narrow:h-touch aspect-square rounded-md bg-accent text-on-accent shadow-card hover:bg-accent-hover active:bg-accent-hover active:brightness-90 focus-visible:outline-offset-focus',
   rail: 'size-rail-item rounded-row text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink max-narrow:h-touch max-narrow:w-touch',
   /** A control in the sidebar, on the navigation's tone (D-118). */
   nav: 'h-control max-narrow:h-touch aspect-square rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink',

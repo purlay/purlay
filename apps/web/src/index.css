@@ -308,6 +308,17 @@
   }
 }
 
+/*
+ * Chat's phone header's own New idea (D-450): drawn below the drawer's line (`size-narrow`), and not on the narrowest windows,
+ * where one more control left the channel's name no width at all (0px at 320px); the drawer's button stands there alone.
+ */
+@utility phone-head-create {
+  display: none;
+  @media (width >= 360px) and (width < 900px) {
+    display: inline-flex;
+  }
+}
+
 /* Inside the dark toast the keyboard's line is the light blue that reads on it, in both themes (polish v5.2). */
 @utility work-inverse {
   --focus-ring: var(--focus-on-inverse);

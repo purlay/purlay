@@ -18,9 +18,6 @@ import {
 import { KIND, KIND_GROUPS } from './field-kinds';
 import { useFieldManagement } from './field-management';
 
-/** The head cell of the "+" that adds a field, as the keys that walk the heads name it. */
-export const ADD_FIELD = 'add-field';
-
 /** The kind menu's items: one a kind, its glyph and what it holds; at the limit, why none is offered. */
 export const KindChoices = ({
   count,
@@ -125,8 +122,7 @@ export const AddFieldHead = ({
     <div
       role="gridcell"
       aria-colindex={colIndex}
-      // Over the head row's end, as the approved screen has it, not a track of its own: no column loses room to it, and the rows have no cell under it.
-      className="absolute inset-y-0 right-1 flex items-center"
+      className="flex h-full items-center justify-center bg-table-head"
     >
       <WorkMenu
         align="end"

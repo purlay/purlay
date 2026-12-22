@@ -1,0 +1,3 @@
+### Added
+
+- **Projects** — a Board view shows the project's fields its owner turns on in Card options, under "This project's fields": each value on one line under the card's badges, in the List's marks (a choice's dot and name, a person's face, an amount or a day after its glyph, a ticked box as "✓" and the field's name), an empty value taking no room, each field named under the pointer and to a screen reader. A new field starts hidden on every Board. Group offers the project's single-select fields too: a column per option in its order and colour, Empty last, and a card carried to another column takes that option, said with Undo (Empty clears it). Card options' card-lines heading now reads "Shown on the card". (D-457)

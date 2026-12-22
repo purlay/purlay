@@ -96,6 +96,12 @@ after it.
     and the key's form, not the field's kind, and the List draws one that does not fit the kind as the default. The
     calculation is over the work the List shows (the filter and the search applied, folded or not, stages left out), as
     its other totals are (D-445), counted on from the last count as items change, a sum exact to the field's four decimals.
+    **On a Board** (F7, 2026-12-22, no contract change): `columns.order` (`cols=` in the address) names the fields its cards
+    show, field references only and no widths, none until the view's owner shows one, so a field made later starts hidden on
+    every card; a Board saved before fields shows none. `group` may name a single-select field, whose options are the columns
+    in their order, Empty last; a card carried to a column sets the value, through the item's one change (a drop on Empty
+    clears it). A field gone since, or no longer a single select, leaves the statuses' columns. A Board definition whose
+    `columns` hold anything else is a later build's and is never saved over (D-431).
 12. **Trail**: `project.fields_changed` for a field or an option made, renamed or deleted (their words, as
     `project.labels_changed`), a field's first options each, as an option made later is; a new format, tone or order is not recorded, nor an item's values (as its other fields are not).
 13. **Exports and erasure.** The workspace's export holds all four tables; a person's own export holds none (the work's, not a

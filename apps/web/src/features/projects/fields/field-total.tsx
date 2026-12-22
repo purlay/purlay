@@ -13,6 +13,7 @@ import {
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { FootCellAttributes } from '../../../ui/windowed-rows';
 import { WorkMenu, WorkMenuChoice, WorkMenuSeparator } from '../parts/work-menu';
 import type { FieldColumns } from './field-cell';
@@ -56,7 +57,7 @@ const Shown = ({
       {words.value === null ? (
         <>
           <span aria-hidden="true">–</span>
-          <span className="sr-only">{t('projects.fields.calc.noValue')}</span>
+          <VisuallyHidden>{t('projects.fields.calc.noValue')}</VisuallyHidden>
         </>
       ) : (
         <span className="truncate">{words.value}</span>

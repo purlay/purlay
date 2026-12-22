@@ -45,6 +45,19 @@ const BASE = [
   ],
   ['modules/github/app', ['GitHubAppDependencies', 'requireApp']],
   ['modules/github/connection-events', ['applyConnectionEvent', 'ConnectionEvent']],
+  // The rules of opening an issue recoverably, over a module's own tables (D-454 §3).
+  [
+    'modules/github/issue-operations',
+    [
+      'answered',
+      'contentDigest',
+      'endedRow',
+      'IssueOnGitHub',
+      'IssueOperationStore',
+      'markedBody',
+      'post',
+    ],
+  ],
   ['modules/github/sweep', ['sweepGitHubHandshakes']],
   ['modules/push/notices'],
   ['modules/workers/module-workers'],
@@ -81,7 +94,6 @@ export const EXTRA = {
     ['platform/client-key'],
     ['platform/crypto', ['CredentialCipher', 'SealBroken']],
     ['platform/frame-handlers'],
-    ['platform/github-app-api'],
     ['platform/hooks'],
     ['platform/letter'],
     ['platform/mail'],
@@ -92,7 +104,7 @@ export const EXTRA = {
 };
 
 /** The most lines `EXTRA` may hold in all: a module joins it only with this raised in the same change. */
-export const EXTRA_CAP = 28;
+export const EXTRA_CAP = 27;
 
 const MESSAGE =
   'A module imports only what `scripts/module-reach.mjs` opens to it: the rest of the core is reached through a port, an event or the manifest, and a new core file is closed to every module. (D-250 rule 10, MODULES.md §4)';

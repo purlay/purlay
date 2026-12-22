@@ -19,11 +19,12 @@
  *   the marker, and only ever posts if no operation was claimed at all. After fifteen minutes of reads that never
  *   show it, or twenty looks, it is refused as not created. A limit is waited out, as `Retry-After` says, by the
  *   client: nothing here sleeps or retries on its own.
+ *   The rules of the claim, the post and the finding are the core's (`modules/github/issue-operations.ts`, D-454 §3);
+ *   chat keeps them in `github_operations` and `github_links`.
  * - **Linking resolves nothing.** The issue is linked to the root and the thread is told; the question's state
  *   and every notification are untouched (D-12, D-134 §7).
  * - **Audited by identifier**: who, which repository, which issue — never a title or a body.
  */
-import { createHash } from 'node:crypto';
 import type { ChatDb } from '../schema';
 import {
   githubIssueMarker,
@@ -32,7 +33,6 @@ import {
   GitHubLink,
   type CreateGitHubIssueRequest,
   type GitHubIssueOutcome,
-  type GitHubIssueRefusal,
   type GitHubWorkLink,
   type LinkGitHubWorkRequest,
 } from '@purlay/types';
@@ -41,7 +41,6 @@ import { AppError } from '../../../platform/errors';
 import type { EventBus } from '../../../platform/events';
 import { atomicallyOn } from '../../../platform/transactions';
 import { recordAudit } from '../../../modules/audit/audit';
-import { GitHubUnavailable, type IssueOnGitHub } from '../../../platform/github-app-api';
 import { requireApp, type GitHubAppDependencies } from '../../../modules/github/app';
 import {
   asCaller,
@@ -49,8 +48,16 @@ import {
   installationTokenOf,
   personOf,
   repositoriesOf,
-  translated,
 } from '../../../modules/github/access';
+import {
+  answered,
+  contentDigest,
+  endedRow,
+  markedBody,
+  post,
+  type IssueOnGitHub,
+  type IssueOperationStore,
+} from '../../../modules/github/issue-operations';
 import { workLinkOf } from './github-work';
 import { announce, tell } from './github-work-events';
 
@@ -59,13 +66,6 @@ export interface GitHubIssueDependencies extends Omit<GitHubAppDependencies, 'da
   readonly database: ChatDb;
   readonly bus: EventBus;
 }
-
-/** An operation claimed and never answered this long ago is taken as not answered. */
-const PENDING_STALE_MS = 2 * 60_000;
-/** After this long of GitHub's reads never showing an issue, it was not made. */
-const RECONCILE_GIVE_UP_MS = 15 * 60_000;
-/** Looks at GitHub for one operation, as `github_operations_attempts_bounded` holds. */
-const RECONCILE_ATTEMPTS_MAX = 20;
 
 const invalid = (field: string, message: string): AppError =>
   new AppError({
@@ -90,10 +90,10 @@ interface Operation {
   readonly updated_at: Date;
 }
 
+type Created = Extract<GitHubIssueOutcome, { status: 'created' }>;
+
 const digestOf = (input: CreateGitHubIssueRequest): string =>
-  createHash('sha256')
-    .update(JSON.stringify([input.repositoryId, input.title, input.body, input.copyPrivateText]))
-    .digest('hex');
+  contentDigest([input.repositoryId, input.title, input.body, input.copyPrivateText]);
 
 const operationOf = async (
   database: ChatDb,
@@ -109,46 +109,6 @@ const operationOf = async (
     .where('client_request_id', '=', clientRequestId)
     .executeTakeFirst();
 
-const REFUSALS: ReadonlySet<string> = new Set<GitHubIssueRefusal>([
-  'no-access',
-  'issues-disabled',
-  'invalid',
-  'not-created',
-]);
-
-const refusedOutcome = (reason: string | null): GitHubIssueOutcome => {
-  if (reason === null || !REFUSALS.has(reason)) {
-    throw new Error('a refused operation holds a reason the contract does not name');
-  }
-  return { status: 'refused', reason: reason as GitHubIssueRefusal };
-};
-
-/** An operation's end, written in a statement of its own: it stands whatever is answered. */
-const settle = async (
-  dependencies: Pick<GitHubIssueDependencies, 'database' | 'clock'>,
-  operation: Pick<Operation, 'id'>,
-  change:
-    | { readonly status: 'unknown'; readonly attempts?: number }
-    | { readonly status: 'refused'; readonly reason: GitHubIssueRefusal },
-): Promise<void> => {
-  await dependencies.database
-    .updateTable('github_operations')
-    .set({
-      status: change.status,
-      reason: change.status === 'refused' ? change.reason : null,
-      ...(change.status === 'unknown' && change.attempts !== undefined
-        ? { attempts: change.attempts }
-        : {}),
-      updated_at: dependencies.clock.now(),
-    })
-    .where('id', '=', operation.id)
-    .execute();
-};
-
-const dropped = async (database: ChatDb, operation: Pick<Operation, 'id'>): Promise<void> => {
-  await database.deleteFrom('github_operations').where('id', '=', operation.id).execute();
-};
-
 /**
  * The issue exists: the operation is `created`, the root is linked, the trail has it and the thread is told —
  * all or none, in one transaction; the thread is told after it commits.
@@ -159,7 +119,7 @@ export const finishOperation = async (
   actorId: string,
   operation: Operation,
   issue: IssueOnGitHub,
-): Promise<GitHubIssueOutcome> => {
+): Promise<Created> => {
   const { database, clock } = dependencies;
   const done = await atomicallyOn(database)(async (transaction) => {
     const now = clock.now();
@@ -216,50 +176,39 @@ export const finishOperation = async (
   return { status: 'created', link: done.link };
 };
 
-/** GitHub's reads, as the installation: the issue that ends in the operation's marker, if there is one. */
-const sighted = async (
+/** Chat's operations and links, as the core's rules of a recoverable issue keep them (D-454 §3). */
+const storeOf = (
   dependencies: GitHubIssueDependencies,
-  operation: Operation,
-): Promise<IssueOnGitHub | undefined> => {
-  const installation = await installationOf(dependencies.database, operation.workspace_id);
-  const token = await installationTokenOf(dependencies, installation.installationId);
-  // From a minute before the operation was claimed, a clock's slack, to now.
-  const since = new Date(new Date(operation.created_at).getTime() - 60_000);
-  const issues = await dependencies.api.issuesSince(token, operation.repository_full_name, since);
-  return issues.find((issue) => issue.body.trimEnd().endsWith(operation.marker));
-};
-
-/**
- * What became of an `unknown` operation, found by GitHub's reads and never by posting again: the issue (created),
- * nothing yet (still unknown), or — past fifteen minutes or twenty looks — nothing ever (refused as not created).
- */
-const reconcile = async (
-  dependencies: GitHubIssueDependencies,
-  target: VisibleMessage,
+  channelId: string,
   actorId: string,
-  operation: Operation,
-): Promise<GitHubIssueOutcome> => {
-  const { clock } = dependencies;
-  let issue: IssueOnGitHub | undefined;
-  try {
-    issue = await sighted(dependencies, operation);
-  } catch (error) {
-    // Not heard from GitHub: still not known, and not a look at it.
-    if (error instanceof GitHubUnavailable) return { status: 'unknown' };
-    throw await translated(dependencies, actorId, error);
-  }
-  if (issue !== undefined)
-    return await finishOperation(dependencies, target.context.channelId, actorId, operation, issue);
-  const attempts = operation.attempts + 1;
-  const late =
-    clock.now().getTime() - new Date(operation.created_at).getTime() >= RECONCILE_GIVE_UP_MS;
-  if (late || attempts >= RECONCILE_ATTEMPTS_MAX) {
-    await settle(dependencies, operation, { status: 'refused', reason: 'not-created' });
-    return { status: 'refused', reason: 'not-created' };
-  }
-  await settle(dependencies, operation, { status: 'unknown', attempts });
-  return { status: 'unknown' };
-};
+): IssueOperationStore<Operation, Created> => ({
+  settle: async (operation, end): Promise<void> => {
+    await dependencies.database
+      .updateTable('github_operations')
+      .set(endedRow(end, dependencies.clock.now()))
+      .where('id', '=', operation.id)
+      .execute();
+  },
+  drop: async (operation): Promise<void> => {
+    await dependencies.database
+      .deleteFrom('github_operations')
+      .where('id', '=', operation.id)
+      .execute();
+  },
+  finish: async (operation, issue) =>
+    await finishOperation(dependencies, channelId, actorId, operation, issue),
+  created: async (operation): Promise<Created> => {
+    const link = await dependencies.database
+      .selectFrom('github_links')
+      .select(['id', 'repository_full_name', 'kind', 'number', 'title', 'state', 'origin'])
+      .where('root_id', '=', operation.root_id)
+      .where('repository_id', '=', operation.repository_id)
+      .where('kind', '=', 'issue')
+      .where('number', '=', operation.issue_number ?? 0)
+      .executeTakeFirstOrThrow();
+    return { status: 'created', link: workLinkOf(link) };
+  },
+});
 
 /** A request this person already made, answered as it was; never asks GitHub whether they may. */
 const replay = async (
@@ -275,23 +224,12 @@ const replay = async (
       message: 'That request id was used for something else. Start again.',
     });
   }
-  if (operation.status === 'refused') return refusedOutcome(operation.reason);
-  if (operation.status === 'created') {
-    const link = await dependencies.database
-      .selectFrom('github_links')
-      .select(['id', 'repository_full_name', 'kind', 'number', 'title', 'state', 'origin'])
-      .where('root_id', '=', operation.root_id)
-      .where('repository_id', '=', operation.repository_id)
-      .where('kind', '=', 'issue')
-      .where('number', '=', operation.issue_number ?? 0)
-      .executeTakeFirstOrThrow();
-    return { status: 'created', link: workLinkOf(link) };
-  }
-  const stale =
-    dependencies.clock.now().getTime() - new Date(operation.updated_at).getTime() >=
-    PENDING_STALE_MS;
-  if (operation.status === 'pending' && !stale) return { status: 'pending' };
-  return await reconcile(dependencies, target, actorId, operation);
+  return await answered(
+    dependencies,
+    storeOf(dependencies, target.context.channelId, actorId),
+    actorId,
+    operation,
+  );
 };
 
 /**
@@ -363,29 +301,14 @@ export const createIssue = async (
     if (raced === undefined) throw new Error('an operation claimed twice is not there');
     return await replay(dependencies, target, userId, raced, digest);
   }
-  const operation = sent.claimed;
-  const text = input.body === '' ? marker : `${input.body}\n\n${marker}`;
-  let made: Awaited<ReturnType<GitHubIssueDependencies['api']['createIssue']>>;
-  try {
-    made = await dependencies.api.createIssue(sent.person.token, operation.repository_full_name, {
-      title: input.title,
-      body: text,
-    });
-  } catch (error) {
-    if (error instanceof GitHubUnavailable) {
-      // Whether it was made is not known: never posted again, found by its marker.
-      await settle(dependencies, operation, { status: 'unknown', attempts: 0 });
-      return { status: 'unknown' };
-    }
-    // Nothing was made, or the person's access is gone: the claim is given back so a retry may be made.
-    await dropped(database, operation);
-    throw await translated(dependencies, userId, error);
-  }
-  if ('refused' in made) {
-    await settle(dependencies, operation, { status: 'refused', reason: made.refused });
-    return { status: 'refused', reason: made.refused };
-  }
-  return await finishOperation(dependencies, target.context.channelId, userId, operation, made);
+  return await post(
+    dependencies,
+    storeOf(dependencies, target.context.channelId, userId),
+    userId,
+    sent.person,
+    sent.claimed,
+    { title: input.title, body: markedBody(input.body, marker) },
+  );
 };
 
 /** The contract's own pattern for an address, so what is accepted and what is taken apart cannot differ. */

@@ -42,9 +42,22 @@ export type FieldColumns = ReadonlyMap<
 /** How many of a multi-select's choices a cell shows before "+n": the approved screens' two. */
 const CHOICES_SHOWN = 2;
 
-/** A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). */
-const optionMark = (option: ProjectFieldOption): React.JSX.Element => (
-  <span key={option.id} className="inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap">
+/** How much faster than the first a later choice of a multi-select narrows: it is all but gone before the first is cut. */
+const GIVES_WAY_FIRST: React.CSSProperties = { flexShrink: 1000 };
+
+/**
+ * A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). A multi-select's first keeps its whole
+ * name while the cell has room for it (`first`): the later ones give way first, so a narrow cell reads one name, not two halves.
+ */
+const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element => (
+  <span
+    key={option.id}
+    className={cn(
+      'inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap',
+      !first && 'overflow-hidden',
+    )}
+    style={first ? undefined : GIVES_WAY_FIRST}
+  >
     <span
       aria-hidden="true"
       className={cn('size-1-5 shrink-0 rounded-pill bg-current', DOT_TEXT[hueOfTone(option.tone)])}
@@ -91,7 +104,7 @@ export const fieldValueOf = (
             fit > CHOICES_SHOWN && 'flex-wrap gap-y-1',
           )}
         >
-          {shown.map(optionMark)}
+          {shown.map((option, at) => optionMark(option, at === 0))}
           {more > 0 ? (
             <span className="shrink-0 text-ink-tertiary tabular-nums">
               <span aria-hidden="true">{`+${String(more)}`}</span>

@@ -18,7 +18,7 @@ export type LifecycleGroupId = 'shipped' | 'way' | 'waiting' | 'stopped' | 'merg
 export interface LifecycleGroup {
   readonly id: LifecycleGroupId;
   /** A Yayında group's release, `null` for work that shipped under no milestone and for every other group. */
-  readonly release: Pick<IdeaRelease, 'title' | 'finishedAt'> | null;
+  readonly release: IdeaRelease | null;
   readonly ideas: readonly Idea[];
 }
 
@@ -71,10 +71,7 @@ export const lifecycleGroupsOf = (ideas: readonly Idea[]): readonly LifecycleGro
     const held = releases.get(key);
     if (held === undefined)
       releases.set(key, {
-        release:
-          idea.release === null
-            ? null
-            : { title: idea.release.title, finishedAt: idea.release.finishedAt },
+        release: idea.release,
         ideas: [idea],
         at,
       });

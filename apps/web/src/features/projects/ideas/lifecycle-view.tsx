@@ -145,7 +145,8 @@ const LifecycleView = ({
             const headingId = `lifecycle-group-${String(index)}`;
             return (
               <section
-                key={`${group.id}-${group.release?.title ?? ''}`}
+                // By the milestone, not its title: two projects may each have a v1.0.
+                key={`${group.id}-${group.release?.itemId ?? ''}`}
                 aria-labelledby={headingId}
                 className="not-first:border-t-hairline border-table-divider"
               >

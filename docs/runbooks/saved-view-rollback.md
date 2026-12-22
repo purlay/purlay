@@ -24,10 +24,13 @@ moves both together. The order is therefore by release, not by process:
    clauses D-431 added. The floor repeats at every extension of the contract: labels add a grouping (`label`) and a filter
    clause (`labels`), and once a web writes those, the floor is the release that let the API accept them.
 4. A project's own fields (D-457) extend it again: a field is named `f:<field id>` in `columns`, `hidden`, a sort or the
-   grouping, and filtered by the `fields` clause. The release whose API accepts them comes first, and its web writes none.
-   **Once a web writes field references, the floor is the release whose API accepts them**: an older API leaves every view
-   that names a field out of the list, with the effects below. A view keeps a reference to a field deleted since, as it
-   keeps one to a label: it is stored as written and names nothing.
+   grouping, and filtered by the `fields` clause (an option, a person or none; Yes or No; Filled or Empty; a number's at
+   least and at most; a day's past, this week, this month or none). The API that accepts them and the web that writes them
+   (F6: the List sorted, grouped, filtered by a field and a field hidden, `hide=` and `field=` in the address) ship in **one
+   release, v0.19.0**, so there is no release between them to fall back to. **From v0.19.0 on, the floor is v0.19.0**: an
+   older API leaves every view that names a field out of the list, with the effects below. A view keeps a reference to a
+   field deleted since, as it keeps one to a label: it is stored as written, the web passes it over without a word, and a
+   Save there writes the view without it.
 5. A Board's hidden columns (D-464) add the `lanes` clause: `hidden`, column keys, and `empty: 'hidden'`. **Its API and the
    web that writes it ship in the same release**, so that release is the floor from its first view saved with a column
    hidden: an older API leaves every view holding `lanes` out of the list, with the effects below. A key the view's grouping
@@ -77,6 +80,9 @@ WHERE definition::text LIKE '%"f:%'
 GROUP BY visibility;
 ```
 
+The second query counts every shape of a field's clause, the number's bounds and the day's ranges too, as each is held
+under `filter.fields`.
+
 Before choosing a target older than the release with a Board's hidden columns (D-464), the views that hold them:
 
 ```sql
@@ -86,7 +92,8 @@ WHERE definition ? 'lanes'
 GROUP BY visibility;
 ```
 
-No rows: the rollback hides nothing. Any rows: roll back only to the D-431 release or later. If the older image is unavoidable,
+No rows: the rollback hides nothing. Any rows: roll back only to the release named above (the D-431 release for the first
+query, v0.19.0 for the second, the D-464 release for the third) or later. If the older image is unavoidable,
 for example because a later release's migration must be undone by restoring a backup (ARCHITECTURE.md, step 6), expect the
 effects above until the server is rolled forward. Do not edit the stored definitions by hand to make them readable; rolling
 forward is the repair.

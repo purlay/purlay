@@ -1198,6 +1198,9 @@
   --duration-layout: 250ms;
   --duration-celebrate: 3600ms;
   --duration-save-fade: 1200ms;
+  --duration-moment-sign-in: 1000ms;
+  --duration-moment-decision: 860ms;
+  --duration-moment-done: 680ms;
   --duration-nudge: 200ms;
   --duration-shimmer: 1400ms;
   --duration-reveal-draw: 900ms;
@@ -1236,6 +1239,7 @@
   --easing-enter: cubic-bezier(0, 0, 0, 1);
   --easing-exit: cubic-bezier(0.3, 0, 1, 1);
   --easing-spring: linear(0, 0.18 8%, 0.56 20%, 0.86 33%, 1.03 46%, 1.06 56%, 1.03 68%, 1.005 82%, 1);
+  --easing-moment: cubic-bezier(0.4, 0, 0.1, 1);
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-work: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1460,6 +1464,9 @@
     --duration-layout: 0ms;
     --duration-celebrate: 0ms;
     --duration-save-fade: 0ms;
+    --duration-moment-sign-in: 0ms;
+    --duration-moment-decision: 0ms;
+    --duration-moment-done: 0ms;
     --duration-nudge: 0ms;
     --duration-shimmer: 0ms;
     --duration-reveal-draw: 0ms;

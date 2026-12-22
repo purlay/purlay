@@ -344,6 +344,17 @@ describe('the validator refuses', () => {
     expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
   });
 
+  test('a flow’s moment may run a second, the family under that one cap, and nothing that only looks like it (#2233)', () => {
+    // The ones that exist are over the interface's 300ms and are fine.
+    expect(problemsOf(copy()).join('\n')).not.toContain('"duration-moment-');
+    const long = copy();
+    damage(long, 'duration', 'duration-moment-sign-in', { value: '1100ms' });
+    expect(problemsOf(long).join('\n')).toContain('longer than the 1000ms');
+    const other = copy();
+    damage(other, 'duration', 'duration-moment-sign-in', { name: 'duration-momentary' });
+    expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
+  });
+
   test('a colour that is missing from one theme', () => {
     const file = copy();
     damage(file, 'color', 'ink', { value: { dark: '#e6e8eb' } });

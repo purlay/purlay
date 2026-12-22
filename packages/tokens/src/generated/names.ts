@@ -599,6 +599,9 @@ export const durationTokens = [
   'duration-layout',
   'duration-celebrate',
   'duration-save-fade',
+  'duration-moment-sign-in',
+  'duration-moment-decision',
+  'duration-moment-done',
   'duration-nudge',
   'duration-shimmer',
   'duration-reveal-draw',
@@ -640,6 +643,7 @@ export const easingTokens = [
   'easing-enter',
   'easing-exit',
   'easing-spring',
+  'easing-moment',
 ] as const;
 
 export const textStyles = [

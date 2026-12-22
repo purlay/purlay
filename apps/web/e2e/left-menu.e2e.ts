@@ -16,6 +16,7 @@ import {
   shellReady,
   shellRingOfFocused,
   uniqueName,
+  wallClock,
   type ShellRing,
 } from './support';
 
@@ -416,38 +417,47 @@ test.describe('the left menu on a wide window', () => {
   });
 });
 
-/** Notes when the next press lands and when the drawer then starts to leave (its own animation), for `leftAfter`. */
-const watchLeaving = (page: Page): Promise<void> =>
-  page.evaluate(() => {
+/**
+ * Chooses a row of the open drawer and holds that the drawer starts to leave at once, by its own animation. "At once" is an
+ * order, not a duration: the page's clock is stopped before the press, so no timer and no frame callback can run, and the
+ * drawer must start leaving all the same. A wait on a timer or a frame put before the leaving (a level shown first, as it once
+ * was) never comes; a busy machine that only makes the same work slower does not fail it, as the 150 ms bound it replaces did
+ * (#2105). A wait on another animation's end or on the network is not held here: neither is a timer this clock stops.
+ */
+const chooseLeavesAtOnce = async (page: Page, row: Locator): Promise<void> => {
+  await page.evaluate(() => {
     const panel = document.querySelector('[role="dialog"]');
-    const log = { chosen: 0, leaving: 0 };
-    (window as unknown as { leaving: typeof log }).leaving = log;
-    document.addEventListener(
-      'click',
-      () => {
-        log.chosen = performance.now();
-      },
-      { capture: true, once: true },
-    );
     if (!panel) throw new Error('The navigation drawer must be open before choosing a project');
+    const log = { leaving: false };
+    (window as unknown as { leaving: typeof log }).leaving = log;
     const observer = new MutationObserver(() => {
       if (panel.getAttribute('data-state') !== 'closed') return;
-      const closedAt = performance.now();
       const exitName = matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'fade-out'
         : 'nav-drawer-out';
-      if (getComputedStyle(panel).animationName === exitName) log.leaving = closedAt;
+      log.leaving = getComputedStyle(panel).animationName === exitName;
       observer.disconnect();
     });
     observer.observe(panel, { attributes: true, attributeFilter: ['data-state'] });
   });
-
-/** How long after the press the drawer started to leave. */
-const leftAfter = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    const log = (window as unknown as { leaving: { chosen: number; leaving: number } }).leaving;
-    return log.leaving - log.chosen;
-  });
+  // A second ahead of the page's own time (an earlier pause left it behind the real one); the timers due in that second fire
+  // first, as they would.
+  const pageTime = await page.evaluate(() => performance.timeOrigin + performance.now());
+  await page.clock.pauseAt(new Date(pageTime + 1_000));
+  try {
+    await row.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { leaving: { leaving: boolean } }).leaving.leaving,
+        ),
+      )
+      .toBe(true);
+  } finally {
+    // The rest of the test, and its teardown's frame, run on the page's time again.
+    await page.clock.resume();
+  }
+};
 
 test.describe('the left menu on a phone', () => {
   test('the rail and the sidebar are one dialog: Tab stays in it, Escape closes it to its opener, a project closes it and is current', async ({
@@ -565,6 +575,8 @@ test.describe('the left menu on a phone', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { first, second } = await twoProjects(api('dogancan'), tenant);
     await signIn();
+    // The page's own clock, running as the real one until a project is chosen (`chooseLeavesAtOnce`).
+    await page.clock.install({ time: wallClock() });
     await page.goto(`/w/${tenant.slug}/projects`);
     await shellReady(page);
     const opener = page.getByRole('button', { name: 'Open navigation' });
@@ -588,21 +600,14 @@ test.describe('the left menu on a phone', () => {
     await opener.click();
     await expect(dialog).toHaveAccessibleDescription('Places of the workspace and their lists');
     // A project's row is a place chosen like any other: no level to show first, the drawer starts to leave at once.
-    await watchLeaving(page);
-    await rowOf(dialog, first.name).click();
+    await chooseLeavesAtOnce(page, rowOf(dialog, first.name));
     await expect(dialog).toBeHidden();
-    // The drawer's leaving was seen (a start after the press), and it began at once.
-    expect(await leftAfter(page)).toBeGreaterThanOrEqual(0);
-    expect(await leftAfter(page)).toBeLessThan(150);
     await projectReady(page, first.name);
     // And from one project to another, the same.
     await opener.click();
     await expect(dialog).toBeVisible();
-    await watchLeaving(page);
-    await rowOf(dialog, second.name).click();
+    await chooseLeavesAtOnce(page, rowOf(dialog, second.name));
     await expect(dialog).toBeHidden();
-    expect(await leftAfter(page)).toBeGreaterThanOrEqual(0);
-    expect(await leftAfter(page)).toBeLessThan(150);
     await projectReady(page, second.name);
   });
 });

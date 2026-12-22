@@ -33,36 +33,42 @@ const useSummaryWords = (
   if (summary === undefined) return null;
   const name = t(`projects.fields.calc.${summary.calc}`);
   if (summary.value === null) return { name, value: null };
-  if (summary.calc === 'filled' || summary.calc === 'empty')
-    return { name, value: format.number(summary.value) };
-  return {
-    name,
-    value:
-      field.kind === 'number'
-        ? numberShown(summary.value, field.number, locale)
-        : format.number(summary.value),
-  };
+  // Every other kind counts (Filled, Empty); a number field only sums, averages and bounds (`calcOf`), in its own format.
+  if (field.kind !== 'number') return { name, value: format.number(summary.value) };
+  return { name, value: numberShown(summary.value, field.number, locale) };
 };
 
-/** What the cell shows: the calculation's name, then its number, or a dash for an average of nothing (heard as no value). */
+/**
+ * What the cell shows: the calculation's name, then its number, or a dash for an average of nothing (heard as no value).
+ * Where the column is too narrow for both, the name gives way whole rather than cut to a letter ("T."), and the number is
+ * never cut: the line is one line high and wraps, the number laid first from the line's end, so a name that does not fit
+ * falls to the hidden second line. The words stay in reading order for a screen reader; only the drawing is reversed.
+ */
 const Shown = ({
   words,
+  end,
 }: {
   readonly words: { readonly name: string; readonly value: string | null };
+  readonly end: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <>
-      <span className="shrink-0 text-ink-tertiary">{words.name}</span>
-      {words.value === null ? (
-        <>
-          <span aria-hidden="true">–</span>
-          <VisuallyHidden>{t('projects.fields.calc.noValue')}</VisuallyHidden>
-        </>
-      ) : (
-        <span className="truncate">{words.value}</span>
+    <span
+      className={cn(
+        'flex h-lh w-full min-w-0 flex-row-reverse flex-wrap gap-x-1 overflow-hidden',
+        !end && 'justify-end',
       )}
-    </>
+    >
+      <span className="text-ink-tertiary">{words.name}</span>
+      <span className="order-first">
+        {words.value ?? (
+          <>
+            <span aria-hidden="true">–</span>
+            <VisuallyHidden>{t('projects.fields.calc.noValue')}</VisuallyHidden>
+          </>
+        )}
+      </span>
+    </span>
   );
 };
 
@@ -130,7 +136,7 @@ const FieldTotalWords = ({
   readonly summary: FieldSummary | undefined;
 }): React.ReactNode => {
   const words = useSummaryWords(field, summary);
-  return words === null ? null : <Shown words={words} />;
+  return words === null ? null : <Shown words={words} end={atEnd(field)} />;
 };
 
 /** A field's summary as the button of its menu. */
@@ -199,7 +205,7 @@ const FieldTotal = ({
               {t('projects.fields.calc.choose')}
             </span>
           ) : (
-            <Shown words={words} />
+            <Shown words={words} end={end} />
           )}
         </button>
       }

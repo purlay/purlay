@@ -279,6 +279,39 @@ const GLYPHS = {
       <path d="M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" />
     </>
   ),
+  // A project field's kind, on its column's head and in the kind menu (D-457).
+  'field-select': (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" />
+      <path d="m8.5 10.5 3.5 3.5 3.5-3.5" />
+    </>
+  ),
+  'field-multi': (
+    <>
+      <path d="M10 7h10M10 12h10M10 17h10" />
+      <path d="m3.5 7 1.5 1.5L7.5 6M3.5 12l1.5 1.5L7.5 11" />
+      <path d="M4.5 17h2" />
+    </>
+  ),
+  'field-percent': (
+    <>
+      <path d="M18.5 5.5l-13 13" />
+      <path d="M5 7.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM14 16.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" />
+    </>
+  ),
+  'field-currency': (
+    <>
+      <path d="M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z" />
+      <path d="M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" />
+    </>
+  ),
+  'field-check': (
+    <>
+      <path d="M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5Z" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
+  'field-text': <path d="M5 6.5h14M5 12h14M5 17.5h9" />,
   grip: (
     <>
       <path d="M8 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />

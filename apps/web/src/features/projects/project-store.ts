@@ -14,7 +14,13 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { ProjectLabel, ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
+import type {
+  ProjectField,
+  ProjectLabel,
+  ProjectSnapshot,
+  SnapshotItem,
+  WorkItem,
+} from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
@@ -235,6 +241,41 @@ export const addLabelToSnapshot = (
     return made;
   });
 };
+
+/**
+ * A field as the server answers it (D-457), put in the project's held fields: a field made goes last, where the server puts it,
+ * and one changed in place (a rename, a number's look, an option's name or colour) takes its own place. Both leave every place
+ * an item's `values` are keyed by where it was. A field or an option taken away, or the options reordered, are read again
+ * instead (`reloadSnapshot`): a value is keyed by its field's place and a select's by its option's, so splicing them here would
+ * leave every later one under the wrong field. A read of the snapshot already under way is cancelled first, as for a label.
+ */
+export const putFieldInSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  field: ProjectField,
+): void => {
+  const key = projectSnapshotKey(workspaceId, projectId);
+  void client.cancelQueries({ queryKey: key });
+  client.setQueryData<ProjectSnapshot>(key, (held) => {
+    if (held === undefined) return held;
+    const fields = held.fields ?? [];
+    const place = fields.findIndex((each) => each.id === field.id);
+    const next =
+      place < 0 ? [...fields, field] : fields.map((each, at) => (at === place ? field : each));
+    const made = { ...held, fields: next };
+    patched.add(made);
+    return made;
+  });
+};
+
+/** The project's snapshot read again: after a field or an option is taken away or the options are reordered, or a change failed halfway. */
+export const reloadSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+): Promise<void> =>
+  client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
 
 /** A row a patch replaced in place: what it was, and what it is now. */
 export interface RowChange {

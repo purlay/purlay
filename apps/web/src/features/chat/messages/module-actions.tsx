@@ -170,7 +170,7 @@ export const ModuleMessageNote = ({
         event.preventDefault();
         navigate(address);
       }}
-      className="inline-flex items-center gap-1 rounded-sm text-caption text-ink-subtle underline-offset-2 hover:text-ink hover:underline"
+      className="inline-flex items-center gap-1 rounded-sm text-caption text-ink-subtle hover:text-ink hover:underline"
     >
       <Icon name={note.glyph} size="sm" />
       {note.words(t)}

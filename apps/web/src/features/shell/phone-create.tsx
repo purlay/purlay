@@ -91,8 +91,7 @@ export const PhoneCreateHeadButton = (): React.JSX.Element | null => {
  * At the head of the drawer, under the workspace's band, as wide as the column. The press closes the drawer and opens the
  * dialog over the screen behind it; once the dialog closes the focus goes back to the drawer's toggle, as the drawer's own
  * closing would have put it. A lone button among the column's rows, it draws its ring on itself, with no gap (owner,
- * 2026-12-04), as the shell's other lone controls do: said on the narrow window the drawer is drawn on, which also puts it after
- * the primary button's own gap in the stylesheet.
+ * 2026-12-04), as the shell's other lone controls do (`data-ring-on`), in the ink that shows on its fill.
  */
 export const PhoneCreateDrawerButton = (): React.JSX.Element | null => {
   const create = usePhoneCreate();
@@ -103,7 +102,8 @@ export const PhoneCreateDrawerButton = (): React.JSX.Element | null => {
       <Button
         variant="primary"
         glyph={create.glyph}
-        className="w-full max-narrow:focus-visible:outline-offset-0"
+        data-ring-on=""
+        className="work-on-fill w-full"
         onClick={() => {
           nav.setOpen(false);
           create.open(() => nav.toggle.current?.focus());

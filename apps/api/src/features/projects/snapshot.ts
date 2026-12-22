@@ -25,7 +25,8 @@
  * renamed, reordered or deleted changes it, and so does one made again with a deleted one's id (each is hashed with when it was
  * made and the transaction that wrote it). The values are not hashed: a value is set or cleared only by its item's change, which
  * writes the item's row (D-457 point 6), so its writer changes even when two changes share a millisecond; the only values that go
- * without it go with their field or option. Hashing them read every value and option ticked on each unchanged answer: about 9
+ * without it go with their field or option, or with their person's row if a path ever deleted one (an account is anonymised,
+ * never deleted, D-256; such a path would have to stamp the items). Hashing them read every value and option ticked on each unchanged answer: about 9
  * of its 22 ms at the volume project's eight fields.
  */
 import { createHash } from 'node:crypto';

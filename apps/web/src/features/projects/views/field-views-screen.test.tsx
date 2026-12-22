@@ -4,13 +4,15 @@
  * menu's groupable fields, the Sort menu's fields and the Fields menu's box a field.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fireEvent, within } from '@testing-library/react';
-import type { ProjectField, ProjectSnapshot, SnapshotItem } from '@purlay/types';
+import { fireEvent, within, type BoundFunctions, type queries } from '@testing-library/react';
+import type { ProjectField, ProjectSnapshot, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
+import { IDS, NO_PROFILE, aUser } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
+  MEMBERS,
   PROJECT_ID,
   clearToasts,
   id,
@@ -79,6 +81,8 @@ const moreFilters = async (world: World): Promise<HTMLElement> => {
   await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
   return await world.view.findByRole('dialog', { name: 'More filters' });
 };
+
+type BoundQueries = BoundFunctions<typeof queries>;
 
 const sectionOf = (panel: HTMLElement, name: string): HTMLElement => {
   const found = panel.querySelector<HTMLElement>(`[data-filter-section][aria-label="${name}"]`);
@@ -179,6 +183,118 @@ describe('More filters on a project’s fields, for a guest', () => {
   });
 });
 
+describe('More filters on a day, a person and a multi-select field', () => {
+  const REVIEW = '0199155c-8100-7b7f-8c11-2a4d3f9e1c05';
+  const APPROVER = '0199155c-8100-7b7f-8c11-2a4d3f9e1c06';
+  const UNITS = '0199155c-8100-7b7f-8c11-2a4d3f9e1c07';
+  const more: readonly ProjectField[] = [
+    { id: REVIEW, name: 'Denetim', kind: 'date' },
+    { id: APPROVER, name: 'Onaylayan', kind: 'person' },
+    {
+      id: UNITS,
+      name: 'Birimler',
+      kind: 'multi_select',
+      options: [
+        { id: '0199155c-8100-7b7f-8c11-2a4d3f9e1d11', name: 'Finans', tone: 'teal' },
+        { id: '0199155c-8100-7b7f-8c11-2a4d3f9e1d12', name: 'Hukuk', tone: 'violet' },
+      ],
+    },
+  ];
+  // Tadilat: reviewed on a day long past, in Finans; Raf montajı: approved by Ayşe.
+  const valued = ITEMS.map((each) =>
+    each.id === id(4)
+      ? { ...each, values: { '0': '2026-01-05', '2': [0] } }
+      : each.id === id(6)
+        ? { ...each, values: { '1': IDS.alice } }
+        : each,
+  );
+  const people: WorkspaceMember[] = [
+    ...MEMBERS,
+    ...['cem', 'deniz', 'ece', 'fikret'].map((name, at) => ({
+      user: aUser(name, `00000000-0000-4000-8000-0000000001${String(at).padStart(2, '0')}`),
+      role: 'member' as const,
+      joinedAt: '2026-11-01T09:00:00.000Z',
+      profile: NO_PROFILE,
+    })),
+  ];
+  const opened = async (): Promise<{ world: World; panel: HTMLElement }> => {
+    const world = await open({
+      items: valued,
+      over: {
+        members: () => Promise.resolve(people),
+        projectSnapshot: () =>
+          Promise.resolve<ProjectSnapshot>({
+            projectId: PROJECT_ID,
+            items: [...valued],
+            links: [],
+            linkedItems: [],
+            fields: [...more],
+          }),
+      },
+    });
+    return { world, panel: await moreFilters(world) };
+  };
+
+  test('a day: the past, this week, this month or none, either-or', async () => {
+    const { world, panel } = await opened();
+    const review = within(sectionOf(panel, 'Denetim'));
+    expect(review.getAllByRole('checkbox').map((each) => each.textContent)).toEqual([
+      'Past',
+      'This week',
+      'This month',
+      'Empty',
+    ]);
+    await person().click(review.getByRole('checkbox', { name: 'Past' }));
+    await settle();
+    expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
+    expect(shows(world, 'Raf montajı')).toBe(false);
+    await person().click(review.getByRole('checkbox', { name: 'Empty' }));
+    await settle();
+    expect(shows(world, 'Raf montajı')).toBe(true);
+    await person().click(review.getByRole('checkbox', { name: 'Past' }));
+    await person().click(review.getByRole('checkbox', { name: 'Empty' }));
+    await settle();
+    expect(world.here()).not.toContain('field=');
+    await leave(world);
+  });
+
+  test('a person: Nobody first, four people and the rest behind “more”; a choice narrows', async () => {
+    const { world, panel } = await opened();
+    const approver = (): BoundQueries => within(sectionOf(panel, 'Onaylayan'));
+    expect(approver().getAllByRole('checkbox')).toHaveLength(5);
+    expect(approver().getAllByRole('checkbox')[0]?.textContent).toContain('Nobody');
+    await person().click(approver().getByRole('button', { name: '2 more people' }));
+    expect(approver().getAllByRole('checkbox')).toHaveLength(7);
+    await person().click(approver().getByRole('checkbox', { name: /Ayşe Yılmaz/ }));
+    await settle();
+    expect(shows(world, 'Raf montajı')).toBe(true);
+    expect(shows(world, 'Tadilat firması seçimi')).toBe(false);
+    await person().click(approver().getByRole('checkbox', { name: /Nobody/ }));
+    await settle();
+    expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
+    await person().click(approver().getByRole('checkbox', { name: /Ayşe Yılmaz/ }));
+    await person().click(approver().getByRole('checkbox', { name: /Nobody/ }));
+    await settle();
+    expect(world.here()).not.toContain('field=');
+    await leave(world);
+  });
+
+  test('a multi-select: its options and Empty; an item with any option chosen passes', async () => {
+    const { world, panel } = await opened();
+    const units = within(sectionOf(panel, 'Birimler'));
+    expect(units.getAllByRole('checkbox').map((each) => each.textContent)).toEqual([
+      'Finans',
+      'Hukuk',
+      'Empty',
+    ]);
+    await person().click(units.getByRole('checkbox', { name: 'Finans' }));
+    await settle();
+    expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
+    expect(shows(world, 'Raf montajı')).toBe(false);
+    await leave(world);
+  });
+});
+
 describe('the Group and Sort menus offer the fields, for a guest', () => {
   test('Group lists the select and checkbox fields alone, says why the others are not, and groups by one', async () => {
     const world = await asGuest();
@@ -237,6 +353,11 @@ describe('the Fields menu hides a field, for a guest', () => {
     ).toBe('false');
     expect(heads().some((text) => text.includes('Bedel'))).toBe(false);
     expect(decodeURIComponent(world.here())).toContain(`hide=f:${BUDGET}`);
+    // Every field is shown by default: Show the default fields shows it again.
+    await person().click(within(dialog).getByRole('button', { name: 'Show the default fields' }));
+    await settle();
+    expect(heads().some((text) => text.includes('Bedel'))).toBe(true);
+    expect(world.here()).not.toContain('hide=');
     await leave(world);
   });
 });

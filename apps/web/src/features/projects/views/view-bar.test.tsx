@@ -428,7 +428,6 @@ describe('the views bar (G1.V)', () => {
     expect(
       within(main.getByRole('treegrid'))
         .getAllByRole('columnheader')
-        .filter((head) => head.querySelector('[data-add-field]') === null)
         .map((head) => head.textContent),
     ).toEqual(['', 'Item', 'Due', 'Status', 'Assignee', 'Start', 'Priority', 'Estimate']);
     expect(world.here()).not.toContain('cols=');
@@ -479,7 +478,6 @@ describe('the views bar (G1.V)', () => {
     expect(
       within(within(world.main()).getByRole('treegrid'))
         .getAllByRole('columnheader')
-        .filter((head) => head.querySelector('[data-add-field]') === null)
         .map((head) => head.textContent),
     ).toEqual([
       '',

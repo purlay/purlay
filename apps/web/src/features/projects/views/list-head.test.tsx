@@ -39,11 +39,8 @@ const KIRA = 'Kira sözleşmesi';
 const TADILAT = 'Tadilat firması seçimi';
 
 const grid = (world: World): HTMLElement => within(world.main()).getByRole('treegrid');
-// The columns' heads: not the "+" that adds a field (D-457), which the fields' tests draw and walk to.
 const heads = (world: World): readonly HTMLElement[] =>
-  within(grid(world))
-    .getAllByRole('columnheader')
-    .filter((head) => head.querySelector('[data-add-field]') === null);
+  within(grid(world)).getAllByRole('columnheader');
 const headNamed = (world: World, name: string): HTMLElement =>
   within(grid(world)).getByRole('columnheader', { name });
 const sorted = (world: World): readonly (readonly [string, string])[] =>

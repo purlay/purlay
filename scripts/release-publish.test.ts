@@ -324,8 +324,16 @@ describe('a release', () => {
   test('publishes every category, Featured first: what GitHub is given is what the window will read (D-261)', () => {
     const place = sandbox();
     const entries = [
-      ['Featured', 'feat-editor.md', '- **Editor** — It reads what you paste (D-1)'],
-      ['Featured', 'feat-notes.md', '- **Notes** — Sorted by what they are (D-1)'],
+      [
+        'Featured',
+        'feat-editor.md',
+        '- **Editor** — It reads what you paste (D-1)\n  <!-- tr: **Düzenleyici** — Yapıştırdığınızı okur -->',
+      ],
+      [
+        'Featured',
+        'feat-notes.md',
+        '- **Notes** — Sorted by what they are (D-1)\n  <!-- tr: **Notlar** — Türüne göre sıralanır -->',
+      ],
       ['Added', 'feat-search.md', '- **Search** — Find by author (D-1)'],
       ['Changed', 'chore-sidebar.md', '- **Sidebar** — Rows have room (D-1)'],
       ['Deprecated', 'chore-api.md', '- **API** — The old route (D-1)'],

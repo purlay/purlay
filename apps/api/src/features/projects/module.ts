@@ -31,6 +31,7 @@ import { lockItems, lockProjectsLedBy } from './lock-order';
 import { projectsNoticeWords } from './notice-words';
 import { projectsRoutes } from './http/routes';
 import { projectsPersonalExport } from './personal-export';
+import { projectsMessageIdeas } from './ideas/message-ideas';
 import { projectsRecords } from './records';
 import { projectsSearchSource, workItemsSearchSource } from './search';
 import type { ProjectsTx } from './schema';
@@ -154,8 +155,9 @@ export const projectsModule = {
     requires: [],
     optional: [],
     degrades: {},
-    // A module that links to a work item asks for it by id and is told its title, or that it is not available (D-291).
-    provides: ['projects.records'],
+    // A module that links to a work item asks for it by id and is told its title, or that it is not available (D-291); chat
+    // turns a message its reader may read into an idea (D-460).
+    provides: ['projects.records', 'projects.ideas'],
     // A third of the pool, so that a module whose queries are slow cannot make chat's sends queue (`budget.ts`).
     budget: { poolShare: projectsBudget },
     // Past its own queue (1 s) and statement limit (5 s), well under the default: a list of items is not a long request.
@@ -212,5 +214,8 @@ export const projectsModule = {
   routes: projectsRoutes,
   workers: projectsWorkers,
   factConsumers: projectsFactConsumers,
-  ports: { 'projects.records': projectsRecords } satisfies Partial<CapabilityPorts>,
+  ports: {
+    'projects.records': projectsRecords,
+    'projects.ideas': projectsMessageIdeas,
+  } satisfies Partial<CapabilityPorts>,
 };

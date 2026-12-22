@@ -17,6 +17,7 @@ import { integrationRoutes } from './integrations';
 import { webhookRoutes } from './webhooks';
 import { incomingWebhookRoutes } from './incoming-webhooks';
 import { messageRoutes } from './messages';
+import { messageIdeaRoutes } from './message-idea';
 import { sharedRoutes } from './shared';
 import { missedMailRoutes } from './missed-mail';
 import { pinRoutes } from './pins';
@@ -56,6 +57,7 @@ export const chatRoutes = (context: PreviewRouteDependencies): AnyElysia => {
     .use(notificationRoutes(context))
     .use(presenceRoutes(context))
     .use(reminderRoutes(context))
+    .use(messageIdeaRoutes(context))
     .use(scheduledRoutes(context))
     .use(starRoutes(context))
     .use(channelGroupRoutes(context))

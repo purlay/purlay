@@ -6,6 +6,7 @@
  * consumers, each bound to the database of its own request or iteration.
  */
 import type { Executor } from '@purlay/db';
+import type { MessageIdeas } from './message-ideas';
 import {
   UNAVAILABLE_REF,
   type ModuleRef,
@@ -17,8 +18,11 @@ import {
 /**
  * The capabilities a module may provide and the type of the port behind each. A record resolver is `<module id>.records` for any
  * module, so a new module that can be linked to adds nothing here; a new kind of port is a member, which a reviewer reads.
+ * `<module id>.ideas` is the door that keeps the idea a chat message becomes (D-460; projects provides `projects.ideas`), named
+ * as a record resolver is, so the core names no module.
  */
-export type CapabilityPorts = Readonly<Record<`${string}.records`, RecordResolver>>;
+export type CapabilityPorts = Readonly<Record<`${string}.records`, RecordResolver>> &
+  Readonly<Record<`${string}.ideas`, MessageIdeas>>;
 
 export interface ModulePorts {
   /** The ports of the capabilities the module `uses` whose provider this workspace may use now; the others are absent. */

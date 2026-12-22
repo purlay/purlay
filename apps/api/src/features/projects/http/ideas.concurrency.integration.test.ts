@@ -1,7 +1,8 @@
 /**
  * Ideas captured at the same moment (D-450 §3): a capture holds its workspace's counter from before it looks for an earlier
  * capture of its id until it commits, so captures take turns there. Two of other ids are numbered one after the other with no
- * gap; two of one id make one idea, the second finding the first's, and take one number. A note sent twice at once is one note,
+ * gap; two of one id make one idea, the second finding the first's, and take one number, and so do two of one chat message under
+ * two ids (D-460). A note sent twice at once is one note,
  * the second meeting the first on its key and answered with it. On a cloned database, because commit
  * order is the behaviour under test and the harness's one rolled-back transaction has none (D-46).
  */
@@ -21,6 +22,7 @@ import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { addIdeaNote } from '../ideas/idea-notes';
 import { captureIdea } from '../ideas/ideas';
+import { projectsMessageIdeas } from '../ideas/message-ideas';
 
 const clock = fixedClock(NOW);
 /** How long a capture holds what it took before it commits: long enough for the other to have asked meanwhile. */
@@ -155,6 +157,34 @@ describe('integration: ideas captured at the same moment', () => {
       .where('idea_id', '=', ideaId)
       .execute();
     expect(notes).toEqual([{ id: input.id }]);
+  });
+
+  test('one chat message captured at once by two members under two ids: one idea, one number, both answered with it (D-460)', async () => {
+    const place = await aPlace('message-twice');
+    const other = await aUserRow(cloned.db, 'message-twice-2');
+    await cloned.db
+      .insertInto('workspace_members')
+      .values({ workspace_id: place.workspaceId, user_id: other.userId, role: 'member' })
+      .execute();
+    const message = anId();
+    const fromMessage = async (userId: string): Promise<string> =>
+      await atomicallyOn(cloned.db)(async (transaction) => {
+        const context = await requireWorkspaceMembership(transaction, userId, place.workspaceId);
+        const { idea, made } = await projectsMessageIdeas.capture({
+          database: transaction,
+          clock,
+          context,
+          messageId: message,
+          id: anId(),
+          title: 'Aynı mesaj',
+        });
+        await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+        return `${String(idea.number)} ${made ? 'made' : 'found'}`;
+      });
+    const answers = await Promise.all([fromMessage(place.userId), fromMessage(other.userId)]);
+    expect(answers.sort()).toEqual(['1 found', '1 made']);
+    expect(await numbersOf(place)).toEqual([1]);
+    expect(await counterOf(place)).toBe(1);
   });
 
   test('one id captured at once in two workspaces: one made, the other refused, and its counter left as it was', async () => {

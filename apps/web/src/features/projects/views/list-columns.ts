@@ -397,6 +397,10 @@ export const widthsIn = (written: string): ColumnWidths =>
     }),
   );
 
+/** The widths of drawn tracks that are no List column, by key: a project's fields, the head's "+" (`columnTemplate`). */
+export type OwnWidths = ReadonlyMap<string, number>;
+export const NO_OWN_WIDTHS: OwnWidths = new Map();
+
 /** Item's share of a frame its pinned width may take, and the pinned columns' share above which nothing is pinned (review S8). */
 const ITEM_PINNED_SHARE = 0.4;
 const PINNED_MAX_SHARE = 0.5;
@@ -407,14 +411,15 @@ const pinnedItemCap = (frame: number): number =>
 
 /**
  * The grid's columns as one CSS value (`--cols`) and whether the box and Item are pinned: only when the columns are wider than the
- * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it. `trailing` is the width
- * of a last track no column is drawn in (the head's "+" that adds a field, D-457), counted in the room the columns take.
+ * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it. `own` holds the widths of
+ * the drawn tracks no List column is (a project's fields and the head's "+" that adds one, D-457), counted in the room the
+ * columns take.
  */
 export const columnTemplate = (
   drawn: readonly string[],
   widths: ColumnWidths,
   frame: number,
-  trailing = 0,
+  own: OwnWidths = NO_OWN_WIDTHS,
 ): {
   readonly template: string;
   readonly pinned: boolean;
@@ -423,22 +428,18 @@ export const columnTemplate = (
   readonly pinnedWidth: number;
 } => {
   const item = widthOf(widths, ITEM_COLUMN, drawn);
-  const total = drawn.reduce(
-    (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key, drawn)),
-    trailing,
-  );
+  const trackOf = (key: string): number =>
+    key === BOX_COLUMN ? BOX_WIDTH : (own.get(key) ?? widthOf(widths, key, drawn));
+  const total = drawn.reduce((sum, key) => sum + trackOf(key), 0);
   const capped = Math.min(item, pinnedItemCap(frame));
   const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;
-  const template = [
-    ...drawn.map((key) =>
-      key === BOX_COLUMN
-        ? `${String(BOX_WIDTH)}px`
-        : key === ITEM_COLUMN
-          ? `minmax(${String(pinned ? capped : item)}px, 1fr)`
-          : `${String(widthOf(widths, key, drawn))}px`,
-    ),
-    ...(trailing > 0 ? [`${String(trailing)}px`] : []),
-  ].join(' ');
+  const template = drawn
+    .map((key) =>
+      key === ITEM_COLUMN
+        ? `minmax(${String(pinned ? capped : item)}px, 1fr)`
+        : `${String(trackOf(key))}px`,
+    )
+    .join(' ');
   return {
     template,
     pinned,
@@ -477,11 +478,11 @@ export const gripOf = (
   widths: ColumnWidths,
   frame: number,
   key: string,
-  trailing = 0,
+  own: OwnWidths = NO_OWN_WIDTHS,
 ): ColumnGrip | null => {
   const column = columnOf(key);
   if (column === undefined || !drawn.includes(key)) return null;
-  const { width: total, pinned } = columnTemplate(drawn, widths, frame, trailing);
+  const { width: total, pinned } = columnTemplate(drawn, widths, frame, own);
   const set = widthOf(widths, key, drawn);
   if (frame > total) {
     if (key === ITEM_COLUMN) return null;

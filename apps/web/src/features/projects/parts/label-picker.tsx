@@ -59,6 +59,15 @@ interface LabelPickerProps {
   readonly make?: MakeLabel;
   /** The picker closed: the labels ticked, in order, unless Escape left them as they were (`escape`), and how it ended. */
   readonly onEnd: (chosen: readonly string[], how: EditEnd) => void;
+  /**
+   * What it picks where it is no item's labels: a multi-select field's options (D-457), which are found by their own words, as
+   * many ticked as the field holds, the first one no more than any other.
+   */
+  readonly choices?: {
+    readonly find: string;
+    readonly none: string;
+    readonly most: number;
+  };
 }
 
 /** A tick in a box, as the List's boxes draw one: the accent filled once ticked. */
@@ -81,8 +90,10 @@ export const LabelPicker = ({
   worn,
   make,
   onEnd,
+  choices: picks,
 }: LabelPickerProps): React.JSX.Element => {
   const { t } = useI18n();
+  const most = picks?.most ?? LABELS_PER_ITEM_MAX;
   const menuCard = useWorkMenuContentClasses();
   const listId = useId();
   const sayId = useId();
@@ -131,12 +142,12 @@ export const LabelPicker = ({
       : [...found, { kind: 'create', name }];
   }, [labels, key, name, make]);
 
-  const full = chosen.length >= LABELS_PER_ITEM_MAX;
+  const full = chosen.length >= most;
   /** Why a choice is off, or null where it may be taken. */
   const offWhy = (choice: Choice): string | null => {
     if (choice.kind === 'label') {
       return full && !chosen.includes(choice.label.id)
-        ? t('projects.labels.full', { count: LABELS_PER_ITEM_MAX })
+        ? t('projects.labels.full', { count: most })
         : null;
     }
     if (making !== null) return t('projects.labels.making', { name: making });
@@ -157,7 +168,7 @@ export const LabelPicker = ({
   const tick = (id: string): void => {
     setChosen((was) => {
       if (was.includes(id)) return was.filter((each) => each !== id);
-      return was.length >= LABELS_PER_ITEM_MAX ? was : [...was, id];
+      return was.length >= most ? was : [...was, id];
     });
   };
   const create = async (made: string): Promise<void> => {
@@ -230,7 +241,7 @@ export const LabelPicker = ({
     said !== null && !said.alert
       ? said.words
       : ((activeChoice === undefined ? null : offWhy(activeChoice)) ??
-        (full ? t('projects.labels.full', { count: LABELS_PER_ITEM_MAX }) : ''));
+        (full ? t('projects.labels.full', { count: most }) : ''));
   return (
     <Popover.Root
       open={open}
@@ -268,7 +279,7 @@ export const LabelPicker = ({
             aria-autocomplete="list"
             aria-describedby={`${sayId} ${alertId}`}
             aria-activedescendant={choices.length === 0 ? undefined : optionId(shown)}
-            placeholder={t('projects.labels.find')}
+            placeholder={picks?.find ?? t('projects.labels.find')}
             value={typed}
             autoComplete="off"
             spellCheck={false}
@@ -319,7 +330,7 @@ export const LabelPicker = ({
                       <Tick ticked={ticked} />
                       <LabelDot hue={hueOfTone(choice.label.tone)} />
                       <span className="min-w-0 flex-1 truncate">{choice.label.name}</span>
-                      {choice.label.id === firstId && chosen.length > 1 ? (
+                      {picks === undefined && choice.label.id === firstId && chosen.length > 1 ? (
                         <span className="shrink-0 text-pill-small text-ink-tertiary">
                           {t('projects.labels.first')}
                         </span>
@@ -339,7 +350,9 @@ export const LabelPicker = ({
           </ul>
           {choices.length === 0 ? (
             <p className="m-0 px-3 py-2 text-control text-ink-tertiary">
-              {t(labels.length === 0 ? 'projects.labels.none' : 'projects.picker.none')}
+              {labels.length === 0
+                ? (picks?.none ?? t('projects.labels.none'))
+                : t('projects.picker.none')}
             </p>
           ) : null}
           {/*

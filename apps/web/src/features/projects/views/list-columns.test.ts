@@ -329,6 +329,23 @@ describe('the frame', () => {
     expect(columnTemplate(launch, [], 0).pinned).toBe(false);
   });
 
+  test('a project’s fields and the head’s "+" are tracks of their own widths after the columns, and count in their room (D-457)', () => {
+    const own = new Map([
+      ['f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70', 132],
+      ['add-field', 36],
+    ]);
+    const fielded = [...launch, ...own.keys()];
+    expect(columnTemplate(fielded, [], 1038, own)).toEqual({
+      template: '36px minmax(360px, 1fr) 128px 148px 96px 100px 96px 132px 36px',
+      pinned: true,
+      width: 1132,
+      pinnedWidth: 396,
+    });
+    // The last List column's grip runs to the frame, the fields after it counted.
+    expect(gripOf(fielded, [], 1038, 'due', own)?.edge).toBe('end');
+    expect(gripOf(fielded, [], 1038, 'f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70', own)).toBeNull();
+  });
+
   test('a kept width is drawn', () => {
     expect(columnTemplate(launch, widthsOf({ due: 120, title: 440 }), 2000).template).toBe(
       '36px minmax(440px, 1fr) 128px 148px 120px 100px 96px',

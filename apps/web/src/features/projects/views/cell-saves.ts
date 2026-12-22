@@ -4,20 +4,30 @@
  * the server. Pure: the List (`tree-view.tsx`) sends it and says it.
  */
 import {
+  clearsField,
+  isFieldRef,
   labelsWorn,
+  type FieldRef,
+  type ProjectField,
   type ProjectLabel,
   type SnapshotItem,
   type UpdateWorkItemRequest,
+  type User,
 } from '@purlay/types';
 import type { Locale, Translate } from '../../../i18n/types';
 import { timeWords } from '../estimate';
+import { fieldColumnOf, valueWords } from '../fields/field-text';
+import { compactOf, inputOf, placeKey, type ValuesPatch } from '../fields/field-values';
 import { shortDay } from '../health-words';
 import { sameValue } from '../same-value';
 import type { CellSave } from './cell-edit';
 
 type Fields = Partial<
   Pick<SnapshotItem, 'title' | 'estimateMinutes' | 'startsOn' | 'dueOn' | 'priority' | 'labelRefs'>
->;
+> & {
+  /** The value of a project's field it sets, by the field's place (D-457). */
+  readonly values?: ValuesPatch;
+};
 
 export interface FieldSave {
   /** What the row shows at once, and what Undo shows. */
@@ -63,7 +73,7 @@ export const fieldSave = (
   t: Translate,
   locale: Locale,
   now: SnapshotItem,
-  save: Exclude<CellSave, { readonly column: 'assignee' }>,
+  save: Exclude<CellSave, { readonly column: 'assignee' | FieldRef }>,
   labels: readonly ProjectLabel[],
 ): FieldSave | null => {
   switch (save.column) {
@@ -143,4 +153,48 @@ export const fieldSave = (
       };
     }
   }
+};
+
+/** A cell's save of a project's field (D-457). */
+export type ValueSave = Extract<CellSave, { readonly column: FieldRef }>;
+
+export const isValueSave = (save: CellSave): save is ValueSave => isFieldRef(save.column);
+
+/**
+ * A project's field's save against the item as it is now (D-457): it shows and sends that field alone, by its place on the row
+ * and by its id to the server, so another person's value of another field written meanwhile is neither put back nor refused
+ * over. `null` where the item holds that value already, or the field is gone from the project. `people` are those a person's
+ * value is named by.
+ */
+export const valueSave = (
+  t: Translate,
+  locale: Locale,
+  now: SnapshotItem,
+  save: ValueSave,
+  fields: readonly ProjectField[],
+  people: readonly User[],
+): FieldSave | null => {
+  const place = fields.findIndex((field) => fieldColumnOf(field) === save.column);
+  const field = fields[place];
+  if (field === undefined) return null;
+  const key = placeKey(place);
+  const was = now.values?.[key];
+  const asked = save.value;
+  const clears = asked === null || asked === false || clearsField(field.kind, asked);
+  const value = clears ? null : compactOf(field, asked);
+  // An option taken away since the editor opened: nothing the row could show, and the server would refuse it.
+  if (value === null && !clears) return null;
+  if (sameValue(value ?? undefined, was)) return null;
+  const words = valueWords(t, locale, field, value ?? undefined, people);
+  return {
+    shown: { values: { [key]: value } },
+    back: { values: { [key]: was ?? null } },
+    sent: { fieldValues: { [field.id]: clears ? null : asked } },
+    sentBack: { fieldValues: { [field.id]: inputOf(field, was) } },
+    said: (itemKey) =>
+      words === null
+        ? t('projects.fields.save.cleared', { key: itemKey, field: field.name })
+        : t('projects.fields.save.set', { key: itemKey, field: field.name, value: words }),
+    unsent: (itemKey) => t('projects.fields.save.unsent', { key: itemKey, field: field.name }),
+  };
 };

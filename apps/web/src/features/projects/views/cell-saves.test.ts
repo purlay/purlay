@@ -3,13 +3,13 @@
  * and sends, what its Undo puts back, and what its toasts say once taken and when it never reached the server.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectLabel, SnapshotItem } from '@purlay/types';
+import type { FieldRef, ProjectField, ProjectLabel, SnapshotItem } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { tr } from '../../../i18n/catalogue/tr';
 import { createTranslate } from '../../../i18n/translate';
 import { ITEMS, id, must } from '../testing/project-world';
 import type { CellSave } from './cell-edit';
-import { fieldSave } from './cell-saves';
+import { fieldSave, valueSave } from './cell-saves';
 
 const EN = createTranslate('en', en);
 const TR = createTranslate('tr', tr);
@@ -31,7 +31,7 @@ const ITEM: SnapshotItem = {
 };
 
 const saveOf = (
-  save: Exclude<CellSave, { readonly column: 'assignee' }>,
+  save: Exclude<CellSave, { readonly column: 'assignee' | FieldRef }>,
   translate = EN,
 ): ReturnType<typeof fieldSave> =>
   fieldSave(translate, translate === EN ? 'en' : 'tr', ITEM, save, LABELS);
@@ -126,5 +126,79 @@ describe('a cell’s save of one field', () => {
     const save = must(saveOf({ column: 'labels', labelIds: [id(903), id(999)] }));
     expect(save.shown).toEqual({ labelRefs: [2] });
     expect(save.sent).toEqual({ labelIds: [id(903)] });
+  });
+});
+
+describe('a cell’s save of a project’s field (D-457)', () => {
+  const STAGE: ProjectField = {
+    id: id(950),
+    name: 'Aşama',
+    kind: 'select',
+    options: [
+      { id: id(951), name: 'Teklif', tone: 'blue' },
+      { id: id(952), name: 'Sözleşme', tone: 'green' },
+    ],
+  };
+  const DONE_CHECK: ProjectField = { id: id(960), name: 'Onaylandı', kind: 'checkbox' };
+  const AMOUNT: ProjectField = {
+    id: id(970),
+    name: 'Bedel',
+    kind: 'number',
+    number: { style: 'currency', currency: 'TRY', decimals: 0 },
+  };
+  const FIELDS = [STAGE, DONE_CHECK, AMOUNT];
+  const column = (field: ProjectField): FieldRef => `f:${field.id}`;
+  const held: SnapshotItem = { ...ITEM, values: { '0': 0, '1': true } };
+  const saveOf = (
+    field: ProjectField,
+    value: Parameters<typeof valueSave>[3]['value'],
+    translate = TR,
+  ): ReturnType<typeof valueSave> =>
+    valueSave(
+      translate,
+      translate === EN ? 'en' : 'tr',
+      held,
+      { column: column(field), value },
+      FIELDS,
+      [],
+    );
+
+  test('is nothing where the field holds that value already, or the field is gone', () => {
+    expect(saveOf(STAGE, id(951))).toBeNull();
+    expect(saveOf(DONE_CHECK, true)).toBeNull();
+    expect(saveOf(AMOUNT, null)).toBeNull();
+    expect(
+      valueSave(TR, 'tr', held, { column: `f:${id(999)}`, value: 'x' }, FIELDS, []),
+    ).toBeNull();
+  });
+
+  test('shows the field alone by its place, sends it by its id, and its Undo puts the value back', () => {
+    const save = must(saveOf(STAGE, id(952)));
+    expect(save.shown).toEqual({ values: { '0': 1 } });
+    expect(save.sent).toEqual({ fieldValues: { [STAGE.id]: id(952) } });
+    expect(save.back).toEqual({ values: { '0': 0 } });
+    expect(save.sentBack).toEqual({ fieldValues: { [STAGE.id]: id(951) } });
+    expect(save.said('OM-12')).toBe('OM-12 Aşama alanı Sözleşme olarak değişti');
+    expect(save.unsent('OM-12')).toBe('OM-12 Aşama alanı kaydedilemedi. Bağlantınızı denetleyin.');
+  });
+
+  test('a tick taken off clears the field, and its Undo ticks it again', () => {
+    const save = must(saveOf(DONE_CHECK, false));
+    expect(save.shown).toEqual({ values: { '1': null } });
+    expect(save.sent).toEqual({ fieldValues: { [DONE_CHECK.id]: null } });
+    expect(save.sentBack).toEqual({ fieldValues: { [DONE_CHECK.id]: true } });
+    expect(save.said('OM-12')).toBe('OM-12 Onaylandı alanı boşaltıldı');
+  });
+
+  test('a number set on an empty field says it as the field shows it, and its Undo clears it', () => {
+    const save = must(saveOf(AMOUNT, 412_500, EN));
+    expect(save.shown).toEqual({ values: { '2': 412_500 } });
+    expect(save.back).toEqual({ values: { '2': null } });
+    expect(save.sentBack).toEqual({ fieldValues: { [AMOUNT.id]: null } });
+    expect(save.said('OM-12')).toBe('Bedel of OM-12 set to TRY\u00a0412,500');
+  });
+
+  test('an option taken away since the editor opened is not sent', () => {
+    expect(saveOf(STAGE, id(959))).toBeNull();
   });
 });

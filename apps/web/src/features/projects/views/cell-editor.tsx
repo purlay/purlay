@@ -65,7 +65,7 @@ export interface CellEditorProps {
 }
 
 /** The page's own chords, which an editor lets go on to the page (`global-keys.tsx`). */
-const leftToPage = (event: React.KeyboardEvent): boolean => {
+export const leftToPage = (event: React.KeyboardEvent): boolean => {
   const command = event.metaKey || event.ctrlKey;
   if (event.altKey && !command && !event.shiftKey)
     return event.key === 'ArrowUp' || event.key === 'ArrowDown';
@@ -78,7 +78,7 @@ const leftToPage = (event: React.KeyboardEvent): boolean => {
 };
 
 /** What a key in an editor asks: the editor's end, or nothing (typed into it). */
-const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
+export const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
   if (event.nativeEvent.isComposing) return null;
   if (event.key === 'Escape') return 'escape';
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
@@ -88,11 +88,11 @@ const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
 };
 
 /** Where an editor's card stands: a step off the cell, two steps in from the window's edge, as a menu does. */
-const CARD_GAP_PX = lengthPx['space-1'];
-const CARD_EDGE_PX = lengthPx['space-2'];
+export const CARD_GAP_PX = lengthPx['space-1'];
+export const CARD_EDGE_PX = lengthPx['space-2'];
 
 /** A press in an editor stays in it: not a drag, a choice, a click that opens the item, or the row's menu. */
-const keepPress = {
+export const keepPress = {
   onPointerDown: (event: React.PointerEvent): void => {
     event.stopPropagation();
   },
@@ -131,7 +131,7 @@ export const EditorScope = ({
  * Saves or says an edit an editor leaves behind when it is taken away unsettled (its row scrolled out of the window, another
  * screen opened): `exit` is what it would do as last drawn.
  */
-const useExitOnUnmount = (exit: () => void): void => {
+export const useExitOnUnmount = (exit: () => void): void => {
   const latest = useRef(exit);
   latest.current = exit;
   useEffect(
@@ -143,7 +143,7 @@ const useExitOnUnmount = (exit: () => void): void => {
 };
 
 /** A keycap and the words for what it does, as a line of the editor's hints. */
-const KeyHint = ({
+export const KeyHint = ({
   shortcut,
   words,
 }: {
@@ -157,7 +157,7 @@ const KeyHint = ({
 );
 
 /** What is wrong with what is typed, said as it is typed (`role="alert"`), in red with the alert glyph. */
-const Reason = ({
+export const Reason = ({
   id,
   children,
 }: {

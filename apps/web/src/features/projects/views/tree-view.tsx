@@ -31,9 +31,17 @@ import {
   type SnapshotItem,
   type SortContext,
   type SortKey,
+  type User,
+  isFieldRef,
   updateTree,
 } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
+import { knownPeople } from '../projects-api';
+import { type FieldColumns } from '../fields/field-cell';
+import { placeKey, withShown, type ShownFields } from '../fields/field-values';
+
+/** Nobody a person's field may name: one list, so a List without members draws no row again for a new empty one. */
+const NO_PEOPLE: readonly User[] = [];
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
@@ -47,7 +55,9 @@ import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
+import { FieldHeads } from '../fields/field-heads';
 import { AddFieldHead } from '../fields/field-menus';
+import { fieldColumnOf, fieldColumnWidth } from '../fields/field-text';
 import { useFieldManagement } from '../fields/field-management';
 import {
   WindowedRows,
@@ -111,6 +121,7 @@ import {
   NO_WIDTHS,
   PERSON_COLUMNS,
   type ListColumnsState,
+  type OwnWidths,
 } from './list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
@@ -175,7 +186,7 @@ import {
   type EditEnd,
 } from './cell-edit';
 import { inCellEditor, isOnCell } from './cell-editor';
-import { fieldSave } from './cell-saves';
+import { fieldSave, isValueSave, valueSave } from './cell-saves';
 import { fadeSaved } from './saved-fade';
 import { useAssigneeMove } from './assignee-move';
 
@@ -242,10 +253,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
   // every column at its width and scrolls sideways, Item pinned (spec §3.4).
   const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
-  // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column.
+  // The project's own fields, each a column after the List's, in the project's order (D-457); a view shows or hides them in F6.
+  const fieldColumns = useMemo(
+    (): FieldColumns =>
+      new Map(work.fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
+    [work.fields],
+  );
+  // Everyone a person's field may name: the members, and the people the project tells a guest of.
+  const people = useMemo(
+    () => knownPeople(work.members, work.project.people) ?? NO_PEOPLE,
+    [work.members, work.project.people],
+  );
+  // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column. Its card
+  // shows no field; the panel does.
   const columns = useMemo(
-    () => (phone ? null : drawnColumns(columnOrder(view.order), hidden)),
-    [phone, hidden, view.order],
+    () =>
+      phone ? null : [...drawnColumns(columnOrder(view.order), hidden), ...fieldColumns.keys()],
+    [phone, hidden, view.order, fieldColumns],
   );
   // The columns whose cells the keys walk in an item's row (D-446); none on a phone.
   const cellColumns = useMemo(() => (columns === null ? null : cellColumnsOf(columns)), [columns]);
@@ -270,10 +294,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The List's frame, as wide as it is drawn: the columns are pinned and capped against it (`columnTemplate`).
   const [frame, setFrame] = useState(0);
   // The "+" that adds a field is a track after the last column, for who may add one (D-457); the columns are counted with it.
-  const trailing = useFieldManagement()?.canManage === true ? ADD_FIELD_TRACK : 0;
+  const addsField = useFieldManagement()?.canManage === true;
+  // The tracks the grid draws: the columns, and the "+" after them; a field's width is its own, by its kind and name.
+  const tracks = useMemo(
+    () => (columns === null ? null : addsField ? [...columns, ADD_FIELD] : columns),
+    [columns, addsField],
+  );
+  const ownWidths = useMemo(
+    (): OwnWidths =>
+      new Map([
+        ...[...fieldColumns].map(([key, { field }]) => [key, fieldColumnWidth(field)] as const),
+        [ADD_FIELD, ADD_FIELD_TRACK],
+      ]),
+    [fieldColumns],
+  );
   const layout = useMemo(
-    () => (columns === null ? null : columnTemplate(columns, widths, frame, trailing)),
-    [columns, widths, frame, trailing],
+    () => (tracks === null ? null : columnTemplate(tracks, widths, frame, ownWidths)),
+    [tracks, widths, frame, ownWidths],
   );
   // The workspace's days, for Last edited: read here once, not in every drawn row.
   const { dayOf } = useWorkspaceDays();
@@ -1145,7 +1182,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   /** Opens a cell's editor where this person edits that column in place. */
   const startEdit = (itemId: string, column: EditableColumn): void => {
     if (!editable.includes(column)) return;
+    // A tick has no editor: its cell is ticked, or its tick taken off, where it is (D-457).
+    if (toggleTick(itemId, column)) return;
     setEditing({ itemId, column });
+  };
+  /** Ticks a checkbox field's cell, or takes its tick off; false for a column that is no checkbox field. */
+  const toggleTick = (itemId: string, column: string): boolean => {
+    const own = fieldColumns.get(column);
+    if (own?.field.kind !== 'checkbox' || !isFieldRef(column) || !editable.includes(column))
+      return false;
+    const item = itemNow(itemId);
+    if (item === undefined) return true;
+    const ticked = item.values?.[placeKey(own.place)] === true;
+    saveCell(item, { column, value: !ticked }, item);
+    return true;
   };
   /** The item as the project holds it now, for a toast's action that runs later. */
   const itemNow = (itemId: string): SnapshotItem | undefined =>
@@ -1195,16 +1245,21 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const saidHere = (
     itemId: string,
     column: EditableColumn,
-    shown: Partial<SnapshotItem>,
+    shown: ShownFields,
     more: Pick<SaidByView, 'unsent' | 'reread'> = {},
   ): SaidByView => ({
     ...more,
     conflict: (asked): ConflictSaid => {
       const { work: now, t: words, locale: language } = latest.current;
-      const said = conflictWords(words, language, now, column, asked.by, asked.current, {
-        ...asked.current,
-        ...shown,
-      });
+      const said = conflictWords(
+        words,
+        language,
+        now,
+        column,
+        asked.by,
+        asked.current,
+        withShown(asked.current, shown),
+      );
       const cell = inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`);
       // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
       const onCell = cell !== undefined && cell !== null && isOnCell(cell, column);
@@ -1245,7 +1300,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       );
       return;
     }
-    const field = fieldSave(t, locale, retry ? seen : now, save, work.labels);
+    const against = retry ? seen : now;
+    const field = isValueSave(save)
+      ? valueSave(t, locale, against, save, work.fields, people)
+      : fieldSave(t, locale, against, save, work.labels);
     if (field === null) return;
     const key = itemKeyOf(work.project.key, now.number);
     actions.change(
@@ -1342,6 +1400,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   };
   /** An editor taken away with an edit the server would refuse (only a typed one may be): said, as nothing was saved. */
   const droppedCell = (item: SnapshotItem, column: EditableColumn): void => {
+    const own = fieldColumns.get(column);
+    if (own !== undefined) {
+      show({
+        tone: 'error',
+        message: t('projects.fields.save.dropped', {
+          key: itemKeyOf(work.project.key, item.number),
+          field: own.field.name,
+        }),
+      });
+      return;
+    }
     if (column !== 'title' && column !== 'estimate') return;
     show({
       tone: 'error',
@@ -1429,7 +1498,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // What a row reads of the work, and nothing else, draws the rows again: its labels' names and tones among it (D-439).
   const rowWork = useMemo(
     (): ProjectWork => latest.current.work,
-    [work.project, work.members, work.today, work.rights, work.labels],
+    [work.project, work.members, work.today, work.rights, work.labels, work.fields],
   );
   // The longest key's figures, from every item of the project (a filtered row's number counts), so a filter leaves the column as it was.
   const keyDigits = useMemo(
@@ -1491,6 +1560,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       dayOf,
       editable,
       cellEdit,
+      fieldColumns,
+      people,
     }),
     [
       rowWork,
@@ -1509,6 +1580,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       editable,
       cellEdit,
       fadeWhenTaken,
+      fieldColumns,
+      people,
     ],
   );
 
@@ -1808,7 +1881,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     landing: 'title',
     columns: [
       ...(boxDrawn ? shown : shown.filter((column) => column !== 'check')),
-      ...(trailing > 0 ? [ADD_FIELD] : []),
+      ...(addsField ? [ADD_FIELD] : []),
     ],
     render: (cell) => (
       <div
@@ -1855,10 +1928,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         })}
         {/* Item and the columns after it: each sorts, resizes, moves and opens its menu (D-432, D-440). */}
         <ColumnHeads
-          drawn={shown}
+          drawn={tracks ?? shown}
           columns={headColumns}
           frame={frame}
-          trailing={trailing}
+          own={ownWidths}
           frameElement={listBox}
           cell={cell}
           facesOnly={facesOnly}
@@ -1869,6 +1942,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           say={actions.say}
           grouping={view.grouping}
           groupBy={actions.groupBy}
+        />
+        <FieldHeads
+          fields={work.fields}
+          firstColIndex={shown.length - work.fields.length + 1}
+          cell={cell}
         />
         <AddFieldHead cell={cell(ADD_FIELD)} colIndex={shown.length + 1} />
       </div>
@@ -2482,6 +2560,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   } else if (isMenuKey(event)) {
                     event.preventDefault();
                     menu.openUnder(event.currentTarget, chosenSubject(item.id, selected));
+                  } else if (
+                    event.key === ' ' &&
+                    !event.shiftKey &&
+                    toggleTick(item.id, cellColumnOf(event.target) ?? '')
+                  ) {
+                    // Space on a checkbox field's cell ticks it, as on any checkbox (D-457); on any other cell it chooses the
+                    // row (D-446).
+                    event.preventDefault();
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id, event.shiftKey);

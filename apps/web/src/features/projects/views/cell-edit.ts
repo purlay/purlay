@@ -3,7 +3,13 @@
  * from an editor, and what a typed title or estimate reads as. The editors (`cell-editor.tsx`, `cell-choice-editors.tsx`) and the
  * List (`tree-view.tsx`) ask these.
  */
-import type { SnapshotItem, WorkItemPriority } from '@purlay/types';
+import {
+  isFieldRef,
+  type FieldRef,
+  type FieldValueInput,
+  type SnapshotItem,
+  type WorkItemPriority,
+} from '@purlay/types';
 import { readEstimate } from '../estimate';
 import { titleProblem } from '../work-item-text';
 import type { Line } from './tree-lines';
@@ -21,14 +27,18 @@ const EDITS_IN_PLACE: readonly string[] = [...TYPED, ...CHOSEN];
 
 type TypedColumn = (typeof TYPED)[number];
 export type ChosenColumn = (typeof CHOSEN)[number];
-export type EditableColumn = TypedColumn | ChosenColumn;
+/** A cell edited in place: one of the item's own fields, or a project's field by its column (`f:<id>`, D-457). */
+export type EditableColumn = TypedColumn | ChosenColumn | FieldRef;
 
 export const isEditableColumn = (column: string | null): column is EditableColumn =>
-  column !== null && EDITS_IN_PLACE.includes(column);
+  column !== null && (EDITS_IN_PLACE.includes(column) || isFieldRef(column));
 
-/** Whether a column's editor is chosen from, not typed into: Tab lands on its cell, and Enter opens it there. */
-export const isChosenColumn = (column: EditableColumn): column is ChosenColumn =>
-  (CHOSEN as readonly string[]).includes(column);
+/**
+ * Whether Tab lands on a column's cell, and Enter opens its editor there, rather than Tab opening it: every editor chosen from,
+ * and every project's field, whose editor is a menu, a picker or a card by its kind (a tick has none to open).
+ */
+export const isChosenColumn = (column: EditableColumn): column is ChosenColumn | FieldRef =>
+  (CHOSEN as readonly string[]).includes(column) || isFieldRef(column);
 
 /** How an editor closed: by a key (the List puts the focus back on the cell, or moves on), or by leaving it. */
 export type EditEnd = 'enter' | 'escape' | 'tab' | 'shift-tab' | 'away';
@@ -44,7 +54,9 @@ export type CellSave =
   | { readonly column: 'start' | 'due'; readonly day: string | null }
   | { readonly column: 'priority'; readonly priority: WorkItemPriority }
   /** The labels the item wears, whole and in their order (D-439). */
-  | { readonly column: 'labels'; readonly labelIds: readonly string[] };
+  | { readonly column: 'labels'; readonly labelIds: readonly string[] }
+  /** A value of a project's field, as the API takes it: option and person ids, a day, a number, words; `null` clears it. */
+  | { readonly column: FieldRef; readonly value: FieldValueInput };
 
 /**
  * The days a day picker of the start or the due date may pick: the start no later than the due date, the due date no earlier

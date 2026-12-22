@@ -136,8 +136,8 @@ describe('the List’s field columns', () => {
     const heads = within(world.main())
       .getAllByRole('columnheader')
       .map((head) => head.textContent.trim());
-    // The last is the "+" that adds a field, named by its button.
-    expect(heads.slice(-FIELDS.length - 1, -1)).toEqual([
+    // The "+" that adds a field is a control cell of the head row, not a column's head: the fields' heads are the last.
+    expect(heads.slice(-FIELDS.length)).toEqual([
       'Aşama',
       'Bedel',
       'İmzalandı',

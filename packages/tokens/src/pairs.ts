@@ -206,7 +206,7 @@ const WELL_FROM_PAGE = { light: 1.05 } as const;
 const CARD_FROM_WELL = { light: 1.05, dark: 1.09, midnight: 1.09 } as const;
 /** A card's hairline on the well (`edge-container`): what parts it from the well where the tones are a step apart (D-463). */
 const CARD_EDGE_ON_WELL = 1.3;
-/** A column's quieter hairline (`table-divider`, the List rows' line) on its well and on the page: a lane, not a box (D-463). */
+/** A column's quieter hairline (`table-divider`, the List rows' line) on its well: a lane, not a box (D-463). */
 const LANE_EDGE = 1.09;
 const SYNTAX = [
   'syntax-keyword',

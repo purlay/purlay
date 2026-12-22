@@ -1,4 +1,4 @@
-# D-463. The Board's well is the List head's near-white in light and the page in dark; hairlines part columns and cards — amends D-421
+# D-463. The Board's well is the List head's near-white in light and the page in dark; hairlines part columns and cards — amends D-418 and D-421
 
 **Decided (the owner, 2026-12-22: "the Board's greys are too dark, optimise them"; the values the builder's, within the
 owner's standing "work without asking").** The column's well (`board-well`) was a grey a tone off the white page in light

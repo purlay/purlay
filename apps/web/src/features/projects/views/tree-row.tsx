@@ -11,7 +11,7 @@ import {
   type SnapshotItem,
   type User,
 } from '@purlay/types';
-import { FieldCell, type FieldColumns } from '../fields/field-cell';
+import { fieldCellOf, type FieldColumns } from '../fields/field-cell';
 import { FieldEditor } from '../fields/field-editors';
 import { isChosenKind } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
@@ -1049,30 +1049,29 @@ export const RowBody = memo(function RowBody({
       default: {
         const own = ctx.fieldColumns.get(column);
         if (own === undefined || !isFieldRef(column)) return null;
-        return (
-          <FieldCell
-            key={column}
-            field={own.field}
-            value={item.values?.[placeKey(own.place)]}
-            colIndex={at(column)}
-            cell={walked(column)}
-            edits={editsHere(column)}
-            people={ctx.people}
-            editor={
-              editing === column ? (
-                <FieldCellEditor
-                  {...editorOf(column)}
-                  column={column}
-                  field={own.field}
-                  value={item.values?.[placeKey(own.place)]}
-                  work={work}
-                  people={ctx.people}
-                  me={ctx.me}
-                />
-              ) : null
-            }
-          />
-        );
+        const value = item.values?.[placeKey(own.place)];
+        return fieldCellOf(column, {
+          t,
+          locale,
+          field: own.field,
+          value,
+          colIndex: at(column),
+          cell: walked(column),
+          edits: editsHere(column),
+          people: ctx.people,
+          editor:
+            editing === column ? (
+              <FieldCellEditor
+                {...editorOf(column)}
+                column={column}
+                field={own.field}
+                value={value}
+                work={work}
+                people={ctx.people}
+                me={ctx.me}
+              />
+            ) : null,
+        });
       }
     }
   };

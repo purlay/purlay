@@ -9,19 +9,19 @@
  * - **A link or an e-mail address** has its open action at the cell's end under the pointer and on the cell's focus, and by
  *   Ctrl/⌘+Enter from the cell: no tab stop of its own, as the grid has one.
  * - **An empty cell is one node**: blank at rest, its hint drawn by CSS from its own `data-hint` under the pointer and on the
- *   keyboard's focus where the person may fill it, and what it lacks its name to a screen reader. A List at 5 000 rows and eight
- *   fields draws a great many of them.
+ *   keyboard's focus where the person may fill it, and what it lacks its name to a screen reader.
+ *
+ * A List of 5 000 rows and eight fields mounts a great many cells as it scrolls, so a cell and its value are drawn by plain
+ * functions inside the row's own render: no component, hook or context read of their own per cell (measured, D-369).
  */
-import { useRef } from 'react';
 import type { ProjectField, ProjectFieldOption, SnapshotFieldValue, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Locale } from '../../../i18n/types';
+import type { Locale, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { shortDay } from '../health-words';
 import { Face } from '../parts/face';
-import { LabelDot } from '../parts/label-chip';
-import { hueOfTone } from '../parts/pill';
+import { DOT_TEXT, hueOfTone } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
   atEnd,
@@ -42,23 +42,19 @@ export type FieldColumns = ReadonlyMap<
 /** How many of a multi-select's choices a cell shows before "+n": the approved screens' two. */
 const CHOICES_SHOWN = 2;
 
-/** A choice's mark: its tone's dot and its name, as a label's (`LabelMark`). */
-const OptionMark = ({ option }: { readonly option: ProjectFieldOption }): React.JSX.Element => (
-  <span className="inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap">
-    <LabelDot hue={hueOfTone(option.tone)} />
+/** A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). */
+const optionMark = (option: ProjectFieldOption): React.JSX.Element => (
+  <span key={option.id} className="inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap">
+    <span
+      aria-hidden="true"
+      className={cn('size-1-5 shrink-0 rounded-pill bg-current', DOT_TEXT[hueOfTone(option.tone)])}
+    />
     <span className="min-w-0 truncate">{option.name}</span>
   </span>
 );
 
 /** A person a value names: their face and name; one who left the workspace a former member, faded (the project has no name). */
-const PersonMark = ({
-  id,
-  people,
-}: {
-  readonly id: string;
-  readonly people: readonly User[];
-}): React.JSX.Element => {
-  const { t } = useI18n();
+const personMark = (t: Translate, people: readonly User[], id: string): React.JSX.Element => {
   const person = personOf(people, id);
   if (person === undefined)
     return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
@@ -70,26 +66,19 @@ const PersonMark = ({
   );
 };
 
-/** A value as a row's cell and the panel draw it; nothing for a value the field no longer reads (an option taken away). */
-export const FieldValueView = ({
-  field,
-  value,
-  people,
-  locale,
+/** What a value draws, as a row's cell and the panel show it; nothing for a value the field no longer reads (an option gone). */
+export const fieldValueOf = (
+  t: Translate,
+  locale: Locale,
+  field: ProjectField,
+  value: SnapshotFieldValue,
+  people: readonly User[],
   fit = CHOICES_SHOWN,
-}: {
-  readonly field: ProjectField;
-  readonly value: SnapshotFieldValue;
-  readonly people: readonly User[];
-  readonly locale: Locale;
-  /** How many of a multi-select's choices are shown before "+n": a cell's two, the panel's five. */
-  readonly fit?: number;
-}): React.JSX.Element | null => {
-  const { t } = useI18n();
+): React.JSX.Element | null => {
   switch (field.kind) {
     case 'select': {
       const [chosen] = optionsOf(field, value);
-      return chosen === undefined ? null : <OptionMark option={chosen} />;
+      return chosen === undefined ? null : optionMark(chosen);
     }
     case 'multi_select': {
       const chosen = optionsOf(field, value);
@@ -102,9 +91,7 @@ export const FieldValueView = ({
             fit > CHOICES_SHOWN && 'flex-wrap gap-y-1',
           )}
         >
-          {shown.map((option) => (
-            <OptionMark key={option.id} option={option} />
-          ))}
+          {shown.map(optionMark)}
           {more > 0 ? (
             <span className="shrink-0 text-ink-tertiary tabular-nums">
               <span aria-hidden="true">{`+${String(more)}`}</span>
@@ -123,7 +110,7 @@ export const FieldValueView = ({
         <span className="tabular-nums whitespace-nowrap">{shortDay(locale, value)}</span>
       ) : null;
     case 'person':
-      return typeof value === 'string' ? <PersonMark id={value} people={people} /> : null;
+      return typeof value === 'string' ? personMark(t, people, value) : null;
     case 'checkbox':
       return value === true ? (
         <span className="inline-flex items-center gap-1-5">
@@ -154,26 +141,20 @@ export const openAddressOf = (field: ProjectField, value: SnapshotFieldValue): s
   return null;
 };
 
-/** The open action of a link or an e-mail address: under the pointer and on the cell's focus, at its end. */
-export const OpenAddress = ({
-  field,
-  href,
-  anchor,
-  tabbable = false,
-}: {
-  readonly field: ProjectField;
-  readonly href: string;
-  readonly anchor?: React.Ref<HTMLAnchorElement>;
+/** The open action of a link or an e-mail address, at the end of its cell or its panel row. */
+const openAction = (
+  t: Translate,
+  field: ProjectField,
+  href: string,
   /** A tab stop of its own, where it is no grid's (the panel); in the List the cell's Ctrl/⌘+Enter opens it. */
-  readonly tabbable?: boolean;
-}): React.JSX.Element => {
-  const { t } = useI18n();
+  tabbable: boolean,
+  className: string,
+): React.JSX.Element => {
   const words = t(
     field.kind === 'email' ? 'projects.fields.open.email' : 'projects.fields.open.url',
   );
   return (
     <a
-      ref={anchor}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
@@ -183,14 +164,40 @@ export const OpenAddress = ({
       onClick={(event) => {
         event.stopPropagation();
       }}
-      className="press-icon inline-grid size-6 shrink-0 place-items-center rounded-sm text-ink-tertiary hover:bg-table-hover hover:text-ink"
+      className={cn(
+        'press-icon inline-grid size-6 shrink-0 place-items-center rounded-sm text-ink-tertiary hover:bg-table-hover hover:text-ink',
+        className,
+      )}
     >
       <WorkGlyph name="export" size="xs" />
     </a>
   );
 };
 
-export interface FieldCellProps {
+/** The panel's open action: a tab stop of its own. */
+export const OpenAddress = ({
+  field,
+  href,
+}: {
+  readonly field: ProjectField;
+  readonly href: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return openAction(t, field, href, true, '');
+};
+
+/** Ctrl/⌘+Enter on a link's or an address's cell opens it, as a press on its action would. */
+const openFromCell = (event: React.KeyboardEvent<HTMLElement>): void => {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+  if (event.target !== event.currentTarget) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.currentTarget.querySelector<HTMLAnchorElement>('a[href]')?.click();
+};
+
+export interface FieldCellOptions {
+  readonly t: Translate;
+  readonly locale: Locale;
   readonly field: ProjectField;
   readonly value: SnapshotFieldValue | undefined;
   readonly colIndex: number | undefined;
@@ -203,22 +210,14 @@ export interface FieldCellProps {
   readonly editor: React.ReactNode;
 }
 
-/** A field's cell in a List row (drawn with its row, which is memoised): one node while empty. */
-export const FieldCell = ({
-  field,
-  value,
-  colIndex,
-  cell,
-  edits,
-  people,
-  editor,
-}: FieldCellProps): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const anchor = useRef<HTMLAnchorElement>(null);
+/** A field's cell in a List row, keyed by its column (drawn with its row, which is memoised): one node while empty. */
+export const fieldCellOf = (key: string, options: FieldCellOptions): React.JSX.Element => {
+  const { t, locale, field, value, colIndex, cell, edits, people, editor } = options;
   const empty = value === undefined;
   const href = empty ? null : openAddressOf(field, value);
   return (
     <div
+      key={key}
       role="gridcell"
       aria-colindex={colIndex}
       {...cell}
@@ -228,14 +227,9 @@ export const FieldCell = ({
             ...(edits ? { 'data-hint': t(hintOf(field)) } : {}),
           }
         : {})}
-      {...(href === null ? {} : { 'aria-keyshortcuts': 'Control+Enter Meta+Enter' })}
-      onKeyDown={(event) => {
-        if (href === null || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        event.stopPropagation();
-        anchor.current?.click();
-      }}
+      {...(href === null
+        ? {}
+        : { 'aria-keyshortcuts': 'Control+Enter Meta+Enter', onKeyDown: openFromCell })}
       className={cn(
         'group/cell relative flex h-full min-w-0 items-center gap-1 text-control font-normal text-ink-secondary',
         atEnd(field) ? 'justify-end pr-4 pl-2' : 'px-2',
@@ -243,14 +237,16 @@ export const FieldCell = ({
         empty && edits && 'field-hint',
       )}
     >
-      {empty ? null : (
-        <FieldValueView field={field} value={value} people={people} locale={locale} />
-      )}
-      {href === null ? null : (
-        <span className="ml-auto opacity-0 transition-opacity duration-hover ease-standard group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 coarse:opacity-100">
-          <OpenAddress field={field} href={href} anchor={anchor} />
-        </span>
-      )}
+      {empty ? null : fieldValueOf(t, locale, field, value, people)}
+      {href === null
+        ? null
+        : openAction(
+            t,
+            field,
+            href,
+            false,
+            'ml-auto opacity-0 transition-opacity duration-hover ease-standard group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 coarse:opacity-100',
+          )}
       {editor}
     </div>
   );

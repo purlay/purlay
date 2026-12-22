@@ -21,13 +21,10 @@ export const fieldCellsEn = {
   'projects.fields.value.nobody': 'Nobody',
   'projects.fields.value.yes': 'Yes',
   'projects.fields.value.no': 'No',
-  'projects.fields.value.left': 'left',
-  'projects.fields.value.leftTitle': '{name} left the workspace',
   'projects.fields.value.more': {
     one: 'and {count} more option',
     other: 'and {count} more options',
   },
-  'projects.fields.value.cell': '{field}: {value}',
 
   'projects.fields.open.url': 'Open link',
   'projects.fields.open.email': 'Write an e-mail',
@@ -36,6 +33,7 @@ export const fieldCellsEn = {
   'projects.fields.editor.clear': 'Clear choice',
   'projects.fields.editor.options': 'Edit options…',
   'projects.fields.editor.find': 'Find an option',
+  'projects.fields.editor.none': 'This field has no options yet',
   'projects.fields.editor.save': 'saves',
   'projects.fields.editor.cancel': 'cancels',
 

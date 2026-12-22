@@ -29,10 +29,7 @@ export const fieldCellsTr: Words = {
   'projects.fields.value.nobody': 'Kimse',
   'projects.fields.value.yes': 'Evet',
   'projects.fields.value.no': 'Hayır',
-  'projects.fields.value.left': 'ayrıldı',
-  'projects.fields.value.leftTitle': '{name} çalışma alanından ayrıldı',
   'projects.fields.value.more': { other: 've {count} seçenek daha' },
-  'projects.fields.value.cell': '{field}: {value}',
 
   'projects.fields.open.url': 'Bağlantıyı aç',
   'projects.fields.open.email': 'E-posta yaz',
@@ -41,6 +38,7 @@ export const fieldCellsTr: Words = {
   'projects.fields.editor.clear': 'Seçimi kaldır',
   'projects.fields.editor.options': 'Seçenekleri düzenle…',
   'projects.fields.editor.find': 'Seçenek bul',
+  'projects.fields.editor.none': 'Bu alanın henüz seçeneği yok',
   'projects.fields.editor.save': 'kaydeder',
   'projects.fields.editor.cancel': 'vazgeçer',
 

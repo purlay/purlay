@@ -59,6 +59,10 @@ const QUEUE_ADDRESS = { tab: 'awaiting', sort: 'severity', kind: null, source: n
 /** Up to this many ideas the head draws a segment for each; past it, one bar filled as far as the session has come. */
 const SEGMENTS_MAX = 30;
 
+/** Escape on a toast (its Undo reached by Tab) closes that toast alone, never the decision or the session under it. */
+const onToast = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('[data-work-toasts]') !== null;
+
 interface Person {
   readonly name: string;
   readonly username: string;
@@ -279,7 +283,7 @@ const ReviewCard = ({
   readonly members: readonly WorkspaceMember[] | undefined;
   readonly onSession: React.Dispatch<React.SetStateAction<Session | null>>;
   readonly onEnd: () => void;
-}): React.JSX.Element => {
+}): React.JSX.Element | null => {
   const { t, format } = useI18n();
   const ideaId = session.queue[session.at] ?? '';
   const detail = useIdeaDetail(ideaId);
@@ -287,7 +291,6 @@ const ReviewCard = ({
   const idea = detail.data?.idea ?? taken.get(ideaId);
   const decides = useDecidesIdeas();
   const actions = useIdeaActions();
-  const describe = useDescribeFailure();
   const [choosing, setChoosing] = useState<DecisionValue | null>(null);
   const [asked, setAsked] = useState<{
     readonly axis: ScoreAxis;
@@ -332,7 +335,7 @@ const ReviewCard = ({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (typingAt(event.target)) return;
       if (event.key === 'Escape') {
-        if (event.defaultPrevented || event.isComposing) return;
+        if (event.defaultPrevented || event.isComposing || onToast(event.target)) return;
         event.preventDefault();
         // An open decision is dropped first, wherever the focus is; the next Escape ends the session.
         if (choosing !== null) setChoosing(null);
@@ -388,28 +391,9 @@ const ReviewCard = ({
     return saved;
   };
 
-  if (idea === undefined)
-    return (
-      <div className="min-h-0 flex-1 overflow-auto px-8 max-phone:px-4">
-        {detail.isError ? (
-          <WorkError
-            className="mx-auto mt-12 max-w-dialog-wide"
-            title={t('projects.ideas.panel.loadFailed')}
-            body={describe(detail.error)}
-            retryLabel={t('common.retry')}
-            failure={detail.error}
-            onRetry={() => void detail.refetch()}
-          />
-        ) : (
-          <WorkState
-            className="mt-12"
-            glyph="waiting"
-            title={t('projects.ideas.panel.loading')}
-            body=""
-          />
-        )}
-      </div>
-    );
+  // Never so: the queue is made of the ideas it read, each kept in `taken`, so a card always has one to draw while its own
+  // read is on the way or has failed.
+  if (idea === undefined) return null;
 
   const decision = decisionOf(idea);
   const merged = idea.state.status === 'merged';
@@ -590,7 +574,13 @@ const ReviewSummary = ({
   // Esc on the summary closes the session, as its Close says.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || typingAt(event.target)) return;
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        typingAt(event.target) ||
+        onToast(event.target)
+      )
+        return;
       event.preventDefault();
       onClose();
     };

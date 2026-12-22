@@ -21,6 +21,7 @@ import type {
   LinkedItem,
   WorkItemLink,
   ProjectDetail,
+  ProjectField,
   ProjectLabel,
   SnapshotItem,
   UpdateWorkItemRequest,
@@ -30,6 +31,7 @@ import type { ItemView } from './item-views';
 import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
 import type { ConflictField } from '../conflict';
+import type { ValuesPatch } from '../fields/field-values';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
 export type ChangeEnd = 'accepted' | 'refused';
@@ -112,7 +114,10 @@ export type ItemChange = (
       | 'parentId'
       | 'rank'
     >
-  >,
+  > & {
+    /** The project's fields it sets, by their places (D-457): laid over the row one by one, never as the whole record. */
+    readonly values?: ValuesPatch;
+  },
   request: UpdateWorkItemRequest,
   then?: (end: ChangeEnd, failure?: unknown) => void,
   byView?: SaidByView,
@@ -196,6 +201,11 @@ export interface ProjectWork {
    * No project, whose items wear none. The same list until a label is made, renamed or taken away.
    */
   readonly labels: readonly ProjectLabel[];
+  /**
+   * The project's own fields in its order (D-457), which the items' `values` are keyed into by place; none for a project with
+   * none, and for No project, whose items hold none. The same list until a field or an option is made, changed or taken away.
+   */
+  readonly fields: readonly ProjectField[];
 }
 
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */

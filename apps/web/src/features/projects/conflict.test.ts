@@ -147,3 +147,44 @@ describe('the labels an item wears (D-439)', () => {
     ).toEqual({ theirs: ['labelRefs'], both: ['labelRefs'] });
   });
 });
+
+describe('a project’s own fields, each a field of its own (D-457)', () => {
+  const SEGMENT = '0199155c-7301-7b7f-8c11-2a4d3f9e1b70';
+  const AMOUNT = '0199155c-7302-7b7f-8c11-2a4d3f9e1b70';
+  const fielded = { ...seen, values: { '0': 1, '1': 96_000 } };
+
+  test('another person’s value of one field is named by its place, never every value at once', () => {
+    expect(fieldsChanged(fielded, { ...fielded, values: { '0': 2, '1': 96_000 } })).toEqual([
+      'values.0',
+    ]);
+    expect(fieldsChanged(fielded, { ...fielded, values: { '1': 96_000 } })).toEqual(['values.0']);
+  });
+
+  test('a change asks only for the fields it shows', () => {
+    expect(fieldsAsked({ fieldValues: { [AMOUNT]: 412_500 } }, { values: { '1': 412_500 } })).toEqual(
+      ['values.1'],
+    );
+  });
+
+  test('their change of one field while the person changed another is sent again, not asked', () => {
+    const current = { ...fielded, values: { '0': 2, '1': 96_000 }, updatedBy: SEGMENT };
+    const wanted = { values: { '1': 412_500 } };
+    const { both } = conflictOf(fielded, current, { fieldValues: { [AMOUNT]: 412_500 } }, wanted);
+    expect(both).toEqual([]);
+    expect(courseOf(current, wanted, both, AMOUNT)).toBe('resend');
+  });
+
+  test('their change of the same field is the person’s to decide; their same value is held', () => {
+    const current = { ...fielded, values: { '0': 1, '1': 50_000 }, updatedBy: SEGMENT };
+    const wanted = { values: { '1': 412_500 } };
+    const { both } = conflictOf(fielded, current, { fieldValues: { [AMOUNT]: 412_500 } }, wanted);
+    expect(both).toEqual(['values.1']);
+    expect(courseOf(current, wanted, both, AMOUNT)).toBe('ask');
+    expect(holdsAll({ ...current, values: { '1': 412_500 } }, wanted)).toBe(true);
+  });
+
+  test('a value cleared is held by an item that holds none there', () => {
+    expect(holdsAll({ ...seen, values: { '0': 1 } }, { values: { '1': null } })).toBe(true);
+    expect(holdsAll(fielded, { values: { '1': null } })).toBe(false);
+  });
+});

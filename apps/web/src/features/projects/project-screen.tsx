@@ -87,6 +87,7 @@ import {
 } from './no-project';
 import { NoProjectHead } from './no-project-head';
 import { FieldManagementProvider } from './fields/field-management';
+import { placeOfValueField } from './fields/field-values';
 import {
   addContainerWords,
   containerLabel,
@@ -716,6 +717,8 @@ const WorkScreen = ({
   // The project's labels (D-439): the same list while the snapshot's are, so the rows and the groups that read them stay drawn.
   const labels = snapshot.data?.labels ?? NO_LABELS;
   const labelsRead = snapshot.data !== undefined;
+  // The project's own fields (D-457), as the labels: the same list while the snapshot's are. No project has none.
+  const projectFields = noProject ? NO_FIELDS : (snapshot.data?.fields ?? NO_FIELDS);
   // What the project holds now, which a view's filter is read against (design §6.34).
   const known = useMemo(
     (): KnownValues | null =>
@@ -847,10 +850,15 @@ const WorkScreen = ({
     (item, shown, request: UpdateWorkItemRequest, then, byView, seen) => {
       if (shape === undefined) return;
       note(item.id, null);
+      // A project's own field is named by its name (D-457); one gone since is named as fields are.
+      const wordOf = (field: string): string => {
+        const place = placeOfValueField(field);
+        if (place >= 0)
+          return projectFields[place]?.name ?? t('projects.work.field.fields');
+        return t(FIELD_WORDS[field] ?? 'projects.work.field.title');
+      };
       const fieldWords = (fields: readonly string[]): string =>
-        [
-          ...new Set(fields.map((field) => t(FIELD_WORDS[field] ?? 'projects.work.field.title'))),
-        ].join(', ');
+        [...new Set(fields.map(wordOf))].join(', ');
       // A reorder alone is the item's place, not its content (design §6.28): no write of its words makes it stale.
       const reorder = request.after !== undefined && Object.keys(request).length === 1;
       const guard: ChangeGuard = reorder ? 'none' : seen === undefined ? 'now' : { seen };
@@ -892,7 +900,7 @@ const WorkScreen = ({
           // one that did is left as theirs, and said beside the row — or asked under its cell by the view that offers to
           // (spec §7.4). An item that already holds the change took it; the viewer's own write is nobody else's (review S4).
           const { current } = outcome;
-          const { theirs, both } = conflictOf(outcome.shown, current, request);
+          const { theirs, both } = conflictOf(outcome.shown, current, request, shown);
           const course = courseOf(current, shown, both, user.id);
           const by = members?.find((member) => member.user.id === current.updatedBy)?.user;
           // Use mine: sent again against the item as it was read here, their write included, and no later one: a write
@@ -959,6 +967,7 @@ const WorkScreen = ({
       user.id,
       workspace.id,
       projectId,
+      projectFields,
     ],
   );
 
@@ -1016,6 +1025,7 @@ const WorkScreen = ({
             links,
             linkedItems,
             labels,
+            fields: projectFields,
           },
     [
       shape,
@@ -1034,6 +1044,7 @@ const WorkScreen = ({
       links,
       linkedItems,
       labels,
+      projectFields,
     ],
   );
   // The fields the view hides, by their canonical list, so the set is the same object while the choice is the same.
@@ -1499,7 +1510,7 @@ const WorkScreen = ({
   return (
     <FieldManagementProvider
       projectId={projectId}
-      fields={noProject ? NO_FIELDS : (snapshot.data?.fields ?? NO_FIELDS)}
+      fields={projectFields}
       items={allItems ?? NO_ITEMS}
       canManage={!noProject && rights.containers}
     >

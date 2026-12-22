@@ -9,7 +9,7 @@
  * item keeps its line (review visual S10). The density is the view's, as the toolbar's is (plan PR 5c).
  */
 import { cssVar } from '@purlay/tokens';
-import type { ProjectField, SavedViewDensity } from '@purlay/types';
+import { isFieldRef, type ProjectField, type SavedViewDensity } from '@purlay/types';
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -147,7 +147,9 @@ export const FieldsPopover = ({
     shownOrder(order, hiddenSet).join() ===
       shownOrder(STANDARD_ORDER, new Set(DEFAULT_HIDDEN)).join() &&
     order.join() === STANDARD_ORDER.join() &&
-    widths.length === 0;
+    widths.length === 0 &&
+    // Every one of the project's fields is shown by default (D-457, F6).
+    !hidden.some(isFieldRef);
   const item = LIST_COLUMNS.get(ITEM_COLUMN);
   const widthText = (key: string): React.JSX.Element => {
     const column = columnOf(key);
@@ -370,7 +372,7 @@ export const FieldsPopover = ({
                   {
                     hidden: [
                       ...new Set([
-                        ...hidden.filter((key) => !LIST_COLUMNS.has(key)),
+                        ...hidden.filter((key) => !LIST_COLUMNS.has(key) && !isFieldRef(key)),
                         ...DEFAULT_HIDDEN,
                       ]),
                     ].toSorted(),

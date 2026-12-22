@@ -11,7 +11,9 @@ import { closeModuleLayer } from '../../../modules/module-layer';
 import { mountChannel, page, settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
-import { aChannel, aMessage, aSession } from '../../../testing/fixtures';
+import { singleKeysKey } from '../../shortcuts/single-keys';
+import { memoryStorage } from '../../../testing/fakes';
+import { aChannel, aMessage, aSession, ME } from '../../../testing/fixtures';
 import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { anIdea } from '../testing/idea-world';
@@ -199,6 +201,31 @@ describe('a message becomes an idea', () => {
       await person().keyboard('{Meta>}f{/Meta}');
       expect(server.conversions).toEqual([]);
       await person().keyboard('f');
+      await settle();
+      expect(server.conversions).toHaveLength(1);
+    } finally {
+      view.unmountAll();
+    }
+  });
+
+  test('with single keys off (D-453), F chooses nothing and the item draws no key; a click still turns it', async () => {
+    const server = aServer();
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey(ME.id), 'off');
+    const view = await mountChannel({
+      messages: page([said, attachmentOnly]),
+      api: server.api,
+      storage,
+    });
+    try {
+      await openMenu(view, said.id);
+      const item = view.getByRole('menuitem', { name: /Turn into idea/ });
+      expect(item.querySelector('kbd')).toBeNull();
+      expect(item.getAttribute('aria-keyshortcuts')).toBeNull();
+      await person().keyboard('f');
+      await settle();
+      expect(server.conversions).toEqual([]);
+      await person().click(item);
       await settle();
       expect(server.conversions).toHaveLength(1);
     } finally {

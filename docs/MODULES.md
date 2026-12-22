@@ -465,8 +465,9 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   Chat reads them through the registry (`messageActionsOf`), draws each from its manifest's words while its chunk loads, asks
   for the chunk when a message's bar is shown, and names no module; a guest is offered no item kept for full members, a
   message of a private channel or a direct message none kept for public channels (nor one whose channel is not known yet),
-  and their chunks are never asked for. What the item leaves behind is the core's, so chat draws it without the module: a line under the message for the
-  person who did it (`modules/message-notes.ts`) and a dialog the shell draws inside the workspace, outliving the menu and the
+  and their chunks are never asked for. Chat hands an item its letter only while single keys are on (D-453): off, the item has
+  no key cap and no letter chooses it. What the item leaves behind is the core's, so chat draws it without the module: a line
+  under the message for the person who did it (`modules/message-notes.ts`) and a dialog the shell draws inside the workspace, outliving the menu and the
   row (`modules/module-layer.tsx`). Projects' is Fikre dönüştür (`features/projects/ideas/capture-from-message.tsx`).
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,

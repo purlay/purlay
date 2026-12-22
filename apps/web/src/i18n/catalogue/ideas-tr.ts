@@ -340,4 +340,6 @@ export const ideasTr: Words = {
   'shortcuts.projects.reviewBack': 'Önceki fikir; kararı orada değiştirilebilir',
   'shortcuts.projects.reviewEnd': 'Açık kararı bırak, sonra bitir',
   'shortcuts.projects.inReview': 'Gözden geçirmede',
+  'shortcuts.projects.messageIdea': 'Mesajı fikre dönüştür',
+  'shortcuts.projects.inMessageMenu': 'Bir mesajın açık Daha fazla menüsünde',
 };

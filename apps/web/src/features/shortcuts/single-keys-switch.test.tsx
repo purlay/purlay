@@ -18,10 +18,11 @@ installDom();
 const open = async (
   storage = memoryStorage(),
   locale: 'en' | 'tr' = 'en',
+  mac = true,
 ): ReturnType<typeof renderApp> =>
   await renderApp(
     <SingleKeysProvider userId="user-1">
-      <ShortcutsDialog open mac modules={['chat']} onOpenChange={() => undefined} />
+      <ShortcutsDialog open mac={mac} modules={['chat']} onOpenChange={() => undefined} />
     </SingleKeysProvider>,
     { locale, storage },
   );
@@ -45,8 +46,14 @@ describe('the switch in the shortcut list', () => {
     expect(box.getAttribute('aria-describedby')).not.toBeNull();
     expect(
       document.getElementById(box.getAttribute('aria-describedby') ?? '')?.textContent,
-    ).toContain('Turned off, they do nothing');
+    ).toContain('turned off, they do nothing. Shortcuts with ⌘,');
     await expectNoAxeViolations(view.getByRole('dialog'));
+  });
+
+  test('off a Mac, the words name Ctrl, as the caps beside them do', async () => {
+    const view = await open(memoryStorage(), 'tr', false);
+    expect(view.getByRole('dialog').textContent).toContain('Ctrl ile basılanlar');
+    expect(view.getByRole('dialog').textContent).not.toContain('⌘');
   });
 
   test('off: a row of single keys says it is off, a chord keeps its keys, and the choice is kept', async () => {
@@ -58,7 +65,7 @@ describe('the switch in the shortcut list', () => {
     });
     const reply = rowOf(view, 'Reply to the focused message');
     expect(reply.querySelector('kbd')).toBeNull();
-    expect(reply.textContent).toContain('Off');
+    expect(reply.textContent).toContain('No key: single-key shortcuts are off');
     expect(
       rowOf(view, 'Resolve or reopen the focused thread').querySelectorAll('kbd').length,
     ).toBeGreaterThan(0);

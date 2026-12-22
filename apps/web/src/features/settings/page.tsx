@@ -119,6 +119,8 @@ interface SettingsRowProps {
   readonly description?: string;
   /** The control's id, when the label names a single field; otherwise the label is plain text. */
   readonly htmlFor?: string;
+  /** The description's id, for the control to name it as its `aria-describedby` where the label alone does not say enough. */
+  readonly descriptionId?: string;
   /** A control wider than a field (a set of choices): it takes the row's width under the label. */
   readonly wide?: boolean;
   /** A field or a select: the control column is a field's width, so fields line up row to row. */
@@ -135,6 +137,7 @@ export const SettingsRow = ({
   label,
   description,
   htmlFor,
+  descriptionId,
   wide = false,
   fill = false,
   toggle = false,
@@ -164,7 +167,9 @@ export const SettingsRow = ({
         </label>
       )}
       {description !== undefined && (
-        <p className="text-label font-normal text-ink-muted">{description}</p>
+        <p id={descriptionId} className="text-label font-normal text-ink-muted">
+          {description}
+        </p>
       )}
     </div>
     <div

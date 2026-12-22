@@ -4861,8 +4861,9 @@ export const tr = {
   'shortcuts.or': 'ya da',
   'shortcuts.singleKeys': 'Tek tuşlu kısayollar',
   'shortcuts.singleKeysHint':
-    'C, J ya da 1–9 gibi tek başına basılan harf ve rakamlar. Kapalıyken hiçbir şey yapmazlar; Ctrl ya da ⌘ ile kullanılanlar, oklar, Enter ve Esc çalışır. Bu cihazda hatırlanır.',
+    'C, J ya da 1–9 gibi tek başına basılan tuşlar; kapalıyken hiçbir şey yapmazlar. {mod} ile basılanlar, oklar, Enter ve Esc her zaman çalışır. Bu cihazda hatırlanır.',
   'shortcuts.singleKeysOff': 'Kapalı',
+  'shortcuts.singleKeysOffSaid': 'Tuş yok: tek tuşlu kısayollar kapalı',
 
   // ── Kurulum sihirbazı (D-179 §4, UX §11) ────────────────────────────────
   'shortcuts.channelsScope':

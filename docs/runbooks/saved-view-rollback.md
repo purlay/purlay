@@ -28,6 +28,10 @@ moves both together. The order is therefore by release, not by process:
    **Once a web writes field references, the floor is the release whose API accepts them**: an older API leaves every view
    that names a field out of the list, with the effects below. A view keeps a reference to a field deleted since, as it
    keeps one to a label: it is stored as written and names nothing.
+5. A Board's hidden columns (D-464) add the `lanes` clause: `hidden`, column keys, and `empty: 'hidden'`. **Its API and the
+   web that writes it ship in the same release**, so that release is the floor from its first view saved with a column
+   hidden: an older API leaves every view holding `lanes` out of the list, with the effects below. A key the view's grouping
+   does not draw (a status removed since, a person's column under the status grouping) is stored as written and does nothing.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 
@@ -70,6 +74,15 @@ SELECT visibility, count(*)
 FROM project_saved_views
 WHERE definition::text LIKE '%"f:%'
    OR definition -> 'filter' ? 'fields'
+GROUP BY visibility;
+```
+
+Before choosing a target older than the release with a Board's hidden columns (D-464), the views that hold them:
+
+```sql
+SELECT visibility, count(*)
+FROM project_saved_views
+WHERE definition ? 'lanes'
 GROUP BY visibility;
 ```
 

@@ -10,6 +10,7 @@ import {
   PutViewDefaultRequest,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_DENSITIES,
+  SAVED_VIEW_HIDDEN_LANES_MAX,
   SAVED_VIEW_GROUPS,
   SAVED_VIEW_NAME_MAX,
   SAVED_VIEW_SORTS,
@@ -162,6 +163,39 @@ describe('a saved view’s definition (version 1)', () => {
     ])
       expect({ wrong, valid: Value.Check(SavedViewDefinition, wrong) }).toEqual({
         wrong,
+        valid: false,
+      });
+  });
+
+  test('keeps a Board’s hidden columns by key and its empty ones hidden, on any kind of view, still version 1 (D-464)', () => {
+    const keys = Array.from({ length: SAVED_VIEW_HIDDEN_LANES_MAX }, (_, at) => `k${String(at)}`);
+    for (const lanes of [
+      { hidden: [ID, 'nobody'] },
+      { empty: 'hidden' },
+      { hidden: ['urgent', 'opt_7-x'], empty: 'hidden' },
+      { hidden: keys },
+      { hidden: ['a'.repeat(64)] },
+    ])
+      expect({ lanes, valid: Value.Check(SavedViewDefinition, { v: 1, lanes }) }).toEqual({
+        lanes,
+        valid: true,
+      });
+    for (const lanes of [
+      {},
+      { hidden: [] },
+      { hidden: [ID, ID] },
+      { hidden: [...keys, 'one-more'] },
+      { hidden: ['a'.repeat(65)] },
+      { hidden: [''] },
+      { hidden: ['f:status'] },
+      { hidden: ['İş'] },
+      { hidden: [null] },
+      { empty: 'shown' },
+      { empty: true },
+      { hidden: [ID], collapsed: [ID] },
+    ])
+      expect({ lanes, valid: Value.Check(SavedViewDefinition, { v: 1, lanes }) }).toEqual({
+        lanes,
         valid: false,
       });
   });

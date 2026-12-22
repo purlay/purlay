@@ -19,6 +19,7 @@ import { IconButton } from '../../../ui/icon-button';
 import { Toaster } from '../../../ui/toast';
 import * as Content from '../../content/render-content';
 import { useActiveRow } from './active-row';
+import { EditingProvider } from './editing';
 import { MessageRow, type MessageRowProps } from './message-row';
 import { QUICK_REACTIONS } from './reactions';
 
@@ -844,6 +845,30 @@ describe('the bar of actions (D-150)', () => {
       (document.activeElement as HTMLElement | null)?.blur();
     });
     expect(barOf(row).className).toContain('opacity-0');
+  });
+
+  test('goes to the row under the pointer after an edit begun from its menu is left', async () => {
+    const view = await renderApp(
+      <EditingProvider>
+        <MessageRow {...props({ message: aMessage(1, { sender: ME }) })} />
+        <MessageRow {...props({ message: aMessage(2, { sender: BOB }) })} />
+      </EditingProvider>,
+    );
+    const [mine, theirs] = view.getAllByRole('article');
+    if (mine === undefined || theirs === undefined) throw new Error('two rows were not drawn');
+    const user = person();
+    act(() => {
+      fireEvent.pointerOver(mine);
+    });
+    await user.click(within(mine).getByRole('button', { name: 'More' }));
+    await user.click(view.getByRole('menuitem', { name: /Edit/ }));
+    // The bar is not drawn while its message is edited: it went with its menu still open.
+    await user.type(within(mine).getByRole('textbox'), '{Escape}');
+    act(() => {
+      fireEvent.pointerOver(theirs);
+    });
+    expect(barOf(theirs).hasAttribute('inert')).toBe(false);
+    expect(barOf(mine).hasAttribute('inert')).toBe(true);
   });
 
   test("mounts its menus only while it is the shown one: a hidden bar's menus do not listen to every key on the page", async () => {

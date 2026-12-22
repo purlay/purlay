@@ -1,5 +1,7 @@
 # D-454. GitHub issues from work items, Projects' own and only after a Yap decision — amends D-246
 
+*Amended by D-461: the GitHub App's connection (a workspace's installation, a person's authorization, the trips to GitHub and their routes) is the core's, in `modules/github/`, so Projects reaches it as any module does; chat keeps the App's webhook.*
+
 **Decided (the owner, 2026-12-20, with Fikirler, D-450).** D-246 lets a thread open a GitHub issue, and its tables and code are
 chat's: a link and an operation are keyed to a chat root message (`root_id NOT NULL`). Fikirler hands an idea on as work, and
 the work is Projects'. Putting a second kind of subject into chat's tables would couple Projects to chat's schema, and calling

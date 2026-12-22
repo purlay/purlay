@@ -4041,8 +4041,9 @@ CREATE INDEX idx_incoming_webhooks_created_by ON incoming_webhooks (created_by)
 
 ### 8.4. The GitHub App (D-246)
 
-The server's App is a row of `server_settings` (§9.5). What belongs to a workspace or a person is here, read and
-written by `features/chat/integrations/github-app*.ts`.
+The server's App is a row of `server_settings` (§9.5). What belongs to a workspace or a person is here. The
+installations, the authorizations and the handshakes are the core's (D-461), read and written by `modules/github/`;
+the deliveries are chat's, written by `features/chat/integrations/github-app-webhook.ts`.
 
 - **`github_app_installations`** — at most one installation per workspace, connected by an owner. GitHub's
   `installation_id` is **not** unique: two workspaces of one organisation may both connect it, so it is indexed for

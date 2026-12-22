@@ -231,6 +231,8 @@ export interface GroupWords {
   readonly empty: string;
   readonly yes: string;
   readonly no: string;
+  /** A person field's group of someone no longer among the people, so never read as Nobody. */
+  readonly former: string;
   readonly priority: Readonly<Record<Exclude<WorkItemPriority, 'none'>, string>>;
   readonly due: Readonly<Record<DueBucket, string>>;
 }
@@ -534,11 +536,6 @@ export interface DrawnGroup {
 }
 
 /**
- * The groups of a grouped List, before any is folded (D-445): the items grouped across levels, each group's heading with its
- * title, hue, mark and what its work comes to. Made again only when the items, the grouping or the sort change, so folding a
- * group of a List of 5 000 sorts nothing again.
- */
-/**
  * The order of a field's groups (D-457, F6): a select's options in the field's order, a person's people as the Assignee groups
  * are (themself first, then by name), a checkbox's ticked before not; the group of none last, as every grouping's.
  */
@@ -568,7 +565,7 @@ const fieldHeadingOf = (
         key === null
           ? words.nobody
           : (work.members.find((member) => member.user.id === key)?.user.displayName ??
-            words.nobody),
+            words.former),
       hue: 'neutral',
       mark: { kind: 'glyph', glyph: 'user' },
     };
@@ -581,6 +578,11 @@ const fieldHeadingOf = (
     : { title: option.name, hue: hueOfTone(option.tone), mark: { kind: 'dot' } };
 };
 
+/**
+ * The groups of a grouped List, before any is folded (D-445): the items grouped across levels, each group's heading with its
+ * title, hue, mark and what its work comes to. Made again only when the items, the grouping or the sort change, so folding a
+ * group of a List of 5 000 sorts nothing again.
+ */
 export const groupsOf = (
   work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today' | 'labels' | 'fields'>,
   grouping: TreeGrouping,

@@ -2195,7 +2195,15 @@ List's bulk bar acts on them, and a drag of a chosen card carries every chosen c
 once with one Undo.
 The Board's **Fields** are chosen in its **Card options**, a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
 comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
-columns are not statuses, so never on today's Board; the person's own on the device) and set the density (the view's, the List's too, D-436). Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+columns are not statuses, so never on today's Board; the person's own on the device) and set the density (the view's, the List's too, D-436).
+Under "Shown on the card", **This project's fields (n/8)** checks which of the project's fields a card of the view shows (D-457, F7):
+none until checked, so a new field starts hidden; Add field for who manages fields. A card's values stand on one line under its
+badges, in the List cell's marks (a choice's dot and name, a person's face, an amount or a day after its glyph, a ticked box as
+"✓ <field>"), an empty value taking no room, each field named under the pointer and in the card's name; in a windowed column the
+line stays one line and is cut at its edge. **Group** offers the project's single-select fields after Status and Assignee: a column
+per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
+option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
+Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the

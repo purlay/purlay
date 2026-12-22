@@ -73,7 +73,9 @@ after it.
    are hashed into the validator in the items' own statement, with when each was made and the transaction that wrote it, so a
    field or option made, renamed, reordered or deleted, or made again with a deleted one's id, answers `200`. The values are
    not hashed: a value changes only with its item's change (point 6), which writes the item's row, and each item's row is hashed
-   with the transaction that last wrote it, so two changes in one millisecond are two. Hashing the values read every value of
+   with the transaction that last wrote it, so two changes in one millisecond are two. The one other way a value goes is the key
+   to its person (`ON DELETE CASCADE`): an account is anonymised, never deleted (D-256), so nothing in the product deletes a
+   `users` row; a path that ever did would have to stamp the items whose person values it removes. Hashing the values read every value of
    the project on each unchanged answer, about 9 ms of 22 at the volume project.
    Budget: the volume project of 5 000 items with labels, every item holding a value in each of the eight fields a project may
    have, stays within the snapshot's 600 KB gzipped ceiling with texts of about forty characters (measured in the API's pull

@@ -22,7 +22,7 @@ device (`purlay.projects.board.collapsed`), never part of the view.
    once the drop is taken; the first Tab stop stays on a drawn card.
 4. **Where it is changed.** A column's menu holds Hide column, for everyone (a reader's change is their view's, not a
    write). The Group menu (on a phone, the view options) holds Hide empty columns, a check that keeps the menu open. While a
-   column is hidden by key a quiet button ends the row of columns, "Hidden columns · n", whose menu shows each one again or
+   column is hidden by key a quiet button ends the row of columns, "n hidden columns", whose menu shows each one again or
    all of them. Every column gone says so in the board's place with the way back: Show all columns, or, where only the
    empty ones are hidden, Show empty columns.
 5. **Keys are written for the grouping on screen.** A hide or a show writes the keys that name a column the grouping can

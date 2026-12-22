@@ -195,15 +195,17 @@ const TIMELINE_GROUNDS = ['table-surface', 'timeline-weekend', 'table-hover'];
 /** A card on its column stands off the tint as a raised surface off its page (D-368, D-390), in every theme. */
 const CARD_FROM_COLUMN = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 /**
- * A Board column's well at rest (`board-well`, D-418, D-421). In light it is a grey a tone off the white page. In dark it sits a
- * step below the page, recessed, not between the page and the card: those two are 1.12:1 apart, too close for a tone between
- * them to stand off both. That leaves the well 1.02:1 off the page and the card 1.10:1 off the well, which the owner could not
- * tell apart (D-421). The floors are the steps the client contract knows (`bundle.test.ts`); they are refused, not reported,
- * so the dark well cannot drift back to 1.02:1. No ceiling: the contract keeps those for a control's edge alone; `#000`, which
- * stood 1.09:1 off the page and read as a hole in it, was turned down by eye (D-421).
+ * A Board column's well at rest (`board-well`, D-463, amending D-418 and D-421). In light it is the List head's near-white, a
+ * step off the white page; in dark it is the page itself, the recessed `#060607` having read as black holes (the owner,
+ * 2026-12-22). A column is its hairline (`edge-container` on the well, `COLUMN_WELL`) and the well's tone where it has one; a
+ * card its own hairline on the well, then its surface's step. The floors are the steps the client contract knows
+ * (`bundle.test.ts`) and are refused, not reported: light keeps the well a step off the page, and every theme keeps the card
+ * off the well, by at least D-421's dark 1.09 where the well is the page.
  */
-const WELL_FROM_PAGE = { light: 1.09, dark: 1.05, midnight: 1.05 } as const;
-const CARD_FROM_WELL = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
+const WELL_FROM_PAGE = { light: 1.05 } as const;
+const CARD_FROM_WELL = { light: 1.05, dark: 1.09, midnight: 1.09 } as const;
+/** The hairline of a column and of a card on the well: what parts them where the tones are a step apart (D-463). */
+const EDGE_ON_WELL = 1.3;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -511,14 +513,21 @@ export const PAIRS: readonly Pair[] = [
     foreground: 'board-well',
     background: 'table-page',
     minimum,
-    why: 'a Board column’s well at rest, a tone off the page: below it in dark, recessed but never black (D-418, D-421)',
+    why: 'a Board column’s well at rest in light, the List head’s near-white a step off the white page (D-463)',
     theme,
   })),
   ...Object.entries(CARD_FROM_WELL).map(([theme, minimum]): Pair => ({
     foreground: 'table-surface',
     background: 'board-well',
     minimum,
-    why: 'a Board card a raised step off the well it rests in, in every theme (D-418, D-421)',
+    why: 'a Board card a raised step off the well it rests in, in every theme (D-418, D-463)',
+    theme,
+  })),
+  ...(['light', 'dark', 'midnight'] as const).map((theme): Pair => ({
+    foreground: 'edge-container',
+    background: 'board-well',
+    minimum: EDGE_ON_WELL,
+    why: 'the hairline of a Board column and of a card on its well: with the tones a step apart, the line parts them (D-463)',
     theme,
   })),
   ...cross(

@@ -89,4 +89,14 @@ describe('a session', () => {
     expect(isOver(endReview(session))).toBe(true);
     expect(isOver(startReview([]))).toBe(true);
   });
+
+  test('ended on an idea left undecided, that idea was looked at and is counted as skipped', () => {
+    const session = endReview(decidedHere(startReview(ids), 'a', 'do'));
+    expect(summaryOf(session)).toEqual({ looked: 2, do: 1, later: 0, no: 0, skipped: 1, left: 2 });
+    // Ended on an idea decided before (K, then Esc): nothing is added.
+    expect(summaryOf(endReview(backOne(decidedHere(startReview(ids), 'a', 'do'))))).toMatchObject({
+      looked: 1,
+      skipped: 0,
+    });
+  });
 });

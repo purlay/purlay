@@ -32,7 +32,7 @@ import { tabRound } from '../parts/phone-cycle';
 import { pillLook } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { useToastsAboveBar } from '../parts/work-toast';
+import { useToastsAbove } from '../parts/work-toast';
 import { WorkError, WorkState } from '../parts/work-states';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark } from './idea-marks';
@@ -286,8 +286,8 @@ const ReviewCard = ({
   } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const foot = useRef<HTMLDivElement>(null);
-  const [footTop, setFootTop] = useState(0);
-  useToastsAboveBar(footTop);
+  // The foot grows with an open decision's reason: the toasts stand above it, never over its controls.
+  useToastsAbove(foot);
 
   // Shown: seen (it leaves the rail's count, as the panel's opening does), its title takes the focus, and where the session is
   // is said with it. Once per idea shown, whatever else draws the card again.
@@ -310,21 +310,6 @@ const ReviewCard = ({
     heading.current?.focus({ preventScroll: true });
     announce('polite', said.current);
   }, [ideaId, shown]);
-
-  // The foot grows with an open decision's reason: the toasts stand above it, never over its controls.
-  useEffect(() => {
-    const element = foot.current;
-    if (element === null) return;
-    const measure = (): void => {
-      setFootTop(element.getBoundingClientRect().height);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return (): void => {
-      observer.disconnect();
-    };
-  }, [shown]);
 
   const skip = useCallback((): void => {
     onSession((was) => (was === null ? was : skipOne(was)));
@@ -486,7 +471,8 @@ const ReviewCard = ({
               tier="ghost"
               glyph="arrow-left"
               aria-keyshortcuts="K ArrowLeft"
-              disabled={session.at === 0}
+              // Nothing before the first idea: its room kept, so Skip never moves under the pointer.
+              className={session.at === 0 ? 'invisible' : undefined}
               onClick={back}
             >
               {t('projects.ideas.review.back')}
@@ -573,6 +559,8 @@ const IdeaText = ({ idea }: { readonly idea: Idea }): React.JSX.Element | null =
 };
 
 const SUMMARY_COUNTS = ['do', 'later', 'no', 'skipped'] as const;
+/** A member decides nothing, so their summary counts only what they left. */
+const MEMBER_COUNTS = ['skipped'] as const;
 
 const ReviewSummary = ({
   session,
@@ -585,6 +573,7 @@ const ReviewSummary = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const summary = summaryOf(session);
+  const decides = useDecidesIdeas();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -636,7 +625,7 @@ const ReviewSummary = ({
           aria-label={t('projects.ideas.review.counts')}
           className="m-0 mt-6 flex flex-wrap gap-x-8 gap-y-3"
         >
-          {SUMMARY_COUNTS.map((count) => (
+          {(decides ? SUMMARY_COUNTS : MEMBER_COUNTS).map((count) => (
             <div key={count} className="flex flex-col-reverse gap-1">
               <dd className="m-0 text-page-title text-ink tabular-nums">
                 {format.number(summary[count])}

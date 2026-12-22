@@ -40,8 +40,6 @@ import { knownPeople } from '../projects-api';
 import { type FieldColumns } from '../fields/field-cell';
 import { placeKey, withShown, type ShownFields } from '../fields/field-values';
 
-/** Nobody a person's field may name: one list, so a List without members draws no row again for a new empty one. */
-const NO_PEOPLE: readonly User[] = [];
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
@@ -189,6 +187,9 @@ import { inCellEditor, isOnCell } from './cell-editor';
 import { fieldSave, isValueSave, valueSave } from './cell-saves';
 import { fadeSaved } from './saved-fade';
 import { useAssigneeMove } from './assignee-move';
+
+/** Nobody a person's field may name: one list, so a List without members draws no row again for a new empty one. */
+const NO_PEOPLE: readonly User[] = [];
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;

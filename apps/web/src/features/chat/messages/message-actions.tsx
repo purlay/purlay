@@ -13,7 +13,7 @@ import { knowledgeInput } from '../threads/knowledge-input';
  * that doing so is on the audit trail. **Copy link** is first: the message's own address (D-149),
  * where a screen can say where it is (`useCopyMessageLink` is null outside a workspace).
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Message } from '@purlay/types';
 import { useCopyMessageLink } from './message-link';
 import { useActions } from '../../../data/actions-provider';
@@ -97,6 +97,13 @@ export const MessageActions = ({
     const bound = setTimeout(release, RELEASE_BOUND_MS);
     document.addEventListener('focusin', release);
   };
+  // Edit takes the bar away with its menu open, so the menu never says it closed: the bar lets go of its row as it goes.
+  useEffect(
+    () => (): void => {
+      holdRow(rowKey, false);
+    },
+    [rowKey],
+  );
   return (
     <div
       ref={bar}

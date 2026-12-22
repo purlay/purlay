@@ -1,5 +1,7 @@
 # D-275. A column of a core table that exists for one module is acceptable only if it is listed, and a new one is a table of the module's own — builds on D-250, D-271
 
+*Amended by D-461: the GitHub App's settings columns are the core's; the list no longer holds them.*
+
 **Context.** A table has one owner (D-250), and a column does not. The core's `users`, `workspace_members`, `workspaces` and
 `server_settings` carry columns that only chat uses, made before there were modules: `users.quiet_days`, `quiet_from`,
 `quiet_to`, `away_chosen` and `missed_mail_since`; `workspace_members.deep_work_until` and `is_deep_work_active`;

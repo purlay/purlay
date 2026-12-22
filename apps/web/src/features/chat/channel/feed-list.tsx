@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useThreads } from '../threads/thread-context';
 import { ThreadedMessageRow } from '../threads/threaded-row';
 import { useStartEditing } from '../messages/editing';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { handleRowKeys } from '../messages/row-keys';
 import type { FeedItem } from './feed-model';
 import { FeedLiveProvider } from './feed-motion';
@@ -80,6 +81,7 @@ export const FeedList = ({
     Array.from(scroller.current?.querySelectorAll<HTMLElement>('[data-message-row]') ?? []);
 
   const startEditing = useStartEditing();
+  const { allowed } = useSingleKeys();
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     // Menus and their items render in a portal but bubble here through React; they are not ours.
     if (event.defaultPrevented || !scroller.current?.contains(event.target as Node)) return;
@@ -88,7 +90,7 @@ export const FeedList = ({
       composerIn(scroller.current.closest('main'))?.focus();
       return;
     }
-    handleRowKeys(event, rows(), startEditing);
+    handleRowKeys(event, rows(), startEditing, allowed);
   };
 
   const onFocus = (event: React.FocusEvent<HTMLDivElement>): void => {

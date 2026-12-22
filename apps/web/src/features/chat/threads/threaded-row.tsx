@@ -14,6 +14,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import { IconButton } from '../../../ui/icon-button';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { MessageRow, type MessageRowProps } from '../messages/message-row';
 import { useThreadView, useThreads } from './thread-context';
 import { ThreadSummary } from './thread-summary';
@@ -34,12 +35,13 @@ const ThreadedMessageRowView = (row: ThreadedMessageRowProps): React.JSX.Element
     threads.open(message.id, 'reply');
   }, [threads, message.id]);
   const label = t('thread.reply');
+  const replyKey = useSingleKeys().shown('R');
   const actions = useMemo(
     () =>
       threaded && message.replyAllowed !== false ? (
-        <IconButton size="bar" label={label} glyph="reply" shortcut="R" onClick={reply} />
+        <IconButton size="bar" label={label} glyph="reply" shortcut={replyKey} onClick={reply} />
       ) : undefined,
-    [threaded, message.replyAllowed, label, reply],
+    [threaded, message.replyAllowed, label, reply, replyKey],
   );
   const summary = useMemo(
     () =>

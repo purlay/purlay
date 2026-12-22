@@ -268,7 +268,8 @@ export interface WorkIconButtonProps extends Omit<
   readonly glyph: WorkGlyphName;
   /** Its name: said to a screen reader and shown as its tip after the delay. */
   readonly label: string;
-  readonly shortcut?: string;
+  /** The key that does the same thing, in the tip; none where it is a single key that is off (D-453). */
+  readonly shortcut?: string | undefined;
   readonly size?: keyof typeof ICON_SIZE;
   /** Inside the sidebar, whose hover is the navigation's own. */
   readonly inNav?: boolean;

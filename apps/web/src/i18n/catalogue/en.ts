@@ -4954,6 +4954,11 @@ export const en = {
   'shortcuts.quote': 'Quote',
   'shortcuts.editLast': 'Edit your last message, in an empty box',
   'shortcuts.or': 'or',
+  // The switch at the top of the list and of the settings page (D-453, WCAG 2.1.4).
+  'shortcuts.singleKeys': 'Single-key shortcuts',
+  'shortcuts.singleKeysHint':
+    'Letters and digits pressed on their own, such as C, J or 1–9. Turned off, they do nothing; shortcuts with Ctrl or ⌘, the arrows, Enter and Esc still work. Kept on this device.',
+  'shortcuts.singleKeysOff': 'Off',
 
   // ── The setup wizard (D-179 §4, UX §11) ─────────────────────────────────
   'shortcuts.channelsScope':

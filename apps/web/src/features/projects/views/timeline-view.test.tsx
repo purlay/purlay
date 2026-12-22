@@ -12,6 +12,9 @@ import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { SessionGate } from '../../session/session';
+import { singleKeysKey } from '../../shortcuts/single-keys';
+import type { ClientStorage } from '../../../data/browser-storage';
+import { memoryStorage } from '../../../testing/fakes';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import TimelineView from './timeline-view';
 import { timelinePrefsKey } from './timeline-prefs';
@@ -158,7 +161,12 @@ interface Drawn {
   readonly asView: (viewId: string) => Promise<void>;
 }
 
-const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<Drawn> => {
+const draw = async (
+  over: Partial<ProjectWork> = {},
+  viewId?: string,
+  /** The page's storage, for what a person kept (single keys off, D-453). */
+  storage?: ClientStorage,
+): Promise<Drawn> => {
   const opened: string[] = [];
   const changed: { id: string; request: unknown }[] = [];
   // Both branches open, as a person who opened them left them on this device.
@@ -228,7 +236,7 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
         <Tabs />
       </WorkspaceScopeProvider>
     </SessionGate>,
-    { api: aSignedInApi() },
+    { api: aSignedInApi(), ...(storage === undefined ? {} : { storage }) },
   );
   await settle();
   const asView = async (next: string): Promise<void> => {
@@ -1019,6 +1027,24 @@ describe('the Timeline', () => {
       if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
       else Object.defineProperty(window, 'matchMedia', real);
     }
+  });
+
+  test('T shows today; with single keys off (D-453) it does nothing', async () => {
+    const pressT = async (storage?: ClientStorage): Promise<number> => {
+      const drawn = await draw({}, undefined, storage);
+      const grid = drawn.view.getByRole('treegrid');
+      let scrolled = 0;
+      grid.scrollTo = (): void => {
+        scrolled += 1;
+      };
+      fireEvent.keyDown(grid, { key: 't' });
+      drawn.view.unmount();
+      return scrolled;
+    };
+    expect(await pressT()).toBe(1);
+    const off = memoryStorage();
+    off.setItem(singleKeysKey(IDS.me), 'off');
+    expect(await pressT(off)).toBe(0);
   });
 
   test('a grid with room opens at today, and under reduced motion a preset is taken at once', async () => {

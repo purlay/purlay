@@ -56,8 +56,8 @@ export interface IconButtonProps extends Omit<
   /** What the button does: its accessible name and its tooltip. */
   readonly label: string;
   readonly glyph: GlyphName;
-  /** The key that does the same thing, shown in the tooltip. */
-  readonly shortcut?: string;
+  /** The key that does the same thing, shown in the tooltip; none where it is a single key that is off (D-453). */
+  readonly shortcut?: string | undefined;
   readonly size?: keyof typeof sizeClasses;
   /**
    * What the tooltip says, when it is not the name: a toggle keeps one name and says its state in

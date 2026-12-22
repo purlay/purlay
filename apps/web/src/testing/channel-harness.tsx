@@ -10,6 +10,7 @@ import { afterEach } from 'bun:test';
 import { act } from '@testing-library/react';
 import type { Channel, Message, MessagePage, Profile, User } from '@purlay/types';
 import type { Api } from '../data/api';
+import type { ClientStorage } from '../data/browser-storage';
 import { ChannelScreen } from '../features/chat/channel/channel-screen';
 import { Main } from '../ui/main';
 import { Toaster } from '../ui/toast';
@@ -56,6 +57,8 @@ export interface ChannelOptions {
   /** The address the page starts at, for a channel opened by a link (`?thread=`). */
   readonly path?: string;
   readonly dark?: boolean;
+  /** The page's storage, for a test that starts from what a person kept (single keys off, D-453). */
+  readonly storage?: ClientStorage;
   /** The top row is on screen and stays there (see `FeedWorld.stayInView`). */
   readonly topStaysInView?: boolean;
   /** Layout numbers the feed reads at the moment it mounts. */
@@ -164,6 +167,7 @@ export const mountChannel = async (options: ChannelOptions = {}): Promise<Channe
       ...(options.path === undefined ? {} : { path: options.path }),
       ...(options.locale === undefined ? {} : { locale: options.locale }),
       ...(options.dark === undefined ? {} : { dark: options.dark }),
+      ...(options.storage === undefined ? {} : { storage: options.storage }),
     },
   );
   const unmountAll = (): void => {

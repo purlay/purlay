@@ -28,6 +28,7 @@ import { KEY_TEXT } from './key-probe';
 import type { RowProject } from './my-work-data';
 import { dueMarkOf, type SectionKey } from './model';
 import { MoveMenu } from './move-menu';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 
 /** The columns (spec §2): the List's widths, the project as wide as the Overview's health column. */
 export const MINE_COL = {
@@ -138,6 +139,7 @@ export const MyWorkRow = memo(function MyWorkRow({
   actions,
 }: MyWorkRowProps): React.JSX.Element {
   const { t, locale } = useI18n();
+  const { shown } = useSingleKeys();
   const [moveOpen, setMoveOpen] = useState(false);
   // Opened from the keyboard (M, the menu key), the focus follows the item to where it went; opened by the pointer, the list
   // stays where the person is working.
@@ -298,7 +300,7 @@ export const MyWorkRow = memo(function MyWorkRow({
                 glyph="move"
                 tabIndex={-1}
                 label={t('projects.mine.moveTo')}
-                shortcut="M"
+                shortcut={shown('M')}
                 onClick={stop}
                 className="[&_svg]:transition-transform [&_svg]:duration-hover [&_svg]:ease-standard hover:[&_svg]:translate-x-0-5"
               />

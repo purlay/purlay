@@ -21,6 +21,8 @@ import {
   someChannels,
 } from '../../../testing/fixtures';
 import { pressOnBar } from '../../../testing/row-bar';
+import { memoryStorage } from '../../../testing/fakes';
+import { singleKeysKey } from '../../shortcuts/single-keys';
 import { person } from '../../../testing/user';
 import { expectFocusOn } from '../../../testing/focus';
 
@@ -479,6 +481,24 @@ describe('editing', () => {
     });
     fireEvent.keyDown(rowOf(view, mine), { key: 'e' });
     expect(view.getByRole('textbox', { name: 'Edit your message' })).toBeDefined();
+    view.unmountAll();
+  });
+
+  test('with single keys off (D-453), E does nothing and the menu’s Edit draws no key; the arrows still move', async () => {
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey(ME.id), 'off');
+    const view = await mountChannel({ messages: page([mine, theirs]), storage });
+    open(view);
+    act(() => {
+      rowOf(view, mine).focus();
+    });
+    fireEvent.keyDown(rowOf(view, mine), { key: 'e' });
+    expect(view.queryByRole('textbox', { name: 'Edit your message' })).toBeNull();
+    fireEvent.keyDown(rowOf(view, mine), { key: 'ArrowDown' });
+    expectFocusOn(rowOf(view, theirs));
+    await openMenu(view, mine);
+    const edit = view.getByRole('menuitem', { name: /Edit/ });
+    expect(edit.querySelector('kbd')).toBeNull();
     view.unmountAll();
   });
 

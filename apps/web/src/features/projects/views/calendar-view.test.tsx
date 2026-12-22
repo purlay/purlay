@@ -10,7 +10,10 @@ import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { memoryStorage } from '../../../testing/fakes';
 import { expectFocusOn } from '../../../testing/focus';
+import type { ClientStorage } from '../../../data/browser-storage';
+import { singleKeysKey } from '../../shortcuts/single-keys';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
@@ -152,6 +155,8 @@ const draw = async (
   over: Partial<ProjectWork> = {},
   api: Partial<Api> = {},
   viewId?: string,
+  /** The page's storage, for what a person kept (single keys off, D-453). */
+  storage?: ClientStorage,
 ): Promise<Drawn> => {
   const opened: string[] = [];
   const moved: string[] = [];
@@ -213,7 +218,7 @@ const draw = async (
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
-    { api: aSignedInApi(api) },
+    { api: aSignedInApi(api), ...(storage === undefined ? {} : { storage }) },
   );
   await settle();
   return { view, opened, changes, ends, actions, moved };
@@ -432,6 +437,25 @@ describe('the Calendar’s keyboard', () => {
     await settle();
     expect(drawn.view.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
     expectFocusOn(cell(drawn.view, '2026-12-12'));
+    drawn.view.unmount();
+  });
+
+  test('with single keys off (D-453), N and T do nothing and their hints are not drawn; the arrows and pages still move', async () => {
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey(IDS.me), 'off');
+    const drawn = await draw({}, {}, undefined, storage);
+    expect(drawn.view.queryByText('N', { selector: 'kbd' })).toBeNull();
+    expect(drawn.view.queryByText('T', { selector: 'kbd' })).toBeNull();
+    act(() => {
+      cell(drawn.view, '2026-12-12').focus();
+    });
+    await person().keyboard('{PageUp}');
+    await settle();
+    expect(drawn.view.getByRole('heading', { name: 'November 2026' })).toBeTruthy();
+    await person().keyboard('tn');
+    await settle();
+    expect(drawn.view.getByRole('heading', { name: 'November 2026' })).toBeTruthy();
+    expect(drawn.view.queryByPlaceholderText(/^New item due /)).toBeNull();
     drawn.view.unmount();
   });
 

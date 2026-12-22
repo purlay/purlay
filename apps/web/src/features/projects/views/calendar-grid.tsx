@@ -16,6 +16,7 @@ import { type SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { WorkIconButton } from '../parts/work-button';
 import {
   bucketByWeek,
@@ -443,6 +444,8 @@ export const CalendarGrid = ({
   readonly handle: React.RefObject<CalendarGridHandle | null>;
 }): React.JSX.Element => {
   const root = useRef<HTMLDivElement>(null);
+  // N and T on a day are single keys (D-453); the arrows, the pages and Enter never ask.
+  const { allowed } = useSingleKeys();
   const scroller = useRef<HTMLDivElement>(null);
   const [weekHeight, setWeekHeight] = useState<number>(MIN_WEEK_PX);
 
@@ -578,6 +581,8 @@ export const CalendarGrid = ({
     } else if (key === 'Enter') {
       event.preventDefault();
       onList(chosen, cell);
+    } else if (!allowed(key)) {
+      return;
     } else if ((key === 'n' || key === 'N') && canAdd) {
       event.preventDefault();
       onAdd(chosen);

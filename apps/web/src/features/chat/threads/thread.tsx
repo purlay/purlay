@@ -48,6 +48,7 @@ import { Composer } from '../composer/composer';
 import { useStartEditing } from '../messages/editing';
 import { MessageRow } from '../messages/message-row';
 import { LANDED_MS } from '../messages/message-link';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { handleRowKeys } from '../messages/row-keys';
 import { useSession } from '../../session/session';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
@@ -80,6 +81,7 @@ const ThreadPanelView = ({
   const { focusRequest } = useOpenThread();
   const engine = useEngine();
   const startEditing = useStartEditing();
+  const { allowed } = useSingleKeys();
   const ports = useFeedPorts();
   const nowMinute = useNowMinute(ports);
   const { user } = useSession();
@@ -215,7 +217,7 @@ const ThreadPanelView = ({
     if (event.defaultPrevented || !panel.current?.contains(event.target as Node)) return;
     if (threads.handleKey(event)) return;
     const rows = Array.from(panel.current.querySelectorAll<HTMLElement>('[data-message-row]'));
-    handleRowKeys(event, rows, startEditing);
+    handleRowKeys(event, rows, startEditing, allowed);
   };
 
   // ── One row in the Tab order, as in the feed (`row-stops.ts`, D-168) ────

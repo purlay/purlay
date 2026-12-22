@@ -18,7 +18,7 @@
  * feed, so a keyboard user is never left on something that has gone.
  *
  * **Keys act on the focused message** and only there: on a row, or inside the panel. `T` and `R`
- * are single keys and so never fire while someone is typing; Resolve (⌘⇧R) and Esc are the two a
+ * are single keys and so never fire while someone is typing, nor while single keys are off (D-453); Resolve (⌘⇧R) and Esc are the two a
  * person reaches for from inside the reply box, so those work there.
  */
 import {
@@ -31,6 +31,7 @@ import {
   useState,
 } from 'react';
 import { MAIN_ID } from '../../../ui/main';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { foldAway } from './collapse';
 
 /** What a root's row lets the keyboard and the panel do to its thread. */
@@ -113,6 +114,8 @@ export const ThreadsProvider = ({
   });
   const latest = useRef(state.openId);
   latest.current = state.openId;
+  // The one gate for single keys (D-453): stable, so the keys below stay bound once.
+  const { allowed } = useSingleKeys();
   const controls = useRef(new Map<string, ThreadControls>());
   const body = useRef<HTMLElement>(null);
   const returnTo = useRef<string | null>(null);
@@ -200,6 +203,7 @@ export const ThreadsProvider = ({
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
         return false;
       }
+      if (!allowed(event.key)) return false;
       if (key === 't') {
         if (inPanel === null && controls.current.get(rootId)?.hasReplies() !== true) return false;
         event.preventDefault();
@@ -216,7 +220,7 @@ export const ThreadsProvider = ({
       }
       return false;
     },
-    [close, open],
+    [close, open, allowed],
   );
 
   const api = useMemo<ThreadsApi>(

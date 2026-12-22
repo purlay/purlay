@@ -200,7 +200,8 @@ export const AnchoredMenu = ({
 interface MenuItemProps {
   readonly onSelect: () => void;
   readonly glyph?: GlyphName;
-  readonly shortcut?: string;
+  /** The key that does the same thing, as a cap; none where it is a single key that is off (D-453). */
+  readonly shortcut?: string | undefined;
   readonly tone?: keyof typeof toneClasses;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;

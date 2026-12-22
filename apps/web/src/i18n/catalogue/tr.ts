@@ -4859,6 +4859,10 @@ export const tr = {
   'shortcuts.quote': 'Alıntı',
   'shortcuts.editLast': 'Boş kutuda son mesajınızı düzenle',
   'shortcuts.or': 'ya da',
+  'shortcuts.singleKeys': 'Tek tuşlu kısayollar',
+  'shortcuts.singleKeysHint':
+    'C, J ya da 1–9 gibi tek başına basılan harf ve rakamlar. Kapalıyken hiçbir şey yapmazlar; Ctrl ya da ⌘ ile kullanılanlar, oklar, Enter ve Esc çalışır. Bu cihazda hatırlanır.',
+  'shortcuts.singleKeysOff': 'Kapalı',
 
   // ── Kurulum sihirbazı (D-179 §4, UX §11) ────────────────────────────────
   'shortcuts.channelsScope':

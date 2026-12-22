@@ -34,6 +34,7 @@ import { PinMenuItem, PinToggle } from '../pins/pin-toggle';
 import { ReminderMenuItem } from '../reminders/reminder-menu';
 import { SaveMenuItem, SaveToggle } from '../saved/save-toggle';
 import { useWorkspaceIfAny } from '../../shell/workspace';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { holdRow } from './active-row';
 import { useStartEditing } from './editing';
 import { ReactMenu } from './reactions';
@@ -173,6 +174,7 @@ const MoreMenu = ({
   readonly dormant: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { shown } = useSingleKeys();
   const actions = useActions();
   const { remove, setKnowledge } = actions;
   const { show } = useToast();
@@ -313,7 +315,7 @@ const MoreMenu = ({
         {mine && (
           <MenuItem
             glyph="edit"
-            shortcut="E"
+            shortcut={shown('E')}
             onSelect={() => {
               start(message.id);
             }}

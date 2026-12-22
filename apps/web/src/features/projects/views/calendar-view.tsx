@@ -48,6 +48,7 @@ import { calendarPrefsKey, useCalendarPrefs } from './calendar-prefs';
 import { calendarTitle, weekdayShortOf } from './calendar-words';
 import { useItemLooks } from './item-looks';
 import type { ProjectViewProps } from './project-views';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useRefusalToasts } from './refusal-toasts';
 import { AddItem } from './tree-add-item';
 import { DAYS_IN_WEEK, dayName, dayNumber, undatedOf, weekOf, weekStartOf } from './timeline-model';
@@ -73,6 +74,8 @@ interface ListOpen {
 
 const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale } = useI18n();
+  // N and T are single keys: their hints go with them while they are off (D-453).
+  const singleKeys = useSingleKeys();
   const { user } = useSession();
   const { workspace } = useWorkspace();
   const client = useQueryClient();
@@ -442,16 +445,18 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
                 <Kbd>Enter</Kbd>
                 {t('projects.calendar.hint.day')}
               </span>
-              {canEdit ? (
+              {canEdit && singleKeys.on ? (
                 <span className="flex items-center gap-1">
                   <Kbd>N</Kbd>
                   {t('projects.calendar.hint.add')}
                 </span>
               ) : null}
-              <span className="flex items-center gap-1">
-                <Kbd>T</Kbd>
-                {t('projects.calendar.hint.today')}
-              </span>
+              {singleKeys.on ? (
+                <span className="flex items-center gap-1">
+                  <Kbd>T</Kbd>
+                  {t('projects.calendar.hint.today')}
+                </span>
+              ) : null}
             </div>
           )}
           {dated || phone ? null : (

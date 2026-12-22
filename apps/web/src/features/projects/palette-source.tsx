@@ -14,6 +14,7 @@ import { useWorkspace } from '../shell/workspace';
 import { useProjectOverview } from './overview-query';
 import { useCanEditProjects } from './projects-api';
 import { newItemAddress } from './new-item';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { groupRows, paletteGroups, usePublishedPlaces } from './palette-actions';
 
 const ProjectsPaletteSource = ({
@@ -35,9 +36,11 @@ const ProjectsPaletteSource = ({
   const inProjects = isModuleMatch(match) && moduleOf(match.name) === 'projects';
   // Asked again whenever a place starts or stops publishing, and as the focus and the words change.
   const places = usePublishedPlaces();
+  const { shown } = useSingleKeys();
   const actions = useMemo(
-    (): readonly PaletteItem[] => paletteGroups(places, { from, query }).flatMap(groupRows),
-    [places, from, query],
+    (): readonly PaletteItem[] =>
+      paletteGroups(places, { from, query }).flatMap((group) => groupRows(group, shown)),
+    [places, from, query, shown],
   );
   const items = useMemo((): readonly PaletteItem[] => {
     const section = { id: 'projects', label: t('projects.title') };

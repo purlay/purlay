@@ -21,6 +21,7 @@ import { useProjectReadAhead } from './project-read-ahead';
 import { useNewItem } from './new-item';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkIconButton } from './parts/work-button';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
@@ -32,13 +33,14 @@ export const NewItemHead = (): React.JSX.Element | null => {
   const { t } = useI18n();
   const canEdit = useCanEditProjects();
   const open = useNewItem();
+  const { shown } = useSingleKeys();
   if (!canEdit) return null;
   return (
     <WorkIconButton
       glyph="plus"
       inNav
       label={t('projects.toolbar.newItem')}
-      shortcut="C"
+      shortcut={shown('C')}
       onClick={open}
     />
   );

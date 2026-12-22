@@ -28,3 +28,21 @@ touched by accident are the people it protects.
 
 **Cost of reversing.** Remove the setting and the gate's read of it; the keys are as they were. An hour, plus the stored value
 if it needed a new place.
+
+**Built (2026-12-22, the builder's choices within the owner's "decide yourself").**
+
+- **Where it is kept: the browser, per person**, under `purlay.keys.single.<user id>`, beside the theme, the language, the
+  alert sound and the sidebar's arrangement, every one of them a device's (D-41, D-98, D-195). The server keeps no free-form
+  personal setting, so the account would have needed a column and a migration; the design's §5 already said "remembered on the
+  device", and a person's hands and tools are the device's too (a phone's dictation, one laptop's keyboard). The key is not among
+  those a sign-out forgets: it names nothing anybody wrote. No API change, no migration.
+- **The gate** is `singleKeyAllowed` (`features/shortcuts/single-keys.ts`), handed to every layer by `useSingleKeys().allowed`,
+  which reads the setting at the press; key caps and `aria-keyshortcuts` go through `shown`. A single key is one letter or one
+  digit, so the Timeline's `+` and `−` and every key with a modifier are never the gate's.
+- **Every layer found**, not only the two the decision named: Projects' screen and row keys and Fikirler's (with the review
+  session's), My work's `M`, the Calendar's `N` and `T`, the Timeline's `T`, and chat's `T`, `R` and `E` on a message.
+- **Not the gate's: the keys of an open menu** (a status menu's digits, the priority menu's, a split button's), its own
+  accelerators while it holds the focus, as the design's table has chat's `F` ("in the menu"). They are active only while their
+  control has the focus, which WCAG 2.1.4 allows.
+- **The shortcut list** opens on the switch, so one Escape still closes it; while single keys are off it lists only what works,
+  and a row left with no key says "Off".

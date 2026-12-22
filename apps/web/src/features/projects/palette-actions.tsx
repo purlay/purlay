@@ -133,13 +133,17 @@ const reasonOf = (action: ItemAction | undefined): string | null =>
  * A subject's actions as palette rows. An action off for a reason says it at its end; two or more in a row off for the same reason
  * say it once, on the last of them, as a menu's note under them does (`ItemActionEntries`), each still naming it for a screen
  * reader. Each runs once the palette has gone, from the item, or, for what opens a field, in place of the focus going back to it;
- * Move to… goes on to its choices.
+ * Move to… goes on to its choices. An action's key is shown as `shown` says: a single key is not while they are off (D-453).
  */
-export const groupRows = (group: ActionGroup): readonly PaletteItem[] =>
+export const groupRows = (
+  group: ActionGroup,
+  shown: (shortcut: string) => string | undefined,
+): readonly PaletteItem[] =>
   group.actions.map((action, at): PaletteItem => {
     const reason = reasonOf(action);
     const step = group.steps[action.id];
     const hint = group.hints?.[action.id];
+    const shortcut = action.shortcut === null ? undefined : shown(action.shortcut);
     return {
       // What a key found opens is the item itself: the find's hit of that item is not offered a second time (`item:`).
       id:
@@ -153,7 +157,7 @@ export const groupRows = (group: ActionGroup): readonly PaletteItem[] =>
       tile: <WorkGlyph name={action.glyph} />,
       recency: '',
       ...(hint === undefined ? {} : { hint }),
-      ...(action.shortcut === null ? {} : { shortcut: action.shortcut }),
+      ...(shortcut === undefined ? {} : { shortcut }),
       ...(action.state.on
         ? {}
         : {

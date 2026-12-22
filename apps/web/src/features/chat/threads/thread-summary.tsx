@@ -25,6 +25,7 @@ import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useThreads } from './thread-context';
 import { nameOf } from '../../../lib/author';
 
@@ -92,6 +93,7 @@ export interface ThreadSummaryProps {
 
 const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React.JSX.Element => {
   const { t } = useI18n();
+  const threadKey = useSingleKeys().shown('T');
   const describe = useDescribeFailure();
   const threads = useThreads();
   const actions = useActions();
@@ -176,7 +178,7 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
         <ThreadStatus root={root} nowMinute={nowMinute} />
         <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
           {t(open ? 'thread.shown' : 'thread.show')}
-          <Kbd>T</Kbd>
+          {threadKey === undefined ? null : <Kbd>{threadKey}</Kbd>}
         </span>
       </button>
       {live}

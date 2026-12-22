@@ -26,6 +26,7 @@ import { Notice } from '../../ui/notice';
 import { StandaloneCard, StandaloneScreen } from '../shell/standalone';
 import { PushProvider } from '../push/push';
 import { AlertPreferencesProvider } from '../alerts/preferences-context';
+import { SingleKeysProvider } from '../shortcuts/single-keys-context';
 import { LazyTwoFactorEnrolment } from '../settings/load';
 import type { MeResponse } from '@purlay/types';
 
@@ -200,7 +201,12 @@ export const SessionGate = ({
   return (
     <SessionContext.Provider value={me.data}>
       <AlertPreferencesProvider key={me.data.user.id} userId={me.data.user.id}>
-        <PushProvider userId={me.data.user.id}>{children}</PushProvider>
+        <PushProvider userId={me.data.user.id}>
+          {/* Whether letters and digits are shortcuts (D-453): the person's, on every signed-in page. */}
+          <SingleKeysProvider key={me.data.user.id} userId={me.data.user.id}>
+            {children}
+          </SingleKeysProvider>
+        </PushProvider>
       </AlertPreferencesProvider>
     </SessionContext.Provider>
   );

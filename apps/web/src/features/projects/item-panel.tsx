@@ -109,6 +109,7 @@ import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
 import { useCloseOnEmptySpace } from './panel-outside';
 import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
@@ -224,6 +225,8 @@ const ItemPanel = ({
   readonly slideIn?: boolean;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
+  // J and K are single keys: their caps go with them while they are off (D-453).
+  const { shown } = useSingleKeys();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
@@ -1153,7 +1156,7 @@ const ItemPanel = ({
         <WorkIconButton
           glyph="chevron-up"
           label={t('projects.panel.prev')}
-          shortcut="K"
+          shortcut={shown('K')}
           disabled={previousId === null}
           onClick={() => {
             const previous = actions.stepItem?.current?.(itemId, -1) ?? null;
@@ -1163,7 +1166,7 @@ const ItemPanel = ({
         <WorkIconButton
           glyph="chevron"
           label={t('projects.panel.next')}
-          shortcut="J"
+          shortcut={shown('J')}
           disabled={nextId === null}
           onClick={() => {
             const next = actions.stepItem?.current?.(itemId, 1) ?? null;

@@ -60,6 +60,7 @@ import {
 import { movedDays } from './calendar-model';
 import { isMenuKey } from '../../../ui/menu';
 import type { ItemContextMenu } from '../parts/item-context-menu';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { startBarDrag } from './timeline-drag';
 import { daysAfterKey, resizedDays, type BarEdge, type KeyedDays } from './timeline-keys';
 import {
@@ -853,6 +854,8 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
   handle,
 ) {
   const { t } = words;
+  // T is a single key (D-453); the zoom's + and − and the arrows never ask.
+  const singleKeys = useSingleKeys();
   const scroller = useRef<HTMLDivElement>(null);
   const rowHeight = phone ? lengthPx['size-touch'] : lengthPx['size-timeline-row'];
   const outline = phone
@@ -1285,7 +1288,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
       }
     }
     if (mod || event.altKey) return;
-    if (key === 't' || key === 'T') {
+    if ((key === 't' || key === 'T') && singleKeys.allowed(key)) {
       event.preventDefault();
       showToday();
       return;

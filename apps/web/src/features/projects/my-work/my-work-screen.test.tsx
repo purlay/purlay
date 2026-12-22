@@ -31,7 +31,10 @@ import { installDom } from '../../../testing/dom';
 import { holdDay } from '../../../testing/hold-day';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { memoryStorage } from '../../../testing/fakes';
 import { person } from '../../../testing/user';
+import type { ClientStorage } from '../../../data/browser-storage';
+import { singleKeysKey } from '../../shortcuts/single-keys';
 import {
   DONE,
   PROJECT,
@@ -128,7 +131,10 @@ const visit = async ({
   blocked = {},
   locale,
   zone,
+  storage,
 }: {
+  /** The page's storage, for what a person kept (single keys off, D-453). */
+  readonly storage?: ClientStorage;
   readonly items?: readonly WorkItem[];
   readonly placements?: Readonly<Record<string, MyWorkPlacement | null>>;
   readonly guest?: boolean;
@@ -175,6 +181,7 @@ const visit = async ({
   const view = await renderApp(<Outlet />, {
     path: '/w/acme/projects/mine',
     ...(locale === undefined ? {} : { locale }),
+    ...(storage === undefined ? {} : { storage }),
     api: aSignedInApi({
       me: () => Promise.resolve(me),
       project: () => Promise.resolve(PROJECT),
@@ -431,6 +438,22 @@ describe('My work', () => {
     await settle();
     expect(sent.unplaced).toEqual([id(1)]);
     expect(sectionTitles(view)[0]).toBe('plan:Sözleşme taslağını hazırla');
+    view.unmount();
+  });
+
+  test('with single keys off (D-453), M does nothing and no M is drawn', async () => {
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey(IDS.me), 'off');
+    const { view } = await visit({ storage });
+    expect(view.queryByText('M', { selector: 'kbd' })).toBeNull();
+    const row = rowOf(view, 'Sözleşme');
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: 'm' });
+    await settle();
+    expect(view.queryByRole('menu')).toBeNull();
+    expect(view.queryByRole('dialog')).toBeNull();
     view.unmount();
   });
 

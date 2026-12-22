@@ -11,15 +11,23 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.matches('input, textarea, select') || target.isContentEditable);
 
-/** Handles a key pressed among `rows`; true when it was one of these. */
+/**
+ * Handles a key pressed among `rows`; true when it was one of these. `E` is a single key, so it asks the gate
+ * (`allowed`, D-453); the arrows, Home and End never do.
+ */
 export const handleRowKeys = (
   event: React.KeyboardEvent,
   rows: readonly HTMLElement[],
   startEdit: StartEdit,
+  allowed: (key: string) => boolean,
 ): boolean => {
   if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) return false;
   const focusedRow = (event.target as HTMLElement).closest<HTMLElement>('[data-message-row]');
-  if (event.key.toLowerCase() === 'e' && focusedRow?.hasAttribute('data-editable') === true) {
+  if (
+    event.key.toLowerCase() === 'e' &&
+    allowed(event.key) &&
+    focusedRow?.hasAttribute('data-editable') === true
+  ) {
     const id = focusedRow.dataset['messageId'];
     if (id !== undefined) {
       event.preventDefault();

@@ -5,7 +5,9 @@
  * **Only shortcuts that exist are listed.** A reference that promises `E` for edit when
  * editing is not built (O-1) is worse than none: it teaches a person to press a key
  * that does nothing. Each row is a sentence and one or more key sequences (`↑` *or*
- * `↓`), the modifiers spelled for the platform in front of them.
+ * `↓`), the modifiers spelled for the platform in front of them. With single keys turned off
+ * (D-453) a letter or a digit is not a shortcut, so it is not listed either; the switch for them
+ * is at the top of the dialog.
  */
 import { Fragment } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -13,9 +15,13 @@ import type { PlainKey } from '../../i18n/types';
 import type { ModuleShortcut } from '../../modules/manifest';
 import { MODULES, running } from '../../modules/registry';
 import { moduleOf, type Match } from '../../router/routes';
+import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/dialog';
 import { Kbd } from '../../ui/kbd';
 import { keyLabels, type KeyLabels } from './platform';
+import { isSingleKeySequence } from './single-keys';
+import { useSingleKeys } from './single-keys-context';
+import { SingleKeysSwitch } from './single-keys-switch';
 
 export interface ShortcutsDialogProps {
   readonly open: boolean;
@@ -119,6 +125,7 @@ export const ShortcutList = ({
   readonly level?: 2 | 3;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { on } = useSingleKeys();
   const labels = keyLabels(mac);
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
@@ -129,34 +136,50 @@ export const ShortcutList = ({
             {t(group.title)}
           </Heading>
           <ul className="flex flex-col gap-2">
-            {group.rows.map((row) => (
-              // A row is a cap's height and a line's; a long label wraps beside its keys, which never do.
-              <li key={row.label} className="flex min-h-6 items-center justify-between gap-4">
-                <span className="flex flex-col">
-                  <span data-shortcut-label="" className="text-body text-ink">
-                    {t(row.label)}
+            {group.rows.map((row) => {
+              // Only keys that work are listed: with single keys off, a letter or a digit is left out, and a row left
+              // with none says so where its keys were (D-453).
+              const sequences = row
+                .keys(labels)
+                .filter((sequence) => on || !isSingleKeySequence(sequence));
+              const off = sequences.length === 0;
+              return (
+                // A row is a cap's height and a line's; a long label wraps beside its keys, which never do.
+                <li key={row.label} className="flex min-h-6 items-center justify-between gap-4">
+                  <span className="flex flex-col">
+                    <span
+                      data-shortcut-label=""
+                      className={cn('text-body', off ? 'text-ink-muted' : 'text-ink')}
+                    >
+                      {t(row.label)}
+                    </span>
+                    {row.scope === undefined ? null : (
+                      <span className="text-caption text-ink-muted">{t(row.scope)}</span>
+                    )}
                   </span>
-                  {row.scope === undefined ? null : (
-                    <span className="text-caption text-ink-muted">{t(row.scope)}</span>
-                  )}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {row.keys(labels).map((sequence, at) => (
-                    <Fragment key={sequence.join('+')}>
-                      {at > 0 && (
-                        <span className="whitespace-nowrap text-caption text-ink-muted">
-                          {t('shortcuts.or')}
-                        </span>
-                      )}
-                      {/* One chord, spelled by the cap itself: a Mac's modifiers in its own order (⇧⌘R). */}
-                      <Kbd mac={mac} touch="show">
-                        {sequence.join('+')}
-                      </Kbd>
-                    </Fragment>
-                  ))}
-                </span>
-              </li>
-            ))}
+                  <span className="flex shrink-0 items-center gap-2">
+                    {off ? (
+                      <span className="whitespace-nowrap text-caption text-ink-muted">
+                        {t('shortcuts.singleKeysOff')}
+                      </span>
+                    ) : null}
+                    {sequences.map((sequence, at) => (
+                      <Fragment key={sequence.join('+')}>
+                        {at > 0 && (
+                          <span className="whitespace-nowrap text-caption text-ink-muted">
+                            {t('shortcuts.or')}
+                          </span>
+                        )}
+                        {/* One chord, spelled by the cap itself: a Mac's modifiers in its own order (⇧⌘R). */}
+                        <Kbd mac={mac} touch="show">
+                          {sequence.join('+')}
+                        </Kbd>
+                      </Fragment>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
@@ -180,9 +203,11 @@ export const ShortcutsDialog = ({
       description={t('shortcuts.description')}
       closeLabel={t('common.close')}
     >
-      {/* Focusable on purpose: with nothing else to focus, Radix focuses the close button,
-          whose tooltip then takes the first Escape and the dialog needs two. Focus lands on
-          the list, which is also what a keyboard user wants to read. */}
+      {/* First, so the first focus is on it (D-453): a person who opens the list learns the keys can be turned off,
+          and one Escape still closes the dialog (a check box has no tooltip to take it). */}
+      <SingleKeysSwitch />
+      {/* Focusable on purpose: the list scrolls, and a keyboard reaches it by a stop of its own — never the close
+          button, whose tooltip would take the first Escape. */}
       <div
         role="region"
         tabIndex={0}

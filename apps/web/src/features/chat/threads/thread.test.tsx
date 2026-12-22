@@ -34,6 +34,8 @@ import {
   someChannels,
 } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { memoryStorage } from '../../../testing/fakes';
+import { singleKeysKey } from '../../shortcuts/single-keys';
 import { expectFocusOn, pressTab, tabOrder } from '../../../testing/focus';
 
 installDom();
@@ -758,6 +760,29 @@ describe('the keyboard (UX §7)', () => {
     await settle();
     expect(within(rowOf(view, sending)).getByText('Failed to send')).toBeDefined();
     key(rowOf(view, sending), 'r');
+    await settle();
+    expect(view.container.querySelector('[data-thread-root]')).toBeNull();
+    view.unmountAll();
+  });
+
+  test('with single keys off (D-453), T and R do nothing and draw no key; Esc and ⌘⇧R still work', async () => {
+    const storage = memoryStorage();
+    storage.setItem(singleKeysKey(ME.id), 'off');
+    const view = await mount({ storage });
+    const row = rowOf(view, messageIdAt(ROOT));
+    act(() => {
+      row.focus();
+    });
+    key(row, 't');
+    key(row, 'r');
+    await settle();
+    expect(view.container.querySelector('[data-thread-root]')).toBeNull();
+    const line = view.getByRole('button', { name: /Show thread/ });
+    expect(line.querySelector('kbd')).toBeNull();
+    await showThread(view);
+    const panel = sectionOf(view);
+    expect(panel).toBeDefined();
+    key(within(panel).getByRole('heading', { name: 'Thread · #api' }), 'Escape');
     await settle();
     expect(view.container.querySelector('[data-thread-root]')).toBeNull();
     view.unmountAll();

@@ -40,6 +40,7 @@ import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
 import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator } from './work-menu';
 import { useWorkCopier } from './work-toast';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 
 /** An item's place in an address: its id, and its project's (No project's own for an item in none). */
 export interface ItemAddress {
@@ -137,6 +138,7 @@ export const ItemActionEntries = ({
   readonly actions: readonly ItemAction[];
   readonly children?: React.ReactNode;
 }): React.JSX.Element => {
+  const { shown } = useSingleKeys();
   const reasonOf = (action: ItemAction | undefined): string | null =>
     action === undefined || action.state.on ? null : action.state.reason;
   const out: React.ReactNode[] = [];
@@ -150,11 +152,13 @@ export const ItemActionEntries = ({
     const reason = reasonOf(action);
     const shared =
       reason !== null && (reasonOf(before) === reason || reasonOf(actions[at + 1]) === reason);
+    // The row's own key, as a cap: not drawn for a single key while they are off (D-453).
+    const shortcut = action.shortcut === null ? undefined : shown(action.shortcut);
     const entry = {
       glyph: action.glyph,
       danger: action.danger,
       disabled: !action.state.on,
-      ...(action.shortcut === null ? {} : { shortcut: action.shortcut }),
+      ...(shortcut === undefined ? {} : { shortcut }),
       ...(reason === null || shared ? {} : { description: reason }),
     };
     out.push(

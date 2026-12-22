@@ -99,6 +99,7 @@ import { useMineViewActions } from './my-work-palette';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 
 const NewItemDialog = lazy(() => import('../new-item-dialog'));
 
@@ -326,6 +327,8 @@ const MyWorkScreen = (): React.JSX.Element => {
 /** The list itself, once there is something to draw: its tools, the sections and their rows. */
 const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element => {
   const { t, format } = useI18n();
+  // M on a row is a single key (D-453): it asks the gate, and its hint is not drawn while they are off.
+  const keys = useSingleKeys();
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const canEdit = useCanEditProjects();
@@ -733,10 +736,12 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           aria-label={t('projects.mine.hints')}
           className="m-0 ml-auto flex items-center gap-4 text-control font-normal text-ink-tertiary max-phone:hidden"
         >
-          <span className="inline-flex items-center gap-1">
-            <Kbd>M</Kbd>
-            {t('projects.mine.hint.move')}
-          </span>
+          {keys.on && (
+            <span className="inline-flex items-center gap-1">
+              <Kbd>M</Kbd>
+              {t('projects.mine.hint.move')}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1">
             <StepKeys />
             {t('projects.mine.hint.step')}
@@ -1228,7 +1233,10 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                       // The chosen rows go first; a second Escape is the page's again.
                       event.preventDefault();
                       clearChosen();
-                    } else if (event.key === 'm' || event.key === 'M') {
+                    } else if (
+                      (event.key === 'm' || event.key === 'M') &&
+                      keys.allowed(event.key)
+                    ) {
                       event.preventDefault();
                       if (phone) setSheetFor(item.id);
                       else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));

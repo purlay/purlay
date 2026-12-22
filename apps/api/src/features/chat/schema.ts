@@ -19,7 +19,8 @@ export const CORE_READS = [
   'workspace_access_roles',
   'workspace_access_groups',
   'workspace_access_group_members',
-  // Which workspaces connected the installation a GitHub delivery came through, locked with the links it updates (D-461).
+  // Which workspaces connected the installation a GitHub delivery came through: a plain read in the subquery that
+  // picks the links it updates (D-461).
   'github_app_installations',
 ] as const;
 

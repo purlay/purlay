@@ -227,36 +227,6 @@ export interface CoreColumnForAModule {
  * that moves to a table of its module's own is deleted from here in the change that moves it. D-275 says when one must.
  */
 export const CORE_COLUMNS_FOR_A_MODULE: Readonly<Record<string, CoreColumnForAModule>> = {
-  'server_settings.github_app_client_id': {
-    module: 'chat',
-    why: 'the id of the GitHub App chat’s integration signs in as; the Administration page that keeps it is the core’s',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
-  'server_settings.github_app_client_secret_encrypted': {
-    module: 'chat',
-    why: 'the GitHub App’s client secret, sealed; read by chat’s integration, kept by the core’s Administration page',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
-  'server_settings.github_app_id': {
-    module: 'chat',
-    why: 'the number of the GitHub App chat’s integration is installed as',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
-  'server_settings.github_app_private_key_encrypted': {
-    module: 'chat',
-    why: 'the GitHub App’s private key, sealed, with which chat’s integration asks for installation tokens',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
-  'server_settings.github_app_slug': {
-    module: 'chat',
-    why: 'the GitHub App’s address on GitHub, which chat’s integration links people to',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
-  'server_settings.github_app_webhook_secret_encrypted': {
-    module: 'chat',
-    why: 'the secret GitHub signs chat’s webhook deliveries with, sealed',
-    coreFiles: ['modules/setup/settings.ts'],
-  },
   'users.away_chosen': {
     module: 'chat',
     why: 'whether the person chose to show as away, which chat’s presence shows to the others',

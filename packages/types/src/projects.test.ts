@@ -1102,7 +1102,8 @@ describe('a project’s own fields on an item and in its snapshot (D-457)', () =
       { [ID.toUpperCase()]: 'x' },
       { [ID]: { nested: true } },
       { [ID]: [ID, ID] },
-      { [ID]: 'x'.repeat(501) },
+      // Past the longest value of any kind even in UTF-16 units; each kind's own bound is `fieldValueFits`'s.
+      { [ID]: 'x'.repeat(1001) },
       null,
     ])
       expect({ fieldValues, valid: Value.Check(UpdateWorkItemRequest, { fieldValues }) }).toEqual({

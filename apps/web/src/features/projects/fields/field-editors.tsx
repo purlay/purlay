@@ -52,6 +52,7 @@ import {
   leftToPage,
   useExitOnUnmount,
 } from '../views/cell-editor';
+import { characters } from '../work-item-text';
 import { useFieldManagement } from './field-management';
 import { inputOf } from './field-values';
 import { atEnd, optionsOf, problemWords, readTyped, typedNumber } from './field-text';
@@ -536,7 +537,7 @@ const TypedEditor = ({
               <KeyHint shortcut="Enter" words={t('projects.fields.editor.save')} />
               <KeyHint shortcut="Esc" words={t('projects.fields.editor.cancel')} />
               {field.kind === 'text' ? (
-                <span className="ml-auto tabular-nums">{`${String(typed.trim().length)}/${String(FIELD_TEXT_MAX)}`}</span>
+                <span className="ml-auto tabular-nums">{`${String(characters(typed.trim()))}/${String(FIELD_TEXT_MAX)}`}</span>
               ) : null}
             </span>
           ) : (

@@ -1021,6 +1021,30 @@ describe('integration: the values an item holds (D-457)', () => {
     });
   });
 
+  test('a text’s length is counted in characters: 200 emoji are kept and read back, 201 are refused on fieldValues', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const text = await made(world, { name: 'Metin', kind: 'text' });
+      const url = await made(world, { name: 'Bağlantı', kind: 'url' });
+      const item = await anItem(world, 'Sınır');
+      const path = itemPath(world, item.id);
+      // 400 UTF-16 units, 200 characters; and a link of 300 characters whose emoji make it longer than 500 units.
+      const given: ItemFieldValues = {
+        [text.id]: '🚀'.repeat(200),
+        [url.id]: `https://purlay.test/${'🚀'.repeat(280)}`,
+      };
+      const set = await world.call('PATCH', path, world.mel, { fieldValues: given });
+      expect(set.status).toBe(200);
+      const read = (await world.call('GET', path, world.mel)).body as LabelledWorkItem;
+      expect(read.fieldValues).toEqual(given);
+      const over = await world.call('PATCH', path, world.mel, {
+        fieldValues: { [text.id]: '🚀'.repeat(201) },
+      });
+      expect(outcome(over)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(JSON.stringify(over.body)).toContain('"fieldValues"');
+    });
+  });
+
   test('a value its field does not take is refused on fieldValues, whatever the kind, and nothing is written', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

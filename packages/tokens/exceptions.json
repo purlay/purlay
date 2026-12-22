@@ -405,8 +405,6 @@
         "raw-value collisionPadding={8} in WipLimitCard",
         "raw-value sideOffset={4} in MoreFiltersPanel",
         "raw-value collisionPadding={8} in MoreFiltersPanel",
-        "raw-value sideOffset={4} in SortMenu",
-        "raw-value collisionPadding={8} in SortMenu",
         "raw-value sideOffset={6} in NewView",
         "raw-value collisionPadding={16} in NewView",
         "raw-value sideOffset={8} in FirstUseHint",

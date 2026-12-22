@@ -66,7 +66,7 @@ export const RELEASE_NOTES_HEADING = /^# Purlay v(\d+\.\d+\.\d+) — (\d{4}-\d{2
  * The Turkish text of a Featured bullet (D-459): a line under the bullet, indented two spaces, that GitHub does not draw,
  * `  <!-- tr: **Alan** — Cümle -->`. It is the same shape as the bullet's own words, an area and a sentence.
  */
-export const TRANSLATION_LINE = /^\s+<!-- tr: (.+) -->\s*$/;
+export const TRANSLATION_LINE = /^ {2}<!-- tr: ((?:(?!-->).)+) -->\s*$/;
 
 /** A bullet's words in Turkish: its area and its sentence, as `readItem` reads the English. */
 export interface ReleaseNotesTranslation {

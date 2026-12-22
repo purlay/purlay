@@ -4,8 +4,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 import type {
+  CreateProjectFieldRequest,
   DashboardItemPage,
   Project,
+  ProjectField,
+  ProjectFieldOption,
   ProjectOverview,
   ProjectSnapshot,
   ProjectViewsReceived,
@@ -710,6 +713,85 @@ describe('a project’s saved views', () => {
   test('views whose envelope breaks the contract are refused', async () => {
     const outcome = await harness({ views: [view] })
       .api.projectViews(ID, ITEM)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(outcome).toBe('refused');
+  });
+});
+
+describe('a project’s labels and fields (D-457)', () => {
+  const FIELD = '0199155c-8100-7b7f-8c11-2a4d3f9e1b74';
+  const OPTION = '0199155c-8100-7b7f-8c11-2a4d3f9e1b75';
+  const projectPath = `/api/workspaces/${ID}/projects/${ITEM}`;
+  const fieldsPath = `${projectPath}/fields`;
+  const option: ProjectFieldOption = { id: OPTION, name: 'Yüksek', tone: 'red' };
+  const field: ProjectField = { id: FIELD, name: 'Öncelik', kind: 'select', options: [option] };
+
+  test('a label is made with POST at the project’s labels path', async () => {
+    const label = { id: OPTION, name: 'İç', tone: 'teal' } as const;
+    const make = harness(label, 201);
+    expect(await make.api.createLabel(ID, ITEM, label)).toEqual(label);
+    expect(make.calls).toEqual([{ method: 'POST', url: `${projectPath}/labels`, body: label }]);
+  });
+
+  test('a field is made with POST, changed with PATCH and deleted with DELETE at its own path', async () => {
+    const input: CreateProjectFieldRequest = {
+      id: FIELD,
+      name: 'Öncelik',
+      kind: 'select',
+      options: [option],
+    };
+    const make = harness(field, 201);
+    expect(await make.api.createField(ID, ITEM, input)).toEqual(field);
+    expect(make.calls).toEqual([{ method: 'POST', url: fieldsPath, body: input }]);
+
+    const change = harness({ ...field, name: 'Aciliyet' });
+    expect((await change.api.updateField(ID, ITEM, FIELD, { name: 'Aciliyet' })).name).toBe(
+      'Aciliyet',
+    );
+    expect(change.calls).toEqual([
+      { method: 'PATCH', url: `${fieldsPath}/${FIELD}`, body: { name: 'Aciliyet' } },
+    ]);
+
+    const remove = harness(null, 204);
+    await remove.api.deleteField(ID, ITEM, FIELD);
+    expect(remove.calls).toEqual([
+      { method: 'DELETE', url: `${fieldsPath}/${FIELD}`, body: undefined },
+    ]);
+  });
+
+  test('an option is added, changed, deleted and reordered at its field’s options path', async () => {
+    const optionsPath = `${fieldsPath}/${FIELD}/options`;
+    const add = harness(option, 201);
+    expect(await add.api.createFieldOption(ID, ITEM, FIELD, option)).toEqual(option);
+    expect(add.calls).toEqual([{ method: 'POST', url: optionsPath, body: option }]);
+
+    const change = harness({ ...option, tone: 'amber' });
+    expect(
+      (await change.api.updateFieldOption(ID, ITEM, FIELD, OPTION, { tone: 'amber' })).tone,
+    ).toBe('amber');
+    expect(change.calls).toEqual([
+      { method: 'PATCH', url: `${optionsPath}/${OPTION}`, body: { tone: 'amber' } },
+    ]);
+
+    const remove = harness(null, 204);
+    await remove.api.deleteFieldOption(ID, ITEM, FIELD, OPTION);
+    expect(remove.calls).toEqual([
+      { method: 'DELETE', url: `${optionsPath}/${OPTION}`, body: undefined },
+    ]);
+
+    const order = harness(field);
+    expect(await order.api.reorderFieldOptions(ID, ITEM, FIELD, { ids: [OPTION] })).toEqual(field);
+    expect(order.calls).toEqual([
+      { method: 'PUT', url: `${optionsPath}/order`, body: { ids: [OPTION] } },
+    ]);
+  });
+
+  test('a field whose answer breaks the contract is refused', async () => {
+    const outcome = await harness({ ...field, kind: 'number' })
+      .api.updateField(ID, ITEM, FIELD, { name: 'Aciliyet' })
       .then(
         () => 'taken',
         () => 'refused',

@@ -140,6 +140,8 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
   const [draft, setDraft] = useState(initial ?? message.content);
   const placed = useRef(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
+  /** What had focus as the editor opened: the composer after `↑`, the row after `E`, the menu after More. */
+  const openedFrom = useRef<Element | null>(null);
   const composing = useComposition(field);
   const touchOnly = useContext(ComposerPortsContext)?.touchOnly ?? isTouchOnly;
   const [caretAt, setCaretAt] = useState(draft.length);
@@ -169,9 +171,23 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
     ? `${labels.mod}${labels.mod === 'Ctrl' ? '+' : ''}${labels.enter}`
     : 'Enter';
 
+  /**
+   * Gives focus back before the editor goes, which would leave it on the page's body: to what it was opened from, or to the
+   * message where that is gone (a menu, and the bar it hung from).
+   */
+  const leave = (): void => {
+    const from = openedFrom.current;
+    const target =
+      from instanceof HTMLElement && from.isConnected && from !== document.body
+        ? from
+        : field.current?.closest<HTMLElement>('[data-message-row]');
+    target?.focus({ preventScroll: true });
+    stop();
+  };
+
   const save = (): void => {
     const content = draft;
-    stop();
+    leave();
     if (content === message.content || content.trim() === '') return;
     edit(message, content).catch((failure: unknown) => {
       show({ message: `${t('message.editFailed')} ${describe(failure)}` });
@@ -189,6 +205,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
           field.current = box;
           if (box === null || placed.current) return;
           placed.current = true;
+          openedFrom.current = document.activeElement;
           box.focus();
           box.setSelectionRange(box.value.length, box.value.length);
         }}
@@ -207,7 +224,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
             // Esc closes the topmost thing (`UX.md` §7): this, and nothing behind it.
             event.preventDefault();
             event.stopPropagation();
-            stop();
+            leave();
             return;
           }
           const asked = formatKey(event);
@@ -253,7 +270,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
           <span>{t('message.editHistoryHint')}</span>
         </span>
         <span className="flex gap-2">
-          <Button variant="ghost" onClick={stop}>
+          <Button variant="ghost" onClick={leave}>
             {t('common.cancel')}
           </Button>
           <Button variant="primary" onClick={save}>

@@ -266,6 +266,54 @@ describe('editing', () => {
     view.unmountAll();
   });
 
+  describe('leaving the editor gives focus back, never to the page’s body (#2245)', () => {
+    const fromMenu = async (): Promise<ChannelView> => {
+      const view = await mountChannel({
+        messages: page([mine]),
+        api: {
+          editMessage: (_id, content) => Promise.resolve({ ...mine, content }),
+        },
+      });
+      open(view);
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      return view;
+    };
+
+    test('begun from More and left with Esc: the message', async () => {
+      const view = await fromMenu();
+      await person().keyboard('{Escape}');
+      expectFocusOn(rowOf(view, mine));
+      view.unmountAll();
+    });
+
+    test('begun from More and left with Cancel: the message', async () => {
+      const view = await fromMenu();
+      await person().click(view.getByRole('button', { name: 'Cancel' }));
+      expectFocusOn(rowOf(view, mine));
+      view.unmountAll();
+    });
+
+    test('begun from More and saved: the message', async () => {
+      const view = await fromMenu();
+      await person().keyboard(' sharp{Enter}');
+      await settle();
+      expectFocusOn(rowOf(view, mine));
+      view.unmountAll();
+    });
+
+    test('begun with ↑ in the composer: the composer again', async () => {
+      const view = await mountChannel({ messages: page([mine]) });
+      open(view);
+      const composer = view.getByRole('textbox', { name: /^Message/ });
+      composer.focus();
+      fireEvent.keyDown(composer, { key: 'ArrowUp' });
+      await person().keyboard('{Escape}');
+      expectFocusOn(composer);
+      view.unmountAll();
+    });
+  });
+
   describe('the editor takes the composer’s keys (D-188)', () => {
     const code = aMessage(3, { sender: ME, content: '```ts\nlet a = 1;' });
     const startEditing = async (

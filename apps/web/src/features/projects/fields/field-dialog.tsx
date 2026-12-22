@@ -22,6 +22,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { segmentLook } from '../parts/density-switch';
 import { LabelDot } from '../parts/label-chip';
 import { hueOfTone } from '../parts/pill';
@@ -208,7 +209,7 @@ const OptionLine = ({
             onDragStart();
           }}
           onDragEnd={onDragEnd}
-          className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary opacity-40 transition-opacity duration-hover ease-standard group-hover/option:opacity-100"
+          className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary transition-colors duration-hover ease-standard group-hover/option:text-ink-secondary"
         >
           <WorkGlyph name="grip" size="sm" />
         </span>
@@ -336,7 +337,7 @@ const CurrencyChoice = ({
         </WorkMenuChoice>
       </WorkMenu>
       {searching ? (
-        <span className="flex w-72 max-w-full flex-col gap-1">
+        <span className="flex w-filter-panel max-w-full flex-col gap-1">
           <input
             type="search"
             value={query}
@@ -762,9 +763,7 @@ const FieldDialog = ({
             <p className="mt-2 mb-0 text-meta text-ink-tertiary">
               {t('projects.fields.options.hint')}
             </p>
-            <p role="status" className="sr-only">
-              {said}
-            </p>
+            <VisuallyHidden role="status">{said}</VisuallyHidden>
           </>
         ) : null}
 

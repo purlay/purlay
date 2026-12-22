@@ -85,8 +85,11 @@ import {
   boardLanes,
   laneIdOf,
   laneTakesCards,
+  shownLanes,
   type BoardLane,
 } from './board-lanes';
+import { HiddenLanes, NoLanes } from './board-hidden-lanes';
+import { useLanesChange } from './use-lanes-change';
 import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
 import { wipCards, wipState } from './wip-meter';
@@ -554,6 +557,9 @@ interface ColumnProps {
   /** Folded to a strip of its name and count (addendum Q5). */
   readonly collapsed: boolean;
   readonly onCollapsed: (collapsed: boolean) => void;
+  /** Hides the column in the view, from its menu (D-464); `hideRefused`, why it cannot be now. */
+  readonly onHide?: () => void;
+  readonly hideRefused?: string;
   /** The column's outer element, a section or its strip: what slides when a column folds, and what takes the focus. */
   readonly element: (element: HTMLElement | null) => void;
   /** Whether some column of the Board has a work-in-progress limit, so every head holds the meter's line (D-396). */
@@ -577,6 +583,8 @@ const Column = ({
   handle,
   collapsed,
   onCollapsed,
+  onHide,
+  hideRefused,
   element,
   wipRow,
 }: ColumnProps): React.JSX.Element => {
@@ -676,6 +684,8 @@ const Column = ({
         onCollapse={() => {
           onCollapsed(true);
         }}
+        {...(onHide === undefined ? {} : { onHide })}
+        {...(hideRefused === undefined ? {} : { hideRefused })}
         lively={livelyIconClasses}
         change={change}
         wip={wip}
@@ -877,7 +887,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   );
   // By status, a column with a limit draws a meter's line under its head, and so every head holds one (D-396).
   const wipRow = !byPerson && statuses.some((status) => status.wipLimit !== null);
-  const lanes = useMemo(
+  // Every column of the grouping, before the view leaves any out (D-464).
+  const allLanes = useMemo(
     () =>
       boardLanes({
         byPerson,
@@ -890,10 +901,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       }),
     [byPerson, statuses, cardItems, work.members, user.id, collator, t],
   );
-  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
-  const open = useMemo(() => lanes.filter((lane) => !collapsed.has(lane.id)), [lanes, collapsed]);
+  // The cards of every column of the grouping, a hidden one's too: a lookup, never drawn as such (`lanes` is what is drawn).
   const columns = useMemo(() => {
-    const by = new Map<string, SnapshotItem[]>(lanes.map((lane) => [lane.id, []]));
+    const by = new Map<string, SnapshotItem[]>(allLanes.map((lane) => [lane.id, []]));
     for (const item of cardItems) by.get(laneOf(item))?.push(item);
     // In the List's chosen order (design §6.28), manual by default, by its first key alone (D-432: a card's column is already
     // one key's group); by due date, the undated last, as the Board always was.
@@ -904,7 +914,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         : itemOrder(work.items, first, sortContext);
     for (const cards of by.values()) cards.sort(order);
     return by;
-  }, [work.items, cardItems, lanes, laneOf, view.sort, sortContext]);
+  }, [work.items, cardItems, allLanes, laneOf, view.sort, sortContext]);
+  // The columns the view draws (D-464): without those it hides by key and, where it hides empty ones, those the filter leaves
+  // no card. A card in a column not drawn is drawn nowhere, as a filtered one is; such a column takes no drop, having no body.
+  const hiddenKeys = useMemo(() => new Set(view.lanes?.hidden ?? []), [view.lanes]);
+  const emptyHidden = view.lanes?.empty === 'hidden';
+  const lanes = useMemo(
+    () =>
+      shownLanes(allLanes, hiddenKeys, emptyHidden, (laneId) => columns.get(laneId)?.length ?? 0),
+    [allLanes, hiddenKeys, emptyHidden, columns],
+  );
+  const shownIds = useMemo(() => new Set(lanes.map((lane) => lane.id)), [lanes]);
+  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
+  const open = useMemo(() => lanes.filter((lane) => !collapsed.has(lane.id)), [lanes, collapsed]);
 
   // The cards chosen for the bulk bar, among those drawn (D-416): open columns only, as a folded one draws none.
   const phone = usePhone(useContext(NarrowPortContext));
@@ -934,6 +956,17 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const boardRef = useRef<HTMLDivElement>(null);
   // Each column's outer element by status, a section or its strip: measured before a fold, the others slide into the space.
   const columnElements = useRef(new Map<string, HTMLElement>());
+  // The columns hidden and shown in the view, from a column's menu, the hidden columns' menu and the board's empty place.
+  const lanesChange = useLanesChange({
+    work,
+    actions,
+    byPerson,
+    allLanes,
+    hiddenKeys,
+    emptyHidden,
+    columnElements,
+    reduced,
+  });
   const folding = useRef<{ readonly boxes: Boxes; readonly laneId: string } | null>(null);
   const fold = (laneId: string, to: boolean): void => {
     folding.current = { boxes: captureBoxes(columnElements.current.values()), laneId };
@@ -1068,7 +1101,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (actions.showItem !== undefined) {
       actions.showItem.current = (itemId): void => {
         const item = latestWork.current.items.find((each) => each.id === itemId);
-        if (item === undefined) return;
+        // In a column the view hides, a card is drawn nowhere, as a filtered one (D-464).
+        if (item === undefined || !shownIds.has(laneOf(item))) return;
         const column = columns.get(laneOf(item)) ?? [];
         if (column.length >= WINDOW_ALL_BELOW) {
           // A column of thousands draws a window: the card is its row there.
@@ -1090,6 +1124,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       const item = work.items.find((each) => each.id === itemId);
       if (item === undefined) return;
       const laneId = laneOf(item);
+      if (!shownIds.has(laneId)) return;
       if (collapsed.has(laneId)) {
         // Its column is folded: the strip stands for the card.
         columnElements.current.get(laneId)?.focus();
@@ -1128,6 +1163,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   useLayoutEffect(() => {
     const moved = following.current;
     if (moved === null) return;
+    if (hiddenKeys.has(moved.laneId)) {
+      // Into a column the view hides: the card is drawn nowhere, as a filtered one, and the kept place puts the focus beside
+      // where it was (`useKeptPlace`). Not held, or showing the column later would take the focus to it (D-464).
+      following.current = null;
+      return;
+    }
     if (collapsed.has(moved.laneId)) {
       // Into a folded column: the card is not drawn there, so the focus stays with the strip that stands for it.
       following.current = null;
@@ -1754,6 +1795,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             the wells end on one line however far the board scrolls (D-418). The scroller cannot stretch them itself, its height
             being the view's, not its content's. 12 between columns in every density (Board design v1, D-394). */}
         <div data-board-row="" className="flex min-h-full flex-1 shrink-0 items-stretch gap-3">
+          {lanes.length === 0 ? (
+            <NoLanes
+              onlyEmpty={lanesChange.hidden.length === 0}
+              onShowAll={lanesChange.showEverything}
+            />
+          ) : null}
           {lanes.map((lane) => (
             <Column
               key={lane.id}
@@ -1776,6 +1823,16 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               onCollapsed={(to) => {
                 fold(lane.id, to);
               }}
+              {...(actions.lanesBy === undefined
+                ? {}
+                : {
+                    onHide: (): void => {
+                      lanesChange.hide(lane);
+                    },
+                    ...(lanesChange.hideRefused === undefined
+                      ? {}
+                      : { hideRefused: lanesChange.hideRefused }),
+                  })}
               element={(element) => {
                 if (element === null) columnElements.current.delete(lane.id);
                 else columnElements.current.set(lane.id, element);
@@ -1783,6 +1840,24 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               wipRow={wipRow}
             />
           ))}
+          {/* The way back to the columns the view hides by key, at the row's end (D-464). It changes only with them, so a
+              pickup or a drop adds nothing here (D-369). */}
+          {lanesChange.hidden.length === 0 || lanes.length === 0 ? null : (
+            <HiddenLanes
+              ref={lanesChange.control}
+              work={work}
+              lanes={lanesChange.hidden}
+              onShow={(lane) => {
+                lanesChange.asked.current = (): void => {
+                  lanesChange.show(lane);
+                };
+              }}
+              onShowAll={() => {
+                lanesChange.asked.current = lanesChange.showHidden;
+              }}
+              onCloseAutoFocus={lanesChange.onMenuClosed}
+            />
+          )}
         </div>
         {/* The carried card's layer, there whether or not a card is carried, so a pickup or a drop adds nothing beside the row of
             columns: the row stopping and starting to be the board's last child had the style of every card on the board worked

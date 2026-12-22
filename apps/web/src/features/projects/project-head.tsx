@@ -552,6 +552,9 @@ export interface Toolbar {
   /** The view's row and card density (D-394), kept with it, and how the List's keys and the Board's Card options change it. */
   readonly density: SavedViewDensity;
   readonly onDensity: (density: SavedViewDensity) => void;
+  /** Whether the Board leaves out its columns with no card after the filter (D-464), and how the Group menu's check sets it. */
+  readonly emptyLanesHidden: boolean;
+  readonly onEmptyLanes: (hide: boolean) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
   readonly drag: ListDrag;
   /** Absent where an item cannot be added (an archived project, a guest). Makes the default kind. */
@@ -828,6 +831,25 @@ export const ViewRow = memo(function ViewRow({
       ))}
     </WorkMenuGroup>
   );
+  // The Board's columns: its grouping, then the check that leaves out the ones with no card (D-464). The menu stays open on
+  // it, so the columns are seen to go at once. One fragment for a desk's Group menu and a phone's options.
+  const boardColumnChoices = (
+    <>
+      {boardGroupChoices}
+      <WorkMenuSeparator />
+      <WorkMenuChoice
+        toggle
+        keepOpen
+        checked={toolbar.emptyLanesHidden}
+        mark={<WorkGlyph name="eye-off" className="text-ink-tertiary" />}
+        onSelect={() => {
+          toolbar.onEmptyLanes(!toolbar.emptyLanesHidden);
+        }}
+      >
+        {t('projects.board.hideEmpty')}
+      </WorkMenuChoice>
+    </>
+  );
   // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
   // after it and named (D-432, spec §10). A desk's List has the Sort popover, whose rows make the whole chain.
   const [firstLink, ...keptLinks] = toolbar.sort;
@@ -1005,7 +1027,7 @@ export const ViewRow = memo(function ViewRow({
               </WorkButton>
             }
           >
-            {boardGroupChoices}
+            {boardColumnChoices}
           </WorkMenu>
           {sortMenu}
           {/* The card's fields and density, the view's, are in Card options with its colour, the person's (Board design v1). */}
@@ -1047,7 +1069,7 @@ export const ViewRow = memo(function ViewRow({
               {list || board ? (
                 <>
                   <WorkMenuSeparator />
-                  {list ? groupChoices : boardGroupChoices}
+                  {list ? groupChoices : boardColumnChoices}
                   <WorkMenuSeparator />
                   {sortChoices}
                 </>

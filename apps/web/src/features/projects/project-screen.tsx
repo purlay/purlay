@@ -140,7 +140,7 @@ import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
 import { boardGroupsByPerson } from './views/board-lanes';
-import { densityOf, hiddenOf } from './views/view-state';
+import { densityOf, hiddenOf, lanesOf } from './views/view-state';
 import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
@@ -1047,6 +1047,8 @@ const WorkScreen = ({
   const savedOrder = views.state.order;
   const columnOrder = useMemo(() => orderOfColumns(savedOrder), [savedOrder]);
   const widths = views.state.widths ?? NO_WIDTHS;
+  // The Board's columns it leaves out (D-464): the same object while the view says the same (`sharingParts`).
+  const lanes = views.state.lanes;
   const shown: WorkView = useMemo(
     () => ({
       grouping,
@@ -1056,9 +1058,10 @@ const WorkScreen = ({
       order: columnOrder,
       widths,
       density,
+      ...(lanes === undefined ? {} : { lanes }),
       id: views.currentId,
     }),
-    [grouping, sort, openId, hidden, columnOrder, widths, density, views.currentId],
+    [grouping, sort, openId, hidden, columnOrder, widths, density, lanes, views.currentId],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({
@@ -1133,6 +1136,12 @@ const WorkScreen = ({
       groupBy: (next): void => {
         const latest = latestActions.current;
         latest.views.change({ ...latest.views.state, grouping: next });
+      },
+      lanesBy: (next, words): void => {
+        const latest = latestActions.current;
+        latest.views.change({ ...latest.views.state, lanes: next });
+        // A column hidden or shown again is said politely, as a column of the List is (D-440).
+        setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
       revealItem,
       foldGroups,
@@ -1340,6 +1349,10 @@ const WorkScreen = ({
       density,
       onDensity: (next): void => {
         changeView({ ...viewState, density: next });
+      },
+      emptyLanesHidden: viewState.lanes?.empty === 'hidden',
+      onEmptyLanes: (hide): void => {
+        changeView({ ...viewState, lanes: lanesOf(viewState.lanes?.hidden ?? [], hide).lanes });
       },
       ...(newItemType === undefined
         ? {}

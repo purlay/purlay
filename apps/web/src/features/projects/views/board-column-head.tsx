@@ -196,6 +196,12 @@ interface ColumnHeadProps {
   readonly adds: boolean;
   readonly onAdd: () => void;
   readonly onCollapse: () => void;
+  /**
+   * Hides the column in the view (D-464), the focus then the board's to put; absent where the view's columns cannot be changed.
+   * `hideRefused` says why it cannot be now (the view hides as many as it may), so the choice stays and says so.
+   */
+  readonly onHide?: () => void;
+  readonly hideRefused?: string;
   /** The board's icon buttons' answer to the pointer (`livelyIconClasses`). */
   readonly lively: string;
   /** Renames the status, gives it another tone or sets its limit (`useColumnChange`, one for the board). */
@@ -214,6 +220,8 @@ export const ColumnHead = ({
   adds,
   onAdd,
   onCollapse,
+  onHide,
+  hideRefused,
   lively,
   change,
   wip,
@@ -225,7 +233,7 @@ export const ColumnHead = ({
   const menuButton = useRef<HTMLButtonElement>(null);
   // What the menu's choice opens once the menu has gone, in place of its return of focus to its button (r3 M1): the new item's
   // field, the column folded, the name's field.
-  const next = useRef<'add' | 'collapse' | 'rename' | 'limit' | null>(null);
+  const next = useRef<'add' | 'collapse' | 'hide' | 'rename' | 'limit' | null>(null);
   // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
   const statusLane =
     lane.kind === 'status' && work.rights.edit && work.noProject === undefined ? lane : null;
@@ -283,8 +291,9 @@ export const ColumnHead = ({
                 onClick={onAdd}
               />
             )}
-            {/* The column's menu (design §6.34, addendum Q5): Add item here, Rename, Colour, Collapse column. A reader may fold a
-              column too: a view choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
+            {/* The column's menu (design §6.34, addendum Q5): Add item here, Rename, Colour, Collapse column, Hide column (D-464).
+              A reader may fold a column too: a view choice kept on their device, no write (triage C12), and hide it from their
+              view, so theirs holds Collapse column and Hide column alone. */}
             <WorkMenu
               align="end"
               label={t('projects.board.columnMenu', { status: lane.name })}
@@ -295,6 +304,7 @@ export const ColumnHead = ({
                 event.preventDefault();
                 if (asked === 'add') onAdd();
                 else if (asked === 'collapse') onCollapse();
+                else if (asked === 'hide') onHide?.();
                 else if (asked === 'limit') setLimiting(true);
                 else setRenaming(true);
               }}
@@ -370,6 +380,19 @@ export const ColumnHead = ({
               >
                 {t('projects.board.collapse')}
               </WorkMenuItem>
+              {/* Hidden in the view, for everyone: a reader's change is their view's, as a fold is, never a write (D-464). */}
+              {onHide === undefined ? null : (
+                <WorkMenuItem
+                  glyph="eye-off"
+                  disabled={hideRefused !== undefined}
+                  {...(hideRefused === undefined ? {} : { description: hideRefused })}
+                  onSelect={() => {
+                    next.current = 'hide';
+                  }}
+                >
+                  {t('projects.board.hide')}
+                </WorkMenuItem>
+              )}
             </WorkMenu>
           </span>
         </WipLimitCard>

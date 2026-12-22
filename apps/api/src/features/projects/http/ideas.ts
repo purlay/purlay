@@ -45,7 +45,13 @@ import { markIdeaSeen, setIdeaMark, type IdeaMark } from '../ideas/idea-marks';
 import { addIdeaNote, type WrittenNote } from '../ideas/idea-notes';
 import { decideIdea, reconsiderIdea } from '../ideas/idea-decisions';
 import { mergeIdea } from '../ideas/idea-merge';
-import { ideaDetail, ideaOfMessage, ideaPage, ideaSummary } from '../ideas/idea-read';
+import {
+  ideaDetail,
+  ideaOfMessage,
+  ideaOfWorkItem,
+  ideaPage,
+  ideaSummary,
+} from '../ideas/idea-read';
 import { ideaNameOf, requireIdeaDecider, requireIdeasMember } from '../ideas/idea-row';
 import { scoreIdea } from '../ideas/idea-score';
 import { undoIdeaLine } from '../ideas/idea-undo';
@@ -81,7 +87,10 @@ const writeIdeas = async <Answer>(
   });
 };
 
-/** `GET …/ideas?view=&sort=&kind=&source=&cursor=&limit=`, or `?messageId=` — a page of a view, or the idea a message became. */
+/**
+ * `GET …/ideas?view=&sort=&kind=&source=&cursor=&limit=`, `?messageId=` or `?workItemId=` — a page of a view, the idea a message
+ * became, or the idea a work item came from.
+ */
 export const listIdeas = async (
   dependencies: Dependencies,
   request: Request,
@@ -89,9 +98,9 @@ export const listIdeas = async (
 ): Promise<IdeaPage> =>
   await readIdeas(dependencies, request, workspaceId, async (transaction, context) => {
     const query = validated(IdeaQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
-    return 'messageId' in query
-      ? await ideaOfMessage(transaction, context, query.messageId)
-      : await ideaPage(transaction, context, query);
+    if ('messageId' in query) return await ideaOfMessage(transaction, context, query.messageId);
+    if ('workItemId' in query) return await ideaOfWorkItem(transaction, context, query.workItemId);
+    return await ideaPage(transaction, context, query);
   });
 
 /** `GET …/ideas/:ideaId` — by its id or its `F-n` key: the idea, its notes and its history. */

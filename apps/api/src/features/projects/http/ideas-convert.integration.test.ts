@@ -24,6 +24,7 @@ import {
   type Idea,
   type IdeaChange,
   type IdeaDetailAnswer,
+  type IdeaPage,
   type ProjectDetail,
 } from '@purlay/types';
 import { composition } from '../../../composition';
@@ -551,6 +552,49 @@ describe('integration: an epic is the idea with its named sub-items', () => {
         to: 'epic',
         workItemId: epic?.id,
       });
+    });
+  });
+
+  test('each item the idea became leads back to it, for a member; no other item does, and a guest is refused', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const idea = await aYap(world, 'Fatura özeti');
+      const made = await converted(world, idea.id, {
+        id: anId(),
+        projectId: world.software.id,
+        shape: 'epic',
+        children: [{ title: 'Özet e-postası' }],
+      });
+      const other = await converted(world, (await aYap(world, 'Başka fikir')).id, single(world));
+      const ideaOf = async (itemId: string, who: SignedInUser = world.mel): Promise<Answer> =>
+        await world.call('GET', `${world.ideas}?workItemId=${itemId}`, who);
+      for (const item of made.items) {
+        const answer = await ideaOf(item.id);
+        expect(answer.status).toBe(200);
+        const page = answer.body as IdeaPage;
+        expect(page.data.map((each) => each.number)).toEqual([idea.number]);
+        expect(page.nextCursor).toBeNull();
+      }
+      const [otherItem] = other.items;
+      expect(
+        ((await ideaOf(otherItem?.id ?? '')).body as IdeaPage).data.map((each) => each.id),
+      ).toEqual([other.idea.id]);
+      // An item no idea became, and an id that is no item, lead nowhere.
+      expect(((await ideaOf(anId())).body as IdeaPage).data).toEqual([]);
+      expect(outcome(await ideaOf(made.items[0]?.id ?? '', world.gul))).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      expect(outcome(await ideaOf(made.items[0]?.id ?? '', world.stranger))).toEqual({
+        status: 404,
+        code: 'WORKSPACE_NOT_FOUND',
+      });
+      expect(outcome(await world.call('GET', `${world.ideas}?workItemId=nope`, world.mel))).toEqual(
+        {
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        },
+      );
     });
   });
 

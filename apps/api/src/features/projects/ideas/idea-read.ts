@@ -587,6 +587,29 @@ export const ideaOfMessage = async (
   return { data: await ideasOf(transaction, context.workspaceId, rows), nextCursor: null };
 };
 
+/**
+ * `GET …/ideas?workItemId=` — the idea a work item came from (its own item or one of its sub-items), as a page of it alone, or an
+ * empty one. Of this workspace only: another's item is no item here.
+ */
+export const ideaOfWorkItem = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
+  workItemId: string,
+): Promise<IdeaPage> => {
+  const rows = await ideaRows(transaction, context, 'newest', (eb) =>
+    eb(
+      'ideas.id',
+      'in',
+      eb
+        .selectFrom('idea_work_items')
+        .select('idea_work_items.idea_id')
+        .where('idea_work_items.workspace_id', '=', context.workspaceId)
+        .where('idea_work_items.work_item_id', '=', workItemId),
+    ),
+  );
+  return { data: await ideasOf(transaction, context.workspaceId, rows), nextCursor: null };
+};
+
 /** One idea of the workspace by its id or its number, for the caller, with its work: two statements. */
 const oneIdea = async (
   transaction: ProjectsTx,

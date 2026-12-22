@@ -400,8 +400,8 @@ const IdeaCursor = /* @__PURE__ */ Type.String({ pattern: IDEA_CURSOR_PATTERN })
 /**
  * `GET /api/workspaces/:workspaceId/ideas` — a keyset page of a view, in an order (`newest` when none is named), narrowed by
  * kind and source when they are named. The stage is derived from the work (`ideaStage`) and is narrowed by the client. `messageId`
- * asks which idea a chat message became (the message menu's "open the idea"), and is a lookup, not a list: it takes no view, no
- * order and no cursor.
+ * asks which idea a chat message became (the message menu's "open the idea"), and `workItemId` which idea a work item came from
+ * (the item panel's link back to it); each is a lookup, not a list: it takes no view, no order and no cursor.
  */
 export const IdeaQuery = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({
@@ -415,6 +415,7 @@ export const IdeaQuery = /* @__PURE__ */ Type.Union([
     ),
   }),
   /* @__PURE__ */ FromClient({ messageId: Uuid }),
+  /* @__PURE__ */ FromClient({ workItemId: Uuid }),
 ]);
 export type IdeaQuery = Static<typeof IdeaQuery>;
 

@@ -793,12 +793,101 @@ describe('integration: reading ideas', () => {
         .execute();
       const read = (await detailOf(world, idea.id)).idea;
       const works: IdeaWork[] = [
-        { itemId: waiting.id, state: 'open', started: false },
-        { itemId: going.id, state: 'open', started: true },
+        { itemId: waiting.id, state: 'open', started: false, finishedAt: null },
+        { itemId: going.id, state: 'open', started: true, finishedAt: null },
       ];
       expect(read.works).toEqual(works.sort((a, b) => a.itemId.localeCompare(b.itemId)));
       expect(read.milestones).toEqual(['open']);
+      expect(read.release).toEqual({ itemId: milestone.id, title: 'v1', finishedAt: null });
       expect(ideaStage(read, read.works, read.milestones)).toBe('progress');
+    });
+  });
+
+  test('a shipped idea names its release and when each work was done; work under no milestone has none', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = (
+        await world.call('POST', `/api/workspaces/${world.workspace}/projects`, world.oz, {
+          templateId: 'software-team',
+          name: 'Sürüm',
+        })
+      ).body as ProjectDetail;
+      const typeOf = (glyph: string): string =>
+        project.types.find((type) => type.glyph === glyph)?.id ?? '';
+      const done = project.statuses.find((status) => status.category === 'done')?.id;
+      const make = async (body: Record<string, unknown>): Promise<WorkItem> => {
+        const answer = await world.call(
+          'POST',
+          `/api/workspaces/${world.workspace}/work-items`,
+          world.oz,
+          { projectId: project.id, typeId: typeOf('task'), ...body },
+        );
+        expect(answer.status).toBe(201);
+        return answer.body as WorkItem;
+      };
+      const finish = async (item: WorkItem, at: string): Promise<void> => {
+        const answer = await world.call(
+          'PATCH',
+          `/api/workspaces/${world.workspace}/work-items/${item.id}`,
+          world.oz,
+          { status: done },
+        );
+        expect(answer.status).toBe(200);
+        // The finish is the database's clock: set it apart, so which release came last is not a matter of milliseconds.
+        await world.db
+          .updateTable('work_items')
+          .set({ completed_at: new Date(at) })
+          .where('id', '=', item.id)
+          .execute();
+      };
+      const older = await make({ title: 'v0.15.0', typeId: typeOf('milestone') });
+      const newer = await make({ title: 'v0.16.0', typeId: typeOf('milestone') });
+      const first = await make({ title: 'Birinci', parentId: older.id });
+      const second = await make({ title: 'İkinci', parentId: newer.id });
+      const loose = await make({ title: 'Kilometre taşı yok' });
+      const shipped = await captured(world, 'İki sürümde');
+      const alone = await captured(world, 'Tek başına');
+      for (const idea of [shipped, alone]) await decide(world, idea.id, 'do');
+      await world.db
+        .insertInto('idea_work_items')
+        .values([
+          { workspace_id: world.workspace, idea_id: shipped.id, work_item_id: first.id },
+          { workspace_id: world.workspace, idea_id: shipped.id, work_item_id: second.id },
+          { workspace_id: world.workspace, idea_id: alone.id, work_item_id: loose.id },
+        ])
+        .execute();
+      for (const [item, at] of [
+        [first, '2026-12-01T09:00:00.000Z'],
+        [older, '2026-12-02T09:00:00.000Z'],
+        [second, '2026-12-10T09:00:00.000Z'],
+      ] as const)
+        await finish(item, at);
+      // One milestone still open holds the idea back: it is the release named.
+      const waiting = (await detailOf(world, shipped.id)).idea;
+      expect(waiting.release).toEqual({ itemId: newer.id, title: 'v0.16.0', finishedAt: null });
+      expect(ideaStage(waiting, waiting.works, waiting.milestones)).toBe('progress');
+      await finish(newer, '2026-12-17T09:00:00.000Z');
+      await finish(loose, '2026-12-05T09:00:00.000Z');
+      const [read, plain] = await Promise.all(
+        [shipped, alone].map(async (idea) => (await detailOf(world, idea.id)).idea),
+      );
+      // All done: the one finished last shipped it.
+      expect(read?.release).toEqual({
+        itemId: newer.id,
+        title: 'v0.16.0',
+        finishedAt: '2026-12-17T09:00:00.000Z',
+      });
+      expect(read?.works.map((work) => work.finishedAt).sort()).toEqual([
+        '2026-12-01T09:00:00.000Z',
+        '2026-12-10T09:00:00.000Z',
+      ]);
+      expect(plain?.release).toBeNull();
+      expect(plain?.works).toEqual([
+        { itemId: loose.id, state: 'done', started: true, finishedAt: '2026-12-05T09:00:00.000Z' },
+      ]);
+      // The list reads the same as the idea alone.
+      const listed = await allPages(world, 'view=lifecycle', 10);
+      expect(listed.find((idea) => idea.id === shipped.id)?.release).toEqual(read?.release);
     });
   });
 

@@ -144,13 +144,17 @@ describe('the trace', () => {
   test('a Yap walks its work: planned, under way, shipped in green', () => {
     const item = '0190a000-0000-7000-8000-0000000000aa';
     const planned = aDecidedIdea('do', {
-      works: [{ itemId: item, state: 'open', started: false }],
+      works: [{ itemId: item, state: 'open', started: false, finishedAt: null }],
     });
     expect(traceOf(planned)).toMatchObject({ stage: 'planned', at: 3, tone: 'plain' });
-    const going = aDecidedIdea('do', { works: [{ itemId: item, state: 'open', started: true }] });
+    const going = aDecidedIdea('do', {
+      works: [{ itemId: item, state: 'open', started: true, finishedAt: null }],
+    });
     expect(traceOf(going).at).toBe(4);
     const shipped = aDecidedIdea('do', {
-      works: [{ itemId: item, state: 'done', started: true }],
+      works: [
+        { itemId: item, state: 'done', started: true, finishedAt: '2026-12-20T09:00:00.000Z' },
+      ],
       milestones: ['done'],
     });
     expect(traceOf(shipped)).toMatchObject({

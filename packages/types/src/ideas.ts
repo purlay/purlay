@@ -260,8 +260,22 @@ export const IdeaWork = /* @__PURE__ */ Type.Object({
   state: WorkItemState,
   /** Its status is past the project's first open one: the item is under way (a done item always is). */
   started: /* @__PURE__ */ Type.Boolean(),
+  /** When it was done, `null` while it is open: work under no milestone ships on the last of these. */
+  finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
 });
 export type IdeaWork = Static<typeof IdeaWork>;
+
+/**
+ * The release an idea's work goes out with: a milestone above that work, as D-450 §8 reads "target version" (there is no
+ * release entity). Of several, the one still open, which holds the idea back; when all are done, the last one finished, which
+ * shipped it. Its title names the release ("v0.16.0") and its finish is the day the idea shipped.
+ */
+export const IdeaRelease = /* @__PURE__ */ Type.Object({
+  itemId: Uuid,
+  title: WorkItem.properties.title,
+  finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+});
+export type IdeaRelease = Static<typeof IdeaRelease>;
 
 /** An idea, as a list holds it and the panel opens it. Its key is `ideaKey(number)`: sent once, as the number. */
 export const Idea = /* @__PURE__ */ Type.Object({
@@ -286,6 +300,8 @@ export const Idea = /* @__PURE__ */ Type.Object({
   /** The work it became, and the states of the milestones above that work, the two `ideaStage` reads. */
   works: /* @__PURE__ */ Type.Array(IdeaWork),
   milestones: /* @__PURE__ */ Type.Array(WorkItemState),
+  /** The milestone its work goes out with, or `null` when no milestone is above it (or it has no work). */
+  release: /* @__PURE__ */ Type.Union([IdeaRelease, /* @__PURE__ */ Type.Null()]),
 });
 export type Idea = Static<typeof Idea>;
 

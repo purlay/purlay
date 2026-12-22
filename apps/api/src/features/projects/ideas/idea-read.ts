@@ -10,8 +10,8 @@
  *   neither repeats nor skips one while others are captured. A key that moves between two pages (a vote given, a score or a
  *   severity changed) can move its idea across the cursor: it is then missed or read twice, as any keyset over a live value.
  * - **What is derived is not stored**: the stage is the client's `ideaStage` over `works` and `milestones`, which are read here
- *   off the work items the idea became: their state, whether each is past its project's first open status, and the states of
- *   the milestones above it.
+ *   off the work items the idea became: their state, whether each is past its project's first open status, when each was done,
+ *   and the states of the milestones above it, with the one it goes out with as its release (its title and when it was done).
  */
 import type { AliasableExpression, Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
 import {
@@ -31,6 +31,7 @@ import {
   type IdeaSort,
   type IdeaSource,
   type IdeaSummary,
+  type IdeaRelease,
   type IdeaView,
   type IdeaWork,
   type WorkItemState,
@@ -338,10 +339,11 @@ const scoreOf = (row: IdeaRow): Idea['score'] =>
         scoredAt: row.scored_at.toISOString(),
       };
 
-/** The work an idea became, and the states of the milestones above that work. */
+/** The work an idea became, the states of the milestones above that work, and the one it goes out with. */
 export interface WorkOf {
   readonly works: IdeaWork[];
   readonly milestones: WorkItemState[];
+  readonly release: IdeaRelease | null;
 }
 
 const toIdea = (row: IdeaRow, work: WorkOf | undefined): Idea => ({
@@ -363,6 +365,7 @@ const toIdea = (row: IdeaRow, work: WorkOf | undefined): Idea => ({
   following: Boolean(row.following),
   works: work?.works ?? [],
   milestones: work?.milestones ?? [],
+  release: work?.release ?? null,
 });
 
 /** The milestone glyph, as the shipped templates give the milestone type (`shipped-templates.ts`). */
@@ -390,11 +393,16 @@ export const worksOf = async (
       'idea_work_items.idea_id',
       'work.id as item_id',
       'work.state',
+      'work.completed_at',
       'parent.id as parent_id',
       'parent.state as parent_state',
+      'parent.title as parent_title',
+      'parent.completed_at as parent_completed_at',
       'parent_type.glyph as parent_glyph',
       'grandparent.id as grandparent_id',
       'grandparent.state as grandparent_state',
+      'grandparent.title as grandparent_title',
+      'grandparent.completed_at as grandparent_completed_at',
       'grandparent_type.glyph as grandparent_glyph',
     ])
     .select((eb) =>
@@ -418,29 +426,86 @@ export const worksOf = async (
     .orderBy('idea_work_items.idea_id')
     .orderBy('work.id')
     .execute();
-  const byIdea = new Map<string, { works: IdeaWork[]; milestones: Map<string, WorkItemState> }>();
+  const byIdea = new Map<string, { works: IdeaWork[]; milestones: Map<string, Milestone> }>();
   for (const row of rows) {
     const held = byIdea.get(row.idea_id) ?? {
       works: [] as IdeaWork[],
-      milestones: new Map<string, WorkItemState>(),
+      milestones: new Map<string, Milestone>(),
     };
-    held.works.push({ itemId: row.item_id, state: row.state, started: Boolean(row.started) });
-    if (row.parent_id !== null && row.parent_state !== null && row.parent_glyph === MILESTONE_GLYPH)
-      held.milestones.set(row.parent_id, row.parent_state);
+    held.works.push({
+      itemId: row.item_id,
+      state: row.state,
+      started: Boolean(row.started),
+      finishedAt: row.completed_at?.toISOString() ?? null,
+    });
+    if (
+      row.parent_id !== null &&
+      row.parent_state !== null &&
+      row.parent_title !== null &&
+      row.parent_glyph === MILESTONE_GLYPH
+    )
+      held.milestones.set(row.parent_id, {
+        itemId: row.parent_id,
+        state: row.parent_state,
+        title: row.parent_title,
+        finishedAt: row.parent_completed_at,
+      });
     if (
       row.grandparent_id !== null &&
       row.grandparent_state !== null &&
+      row.grandparent_title !== null &&
       row.grandparent_glyph === MILESTONE_GLYPH
     )
-      held.milestones.set(row.grandparent_id, row.grandparent_state);
+      held.milestones.set(row.grandparent_id, {
+        itemId: row.grandparent_id,
+        state: row.grandparent_state,
+        title: row.grandparent_title,
+        finishedAt: row.grandparent_completed_at,
+      });
     byIdea.set(row.idea_id, held);
   }
   return new Map(
-    [...byIdea].map(([id, held]) => [
-      id,
-      { works: held.works, milestones: [...held.milestones.values()] },
-    ]),
+    [...byIdea].map(([id, held]) => {
+      const milestones = [...held.milestones.values()];
+      return [
+        id,
+        {
+          works: held.works,
+          milestones: milestones.map((milestone) => milestone.state),
+          release: releaseOf(milestones),
+        },
+      ];
+    }),
   );
+};
+
+/** A milestone above an idea's work, as the release is chosen from. */
+interface Milestone {
+  readonly itemId: string;
+  readonly state: WorkItemState;
+  readonly title: string;
+  readonly finishedAt: Date | null;
+}
+
+/**
+ * The release an idea goes out with (`IdeaRelease`): an open milestone above its work first, as that is what holds it back;
+ * when every one is done, the one finished last, which shipped it. Ties go to the lower id, so a read never flips between two.
+ */
+const releaseOf = (milestones: readonly Milestone[]): IdeaRelease | null => {
+  const [chosen] = milestones.toSorted((a, b) => {
+    const aOpen = a.state !== 'done';
+    const bOpen = b.state !== 'done';
+    if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    const byFinish = (b.finishedAt?.getTime() ?? 0) - (a.finishedAt?.getTime() ?? 0);
+    return byFinish !== 0 ? byFinish : a.itemId.localeCompare(b.itemId);
+  });
+  return chosen === undefined
+    ? null
+    : {
+        itemId: chosen.itemId,
+        title: chosen.title,
+        finishedAt: chosen.finishedAt?.toISOString() ?? null,
+      };
 };
 
 /** The rows as the contract's ideas, with their work, in the order they came. */

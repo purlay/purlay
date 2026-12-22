@@ -413,48 +413,6 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/conversations.integration.test.ts'],
   },
   {
-    id: 'erasure-hook-asks-no-revocation',
-    why: 'chat deletes an erased person’s sealed GitHub App tokens without handing back the revocation of the one it just took, so GitHub is never asked (#993)',
-    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: '    afterCommit(async (services) => {\n      await revokeErasedAuthorization(services, authorization);\n    });\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/github-erasure.integration.test.ts'],
-  },
-  {
-    id: 'erasure-hook-clears-an-organisations-login',
-    why: 'an erased person who connected the App on an organisation takes the organisation’s login out of the workspace’s installation with them (#997)',
-    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: "    .where('account_type', '=', 'User')\n",
-    replace: '',
-    tests: ['apps/api/src/ingress/http/github-erasure.integration.test.ts'],
-  },
-  {
-    id: 'erasure-hook-clears-anothers-login',
-    why: 'erasing one person replaces the login of every personal-account installation, not only theirs (#997)',
-    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: "    .where('connected_by', '=', userId)\n    .where('account_type', '=', 'User')\n",
-    replace: "    .where('account_type', '=', 'User')\n",
-    tests: ['apps/api/src/ingress/http/github-erasure.integration.test.ts'],
-  },
-  {
-    id: 'erasure-hook-leaves-the-personal-login',
-    why: 'the GitHub login of a personal account the erased person installed the App on stays in the installation (#997)',
-    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: "    .where('connected_by', '=', userId)\n    .where('account_type', '=', 'User')\n",
-    replace:
-      "    .where('connected_by', '=', userId)\n    .where('account_type', '=', 'User')\n    .where('id', 'is', null)\n",
-    tests: ['apps/api/src/ingress/http/github-erasure.integration.test.ts'],
-  },
-  {
-    id: 'erasure-keeps-github-authorizations',
-    why: 'an erased person’s sealed GitHub App tokens and GitHub login outlive them, since erasure keeps the users row and the key’s cascade never fires (D-246)',
-    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
-    find: "    .deleteFrom('github_user_authorizations')\n    .where('user_id', '=', userId)\n",
-    replace:
-      "    .deleteFrom('github_user_authorizations')\n    .where('user_id', '=', userId)\n    .where('id', '=', '00000000-0000-4000-8000-000000000000')\n",
-    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
-  },
-  {
     id: 'erasure-keeps-saved-items',
     why: 'what the person kept at hand outlives them',
     file: 'apps/api/src/features/chat/channels/user-hooks.ts',

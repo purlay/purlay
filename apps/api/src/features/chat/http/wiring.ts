@@ -1,10 +1,9 @@
 /**
  * What chat's GitHub-facing routes share, made once for the module's plugin (D-280): the limiters of GitHub's deliveries and of
- * calls to GitHub, the workspaces GitHub told to wait, the count of deliveries being handled, and the dependencies of the App's
- * routes as each request reads them. The application hands over what it also uses itself (the cipher, the App's API and
+ * calls to GitHub, the workspaces GitHub told to wait, the count of deliveries being handled, and the dependencies of chat's
+ * routes that act through the App, as each request reads them. The application hands over what it also uses itself (the cipher, the App's API and
  * settings) and the limiter factory; nothing here is the core's, so no other route reads it.
  */
-import type { GitHubAppRouteDependencies } from './github-app';
 import type { GitHubIssueRouteDependencies } from './github-issues';
 import type { RouteLimiter } from '../../../ingress/http/module-routes';
 import type { ChatRouteDependencies } from './dependencies';
@@ -23,7 +22,6 @@ import {
 
 export interface GitHubWiring {
   readonly github: GitHubApi;
-  readonly githubApp: () => GitHubAppRouteDependencies;
   readonly githubIssues: () => GitHubIssueRouteDependencies;
   readonly githubCalls: RouteLimiter;
   readonly githubPauses: GitHubPauses;
@@ -38,7 +36,7 @@ export const githubWiring = (context: ChatRouteDependencies): GitHubWiring => {
   const github =
     context.githubApi ??
     githubApi(context.config.GITHUB_API_URL, () => context.clock.now().getTime());
-  const githubApp = (): GitHubAppRouteDependencies => ({
+  const githubIssues = (): GitHubIssueRouteDependencies => ({
     auth: context.auth,
     database: context.database,
     clock: context.clock,
@@ -48,14 +46,10 @@ export const githubWiring = (context: ChatRouteDependencies): GitHubWiring => {
     api: context.githubAppApi,
     urls: context.githubUrls,
     appUrl: context.config.APP_URL,
-  });
-  const githubIssues = (): GitHubIssueRouteDependencies => ({
-    ...githubApp(),
     bus: context.bus,
   });
   return {
     github,
-    githubApp,
     githubIssues,
     // One bucket per workspace for calls to GitHub, so one member cannot spend the workspace's token.
     githubCalls: context.limiterFor('github-calls', GITHUB_CALL_BUDGET),

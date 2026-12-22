@@ -12,6 +12,9 @@
  * - `installation` `suspend` and `unsuspend`: kept, and said; a suspended installation is used for nothing.
  * - `github_app_authorization` `revoked`: the person revoked the App on GitHub; their tokens are forgotten.
  *
+ * Those three are the core's connection, applied by `modules/github/connection-events.ts` (D-461); what an item's
+ * events change in a thread is chat's own.
+ *
  * Anything else GitHub sends the App is received and ignored. Every delivery is one log line — delivery, event
  * and outcome, never the body.
  */
@@ -24,7 +27,10 @@ import type { Clock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import type { Logger } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
-import { recordAudit } from '../../../modules/audit/audit';
+import {
+  applyConnectionEvent,
+  type ConnectionEvent,
+} from '../../../modules/github/connection-events';
 import type { GitHubAppSettings } from '../../../modules/setup/settings';
 import { DELIVERY_ID, EVENT_NAME, signedBy } from './webhook';
 import { finishOperation } from './github-issues';
@@ -125,9 +131,7 @@ type Change =
       readonly repositoryName: string;
       readonly body: string;
     }
-  | { readonly kind: 'removed'; readonly installationId: number }
-  | { readonly kind: 'suspended'; readonly installationId: number; readonly suspended: boolean }
-  | { readonly kind: 'revoked'; readonly githubUserId: number };
+  | ConnectionEvent;
 
 /** The change an event asks for; a body that is not the event it names is refused, before it is recorded. */
 const changeOf = (event: string, body: unknown): Change | null => {
@@ -207,37 +211,11 @@ const apply = async (
     case 'opened':
       // Seen, and nothing yet to change: a link to it exists only if somebody made it from a thread.
       return await applyItemEvent(transaction, change.item);
-    case 'removed': {
-      const removed = await transaction
-        .deleteFrom('github_app_installations')
-        .where('installation_id', '=', String(change.installationId))
-        .returning(['id', 'workspace_id', 'account_login'])
-        .execute();
-      // GitHub let it go, not a person: the trail says so with nobody as the actor.
-      for (const row of removed) {
-        await recordAudit(transaction, clock, {
-          workspaceId: row.workspace_id,
-          actorUserId: null,
-          action: 'integration.app_disconnected',
-          targetType: 'integration',
-          targetId: row.id,
-          metadata: { account: row.account_login },
-        });
-      }
-      return [];
-    }
+    case 'removed':
     case 'suspended':
-      await transaction
-        .updateTable('github_app_installations')
-        .set({ suspended_at: change.suspended ? clock.now() : null })
-        .where('installation_id', '=', String(change.installationId))
-        .execute();
-      return [];
     case 'revoked':
-      await transaction
-        .deleteFrom('github_user_authorizations')
-        .where('github_user_id', '=', String(change.githubUserId))
-        .execute();
+      // The connection is the core's (D-461): applied in this transaction, with the delivery's record.
+      await applyConnectionEvent(transaction, clock, change);
       return [];
   }
 };

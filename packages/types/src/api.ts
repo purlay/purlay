@@ -1118,6 +1118,9 @@ export const CORE_AUDIT_ACTIONS = [
   'audit.exported',
   'workspace.deletion_requested',
   'workspace.deletion_cancelled',
+  /** The workspace's GitHub App installation, connected or let go: the core's connection (D-461). */
+  'integration.app_connected',
+  'integration.app_disconnected',
 ] as const satisfies readonly AuditAction[];
 
 export const CHAT_AUDIT_ACTIONS = [
@@ -1137,8 +1140,6 @@ export const CHAT_AUDIT_ACTIONS = [
   'integration.webhook_revoked',
   'integration.webhook_rotated',
   'integration.outgoing_webhook_changed',
-  'integration.app_connected',
-  'integration.app_disconnected',
   'integration.issue_created',
   'integration.work_linked',
   'integration.feed_secret_regenerated',

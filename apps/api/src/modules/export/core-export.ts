@@ -215,7 +215,10 @@ export type CoreExcluded =
   | 'admin_email_verification'
   | 'invitation_passports'
   | 'native_authorizations'
-  | 'setup_state';
+  | 'setup_state'
+  | 'github_app_installations'
+  | 'github_user_authorizations'
+  | 'github_app_handshakes';
 
 export const CORE_EXCLUDED: Readonly<Record<CoreExcluded, string>> = {
   workspace_directory_native_initializations:
@@ -312,4 +315,10 @@ export const CORE_EXCLUDED: Readonly<Record<CoreExcluded, string>> = {
     'digests of one-time codes that hand a person’s session to the native application, and the challenge each is bound to: credentials, the person’s own, never exported (D-191)',
   setup_state:
     'where the server’s setup stands: digests of its one-time code and its claim, the throttle and the step reached — the server’s, not a workspace’s, and never exported (D-179 §4)',
+  github_app_installations:
+    'which installation of the server’s GitHub App the workspace connected: a connection to a credential the server holds, as the token is (D-246)',
+  github_user_authorizations:
+    'a person’s sealed GitHub App tokens: credentials, the person’s own, never exported (D-246)',
+  github_app_handshakes:
+    'digests of the state of a trip to GitHub and back, and its sealed verifier, for ten minutes: credentials (D-246)',
 };

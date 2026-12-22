@@ -7,7 +7,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { ERASED_USERNAME_PREFIX } from '@purlay/types';
-import { keepAuthorization } from '../../features/chat/integrations/github-app';
+import { keepAuthorization } from '../../modules/github/app';
 import { DEVELOPMENT_ENCRYPTION_KEY } from '../../platform/config';
 import { credentialCipher } from '../../platform/crypto';
 import { recordAudit } from '../../modules/audit/audit';

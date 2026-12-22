@@ -76,6 +76,7 @@ const CORE_AREAS: readonly string[] = [
   'entitlements',
   'export',
   'find',
+  'github',
   'inbox',
   'jobs',
   'modules',

@@ -317,9 +317,6 @@ type ChatPersonalExcluded =
   | 'outgoing_webhooks'
   | 'webhook_deliveries'
   | 'webhook_delivery_attempts'
-  | 'github_app_installations'
-  | 'github_user_authorizations'
-  | 'github_app_handshakes'
   | 'github_app_deliveries'
   | 'github_links'
   | 'github_operations'
@@ -367,11 +364,6 @@ const CHAT_PERSONAL_EXCLUDED: Readonly<Record<ChatPersonalExcluded, string>> = {
   github_deliveries: 'an idempotency log of webhook deliveries, nobody’s record',
   incoming_webhooks:
     'a channel’s incoming webhooks: the digest of a secret, a credential, and the workspace’s (D-245)',
-  github_app_installations: 'the workspace’s connection to the server’s GitHub App (D-246)',
-  github_user_authorizations:
-    'the person’s sealed GitHub App tokens: credentials, never exported (D-246)',
-  github_app_handshakes:
-    'digests and a sealed verifier of a trip to GitHub, ten minutes long: credentials',
   github_app_deliveries: 'an idempotency log of the GitHub App’s deliveries, nobody’s record',
   github_links:
     'the GitHub work a thread points at: the team’s record, in the workspace’s export (D-246)',

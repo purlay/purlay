@@ -5,6 +5,7 @@
  * the jobs module's (D-250).
  */
 import { DAY_MS, type Clock } from '../../platform/clock';
+import { sweepGitHubHandshakes } from '../../modules/github/sweep';
 import type { ChatDb } from './schema';
 
 /**
@@ -28,8 +29,8 @@ export const GITHUB_DELIVERIES_KEPT_DAYS = 30;
 /**
  * Forgets the ids of deliveries older than `GITHUB_DELIVERIES_KEPT_DAYS` (D-134 §5): what makes a
  * redelivery post nothing, needed only while GitHub can still send one again — the feeds' and the GitHub
- * App's (D-246) — and, with them, the handshakes of trips to GitHub that were never brought back and the
- * records of creating an issue (D-246 §4). Bounded by
+ * App's (D-246) — and, with them, the core's handshakes of trips to GitHub that were never brought back
+ * (`modules/github/sweep.ts`, D-461) and the records of creating an issue (D-246 §4). Bounded by
  * the indexes on `received_at` and `expires_at`; idempotent, as every job is (D-30).
  */
 export const sweepGitHubDeliveries = async (dependencies: {
@@ -47,11 +48,8 @@ export const sweepGitHubDeliveries = async (dependencies: {
     .deleteFrom('github_app_deliveries')
     .where('received_at', '<', before)
     .executeTakeFirst();
-  const over = dependencies.clock.now();
-  const trips = await dependencies.database
-    .deleteFrom('github_app_handshakes')
-    .where('expires_at', '<=', over)
-    .executeTakeFirst();
+  // The handshakes are the core's, as the App's connection is (D-461): its sweep, run here, where it always ran.
+  const trips = await sweepGitHubHandshakes(dependencies);
   // The record of creating an issue is as long as a lost answer can still be looked for (D-246 §4).
   const operations = await dependencies.database
     .deleteFrom('github_operations')
@@ -61,7 +59,7 @@ export const sweepGitHubDeliveries = async (dependencies: {
     removed:
       Number(feeds.numDeletedRows) +
       Number(app.numDeletedRows) +
-      Number(trips.numDeletedRows) +
+      trips.removed +
       Number(operations.numDeletedRows),
   };
 };

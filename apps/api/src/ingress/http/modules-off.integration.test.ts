@@ -15,6 +15,7 @@ import { projectsModule } from '../../features/projects/module';
 import { fixedClock } from '../../platform/clock';
 import { theDefaultChannelOf } from '../../testing/channels';
 import { NOW, testDependencies } from '../../testing/doubles';
+import { GITHUB_APP_STUB } from '../../testing/github-app-stub';
 import { twoColourPng } from '../../testing/png';
 import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { moduleCells } from '../../testing/module-cells';
@@ -64,7 +65,7 @@ const CHAT_PATHS: readonly (readonly [string, string])[] = [
   ['POST', '/api/workspaces/w1/channels'],
   ['GET', '/api/workspaces/w1/search'],
   ['POST', '/api/webhooks/incoming/h1/secret'],
-  ['GET', '/api/github-app/callback'],
+  ['GET', '/api/workspaces/w1/integrations/github'],
 ];
 
 describe('integration: an application with no module is the core alone', () => {
@@ -212,6 +213,69 @@ describe('integration: an application with no module is the core alone', () => {
       // With chat run the edge's refusals are unchanged.
       expect((await post(composition, '/api/webhooks/github/f1', none)).status).toBe(411);
       expect((await post(composition, '/api/webhooks/github-app', huge)).status).toBe(413);
+    });
+  });
+
+  test('the GitHub App’s connection is the core’s: with no module run it answers, and is nothing where the server has no App (D-461)', async () => {
+    await withRollback(async (db) => {
+      const ada = await aSignedInUser(db, clock, 'off-app');
+      const slug = aUniqueSlug('off-app');
+      const withApp = createApp(
+        testDependencies({
+          database: db,
+          clock,
+          composition: compose([]),
+          githubApp: () => GITHUB_APP_STUB,
+        }),
+      );
+      const ask = async (
+        app: typeof withApp,
+        method: string,
+        path: string,
+        body?: unknown,
+      ): Promise<Response> =>
+        await app.handle(
+          new Request(`${ORIGIN}${path}`, {
+            method,
+            headers: {
+              cookie: ada.cookie,
+              ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          }),
+        );
+      const made = await ask(withApp, 'POST', '/api/workspaces', { name: slug, slug });
+      const workspaceId = ((await made.json()) as { id: string }).id;
+      const status = await ask(withApp, 'GET', `/api/workspaces/${workspaceId}/github-app`);
+      expect(status.status).toBe(200);
+      expect(await status.json()).toEqual({
+        available: true,
+        installation: null,
+        authorization: null,
+      });
+      const installation = await ask(
+        withApp,
+        'POST',
+        `/api/workspaces/${workspaceId}/github-app/installation`,
+      );
+      expect(installation.status).toBe(200);
+      expect(((await installation.json()) as { url: string }).url).toContain(
+        `/apps/${GITHUB_APP_STUB.slug}/installations/new?state=`,
+      );
+      const back = await ask(withApp, 'GET', '/api/github-app/callback');
+      expect([back.status, back.headers.get('location')]).toEqual([302, '/?github=expired']);
+      // Without an App, there is nothing to connect, as before.
+      const noApp = createApp(testDependencies({ database: db, clock, composition: compose([]) }));
+      expect(
+        await (await ask(noApp, 'GET', `/api/workspaces/${workspaceId}/github-app`)).json(),
+      ).toEqual({ available: false, installation: null, authorization: null });
+      const refused = await ask(
+        noApp,
+        'POST',
+        `/api/workspaces/${workspaceId}/github-app/installation`,
+      );
+      expect(refused.status).toBe(404);
+      expect(await refused.json()).toMatchObject({ error: { code: 'ROUTE_NOT_FOUND' } });
     });
   });
 

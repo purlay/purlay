@@ -82,8 +82,6 @@ export const chatWorkspacePurge: WorkspacePurge = {
     'saved_searches',
     'channel_groups',
     'github_integrations',
-    'github_app_installations',
-    'github_app_handshakes',
     'github_links',
     'github_operations',
     'incoming_webhooks',

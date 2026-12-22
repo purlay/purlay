@@ -221,16 +221,16 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   github_app_deliveries: decided({ nobody: 'a delivery’s id and its body’s digest' }, 'swept'),
   github_app_handshakes: decided('anonymised', 'swept'),
   // `connected_by` stays, naming the anonymised account (D-256). `account_login` is the GitHub login of the account
-  // the App was installed on, and for a personal one (`account_type = 'User'`) it is the person's: chat's hook
-  // replaces it with their anonymised name. An organisation's login stays. The audit line that names the login stays too.
+  // the App was installed on, and for a personal one (`account_type = 'User'`) it is the person's: the erasure
+  // (`modules/github/erasure.ts`, D-461) replaces it with their anonymised name. An organisation's login stays. The audit line that names the login stays too.
   github_app_installations: decided('anonymised', 'until-removed'),
   github_deliveries: decided({ nobody: 'a delivery’s id and its body’s digest' }, 'swept'),
   github_integrations: decided('anonymised', 'until-removed'),
   github_links: decided('anonymised', 'with-parent'),
   github_operations: decided('anonymised', 'swept'),
   github_repo_feeds: decided('anonymised', 'until-removed'),
-  // Deleted by the chat module's `userErased` hook. The token itself stays valid at GitHub until the person revokes the
-  // App there: nothing calls GitHub to revoke it.
+  // Deleted by the erasure (`modules/github/erasure.ts`, D-461), which asks GitHub to revoke the grant once it has
+  // committed (#993), best effort.
   github_user_authorizations: decided('deleted', 'until-removed'),
   incident_responders: decided('anonymised', 'with-parent'),
   incident_updates: decided('anonymised', 'with-parent'),

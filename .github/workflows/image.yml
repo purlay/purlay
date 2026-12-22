@@ -82,7 +82,9 @@ jobs:
           load: true
           tags: purlay-api:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Saving the cache is an optimisation: when the cache service refuses a layer
+          # (`error writing layer blob: not_found`), the built image is still sound.
+          cache-to: type=gha,mode=max,ignore-error=true
 
       # The smoke test starts a PostgreSQL of its own on a private network; nothing here has to.
       - name: the image starts read-only, answers liveness and readiness, and is not root

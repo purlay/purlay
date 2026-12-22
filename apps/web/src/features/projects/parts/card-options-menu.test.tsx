@@ -10,7 +10,7 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { CardOptionsMenu } from './card-options-menu';
-import { cardOptionsKey, readCardOptions, writeCardOptions } from './card-options';
+import { cardOptionsKey, readCardOptions, writeCardOptions, type CardAccent } from './card-options';
 import type { SavedViewDensity } from '@purlay/types';
 import { BOARD_FIELDS } from './view-fields';
 
@@ -34,7 +34,7 @@ interface Drawn {
 }
 
 const draw = async (
-  columnsAreStatuses = true,
+  columnsSay: CardAccent = 'status',
   density: SavedViewDensity = 'comfortable',
   hidden: ReadonlySet<string> = new Set(['createdBy', 'edited', 'editedBy']),
 ): Promise<Drawn> => {
@@ -50,7 +50,7 @@ const draw = async (
         onCard={() => undefined}
         density={density}
         onDensity={(next) => densities.push(next)}
-        columnsAreStatuses={columnsAreStatuses}
+        columnsSay={columnsSay}
       />
     </SessionGate>,
     { api: aSignedInApi() },
@@ -101,7 +101,7 @@ describe('the card options', () => {
 
   test('a field turned off is the view’s, and the default fields come back from the menu', async () => {
     const { view, hiddens } = await draw(
-      true,
+      'status',
       'comfortable',
       new Set(['createdBy', 'due', 'edited', 'editedBy']),
     );
@@ -132,11 +132,23 @@ describe('the card options', () => {
   });
 
   test('where columns are something other than statuses, Status is offered', async () => {
-    const { view } = await draw(false);
+    const { view } = await draw('none');
     await person().click(view.getByRole('button', { name: 'Card options' }));
     expect(
       (await view.findAllByRole('menuitemradio')).slice(3).map((choice) => choice.textContent),
     ).toEqual(['None', 'Status', 'Priority']);
+  });
+
+  test('on columns of priorities Priority is not offered, and a kept Priority reads as None (#2209)', async () => {
+    localStorage.setItem(cardOptionsKey(IDS.me), writeCardOptions({ accent: 'priority' }));
+    const { view } = await draw('priority');
+    await person().click(view.getByRole('button', { name: 'Card options' }));
+    expect(
+      (await view.findAllByRole('menuitemradio')).slice(3).map((choice) => choice.textContent),
+    ).toEqual(['None', 'Status']);
+    expect(view.getByRole('menuitemradio', { name: 'None' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 
   test('a colour changed from the default: the button says so and the menu ends with Reset, which brings it back', async () => {

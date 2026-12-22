@@ -32,6 +32,7 @@ import { AttentionReporter } from './attention';
 import { PresenceReader } from './presence-reader';
 import { TabTitle } from './tab-title';
 import { WorkspaceScopeProvider } from './workspace';
+import { ModuleLayer } from '../../modules/module-layer';
 import { WorkspaceAccessGuard } from './workspace-access-guard';
 import { SaveIntentsProvider } from '../chat/saved/save-toggle';
 import { OutboxProvider } from '../chat/composer/uploads';
@@ -82,6 +83,7 @@ export const Shell = ({
                     <LostSends />
                   </WhenRun>
                   <ReleaseNotesOnce />
+                  <ModuleLayer />
                   <NavProvider>
                     {/* The frame is the window and never scrolls the page: only the regions inside it scroll. Positioned and
                         clipped, it is also where an absolutely placed descendant is measured from, so text kept for a screen

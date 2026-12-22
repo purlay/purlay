@@ -9,7 +9,9 @@ import {
 import { aDecidedIdea, anIdea } from '../testing/idea-world';
 import {
   EMPTY_DRAFT,
+  captureDraftOf,
   captureRequest,
+  updateRequest,
   completeScore,
   draftProblem,
   firstLine,
@@ -333,5 +335,60 @@ describe('capture', () => {
     expect(isEmptyDraft({ ...EMPTY_DRAFT, kind: 'bug' })).toBe(true);
     expect(isEmptyDraft({ ...EMPTY_DRAFT, severity: 'low' })).toBe(false);
     expect(isEmptyDraft({ ...EMPTY_DRAFT, title: 'x' })).toBe(false);
+  });
+});
+
+describe('an idea edited in the capture dialog (Düzenle)', () => {
+  test('is drawn with its fields as they would have been typed', () => {
+    const bug = anIdea({
+      title: 'Grafik okunmuyor',
+      note: 'Koyu temada',
+      detail: {
+        kind: 'bug',
+        severity: 'high',
+        environment: 'Safari 18',
+        steps: ['Aç', 'Bak'],
+        expected: null,
+        actual: null,
+      },
+    });
+    expect(captureDraftOf(bug)).toEqual({
+      kind: 'bug',
+      title: 'Grafik okunmuyor',
+      note: 'Koyu temada',
+      severity: 'high',
+      environment: 'Safari 18',
+      steps: 'Aç\nBak',
+    });
+    expect(captureDraftOf(anIdea({ title: 'Bir fikir' }))).toEqual({
+      ...EMPTY_DRAFT,
+      title: 'Bir fikir',
+    });
+  });
+
+  test('is sent whole: a cleared note is null, and a bug keeps the outcomes the dialog does not draw', () => {
+    const bug = anIdea({
+      detail: {
+        kind: 'bug',
+        severity: null,
+        environment: null,
+        steps: null,
+        expected: 'Okunur',
+        actual: 'Okunmaz',
+      },
+    });
+    expect(updateRequest({ ...captureDraftOf(bug), title: '  Yeni  ' }, bug)).toEqual({
+      title: 'Yeni',
+      note: null,
+      detail: { kind: 'bug', expected: 'Okunur', actual: 'Okunmaz' },
+    });
+    expect(updateRequest({ ...captureDraftOf(bug), kind: 'idea' }, bug)?.detail).toEqual({
+      kind: 'idea',
+    });
+  });
+
+  test('is not sent while a field cannot be saved', () => {
+    const idea = anIdea();
+    expect(updateRequest({ ...captureDraftOf(idea), title: '  ' }, idea)).toBeNull();
   });
 });

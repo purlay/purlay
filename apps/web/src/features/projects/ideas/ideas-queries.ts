@@ -77,6 +77,26 @@ export const useIdeaDetail = (ideaId: string | null): UseQueryResult<IdeaDetailA
   });
 };
 
+/**
+ * The idea a chat message became, or `null`: asked as the message's menu opens (D-460), so the menu offers "Fikri aç" for a
+ * message somebody already turned into an idea. Asked again on each opening, never kept past it: another person may convert
+ * the message, or undo theirs, between two openings.
+ */
+export const useIdeaOfMessage = (
+  messageId: string,
+  enabled: boolean,
+): UseQueryResult<Idea | null> => {
+  const api = useIdeasApi();
+  const { workspace } = useWorkspace();
+  return useQuery({
+    queryKey: keys.ideaOfMessage(workspace.id, messageId),
+    queryFn: ({ signal }) => api.ideaOfMessage(workspace.id, messageId, signal),
+    enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+};
+
 /** The idea as a list already holds it, so the panel draws its head before its notes and history arrive. */
 export const listedIdea = (
   client: QueryClient,

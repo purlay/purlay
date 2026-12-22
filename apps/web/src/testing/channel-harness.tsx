@@ -22,6 +22,7 @@ import { WorkspaceScopeProvider } from '../features/shell/workspace';
 import { RealtimeProvider, useEngine } from '../realtime/realtime-provider';
 import { OutboxProvider } from '../features/chat/composer/uploads';
 import type { Engine } from '../realtime/engine';
+import { ModuleLayer } from '../modules/module-layer';
 import { feedWorld, installScrollMetrics, type FeedWorld, type ScrollMetrics } from './feed-world';
 import { IDS, WHEN, aSignedInApi, NO_PROFILE } from './fixtures';
 import { renderApp } from './render';
@@ -90,6 +91,8 @@ const Region = ({
       <EngineProbe capture={capture} />
       <ChannelScreen channelId={channelId} />
       <Toaster dismissLabel="Close" />
+      {/* Where the shell draws a dialog a module opened from a message (D-460). */}
+      <ModuleLayer />
     </Main>
   );
 };

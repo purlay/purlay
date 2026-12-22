@@ -88,10 +88,14 @@ export const useRuns = (module: string): boolean => useModules().some((id) => id
  * `useRuns` for a part that is also drawn where there is no session — a message row in a test, or on a page
  * a person has not signed in to: false there, where `useRuns` would refuse.
  */
-export const useRunsIfAny = (module: string): boolean => {
+export const useRunsIfAny = (module: string): boolean =>
+  useModulesIfAny().some((id) => id === module);
+
+/** `useModules` where there may be no session: none run there. */
+export const useModulesIfAny = (): readonly string[] => {
   const session = useContext(SessionContext);
   const scoped = useContext(WorkspaceModulesContext);
-  return (scoped ?? session?.modules ?? []).some((id) => id === module);
+  return scoped ?? session?.modules ?? [];
 };
 
 export const SessionGate = ({

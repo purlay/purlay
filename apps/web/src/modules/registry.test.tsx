@@ -22,7 +22,14 @@ import type {
   ModuleShortcut,
 } from './manifest';
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
-import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
+import {
+  MODULES,
+  auditActionsOf,
+  messageActionsOf,
+  noticesOf,
+  running,
+  sidebarModule,
+} from './registry';
 import { NAV_GLYPHS } from '../components/drawn-glyphs';
 
 installDom();
@@ -361,5 +368,27 @@ describe('every module’s notices (D-286)', () => {
       'idea_shipped',
     ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
+  });
+});
+
+describe('what the modules add to a chat message’s menu (D-460)', () => {
+  test('is offered where the module runs, and a guest is offered none kept for full members', () => {
+    expect(messageActionsOf(['chat'], false, true)).toEqual([]);
+    expect(
+      messageActionsOf(['chat', 'projects'], false, true).map((entry) => entry.module),
+    ).toEqual(['projects']);
+    expect(messageActionsOf(['chat', 'projects'], true, true)).toEqual([]);
+  });
+
+  test('a private channel’s or a direct message’s message is offered none kept for public channels (the owner, 2026-12-22)', () => {
+    expect(messageActionsOf(['chat', 'projects'], false, false)).toEqual([]);
+  });
+
+  test('names an item in both languages, with one letter for its key', () => {
+    for (const { action } of messageActionsOf(['chat', 'projects'], false, true)) {
+      expect(en[action.label]).toBeTruthy();
+      expect(tr[action.label]).toBeTruthy();
+      if (action.shortcut !== undefined) expect(action.shortcut).toMatch(/^[A-Z]$/);
+    }
   });
 });

@@ -334,4 +334,13 @@ export const projects = defineModule({
       path: ideaPath,
     },
   },
+  // D-450 §11.5, D-460: a chat message becomes an idea in two taps; the item, its lookup and its toast are a chunk of their own.
+  messageAction: {
+    label: 'projects.ideas.fromMessage.convert',
+    glyph: 'idea',
+    shortcut: 'F',
+    fullMembers: true,
+    publicChannelsOnly: true,
+    load: () => import('./ideas/capture-from-message'),
+  },
 });

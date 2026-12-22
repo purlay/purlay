@@ -192,9 +192,13 @@ export const useJoinedChannel = (
  * A channel's kind (`public`, `private`, `direct_message`…) from the channel list, selected for the reason
  * `useJoinedChannel` is: a composer asking it must not redraw on every message in the workspace.
  */
-export const useChannelType = (workspaceId: string, channelId: string): Channel['type'] | null => {
+export const useChannelType = (
+  workspaceId: string,
+  channelId: string,
+  enabled = true,
+): Channel['type'] | null => {
   const api = useApi();
-  const mayRead = useChannelReadEnabled(workspaceId, true);
+  const mayRead = useChannelReadEnabled(workspaceId, enabled);
   const read = useQuery({
     queryKey: keys.channels(workspaceId),
     queryFn: ({ signal }) => api.channels(workspaceId, signal),

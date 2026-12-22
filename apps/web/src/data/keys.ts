@@ -207,6 +207,9 @@ export const keys = {
     ['ideas', workspaceId, 'list', view, sort, kind, source] as const,
   idea: (workspaceId: string, ideaId: string) => ['ideas', workspaceId, 'idea', ideaId] as const,
   ideaSummary: (workspaceId: string) => ['ideas', workspaceId, 'summary'] as const,
+  /** The idea a chat message became, or `null` (D-460): under the family, so a change to the ideas reads it again. */
+  ideaOfMessage: (workspaceId: string, messageId: string) =>
+    ['ideas', workspaceId, 'message', messageId] as const,
   /**
    * What one id a text refers to is for this reader (D-391), under the workspace's items: a change to an item that refreshes
    * them refreshes the chips, and an access change that forgets them forgets these. `null` is an id the reader may not see.

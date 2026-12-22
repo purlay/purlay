@@ -40,6 +40,12 @@ import { useStartEditing } from './editing';
 import { ReactMenu } from './reactions';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { selectedIn } from './selected-words';
+import type { MessageActionOf } from '../../../modules/registry';
+import {
+  ModuleMessageItems,
+  useMessageActions,
+  usePreloadedMessageActions,
+} from './module-actions';
 
 /** The list a row is drawn in: a menu opened from the row stays inside it, above the composer. */
 const LIST = '[data-message-list]';
@@ -71,6 +77,8 @@ export const MessageActions = ({
   const { t } = useI18n();
   const bar = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
+  const moduleActions = useMessageActions(message.channelId);
+  usePreloadedMessageActions(moduleActions, shown);
   // While a menu from the bar is open, the bar stays: focus and the pointer are in the menu.
   const opened = (open: boolean): void => {
     if (open) {
@@ -120,6 +128,7 @@ export const MessageActions = ({
       <MoreMenu
         message={message}
         mine={mine}
+        moduleActions={moduleActions}
         boundary={boundary}
         onOpenChange={opened}
         dormant={!shown}
@@ -163,12 +172,14 @@ const useDrawnOnceOpened = (open: boolean): boolean => {
 const MoreMenu = ({
   message,
   mine,
+  moduleActions,
   boundary,
   onOpenChange,
   dormant,
 }: {
   readonly message: Message;
   readonly mine: boolean;
+  readonly moduleActions: readonly MessageActionOf[];
   readonly boundary: Element | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly dormant: boolean;
@@ -311,6 +322,9 @@ const MoreMenu = ({
             setReminding(true);
           }}
         />
+        {message.deletedAt === null && (
+          <ModuleMessageItems actions={moduleActions} message={message} />
+        )}
         {(mine || moderating) && <MenuSeparator />}
         {mine && (
           <MenuItem

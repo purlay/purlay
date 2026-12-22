@@ -1,0 +1,3 @@
+### Added
+
+- **Chat** — a message's More menu turns it into an idea of Fikirler in two taps (Turn into idea, F while the menu is open), for full members where Projects runs: the idea is saved at once under the message's first sentence, the toast offers Edit (the same idea in the capture dialog) and Undo, and a note under the message says it for the person who did it; a message that already became an idea offers Open idea: F-n instead, and its converter Remove from Ideas while the note is there; a failed save or removal offers Retry. A guest is offered neither, and a message of a private channel or a direct message offers neither: only a public channel's message becomes an idea (D-450, D-460)

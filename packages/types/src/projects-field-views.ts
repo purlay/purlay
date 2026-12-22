@@ -208,6 +208,19 @@ const inRange = (day: string, range: FieldDateRange, today: string): boolean => 
 
 type Test = (value: SnapshotFieldValue | undefined) => boolean;
 
+/** Whether a value holds nothing its field reads, as its cell draws it: a choice whose options are all gone since is empty. */
+const emptyTest = (field: ProjectField): Test => {
+  if (field.kind === 'select') {
+    const count = field.options.length;
+    return (value) => placeIn(value, count) === null;
+  }
+  if (field.kind === 'multi_select') {
+    const count = field.options.length;
+    return (value) => placesIn(value, count) === null;
+  }
+  return (value) => value === undefined;
+};
+
 /** One clause as a test of an item's value, its option ids read into places once; none where it does not fit its field. */
 const clauseTest = (clause: FieldClause, field: ProjectField, today: string): Test | null => {
   if ('options' in clause) {
@@ -238,7 +251,10 @@ const clauseTest = (clause: FieldClause, field: ProjectField, today: string): Te
     if (field.kind !== 'checkbox') return null;
     return (value) => (value === true) === clause.ticked;
   }
-  if ('empty' in clause) return (value) => (value === undefined) === clause.empty;
+  if ('empty' in clause) {
+    const empty = emptyTest(field);
+    return (value) => empty(value) === clause.empty;
+  }
   if ('dates' in clause) {
     if (field.kind !== 'date') return null;
     const ranges = clause.dates;

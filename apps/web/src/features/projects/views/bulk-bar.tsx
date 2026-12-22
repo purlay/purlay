@@ -45,6 +45,7 @@ import {
 import {
   assigneeStep,
   outermostChosen,
+  priorityStep,
   statusStep,
   useBulkChange,
   type BulkBack,
@@ -110,24 +111,13 @@ export const BulkBar = ({
   };
   const [priorityOpen, setPriorityOpen] = useState(false);
   const setPriority = (priority: WorkItemPriority): void => {
-    void bulk(
-      items,
-      (item): BulkStep =>
-        item.priority === priority
-          ? { kind: 'skip' }
-          : {
-              kind: 'change',
-              shown: { priority },
-              request: { priority },
-              back: { shown: { priority: item.priority }, request: { priority: item.priority } },
-            },
-      (count) =>
-        priority === 'none'
-          ? t('projects.bulk.unprioritized', { count })
-          : t('projects.bulk.prioritized', {
-              count,
-              priority: t(`projects.priority.${priority}`),
-            }),
+    void bulk(items, priorityStep(priority), (count) =>
+      priority === 'none'
+        ? t('projects.bulk.unprioritized', { count })
+        : t('projects.bulk.prioritized', {
+            count,
+            priority: t(`projects.priority.${priority}`),
+          }),
     );
   };
   const staged = stageType(work.project) !== undefined;

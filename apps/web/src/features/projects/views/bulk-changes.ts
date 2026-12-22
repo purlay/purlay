@@ -13,7 +13,12 @@
  * No endpoint changes many items: each is its own `PATCH`, and so its own lock path (workspace → project → items).
  */
 import { useRef } from 'react';
-import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
+import {
+  itemKeyOf,
+  type ProjectStatus,
+  type SnapshotItem,
+  type WorkItemPriority,
+} from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { withShown } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
@@ -80,6 +85,19 @@ export const assigneeStep =
             shown: { assigneeId: item.assigneeId },
             request: { assigneeId: item.assigneeId },
           },
+        };
+
+/** Each item given `priority`, and back to its own: the bar's Priority and a Board drop on a priority's column (#2209). */
+export const priorityStep =
+  (priority: WorkItemPriority) =>
+  (item: SnapshotItem): BulkStep =>
+    item.priority === priority
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { priority },
+          request: { priority },
+          back: { shown: { priority: item.priority }, request: { priority: item.priority } },
         };
 
 /** Runs still sending, module-wide: while any is, the browser asks before the page is left. */

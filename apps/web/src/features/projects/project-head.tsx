@@ -569,6 +569,9 @@ export interface Toolbar {
   /** Whether the Board leaves out its columns with no card after the filter (D-464), and how the Group menu's check sets it. */
   readonly emptyLanesHidden: boolean;
   readonly onEmptyLanes: (hide: boolean) => void;
+  /** The project's fields a Board's cards show (F7), by their columns' keys, and how Card options changes them. */
+  readonly card: ReadonlySet<string>;
+  readonly onCard: (card: readonly string[]) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
   readonly drag: ListDrag;
   /** Absent where an item cannot be added (an archived project, a guest). Makes the default kind. */
@@ -1058,6 +1061,8 @@ export const ViewRow = memo(function ViewRow({
             fields={BOARD_FIELDS}
             hidden={toolbar.hidden}
             onHidden={toolbar.onHidden}
+            card={toolbar.card}
+            onCard={toolbar.onCard}
             density={toolbar.density}
             onDensity={toolbar.onDensity}
             columnsAreStatuses={toolbar.grouping !== 'assignee'}

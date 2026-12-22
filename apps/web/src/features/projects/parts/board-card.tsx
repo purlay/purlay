@@ -1,7 +1,8 @@
 /**
  * A card of the Board, as the approved Board design v1 draws it (variant A, 2026-12-10; D-394): its key under a task's or a
  * sub-item's glyph, its title (one line compact, two comfortable, two larger spacious), what it is in when spacious, a row of
- * badges (its priority, as the List's column draws it, whatever it is but none (D-418); Blocked, Blocks), and a foot of its due
+ * badges (its priority, as the List's column draws it, whatever it is but none (D-418); Blocked, Blocks), the line of the
+ * project's fields the view shows on it (F7), and a foot of its due
  * day (a red badge late, amber today, the weekday within three days), its estimate, its sub-items done with a bar, its comments
  * and its assignee's face. Raised white on the column's well with a hairline that takes no room, 8px round inside the well's 16
  * and its 8 of padding. Its quick actions (the board's) sit at its top right on hover and focus.
@@ -76,6 +77,8 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
    * the keys (Enter, Escape), whose focus goes back to the card.
    */
   readonly rename?: ((title: string | null, byKeys: boolean) => void) | undefined;
+  /** The line of the project's fields it shows (`views/card-values.tsx`, F7), under its badges; none by default. */
+  readonly values?: React.ReactNode;
 }
 
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
@@ -261,6 +264,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       pickDue,
       pickAssignee,
       rename,
+      values = null,
       className,
       ...rest
     },
@@ -429,6 +433,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           </div>
         ) : null}
         {badges}
+        {values}
         {/*
          * Its facts, then the face, which is never the one cut. Long words (Turkish "Engellendi", "Engelliyor") wrap the facts;
          * in a windowed column, whose rows have one height, they stay one line and the last of them give way under the edge.

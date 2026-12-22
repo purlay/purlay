@@ -46,6 +46,8 @@ const draw = async (
         fields={BOARD_FIELDS}
         hidden={hidden}
         onHidden={(next) => hiddens.push(next)}
+        card={new Set()}
+        onCard={() => undefined}
         density={density}
         onDensity={(next) => densities.push(next)}
         columnsAreStatuses={columnsAreStatuses}
@@ -86,7 +88,7 @@ describe('the card options', () => {
       'Comments',
     ]);
     expect(view.getByText('Density, saved with the view')).toBeDefined();
-    expect(view.getByText('Fields, saved with the view')).toBeDefined();
+    expect(view.getByText('Shown on the card')).toBeDefined();
   });
 
   test('a density chosen is the view’s; the menu stays open', async () => {

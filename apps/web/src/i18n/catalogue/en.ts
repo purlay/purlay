@@ -19,6 +19,7 @@ import { fieldsEn } from './fields-en';
 import { fieldCellsEn } from './field-cells-en';
 import { fieldViewsEn } from './field-views-en';
 import { fieldCalcsEn } from './field-calcs-en';
+import { fieldBoardEn } from './field-board-en';
 import { myWorkEn } from './my-work-en';
 
 export const en = {
@@ -3340,7 +3341,7 @@ export const en = {
   'projects.board.density.comfortable': 'Comfortable',
   'projects.board.density.compact': 'Compact',
   'projects.board.density.spacious': 'Spacious',
-  'projects.board.fields': 'Fields, saved with the view',
+  'projects.board.fields': 'Shown on the card',
   'projects.board.cardSelected': 'selected',
   'projects.board.cardName': '{key} {title}, {status}',
   'projects.board.cardAssignee': 'assigned to {name}',
@@ -5909,4 +5910,5 @@ export const en = {
   ...fieldCellsEn,
   ...fieldViewsEn,
   ...fieldCalcsEn,
+  ...fieldBoardEn,
 } as const satisfies Record<string, Message>;

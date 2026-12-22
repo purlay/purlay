@@ -69,7 +69,7 @@ const barViewOf = (view: ProjectViewsReceived['views'][number]): BarView[] => {
       createdBy: view.createdBy,
       updatedAt: view.updatedAt,
       definition,
-      newer: definition !== null && keepsMoreThanDrawn(definition),
+      newer: definition !== null && keepsMoreThanDrawn(definition, view.kind === 'list'),
     },
   ];
 };

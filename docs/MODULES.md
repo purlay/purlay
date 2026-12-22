@@ -165,7 +165,7 @@ of every **bundled** module and uses them in one `.use(moduleRoutes)`; it regist
 so a module is added by its slot and not by an edit of the core's door, and the table is the same whether or not a module runs.
 The application's hooks (the deadline's `wrap`, the edge, the closed-path check, the rate limit, the error handler) apply to a
 plugin's routes as to the chain's. The aggregate type of the table is read by nobody: `createApp` returns `HttpApplication`, and
-the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): projects' four routes and chat's 97, in `features/projects/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
+the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): projects' 66 routes and chat's 113 (a method and a path each, as each plugin registers them), in `features/projects/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
 `404` of any unknown route, with the generic body and no code that says *disabled*, so what a closed route says is the
 same as what an unknown path says (its status, for a caller with no session, is not: see below). A closed job exits `0` (`closedJob`), a closed frame is answered as an
 operation nobody has (`closedFrame`), and a closed event is not delivered (`closedEvent`).
@@ -1154,6 +1154,15 @@ The first module (D-250): what the product was before it was a set of modules, c
 §1 to §10 and D-250 describe it, so this section says only what a section must. **Requires** nothing, **optional**
 `projects` (D-391: a message refers to a work item through `uses: ['projects.records']`, and without projects no message refers to
 one), **provides** nothing, as its row says.
+
+The **GitHub App's connection is the core's, not chat's** (D-461): a workspace's installation, a person's own
+authorization and the trips to GitHub and back (`github_app_installations`, `github_user_authorizations`,
+`github_app_handshakes`), the routes that make and end them (`/api/github-app/**`, `…/github-app`,
+`…/github-app/installation`, `…/github-repositories`, in `CORE_ROUTES`), their erasure, purge and export, in
+`modules/github/`. Chat acts on GitHub through it (issues from a thread, linked work) and keeps the App's one webhook
+address, `POST /api/webhooks/github-app`: an installation GitHub removed or suspended, or a person's revoked
+authorization, is applied by the core's `applyConnectionEvent`, which chat's receiver calls. A server without chat hears
+no such event, and sweeps no expired trip (each is refused when read); D-461 says why.
 
 - **Removal threshold.** None, because chat is the product the other modules sit beside and an operator's choice to run a
   server without it is `MODULES`, not a removal from the build. A measurable rule is needed before a package is sold

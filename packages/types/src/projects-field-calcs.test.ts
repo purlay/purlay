@@ -48,10 +48,10 @@ describe('a saved view’s calculations under its fields (F8)', () => {
     }
   });
 
-  test('a number makes every calculation; every other kind counts, or says nothing', () => {
+  test('a number is summed, averaged, its least or greatest; every other kind counts; each may say nothing', () => {
     const fitting = (kind: (typeof FIELD_KINDS)[number]): FieldCalc[] =>
       FIELD_CALCS.filter((calc) => calcFitsKind(kind, calc));
-    expect(fitting('number')).toEqual([...FIELD_CALCS]);
+    expect(fitting('number')).toEqual(['none', 'sum', 'average', 'min', 'max']);
     for (const kind of FIELD_KINDS.filter((each) => each !== 'number'))
       expect(fitting(kind)).toEqual(['none', 'filled', 'empty']);
   });

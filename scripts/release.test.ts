@@ -129,7 +129,7 @@ describe('the notes the entries make', () => {
   test('refuses a fourth Featured, which no single entry shows', () => {
     const featured = Array.from({ length: 4 }, (_, at) => ({
       name: `feat-big-${String(at)}.md`,
-      text: `### Featured\n\n- **Big ${String(at)}** — a thing (D-1)\n`,
+      text: `### Featured\n\n- **Big ${String(at)}** — a thing (D-1)\n  <!-- tr: **Büyük ${String(at)}** — Bir şey -->\n`,
     }));
     expect(() => notesFrom(featured.slice(0, 3), '0.1.0', '2026-10-26', RECORDED)).not.toThrow();
     expect(() => notesFrom(featured, '0.1.0', '2026-10-26', RECORDED)).toThrow(/holds 4 bullets/);

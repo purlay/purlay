@@ -100,23 +100,22 @@ export const FieldManagementProvider = ({
   const preload = useCallback((): void => {
     fieldDialogChunk.preload().catch(() => undefined);
   }, []);
-  /** The dialog is drawn once its chunk is here: a failed fetch is said and nothing opens. */
+  /**
+   * The dialog is drawn once its chunk is here. A fetch that fails is the connection's, never the server's: it is said so and
+   * nothing opens; the failed fetch is forgotten, so the next choice asks again.
+   */
   const open = useCallback(
     async (target: FieldDialogTarget): Promise<void> => {
       try {
         await fieldDialogChunk.preload();
-      } catch (failure) {
-        toast.show({
-          message: describe(failure),
-          tone: 'error',
-          ...requestDetail(t, failure),
-        });
+      } catch {
+        toast.show({ message: t('projects.fields.unavailable'), tone: 'error' });
         return;
       }
       setPopoverOpen(false);
       setDialog(target);
     },
-    [toast, describe, t],
+    [toast, t],
   );
 
   const refusalOf = useCallback(

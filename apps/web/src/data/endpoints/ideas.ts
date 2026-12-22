@@ -11,11 +11,13 @@ import {
   type CaptureIdeaRequest,
   type ConvertIdeaRequest,
   type DecideIdeaRequest,
+  type IdeaFromMessageRequest,
   type IdeaKind,
   type IdeaSort,
   type IdeaSource,
   type IdeaView,
   type ScoreIdeaRequest,
+  type UpdateIdeaRequest,
 } from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
@@ -45,8 +47,27 @@ export interface IdeasApi {
   ) => Promise<IdeaDetailAnswer>;
   /** What the rail counts for the caller: `0` for whoever may not decide. */
   readonly ideaSummary: (workspaceId: string, signal?: AbortSignal) => Promise<IdeaSummary>;
+  /** The idea a chat message became, or `null` when it became none (the message menu's "Fikri aç"). */
+  readonly ideaOfMessage: (
+    workspaceId: string,
+    messageId: string,
+    signal?: AbortSignal,
+  ) => Promise<Idea | null>;
   /** A capture, by the client's own id: the same id sent again answers the idea it made. */
   readonly captureIdea: (workspaceId: string, input: CaptureIdeaRequest) => Promise<Idea>;
+  /**
+   * A chat message becomes an idea, through chat's door (D-460): the idea it made under this id, or the one the message had
+   * already become, whoever made it (its id is then not this one).
+   */
+  readonly ideaFromMessage: (messageId: string, input: IdeaFromMessageRequest) => Promise<Idea>;
+  /** Its author while it is new, or an owner or an admin: the title, the note, the detail. */
+  readonly updateIdea: (
+    workspaceId: string,
+    ideaId: string,
+    input: UpdateIdeaRequest,
+  ) => Promise<Idea>;
+  /** A capture's own undo, or an owner's or an admin's delete: the idea goes for real. */
+  readonly deleteIdea: (workspaceId: string, ideaId: string) => Promise<void>;
   readonly voteIdea: (workspaceId: string, ideaId: string) => Promise<void>;
   readonly unvoteIdea: (workspaceId: string, ideaId: string) => Promise<void>;
   readonly followIdea: (workspaceId: string, ideaId: string) => Promise<void>;
@@ -92,8 +113,22 @@ export const createIdeasApi = (http: Http): IdeasApi => ({
     http.request('GET', ideaOf(workspaceId, idOrKey), IdeaDetailAnswer, options({}, signal)),
   ideaSummary: (workspaceId, signal) =>
     http.request('GET', `${ideasOf(workspaceId)}/summary`, IdeaSummary, options({}, signal)),
+  ideaOfMessage: async (workspaceId, messageId, signal): Promise<Idea | null> => {
+    const page = await http.request(
+      'GET',
+      ideasOf(workspaceId),
+      IdeaPage,
+      options({ query: { messageId } }, signal),
+    );
+    return page.data[0] ?? null;
+  },
   captureIdea: (workspaceId, input) =>
     http.request('POST', ideasOf(workspaceId), Idea, options({ body: input })),
+  ideaFromMessage: (messageId, input) =>
+    http.request('POST', `/api/messages/${at(messageId)}/idea`, Idea, options({ body: input })),
+  updateIdea: (workspaceId, ideaId, input) =>
+    http.request('PATCH', ideaOf(workspaceId, ideaId), Idea, options({ body: input })),
+  deleteIdea: (workspaceId, ideaId) => http.send('DELETE', ideaOf(workspaceId, ideaId), options()),
   voteIdea: (workspaceId, ideaId) =>
     http.send('PUT', `${ideaOf(workspaceId, ideaId)}/vote`, options()),
   unvoteIdea: (workspaceId, ideaId) =>

@@ -7,19 +7,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ideaKey,
-  messageId,
   type AddIdeaNoteRequest,
   type CaptureIdeaRequest,
   type DecideIdeaRequest,
   type Idea,
   type IdeaNote,
   type ScoreIdeaRequest,
+  type UpdateIdeaRequest,
 } from '@purlay/types';
 import { useCallback, useMemo } from 'react';
 import { isApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { systemClock } from '../../../system-clock';
 import { announce } from '../../../ui/announcer';
 import { useWorkspace } from '../../shell/workspace';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
@@ -28,11 +27,10 @@ import { useIdeasApi } from './ideas-api';
 import { scoreValueOf } from './ideas-model';
 import { putIdea } from './ideas-queries';
 
-/** A new id for what the client makes (an idea, a note): a UUIDv7, as every id a client mints (D-8). */
-export const newIdeaId = (): string => messageId(systemClock.now());
-
 export interface IdeaActions {
   readonly capture: (input: CaptureIdeaRequest) => Promise<Idea>;
+  /** Düzenle: the idea as the server answers it, put in every list; a refusal is the caller's to say. */
+  readonly update: (idea: Idea, input: UpdateIdeaRequest) => Promise<Idea>;
   /** Decides, says it with its Undo, and answers whether it was saved; `onUndone` runs when its Undo has put it back. */
   readonly decide: (
     idea: Idea,
@@ -94,6 +92,12 @@ export const useIdeaActions = (): IdeaActions => {
         const idea = await api.captureIdea(workspaceId, input);
         void readAgain();
         return idea;
+      },
+      update: async (idea, input): Promise<Idea> => {
+        const updated = await api.updateIdea(workspaceId, idea.id, input);
+        putIdea(client, workspaceId, updated);
+        void readAgain();
+        return updated;
       },
       decide: async (idea, request, onUndone): Promise<boolean> => {
         try {

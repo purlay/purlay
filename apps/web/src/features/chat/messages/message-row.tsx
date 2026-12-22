@@ -47,6 +47,7 @@ import { PriorityMark } from './priority';
 import { ReminderMark } from '../reminders/reminder-menu';
 import { useActiveRow } from './active-row';
 import { MessageActions } from './message-actions';
+import { ModuleMessageNote } from './module-actions';
 import { useRowStops } from './row-stops';
 import { useFeedSettle } from '../channel/feed-motion';
 import { useWorkspaceIfAny } from '../../shell/workspace';
@@ -275,6 +276,7 @@ const MessageRowView = ({
             <EditedMark message={message} mine={own} />
             {!deleted && <PinnedMark message={message} />}
             {!deleted && <ReminderMark message={message} />}
+            {!deleted && <ModuleMessageNote messageId={message.id} meId={meId} />}
           </div>
         </div>
         {/* A tombstone hides what was shown with the words, as the server does (D-109 §6). */}

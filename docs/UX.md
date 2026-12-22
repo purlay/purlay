@@ -1151,6 +1151,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `T` | Open the focused message's thread in the panel, and move focus there |
 | `R` | Reply to the focused message |
 | `E` | Edit (own messages) |
+| `F` | In a message's open More menu, where Projects runs, for a full member, on a public channel's message (never a private channel's or a direct message's): **Fikre dönüştür** (Turn into idea), saved at once; on a message that already became an idea, **Fikri aç: F-n**, and, for the person who turned it on this page, **Fikirlerden çıkar** under it, the toast's Undo with no time to beat (D-450, D-460) |
 | `Cmd/Ctrl+Shift+R` | Resolve / reopen the focused thread — on its root, or anywhere in its panel |
 | `Alt+↑` `Alt+↓` | Previous / next unread channel |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |

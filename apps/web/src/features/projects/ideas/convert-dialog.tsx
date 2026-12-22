@@ -53,8 +53,8 @@ import { WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { useProject } from '../project-work';
 import { titleReason } from '../item-change';
+import { newIdeaId } from './idea-id';
 import { KindGlyph } from './idea-marks';
-import { newIdeaId } from './ideas-actions';
 import { useDecidesIdeas, useIdeasApi } from './ideas-api';
 import { listedIdea, putIdea, useIdeaDetail } from './ideas-queries';
 import {

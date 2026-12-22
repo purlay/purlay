@@ -28,6 +28,7 @@ import {
   type IdeaSource,
   type IdeaStage,
   type ScoreIdeaRequest,
+  type UpdateIdeaRequest,
 } from '@purlay/types';
 import { IDEA_PARAM } from '../../../router/project-addresses';
 import { characters } from '../work-item-text';
@@ -360,6 +361,38 @@ export const draftProblem = (
   if (draft.kind === 'idea') return null;
   if (characters(draft.environment.trim()) > IDEA_ENVIRONMENT_MAX) return 'environment';
   return stepsProblem(draft.steps) === null ? null : 'steps';
+};
+
+/** An idea as the capture dialog edits it (Düzenle): its fields as they would have been typed. */
+export const captureDraftOf = (idea: Idea): CaptureDraft => ({
+  kind: idea.detail.kind,
+  title: idea.title,
+  note: idea.note ?? '',
+  severity: idea.detail.kind === 'bug' ? idea.detail.severity : null,
+  environment: idea.detail.kind === 'bug' ? (idea.detail.environment ?? '') : '',
+  steps: idea.detail.kind === 'bug' ? (idea.detail.steps ?? []).join('\n') : '',
+});
+
+/**
+ * The change an edited draft is, over the idea it edits; `null` while a field of it cannot be saved. The detail is sent whole
+ * (`detail` given is all of it), so a bug's expected and actual outcome, which the dialog does not draw, are sent as they were.
+ */
+export const updateRequest = (draft: CaptureDraft, idea: Idea): UpdateIdeaRequest | null => {
+  const request = captureRequest(draft, idea.id, 'web');
+  if (request === null) return null;
+  const kept = idea.detail.kind === 'bug' ? idea.detail : null;
+  return {
+    title: request.title,
+    note: request.note ?? null,
+    detail:
+      request.detail.kind === 'bug'
+        ? {
+            ...request.detail,
+            ...(kept?.expected == null ? {} : { expected: kept.expected }),
+            ...(kept?.actual == null ? {} : { actual: kept.actual }),
+          }
+        : { kind: 'idea' },
+  };
 };
 
 /** The request a draft becomes, by the client's own id; `null` while a field of it cannot be saved. */

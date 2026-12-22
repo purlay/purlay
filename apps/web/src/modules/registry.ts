@@ -6,7 +6,7 @@
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction } from '@purlay/types';
 import { chat } from '../features/chat/manifest';
 import { projects } from '../features/projects/manifest';
-import type { ModuleManifest, ModuleNotice } from './manifest';
+import type { ModuleManifest, ModuleMessageAction, ModuleNotice } from './manifest';
 
 export const MODULES = [chat, projects] as const;
 
@@ -54,6 +54,30 @@ export const noticesOf = (modules: readonly string[]): Readonly<Record<string, M
   Object.assign({}, ...running(modules).map((module) => module.notices)) as Readonly<
     Record<string, ModuleNotice>
   >;
+
+/** A module's item in a chat message's menu, by the module's id. */
+export interface MessageActionOf {
+  readonly module: string;
+  readonly action: ModuleMessageAction;
+}
+
+/**
+ * What the modules run here add to a chat message's More menu (D-460), in the registry's order; a guest is offered none of a
+ * module's that is for full members, and a message not in a public channel none that is for public channels. No module is
+ * named here.
+ */
+export const messageActionsOf = (
+  modules: readonly string[],
+  guest: boolean,
+  publicChannel: boolean,
+): readonly MessageActionOf[] =>
+  running(modules).flatMap((module: ModuleManifest) => {
+    const action = module.messageAction;
+    if (action === undefined) return [];
+    if (guest && action.fullMembers === true) return [];
+    if (!publicChannel && action.publicChannelsOnly === true) return [];
+    return [{ module: module.id, action }];
+  });
 
 /** The kinds of notice that name the person, of the modules a server runs: what the inbox's Mentions asks Updates for. */
 export const mentionKindsOf = (modules: readonly string[]): readonly string[] =>

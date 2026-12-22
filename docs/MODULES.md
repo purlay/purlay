@@ -460,6 +460,14 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   focus rule and the motion. A row is current while the address is on its route with all its params (a project's row on that
   project's screen, whatever the query). Chat declares none and keeps its lists in the shell's first frame (§11) until it
   moves onto the renderer.
+- **A chat message's menu (D-460).** A module adds an item to a message's More menu with `messageAction` (`label`, `glyph`,
+  a one-letter `shortcut`, `fullMembers`, `publicChannelsOnly`, and `load`, a small chunk of its own that draws the item).
+  Chat reads them through the registry (`messageActionsOf`), draws each from its manifest's words while its chunk loads, asks
+  for the chunk when a message's bar is shown, and names no module; a guest is offered no item kept for full members, a
+  message of a private channel or a direct message none kept for public channels (nor one whose channel is not known yet),
+  and their chunks are never asked for. What the item leaves behind is the core's, so chat draws it without the module: a line under the message for the
+  person who did it (`modules/message-notes.ts`) and a dialog the shell draws inside the workspace, outliving the menu and the
+  row (`modules/module-layer.tsx`). Projects' is Fikre dönüştür (`features/projects/ideas/capture-from-message.tsx`).
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,
   and a manifest that imported a component which imports the router would fail at start-up. The chunk is asked for in

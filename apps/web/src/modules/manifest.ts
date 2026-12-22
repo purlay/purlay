@@ -7,7 +7,7 @@
  * **A manifest imports no component, only types.** The router reads the manifests to build its route table, so a
  * manifest that imported a component which imports the router would be a cycle that fails at start-up.
  */
-import type { AuditAction } from '@purlay/types';
+import type { AuditAction, Message } from '@purlay/types';
 import type { RailGlyphName } from '../components/drawn-glyphs';
 import type { GlyphName } from '../components/icon';
 import type { PaletteItem } from '../features/palette/rank';
@@ -219,11 +219,45 @@ export interface ModuleManifest {
    * this client does not know is drawn plainly and opens nothing, so a newer server never breaks an older page.
    */
   readonly notices: Readonly<Record<string, ModuleNotice>>;
+  /** What it adds to a chat message's More menu, where chat runs too. */
+  readonly messageAction?: ModuleMessageAction;
   /**
    * Its screens never open the release notes after an update (G0c UX-M5): a work screen is not where a product's changes are
    * read, and the notes stay due for the next screen of a module that does not keep them quiet.
    */
   readonly quietReleaseNotes?: true;
+}
+
+/**
+ * What a module's item in a message's menu is drawn with: its manifest's entry (its glyph and key, drawn from there alone),
+ * the message, as the feed holds it, and a way to give the focus back to the message's row from a dialog the item opened, once
+ * the menu that held it has gone.
+ */
+export type MessageActionItem = React.ComponentType<{
+  readonly action: ModuleMessageAction;
+  readonly message: Message;
+  readonly refocus: () => void;
+}>;
+
+/**
+ * An item a module adds to a chat message's More menu, after Bana hatırlat…, on a message that is not deleted (D-460: Fikre
+ * dönüştür). Its name, glyph and key are here, so chat draws the item the moment the menu opens; the item itself, what it asks
+ * and what it does, is `load`, a small chunk of the module's own, which chat asks for when a message's bar is shown, before its
+ * menu can open. Until it is there the item is drawn as it will be and cannot be chosen.
+ */
+export interface ModuleMessageAction {
+  readonly label: PlainKey;
+  readonly glyph: GlyphName;
+  /** A letter that chooses it while the menu is open (`chosenByKey`). */
+  readonly shortcut?: string;
+  /** Offered to full members alone: a guest is not shown it, and its chunk is never asked for. */
+  readonly fullMembers?: true;
+  /**
+   * Offered on a public channel's message alone: a private channel's and a direct message's stay where they were said (the
+   * owner, 2026-12-22, D-460), and the server refuses them too.
+   */
+  readonly publicChannelsOnly?: true;
+  readonly load: () => Promise<{ readonly default: MessageActionItem }>;
 }
 
 /** A shortcut row, its group and label by key, and the row it sits after; the keys are a function of the platform's names. */

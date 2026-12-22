@@ -1410,7 +1410,14 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-458): items shown,
-  the share done, people, late (in red), the estimate; the chosen
+  the share done, people, late (in red), the estimate; under each of the project's fields (D-457, F8) the calculation the view
+  keeps for it: a number field Sum, Average, Min or Max, in the field's format and the language; every other kind the count
+  of Filled or Empty items (an option deleted since counts as empty, a checkbox is filled when ticked); a currency field's sum
+  where the view says nothing, every other field nothing. The calculation is over the same work as the other totals: the
+  rows the filter and the search leave, folded or not, stages left out. The cell is a button opening a menu above it (None,
+  then the kind's calculations, the one in use ticked); its name says the field and what it shows, an empty one hints
+  Calculate on hover and focus alone, and a choice is said politely and kept with the view (`calc=` in the address, `calcs`
+  when saved). The chosen
   rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home, End
   and the jumps stay among the rows. A phone keeps its headings as they were and draws no totals.
 - **An item's cells take the focus** (D-446, the APG tree grid). At a desk → on a leaf or an open branch enters its Item cell

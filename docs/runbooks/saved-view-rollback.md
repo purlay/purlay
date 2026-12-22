@@ -35,6 +35,11 @@ moves both together. The order is therefore by release, not by process:
    web that writes it ship in the same release**, so that release is the floor from its first view saved with a column
    hidden: an older API leaves every view holding `lanes` out of the list, with the effects below. A key the view's grouping
    does not draw (a status removed since, a person's column under the status grouping) is stored as written and does nothing.
+6. The List's calculations under its fields (D-457, F8) add the `calcs` clause: a field's `f:<field id>` to a calculation.
+   **Its API and the web that writes it ship in the same release**, so that release is the floor from its first view saved
+   with a calculation chosen: an older API leaves every view holding `calcs` out of the list, with the effects below. A
+   currency field's sum is the default and is never written, so a view that only keeps it holds no `calcs`. A field deleted
+   since, or one whose kind no longer offers the calculation, is stored as written: the List draws the field's default.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 
@@ -92,8 +97,19 @@ WHERE definition ? 'lanes'
 GROUP BY visibility;
 ```
 
+Before choosing a target older than the release with the List's calculations under its fields (F8), the views that hold
+them:
+
+```sql
+SELECT visibility, count(*)
+FROM project_saved_views
+WHERE definition ? 'calcs'
+GROUP BY visibility;
+```
+
 No rows: the rollback hides nothing. Any rows: roll back only to the release named above (the D-431 release for the first
-query, v0.19.0 for the second, the D-464 release for the third) or later. If the older image is unavoidable,
+query, v0.19.0 for the second, the D-464 release for the third, the F8 release for the fourth) or later. If the older image
+is unavoidable,
 for example because a later release's migration must be undone by restoring a backup (ARCHITECTURE.md, step 6), expect the
 effects above until the server is rolled forward. Do not edit the stored definitions by hand to make them readable; rolling
 forward is the repair.

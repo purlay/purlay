@@ -326,6 +326,14 @@ describe('a filter on a project’s fields', () => {
     expect(kept([{ field: uuid(104), options: [OPTION.mid, null] }], SELECTS)).toEqual([2, 3, 5]);
   });
 
+  test('Empty and Filled read a choice as its cell does: a place the options no longer hold is empty', () => {
+    expect(kept([{ field: uuid(104), empty: true }], SELECTS)).toEqual([3, 5]);
+    expect(kept([{ field: uuid(104), empty: false }], SELECTS)).toEqual([1, 2, 4]);
+    const items = [item(1, { '4': [0, 7] }), item(2, { '4': [7] }), item(3, { '4': [] }), item(4)];
+    expect(kept([{ field: uuid(105), empty: true }], items)).toEqual([2, 3, 4]);
+    expect(kept([{ field: uuid(105), empty: false }], items)).toEqual([1]);
+  });
+
   test('a multi-select ticking any of the options, or none for “Boş”', () => {
     const items = [item(1, { '4': [0, 2] }), item(2, { '4': [1] }), item(3), item(4, { '4': [7] })];
     expect(kept([{ field: uuid(105), options: [OPTION.high] }], items)).toEqual([1]);

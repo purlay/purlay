@@ -39,7 +39,7 @@
  * every run against the same server would bring it to its cap (`WORK_ITEMS_PER_WORKSPACE_MAX`) and refuse other tests'.
  */
 import type { Locator, Page } from '@playwright/test';
-import type { ProjectSnapshot } from '@purlay/types';
+import { messageId, type ProjectSnapshot } from '@purlay/types';
 import { expect, test } from './fixtures';
 import {
   aLargeWorld,
@@ -70,7 +70,7 @@ import {
   watchInputs,
 } from './projects-measuring';
 import { chooseView, makeProject, populate, saveViews, snapshotOf } from './projects-world';
-import { isNarrow, onEngine } from './support';
+import { isNarrow, onEngine, wallClock } from './support';
 
 /** The blocks links the second run of the List and the Board is given, between leaf tasks: link chips on the rows and cards. */
 const LINKS = 2_000;
@@ -1010,6 +1010,122 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           NEXT_FRAME_WORK_MS,
           'a field’s value saved: in the document',
         );
+      });
+
+      // F7: the Board whose cards show all eight fields, every item holding a value in each (the most a card draws): its first
+      // opening, from a saved Board view, and cards dragged, against the Board above that shows none.
+      test(`the Board at ${String(profile.cpu)}× CPU with eight fields on its cards (D-457, F7): the first opening, cards dragged`, async ({
+        newcomer,
+        world,
+      }, info) => {
+        test.setTimeout(300_000);
+        const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
+          newcomer,
+          world.database,
+          0,
+          false,
+          1,
+          false,
+          'large',
+          false,
+          true,
+        );
+        const { fields } = await client.get<ProjectSnapshot>(
+          `/api/workspaces/${workspaceId}/projects/${projectId}/items`,
+        );
+        if (fields === undefined || fields.length === 0) throw new Error('the world has no fields');
+        const viewName = 'Alanlı pano';
+        await client.post(`/api/workspaces/${workspaceId}/projects/${projectId}/views`, {
+          id: messageId(wallClock()),
+          name: viewName,
+          kind: 'board',
+          visibility: 'personal',
+          definition: {
+            v: 1,
+            columns: { order: fields.map((field) => `f:${field.id}`).toSorted() },
+          },
+        });
+        await watchInputs(page);
+        await watchShifts(page);
+        const cdp = await page.context().newCDPSession(page);
+        await slowed(cdp, profile.cpu);
+        await page.goto(`/w/${slug}/projects/p/${projectId}`);
+        const main = page.getByRole('main');
+        await expect(main.locator('[data-stage-row]').first()).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+        const layoutShift = await layoutShiftOf(page);
+        const refresh = await refreshInterval(page);
+
+        // The first opening: the Board's chunk and its cards, each with its line of eight values.
+        await arm(page, '[data-board-column] [data-card-values]');
+        await main
+          .getByRole('navigation', { name: 'Views' })
+          .getByRole('link', { name: viewName, exact: true })
+          .click();
+        const first = await taken(page);
+        const toDo = main.locator('[data-board-column]').first();
+        await expect(toDo.locator('[role="grid"]')).toBeVisible();
+        const valuesPerCard = await toDo
+          .locator('[data-card-values]')
+          .first()
+          .locator('[data-card-value]')
+          .count();
+
+        const target = main.locator('[data-board-column]').nth(1);
+        const dragFrames: number[] = [];
+        const dragLong: number[] = [];
+        const settles: Latency[] = [];
+        for (let turn = 0; turn < 3; turn++) {
+          const card = toDo.locator('[role="gridcell"]').first();
+          const from = await card.boundingBox();
+          const to = await target.boundingBox();
+          if (from === null || to === null) throw new Error('nothing to drag');
+          await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+          await page.mouse.down();
+          const moved = await framesWhile(page, async () => {
+            await page.mouse.move(to.x + to.width / 2, to.y + 120, { steps: 40 });
+          });
+          dragFrames.push(...moved.frames);
+          dragLong.push(...moved.long);
+          const before = (await target.getAttribute('aria-label')) ?? '';
+          const count = Number(
+            /, ([\d,]+) items?$/.exec(before)?.[1]?.replaceAll(',', '') ?? 'NaN',
+          );
+          await arm(
+            page,
+            '[data-board-column]:nth-child(2)',
+            'aria-label',
+            before.replace(/[\d,]+ items?$/, `${(count + 1).toLocaleString('en-US')} items`),
+          );
+          await page.mouse.up();
+          settles.push(await taken(page));
+          await page.waitForTimeout(600);
+        }
+        await slowed(cdp, 1);
+
+        const numbers = {
+          items: ITEMS,
+          fields: fields.length,
+          valuesPerCard,
+          cpuSlowdown: profile.cpu,
+          refreshIntervalMs: refresh,
+          layoutShift,
+          firstToFrame: tenth(first.toFrame),
+          drag: {
+            ...framesOf(dragFrames, dragLong),
+            dropToFrame: summary(settles.map((one) => one.toFrame)),
+          },
+        };
+        say(runName('board-fields', 0, profile), info.project.name, numbers);
+
+        expect(
+          valuesPerCard,
+          'a card draws at most the project’s eight values',
+        ).toBeLessThanOrEqual(8);
+        framesUnderTheLine(numbers.drag, profile, 'card drag, eight fields');
+        underTheLine(numbers.layoutShift, CLS_LINE, 'layout shift');
+        if (profile.cpu === 1)
+          underTheLine(numbers.firstToFrame, FIRST_OPEN_MS, 'the first Board, eight fields');
       });
     }
   }

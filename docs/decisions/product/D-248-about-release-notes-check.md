@@ -1,5 +1,7 @@
 # D-248. About, the newest release and the release notes: a server-side check, a per-browser window — builds on D-39, D-185, D-186, D-196
 
+*Amended by D-459: a release's Featured bullets carry a Turkish text, which the Turkish interface shows; the rest stays English.*
+
 **Context.** A person using a self-hosted server could not tell which version it ran, whether a newer one existed, or
 what an update had changed. The version was already public (`GET /api/client`, D-186, for native clients) and each release already had its
 notes (`docs/changelog/v{x.y.z}.md`, D-185); neither reached a screen.

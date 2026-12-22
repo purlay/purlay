@@ -28,6 +28,14 @@ export const CATEGORIES = [
 export const FEATURED_MAX = 3;
 
 /**
+ * The Turkish text of a Featured bullet (D-459): a line indented two spaces under it that GitHub does not draw,
+ * `  <!-- tr: **Alan** — Cümle -->`. `@purlay/types` holds the same pattern (`TRANSLATION_LINE`); a test holds the two.
+ */
+export const TRANSLATION_LINE = /^\s+<!-- tr: (.+) -->\s*$/;
+/** What a translation says: an area in bold, a dash, a sentence — as a bullet's own words. */
+const TRANSLATION_SHAPE = /^\*\*[^*\s][^*]*\*\* — \S/;
+
+/**
  * What is wrong with the body of a release's notes, or of an entry waiting for one, one line per
  * problem; empty when it is the standard. The body is what is under the `##` heading, without it.
  *
@@ -36,7 +44,9 @@ export const FEATURED_MAX = 3;
  * - a category holds bullets (`- `), with a continuation indented two spaces under the bullet it
  *   continues, and is not empty;
  * - `Featured`, which comes first and is only there when the release has something big, holds at most
- *   `FEATURED_MAX` bullets.
+ *   `FEATURED_MAX` bullets;
+ * - a bullet of `Featured` may carry its Turkish text on a line under it (`TRANSLATION_LINE`), once, in the shape
+ *   of a bullet's own words; no other category does.
  */
 export const problemsIn = (body: string): readonly string[] => {
   const problems: string[] = [];
@@ -46,6 +56,7 @@ export const problemsIn = (body: string): readonly string[] => {
   const UNKNOWN = '';
   let current: string | undefined;
   let bullets = 0;
+  let translated = false;
 
   const closeCategory = (): void => {
     if (current !== undefined && current !== UNKNOWN && bullets === 0)
@@ -92,8 +103,23 @@ export const problemsIn = (body: string): readonly string[] => {
       problems.push(`${where}: text above the first category: "${line.trim().slice(0, 60)}"`);
       continue;
     }
-    if (line.startsWith('- ')) bullets += 1;
-    else if (!line.startsWith('  '))
+    const translation = TRANSLATION_LINE.exec(line)?.[1];
+    if (translation !== undefined) {
+      if (current !== 'Featured')
+        problems.push(`${where}: a Turkish text belongs under a bullet of "### Featured" only`);
+      else if (bullets === 0) problems.push(`${where}: a Turkish text with no bullet above it`);
+      else if (translated) problems.push(`${where}: a bullet has one Turkish text, not two`);
+      else if (!TRANSLATION_SHAPE.test(translation.trim()))
+        problems.push(
+          `${where}: the Turkish text does not start "**Alan** — " followed by its sentence`,
+        );
+      translated = true;
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      bullets += 1;
+      translated = false;
+    } else if (!line.startsWith('  '))
       problems.push(
         `${where}: not a bullet or the continuation of one: "${line.trim().slice(0, 60)}"`,
       );
@@ -122,7 +148,9 @@ const CITATION = /\((D-\d+(?:, D-\d+)*)\)$/;
 const bulletOf = (text: string): string =>
   text
     .split('\n')
-    .filter((line) => line.startsWith('- ') || line.startsWith('  '))
+    .filter(
+      (line) => (line.startsWith('- ') || line.startsWith('  ')) && !TRANSLATION_LINE.test(line),
+    )
     .map((line) => line.trim())
     .join(' ');
 
@@ -156,6 +184,11 @@ export const fragmentProblems = ({ name, text }: Fragment): readonly string[] =>
   if (bullets.length !== 1)
     return [`${name}: one bullet, not ${String(bullets.length)}; another entry is another file`];
   const problems: string[] = [];
+  // The big things of a release are read in Turkish too (D-459): a Featured entry brings its text.
+  if (/^### Featured\s*$/m.test(text) && !lines.some((line) => TRANSLATION_LINE.test(line)))
+    problems.push(
+      `${name}: a Featured bullet carries its Turkish text on the line under it, \`  <!-- tr: **Alan** — Cümle -->\` (D-459)`,
+    );
   if (!ENTRY.test(bullets[0] ?? ''))
     problems.push(`${name}: the bullet does not start "- **Area** — " followed by its sentence`);
   if (!CITATION.test(bulletOf(text)))

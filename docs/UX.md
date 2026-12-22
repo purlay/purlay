@@ -544,7 +544,7 @@ it. On a narrow window the navigation opens as the sidebar does.
   opens after the server was updated shows, over it, the notes of the version the server now runs: its title
   names the version and its description the day it was released. What the release is *about* comes first, when it
   has anything: **Featured** is a light blue block with each big thing as a title and its sentence (at most three,
-  D-261). Then every category is an ordinary list under a quiet heading — a coloured dot, a word (*New* for Added,
+  D-261), in Turkish in the Turkish interface (D-459; the rest is English, and says so). Then every category is an ordinary list under a quiet heading — a coloured dot, a word (*New* for Added,
   *Improved* for Changed, *Fixed*, *Security*, *Deprecated*, *Removed*) and how many lines it has — never a pill, which
   would read as a button; each line has its area (the bold word it starts with) as a small label above its
   words, drawn as the markdown it was written in, with a hairline between lines. The dot's colour is never the only

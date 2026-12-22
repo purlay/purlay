@@ -39,6 +39,7 @@ const visit = async (
     notes?: ReleaseNotesSource | null;
     path?: string;
     api?: Partial<Api>;
+    locale?: 'en' | 'tr';
   } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const {
@@ -47,6 +48,7 @@ const visit = async (
     notes = notesFor('1.0.0', '1.1.0'),
     path = '/w/acme',
     api = {},
+    locale = 'en',
   } = options;
   // The frame draws the confetti (`app.tsx`); this harness has no frame, so it brings it.
   const view = await renderApp(
@@ -59,6 +61,7 @@ const visit = async (
       api: aSignedInApi({ ...version(running), ...api }),
       storage,
       releaseNotes: notes,
+      locale,
     },
   );
   await settle();
@@ -150,6 +153,46 @@ describe('the release notes after an update', () => {
     expect(within(dialog).getAllByText('Chat')).toHaveLength(1);
     expect(within(dialog).getByText('The second big thing')).toBeDefined();
     view.unmount();
+  });
+
+  test('in Turkish the big things are read in Turkish and the rest says it is English (D-459)', async () => {
+    const view = await visit({ locale: 'tr' });
+    const dialog = await view.findByRole('dialog');
+    const featured = within(dialog)
+      .getByRole('heading', { level: 3, name: 'Öne çıkanlar' })
+      .closest('section');
+    expect(featured?.textContent).toContain('Düzenleyici');
+    expect(featured?.textContent).toContain('tablo tablo olarak kalır');
+    expect(featured?.textContent).not.toContain('It reads what you paste');
+    // Where the English begins it says so, once; the other categories are as written.
+    expect(within(dialog).getAllByText('Sürüm notları İngilizcedir')).toHaveLength(1);
+    expect(within(dialog).getByText('Search')).toBeDefined();
+    view.unmount();
+  });
+
+  test('a Featured bullet with no Turkish text is read in English in Turkish, and the English interface never shows one', async () => {
+    const source: ReleaseNotesSource = () =>
+      Promise.resolve(
+        [
+          '# Purlay v1.0.0 — 2026-10-26',
+          '',
+          '### Featured',
+          '',
+          '- **Editor** — An old release featured this',
+          '',
+        ].join('\n'),
+      );
+    const turkish = await visit({ locale: 'tr', notes: source });
+    const dialog = await turkish.findByRole('dialog');
+    expect(within(dialog).getByText('An old release featured this')).toBeDefined();
+    expect(within(dialog).getByText('Sürüm notları İngilizcedir')).toBeDefined();
+    turkish.unmount();
+
+    const english = await visit({ notes: notesFor('1.0.0', '1.1.0') });
+    const open = await english.findByRole('dialog');
+    expect(within(open).queryByText('Sürüm notları İngilizcedir')).toBeNull();
+    expect(within(open).queryByText('Düzenleyici')).toBeNull();
+    english.unmount();
   });
 
   test('opens with confetti over it, for a release, and none for a person who asked for less motion', async () => {

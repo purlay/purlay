@@ -97,20 +97,49 @@ describe('reading a release’s notes', () => {
               markdown: '**Search** — find by `author:` (D-1)',
               area: 'Search',
               body: 'find by `author:` (D-1)',
+              tr: null,
             },
             {
               markdown: '**Threads** — a long one continued here',
               area: 'Threads',
               body: 'a long one continued here',
+              tr: null,
             },
           ],
         },
         {
           category: 'Fixed',
-          items: [{ markdown: '**Feed** — scroll stays', area: 'Feed', body: 'scroll stays' }],
+          items: [
+            { markdown: '**Feed** — scroll stays', area: 'Feed', body: 'scroll stays', tr: null },
+          ],
         },
       ],
     });
+  });
+
+  test('reads the Turkish text under a Featured bullet, which is not part of its sentence (D-459)', () => {
+    const notes = readReleaseNotes(
+      [
+        '# Purlay v2.0.0 — 2026-12-01',
+        '',
+        '### Featured',
+        '',
+        '- **Editor** — it reads what you paste',
+        '  <!-- tr: **Düzenleyici** — yapıştırdığınızı okur -->',
+        '- **Search** — find by author',
+        '  <!-- tr: no area, so no translation -->',
+        '',
+      ].join('\n'),
+    );
+    expect(notes?.groups[0]?.items).toEqual([
+      {
+        markdown: '**Editor** — it reads what you paste',
+        area: 'Editor',
+        body: 'it reads what you paste',
+        tr: { area: 'Düzenleyici', body: 'yapıştırdığınızı okur' },
+      },
+      { markdown: '**Search** — find by author', area: 'Search', body: 'find by author', tr: null },
+    ]);
   });
 
   test('reads Featured first, and a bullet with no area as its words alone (D-261)', () => {
@@ -131,11 +160,12 @@ describe('reading a release’s notes', () => {
     );
     expect(notes?.groups.map((group) => group.category)).toEqual(['Featured', 'Security']);
     expect(notes?.groups[1]?.items).toEqual([
-      { markdown: 'plain words, no area', area: null, body: 'plain words, no area' },
+      { markdown: 'plain words, no area', area: null, body: 'plain words, no area', tr: null },
       {
         markdown: '**Sign-in** — a — dash inside is kept',
         area: 'Sign-in',
         body: 'a — dash inside is kept',
+        tr: null,
       },
     ]);
   });
@@ -147,7 +177,7 @@ describe('reading a release’s notes', () => {
       ['**A** — **bold** words — and a dash', 'A', '**bold** words — and a dash'],
       ['**A** —\tafter a tab', 'A', 'after a tab'],
     ])('%s has the area %s', (markdown, area, body) => {
-      expect(readItem(markdown)).toEqual({ markdown, area, body });
+      expect(readItem(markdown)).toEqual({ markdown, area, body, tr: null });
     });
 
     test.each([
@@ -160,7 +190,7 @@ describe('reading a release’s notes', () => {
       ['an empty bold', '**** — it works'],
       ['bold that is never closed', '**Messages — it works'],
     ])('%s is its words alone', (_name, markdown) => {
-      expect(readItem(markdown)).toEqual({ markdown, area: null, body: markdown });
+      expect(readItem(markdown)).toEqual({ markdown, area: null, body: markdown, tr: null });
     });
 
     test('is linear in the text: a long run of spaces, of stars or of dashes is read in a blink', () => {
@@ -186,7 +216,9 @@ describe('reading a release’s notes', () => {
     expect(readReleaseNotes(odd)).toEqual({
       version: '1.0.0',
       date: '2026-01-01',
-      groups: [{ category: 'Added', items: [{ markdown: 'kept', area: null, body: 'kept' }] }],
+      groups: [
+        { category: 'Added', items: [{ markdown: 'kept', area: null, body: 'kept', tr: null }] },
+      ],
     });
   });
 

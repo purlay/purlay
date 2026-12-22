@@ -2,6 +2,8 @@
 
 *Amended by D-209: Reactions are soft pills, and the workspace's door is a card over a vertical list.*
 
+*Amended by D-466: More is placed against the window, not held inside the message list; the quick reactions still are.*
+
 **Amends D-119 §6 and `UX.md` §3.** The owner's audit of the message row (2026-10-19): the bar hung
 above the bubble (`-top-8`, #653) and covered the author's name and the last line or reaction of the
 row above; a focused row and a hovered row each drew a bar; React and Reply had no tooltip, Save and
@@ -41,7 +43,8 @@ together; on a phone Reply stood taller than the rest.
    name of the tile reached written under it. Still the seven: `UX.md` §10 allows a recent/frequent
    row, which needs a record of use the client does not keep, and seven is what fits one row on a
    phone. The picker and More open upward and are held inside the message list
-   (`data-message-list`, Radix's collision boundary), so neither covers the composer.
+   (`data-message-list`, Radix's collision boundary), so neither covers the composer. *Amended by D-466:* More is placed
+   against the window, as its dozen items did not fit the feed's room above a message mid-way down.
 7. **Edited and Pinned are one line under the words**, `gap-3` apart, not drawn when neither applies.
 
 **Rejected.**

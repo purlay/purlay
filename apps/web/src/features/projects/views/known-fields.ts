@@ -23,10 +23,12 @@ const sameList = <Value>(a: readonly Value[], b: readonly Value[]): boolean =>
   a.length === b.length && a.every((each, at) => each === b[at]);
 
 /** The filter with its field clauses set anew; none left, and the filter holds no `fields`, as the address leaves it. */
-const filterWith = (filter: ItemFilter, clauses: readonly FieldClause[]): ItemFilter =>
-  clauses.length === 0
-    ? Object.fromEntries(Object.entries(filter).filter(([name]) => name !== 'fields'))
-    : { ...filter, fields: clauses };
+const filterWith = (filter: ItemFilter, clauses: readonly FieldClause[]): ItemFilter => {
+  if (clauses.length > 0) return { ...filter, fields: clauses };
+  // Taken out, so the filter holds no `fields` key at all; the rest stays an `ItemFilter`, checked as one.
+  const { fields, ...rest } = filter;
+  return fields === undefined ? filter : rest;
+};
 
 /** The state with what names a field the project no longer has left out; the same object where nothing does. */
 export const knownFields = (state: ViewState, fields: readonly ProjectField[]): ViewState => {

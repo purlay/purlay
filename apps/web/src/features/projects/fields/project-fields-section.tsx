@@ -83,11 +83,7 @@ export const ProjectFieldsSection = (): React.JSX.Element | null => {
                 </WorkButton>
               }
             >
-              <KindChoices
-                count={fields.length}
-                onPick={management.addField}
-                onManage={() => undefined}
-              />
+              <KindChoices count={fields.length} onPick={management.addField} />
             </WorkMenu>
             {full ? (
               <span className="text-fine text-ink-tertiary">

@@ -26,7 +26,8 @@ export const KindChoices = ({
 }: {
   readonly count: number;
   readonly onPick: (kind: FieldKind) => void;
-  readonly onManage: () => void;
+  /** Where the fields can be managed from here: given to a menu outside the Fields popover, which leads to it at the limit. */
+  readonly onManage?: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (count >= FIELDS_PER_PROJECT_MAX)
@@ -35,10 +36,14 @@ export const KindChoices = ({
         <WorkMenuNote glyph="info">
           {t('projects.fields.limit', { max: FIELDS_PER_PROJECT_MAX })}
         </WorkMenuNote>
-        <WorkMenuSeparator />
-        <WorkMenuItem glyph="columns" onSelect={onManage}>
-          {t('projects.fields.manage')}
-        </WorkMenuItem>
+        {onManage === undefined ? null : (
+          <>
+            <WorkMenuSeparator />
+            <WorkMenuItem glyph="columns" onSelect={onManage}>
+              {t('projects.fields.manage')}
+            </WorkMenuItem>
+          </>
+        )}
       </>
     );
   return (
@@ -117,7 +122,6 @@ export const AddFieldHead = ({
     <div
       role="columnheader"
       aria-colindex={colIndex}
-      aria-label={t('projects.fields.add')}
       className="flex h-full items-center justify-center bg-table-head"
     >
       <WorkMenu

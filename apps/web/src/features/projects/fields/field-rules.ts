@@ -179,23 +179,29 @@ const sameNumberFormat = (a: FieldNumberFormat, b: FieldNumberFormat): boolean =
  * field's own change, the options renamed or recoloured, the new ones, and last the order, only where it differs from the one
  * those leave. Nothing for what did not change, so a save of an untouched dialog sends nothing, and one tried again after a
  * failure sends only what is left.
+ *
+ * `original` are the options the dialog opened with and `made` those it added since (a save that went half way may have made
+ * them before it was refused). Only these are the person's to remove: an option made meanwhile by somebody else is kept, and
+ * one the person saw that somebody else has since removed is not made again.
  */
 export const editStepsOf = (
   current: ProjectField,
   draft: FieldDraft,
   original: OriginalOptionIds,
+  made: ReadonlySet<string> = new Set(),
 ): readonly EditStep[] => {
   const steps: EditStep[] = [];
   const currentOptions: readonly ProjectFieldOption[] = 'options' in current ? current.options : [];
-  const wanted = keptOptions(draft.options, original);
-  const wantedIds = new Set(wanted.map((option) => option.id));
-  // Only an option the person saw is removed with their save: one somebody made meanwhile is not theirs to take away.
-  for (const option of currentOptions)
-    if (original.has(option.id) && !wantedIds.has(option.id))
-      steps.push({ step: 'deleteOption', optionId: option.id });
-  const unseen = currentOptions.filter(
-    (option) => !original.has(option.id) && !wantedIds.has(option.id),
+  const heldIds = new Set(currentOptions.map((option) => option.id));
+  const wanted = keptOptions(draft.options, original).filter(
+    (option) => heldIds.has(option.id) || !original.has(option.id),
   );
+  const wantedIds = new Set(wanted.map((option) => option.id));
+  const theirs = (id: string): boolean => original.has(id) || made.has(id);
+  for (const option of currentOptions)
+    if (theirs(option.id) && !wantedIds.has(option.id))
+      steps.push({ step: 'deleteOption', optionId: option.id });
+  const unseen = currentOptions.filter((option) => !theirs(option.id) && !wantedIds.has(option.id));
 
   const name = savedViewName(draft.name);
   const change: { name?: string; number?: FieldNumberFormat } = {};
@@ -225,7 +231,7 @@ export const editStepsOf = (
   // What the steps above leave: the options that stay in their order, then the new ones as they were made.
   const left = [
     ...currentOptions
-      .filter((option) => wantedIds.has(option.id) || !original.has(option.id))
+      .filter((option) => wantedIds.has(option.id) || !theirs(option.id))
       .map((option) => option.id),
     ...created.map((option) => option.id),
   ];

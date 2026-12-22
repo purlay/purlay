@@ -173,6 +173,7 @@ export const WorkConfirmDialog = ({
   confirmGlyph,
   tone = 'danger',
   onConfirm,
+  returnFocus,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -185,6 +186,8 @@ export const WorkConfirmDialog = ({
   readonly tone?: 'danger' | 'primary';
   /** Runs after the dialog has closed. */
   readonly onConfirm: () => void;
+  /** Where focus goes when what opened the dialog has gone from the page (see `WorkDialogProps`). */
+  readonly returnFocus?: () => void;
 }): React.JSX.Element | null => {
   const { t } = useI18n();
   if (!open) return null;
@@ -198,6 +201,7 @@ export const WorkConfirmDialog = ({
       title={title}
       description={description}
       closeLabel={t('common.close')}
+      {...(returnFocus === undefined ? {} : { returnFocus })}
       footer={
         <>
           <WorkButton height="primary" onClick={close}>

@@ -42,8 +42,8 @@ jobs:
       # To list the files of the pull request.
       pull-requests: read
     env:
-      # What the image is made of; the same list the paths filter used to hold.
-      PATTERN: '^(Dockerfile|\.dockerignore|\.github/workflows/image\.yml|apps/api/|packages/(db|markdown|types)/|packages/tokens/package\.json|bun\.lock|package\.json|scripts/(image-smoke|pr-touches)\.sh|docker-compose[^/]*\.yml)'
+      # What the image is made of. `pr-touches.test.ts` holds it to every path the Dockerfile copies.
+      PATTERN: '^(Dockerfile|\.dockerignore|\.github/workflows/image\.yml|apps/api/|apps/web/(package\.json|index\.html|vite\.config\.ts|tsconfig\.json|public/|scripts/|src/|worker/)|packages/(config|db|markdown|types)/|packages/tokens/(package\.json|src/)|docs/changelog/|bun\.lock|package\.json|scripts/(image-smoke|pr-touches)\.sh|docker-compose[^/]*\.yml)'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,13 +65,15 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         # pipefail, and a listing that failed is dropped whole: half a list could read as "nothing relevant".
+        # A moved file is listed under both its names, and a path that is not ASCII is listed as it is, unquoted.
         shell: bash
         run: |
           list() {
             if [ "$EVENT" = merge_group ]; then
-              git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"
+              git -c core.quotePath=false diff --no-renames --name-only "$GROUP_BASE" "$GROUP_HEAD"
             else
-              gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename'
+              gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" \
+                --jq '.[] | .filename, .previous_filename // empty'
             fi
           }
           if ! files="$(list)"; then
@@ -103,7 +105,7 @@ jobs:
 
       - name: nothing the image is made of changed
         if: steps.changes.outputs.relevant != 'true'
-        run: echo "no change to the Dockerfile, the API, its packages or the lockfile; nothing to build"
+        run: echo "no change to anything the Dockerfile copies, or to the lockfile; nothing to build"
 
   publish:
     # Only from main. Builds once, tests that build, then tags it.

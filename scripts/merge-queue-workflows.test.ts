@@ -215,7 +215,7 @@ describe('what a queue entry judges against', () => {
       // The compare API lists at most 300 files on its first page: a large group could read as "nothing relevant".
       // The diff is made locally from a full-depth checkout, and an empty or failed one fails closed: the checkout's
       // depth and what the step answers are run in `workflow-expressions.test.ts`.
-      expect(detect?.run).toContain('git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"');
+      expect(detect?.run).toContain('diff --no-renames --name-only "$GROUP_BASE" "$GROUP_HEAD"');
       expect(detect?.run).not.toContain('compare/');
       expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.base_sha');
       expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.head_sha');

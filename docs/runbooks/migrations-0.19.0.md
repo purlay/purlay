@@ -129,8 +129,7 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
 
 Stop `api` and `scheduler` first, run the statement, pin `PURLAY_IMAGE` to the previous release, and start the stack. What is
 lost: every idea and everything hanging on it, every field and its values. No item, project or view is otherwise changed. Not
-rehearsed on a server; each
-reversing SQL is run by its migration's test (`projects-migration.integration.test.ts`), which then applies the file anew.
+rehearsed on a server; each reversing SQL is run by its migration's test (`projects-migration.integration.test.ts`), which then applies the file anew.
 `0031`'s keys lean on the projects' key `0029` made: undoing `0029` needs `0031` undone first.
 
 ## Kept in this release

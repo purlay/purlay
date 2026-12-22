@@ -1,15 +1,16 @@
 /**
- * The Board's Group menu's fields (D-457, F7, the approved `board-group` screen): after Status and Assignee, each of the project's
- * single-select fields, whose options become the columns. A person field and a checkbox are not offered (the owner's ruling:
- * a person's columns would read as Assignee's, a box's two say little). Chosen, the field is the view's one grouping, `f:` and
- * its id, as the List's grouping by a field is (F6).
+ * The Board's Group menu's fields (D-457, F7, the approved `board-group` screen): after Status, Assignee and Priority (#2209),
+ * each of the project's single-select fields, whose options become the columns. A person field and a checkbox are not offered
+ * (the owner's ruling: a person's columns would read as Assignee's, a box's two say little). Chosen, the field is the view's
+ * one grouping, `f:` and its id, as the List's grouping by a field is (F6).
  */
 import type { FieldRef, ProjectField, TreeGrouping } from '@purlay/types';
 import { glyphOf } from '../fields/field-kinds';
 import { fieldColumnOf } from '../fields/field-text';
+import type { CardAccent } from '../parts/card-options';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice } from '../parts/work-menu';
-import { boardGroupingOf, isSelectField, type SelectField } from './board-lanes';
+import { boardGroupingOf, columnsSayOf, isSelectField, type SelectField } from './board-lanes';
 
 /**
  * The field the Board's columns are made of now: the view's grouping, while it is a single select of the project; else none,
@@ -22,6 +23,24 @@ export const boardLaneField = (
   const board = boardGroupingOf(grouping, fields);
   return board.kind === 'field' ? board.field : null;
 };
+
+/**
+ * Which of the Board's own Group choices is the view's (#2209): Assignee or Priority, else `null`, Status, which a field the
+ * Board does not draw falls back to too; a single-select field's is `boardLaneField`'s.
+ */
+export const boardOwnGrouping = (
+  grouping: TreeGrouping | null,
+  fields: readonly ProjectField[],
+): 'assignee' | 'priority' | null => {
+  const board = boardGroupingOf(grouping, fields);
+  return board.kind === 'person' ? 'assignee' : board.kind === 'priority' ? 'priority' : null;
+};
+
+/** What the Board's columns say of a card, from the view's grouping: its colour not offered in Card options (`columnsSayOf`). */
+export const boardColumnsSay = (
+  grouping: TreeGrouping | null,
+  fields: readonly ProjectField[],
+): CardAccent => columnsSayOf(boardGroupingOf(grouping, fields));
 
 export const BoardFieldGroupChoices = ({
   fields,

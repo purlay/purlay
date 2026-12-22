@@ -397,6 +397,7 @@ export const open = async ({
             typeId: input.typeId ?? TASK,
             parentId: input.parentId ?? null,
             depth: input.parentId === undefined ? 1 : 2,
+            ...(input.priority === undefined ? {} : { priority: input.priority }),
           });
           snapshot = [...snapshot, made];
           return Promise.resolve(recordOf(made));
@@ -422,6 +423,7 @@ export const open = async ({
             ...was,
             ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
             ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+            ...(request.priority === undefined ? {} : { priority: request.priority }),
             ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
             ...(request.title === undefined ? {} : { title: request.title }),
             ...(request.estimateMinutes === undefined

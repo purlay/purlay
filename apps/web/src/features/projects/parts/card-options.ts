@@ -14,15 +14,16 @@ const CARD_ACCENTS = ['none', 'status', 'priority'] as const;
 export type CardAccent = (typeof CARD_ACCENTS)[number];
 
 /**
- * The colours offered where cards stand: on columns of statuses (the Board, today always), a status colour would only repeat
- * its column's, so it is not offered there (the owner, 2026-12-09); elsewhere every colour is.
+ * The colours offered where cards stand, given what their columns say (`none` where they say neither): on columns of statuses
+ * a status colour would only repeat its column's, so it is not offered there (the owner, 2026-12-09), nor a priority colour on
+ * columns of priorities (#2209); elsewhere every colour is.
  */
-export const offeredAccents = (columnsAreStatuses: boolean): readonly CardAccent[] =>
-  columnsAreStatuses ? CARD_ACCENTS.filter((accent) => accent !== 'status') : CARD_ACCENTS;
+export const offeredAccents = (columnsSay: CardAccent): readonly CardAccent[] =>
+  columnsSay === 'none' ? CARD_ACCENTS : CARD_ACCENTS.filter((accent) => accent !== columnsSay);
 
 /** The colour a kept choice draws where cards stand: one not offered there (a Status kept before) is none. */
-export const shownAccent = (accent: CardAccent, columnsAreStatuses: boolean): CardAccent =>
-  offeredAccents(columnsAreStatuses).includes(accent) ? accent : 'none';
+export const shownAccent = (accent: CardAccent, columnsSay: CardAccent): CardAccent =>
+  offeredAccents(columnsSay).includes(accent) ? accent : 'none';
 
 export interface CardOptions {
   readonly accent: CardAccent;

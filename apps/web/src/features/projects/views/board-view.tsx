@@ -18,7 +18,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ProjectStatus, SavedViewDensity, SnapshotItem } from '@purlay/types';
+import type {
+  CreateWorkItemRequest,
+  ProjectStatus,
+  SavedViewDensity,
+  SnapshotItem,
+} from '@purlay/types';
 import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -84,6 +89,7 @@ import { useCollapsedColumns } from './collapsed-columns';
 import {
   boardGroupingOf,
   boardLanes,
+  columnsSayOf,
   laneIdOf,
   laneMakesCards,
   laneTakesCards,
@@ -91,6 +97,7 @@ import {
   type BoardLane,
 } from './board-lanes';
 import { useFieldMove } from './field-move';
+import { usePriorityMove } from './priority-move';
 import { HiddenLanes, NoLanes } from './board-hidden-lanes';
 import { useLanesChange } from './use-lanes-change';
 import { useAssigneeMove } from './assignee-move';
@@ -432,8 +439,22 @@ const CardToolbar = ({
 };
 
 /**
- * The new item a column's Add item opens: a title and Enter, made in this status, or given to this person in the project's first
- * status; Escape lets it go.
+ * What a card made in a column takes of it: its status, its person, or its priority (#2209); nobody's, No priority's and
+ * Empty's are made as any (`laneMakesCards`), with nothing of theirs.
+ */
+const addedTo = (
+  lane: BoardLane,
+): Pick<CreateWorkItemRequest, 'statusId' | 'assigneeId' | 'priority'> => {
+  if (lane.kind === 'status') return { statusId: lane.status.id };
+  if (lane.kind === 'person')
+    return lane.assigneeId === null ? {} : { assigneeId: lane.assigneeId };
+  if (lane.kind === 'priority') return lane.id === 'none' ? {} : { priority: lane.id };
+  return {};
+};
+
+/**
+ * The new item a column's Add item opens: a title and Enter, made in this status, or given to this person or this priority in
+ * the project's first status (`addedTo`); Escape lets it go.
  */
 const AddCard = ({
   work,
@@ -466,12 +487,7 @@ const AddCard = ({
             (asked) => ({
               title: asked,
               projectId: work.project.id,
-              // Empty's card is made as any (`laneMakesCards`): with no value.
-              ...(lane.kind === 'status'
-                ? { statusId: lane.status.id }
-                : lane.kind === 'option' || lane.assigneeId === null
-                  ? {}
-                  : { assigneeId: lane.assigneeId }),
+              ...addedTo(lane),
               ...(stage === undefined ? {} : { parentId: stage.id }),
             }),
             {
@@ -858,6 +874,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     [work.members, work.project.people],
   );
   const moveField = useFieldMove(work, actions, people);
+  const movePriority = usePriorityMove(work, actions);
   // The project's fields its cards show (F7), in the project's order, each with its place, which the values are keyed by; the
   // field the columns are made of is not, its column saying it.
   const laneFieldId = grouping.kind === 'field' ? grouping.field.id : null;
@@ -905,14 +922,21 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     [reduced],
   );
   const [cardOptions] = useCardOptions(user.id);
+  // By priority, the columns say the priority: a card does not draw it again, whatever the view's Fields say (#2209). One set
+  // for every card, so a card drawn again with the same fields is not drawn anew.
+  const byPriority = grouping.kind === 'priority';
+  const hiddenFields = useMemo((): ReadonlySet<string> => {
+    const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
+    return byPriority ? new Set([...hidden, 'priority']) : hidden;
+  }, [view.hidden, byPriority]);
   /** What a card leaves out (the view's Fields) and its edge's colour (the person's card options). */
   const cardLook = (
     card: SnapshotItem,
   ): { readonly hiddenFields: ReadonlySet<string>; readonly accent: Hue | null } => ({
-    hiddenFields: view.hidden ?? DEFAULT_HIDDEN_SET,
-    // By status, the columns say the status: a Status colour kept is drawn as none there (`shownAccent`); else it shows.
+    hiddenFields,
+    // By status or priority, the columns say it: that colour kept is drawn as none there (`shownAccent`); else it shows.
     accent: accentHue(
-      shownAccent(cardOptions.accent, byStatus),
+      shownAccent(cardOptions.accent, columnsSayOf(grouping)),
       card.priority,
       lookOf(work, card.statusId).hue,
     ),
@@ -940,6 +964,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           nobody: t('projects.items.nobody'),
           former: t('projects.board.formerMember'),
           empty: t('projects.board.emptyOption'),
+          priority: {
+            urgent: t('projects.priority.urgent'),
+            high: t('projects.priority.high'),
+            medium: t('projects.priority.medium'),
+            low: t('projects.priority.low'),
+            none: t('projects.priority.none'),
+          },
         },
       }),
     [grouping, statuses, cardItems, work.members, user.id, collator, t],
@@ -1148,6 +1179,17 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     remember(item.id, box);
     setSettling(item.id);
     moveField(item, lane);
+  };
+
+  /** A card carried to another priority's column: given that priority, said with Undo once taken (#2209). */
+  const prioritize = (
+    item: SnapshotItem,
+    lane: Extract<BoardLane, { readonly kind: 'priority' }>,
+    box: DOMRect,
+  ): void => {
+    remember(item.id, box);
+    setSettling(item.id);
+    movePriority(item, lane.id);
   };
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
@@ -1401,6 +1443,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       }
       if (to.kind === 'status') move(item, to.status, box);
       else if (to.kind === 'option') setValue(item, to, box);
+      else if (to.kind === 'priority') prioritize(item, to, box);
       else assign(item, to, box);
     };
     const onKeyDown = (event: KeyboardEvent): void => {

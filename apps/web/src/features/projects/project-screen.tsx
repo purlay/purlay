@@ -1068,7 +1068,13 @@ const WorkScreen = ({
       members: boardMembers,
       me: '',
       compare: () => 0,
-      words: { nobody: '', former: '', empty: '' },
+      // Read for the columns' keys alone, so no column needs its words.
+      words: {
+        nobody: '',
+        former: '',
+        empty: '',
+        priority: { urgent: '', high: '', medium: '', low: '', none: '' },
+      },
     });
     const keys = new Set(hiddenLaneKeys);
     return drawn.filter((lane) => keys.has(lane.id)).length;

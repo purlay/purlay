@@ -10,7 +10,13 @@ import type { SavedViewDensity } from '@purlay/types';
 import { SAVED_VIEW_DENSITIES } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
-import { DEFAULT_CARD_OPTIONS, offeredAccents, shownAccent, useCardOptions } from './card-options';
+import {
+  DEFAULT_CARD_OPTIONS,
+  offeredAccents,
+  shownAccent,
+  useCardOptions,
+  type CardAccent,
+} from './card-options';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden, type ViewField } from './view-fields';
 import { CardFieldsSection } from '../views/card-fields-menu';
 import { WorkButton } from './work-button';
@@ -31,7 +37,7 @@ export const CardOptionsMenu = ({
   onCard,
   density,
   onDensity,
-  columnsAreStatuses,
+  columnsSay,
   moveHint,
 }: {
   /** The card's fields (`BOARD_FIELDS`), and those the view hides. */
@@ -44,15 +50,18 @@ export const CardOptionsMenu = ({
   /** The view's density. */
   readonly density: SavedViewDensity;
   readonly onDensity: (density: SavedViewDensity) => void;
-  /** Whether the cards stand in columns of statuses, where a status colour is not offered (by person, it is). */
-  readonly columnsAreStatuses: boolean;
+  /**
+   * What the cards' columns say of them: their status or their priority, whose colour is then not offered; `none` (by person,
+   * by a field) where every colour is.
+   */
+  readonly columnsSay: CardAccent;
   /** How a card is moved, said at the menu's foot for who may move one (views gap V2: no room for it on the toolbar). */
   readonly moveHint?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { user } = useSession();
   const [options, choose] = useCardOptions(user.id);
-  const accent = shownAccent(options.accent, columnsAreStatuses);
+  const accent = shownAccent(options.accent, columnsSay);
   const changed = accent !== DEFAULT_CARD_OPTIONS.accent;
   const label = changed
     ? t('projects.board.cardOptionsChanged')
@@ -119,7 +128,7 @@ export const CardOptionsMenu = ({
       <CardFieldsSection card={card} onCard={onCard} />
       <WorkMenuSeparator />
       <WorkMenuLabel>{t('projects.board.accent')}</WorkMenuLabel>
-      {offeredAccents(columnsAreStatuses).map((choice) => (
+      {offeredAccents(columnsSay).map((choice) => (
         <WorkMenuChoice
           key={choice}
           keepOpen

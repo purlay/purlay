@@ -117,13 +117,19 @@ describe('a page drawn on the server', () => {
 
 describe('where a status colour means something (owner, 2026-12-09)', () => {
   test('on columns of statuses Status is not offered, and a kept Status reads as none', () => {
-    expect(offeredAccents(true)).toEqual(['none', 'priority']);
-    expect(shownAccent('status', true)).toBe('none');
-    expect(shownAccent('priority', true)).toBe('priority');
+    expect(offeredAccents('status')).toEqual(['none', 'priority']);
+    expect(shownAccent('status', 'status')).toBe('none');
+    expect(shownAccent('priority', 'status')).toBe('priority');
+  });
+
+  test('on columns of priorities Priority is not offered, and a kept Priority reads as none (#2209)', () => {
+    expect(offeredAccents('priority')).toEqual(['none', 'status']);
+    expect(shownAccent('priority', 'priority')).toBe('none');
+    expect(shownAccent('status', 'priority')).toBe('status');
   });
 
   test('on columns of anything else every colour is offered and kept as chosen', () => {
-    expect(offeredAccents(false)).toEqual(['none', 'status', 'priority']);
-    expect(shownAccent('status', false)).toBe('status');
+    expect(offeredAccents('none')).toEqual(['none', 'status', 'priority']);
+    expect(shownAccent('status', 'none')).toBe('status');
   });
 });

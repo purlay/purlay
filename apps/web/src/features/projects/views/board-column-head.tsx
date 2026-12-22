@@ -11,7 +11,16 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { Face } from '../parts/face';
-import { DOT_TEXT, hueOfTone, pillLook, type Hue, type StatusTone } from '../parts/pill';
+import {
+  DOT_TEXT,
+  PriorityGlyph,
+  hueOfTone,
+  pillLook,
+  priorityGroupLook,
+  priorityHue,
+  type Hue,
+  type StatusTone,
+} from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -31,13 +40,21 @@ import type { WipState } from './wip-meter';
 import type { ProjectWork } from './project-views';
 import { lookOf } from './row-parts';
 
-/** A column's hue: its status's tone; a person's column is grey. */
-export const laneHue = (work: ProjectWork, lane: BoardLane): Hue =>
-  lane.kind === 'status'
-    ? lookOf(work, lane.status.id).hue
-    : lane.kind === 'option' && lane.option !== null
-      ? hueOfTone(lane.option.tone)
-      : 'neutral';
+/**
+ * A column's hue: its status's tone, its priority's (D-458; none's grey) or its option's; a person's column, and Empty, are
+ * grey.
+ */
+export const laneHue = (work: ProjectWork, lane: BoardLane): Hue => {
+  if (lane.kind === 'status') return lookOf(work, lane.status.id).hue;
+  if (lane.kind === 'priority') return lane.id === 'none' ? 'neutral' : priorityHue(lane.id);
+  return lane.kind === 'option' && lane.option !== null ? hueOfTone(lane.option.tone) : 'neutral';
+};
+
+/** A column head's pill: the List's group pill in the column's hue; a priority's as the List's priority group draws it. */
+const columnPillLook = (lane: BoardLane, hue: Hue): string =>
+  lane.kind === 'priority' && lane.id !== 'none'
+    ? priorityGroupLook(lane.id)
+    : pillLook(hue, 'group');
 
 /** The tones' names in the Colour menu, by tone. */
 const TONE_WORDS = {
@@ -123,8 +140,9 @@ export const ColumnCount = ({
 };
 
 /**
- * A column's mark: its status's glyph, the person's face (nobody's: a person's outline), or an option's dot in its tone (Empty's
- * in the neutral one), as the List's cell marks an option (D-458).
+ * A column's mark: its status's glyph, the person's face (nobody's: a person's outline), a priority's bars as the List's group
+ * head draws them (urgent's "!", none's nothing), or an option's dot in its tone (Empty's in the neutral one), as the List's
+ * cell marks an option (D-458).
  */
 export const ColumnMark = ({
   work,
@@ -132,8 +150,14 @@ export const ColumnMark = ({
 }: {
   readonly work: ProjectWork;
   readonly lane: BoardLane;
-}): React.JSX.Element => {
+}): React.JSX.Element | null => {
   if (lane.kind === 'status') return <StatusGlyph shape={lookOf(work, lane.status.id).shape} />;
+  if (lane.kind === 'priority') {
+    if (lane.id === 'urgent') return <span aria-hidden="true">!</span>;
+    return lane.id === 'none' ? null : (
+      <PriorityGlyph priority={lane.id} hue={laneHue(work, lane)} />
+    );
+  }
   if (lane.kind === 'option')
     return (
       <span
@@ -269,7 +293,10 @@ export const ColumnHead = ({
           // column is told by its shape and its words as well as its hue.
           // A pill keeps its width; the box round it is what gives way in a narrow column, so the name is cut, not the count.
           <span className="flex min-w-0">
-            <span data-column-pill="" className={cn(pillLook(hue, 'group'), 'max-w-full gap-1-75')}>
+            <span
+              data-column-pill=""
+              className={cn(columnPillLook(lane, hue), 'max-w-full gap-1-75')}
+            >
               <ColumnMark work={work} lane={lane} />
               {/* Cut with an ellipsis where the column is narrow: whole in its title and in the column's name. */}
               <span title={lane.name} className="truncate">

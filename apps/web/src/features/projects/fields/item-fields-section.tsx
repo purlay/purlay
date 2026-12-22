@@ -22,7 +22,7 @@ import { Prop, focusFell, propButtonClasses } from '../item-fields';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu } from '../parts/work-menu';
-import { FieldValueView, OpenAddress, openAddressOf } from './field-cell';
+import { OpenAddress, fieldValueOf, openAddressOf } from './field-cell';
 import { FieldEditor } from './field-editors';
 import { glyphOf } from './field-kinds';
 import { useFieldManagement } from './field-management';
@@ -71,19 +71,9 @@ const FieldRow = ({
   const value = item.values?.[placeKey(place)];
   const none = <span className="text-ink-tertiary">{t(noneOf(field.kind))}</span>;
   const shown =
-    value === undefined ? (
-      none
-    ) : (
-      <FieldValueView
-        field={field}
-        value={value}
-        people={people}
-        locale={locale}
-        fit={PANEL_CHOICES}
-      />
-    );
+    value === undefined ? none : fieldValueOf(t, locale, field, value, people, PANEL_CHOICES);
   const href = value === undefined ? null : openAddressOf(field, value);
-  const open = href === null ? null : <OpenAddress field={field} href={href} tabbable />;
+  const open = href === null ? null : <OpenAddress field={field} href={href} />;
   const after = props.after?.(field, place);
   if (!canEdit)
     return (

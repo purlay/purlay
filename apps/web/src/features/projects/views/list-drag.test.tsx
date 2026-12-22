@@ -204,8 +204,8 @@ describe('dragging a List row (addendum A4)', () => {
     await leave(world);
     const ready = await open();
     await person().click(within(ready.main()).getByRole('button', { name: /^Sort/ }));
-    // The List's Sort is a popover of its own (D-432).
-    await ready.view.findByRole('dialog', { name: 'Sort items in each group' });
+    // The List's Sort is a menu of its own (D-432, the approved F6 prototype).
+    await ready.view.findByRole('menu', { name: /^Sort/ });
     expect(ready.view.queryByText(/to drag/i)).toBeNull();
     await leave(ready);
   });

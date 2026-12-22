@@ -40,7 +40,18 @@ by) since D-431, but this build drew only a chain's first key and opened a view 
    stands and which way ("Due, sorted 2nd, ascending"): in the name, not `aria-description`, which VoiceOver reads unevenly. A
    change of sort, from a head or from Sort, is said politely on the screen's live line ("Sorted by Priority, descending, then
    Due, ascending"; "Manual order").
-8. **Sort popover.** On a desk the List's Sort button opens a popover: a row per key (its place, the field, Ascending |
+8. **Sort popover.** *Amended by D-457 (F6, the approved fields prototype): the desk's popover is now a menu like the Board's
+   and a phone's (below), with the first key's direction as its own choice above the keys and each key's glyph, choosing a key
+   putting it first and naming the others under it. The chain editor is kept, not dropped (the owner's decision): it moved to the
+   menu's foot, folded under **Sort chain** (`aria-expanded` on the item that opens it, the menu staying open), on a desk and in
+   a List's phone options alike. Open, it draws a line per key (its place, the key, its direction with the head's arrow;
+   choosing the line turns it where it stands) with its own Remove, the middle key's too; Add a sort, a submenu of the keys the
+   chain does not hold (the List's own, then the project's fields), which closes the menu as a key chosen above does, the fold
+   staying open for the next; "Three sorts at most", Add a sort gone at three; and on a desk alone, since a phone draws no head,
+   "Shift+click a column head adds a sort". Every part is a menu item the arrows reach in its order; a line removed hands the
+   focus to the Remove of the line that takes its place, else the one before, else Sort chain. Point 5's toast stands. A line
+   no longer changes its key in place: remove it and add the other. The rest of this point describes the popover it
+   replaced.* On a desk the List's Sort button opens a popover: a row per key (its place, the field, Ascending |
    Descending, Remove), Add a sort, Manual order, the reason a row cannot be dragged, and "Shift+click a column head adds a
    sort". The button says the chain ("Sort · Priority, Due") with a count from two keys. The popover opens under the button's
    left edge, so it does not slide while the button's words change; opened by a click the popover takes the focus (no ring for

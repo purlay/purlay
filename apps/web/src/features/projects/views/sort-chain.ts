@@ -182,6 +182,24 @@ export const placeInChain = (
 };
 
 /**
+ * The Sort chain's own edits (D-432, kept under the menu by D-457): a link turned where it stands, a link taken out wherever it
+ * stands (the ones after it move up), and a key added at the end in its natural direction, unless the chain holds it or three
+ * already.
+ */
+export const withTurned = (chain: TreeSort, at: number): TreeSort =>
+  chain.map((link, place) =>
+    place === at ? { key: link.key, dir: link.dir === 'asc' ? 'desc' : 'asc' } : link,
+  );
+
+export const withoutLink = (chain: TreeSort, at: number): TreeSort =>
+  chain.filter((_, place) => place !== at);
+
+export const withLast = (chain: TreeSort, key: SortKey): TreeSort =>
+  chain.length >= TREE_SORTS_MAX || chain.some((link) => link.key === key)
+    ? chain
+    : [...chain, { key, dir: naturalDirection(key) }];
+
+/**
  * The chain with `key` first, in its natural direction, and the rest kept after it in their order (spec §10: a menu that sorts
  * by one key keeps the others and names them), three at most: a new key on a full chain drops its last. The Board, which reads
  * the first key alone, and a phone's options use it.

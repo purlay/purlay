@@ -5,7 +5,9 @@
  *   head numbered and the address saying the chain;
  * - from the keyboard, Enter on a focused head sorts and Shift+Enter adds;
  * - a chain saved as a view is stored as `sorts`, and reopens with its heads marked;
- * - on a phone, which draws no head, the options choose one key at a time and name the keys kept after it.
+ * - on a phone, which draws no head, the options choose one key at a time and name the keys kept after it;
+ * - the Sort chain under the Sort menu's foot (kept there by D-457) turns, removes (the middle key too) and adds keys, from the
+ *   keyboard on a desk and in a phone's options.
  */
 import type { Locator, Page } from '@playwright/test';
 import type { SavedView } from '@purlay/types';
@@ -110,7 +112,7 @@ test.describe('the List’s sorts (D-432)', () => {
     await expect.poll(() => sortOf(page)).toBe('due.asc,priority.asc');
   });
 
-  test('the Sort popover from the keyboard: a field changed keeps the focus, Remove hands it on, nothing falls to the page', async ({
+  test('the Sort menu from the keyboard: the first key’s direction turned, the chain kept, the focus back on the button', async ({
     page,
     signIn,
     api,
@@ -120,28 +122,24 @@ test.describe('the List’s sorts (D-432)', () => {
     const { path, name } = await aProject({ signIn, api, tenant });
     await page.goto(`${path}?sort=due,priority`);
     await projectReady(page, name);
-    await page.getByRole('main').getByRole('button', { name: /^Sort/ }).focus();
+    const button = page.getByRole('main').getByRole('button', { name: /^Sort/ });
+    await button.focus();
     await page.keyboard.press('Enter');
-    const sort = page.getByRole('dialog', { name: 'Sort items in each group' });
-    const field = sort.getByRole('combobox', { name: 'Field of sort 2' });
-    await expect(sort.getByRole('combobox', { name: 'Field of sort 1' })).toBeFocused();
-    // Each direction is a target of its own, at least the 32px square every control holds to.
-    for (const way of await sort.getByRole('button', { name: /^(Ascending|Descending)$/ }).all()) {
-      const box = await way.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(32);
+    const sort = page.getByRole('menu', { name: /^Sort/ });
+    const direction = sort.getByRole('group', { name: 'Direction' });
+    // The menu opens on its first choice: Ascending, the first key's direction now.
+    await expect(direction.getByRole('menuitemradio', { name: 'Ascending' })).toBeFocused();
+    // Each choice is a full row, at least the 32px every control holds to.
+    for (const choice of await sort.getByRole('menuitemradio').all()) {
+      const box = await choice.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(32);
     }
-    await field.focus();
-    await field.selectOption('status');
-    await expect.poll(() => sortOf(page)).toBe('due.asc,status.asc');
-    await expect(field).toBeFocused();
-    await sort.getByRole('button', { name: 'Remove sort 1' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(direction.getByRole('menuitemradio', { name: 'Descending' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect.poll(() => sortOf(page)).toBe('status');
-    await expect(sort.getByRole('button', { name: 'Remove sort 1' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect.poll(() => sortOf(page)).toBeNull();
-    await expect(sort.getByRole('button', { name: 'Add a sort' })).toBeFocused();
+    await expect.poll(() => sortOf(page)).toBe('due.desc,priority.desc');
+    await expect(sort).toBeHidden();
+    await expect(button).toBeFocused();
   });
 
   test('a chain saved as a view is kept as sorts, and the view reopens with its heads marked', async ({
@@ -221,5 +219,82 @@ test.describe('the List’s sorts (D-432)', () => {
     await sorting.getByRole('menuitemradio', { name: 'Item' }).click();
     // Item comes first; the keys it had are kept after it.
     await expect.poll(() => sortOf(page)).toBe('title.asc,priority.desc,due.asc');
+  });
+
+  test('the Sort chain under the menu: opened from the keyboard, the middle key turned and removed, a key added at the end', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${path}?sort=due,priority,title`);
+    await projectReady(page, name);
+    const button = page.getByRole('main').getByRole('button', { name: /^Sort/ });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const sort = page.getByRole('menu', { name: /^Sort/ });
+    await page.keyboard.press('End');
+    const fold = sort.getByRole('menuitem', { name: 'Sort chain' });
+    await expect(fold).toBeFocused();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    const chain = sort.getByRole('group', { name: 'Sort chain' });
+    await expect(chain.getByText('Three sorts at most')).toBeVisible();
+    await expect(chain.getByText('Shift+click a column head adds a sort')).toBeVisible();
+    // Full, the chain offers no Add a sort.
+    await expect(chain.getByRole('menuitem', { name: 'Add a sort' })).toHaveCount(0);
+    await expect(fold).toBeFocused();
+    // Due, its Remove, then Priority: Enter turns it where it stands, the menu open.
+    // Each step is waited for: Radix moves the focus a task after the key (its roving focus), not during it.
+    await page.keyboard.press('ArrowDown');
+    await expect(chain.getByRole('menuitem', { name: 'Due', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(chain.getByRole('menuitem', { name: 'Remove sort 1, Due' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(chain.getByRole('menuitem', { name: 'Priority', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => sortOf(page)).toBe('due.asc,priority.asc,title.asc');
+    await page.keyboard.press('ArrowDown');
+    await expect(chain.getByRole('menuitem', { name: 'Remove sort 2, Priority' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => sortOf(page)).toBe('due.asc,title.asc');
+    await expect(chain.getByRole('menuitem', { name: 'Remove sort 2, Item' })).toBeFocused();
+    // Add a sort is back; its key joins the end, and the menu closes as a key chosen does.
+    await chain.getByRole('menuitem', { name: 'Add a sort' }).click();
+    await page.getByRole('menuitem', { name: 'Status', exact: true }).click();
+    await expect.poll(() => sortOf(page)).toBe('due.asc,title.asc,status.asc');
+    await expect(sort).toBeHidden();
+    // The heads say the chain the menu made.
+    await expect(headOf(page, 'Status, sorted 3rd, ascending')).toBeVisible();
+  });
+
+  test('on a phone the Sort chain in the options builds a chain no head can', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${path}?sort=priority`);
+    await projectReady(page, name);
+    const options = page.getByRole('main').getByRole('button', { name: 'Display options' });
+    await options.click();
+    const menu = page.getByRole('menu', { name: 'Display options' });
+    await menu.getByRole('menuitem', { name: 'Sort chain' }).click();
+    const chain = menu.getByRole('group', { name: 'Sort chain' });
+    // Opened at the foot of a menu that already scrolls, the chain is brought into view, not left under its edge.
+    await expect(chain.getByText('Three sorts at most')).toBeInViewport();
+    // No head to Shift+click on a phone: no hint that says so.
+    await expect(chain.getByText('Shift+click a column head adds a sort')).toHaveCount(0);
+    const remove = chain.getByRole('menuitem', { name: 'Remove sort 1, Priority' });
+    const box = await remove.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await chain.getByRole('menuitem', { name: 'Add a sort' }).click();
+    await page.getByRole('menuitem', { name: 'Due', exact: true }).click();
+    await expect.poll(() => sortOf(page)).toBe('priority.desc,due.asc');
   });
 });

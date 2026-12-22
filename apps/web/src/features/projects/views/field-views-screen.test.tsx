@@ -323,15 +323,27 @@ describe('the Group and Sort menus offer the fields, for a guest', () => {
     const sort = within(world.main()).getByRole('button', { name: /^Sort/ });
     expect(sort.textContent).toContain('Bedel');
     await person().click(sort);
-    const dialog = await world.view.findByRole('dialog', { name: 'Sort items in each group' });
-    const group = dialog.querySelector('optgroup[label="Fields"]');
-    expect([...(group?.querySelectorAll('option') ?? [])].map((each) => each.textContent)).toEqual([
+    const menu = await world.view.findByRole('menu', { name: /^Sort/ });
+    // The fields after the List's own keys, under their heading; the one sorted by is checked.
+    expect(within(menu).getByText('Fields')).toBeDefined();
+    const fields = within(menu).getAllByRole('menuitemradio').slice(-FIELDS.length);
+    expect(fields.map((each) => each.textContent)).toEqual([
       'Segment',
       'Bedel',
       'Hukuk onayı',
       'Not',
     ]);
-    expect(within(dialog).getByText('Empty values stay last either way.')).toBeDefined();
+    expect(fields.map((each) => each.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
+    expect(within(menu).getAllByText('Empty values stay last either way.')).toHaveLength(1);
+    // Chosen, a field goes first in its own first direction.
+    await person().click(within(menu).getByRole('menuitemradio', { name: 'Segment' }));
+    await settle();
+    expect(decodeURIComponent(world.here())).toContain(`sort=f:${SEGMENT}.asc,f:${BUDGET}.desc`);
     await leave(world);
   });
 });

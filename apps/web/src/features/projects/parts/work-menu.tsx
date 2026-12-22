@@ -12,7 +12,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { createContext, use, useContext, useId, useRef, useState } from 'react';
+import { createContext, use, useContext, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
@@ -323,8 +323,8 @@ interface WorkMenuItemProps {
   /** A drawn mark in place of a glyph: a status's shape. */
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
-  /** A second line under the words: what the item does, or, on a disabled one, why it is off. */
-  readonly description?: string;
+  /** A second line under the words: what the item does, how it stands (a sort's direction), or, on a disabled one, why it is off. */
+  readonly description?: React.ReactNode;
   readonly danger?: boolean;
   readonly disabled?: boolean;
   /** Chosen, the menu stays open: a step that may be taken again, as a column's Narrower and Wider (D-440). */
@@ -547,6 +547,95 @@ export const WorkMenuSub = ({
     </RadixMenu.Sub>
   );
 };
+
+/**
+ * A part of the menu folded under an item (the List's Sort chain, D-432): the item says whether it is open (`aria-expanded`) and,
+ * open, which part it opens; its chevron points down while open, and choosing it keeps the menu open. The part is a group named
+ * by the item, its items reached by the arrows after it.
+ */
+export const WorkMenuFold = ({
+  label,
+  open,
+  onOpenChange,
+  children,
+}: {
+  readonly label: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => {
+  const id = useId();
+  const itemId = `${id}-item`;
+  const partId = `${id}-part`;
+  const part = useRef<HTMLDivElement>(null);
+  // Opened from its item, the part is brought into the menu's room: the fold is often a long menu's last item, and its part
+  // would otherwise open below the edge with only the chevron turned. Drawn open with the menu, it leaves the menu where it is.
+  const reveal = useRef(false);
+  useEffect(() => {
+    if (!open || !reveal.current) return;
+    reveal.current = false;
+    part.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+  return (
+    <>
+      <RadixMenu.Item
+        id={itemId}
+        data-menu-fold=""
+        aria-expanded={open}
+        {...(open ? { 'aria-controls': partId } : {})}
+        textValue={label}
+        onSelect={(event) => {
+          event.preventDefault();
+          reveal.current = !open;
+          onOpenChange(!open);
+        }}
+        className={cn(workMenuItemClasses, 'text-ink')}
+      >
+        <WorkGlyph
+          name="chevron"
+          turned={!open}
+          className="text-ink-tertiary transition-transform duration-opening ease-standard"
+        />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      </RadixMenu.Item>
+      {open ? (
+        <RadixMenu.Group ref={part} id={partId} aria-labelledby={itemId}>
+          {children}
+        </RadixMenu.Group>
+      ) : null}
+    </>
+  );
+};
+
+/**
+ * An item that is its glyph alone, at the end of a line of the menu beside the item it acts on (a sort's Remove): a square of the
+ * item's height, named by its label. The arrows reach it after the item before it; choosing it keeps the menu open.
+ */
+export const WorkMenuIconItem = ({
+  glyph,
+  label,
+  onSelect,
+  ...data
+}: {
+  readonly glyph: WorkGlyphName;
+  readonly label: string;
+  readonly onSelect: () => void;
+} & Record<`data-${string}`, string>): React.JSX.Element => (
+  <RadixMenu.Item
+    {...data}
+    aria-label={label}
+    onSelect={(event) => {
+      event.preventDefault();
+      onSelect();
+    }}
+    className={cn(
+      'inline-grid size-control shrink-0 cursor-pointer place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:text-ink data-[highlighted]:text-ink max-narrow:size-touch',
+      REACHED,
+    )}
+  >
+    <WorkGlyph name={glyph} />
+  </RadixMenu.Item>
+);
 
 /** A menu's small label over a group, for a popover drawn as the menu is (More filters). */
 export const workMenuLabelClasses = 'px-3 pt-2 pb-1 text-pill-small text-ink-tertiary';

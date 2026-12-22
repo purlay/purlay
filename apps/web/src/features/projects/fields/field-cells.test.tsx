@@ -626,6 +626,27 @@ describe('an editor’s other keys and ways out', () => {
     expect(cell.textContent).toContain('+1');
     await leave(world);
   });
+
+  test('a later choice too long for the cell beside the first is counted in the “+n”, never cut', async () => {
+    const long: ProjectField = {
+      ...TAGS_FIELD,
+      options: ['Kamu kurumları', 'Özel sektör', 'KOBİ'].map((name, at) => ({
+        id: id(1161 + at),
+        name,
+        tone: 'neutral' as const,
+      })),
+    };
+    const held = ITEMS.map((each) =>
+      each.title === ROW ? { ...each, values: { '0': [0, 1, 2] } } : each,
+    );
+    const world = await open({ over: serving([long], held).over });
+    const cell = cellOf(world, ROW, long);
+    expect(cell.textContent).toContain('Kamu kurumları');
+    expect(cell.textContent).not.toContain('Özel sektör');
+    expect(cell.textContent).toContain('+2');
+    expect(within(cell).getByText('and 2 more options')).toBeDefined();
+    await leave(world);
+  });
 });
 
 describe('where a link or an address opens', () => {
@@ -654,6 +675,17 @@ describe('the item panel’s Fields', () => {
     expect(within(section).getByRole('link', { name: 'Open link' }).hasAttribute('tabindex')).toBe(
       false,
     );
+    await leave(world);
+  });
+
+  test('a link’s open action stays on its value’s line: the two are one group, which the row does not wrap apart', async () => {
+    const world = await open({ path: `?item=${id(6)}`, over: serving().over });
+    const section = await panelOf(world);
+    const action = within(section).getByRole('link', { name: 'Open link' });
+    const group = must(action.parentElement);
+    // The row's value cell (`dd`) wraps what it holds on purpose; the link and its action are held apart from that.
+    expect(group.tagName).not.toBe('DD');
+    expect(within(group).getByRole('button', { name: /^Site: / })).toBeDefined();
     await leave(world);
   });
 

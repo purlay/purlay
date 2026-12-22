@@ -76,13 +76,26 @@ const FieldRow = ({
     (value === undefined ? null : fieldValueOf(t, locale, field, value, people, PANEL_CHOICES)) ??
     none;
   const href = value === undefined ? null : openAddressOf(field, value);
-  const open = href === null ? null : <OpenAddress field={field} href={href} />;
+  /*
+   * A link's or an address's value and its open action are one line (#2198): the row's value cell wraps what it holds, and
+   * an address wider than the row would put the action under it alone, the row twice as tall. Held together, the address is
+   * cut and the action stays at its end.
+   */
+  const withOpen = (valued: React.ReactNode): React.ReactNode =>
+    href === null ? (
+      valued
+    ) : (
+      // The row's own gap between the value and its action (`gap-2`, `Prop`), kept inside the group.
+      <span className="flex max-w-full min-w-0 items-center gap-2">
+        {valued}
+        <OpenAddress field={field} href={href} />
+      </span>
+    );
   const after = props.after?.(field, place);
   if (!canEdit)
     return (
       <Prop glyph={glyphOf(field)} label={field.name}>
-        <span className="min-w-0 text-ink">{shown}</span>
-        {open}
+        {withOpen(<span className={cn('min-w-0 text-ink', href !== null && 'flex')}>{shown}</span>)}
         {after}
       </Prop>
     );
@@ -90,70 +103,73 @@ const FieldRow = ({
   const ticked = value === true;
   return (
     <Prop glyph={glyphOf(field)} label={field.name}>
-      {/* The pull-left is the wrapper's: on the button, a flex item's negative margin is taken out of its own width. */}
-      <span className="relative -ml-2 flex min-w-0">
-        <button
-          ref={button}
-          type="button"
-          {...(field.kind === 'checkbox'
-            ? { role: 'checkbox', 'aria-checked': ticked, 'aria-label': field.name }
-            : { 'aria-label': `${field.name}: ${words}` })}
-          {...(editing ? { 'data-state': 'open' } : {})}
-          data-field={fieldColumnOf(field)}
-          onClick={() => {
-            if (field.kind === 'checkbox') {
-              props.onChange(field, !ticked);
-              return;
-            }
-            props.onBegin(field, place);
-            setEditing(true);
-          }}
-          className={cn(propButtonClasses, 'ml-0 max-w-full')}
-        >
-          {field.kind === 'checkbox' ? (
-            <span className="inline-flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'inline-grid size-check place-items-center rounded-check border-check text-on-accent',
-                  ticked ? 'border-check-fill bg-check-fill' : 'border-check-edge bg-table-surface',
-                )}
-              >
-                {ticked ? <WorkGlyph name="check" size="xs" /> : null}
-              </span>
-              <span className={ticked ? 'text-ink' : 'text-ink-tertiary'}>
-                {t(ticked ? 'projects.fields.value.yes' : 'projects.fields.value.no')}
-              </span>
-            </span>
-          ) : (
-            shown
-          )}
-        </button>
-        {editing ? (
-          <FieldEditor
-            field={field}
-            value={value}
-            label={t('projects.fields.editor.name', { field: field.name, key: props.itemKey })}
-            members={props.members}
-            people={people}
-            me={props.me}
-            leadId={props.leadId}
-            today={props.today}
-            onChoose={(chosen) => {
-              props.onChange(field, chosen);
+      {withOpen(
+        /* The pull-left is the wrapper's: on the button, a flex item's negative margin is taken out of its own width. */
+        <span className="relative -ml-2 flex min-w-0">
+          <button
+            ref={button}
+            type="button"
+            {...(field.kind === 'checkbox'
+              ? { role: 'checkbox', 'aria-checked': ticked, 'aria-label': field.name }
+              : { 'aria-label': `${field.name}: ${words}` })}
+            {...(editing ? { 'data-state': 'open' } : {})}
+            data-field={fieldColumnOf(field)}
+            onClick={() => {
+              if (field.kind === 'checkbox') {
+                props.onChange(field, !ticked);
+                return;
+              }
+              props.onBegin(field, place);
+              setEditing(true);
             }}
-            onEnd={() => {
-              setEditing(false);
-              props.onEnd(field, place);
-              // The editor took the focus away with it: its value's button takes it back, unless the person went elsewhere.
-              requestAnimationFrame(() => {
-                if (focusFell()) button.current?.focus();
-              });
-            }}
-          />
-        ) : null}
-      </span>
-      {open}
+            className={cn(propButtonClasses, 'ml-0 max-w-full')}
+          >
+            {field.kind === 'checkbox' ? (
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-grid size-check place-items-center rounded-check border-check text-on-accent',
+                    ticked
+                      ? 'border-check-fill bg-check-fill'
+                      : 'border-check-edge bg-table-surface',
+                  )}
+                >
+                  {ticked ? <WorkGlyph name="check" size="xs" /> : null}
+                </span>
+                <span className={ticked ? 'text-ink' : 'text-ink-tertiary'}>
+                  {t(ticked ? 'projects.fields.value.yes' : 'projects.fields.value.no')}
+                </span>
+              </span>
+            ) : (
+              shown
+            )}
+          </button>
+          {editing ? (
+            <FieldEditor
+              field={field}
+              value={value}
+              label={t('projects.fields.editor.name', { field: field.name, key: props.itemKey })}
+              members={props.members}
+              people={people}
+              me={props.me}
+              leadId={props.leadId}
+              today={props.today}
+              onChoose={(chosen) => {
+                props.onChange(field, chosen);
+              }}
+              onEnd={() => {
+                setEditing(false);
+                props.onEnd(field, place);
+                // The editor took the focus away with it: its value's button takes it back, unless the person went elsewhere.
+                requestAnimationFrame(() => {
+                  if (focusFell()) button.current?.focus();
+                });
+              }}
+            />
+          ) : null}
+        </span>,
+      )}
       {after}
     </Prop>
   );

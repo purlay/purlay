@@ -1,5 +1,5 @@
 /** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
-import { memo, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import {
   WORK_ITEM_DEPTH_MAX,
   isFieldRef,
@@ -90,7 +90,9 @@ const Empty = ({
 
 /**
  * A project's field's editor over its cell (D-457): it holds the item as it was when it opened, which its save is guarded
- * against (#1980), as every cell's editor does.
+ * against (#1980), as every cell's editor does. It is drawn once, as it opened: the row drawn again for the value it saved
+ * leaves the open editor as it is (a menu of options drawn again in the save's own commit held the value off the screen, D-369);
+ * its ends reach the row as the row is now.
  */
 const FieldCellEditor = ({
   item,
@@ -113,8 +115,11 @@ const FieldCellEditor = ({
   readonly me: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [seen] = useState(item);
-  return (
+  const ends = useRef({ onSave, onEnd, onDropped });
+  useLayoutEffect(() => {
+    ends.current = { onSave, onEnd, onDropped };
+  });
+  const [editor] = useState(() => (
     <FieldEditor
       field={field}
       value={value}
@@ -125,12 +130,17 @@ const FieldCellEditor = ({
       leadId={work.project.leadId}
       today={work.today}
       onChoose={(chosen) => {
-        onSave({ column, value: chosen }, seen);
+        ends.current.onSave({ column, value: chosen }, item);
       }}
-      onEnd={onEnd}
-      onDropped={onDropped}
+      onEnd={(how) => {
+        ends.current.onEnd(how);
+      }}
+      onDropped={() => {
+        ends.current.onDropped();
+      }}
     />
-  );
+  ));
+  return editor;
 };
 
 /**

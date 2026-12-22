@@ -141,10 +141,15 @@ export const FieldValueView = ({
   }
 };
 
+/** The schemes a link field opens on (`projects-fields.ts`'s own rule for the addresses it keeps). */
+const WEB_ADDRESS = /^https?:\/\//iu;
+
 /** Where a link or an e-mail address opens: the address, or a new message to it. */
 export const openAddressOf = (field: ProjectField, value: SnapshotFieldValue): string | null => {
   if (typeof value !== 'string') return null;
-  if (field.kind === 'url') return value;
+  // The server keeps only an http or https address; a link is never opened on any other scheme (javascript:, data:) whatever
+  // the value says.
+  if (field.kind === 'url') return WEB_ADDRESS.test(value) ? value : null;
   if (field.kind === 'email') return `mailto:${value}`;
   return null;
 };

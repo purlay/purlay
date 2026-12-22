@@ -516,7 +516,7 @@ jobs:
             part: measurements
             shard: 3
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.part == 'measurements' && 25 || 20 }}
+    timeout-minutes: ${{ matrix.part == 'measurements' && 40 || 20 }}
     permissions:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).

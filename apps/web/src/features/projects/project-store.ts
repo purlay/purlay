@@ -215,6 +215,18 @@ const labelRefsOf = (
 };
 
 /**
+ * When the cache tells the screen of a change: in the same turn, one microtask after the rows read by their id are drawn. React
+ * draws a row told of its patch in a microtask it queues as the row is told, after the cache has queued its own; told one step
+ * later, the screen (a List, a Board) is drawn in a commit of its own, and the changed row's own commit puts the value in the
+ * document first (D-369: a field's or a priority's save from its cell was drawn with the whole List, about 8 ms later).
+ */
+const afterRowsDrawn = (tell: () => void): void => {
+  queueMicrotask(() => {
+    queueMicrotask(tell);
+  });
+};
+
+/**
  * Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. Answers the items
  * the cache holds after it, which a snapshot read without this module's sharing (`useNoProjectSnapshot`) holds as a copy.
  */
@@ -227,7 +239,7 @@ const change = (
   // Told in the turn that made it (D-369): the cache tells its readers after a `setTimeout`, which put a change behind every
   // other task of the key press or the drop. Told at the end of this turn instead, what the change moves (a card to its
   // column, a row to its group, a count) is drawn with it, in the same frame.
-  notifyManager.setScheduler(queueMicrotask);
+  notifyManager.setScheduler(afterRowsDrawn);
   try {
     return client.setQueryData<ProjectSnapshot>(
       projectSnapshotKey(workspaceId, projectId),

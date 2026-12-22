@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { ReleaseNotesItem } from '@purlay/types';
 import { areaRuns, readableNote } from './release-notes-dialog';
 
 describe('a release note bullet, as the window shows it', () => {
@@ -25,13 +26,11 @@ describe('a release note bullet, as the window shows it', () => {
 });
 
 describe('the bullets of a category, as the window groups them by area', () => {
-  const item = (
-    area: string | null,
-    body: string,
-  ): { area: string | null; body: string; markdown: string } => ({
+  const item = (area: string | null, body: string): ReleaseNotesItem => ({
     area,
     body,
     markdown: body,
+    tr: null,
   });
 
   test('a bullet names its area once, under the first of its run, and a later one of that area follows it', () => {

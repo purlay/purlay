@@ -16,7 +16,9 @@ the work is Projects'. Putting a second kind of subject into chat's tables would
    and stays on the thread panel. The idea's menu entries and the thread's carry different names.
 3. **The issue-creation core moves from chat to the platform**: the operation record's rules, the content digest, the marker line,
    the recovery by search and the refusal reasons, in one place that chat's behaviour is the same as before. It is a move, not a
-   change: chat keeps its tables and its tests unchanged.
+   change: chat keeps its tables and its tests unchanged. *(Done: `apps/api/src/modules/github/issue-operations.ts`, with the
+   App's connection in the core per D-461; each module keeps the record in its own tables through a store it implements, and
+   the core names neither module's table.)*
 4. **New tables owned by Projects**, one for a work item's issue (the link, its state as GitHub last said it, by GitHub's own
    instant, origin created or linked) and one for the attempts to open one (keyed by workspace, actor and the client's request
    id, so a click twice, a retry and a lost answer are one issue). Neither is chat's table generalised.

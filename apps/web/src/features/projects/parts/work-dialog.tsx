@@ -31,6 +31,12 @@ interface WorkDialogProps {
   readonly narrow?: boolean;
   /** Where focus goes when what opened the dialog has gone from the page, which is no longer there to go back to. */
   readonly returnFocus?: () => void;
+  /** What stands on the title's line before the close button: a dialog of steps says them there. */
+  readonly aside?: React.ReactNode;
+  /** The title, for a dialog of steps to give it the focus as each step after the first is drawn. */
+  readonly titleRef?: React.Ref<HTMLHeadingElement>;
+  /** On a phone the sheet scrolls under its footer, which stays in reach at its foot, as New item's: a body that grows long. */
+  readonly pinnedFooter?: boolean;
 }
 
 export const WorkDialog = ({
@@ -43,6 +49,9 @@ export const WorkDialog = ({
   note,
   narrow = false,
   returnFocus,
+  aside,
+  titleRef,
+  pinnedFooter = false,
 }: WorkDialogProps): React.JSX.Element => {
   const returnTo = useRef<HTMLElement | null>(null);
   return (
@@ -102,10 +111,21 @@ export const WorkDialog = ({
                 opener.focus();
               }}
             >
-              <div className="flex h-14 shrink-0 items-center px-6 pt-5 pb-1">
-                <RadixDialog.Title className="m-0 min-w-0 text-dialog-title text-ink wrap-anywhere">
+              <div
+                className={cn(
+                  'flex h-14 shrink-0 items-center px-6 pt-5 pb-1',
+                  // The close button stands at the line's end: what is beside the title stops short of it.
+                  aside !== undefined && 'gap-4 pr-16',
+                )}
+              >
+                <RadixDialog.Title
+                  ref={titleRef}
+                  {...(titleRef === undefined ? {} : { tabIndex: -1 })}
+                  className="m-0 min-w-0 text-dialog-title text-ink outline-none wrap-anywhere"
+                >
                   {title}
                 </RadixDialog.Title>
+                {aside}
               </div>
               <div className="shrink-0 px-6 py-2">
                 <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
@@ -114,7 +134,12 @@ export const WorkDialog = ({
                 {children}
               </div>
               {/* Wraps where its buttons outgrow the width (a phone's sheet): the note keeps the first line, the buttons the next. */}
-              <div className="mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
+              <div
+                className={cn(
+                  'mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5',
+                  pinnedFooter && 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',
+                )}
+              >
                 <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
                 {footer}
               </div>

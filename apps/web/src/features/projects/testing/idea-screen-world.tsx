@@ -12,6 +12,7 @@ import type {
   MeResponse,
   ScoreIdeaRequest,
 } from '@purlay/types';
+import { StrictMode } from 'react';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
@@ -55,7 +56,8 @@ export const openIdeas = async (
   ideas: readonly Idea[],
   over: Partial<Api> = {},
   path = '',
-  options: { readonly viewer?: IdeasViewer } = {},
+  /** `strict`: under StrictMode, as the app runs in dev (mounted, unmounted, mounted again). */
+  options: { readonly viewer?: IdeasViewer; readonly strict?: boolean } = {},
 ): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: IdeasSent }> => {
   await import('../ideas/ideas-screen');
   const sent: IdeasSent = { captures: [], scores: [], decisions: [], undone: [] };
@@ -63,7 +65,15 @@ export const openIdeas = async (
   const captured: Idea[] = [];
   const byId = (ideaId: string): Idea =>
     must([...ideas, ...captured].find((each) => each.id === ideaId));
-  const view = await renderApp(<Outlet />, {
+  const screen =
+    options.strict === true ? (
+      <StrictMode>
+        <Outlet />
+      </StrictMode>
+    ) : (
+      <Outlet />
+    );
+  const view = await renderApp(screen, {
     path: `/w/acme/projects/ideas${path}`,
     api: aSignedInApi({
       me: () => Promise.resolve(meAs(options.viewer ?? 'owner')),

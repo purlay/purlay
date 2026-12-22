@@ -1,5 +1,6 @@
 // Fikirler's client (D-450): a place of the projects module, its ideas, their decisions and what the rail counts.
 import {
+  ConvertedIdea,
   Idea,
   IdeaChange,
   IdeaDetailAnswer,
@@ -8,6 +9,7 @@ import {
   IdeaSummary,
   type AddIdeaNoteRequest,
   type CaptureIdeaRequest,
+  type ConvertIdeaRequest,
   type DecideIdeaRequest,
   type IdeaKind,
   type IdeaSort,
@@ -71,6 +73,12 @@ export interface IdeasApi {
   readonly reconsiderIdea: (workspaceId: string, ideaId: string) => Promise<IdeaChange>;
   /** The toast's Undo of the change that wrote `eventId`. */
   readonly undoIdea: (workspaceId: string, ideaId: string, eventId: string) => Promise<Idea>;
+  /** Owners and admins: an idea decided Yap becomes work, once; the same `id` again answers the work it made. */
+  readonly convertIdea: (
+    workspaceId: string,
+    ideaId: string,
+    input: ConvertIdeaRequest,
+  ) => Promise<ConvertedIdea>;
 }
 
 const ideasOf = (workspaceId: string): string => `/api/workspaces/${at(workspaceId)}/ideas`;
@@ -120,5 +128,12 @@ export const createIdeasApi = (http: Http): IdeasApi => ({
       `${ideaOf(workspaceId, ideaId)}/undo`,
       Idea,
       options({ body: { eventId } }),
+    ),
+  convertIdea: (workspaceId, ideaId, input) =>
+    http.request(
+      'POST',
+      `${ideaOf(workspaceId, ideaId)}/convert`,
+      ConvertedIdea,
+      options({ body: input }),
     ),
 });

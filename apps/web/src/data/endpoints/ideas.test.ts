@@ -4,8 +4,9 @@
  * than the query, fails here.
  */
 import { describe, expect, test } from 'bun:test';
-import type { Idea, IdeaChange, IdeaNote } from '@purlay/types';
+import type { ConvertedIdea, ConvertIdeaRequest, Idea, IdeaChange, IdeaNote } from '@purlay/types';
 import { anIdea, aDecision } from '../../features/projects/testing/idea-world';
+import { item, PROJECT_ID, recordOf } from '../../features/projects/testing/project-world';
 import { ApiError } from '../errors';
 import { createHttp } from '../http';
 import { createIdeasApi } from './ideas';
@@ -170,6 +171,27 @@ describe('the ideas endpoints', () => {
     expect(undone.calls).toEqual([
       { method: 'POST', url: `${ideaUrl}/undo`, body: { eventId: EVENT } },
     ]);
+  });
+
+  test('a convert is posted under its own id with its shape and sub-items, and its work decoded', async () => {
+    const work = recordOf(item(41, { title: idea.title }));
+    const converted: ConvertedIdea = {
+      idea: {
+        ...idea,
+        works: [{ itemId: work.id, state: 'open', started: false, finishedAt: null }],
+      },
+      eventId: EVENT,
+      items: [work],
+    };
+    const made = harness(converted, 201);
+    const request: ConvertIdeaRequest = {
+      id: EVENT,
+      projectId: PROJECT_ID,
+      shape: 'epic',
+      children: [{ title: 'Şema' }],
+    };
+    expect(await made.api.convertIdea(WORKSPACE, idea.id, request)).toEqual(converted);
+    expect(made.calls).toEqual([{ method: 'POST', url: `${ideaUrl}/convert`, body: request }]);
   });
 
   test('an answer of another shape is refused, and a refusal of the server is an ApiError with its code', async () => {

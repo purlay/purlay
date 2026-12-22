@@ -116,6 +116,8 @@ interface DecisionBarProps {
    * idea after another.
    */
   readonly submit?: 'chord' | 'enter';
+  /** A Yap with no work yet: its bar offers to turn it into work (D-450 §11). */
+  readonly onConvert?: () => void;
 }
 
 /** The decision bar: the three choices, or a decided idea's change, and the form a choice opens. */
@@ -126,6 +128,7 @@ export const DecisionBar = ({
   onSave,
   onReconsider,
   submit = 'chord',
+  onConvert,
 }: DecisionBarProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { zone } = useWorkspaceDays();
@@ -200,6 +203,11 @@ export const DecisionBar = ({
             {t('projects.ideas.decision.backOn', { day: shortDay(locale, decided.revisitOn) })}
           </span>
         ) : null}
+        {onConvert === undefined ? null : (
+          <span className="mr-auto text-meta text-ink-tertiary max-phone:basis-full">
+            {t('projects.ideas.convert.ready')}
+          </span>
+        )}
         <WorkButton
           ref={changeButton}
           tier="ghost"
@@ -215,6 +223,16 @@ export const DecisionBar = ({
             {t('projects.ideas.decision.reconsider')}
           </WorkButton>
         ) : null}
+        {onConvert === undefined ? null : (
+          <WorkButton
+            tier="primary"
+            glyph="arrow-right"
+            className="max-phone:flex-auto"
+            onClick={onConvert}
+          >
+            {t('projects.ideas.convert.open')}
+          </WorkButton>
+        )}
       </div>
     );
   }

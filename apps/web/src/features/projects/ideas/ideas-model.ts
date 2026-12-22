@@ -61,6 +61,8 @@ const NEW = 'new';
 const NEW_IDEA = 'idea';
 const REVIEW = 'review';
 const REVIEWING = '1';
+const CONVERT = 'convert';
+const CONVERT_TO_WORK = 'work';
 
 export interface IdeasAddress {
   readonly tab: IdeaTab;
@@ -72,6 +74,8 @@ export interface IdeasAddress {
   readonly capture: boolean;
   /** The review session (Gözden geçir) is open over the tab (`?review=1`). */
   readonly review: boolean;
+  /** The open idea's convert dialog is open (`?convert=work`), never without an idea. */
+  readonly convert: boolean;
 }
 
 /** Whether a tab lists ideas by their groups with filters and an order, as Bekleyen and Kararlar do. */
@@ -88,14 +92,16 @@ export const readIdeasAddress = (search: string): IdeasAddress => {
   const tab = oneOf(IDEA_TABS, params.get(TAB)) ?? 'awaiting';
   const idea = params.get(IDEA_PARAM);
   const listed = isListTab(tab);
+  const ideaId = idea !== null && ID_SHAPE.test(idea) ? idea.toLowerCase() : null;
   return {
     tab,
     sort: (listed ? oneOf(IDEA_SORT_CHOICES, params.get(SORT)) : null) ?? DEFAULT_SORT[tab],
     kind: listed ? oneOf<IdeaKind>(['idea', 'bug'], params.get(KIND)) : null,
     source: listed ? oneOf(IDEA_SOURCE_CHOICES, params.get(SOURCE)) : null,
-    ideaId: idea !== null && ID_SHAPE.test(idea) ? idea.toLowerCase() : null,
+    ideaId,
     capture: params.get(NEW) === NEW_IDEA,
     review: params.get(REVIEW) === REVIEWING,
+    convert: ideaId !== null && params.get(CONVERT) === CONVERT_TO_WORK,
   };
 };
 
@@ -109,6 +115,7 @@ export const ideasSearch = (address: IdeasAddress): string => {
   if (address.ideaId !== null) params.set(IDEA_PARAM, address.ideaId);
   if (address.capture) params.set(NEW, NEW_IDEA);
   if (address.review) params.set(REVIEW, REVIEWING);
+  if (address.convert && address.ideaId !== null) params.set(CONVERT, CONVERT_TO_WORK);
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
 };
@@ -122,6 +129,7 @@ export const onTab = (address: IdeasAddress, tab: IdeaTab): IdeasAddress => ({
   ideaId: null,
   capture: false,
   review: false,
+  convert: false,
 });
 
 /** Whether a filter narrows the list: its empty state is then "no ideas with these filters", with Clear. */

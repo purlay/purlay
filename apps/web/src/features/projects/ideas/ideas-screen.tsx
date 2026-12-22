@@ -68,6 +68,15 @@ const ReviewSession = lazy(() => import('./review-session'));
 
 const TAB_GLYPH = { awaiting: 'tray', decided: 'check', lifecycle: 'trend' } as const;
 
+/** Its own chunk: the pickers and the preview load when an idea is turned into work, not with the list. */
+const ConvertDialog = lazy(() => import('./convert-dialog'));
+
+/** The open panel's heading, where the focus lands when the convert dialog is done (spec §6). */
+const focusPanelHeading = (): void => {
+  const heading = document.querySelector('[data-idea-panel]')?.getAttribute('aria-labelledby');
+  if (heading !== null && heading !== undefined) document.getElementById(heading)?.focus();
+};
+
 /** Where a key landed: an idea's row, the open panel (or nowhere, while it is open), or the screen. */
 const keyPlaceOf = (
   target: EventTarget | null,
@@ -153,7 +162,7 @@ const IdeasPlace = (): React.JSX.Element => {
 
   const open = useCallback(
     (ideaId: string): void => {
-      go({ ...address, ideaId, capture: false });
+      go({ ...address, ideaId, capture: false, convert: false });
     },
     [go, address],
   );
@@ -172,7 +181,8 @@ const IdeasPlace = (): React.JSX.Element => {
   useEffect(() => {
     if (reviewing) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (typingAt(event.target)) return;
+      // The convert dialog over the screen takes no single key: Y on its shape card is not a decision.
+      if (address.convert || typingAt(event.target)) return;
       const { place, ideaId } = keyPlaceOf(event.target, address.ideaId !== null);
       const asked = ideaKeyFrom(event, place);
       if (asked === null) return;
@@ -219,7 +229,7 @@ const IdeasPlace = (): React.JSX.Element => {
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [reviewing, address.ideaId, ideas, order, decides, actions, capture, open]);
+  }, [reviewing, address.ideaId, address.convert, ideas, order, decides, actions, capture, open]);
 
   /**
    * Where the focus goes when the panel gives it up: the row asked for when it is drawn; else (an idea opened from a notice
@@ -453,6 +463,9 @@ const IdeasPlace = (): React.JSX.Element => {
             onAskedDone={() => {
               setAskedDecision(null);
             }}
+            onConvert={() => {
+              go({ ...address, convert: true });
+            }}
           />
         )
       }
@@ -477,6 +490,20 @@ const IdeasPlace = (): React.JSX.Element => {
             open(idea.id);
           }}
         />
+      ) : null}
+      {address.convert && address.ideaId !== null ? (
+        <Suspense fallback={null}>
+          <ConvertDialog
+            ideaId={address.ideaId}
+            onClose={() => {
+              go({ ...address, convert: false }, true);
+            }}
+            onConverted={() => {
+              go({ ...address, convert: false }, true);
+            }}
+            returnFocus={focusPanelHeading}
+          />
+        </Suspense>
       ) : null}
     </WorkPage>
   );

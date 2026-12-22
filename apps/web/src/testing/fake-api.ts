@@ -168,6 +168,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   decideIdea: unexpected('decideIdea'),
   reconsiderIdea: unexpected('reconsiderIdea'),
   undoIdea: unexpected('undoIdea'),
+  convertIdea: unexpected('convertIdea'),
   projectOverview: unexpected('projectOverview'),
   projects: unexpected('projects'),
   projectSnapshot: unexpected('projectSnapshot'),

@@ -62,6 +62,9 @@ jobs:
           # The switch: the repository variable CI_PROOF_REUSE=off makes a queue entry run everything (D-469).
           REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:scope
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/token-check.ts
 
   # Everything that needs no service: the types, the linters, the build and its budget, the guards. The
   # tests are not here — `schema` runs every one of them once, with coverage, and `verify` below is the

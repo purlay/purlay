@@ -146,6 +146,25 @@ describe('a card’s fields', () => {
   });
 });
 
+describe('the List’s columns and the Board’s cards, both `cols=`', () => {
+  test('a List’s field columns light no card when the Board is opened from it, nor the cards the List’s columns', async () => {
+    const world = await open({ path: `?cols=title,${refs(SEGMENT)}`, over: withFields() });
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
+    await settle();
+    expect(world.here()).toContain('view=board');
+    expect(world.main().querySelector('[data-card-values]')).toBeNull();
+    await leave(world);
+  });
+
+  test('a Board’s cards’ fields go with it: the List opened from it has its own columns', async () => {
+    const world = await open({ path: `?view=board&cols=${refs(SEGMENT)}`, over: withFields() });
+    await person().click(within(world.main()).getByRole('link', { name: 'List' }));
+    await settle();
+    expect(world.here()).not.toContain('cols=');
+    await leave(world);
+  });
+});
+
 describe('Card options’ fields', () => {
   test('lists the project’s fields with their count, each hidden; a check shows it on the cards and in the address', async () => {
     const world = await open({ path: '?view=board', over: withFields() });

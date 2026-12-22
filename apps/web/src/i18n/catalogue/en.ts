@@ -15,6 +15,7 @@ import type { Message } from '../types';
 import { dashboardEn } from './dashboard-en';
 import { dashboardExportEn } from './dashboard-export-en';
 import { ideasEn } from './ideas-en';
+import { fieldsEn } from './fields-en';
 import { myWorkEn } from './my-work-en';
 
 export const en = {
@@ -5876,4 +5877,5 @@ export const en = {
   ...dashboardExportEn,
   ...myWorkEn,
   ...ideasEn,
+  ...fieldsEn,
 } as const satisfies Record<string, Message>;

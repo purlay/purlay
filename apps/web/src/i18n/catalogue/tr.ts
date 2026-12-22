@@ -17,6 +17,7 @@ import type { Catalogue } from '../types';
 import { dashboardTr } from './dashboard-tr';
 import { dashboardExportTr } from './dashboard-export-tr';
 import { ideasTr } from './ideas-tr';
+import { fieldsTr } from './fields-tr';
 import { myWorkTr } from './my-work-tr';
 
 export const tr = {
@@ -5791,4 +5792,5 @@ export const tr = {
   ...dashboardExportTr,
   ...myWorkTr,
   ...ideasTr,
+  ...fieldsTr,
 } as const satisfies Catalogue;

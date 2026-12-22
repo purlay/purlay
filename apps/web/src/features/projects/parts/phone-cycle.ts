@@ -8,9 +8,12 @@
 const TAB_STOPS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** The panel while it covers the page (an item's, or an idea's in Fikirler); none beside it. */
+/**
+ * The panel while it covers the page (an item's, or an idea's in Fikirler), or Fikirler's review session, which covers it at
+ * every width; none beside it.
+ */
 export const MODAL_PANEL =
-  '[data-item-panel][aria-modal="true"], [data-idea-panel][aria-modal="true"]';
+  '[data-item-panel][aria-modal="true"], [data-idea-panel][aria-modal="true"], [data-idea-review][aria-modal="true"]';
 /** The Projects toasts' stack (`work-toast.tsx`). */
 const TOAST_STACK = '[data-work-toasts]';
 

@@ -9,7 +9,15 @@ import { tr } from '../../i18n/catalogue/tr';
 import { createFormatters } from '../../i18n/format';
 import { createTranslate } from '../../i18n/translate';
 import { daysLateOf } from './dashboard/model';
-import { causeWords, dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
+import {
+  causeWords,
+  dueWords,
+  healthWords,
+  longDay,
+  reasonIsQuiet,
+  reasonWords,
+  shortDay,
+} from './health-words';
 import { healthShapeOf } from './projects-sidebar';
 
 const EN = createTranslate('en', en);
@@ -529,5 +537,13 @@ describe('what one blocked item waits on, the cause (design §6.15, §6.31)', ()
     expect(reasonWords(EN, 'en', row({ ...onTrack, cause: null }), UTC_DAY)).toBe(
       'Next stage, “Content”, is due on Dec 14',
     );
+  });
+});
+
+describe('a day in words', () => {
+  test('short in a row, its month in full in a sentence, the day it names in any zone', () => {
+    expect(shortDay('tr', '2026-12-17')).toBe('17 Ara');
+    expect(longDay('tr', '2026-12-17')).toBe('17 Aralık');
+    expect(longDay('en', '2026-12-17')).toBe('December 17');
   });
 });

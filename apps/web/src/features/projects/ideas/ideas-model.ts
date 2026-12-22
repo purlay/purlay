@@ -3,7 +3,8 @@
  *
  * - **The address** holds the tab, the order, the filters, the open idea and the capture dialog, so a reload, a notice and Back
  *   land where the person was.
- * - **Groups**: Bekleyen in New then Evaluating, Kararlar in Yap, Sonra, Hayır, each in the order the server read them.
+ * - **Groups**: Bekleyen in New then Evaluating, Kararlar in Yap, Sonra, Hayır, each in the order the server read them;
+ *   Fikirden ürüne's road is `lifecycle-model.ts`.
  * - **The trace** (İz): six steps from New to Yayında, the passed ones grey, the current one dark, a Sonra amber, a Hayır red,
  *   a shipped idea green.
  * - **The score**: three steps each of Impact, Effort and Confidence, sent together; a digit names one step (D-452).
@@ -31,17 +32,26 @@ import {
 import { IDEA_PARAM } from '../../../router/project-addresses';
 import { characters } from '../work-item-text';
 
-/** The tabs of this release: what awaits a decision and what was decided. From idea to product comes with plan PR 7. */
-export const IDEA_TABS = ['awaiting', 'decided'] as const;
+/** The tabs: what awaits a decision, what was decided, and the road from idea to product (Fikirden ürüne). */
+export const IDEA_TABS = ['awaiting', 'decided', 'lifecycle'] as const;
 export type IdeaTab = (typeof IDEA_TABS)[number];
+/** The tabs that list ideas in groups of their status or decision, with filters and an order to choose. */
+export type IdeaListTab = Exclude<IdeaTab, 'lifecycle'>;
 
 /** The orders the list offers, in the menu's order (spec §2). */
 export const IDEA_SORT_CHOICES: readonly IdeaSort[] = ['score', 'severity', 'votes', 'newest'];
 /** The sources a filter offers: those a capture of this release can have. */
 export const IDEA_SOURCE_CHOICES: readonly IdeaSource[] = ['web', 'phone', 'chat'];
 
-/** Bekleyen reads by score (a tie by severity); Kararlar by when, newest first. */
-const DEFAULT_SORT: Readonly<Record<IdeaTab, IdeaSort>> = { awaiting: 'score', decided: 'newest' };
+/**
+ * Bekleyen reads by score (a tie by severity); Kararlar by when, newest first. Fikirden ürüne is every idea, newest first, and
+ * groups them by where they stand: it has no order or filter to choose (the approved design draws it with no toolbar).
+ */
+const DEFAULT_SORT: Readonly<Record<IdeaTab, IdeaSort>> = {
+  awaiting: 'score',
+  decided: 'newest',
+  lifecycle: 'newest',
+};
 
 const TAB = 'tab';
 const SORT = 'sort';
@@ -49,6 +59,8 @@ const KIND = 'kind';
 const SOURCE = 'source';
 const NEW = 'new';
 const NEW_IDEA = 'idea';
+const REVIEW = 'review';
+const REVIEWING = '1';
 
 export interface IdeasAddress {
   readonly tab: IdeaTab;
@@ -58,7 +70,12 @@ export interface IdeasAddress {
   readonly ideaId: string | null;
   /** The capture dialog is open (`?new=idea`). */
   readonly capture: boolean;
+  /** The review session (Gözden geçir) is open over the tab (`?review=1`). */
+  readonly review: boolean;
 }
+
+/** Whether a tab lists ideas by their groups with filters and an order, as Bekleyen and Kararlar do. */
+export const isListTab = (tab: IdeaTab): tab is IdeaListTab => tab !== 'lifecycle';
 
 const ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,13 +87,15 @@ export const readIdeasAddress = (search: string): IdeasAddress => {
   const params = new URLSearchParams(search);
   const tab = oneOf(IDEA_TABS, params.get(TAB)) ?? 'awaiting';
   const idea = params.get(IDEA_PARAM);
+  const listed = isListTab(tab);
   return {
     tab,
-    sort: oneOf(IDEA_SORT_CHOICES, params.get(SORT)) ?? DEFAULT_SORT[tab],
-    kind: oneOf<IdeaKind>(['idea', 'bug'], params.get(KIND)),
-    source: oneOf(IDEA_SOURCE_CHOICES, params.get(SOURCE)),
+    sort: (listed ? oneOf(IDEA_SORT_CHOICES, params.get(SORT)) : null) ?? DEFAULT_SORT[tab],
+    kind: listed ? oneOf<IdeaKind>(['idea', 'bug'], params.get(KIND)) : null,
+    source: listed ? oneOf(IDEA_SOURCE_CHOICES, params.get(SOURCE)) : null,
     ideaId: idea !== null && ID_SHAPE.test(idea) ? idea.toLowerCase() : null,
     capture: params.get(NEW) === NEW_IDEA,
+    review: params.get(REVIEW) === REVIEWING,
   };
 };
 
@@ -89,17 +108,20 @@ export const ideasSearch = (address: IdeasAddress): string => {
   if (address.source !== null) params.set(SOURCE, address.source);
   if (address.ideaId !== null) params.set(IDEA_PARAM, address.ideaId);
   if (address.capture) params.set(NEW, NEW_IDEA);
+  if (address.review) params.set(REVIEW, REVIEWING);
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
 };
 
-/** Another tab: its own default order, the filters kept, nothing open. */
+/** Another tab: its own default order, the filters kept where it has them, nothing open. */
 export const onTab = (address: IdeasAddress, tab: IdeaTab): IdeasAddress => ({
   ...address,
   tab,
   sort: DEFAULT_SORT[tab],
+  ...(isListTab(tab) ? {} : { kind: null, source: null }),
   ideaId: null,
   capture: false,
+  review: false,
 });
 
 /** Whether a filter narrows the list: its empty state is then "no ideas with these filters", with Clear. */
@@ -115,7 +137,7 @@ export interface IdeaGroup {
   readonly ideas: readonly Idea[];
 }
 
-const GROUPS: Readonly<Record<IdeaTab, readonly IdeaGroupId[]>> = {
+const GROUPS: Readonly<Record<IdeaListTab, readonly IdeaGroupId[]>> = {
   awaiting: ['new', 'evaluating'],
   decided: ['do', 'later', 'no'],
 };
@@ -128,7 +150,7 @@ const groupOf = (idea: Pick<Idea, 'state'>): IdeaGroupId | null => {
 };
 
 /** A tab's groups, each in the server's order, the empty ones left out. */
-export const groupsOf = (tab: IdeaTab, ideas: readonly Idea[]): readonly IdeaGroup[] =>
+export const groupsOf = (tab: IdeaListTab, ideas: readonly Idea[]): readonly IdeaGroup[] =>
   GROUPS[tab]
     .map((id) => ({ id, ideas: ideas.filter((idea) => groupOf(idea) === id) }))
     .filter((group) => group.ideas.length > 0);

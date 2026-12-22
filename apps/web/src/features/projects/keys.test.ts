@@ -108,6 +108,23 @@ describe('where a key is typing', () => {
     expect(typingAt(vote)).toBe(false);
     document.body.replaceChildren();
   });
+
+  test('the review session, a dialog over the page, takes its card’s keys (D-452: the one exception to the gate)', () => {
+    const session = inBody(document.createElement('div'));
+    session.setAttribute('role', 'dialog');
+    session.dataset['ideaReview'] = '';
+    const skip = document.createElement('button');
+    session.append(skip);
+    expect(typingAt(skip)).toBe(false);
+    // A menu or a dialog opened over it still holds its own keys.
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('button');
+    menu.append(item);
+    session.append(menu);
+    expect(typingAt(item)).toBe(true);
+    document.body.replaceChildren();
+  });
 });
 
 describe('a single key in Fikirler (D-452)', () => {
@@ -130,6 +147,18 @@ describe('a single key in Fikirler (D-452)', () => {
     expect(ideaKeyFrom(press('s'), 'panel')).toEqual({ kind: 'decide', value: 'later' });
     expect(ideaKeyFrom(press('h'), 'panel')).toEqual({ kind: 'decide', value: 'no' });
     for (const key of ['j', 'y', 's', 'h']) expect(ideaKeyFrom(press(key), 'row')).toBeNull();
+  });
+
+  test('on the review card the digits score, Y S H decide, J skips and K goes back; C captures nothing there', () => {
+    expect(ideaKeyFrom(press('8'), 'review')).toEqual({ kind: 'score', digit: '8' });
+    expect(ideaKeyFrom(press('j'), 'review')).toEqual({ kind: 'step', by: 1 });
+    expect(ideaKeyFrom(press('k'), 'review')).toEqual({ kind: 'step', by: -1 });
+    expect(ideaKeyFrom(press('Y', { shiftKey: true }), 'review')).toEqual({
+      kind: 'decide',
+      value: 'do',
+    });
+    expect(ideaKeyFrom(press('c'), 'review')).toBeNull();
+    expect(ideaKeyFrom(press('3', { metaKey: true }), 'review')).toBeNull();
   });
 
   test('the same gate: no modifier, composition, handled or held key; nor Projects’ I and D', () => {

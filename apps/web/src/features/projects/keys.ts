@@ -70,7 +70,8 @@ export const itemKeyFrom = (press: KeyPress, place: KeyPlace): ItemKey | null =>
 /**
  * What a key asks for in Fikirler (D-452): C captures an idea, a digit on an idea's row sets a step of its score (1–3 Impact,
  * 4–6 Effort, 7–9 Confidence), J and K step the open panel through the list, and Y, S and H decide in the panel (Yap, Sonra,
- * Hayır). The same gate as the module's other keys: no modifier, no composition, nothing handled already, no key held down.
+ * Hayır). On the review session's card the digits, Y, S and H do the same, J skips and K goes back; C does nothing there. The
+ * same gate as the module's other keys: no modifier, no composition, nothing handled already, no key held down.
  */
 export type IdeaKey =
   | { readonly kind: 'capture' }
@@ -78,8 +79,8 @@ export type IdeaKey =
   | { readonly kind: 'step'; readonly by: 1 | -1 }
   | { readonly kind: 'decide'; readonly value: 'do' | 'later' | 'no' };
 
-/** Where the focus is in Fikirler: an idea's row, the open panel, or elsewhere on the screen. */
-export type IdeaKeyPlace = 'row' | 'panel' | 'screen';
+/** Where the focus is in Fikirler: an idea's row, the open panel, the review session's card, or elsewhere on the screen. */
+export type IdeaKeyPlace = 'row' | 'panel' | 'review' | 'screen';
 
 const DECIDE_KEYS: Readonly<Record<string, 'do' | 'later' | 'no'>> = {
   y: 'do',
@@ -91,10 +92,10 @@ export const ideaKeyFrom = (press: KeyPress, place: IdeaKeyPlace): IdeaKey | nul
   if (press.metaKey || press.ctrlKey || press.altKey) return null;
   if (press.isComposing || press.defaultPrevented || press.repeat) return null;
   const key = press.key.length === 1 ? press.key.toLocaleLowerCase('en') : press.key;
-  if (key === 'c') return { kind: 'capture' };
-  if ((place === 'row' || place === 'panel') && /^[1-9]$/.test(key))
-    return { kind: 'score', digit: key };
-  if (place !== 'panel') return null;
+  // The review session covers the screen: nothing is captured from under it.
+  if (key === 'c') return place === 'review' ? null : { kind: 'capture' };
+  if (place !== 'screen' && /^[1-9]$/.test(key)) return { kind: 'score', digit: key };
+  if (place !== 'panel' && place !== 'review') return null;
   if (key === 'j' || key === 'k') return { kind: 'step', by: key === 'j' ? 1 : -1 };
   const value = DECIDE_KEYS[key];
   return value === undefined ? null : { kind: 'decide', value };
@@ -118,6 +119,11 @@ export const typingAt = (target: EventTarget | null): boolean => {
   return holder !== null && !(holder instanceof HTMLElement && isProjectsPanel(holder));
 };
 
-/** A Projects panel is a dialog only while it covers the phone's screen: its keys are still the screen's. */
+/**
+ * A Projects panel is a dialog only while it covers the phone's screen: its keys are still the screen's. The review session is a
+ * dialog over the whole page whose card takes its own keys (D-452).
+ */
 const isProjectsPanel = (holder: HTMLElement): boolean =>
-  holder.dataset['itemPanel'] !== undefined || holder.dataset['ideaPanel'] !== undefined;
+  holder.dataset['itemPanel'] !== undefined ||
+  holder.dataset['ideaPanel'] !== undefined ||
+  holder.dataset['ideaReview'] !== undefined;

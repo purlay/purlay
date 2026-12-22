@@ -8,12 +8,22 @@
  * panel J and K walk the list, Y, S and H open the decision. Never while typing, never with a modifier (`keys.ts`).
  */
 import type { Idea, IdeaKind, IdeaLevel, IdeaSort, IdeaSource } from '@purlay/types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useMembers } from '../../../data/queries';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link, useRoute } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
+import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
 import { ideaKeyFrom, typingAt, type IdeaKeyPlace } from '../keys';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -37,6 +47,7 @@ import {
   IDEA_TABS,
   ideasSearch,
   isFiltered,
+  isListTab,
   neighbourOf,
   onTab,
   readIdeasAddress,
@@ -49,8 +60,13 @@ import {
   type ScoreAxis,
 } from './ideas-model';
 import { useIdeaList } from './ideas-queries';
+import { lifecycleGroupsOf, lifecycleOrder } from './lifecycle-model';
 
-const TAB_GLYPH = { awaiting: 'tray', decided: 'check' } as const;
+/** Each its own chunk: the road when its tab opens, the review when a session does. */
+const LifecycleView = lazy(() => import('./lifecycle-view'));
+const ReviewSession = lazy(() => import('./review-session'));
+
+const TAB_GLYPH = { awaiting: 'tray', decided: 'check', lifecycle: 'trend' } as const;
 
 /** Where a key landed: an idea's row, the open panel (or nowhere, while it is open), or the screen. */
 const keyPlaceOf = (
@@ -112,9 +128,18 @@ const IdeasPlace = (): React.JSX.Element => {
   const describe = useDescribeFailure();
   const decides = useDecidesIdeas();
   const actions = useIdeaActions();
+  const phone = usePhone(useContext(NarrowPortContext));
   const ideas = useMemo(() => list.data?.pages.flatMap((page) => page.data) ?? [], [list.data]);
-  const groups = useMemo(() => groupsOf(address.tab, ideas), [address.tab, ideas]);
-  const order = useMemo(() => rowOrder(groups), [groups]);
+  const listTab = isListTab(address.tab) ? address.tab : null;
+  const groups = useMemo(
+    () => (listTab === null ? [] : groupsOf(listTab, ideas)),
+    [listTab, ideas],
+  );
+  const road = useMemo(() => (listTab === null ? lifecycleGroupsOf(ideas) : []), [listTab, ideas]);
+  const order = useMemo(
+    () => (listTab === null ? lifecycleOrder(road) : rowOrder(groups)),
+    [listTab, road, groups],
+  );
   // The idea it was asked on goes with it: J, K or another row never carry a step to an idea nobody pressed a digit on.
   const [askedStep, setAskedStep] = useState<{
     readonly ideaId: string;
@@ -124,6 +149,7 @@ const IdeasPlace = (): React.JSX.Element => {
   const [askedDecision, setAskedDecision] = useState<DecisionValue | null>(null);
   const [focusNext, setFocusNext] = useState<string | null>(null);
   const newIdea = useRef<HTMLButtonElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
 
   const open = useCallback(
     (ideaId: string): void => {
@@ -141,8 +167,10 @@ const IdeasPlace = (): React.JSX.Element => {
     if (focusRow(focusNext)) setFocusNext(null);
   }, [focusNext, order]);
 
-  // The screen's single keys (D-452).
+  // The screen's single keys (D-452); while a review covers it, the session's card takes its own (`review-session.tsx`).
+  const reviewing = address.review;
   useEffect(() => {
+    if (reviewing) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (typingAt(event.target)) return;
       const { place, ideaId } = keyPlaceOf(event.target, address.ideaId !== null);
@@ -191,7 +219,7 @@ const IdeasPlace = (): React.JSX.Element => {
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [address.ideaId, ideas, order, decides, actions, capture, open]);
+  }, [reviewing, address.ideaId, ideas, order, decides, actions, capture, open]);
 
   /**
    * Where the focus goes when the panel gives it up: the row asked for when it is drawn; else (an idea opened from a notice
@@ -218,11 +246,29 @@ const IdeasPlace = (): React.JSX.Element => {
     focusAfter(was);
   };
 
+  const review = (): void => {
+    go({ ...address, review: true, ideaId: null, capture: false });
+  };
+  const endReview = (next: IdeasAddress): void => {
+    go(next);
+    // The session gave the focus up: the button that opened it takes it back, never the body.
+    requestAnimationFrame(() => {
+      if (
+        !(document.activeElement instanceof HTMLElement) ||
+        document.activeElement === document.body
+      )
+        reviewButton.current?.focus();
+    });
+  };
+
   const head = (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-4 max-phone:gap-2">
       <h1 tabIndex={-1} className={cn(pageTitleClasses, 'min-w-0 flex-1')}>
         {t('projects.ideas.title')}
       </h1>
+      <WorkButton ref={reviewButton} height="primary" glyph="review" press="grown" onClick={review}>
+        {t('projects.ideas.review.open')}
+      </WorkButton>
       <WorkButton
         ref={newIdea}
         tier="primary"
@@ -270,34 +316,47 @@ const IdeasPlace = (): React.JSX.Element => {
     </nav>
   );
 
-  const filters = (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      <FilterMenu<IdeaKind>
-        label={t('projects.ideas.filter.kind')}
-        value={address.kind}
-        choices={['idea', 'bug']}
-        words={(kind) => t(`projects.ideas.kind.${kind}`)}
-        onChoose={(kind) => {
-          go({ ...address, kind, ideaId: null }, true);
-        }}
-      />
-      <FilterMenu<IdeaSource>
-        label={t('projects.ideas.filter.source')}
-        value={address.source}
-        choices={IDEA_SOURCE_CHOICES}
-        words={(source) => t(`projects.ideas.source.${source}`)}
-        onChoose={(source) => {
-          go({ ...address, source, ideaId: null }, true);
-        }}
-      />
-      <SortMenu
-        value={address.sort}
-        onChoose={(sort) => {
-          go({ ...address, sort }, true);
-        }}
-      />
-    </div>
-  );
+  // Fikirden ürüne is every idea on its road: no filter, no order to choose.
+  const filters =
+    listTab === null ? null : (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <FilterMenu<IdeaKind>
+          label={t('projects.ideas.filter.kind')}
+          value={address.kind}
+          choices={['idea', 'bug']}
+          words={(kind) => t(`projects.ideas.kind.${kind}`)}
+          onChoose={(kind) => {
+            go({ ...address, kind, ideaId: null }, true);
+          }}
+        />
+        <FilterMenu<IdeaSource>
+          label={t('projects.ideas.filter.source')}
+          value={address.source}
+          choices={IDEA_SOURCE_CHOICES}
+          words={(source) => t(`projects.ideas.source.${source}`)}
+          onChoose={(source) => {
+            go({ ...address, source, ideaId: null }, true);
+          }}
+        />
+        <SortMenu
+          value={address.sort}
+          onChoose={(sort) => {
+            go({ ...address, sort }, true);
+          }}
+        />
+      </div>
+    );
+
+  const more = list.hasNextPage
+    ? {
+        loading: list.isFetchingNextPage,
+        onMore: (): void => {
+          void list.fetchNextPage();
+        },
+      }
+    : null;
+  // The panel open beside the road at a desk: the road gives it its room, and its rows say their stage in words (S9).
+  const beside = listTab === null && address.ideaId !== null && !phone;
 
   let body: React.ReactNode;
   if (list.isPending) body = <IdeasWaiting />;
@@ -312,7 +371,7 @@ const IdeasPlace = (): React.JSX.Element => {
         onRetry={() => void list.refetch()}
       />
     );
-  else if (groups.length === 0)
+  else if (listTab === null ? road.length === 0 : groups.length === 0)
     body = (
       <IdeasEmpty
         tab={address.tab}
@@ -323,6 +382,20 @@ const IdeasPlace = (): React.JSX.Element => {
         }}
       />
     );
+  else if (listTab === null)
+    body = (
+      <Suspense fallback={<IdeasWaiting />}>
+        <LifecycleView
+          ideas={ideas}
+          groups={road}
+          address={address}
+          slug={workspace.slug}
+          beside={beside}
+          whole={!list.hasNextPage}
+          more={more}
+        />
+      </Suspense>
+    );
   else
     body = (
       <IdeasList
@@ -331,16 +404,7 @@ const IdeasPlace = (): React.JSX.Element => {
         slug={workspace.slug}
         members={members}
         whole={!list.hasNextPage}
-        more={
-          list.hasNextPage
-            ? {
-                loading: list.isFetchingNextPage,
-                onMore: (): void => {
-                  void list.fetchNextPage();
-                },
-              }
-            : null
-        }
+        more={more}
       />
     );
 
@@ -348,7 +412,19 @@ const IdeasPlace = (): React.JSX.Element => {
     <WorkPage
       title={t('projects.ideas.title')}
       overlays={
-        address.ideaId === null ? null : (
+        address.review ? (
+          <Suspense fallback={null}>
+            <ReviewSession
+              members={members}
+              onClose={() => {
+                endReview({ ...address, review: false });
+              }}
+              onToDecided={() => {
+                endReview(onTab(address, 'decided'));
+              }}
+            />
+          </Suspense>
+        ) : address.ideaId === null ? null : (
           <IdeaPanel
             key="idea-panel"
             ideaId={address.ideaId}
@@ -381,10 +457,13 @@ const IdeasPlace = (): React.JSX.Element => {
         )
       }
     >
-      {head}
-      {tabs}
-      {filters}
-      {body}
+      {/* Beside the panel the road keeps clear of it, so no row runs under it. */}
+      <div style={beside ? { marginRight: 'var(--size-item-panel)' } : undefined}>
+        {head}
+        {tabs}
+        {filters}
+        {body}
+      </div>
       {address.capture ? (
         <IdeaCapture
           onClose={() => {
@@ -422,6 +501,8 @@ const IdeasWaiting = (): React.JSX.Element => {
   );
 };
 
+const EMPTY_GLYPH = { awaiting: 'idea', decided: 'check', lifecycle: 'trend' } as const;
+
 const IdeasEmpty = ({
   tab,
   filtered,
@@ -447,16 +528,10 @@ const IdeasEmpty = ({
   return (
     <WorkState
       className="mt-4"
-      glyph={tab === 'awaiting' ? 'idea' : 'check'}
-      title={t(
-        tab === 'awaiting' ? 'projects.ideas.empty.awaiting' : 'projects.ideas.empty.decided',
-      )}
-      body={t(
-        tab === 'awaiting'
-          ? 'projects.ideas.empty.awaitingBody'
-          : 'projects.ideas.empty.decidedBody',
-      )}
-      {...(tab === 'awaiting'
+      glyph={EMPTY_GLYPH[tab]}
+      title={t(`projects.ideas.empty.${tab}`)}
+      body={t(`projects.ideas.empty.${tab}Body`)}
+      {...(tab !== 'decided'
         ? {
             actions: (
               <WorkButton tier="primary" glyph="plus" press="grown" onClick={onCapture}>

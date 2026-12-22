@@ -12,12 +12,16 @@ import { HEALTH_WORD } from './health';
  * drawn row of a List or a Board asks for its due day each time it is drawn.
  */
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
-const dayFormat = (locale: Locale, withYear: boolean): Intl.DateTimeFormat => {
-  const key = `${locale}${withYear ? ' year' : ''}`;
+const dayFormat = (
+  locale: Locale,
+  withYear: boolean,
+  month: 'short' | 'long' = 'short',
+): Intl.DateTimeFormat => {
+  const key = `${locale}${withYear ? ' year' : ''} ${month}`;
   const known = dayFormats.get(key);
   if (known !== undefined) return known;
   const made = new Intl.DateTimeFormat(locale, {
-    month: 'short',
+    month,
     day: 'numeric',
     ...(withYear ? { year: 'numeric' } : {}),
     timeZone: 'UTC',
@@ -33,6 +37,10 @@ const asUtcDay = (day: string): number => {
 /** A due date as the calendar day it names, short ("Nov 21", "21 Kas"): read as UTC both ways, so no zone moves it. */
 export const shortDay = (locale: Locale, day: string): string =>
   dayFormat(locale, false).format(asUtcDay(day));
+
+/** A day with its month in full ("December 17", "17 Aralık"), as a sentence names it: a release's day in Fikirden ürüne. */
+export const longDay = (locale: Locale, day: string): string =>
+  dayFormat(locale, false, 'long').format(asUtcDay(day));
 
 /**
  * A day with its year ("Apr 20, 2027", "20 Nis 2027"), as a form's day field shows it: a project's dates are often months

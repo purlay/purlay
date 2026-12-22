@@ -158,6 +158,50 @@ export const projects = defineModule({
       'shortcuts.projects.inIdeas',
       'projectsIdeas',
     ),
+    // The review session's card takes its own keys (D-452); its letters and digits are single keys D-453 turns off, the
+    // arrows and Enter are not.
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewScore',
+      () => [['1…9']],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewDecide',
+      () => [['Y'], ['S'], ['H']],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewSave',
+      (k) => [[k.enter]],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewSkip',
+      () => [['J'], ['→']],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewBack',
+      () => [['K'], ['←']],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reviewEnd',
+      (k) => [[k.escape]],
+      undefined,
+      'shortcuts.projects.inReview',
+    ),
     shortcut(
       'shortcuts.group.projects',
       'shortcuts.projects.reorder',

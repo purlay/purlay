@@ -70,10 +70,13 @@ export const openIdeas = async (
       members: () => Promise.resolve([]),
       ideas: (_workspace, query) =>
         Promise.resolve({
+          // Fikirden ürüne reads every idea, merged ones included.
           data: ideas.filter((each) =>
-            query.view === 'decided'
-              ? each.state.status === 'decided'
-              : each.state.status === 'new' || each.state.status === 'evaluating',
+            query.view === 'lifecycle'
+              ? true
+              : query.view === 'decided'
+                ? each.state.status === 'decided'
+                : each.state.status === 'new' || each.state.status === 'evaluating',
           ),
           nextCursor: null,
         }),

@@ -36,6 +36,12 @@ Calendar appeared was My work's disabled tab with "Soon", which broke that rule 
    a saved Board view's definition through the existing `group` and `sort` fields (v1, no contract change). A Board view
    that keeps a List's stage grouping opens by status. By person, Card options offers the status colour for a card's edge;
    how to move a card is said at the foot of Card options, as the toolbar has no room for it beside Group and Sort.
+   **By priority** (2026-12-22, #2209, no contract change): `group=priority`, the grouping the List already keeps, draws a
+   column per priority in the List's group order (Urgent, High, Medium, Low), No priority last, each head the List's
+   priority group pill. A card carried to a column takes that priority through the item's one change (the settle, the
+   conflict note, Undo); a card does not repeat its priority there, and Card options offers no priority colour for its
+   edge, as it offers no status colour on columns of statuses. Hidden columns (D-464) are kept by the priority's own key.
+   A Board link or saved Board view that already held `group=priority` opened by status before, and opens by priority now.
 
 **Rejected.** Seeding example views on every demo project: data nobody made, and a reader cannot tell it from their team's.
 Timeline and Calendar as disabled tabs in the bar: the bar's tabs open things, and a tab that never opens is the "Soon" tab

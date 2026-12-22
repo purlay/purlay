@@ -46,6 +46,7 @@ export { sql } from 'kysely';
 export { expressionBuilder } from 'kysely';
 export type {
   AliasableExpression,
+  AliasedSelectQueryBuilder,
   Expression,
   ExpressionBuilder,
   RawBuilder,

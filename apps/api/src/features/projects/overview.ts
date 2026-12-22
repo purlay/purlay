@@ -15,15 +15,12 @@ import {
   type StageFacts,
   type User,
 } from '@purlay/types';
-import { createHash } from 'node:crypto';
-import type { AliasableExpression, Expression } from '@purlay/db';
-import manifest from '../../../../../package.json' with { type: 'json' };
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { blockerChainsOf, NOT_WIDENED, unestimatedOf, widenedFactsOf } from './overview-why';
 import { languageOf } from './projects';
-import { rowHash } from './row-hash';
 import type { ProjectsDb } from './schema';
+import { hashOf, sharedHashes, validatorOf } from './version-hash';
 
 const GROUP_ORDER: Readonly<Record<Health, number>> = { late: 0, at_risk: 1, on_track: 2, done: 3 };
 
@@ -440,99 +437,53 @@ export const overviewVersion = async (
 ): Promise<string> => {
   const workspaceId = context.workspaceId;
   const read = await executor
-    .selectNoFrom((eb) => {
-      // Each row's hash is seeded by its id (`rowHash`), so rows that trade a value are not a sum that stays the same.
-      const hashOf = (
-        id: Expression<string>,
-        columns: readonly Expression<unknown>[],
-      ): AliasableExpression<string> =>
-        eb.fn<string>('concat', [
-          eb.fn.countAll(),
-          eb.cast(eb.val(':'), 'text'),
-          eb.fn.sum(rowHash(eb, id, columns)),
-        ]);
-      return [
-        eb
-          .selectFrom('projects')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('name'),
-              inner.ref('key'),
-              inner.ref('lead_id'),
-              inner.ref('due_on'),
-              inner.ref('archived_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('projects'),
-        eb
-          .selectFrom('project_types')
-          .select((inner) => hashOf(inner.ref('id'), [inner.ref('contains')]).as('hash'))
-          .where('workspace_id', '=', workspaceId)
-          .as('types'),
-        eb
-          .selectFrom('work_items')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('project_id'),
-              inner.ref('type_id'),
-              inner.ref('parent_id'),
-              inner.ref('number'),
-              inner.ref('title'),
-              inner.ref('state'),
-              inner.ref('assignee_id'),
-              inner.ref('due_on'),
-              inner.ref('estimate_minutes'),
-              inner.ref('remaining_minutes'),
-              inner.ref('completed_at'),
-              inner.ref('created_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('items'),
-        eb
-          .selectFrom('work_item_links')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('kind'),
-              inner.ref('source_id'),
-              inner.ref('target_id'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('links'),
-        eb
-          .selectFrom('workspace_members')
-          .innerJoin('users', 'users.id', 'workspace_members.user_id')
-          .select((inner) =>
-            hashOf(inner.ref('users.id'), [
-              inner.ref('users.username'),
-              inner.ref('users.display_name'),
-              inner.ref('users.avatar_url'),
-              inner.ref('users.deleted_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_members.workspace_id', '=', workspaceId)
-          .as('people'),
-        eb.selectFrom('users').select('locale').where('id', '=', context.userId).as('locale'),
-      ];
-    })
+    .selectNoFrom((eb) => [
+      eb
+        .selectFrom('projects')
+        .select((inner) =>
+          hashOf(inner, inner.ref('id'), [
+            inner.ref('name'),
+            inner.ref('key'),
+            inner.ref('lead_id'),
+            inner.ref('due_on'),
+            inner.ref('archived_at'),
+          ]).as('hash'),
+        )
+        .where('workspace_id', '=', workspaceId)
+        .as('projects'),
+      eb
+        .selectFrom('work_items')
+        .select((inner) =>
+          hashOf(inner, inner.ref('id'), [
+            inner.ref('project_id'),
+            inner.ref('type_id'),
+            inner.ref('parent_id'),
+            inner.ref('number'),
+            inner.ref('title'),
+            inner.ref('state'),
+            inner.ref('assignee_id'),
+            inner.ref('due_on'),
+            inner.ref('estimate_minutes'),
+            inner.ref('remaining_minutes'),
+            inner.ref('completed_at'),
+            inner.ref('created_at'),
+          ]).as('hash'),
+        )
+        .where('workspace_id', '=', workspaceId)
+        .as('items'),
+      ...sharedHashes(eb, workspaceId),
+      eb.selectFrom('users').select('locale').where('id', '=', context.userId).as('locale'),
+    ])
     .executeTakeFirstOrThrow();
-  return createHash('sha256')
-    .update(
-      JSON.stringify([
-        manifest.version,
-        context.userId,
-        today,
-        depth,
-        read.projects,
-        read.types,
-        read.items,
-        read.links,
-        read.people,
-        read.locale,
-      ]),
-    )
-    .digest('base64url')
-    .slice(0, 32);
+  return validatorOf([
+    context.userId,
+    today,
+    depth,
+    read.projects,
+    read.types,
+    read.items,
+    read.links,
+    read.people,
+    read.locale,
+  ]);
 };

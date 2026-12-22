@@ -389,7 +389,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-dashboard-validator-misses-links',
     why: 'a link made answers 304 over a dashboard whose blocked counts it changed (plan G2)',
     file: 'apps/api/src/features/projects/dashboard.ts',
-    find: '        read.links,\n',
+    find: '    read.links,\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
@@ -1053,6 +1053,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
   },
   {
+    id: 'projects-overview-validator-misses-the-lead',
+    why: 'a project given another lead answers 304 over an overview that still names the old one (#2241)',
+    file: 'apps/api/src/features/projects/overview.ts',
+    find: "inner.ref('lead_id'),",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/version-hash.integration.test.ts'],
+  },
+  {
     id: 'projects-owner-cannot-delete-others',
     why: 'an owner cannot delete an item somebody else made, and a workspace cannot clean up after a member (D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -1470,6 +1478,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     replace:
       '      : await tellAssignee(transaction, inbox, context, { ...row, assignee_id: before.assignee_id });',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-validators-miss-a-members-picture',
+    why: 'a member’s new picture answers 304 over the dashboard and the overview, which both show the old one (#2241)',
+    file: 'apps/api/src/features/projects/version-hash.ts',
+    find: "inner.ref('users.avatar_url'),",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/version-hash.integration.test.ts'],
   },
   {
     id: 'purge-forgets-a-modules-table',

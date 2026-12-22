@@ -8,7 +8,6 @@
  * time as the viewer's do. The answer is laid out in one order (projects by id, days ascending), so the same rows always hash
  * to the same validator.
  */
-import { createHash } from 'node:crypto';
 import {
   dashboardWindow,
   statusKinds,
@@ -19,14 +18,12 @@ import {
   type ProjectDashboard,
   type User,
 } from '@purlay/types';
-import type { AliasableExpression, Expression } from '@purlay/db';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import manifest from '../../../../../package.json' with { type: 'json' };
 import { hasOpenBlocker } from './blocked';
 import { dayOf } from './dates';
-import { rowHash } from './row-hash';
 import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
+import { hashOf, sharedHashes, validatorOf } from './version-hash';
 
 /** The pattern a day is written in, `YYYY-MM-DD`, read in the database so the driver's own zone never takes part. */
 const DAY_FORMAT = 'YYYY-MM-DD';
@@ -589,107 +586,60 @@ export const dashboardVersion = async (
 ): Promise<string> => {
   const workspaceId = context.workspaceId;
   const read = await executor
-    .selectNoFrom((eb) => {
-      // Each row's hash is seeded by its id (`rowHash`), so rows that trade a value are not a sum that stays the same.
-      const hashOf = (
-        id: Expression<string>,
-        columns: readonly Expression<unknown>[],
-      ): AliasableExpression<string> =>
-        eb.fn<string>('concat', [
-          eb.fn.countAll(),
-          eb.cast(eb.val(':'), 'text'),
-          eb.fn.sum(rowHash(eb, id, columns)),
-        ]);
-      return [
-        eb
-          .selectFrom('projects')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('key'),
-              inner.ref('template_name'),
-              inner.ref('archived_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('projects'),
-        eb
-          .selectFrom('project_statuses')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('project_id'),
-              inner.ref('position'),
-              inner.ref('category'),
-              inner.ref('glyph'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('statuses'),
-        eb
-          .selectFrom('project_types')
-          .select((inner) => hashOf(inner.ref('id'), [inner.ref('contains')]).as('hash'))
-          .where('workspace_id', '=', workspaceId)
-          .as('types'),
-        eb
-          .selectFrom('work_items')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('project_id'),
-              inner.ref('type_id'),
-              inner.ref('parent_id'),
-              inner.ref('number'),
-              inner.ref('title'),
-              inner.ref('state'),
-              inner.ref('status_id'),
-              inner.ref('assignee_id'),
-              inner.ref('due_on'),
-              inner.ref('completed_at'),
-              inner.ref('created_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('items'),
-        // The links decide what is blocked (plan G2).
-        eb
-          .selectFrom('work_item_links')
-          .select((inner) =>
-            hashOf(inner.ref('id'), [
-              inner.ref('kind'),
-              inner.ref('source_id'),
-              inner.ref('target_id'),
-            ]).as('hash'),
-          )
-          .where('workspace_id', '=', workspaceId)
-          .as('links'),
-        eb
-          .selectFrom('workspace_members')
-          .innerJoin('users', 'users.id', 'workspace_members.user_id')
-          .select((inner) =>
-            hashOf(inner.ref('users.id'), [
-              inner.ref('users.username'),
-              inner.ref('users.display_name'),
-              inner.ref('users.avatar_url'),
-              inner.ref('users.deleted_at'),
-            ]).as('hash'),
-          )
-          .where('workspace_members.workspace_id', '=', workspaceId)
-          .as('people'),
-      ];
-    })
+    .selectNoFrom((eb) => [
+      eb
+        .selectFrom('projects')
+        .select((inner) =>
+          hashOf(inner, inner.ref('id'), [
+            inner.ref('key'),
+            inner.ref('template_name'),
+            inner.ref('archived_at'),
+          ]).as('hash'),
+        )
+        .where('workspace_id', '=', workspaceId)
+        .as('projects'),
+      eb
+        .selectFrom('project_statuses')
+        .select((inner) =>
+          hashOf(inner, inner.ref('id'), [
+            inner.ref('project_id'),
+            inner.ref('position'),
+            inner.ref('category'),
+            inner.ref('glyph'),
+          ]).as('hash'),
+        )
+        .where('workspace_id', '=', workspaceId)
+        .as('statuses'),
+      eb
+        .selectFrom('work_items')
+        .select((inner) =>
+          hashOf(inner, inner.ref('id'), [
+            inner.ref('project_id'),
+            inner.ref('type_id'),
+            inner.ref('parent_id'),
+            inner.ref('number'),
+            inner.ref('title'),
+            inner.ref('state'),
+            inner.ref('status_id'),
+            inner.ref('assignee_id'),
+            inner.ref('due_on'),
+            inner.ref('completed_at'),
+            inner.ref('created_at'),
+          ]).as('hash'),
+        )
+        .where('workspace_id', '=', workspaceId)
+        .as('items'),
+      ...sharedHashes(eb, workspaceId),
+    ])
     .executeTakeFirstOrThrow();
-  return createHash('sha256')
-    .update(
-      JSON.stringify([
-        manifest.version,
-        today,
-        zone,
-        read.projects,
-        read.statuses,
-        read.types,
-        read.items,
-        read.links,
-        read.people,
-      ]),
-    )
-    .digest('base64url')
-    .slice(0, 32);
+  return validatorOf([
+    today,
+    zone,
+    read.projects,
+    read.statuses,
+    read.types,
+    read.items,
+    read.links,
+    read.people,
+  ]);
 };

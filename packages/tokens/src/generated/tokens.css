@@ -195,7 +195,6 @@
   --border-default: #383c48;
   --composer-rest: #22252d;
   --composer-hover: #30343f;
-  --composer-focus: #434856;
   --composer-edge: #4f6ac2;
   --danger: #f87171;
   --warning: #f59e0b;
@@ -438,11 +437,10 @@
   --avatar-4: #e0ecf8;
   --avatar-5: #f3e3ee;
   --avatar-6: #eeeadb;
-  --focus-ring: #5479dd;
+  --focus-ring: #2563eb;
   --border-default: #cdd3e3;
   --composer-rest: #dfe4f0;
   --composer-hover: #cdd3e3;
-  --composer-focus: #b6bed2;
   --composer-edge: #5a80df;
   --danger: #ef4444;
   --warning: #d97706;
@@ -685,11 +683,10 @@
   --avatar-4: #1a3a5c;
   --avatar-5: #512a4c;
   --avatar-6: #3d3a24;
-  --focus-ring: #c4c4d8;
+  --focus-ring: #6f8fe8;
   --border-default: #44446e;
   --composer-rest: #34345a;
   --composer-hover: #42426e;
-  --composer-focus: #58588a;
   --composer-edge: #7378bd;
   --danger: #f87171;
   --warning: #f59e0b;

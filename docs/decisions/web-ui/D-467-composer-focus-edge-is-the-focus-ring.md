@@ -1,5 +1,7 @@
 # D-467. The composer's focused edge is the focus colour, 2px, as the message editor's — amends D-207 and D-318
 
+*Amended by D-470: `focus-ring` is `#2563eb` in light and `#6f8fe8` in midnight, Projects' focus colour; `composer-focus` is removed.*
+
 **Decided (the owner, 2026-12-22, from the chat UI/UX audit's B2, #2220; WCAG 2.2 §1.4.11 and the owner's standing rule for
 places to type).** D-207 gave the focused composer its own calmer edge (`composer-edge`), because the focus ring's blue, held
 for as long as somebody types, was the brightest thing on the dark screens; D-318 kept that blue a step calmer in dark. A later

@@ -57,7 +57,6 @@ export const colorTokens = [
   'border-default',
   'composer-rest',
   'composer-hover',
-  'composer-focus',
   'composer-edge',
   'danger',
   'warning',

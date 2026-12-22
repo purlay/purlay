@@ -1251,7 +1251,7 @@ Undo is reached by the keyboard.
 
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the
-`focus-ring` colour from its first frame, in both themes: the colour is set on every element, so switching the
+`focus-ring` colour, one in every module (D-470: light `#2563eb`, dark and midnight `#6f8fe8`), from its first frame: the colour is set on every element, so switching the
 ring on changes only its style and width and never fades it in from the text's own colour
 (`apps/web/e2e/focus.e2e.ts` holds it). A **tip** opens on keyboard focus and on the pointer's hover, never on focus the
 keyboard did not bring — a screen placing it, a touch (`:focus-visible` tells them apart): a tip opened then stayed over the

@@ -198,6 +198,10 @@ test.describe('Fikirler’s review and road', () => {
 
     const row = page.locator('[data-idea-row]', { hasText: shipped.title });
     await expect(row.locator('[data-mark]')).toHaveCount(6);
+    // The work it became is a link of its own on the row, never inside the row's (#2192).
+    const workLink = page.locator('li', { has: row }).locator('a[data-item-reference]');
+    await expect(workLink).toHaveAttribute('href', new RegExp(work));
+    await expect(row.locator('a')).toHaveCount(0);
     await row.click();
     const panel = page.locator('[data-idea-panel]');
     await expect(panel.getByRole('heading', { level: 2, name: shipped.title })).toBeFocused();

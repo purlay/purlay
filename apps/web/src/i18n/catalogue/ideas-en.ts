@@ -126,6 +126,11 @@ export const ideasEn = {
   'projects.ideas.panel.follow': 'Follow',
   'projects.ideas.panel.following': 'Following',
   'projects.ideas.panel.note': 'Note',
+  'projects.ideas.panel.work': 'Work',
+  'projects.ideas.panel.workSubItems': {
+    one: 'and {count} sub-item',
+    other: 'and {count} sub-items',
+  },
   'projects.ideas.panel.bug': 'Bug details',
   'projects.ideas.panel.more': 'Notes and history',
   'projects.ideas.panel.notes': 'Notes',

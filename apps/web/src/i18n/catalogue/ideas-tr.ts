@@ -135,6 +135,8 @@ export const ideasTr: Words = {
   'projects.ideas.panel.follow': 'Takip et',
   'projects.ideas.panel.following': 'Takip ediliyor',
   'projects.ideas.panel.note': 'Not',
+  'projects.ideas.panel.work': 'İş',
+  'projects.ideas.panel.workSubItems': { other: 've {count} alt iş' },
   'projects.ideas.panel.bug': 'Hatanın ayrıntıları',
   'projects.ideas.panel.more': 'Notlar ve geçmiş',
   'projects.ideas.panel.notes': 'Notlar',

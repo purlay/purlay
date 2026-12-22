@@ -4,11 +4,11 @@
  * each row says its stage in words (S9).
  */
 import { describe, expect, test } from 'bun:test';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { openIdeas as open } from '../testing/idea-screen-world';
-import { aDecidedIdea, anIdea } from '../testing/idea-world';
+import { aDecidedIdea, anIdea, aReferencedWork, resolving } from '../testing/idea-world';
 import { must, settle } from '../testing/project-world';
 
 installDom();
@@ -91,6 +91,38 @@ describe('Fikirden ürüne', () => {
     expect(rowOf('Takvimde pazartesi').textContent).toContain('Planned, v0.16.0');
     // A Sonra is named by its stage, then its decision and day of return: never "Later, Later".
     expect(rowOf('Emoji tepkileri').textContent).toMatch(/Stopped, Later, Back on/);
+    view.unmount();
+  });
+
+  test('a row with work links it by key beside the row, never inside it; Tab reaches it only from the row Tab reaches', async () => {
+    const work = aReferencedWork();
+    const planned = aDecidedIdea('do', {
+      title: 'Takvimde pazartesi',
+      works: [{ itemId: work.id, state: 'open', started: true, finishedAt: null }],
+    });
+    // The shipped idea's row comes first; its work is not this reader's, so it is said unavailable, not linked.
+    const { view } = await open(
+      [shipped, waiting, planned],
+      { referencedItems: resolving(work) },
+      '?tab=lifecycle',
+    );
+    expect(must(rowOf('Modülün yerleri').closest('li')).textContent).toContain('Unavailable');
+    const link = view.getByRole('link', { name: /^KDK-13, Şube açılışı/ });
+    expect(link.getAttribute('href')).toContain(work.id);
+    expect(link.closest('[data-idea-row]')).toBeNull();
+    expect(must(link.closest('li')).textContent).toContain('Takvimde pazartesi');
+    // The first row is the one Tab reaches; this row is not, so neither is its work.
+    expect(rowOf('Takvimde pazartesi').tabIndex).toBe(-1);
+    expect(link.tabIndex).toBe(-1);
+    act(() => {
+      rowOf('Takvimde pazartesi').focus();
+    });
+    await settle();
+    expect(link.tabIndex).toBe(0);
+    // An idea with no work draws no link.
+    expect(
+      must(rowOf('Takvim görünümü').closest('li')).querySelector('a:not([data-idea-row])'),
+    ).toBeNull();
     view.unmount();
   });
 

@@ -124,10 +124,12 @@ const ItemChip = ({
   item,
   slug,
   workspaceId,
+  tabIndex,
 }: {
   readonly item: ReferencedItem;
   readonly slug: string;
   readonly workspaceId: string;
+  readonly tabIndex: number | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { navigate } = useRoute();
@@ -155,6 +157,7 @@ const ItemChip = ({
           data-glyph={item.archived ? undefined : look.shape}
           // The ring on the chip itself, 2px with no gap, as every lone control draws it (`index.css`).
           data-ring-on=""
+          tabIndex={tabIndex}
           className={cn(
             CHIP,
             'group cursor-pointer transition-shadow duration-hover ease-standard',
@@ -232,12 +235,14 @@ const LiveReference = ({
   id,
   label,
   written,
+  tabIndex,
 }: {
   readonly workspaceId: string;
   readonly slug: string;
   readonly id: string;
   readonly label: string;
   readonly written: boolean;
+  readonly tabIndex: number | undefined;
 }): React.ReactNode => {
   const { t } = useI18n();
   const view = useReferencedItem(workspaceId, id);
@@ -277,23 +282,25 @@ const LiveReference = ({
       return written ? (
         <WrittenChip item={view.item} />
       ) : (
-        <ItemChip item={view.item} slug={slug} workspaceId={workspaceId} />
+        <ItemChip item={view.item} slug={slug} workspaceId={workspaceId} tabIndex={tabIndex} />
       );
   }
 };
 
 /**
  * A reference as the renderer draws it: a chip in a workspace that runs projects, the author's label anywhere else; `written`,
- * as the formatted editor draws it while it is written.
+ * as the formatted editor draws it while it is written. `tabIndex`, for a chip in a list whose rows Tab reaches one at a time.
  */
 export const ItemReference = ({
   id,
   label,
   written = false,
+  tabIndex,
 }: {
   readonly id: string;
   readonly label: string;
   readonly written?: boolean;
+  readonly tabIndex?: number;
 }): React.ReactNode => {
   const scope = useWorkspaceIfAny();
   const runs = useRunsIfAny('projects');
@@ -306,6 +313,7 @@ export const ItemReference = ({
       id={id}
       label={shown}
       written={written}
+      tabIndex={tabIndex}
     />
   );
 };

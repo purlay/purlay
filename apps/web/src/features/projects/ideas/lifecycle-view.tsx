@@ -2,8 +2,9 @@
  * Fikirden ürüne, the road from idea to product (D-450 §8, approved design): one ratio bar with a segment per stage and its
  * counts, then the road's table, a row per idea under its group (Yayında by release, Yolda, Bekliyor, Durdu, Birleşti), each
  * row its title and key, the six steps it passed with the day each was reached, and its outcome (the release and in how many
- * days, the release it is headed for, its decision). With the panel open beside it, or on a phone, a row says its stage in
- * words instead of the six steps. A row opens the idea's panel; a merged idea's row opens the idea it went into. Read off
+ * days, the release it is headed for, its decision), and under the outcome the work it became, a link of its own drawn over the
+ * row's. With the panel open beside it, or on a phone, a row says its stage in words instead of the six steps. A row opens the
+ * idea's panel; a merged idea's row opens the idea it went into. Read off
  * `ideaStage` over each idea's work (`lifecycle-model.ts`); the stage is never stored.
  */
 import { ideaKey, type Idea } from '@purlay/types';
@@ -12,6 +13,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { ItemReference } from '../../content/references/item-reference';
 import { longDay, shortDay } from '../health-words';
 import { pillLook, type Hue } from '../parts/pill';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -392,8 +394,17 @@ const LifecycleRow = ({
       ? t('projects.ideas.decision.later')
       : t(`projects.ideas.stage.${trace.stage}`);
   const outcome = useOutcome(idea, intoKey);
+  const [work] = idea.works;
   return (
-    <li className="not-first:border-t-hairline border-table-divider">
+    // The row's state is the line's, its work's link included, which is drawn over the row's and is never in it.
+    <li
+      className={cn(
+        'relative not-first:border-t-hairline border-table-divider transition-colors duration-hover ease-standard',
+        address.ideaId === opens
+          ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
+          : 'hover:bg-table-hover',
+      )}
+    >
       <Link
         to="projectsIdeas"
         params={{ slug }}
@@ -402,10 +413,9 @@ const LifecycleRow = ({
         tabIndex={reachable ? 0 : -1}
         aria-current={address.ideaId === opens ? 'true' : undefined}
         className={cn(
-          'flex min-h-14 items-center gap-3 px-4 py-2 text-row text-ink no-underline transition-colors duration-hover ease-standard focus-visible:-outline-offset-focus max-phone:flex-wrap max-phone:gap-y-1 max-phone:py-3',
-          address.ideaId === opens
-            ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
-            : 'hover:bg-table-hover',
+          'flex min-h-14 items-center gap-3 px-4 py-2 text-row text-ink no-underline focus-visible:-outline-offset-focus max-phone:flex-wrap max-phone:gap-y-1 max-phone:py-3',
+          // Room at the row's foot for its work's link, under the outcome.
+          work !== undefined && 'pb-9 max-phone:pb-10',
         )}
       >
         <span
@@ -448,6 +458,16 @@ const LifecycleRow = ({
           {outcome.node}
         </span>
       </Link>
+      {/* The work it became, a link of its own: under the outcome at a desk, at the row's start on a phone, where the outcome is. */}
+      {work === undefined ? null : (
+        <span className="absolute right-4 bottom-2 flex max-w-col-progress justify-end max-phone:right-auto max-phone:left-4 max-phone:bottom-3 max-phone:justify-start">
+          <ItemReference
+            id={work.itemId}
+            label={t('projects.ideas.panel.work')}
+            tabIndex={reachable ? 0 : -1}
+          />
+        </span>
+      )}
     </li>
   );
 };

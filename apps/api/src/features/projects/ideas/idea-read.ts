@@ -424,6 +424,9 @@ export const worksOf = async (
     .where('idea_work_items.workspace_id', '=', workspaceId)
     .where('idea_work_items.idea_id', 'in', ideaIds)
     .orderBy('idea_work_items.idea_id')
+    // The idea's own work first, then its sub-items in their order, as the GitHub issue reads them (`work-item-github.ts`).
+    .orderBy('work.depth')
+    .orderBy('work.number')
     .orderBy('work.id')
     .execute();
   const byIdea = new Map<string, { works: IdeaWork[]; milestones: Map<string, Milestone> }>();

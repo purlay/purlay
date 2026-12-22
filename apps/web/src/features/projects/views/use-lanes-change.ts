@@ -13,7 +13,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { SAVED_VIEW_HIDDEN_LANES_MAX } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
-import { groupingLaneKeys, type BoardLane } from './board-lanes';
+import { groupingLaneKeys, type BoardGrouping, type BoardLane } from './board-lanes';
 import type { ProjectWork, WorkActions } from './project-views';
 import { lanesOf } from './view-state';
 
@@ -60,7 +60,7 @@ const focusTarget = (column: HTMLElement | undefined): HTMLElement | null =>
 export const useLanesChange = ({
   work,
   actions,
-  byPerson,
+  grouping,
   allLanes,
   hiddenKeys,
   emptyHidden,
@@ -69,7 +69,7 @@ export const useLanesChange = ({
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
-  readonly byPerson: boolean;
+  readonly grouping: BoardGrouping;
   /** Every column of the grouping, before the view leaves any out. */
   readonly allLanes: readonly BoardLane[];
   readonly hiddenKeys: ReadonlySet<string>;
@@ -82,12 +82,12 @@ export const useLanesChange = ({
   const keys = useMemo(
     () =>
       groupingLaneKeys({
-        byPerson,
+        grouping,
         statuses: work.project.statuses,
         members: work.members,
         items: work.allItems ?? work.items,
       }),
-    [byPerson, work.project.statuses, work.members, work.allItems, work.items],
+    [grouping, work.project.statuses, work.members, work.allItems, work.items],
   );
   // The keys a write keeps: the grouping's own, so what it writes never passes the cap with keys that draw nothing.
   const kept = useMemo(() => [...hiddenKeys].filter((key) => keys.has(key)), [hiddenKeys, keys]);

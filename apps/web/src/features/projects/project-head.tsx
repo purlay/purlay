@@ -23,6 +23,7 @@ import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview, useReadOverviewRow } from './overview-query';
 import { CardOptionsMenu } from './parts/card-options-menu';
+import { BoardFieldGroupChoices, boardLaneField } from './views/board-field-group';
 import { ListDensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
 import { HealthPill } from './parts/health-pill';
@@ -687,6 +688,8 @@ export const ViewRow = memo(function ViewRow({
   const board = toolbar.view === 'board';
   // A phone's Sort chain, kept open while its options are shut (`SortChainSection`).
   const [chainOpen, setChainOpen] = useState(false);
+  // The single-select field the Board's columns are made of, while the view is grouped by one (F7).
+  const laneField = boardLaneField(toolbar.grouping, toolbar.fields);
   // More filters… opens once the menu has gone, anchored on the button whose menu asked for it: Filter, or a phone's options.
   const [moreAt, setMoreAt] = useState<MoreAt | null>(null);
   const moreNext = useRef<MoreAt | null>(null);
@@ -881,7 +884,10 @@ export const ViewRow = memo(function ViewRow({
       {BOARD_GROUP_CHOICES.map((choice) => (
         <WorkMenuChoice
           key={choice.value ?? 'status'}
-          checked={(toolbar.grouping === 'assignee' ? 'assignee' : null) === choice.value}
+          checked={
+            laneField === null &&
+            (toolbar.grouping === 'assignee' ? 'assignee' : null) === choice.value
+          }
           mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
           onSelect={() => {
             toolbar.onGrouping(choice.value);
@@ -890,6 +896,11 @@ export const ViewRow = memo(function ViewRow({
           {t(choice.label)}
         </WorkMenuChoice>
       ))}
+      <BoardFieldGroupChoices
+        fields={toolbar.fields}
+        chosen={laneField}
+        onChoose={toolbar.onGrouping}
+      />
     </WorkMenuGroup>
   );
   // The Board's columns: its grouping, then the check that leaves out the ones with no card (D-464). The menu stays open on
@@ -1044,11 +1055,12 @@ export const ViewRow = memo(function ViewRow({
               <WorkButton glyph="group" className="max-phone:hidden">
                 {t('projects.toolbar.group')}
                 <span className="font-normal text-ink-tertiary">
-                  {t(
-                    toolbar.grouping === 'assignee'
-                      ? 'projects.work.group.assignee'
-                      : 'projects.work.group.status',
-                  )}
+                  {laneField?.name ??
+                    t(
+                      toolbar.grouping === 'assignee'
+                        ? 'projects.work.group.assignee'
+                        : 'projects.work.group.status',
+                    )}
                 </span>
               </WorkButton>
             }
@@ -1065,7 +1077,7 @@ export const ViewRow = memo(function ViewRow({
             onCard={toolbar.onCard}
             density={toolbar.density}
             onDensity={toolbar.onDensity}
-            columnsAreStatuses={toolbar.grouping !== 'assignee'}
+            columnsAreStatuses={laneField === null && toolbar.grouping !== 'assignee'}
             {...(toolbar.editable ? { moveHint: t('projects.toolbar.dragHint') } : {})}
           />
         </>

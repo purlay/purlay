@@ -33,7 +33,11 @@ import { lookOf } from './row-parts';
 
 /** A column's hue: its status's tone; a person's column is grey. */
 export const laneHue = (work: ProjectWork, lane: BoardLane): Hue =>
-  lane.kind === 'status' ? lookOf(work, lane.status.id).hue : 'neutral';
+  lane.kind === 'status'
+    ? lookOf(work, lane.status.id).hue
+    : lane.kind === 'option' && lane.option !== null
+      ? hueOfTone(lane.option.tone)
+      : 'neutral';
 
 /** The tones' names in the Colour menu, by tone. */
 const TONE_WORDS = {
@@ -118,7 +122,10 @@ export const ColumnCount = ({
   );
 };
 
-/** A column's mark: its status's glyph, or the person's face (nobody's: a person's outline). */
+/**
+ * A column's mark: its status's glyph, the person's face (nobody's: a person's outline), or an option's dot in its tone (Empty's
+ * in the neutral one), as the List's cell marks an option (D-458).
+ */
 export const ColumnMark = ({
   work,
   lane,
@@ -127,6 +134,13 @@ export const ColumnMark = ({
   readonly lane: BoardLane;
 }): React.JSX.Element => {
   if (lane.kind === 'status') return <StatusGlyph shape={lookOf(work, lane.status.id).shape} />;
+  if (lane.kind === 'option')
+    return (
+      <span
+        aria-hidden="true"
+        className={cn('size-1-5 shrink-0 rounded-pill bg-current', DOT_TEXT[laneHue(work, lane)])}
+      />
+    );
   return lane.face === null ? (
     <WorkGlyph name="user" size="sm" className="shrink-0" />
   ) : (

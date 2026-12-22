@@ -150,7 +150,10 @@ describe('a project’s snapshot in the cache', () => {
       patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Yine' }));
     });
     expect(reader.result.current.title).toBe('Yine');
-    // The screen, which moves what the change moves, is told at the end of the change's turn: no timer has run.
+    // The screen, which moves what the change moves, is told at the end of the change's turn, a microtask after the row's own
+    // drawing (React's, queued as the row was told): no timer has run.
+    await Promise.resolve();
+    expect(seen).toEqual([]);
     await Promise.resolve();
     expect(seen).toEqual(['Yine']);
     // A row the snapshot no longer holds is drawn as it was given, until the screen lets it go.

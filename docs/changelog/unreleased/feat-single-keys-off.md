@@ -1,3 +1,0 @@
-### Added
-
-- **Keyboard** — single-key shortcuts can be turned off: one personal choice, Single-key shortcuts, at the top of the shortcut list (⌘/) and on the Keyboard shortcuts settings page, on by default and kept on the device for the person. Off, a letter or a digit pressed on its own does nothing where it was a shortcut, in every module — Projects' C, I, D, 1…9, J and K, Fikirler's 1…9, Y, S and H and its review session's keys, My work's M, the Calendar's N and T, the Timeline's T, and chat's T, R and E on a message — its key caps are not drawn and the list says which rows are off; shortcuts with Ctrl or ⌘, the arrows, Enter, Esc and the keys of an open menu work as before, as WCAG 2.1.4 asks (D-453)

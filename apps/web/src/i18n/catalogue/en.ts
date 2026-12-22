@@ -3385,6 +3385,7 @@ export const en = {
   'projects.panel.estimate': 'Estimate',
   'projects.panel.priority': 'Priority',
   'projects.panel.stage': 'Stage',
+  'projects.panel.idea': 'Idea',
   'projects.panel.description': 'Description',
   'projects.panel.description.placeholder': 'Add a description',
   'projects.panel.description.save': 'Save',

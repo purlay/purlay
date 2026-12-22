@@ -64,6 +64,21 @@ describe('the ideas endpoints', () => {
     ]);
   });
 
+  test('the idea a work item came from is asked by the item’s id, and is the page’s one idea or none', async () => {
+    const found = harness({ data: [idea], nextCursor: null });
+    expect(await found.api.ideaOfWorkItem(WORKSPACE, EVENT)).toEqual(idea);
+    expect(found.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${WORKSPACE}/ideas?workItemId=${EVENT}`,
+        body: undefined,
+      },
+    ]);
+    expect(
+      await harness({ data: [], nextCursor: null }).api.ideaOfWorkItem(WORKSPACE, EVENT),
+    ).toBeNull();
+  });
+
   test('one idea is read by its id or its key with its notes and history', async () => {
     const note: IdeaNote = {
       id: EVENT,

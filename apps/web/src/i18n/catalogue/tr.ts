@@ -3315,6 +3315,7 @@ export const tr = {
   'projects.panel.estimate': 'Tahmin',
   'projects.panel.priority': 'Öncelik',
   'projects.panel.stage': 'Aşama',
+  'projects.panel.idea': 'Fikir',
   'projects.panel.description': 'Açıklama',
   'projects.panel.description.placeholder': 'Açıklama ekleyin',
   'projects.panel.description.save': 'Kaydet',

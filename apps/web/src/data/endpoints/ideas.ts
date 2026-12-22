@@ -53,6 +53,15 @@ export interface IdeasApi {
     messageId: string,
     signal?: AbortSignal,
   ) => Promise<Idea | null>;
+  /**
+   * The idea a work item came from (its own item, or a sub-item the convert made), or `null` for an item no idea became (the
+   * item panel's Idea row).
+   */
+  readonly ideaOfWorkItem: (
+    workspaceId: string,
+    itemId: string,
+    signal?: AbortSignal,
+  ) => Promise<Idea | null>;
   /** A capture, by the client's own id: the same id sent again answers the idea it made. */
   readonly captureIdea: (workspaceId: string, input: CaptureIdeaRequest) => Promise<Idea>;
   /**
@@ -119,6 +128,15 @@ export const createIdeasApi = (http: Http): IdeasApi => ({
       ideasOf(workspaceId),
       IdeaPage,
       options({ query: { messageId } }, signal),
+    );
+    return page.data[0] ?? null;
+  },
+  ideaOfWorkItem: async (workspaceId, itemId, signal): Promise<Idea | null> => {
+    const page = await http.request(
+      'GET',
+      ideasOf(workspaceId),
+      IdeaPage,
+      options({ query: { workItemId: itemId } }, signal),
     );
     return page.data[0] ?? null;
   },

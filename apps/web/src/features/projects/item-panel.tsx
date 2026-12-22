@@ -124,6 +124,7 @@ import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 import { useSingleKeys } from '../shortcuts/single-keys-context';
 
 const ItemComments = lazy(() => import('./item-comments'));
+const ItemIdea = lazy(() => import('./ideas/item-idea'));
 
 /** The words for an item's own field another person changed; a project's field is named by its name (`fieldWord`). */
 const FIELD_WORDS: Readonly<Record<Exclude<ConflictField, ValueField>, PlainKey>> = {
@@ -248,7 +249,7 @@ const ItemPanel = ({
   const { t, locale } = useI18n();
   // J and K are single keys: their caps go with them while they are off (D-453).
   const { shown } = useSingleKeys();
-  const { workspace } = useWorkspace();
+  const { workspace, access } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
@@ -875,6 +876,12 @@ const ItemPanel = ({
               </span>
             )}
           </Prop>
+          {/* The idea it came from (#2192): a guest never sees Fikirler, so is not asked. */}
+          {access.kind === 'guest' ? null : (
+            <Suspense fallback={null}>
+              <ItemIdea itemId={row.id} />
+            </Suspense>
+          )}
         </dl>
         <ItemFieldsSection
           item={row}

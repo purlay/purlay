@@ -462,6 +462,8 @@ export const open = async ({
         itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         itemFollow: () => Promise.resolve({ following: false }),
+        // No item came from an idea, unless a test says.
+        ideaOfWorkItem: () => Promise.resolve(null),
         ...over,
       }),
     },

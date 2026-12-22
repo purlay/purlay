@@ -919,6 +919,12 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'MESSAGE_NOT_FOUND',
     visibility: MESSAGE,
   },
+  // "Fikre dönüştür" (D-460): a fresh id each time, so the control of each message makes its own idea.
+  'POST /api/messages/:messageId/idea': {
+    refusal: 'MESSAGE_NOT_FOUND',
+    body: (now) => ({ id: messageId(now), title: 'Crossing' }),
+    visibility: MESSAGE,
+  },
   'GET /api/workspaces/:workspaceId/work-items': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },

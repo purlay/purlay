@@ -1145,14 +1145,15 @@ beyond the threshold is held by review.
 | Module | Requires | Optional | Provides |
 |---|---|---|---|
 | `chat` | — | `projects` | — |
-| `projects` | — | — | `projects.records` |
+| `projects` | — | — | `projects.records`, `projects.ideas` |
 
 ### `chat`
 
 The first module (D-250): what the product was before it was a set of modules, carved out of the core in the steps of §10.
 §1 to §10 and D-250 describe it, so this section says only what a section must. **Requires** nothing, **optional**
 `projects` (D-391: a message refers to a work item through `uses: ['projects.records']`, and without projects no message refers to
-one), **provides** nothing, as its row says.
+one; D-460: a message its reader may read becomes an idea through `uses: ['projects.ideas']`, chat's route checking the message,
+and without projects there is no such route), **provides** nothing, as its row says.
 
 The **GitHub App's connection is the core's, not chat's** (D-461): a workspace's installation, a person's own
 authorization and the trips to GitHub and back (`github_app_installations`, `github_user_authorizations`,
@@ -1170,7 +1171,8 @@ no such event, and sweeps no expired trip (each is refused when read); D-461 say
 ### `projects`
 
 The work a workspace tracks (D-364): it absorbed issues, the second module (D-254), whose table is its `work_items`, and
-keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records`, as its row says.
+keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records` and
+`projects.ideas`, as its row says.
 
 - **Migration set.** `migrations/projects/0001_projects.sql` to `0031_projects_fields.sql`, twenty-eight tables owned
   by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
@@ -1229,6 +1231,8 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   found too (archiving takes it off the overview and the sidebar's list, not out of reach). A process without projects answers the
   source `off`.
 - **Records.** `projects.records` (`records.ts`) answers a `work_item` by its title and a `project` by its name, archived or not.
+- **Ideas from a message.** `projects.ideas` (`ideas/message-ideas.ts`, D-460) captures the idea a chat message becomes, for a
+  minted context that is no guest's, in the caller's transaction; chat has checked the message. One message is one idea.
 - **Web.** The Overview (`/w/:slug/projects`), My work (`projects/mine`, D-386), No project (`projects/none`), New project (`projects/new`), a project
   (`projects/p/:projectId`) and an item in its panel (`projects/i/:itemId`), with the module's own sidebar and views bar (D-376,
   D-379; `UX.md` §13), one `import()` from

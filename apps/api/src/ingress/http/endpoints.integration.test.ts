@@ -734,6 +734,14 @@ const STEPS: readonly Step[] = [
     status: 200,
   },
   {
+    id: 'captureIdeaFromMessage',
+    spec: (c) => ({
+      params: { messageId: c.rootId },
+      json: { id: anId(), title: 'The deploy is green' },
+    }),
+    status: 201,
+  },
+  {
     id: 'listMessageReminders',
     spec: (c) => ({ params: { workspaceId: c.workspaceId } }),
     status: 200,

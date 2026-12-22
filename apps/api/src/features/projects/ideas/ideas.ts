@@ -9,8 +9,12 @@
  * - **At most `IDEAS_PER_WORKSPACE_MAX` ideas** a workspace: the capture after the last is `409 IDEAS_LIMIT`, counted under the
  *   counter's row, after a repeat is answered.
  * - **Content compared as kept**: a name's edges are trimmed before it is stored, so a faithful repeat compares trimmed too.
- * - **From a chat message** (`source: 'chat'`) is not taken yet: whether the caller may read the message is chat's to say, and
- *   until chat offers that, no message id is stored unasked (`400` on `source`).
+ * - **From a chat message** (`source: 'chat'`) is never taken from a client here (`400` on `source`): whether the caller may read
+ *   the message is chat's to say, so no message id is stored unasked. Chat asks through the port projects provides
+ *   (`captureIdeaFromMessage`, `projects.ideas`, D-460), once it has found the message readable.
+ * - **One message, one idea.** A capture from a message that already became an idea answers that idea (`200`), whoever made it,
+ *   looked up under the counter's row, so two captures of one message make one idea and never spend a number. The id is answered
+ *   first, as any capture's: an id another person's idea holds is `409` still.
  */
 import type { CaptureIdeaRequest, Idea } from '@purlay/types';
 import { IDEAS_PER_WORKSPACE_MAX, messageId as newId } from '@purlay/types';
@@ -132,6 +136,21 @@ const requireRoomForIdea = async (transaction: ProjectsTx, workspaceId: string):
     });
 };
 
+/** The idea a message already became in the workspace, if any: the unique index allows one. */
+const ideaOfMessageId = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  messageId: string,
+): Promise<string | undefined> =>
+  (
+    await transaction
+      .selectFrom('ideas')
+      .select('id')
+      .where('workspace_id', '=', workspaceId)
+      .where('source_message_id', '=', messageId)
+      .executeTakeFirst()
+  )?.id;
+
 export const captureIdea = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -141,19 +160,61 @@ export const captureIdea = async (
   if (input.source === 'chat')
     throw invalid(
       'source',
-      'An idea from a chat message cannot be captured here yet: capture it from the web or a phone.',
+      'An idea from a chat message is captured from the message itself (POST /api/messages/:messageId/idea).',
     );
-  const content = contentOf(input);
+  return await capture(transaction, clock, context, input.id, contentOf(input));
+};
+
+/**
+ * A chat message the caller may read, as an idea (D-460): what the port `projects.ideas` runs, once chat has checked the message.
+ * Its title as the client chose it, no note, an idea and not a bug.
+ */
+export const captureIdeaFromMessage = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
+  input: { readonly id: string; readonly title: string; readonly messageId: string },
+): Promise<CapturedIdea> =>
+  await capture(transaction, clock, context, input.id, {
+    title: input.title.trim(),
+    note: null,
+    kind: 'idea',
+    severity: null,
+    environment: null,
+    steps: null,
+    expected: null,
+    actual: null,
+    source: 'chat',
+    source_message_id: input.messageId,
+  });
+
+const capture = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
+  id: string,
+  content: CapturedContent,
+): Promise<CapturedIdea> => {
   const last = await holdIdeaCounter(transaction, context.workspaceId);
-  if (await capturedBefore(transaction, context, input.id, content))
-    return { idea: await ideaById(transaction, context, input.id), made: false };
+  if (await capturedBefore(transaction, context, id, content))
+    return { idea: await ideaById(transaction, context, id), made: false };
+  // Under the counter's row, as every capture of the workspace is: a second capture of the message waits here and finds the first.
+  if (content.source_message_id !== null) {
+    const became = await ideaOfMessageId(
+      transaction,
+      context.workspaceId,
+      content.source_message_id,
+    );
+    if (became !== undefined)
+      return { idea: await ideaById(transaction, context, became), made: false };
+  }
   await requireRoomForIdea(transaction, context.workspaceId);
   const number = last + 1;
   const now = clock.now();
   const made = await transaction
     .insertInto('ideas')
     .values({
-      id: input.id,
+      id,
       workspace_id: context.workspaceId,
       number,
       ...content,
@@ -172,7 +233,7 @@ export const captureIdea = async (
     .insertInto('idea_followers')
     .values({
       workspace_id: context.workspaceId,
-      idea_id: input.id,
+      idea_id: id,
       user_id: context.userId,
       created_at: now,
     })
@@ -182,11 +243,11 @@ export const captureIdea = async (
     .values({
       id: newId(now),
       workspace_id: context.workspaceId,
-      idea_id: input.id,
+      idea_id: id,
       occurred_at: now,
       kind: 'captured',
       actor_id: context.userId,
     })
     .execute();
-  return { idea: await ideaById(transaction, context, input.id), made: true };
+  return { idea: await ideaById(transaction, context, id), made: true };
 };

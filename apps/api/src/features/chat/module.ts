@@ -41,9 +41,10 @@ export const chatModule = {
     optional: ['projects'],
     degrades: {
       projects:
-        'no message refers to a work item: words that would are refused, and an item has no messages that mention it',
+        'no message refers to a work item: words that would are refused, an item has no messages that mention it, and no message becomes an idea',
     },
-    uses: ['projects.records'],
+    // A message its reader may read becomes an idea in Fikirler through projects' door (D-460): chat checks the message.
+    uses: ['projects.records', 'projects.ideas'],
     provides: [],
     // Not a grant of the workspace in the first release of entitlements: chat's sockets and events are closed per process,
     // not per workspace, so a downgrade could not close them (D-289).

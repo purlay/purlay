@@ -462,7 +462,8 @@ const IdeaDetailInput = /* @__PURE__ */ Type.Union([
 /**
  * `POST /api/workspaces/:workspaceId/ideas` — the client makes the id (UUIDv7), so a repeated capture names the same row:
  * `201` made it, `200` it had been made, the same id with other content `409 IDEA_ID_REUSED`. The number is the server's.
- * A phone or a desk says so; chat adds the message the idea came from.
+ * A phone or a desk says so. Chat's shape, which names a message, is refused here (`400` on `source`): only chat can say whether
+ * the caller may read the message, so a message becomes an idea through chat's `POST /api/messages/:messageId/idea` (D-460).
  */
 export const CaptureIdeaRequest = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({
@@ -504,6 +505,17 @@ export const UpdateIdeaRequest = /* @__PURE__ */ FromClient(
   { minProperties: 1 },
 );
 export type UpdateIdeaRequest = Static<typeof UpdateIdeaRequest>;
+
+/**
+ * `POST /api/messages/:messageId/idea` — chat's door to Fikirler (D-460): the message the caller may read becomes an idea, new,
+ * from chat, under an id the client made and with the title it chose (the message's first sentence). One message is one idea:
+ * `201` made it, `200` answers the idea the message already became, whoever made it, or the one this id made before.
+ */
+export const IdeaFromMessageRequest = /* @__PURE__ */ FromClient({
+  id: Uuid,
+  title: IdeaTitle,
+});
+export type IdeaFromMessageRequest = Static<typeof IdeaFromMessageRequest>;
 
 /** `PUT /api/workspaces/:workspaceId/ideas/:ideaId/score` — Impact, Effort and Confidence together, or none of them. */
 export const ScoreIdeaRequest = /* @__PURE__ */ FromClient({

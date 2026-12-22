@@ -152,6 +152,7 @@ import {
   Idea,
   IdeaChange,
   IdeaDetailAnswer,
+  IdeaFromMessageRequest,
   IdeaNote,
   IdeaPage,
   IdeaQuery,
@@ -924,6 +925,15 @@ export const ENDPOINTS = [
     path: '/api/messages/:messageId/reminder',
     auth: 'session',
     responses: { 204: null },
+  }),
+  // "Fikre dönüştür" (D-460): chat checks the message, projects keeps the idea.
+  read({
+    id: 'captureIdeaFromMessage',
+    method: 'POST',
+    path: '/api/messages/:messageId/idea',
+    auth: 'session',
+    body: IdeaFromMessageRequest,
+    responses: { 201: Idea, 200: Idea },
   }),
   read({
     id: 'listMessageReminders',

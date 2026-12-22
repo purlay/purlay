@@ -2,6 +2,8 @@
 
 *Amended by D-423: a gap in the decision numbers is no longer an error anywhere, so neither the pull request's tolerance of item 6 nor whichever-merges-second renumbering is needed; the base branch's numbers are held instead.*
 
+*Amended 2026-12-22: WebKit no longer runs for a merge queue entry. It is reported and not required, so there it stopped nothing and repeated the pull request's run; the pull request's run and the weekly run of item 8 are its signal.*
+
 *Amended by D-442: the api-measurements family also leaves out the tokens, the module templates, the browser budget and the top-level documents, and a test walks the measured processes' imports to hold that.*
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-12)**, from the request to stop

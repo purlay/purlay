@@ -79,10 +79,14 @@ export const FieldHeads = ({
                   )}
                 >
                   {name}
+                  {/* A number's words stand at the end edge, over its values: its chevron goes to the start edge. */}
                   <WorkGlyph
                     name="chevron"
                     size="xs"
-                    className="ml-auto shrink-0 text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover/head:opacity-100 group-focus-visible/head:opacity-100 coarse:opacity-100"
+                    className={cn(
+                      'shrink-0 text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover/head:opacity-100 group-focus-visible/head:opacity-100 coarse:opacity-100',
+                      atEnd(field) ? 'order-first mr-auto' : 'ml-auto',
+                    )}
                   />
                 </button>
               }

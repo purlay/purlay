@@ -192,6 +192,40 @@ describe('the review session', () => {
     view.unmount();
   });
 
+  test('a later page that fails stops the reading and says so; its retry reads on and the session opens', async () => {
+    const first = anIdea({ number: 1, title: 'Sayfa bir' });
+    const second = anIdea({ number: 2, title: 'Sayfa iki' });
+    const asked: (string | undefined)[] = [];
+    let down = true;
+    const { view } = await open(
+      [],
+      {
+        ideas: (_workspace, query) => {
+          asked.push(query.cursor);
+          if (query.cursor === undefined)
+            return Promise.resolve({ data: [first], nextCursor: 'page-2' });
+          if (down) return Promise.reject(new Error('the second page is down'));
+          return Promise.resolve({ data: [second], nextCursor: null });
+        },
+      },
+      '?review=1',
+    );
+    expect(view.getByText('The ideas awaiting a decision could not be loaded')).toBeTruthy();
+    const tries = asked.length;
+    await settle();
+    expect(asked).toHaveLength(tries);
+    down = false;
+    fireEvent.click(
+      must(
+        [...sessionOf().querySelectorAll('button')].find((each) => each.textContent === 'Retry'),
+      ),
+    );
+    await settle();
+    expect(titleOf()).toBe('Sayfa bir');
+    expect(sessionOf().textContent).toContain('1 / 2');
+    view.unmount();
+  });
+
   test('with nothing awaiting a decision the session says so at once', async () => {
     const { view } = await open([], {}, '?review=1');
     expect(titleOf()).toBe('No idea awaits a decision');

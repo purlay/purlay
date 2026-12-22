@@ -99,9 +99,11 @@ const ReviewSession = ({
   const describe = useDescribeFailure();
 
   // Every page of what awaits a decision, then the queue, once: a decision made in the session never reorders it.
-  const { hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, data } = list;
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage, data } =
+    list;
   useEffect(() => {
-    if (session !== null || data === undefined) return;
+    // A page that failed stops the reading: its error is shown with a retry, never asked for again on its own.
+    if (session !== null || data === undefined || isFetchNextPageError) return;
     if (hasNextPage) {
       if (!isFetchingNextPage) void fetchNextPage();
       return;
@@ -110,7 +112,15 @@ const ReviewSession = ({
     const ideas = data.pages.flatMap((page) => page.data);
     setTaken(new Map(ideas.map((idea) => [idea.id, idea])));
     setSession(startReview(reviewQueue(ideas)));
-  }, [session, data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage]);
+  }, [
+    session,
+    data,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  ]);
 
   const over = session !== null && isOver(session);
   const done = useCallback((): void => {
@@ -119,24 +129,23 @@ const ReviewSession = ({
 
   let body: React.ReactNode;
   if (session === null) {
-    body =
-      list.isError && data === undefined ? (
-        <WorkError
-          className="mt-12"
-          title={t('projects.ideas.review.failed')}
-          body={describe(list.error)}
-          retryLabel={t('common.retry')}
-          failure={list.error}
-          onRetry={() => void list.refetch()}
-        />
-      ) : (
-        <WorkState
-          className="mt-12"
-          glyph="waiting"
-          title={t('projects.ideas.review.loading')}
-          body=""
-        />
-      );
+    body = list.isError ? (
+      <WorkError
+        className="mt-12"
+        title={t('projects.ideas.review.failed')}
+        body={describe(list.error)}
+        retryLabel={t('common.retry')}
+        failure={list.error}
+        onRetry={() => void (isFetchNextPageError ? fetchNextPage() : list.refetch())}
+      />
+    ) : (
+      <WorkState
+        className="mt-12"
+        glyph="waiting"
+        title={t('projects.ideas.review.loading')}
+        body=""
+      />
+    );
   } else if (over) {
     body = <ReviewSummary session={session} onClose={onClose} onToDecided={onToDecided} />;
   } else {
@@ -301,8 +310,8 @@ const ReviewCard = ({
       : t('projects.ideas.review.announce', {
           key: ideaKey(idea.number),
           at: format.number(session.at + 1),
+          // Not its title: the focus on the title says that already.
           total: format.number(session.queue.length),
-          title: idea.title,
         });
   useEffect(() => {
     if (!shown) return;

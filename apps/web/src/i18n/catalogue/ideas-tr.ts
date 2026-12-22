@@ -201,7 +201,7 @@ export const ideasTr: Words = {
   'projects.ideas.review.open': 'Gözden geçir',
   'projects.ideas.review.title': 'Gözden geçirme',
   'projects.ideas.review.position': 'Fikir {at} / {total}',
-  'projects.ideas.review.announce': '{key}, {at} / {total}, {title}',
+  'projects.ideas.review.announce': '{key}, {at} / {total}',
   'projects.ideas.review.shortcuts': 'Kısayollar',
   'projects.ideas.review.end': 'Bitir',
   'projects.ideas.review.close': 'Kapat',

@@ -191,7 +191,7 @@ export const ideasEn = {
   'projects.ideas.review.open': 'Review',
   'projects.ideas.review.title': 'Review',
   'projects.ideas.review.position': 'Idea {at} of {total}',
-  'projects.ideas.review.announce': '{key}, {at} of {total}, {title}',
+  'projects.ideas.review.announce': '{key}, {at} of {total}',
   'projects.ideas.review.shortcuts': 'Shortcuts',
   'projects.ideas.review.end': 'Finish',
   'projects.ideas.review.close': 'Close',

@@ -22,7 +22,8 @@ export const placeKey = (place: number): string => String(place);
 /** A value as the snapshot keeps it, from the API's; `null` where it names an option the field does not hold (made since). */
 export const compactOf = (field: ProjectField, value: FieldValue): SnapshotFieldValue | null => {
   if (field.kind === 'select') {
-    const at = typeof value === 'string' ? field.options.findIndex((each) => each.id === value) : -1;
+    const at =
+      typeof value === 'string' ? field.options.findIndex((each) => each.id === value) : -1;
     return at < 0 ? null : at;
   }
   if (field.kind === 'multi_select') {
@@ -38,7 +39,10 @@ export const compactOf = (field: ProjectField, value: FieldValue): SnapshotField
  * A row's value as the API writes it (an option by its id), for a request: `null` for none, and for a value of the wrong shape
  * or an option the field no longer holds, which no request should carry.
  */
-export const inputOf = (field: ProjectField, compact: SnapshotFieldValue | undefined): FieldValueInput => {
+export const inputOf = (
+  field: ProjectField,
+  compact: SnapshotFieldValue | undefined,
+): FieldValueInput => {
   if (compact === undefined) return null;
   if (field.kind === 'select')
     return typeof compact === 'number' ? (field.options[compact]?.id ?? null) : null;
@@ -78,7 +82,8 @@ export const rowValuesOf = (
 export const withRowValues = (row: SnapshotItem, values: RowValues | undefined): SnapshotItem => {
   if (values !== undefined && Object.keys(values).length > 0) return { ...row, values };
   if (row.values === undefined) return row;
-  const { values: _dropped, ...rest } = row;
+  const rest = { ...row };
+  delete rest.values;
   return rest;
 };
 
@@ -88,7 +93,7 @@ export const valuesWith = (
   key: string,
   value: SnapshotFieldValue | null,
 ): RowValues => {
-  const { [key]: _was, ...rest } = values ?? {};
+  const rest = Object.fromEntries(Object.entries(values ?? {}).filter(([held]) => held !== key));
   return value === null ? rest : { ...rest, [key]: value };
 };
 

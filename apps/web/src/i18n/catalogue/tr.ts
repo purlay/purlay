@@ -2731,6 +2731,7 @@ export const tr = {
   'projects.toolbar.groupStage': 'Aşama',
   'projects.toolbar.groupLabelFirst': 'Birden çok etiketi olan iş ilk etiketinin altında durur',
   'projects.toolbar.sort': 'Sırala',
+  'projects.toolbar.sortNamed': 'Sırala: {keys}',
   'projects.toolbar.sortLabel': 'Her gruptaki işleri sırala',
   'projects.toolbar.sortDirection': 'Yön',
   'projects.toolbar.sortAscending': 'Artan',

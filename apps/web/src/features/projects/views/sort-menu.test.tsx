@@ -103,6 +103,34 @@ const openChain = async (menu: HTMLElement, name = 'Sort chain'): Promise<HTMLEl
 const removeOf = (menu: HTMLElement, name: RegExp): HTMLElement =>
   within(menu).getByRole('menuitem', { name });
 
+describe('the Sort button (#2185)', () => {
+  test('names the chain’s first key and counts the rest, so a long chain does not widen it; its tip says every key', async () => {
+    const { view } = await drawDesk([
+      { key: 'priority', dir: 'desc' },
+      { key: 'due', dir: 'asc' },
+      { key: `f:${BUDGET.id}`, dir: 'asc' },
+    ]);
+    // Its name is the words it shows, as a voice command reads them; the keys "+2" stands for are its tip.
+    const button = view.getByRole('button', { name: 'Sort Priority +2' });
+    // Shown on the keyboard's focus as on the pointer's, and said as the button's description.
+    await person().tab();
+    expectFocusOn(button);
+    const tip = await view.findByRole('tooltip');
+    expect(tip.textContent).toBe('Sort: Priority, Due, Sözleşme bedeli');
+    expect(button.getAttribute('aria-describedby')).toBe(tip.id);
+    view.unmount();
+  });
+
+  test('with one key, or none, it says that key alone', async () => {
+    const one = await drawDesk([{ key: `f:${BUDGET.id}`, dir: 'asc' }]);
+    expect(one.view.getByRole('button', { name: 'Sort Sözleşme bedeli' })).toBeDefined();
+    one.view.unmount();
+    const none = await drawDesk([]);
+    expect(none.view.getByRole('button', { name: 'Sort Manual order' })).toBeDefined();
+    none.view.unmount();
+  });
+});
+
 describe('the Sort chain under the Sort menu (D-432, D-457)', () => {
   test('shut at first; Enter opens it and says so, the menu stays open, Enter again shuts it, and the focus stays on it', async () => {
     const { view } = await drawDesk([{ key: 'due', dir: 'asc' }]);

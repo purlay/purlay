@@ -2777,6 +2777,7 @@ export const en = {
   'projects.toolbar.groupStage': 'Stage',
   'projects.toolbar.groupLabelFirst': 'An item with several labels sits under its first',
   'projects.toolbar.sort': 'Sort',
+  'projects.toolbar.sortNamed': 'Sort: {keys}',
   'projects.toolbar.sortLabel': 'Sort items in each group',
   'projects.toolbar.sortDirection': 'Direction',
   'projects.toolbar.sortAscending': 'Ascending',

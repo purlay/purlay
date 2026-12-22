@@ -3,6 +3,7 @@ import type { ProjectField, User } from '@purlay/types';
 import { tr as trCatalogue } from '../../../i18n/catalogue/tr';
 import { createTranslate } from '../../../i18n/translate';
 import {
+  choicesInCell,
   fieldColumnOf,
   fieldColumnWidth,
   hintOf,
@@ -47,6 +48,22 @@ describe('a field’s column', () => {
     expect(fieldColumnOf(AMOUNT)).toBe(`f:${AMOUNT.id}`);
     expect(fieldColumnWidth({ kind: 'select', name: 'Aşama' })).toBe(132);
     expect(fieldColumnWidth(AMOUNT)).toBe(Math.ceil('Sözleşme bedeli'.length * 7.2 + 78));
+  });
+
+  test('a multi-select’s cell shows a later choice only whole, with room left for its “+n”', () => {
+    // The column is 194 px wide (its name's), 176 inside its padding and a measure's slack; each character here is 7 px.
+    const segment = { kind: 'multi_select', name: 'Müşteri segmenti' } as const;
+    const fits = (names: readonly string[]): number =>
+      choicesInCell(segment, names, (text) => text.length * 7);
+    expect(fits([])).toBe(0);
+    expect(fits(['Kamu kurumları ve belediyeler'])).toBe(1);
+    expect(fits(['Kurumsal', 'KOBİ'])).toBe(2);
+    expect(fits(['Kurumsal', 'KOBİ', 'Kamu', 'Bireysel'])).toBe(2);
+    // The scan's cell: the second would be cut to its first letter, so it is counted in the "+n" instead.
+    expect(fits(['Kamu kurumları', 'Özel sektör', 'KOBİ', 'Bireysel'])).toBe(1);
+    // Whole beside the first, but not with a "+n" after it as well.
+    expect(fits(['Kurumsal', 'Belediyeler'])).toBe(2);
+    expect(fits(['Kurumsal', 'Belediyeler', 'KOBİ'])).toBe(1);
   });
 
   test('an empty cell’s hint names what goes in, a number’s by its look', () => {

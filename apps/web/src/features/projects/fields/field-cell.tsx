@@ -2,7 +2,8 @@
  * A project's field in a List row (D-457, D-458): its value in the row's quieter voice, never a capsule (the row's one capsule
  * is its status), and its editor over the cell while it is edited.
  *
- * - **A choice** is its tone's dot and its name, as a label's mark; a multi-select's first two, then "+n".
+ * - **A choice** is its tone's dot and its name, as a label's mark; a multi-select's first, a second only whole
+ *   (`choicesInCell`), then "+n".
  * - **A number** stands at the cell's end in tabular figures, as its field shows it; a day as the List says one.
  * - **A person** is their face and name; one who left the workspace is a former member, faded.
  * - **A tick** is the check and Yes; no tick is blank, as every empty cell is.
@@ -23,8 +24,10 @@ import { shortDay } from '../health-words';
 import { Face } from '../parts/face';
 import { DOT_TEXT, hueOfTone } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
+import { controlTextWidth } from './control-text-width';
 import {
   atEnd,
+  choicesInCell,
   hintOf,
   noneOf,
   numberShown,
@@ -39,13 +42,10 @@ export type FieldColumns = ReadonlyMap<
   { readonly field: ProjectField; readonly place: number }
 >;
 
-/** How many of a multi-select's choices a cell shows before "+n": the approved screens' two. */
-const CHOICES_SHOWN = 2;
-
 /**
  * A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). A multi-select's first keeps its whole
- * name while the cell has room for it (`first`): a later one narrows a thousand times faster, so it is all but gone before
- * the first is cut, and a narrow cell reads one name, not two halves, its "+n" still inside it.
+ * name while the cell has room for it (`first`): a later one is drawn only where it was measured whole (`choicesInCell`), and
+ * should the measure be short (the fonts still coming) it narrows a thousand times faster, so the first is never cut for it and the "+n" stays inside.
  */
 const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element => (
   <span
@@ -84,7 +84,8 @@ export const fieldValueOf = (
   field: ProjectField,
   value: SnapshotFieldValue,
   people: readonly User[],
-  fit = CHOICES_SHOWN,
+  /** How many of a multi-select's choices are shown, wrapping (the panel's); a List cell's are what its column fits. */
+  fit?: number,
 ): React.JSX.Element | null => {
   switch (field.kind) {
     case 'select': {
@@ -94,13 +95,21 @@ export const fieldValueOf = (
     case 'multi_select': {
       const chosen = optionsOf(field, value);
       if (chosen.length === 0) return null;
-      const shown = chosen.slice(0, fit);
+      const shown = chosen.slice(
+        0,
+        fit ??
+          choicesInCell(
+            field,
+            chosen.map((option) => option.name),
+            controlTextWidth,
+          ),
+      );
       const more = chosen.length - shown.length;
       return (
         <span
           className={cn(
             'flex min-w-0 items-center gap-x-2',
-            fit > CHOICES_SHOWN && 'flex-wrap gap-y-1',
+            fit !== undefined && 'flex-wrap gap-y-1',
           )}
         >
           {shown.map((option, at) => optionMark(option, at === 0))}

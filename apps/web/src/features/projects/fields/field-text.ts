@@ -17,6 +17,7 @@ import {
   type SnapshotFieldValue,
   type User,
 } from '@purlay/types';
+import { lengthPx } from '@purlay/tokens';
 import type { Locale, PlainKey, Translate } from '../../../i18n/types';
 import { shortDay } from '../health-words';
 
@@ -46,6 +47,50 @@ export const fieldColumnWidth = (field: Pick<ProjectField, 'kind' | 'name'>): nu
     KIND_WIDTH[field.kind],
     Math.ceil(field.name.length * NAME_PX_PER_CHARACTER + HEAD_ROOM_BESIDE_NAME),
   );
+
+/** How many of a multi-select's choices a cell shows at most before "+n": the approved screens' two. */
+const CHOICES_IN_CELL = 2;
+
+/**
+ * What a cell's value has beside its words: the cell's padding (`px-2` each side), a mark's dot and its gap to its name
+ * (`size-1-5`, `gap-1-5`), and the gap between two marks and before the "+n" (`gap-x-2`).
+ */
+const CELL_PADDING = 2 * lengthPx['space-2'];
+const CHOICE_DOT_ROOM = 2 * lengthPx['space-1-5'];
+const CHOICE_GAP = lengthPx['space-2'];
+/** What a measure may be short by: a canvas sets no font features or tabular figures, which the cell's text has. */
+const MEASURE_SLACK = lengthPx['space-0-5'];
+
+/** How wide a text is in a cell's type (`text-control`), in pixels. */
+export type TextWidth = (text: string) => number;
+
+/** A text's width by the head's estimate per character, where no text can be measured (no canvas: a test's page). */
+export const estimatedWidth: TextWidth = (text) => text.length * NAME_PX_PER_CHARACTER;
+
+/**
+ * How many of a multi-select's chosen names its List cell shows: the first always, as much of it as fits; a later one only
+ * whole, and with room after it for the "+n" of those left. A choice that would be cut to a letter is counted in the "+n"
+ * instead. The column's width is fixed (it is never resized), so the names' widths alone decide it.
+ */
+export const choicesInCell = (
+  field: Pick<ProjectField, 'kind' | 'name'>,
+  names: readonly string[],
+  widthOf: TextWidth,
+): number => {
+  const room = fieldColumnWidth(field) - CELL_PADDING - MEASURE_SLACK;
+  const markWidth = (name: string): number => CHOICE_DOT_ROOM + widthOf(name);
+  let shown = Math.min(names.length, 1);
+  let used = names[0] === undefined ? 0 : markWidth(names[0]);
+  for (const name of names.slice(1, CHOICES_IN_CELL)) {
+    const after = used + CHOICE_GAP + markWidth(name);
+    const left = names.length - shown - 1;
+    const more = left > 0 ? CHOICE_GAP + widthOf(`+${String(left)}`) : 0;
+    if (after + more > room) break;
+    used = after;
+    shown += 1;
+  }
+  return shown;
+};
 
 /** A number stands at its cell's end, in tabular figures, as the Estimate does. */
 export const atEnd = (field: Pick<ProjectField, 'kind'>): boolean => field.kind === 'number';

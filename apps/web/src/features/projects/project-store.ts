@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type {
+  FieldValue,
   ProjectField,
   ProjectLabel,
   ProjectSnapshot,
@@ -22,6 +23,7 @@ import type {
   WorkItem,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { rowValuesOf, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
@@ -156,36 +158,60 @@ export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
         createdBy: item.createdBy,
       };
 
+/** An item as an answer says it: with the labels it wears (D-439) and its values (D-457), where the answer says them. */
+export type AnsweredItem = WorkItem & {
+  readonly labelIds?: readonly string[];
+  readonly fieldValues?: Readonly<Record<string, FieldValue>>;
+};
+
 /**
- * An item's answer as its row of the project's held snapshot, wearing its labels (D-439): its `labelIds` counted into the
- * snapshot's `labels`, as the snapshot sends them (`labelRefs`, left out when it wears none). An answer that does not say its
- * labels leaves those of `kept` (the row as it was, by default the held one). One wearing a label the held snapshot does not
- * know, made since it was read, keeps `kept`'s too, and says `unknownLabels`: the snapshot is to be read again once the row is
- * patched (a patch would otherwise take back the mark that it is stale).
+ * An item's answer as its row of the project's held snapshot, wearing its labels (D-439) and holding its values (D-457), as the
+ * snapshot sends them: its `labelIds` counted into the snapshot's `labels` (`labelRefs`), its `fieldValues` keyed by their
+ * fields' places (`values`), each left out when there is none. An answer that does not say its labels or its values leaves
+ * those of `kept` (the row as it was, by default the held one): a title saved never takes them off. One naming a label, a field
+ * or an option the held snapshot does not know, made since it was read, keeps `kept`'s of that kind too, and says
+ * `unknownRefs`: the snapshot is to be read again once the row is patched (a patch would otherwise take back the mark that it
+ * is stale).
  */
 export const answeredRowOf = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
-  item: WorkItem & { readonly labelIds?: readonly string[] },
+  item: AnsweredItem,
   kept?: SnapshotItem,
-): { readonly row: SnapshotItem | null; readonly unknownLabels: boolean } => {
+): { readonly row: SnapshotItem | null; readonly unknownRefs: boolean } => {
   const row = snapshotItemOf(item);
-  if (row === null) return { row: null, unknownLabels: false };
+  if (row === null) return { row: null, unknownRefs: false };
   const held = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId));
-  const keptRefs = (kept ?? (held === undefined ? undefined : snapshotRowOf(held.items, item.id)))
-    ?.labelRefs;
-  const wearing = (refs: readonly number[] | undefined): SnapshotItem =>
-    refs === undefined || refs.length === 0 ? row : { ...row, labelRefs: [...refs] };
-  if (item.labelIds === undefined) return { row: wearing(keptRefs), unknownLabels: false };
-  const places = new Map((held?.labels ?? []).map((label, at) => [label.id, at] as const));
-  const refs = item.labelIds.flatMap((labelId) => {
+  const keptRow = kept ?? (held === undefined ? undefined : snapshotRowOf(held.items, item.id));
+  const labels = labelRefsOf(item.labelIds, held?.labels ?? [], keptRow?.labelRefs);
+  const values =
+    item.fieldValues === undefined
+      ? { values: keptRow?.values, unknown: false }
+      : rowValuesOf(held?.fields ?? [], item.fieldValues);
+  const wearing =
+    labels.refs === undefined || labels.refs.length === 0
+      ? row
+      : { ...row, labelRefs: [...labels.refs] };
+  return {
+    row: withRowValues(wearing, values.unknown ? keptRow?.values : values.values),
+    unknownRefs: labels.unknown || values.unknown,
+  };
+};
+
+/** An answer's labels counted into the held labels; `kept`'s where it says none, or names one the held labels lack. */
+const labelRefsOf = (
+  labelIds: readonly string[] | undefined,
+  labels: readonly ProjectLabel[],
+  kept: readonly number[] | undefined,
+): { readonly refs: readonly number[] | undefined; readonly unknown: boolean } => {
+  if (labelIds === undefined) return { refs: kept, unknown: false };
+  const places = new Map(labels.map((label, at) => [label.id, at] as const));
+  const refs = labelIds.flatMap((labelId) => {
     const place = places.get(labelId);
     return place === undefined ? [] : [place];
   });
-  return refs.length === item.labelIds.length
-    ? { row: wearing(refs), unknownLabels: false }
-    : { row: wearing(keptRefs), unknownLabels: true };
+  return refs.length === labelIds.length ? { refs, unknown: false } : { refs: kept, unknown: true };
 };
 
 /**

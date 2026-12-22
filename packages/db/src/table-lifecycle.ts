@@ -340,6 +340,12 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
     },
     'with-parent',
   ),
+  // A work item's GitHub issue or pull request: the work's record, not its linker's; `created_by` keeps naming the anonymised
+  // account (D-256), and the link goes with its item (D-454, `projects/0032`).
+  work_item_github_links: decided('anonymised', 'with-parent'),
+  // An attempt to open an issue for an item, as chat's `github_operations`: the actor's row stays under the anonymised account,
+  // and `sweep:github-operations` deletes it thirty days after its last change.
+  work_item_github_operations: decided('anonymised', 'swept'),
   // A person's own section of My work for an item assigned to them: theirs, so it goes with them, and with the item; given to
   // somebody else, or left by its person, the item's placement goes too (D-386, `projects/0026`).
   my_work_placements: decided('deleted', 'with-parent'),

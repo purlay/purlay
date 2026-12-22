@@ -1,7 +1,7 @@
-# Runbook: the migrations of Fikirler and of project fields (planned for v0.19.0)
+# Runbook: the migrations of Fikirler, of project fields and of an idea's GitHub issue (planned for v0.19.0)
 
-What upgrading a server to the release that first carries `projects/0030_projects_ideas` and `projects/0031_projects_fields`
-does to its database, what to do
+What upgrading a server to the release that first carries `projects/0030_projects_ideas`, `projects/0031_projects_fields` and
+`projects/0032_projects_work_item_github` does to its database, what to do
 before it, how to see that it worked, and how to go back. The general procedure stays in
 [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) ("Upgrading and rolling back") and, for a Dockhand server, in
 [DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand); this page adds what is particular to this migration, with the
@@ -13,12 +13,13 @@ migration is applied and seen to have worked, then the image is moved. The owner
 
 ## What runs
 
-Two new migrations. They create twelve new tables, empty, with no backfill, and change no existing table.
+Three new migrations. They create fourteen new tables, empty, with no backfill, and change no existing table.
 
 | File | Changes | Locks on existing tables |
 |---|---|---|
 | `projects/0030_projects_ideas` | creates `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events` and `idea_work_items`, with their keys and indexes, and the function `idea_steps_are_lines` that a bug's steps are checked by | `SHARE ROW EXCLUSIVE` on `workspaces`, `users` and `work_items`, for the keys that point at them |
 | `projects/0031_projects_fields` (D-457) | creates `project_fields`, `project_field_options`, `work_item_field_values` and `work_item_field_choices`, with their keys and indexes | `SHARE ROW EXCLUSIVE` on `projects`, `users` and `work_items`, for the keys that point at them |
+| `projects/0032_projects_work_item_github` (D-454) | creates `work_item_github_links` and `work_item_github_operations`, with their keys and indexes | `SHARE ROW EXCLUSIVE` on `users` and `work_items`, for the keys that point at them |
 
 `SHARE ROW EXCLUSIVE` lets reads go on and makes writes to those tables wait until the file commits: a make, change or delete
 of a workspace, a project, an account or a work item waits for it. Each file is one transaction (D-86) with a 10 s
@@ -37,6 +38,8 @@ rolled back.
 | Locks `0030` holds until the commit | `workspaces`, `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
 | The whole of `0031` (2026-12-20, the same volume, on a private PostgreSQL a laptop runs) | 12 ms |
 | Locks `0031` holds until the commit | `projects`, `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
+| The whole of `0032` (2026-12-22, on a private PostgreSQL a laptop runs, filled with 200 workspaces, 2,000 accounts and 100,000 work items; twice) | 8 ms |
+| Locks `0032` holds until the commit | `users`, `work_items`: `ShareRowExclusiveLock` (and `AccessShareLock` on each) |
 
 Not rehearsed: this apply step as written, the stacks' server, a database of production size, and a long transaction holding a
 write lock on `workspaces`, `projects`, `users` or `work_items` while it runs (expected, as for v0.10.3: the start waits 10 s, fails on its
@@ -67,6 +70,7 @@ docker run --rm --network <stack>_default --env-file production.env \
   …-api:<release> packages/db/src/cli/migrate.ts
 # … applied projects/0030_projects_ideas
 # … applied projects/0031_projects_fields
+# … applied projects/0032_projects_work_item_github
 ```
 
 The image is the release's (`PURLAY_IMAGE` names it), the `--network` the stack's (`docker network ls`), and `production.env`
@@ -81,13 +85,17 @@ timeout.
 
 ```bash
 docker logs <stack>-api-1 2>&1 | grep 'migrations are current'
-# … "applied":["projects/0030_projects_ideas","projects/0031_projects_fields"] …
-docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from ideas; select count(*) from project_fields;"
+# … "applied":["projects/0030_projects_ideas","projects/0031_projects_fields","projects/0032_projects_work_item_github"] …
+docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from ideas; select count(*) from project_fields;
+  select count(*) from work_item_github_links; select count(*) from work_item_github_operations;"
+# 0
+# 0
 # 0
 # 0
 ```
 
-If the API restarts in a loop with `migrating on start failed at projects/0030_projects_ideas` (or `0031_projects_fields`) and `could not get a lock it
+If the API restarts in a loop with `migrating on start failed at projects/0030_projects_ideas` (or `0031_projects_fields`, or
+`0032_projects_work_item_github`) and `could not get a lock it
 needs in time`, step 3 above is the cause. Nothing is half-applied; end the long transaction and it finishes on the next
 restart.
 
@@ -100,15 +108,19 @@ projects/0030_projects_ideas is missing`, as for every release, ARCHITECTURE §1
 [the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
 **Everything written after the dump is lost.**
 
-**B. Take the change back (only with the owner's agreement: an exception to D-86).** Possible because both files only add.
-**It deletes every idea, decision, vote, follow, note and history line, and every project field, option and value**, which
-exist nowhere else; the work items made from ideas, and the items that held values, stay. Take an export of what is to be kept
+**B. Take the change back (only with the owner's agreement: an exception to D-86).** Possible because every file only adds.
+**It deletes every idea, decision, vote, follow, note and history line, every project field, option and value, and which
+GitHub issue or pull request each item has and every attempt to open one**, which exist nowhere else; the work items made from
+ideas, the items that held values, and the issues on GitHub stay. Take an export of what is to be kept
 first: the workspace's export holds the fields from the API that first writes them, the ideas from the API of Fikirler. The
 reversing SQL is the one in each file's header, the newest file first:
 
 ```bash
 docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   set local lock_timeout = '10s';
+  drop table if exists work_item_github_operations;
+  drop table if exists work_item_github_links;
+  delete from kysely_migration where name = 'projects/0032_projects_work_item_github';
   drop table if exists work_item_field_choices;
   drop table if exists work_item_field_values;
   drop table if exists project_field_options;
@@ -128,8 +140,9 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
 ```
 
 Stop `api` and `scheduler` first, run the statement, pin `PURLAY_IMAGE` to the previous release, and start the stack. What is
-lost: every idea and everything hanging on it, every field and its values. No item, project or view is otherwise changed. Not
-rehearsed on a server; each reversing SQL is run by its migration's test (`projects-migration.integration.test.ts`), which then applies the file anew.
+lost: every idea and everything hanging on it, every field and its values, every item's GitHub link and attempt. No item,
+project or view is otherwise changed. Not rehearsed on a server; each reversing SQL is run by its migration's test
+(`projects-migration.integration.test.ts`), which then applies the file anew.
 `0031`'s keys lean on the projects' key `0029` made: undoing `0029` needs `0031` undone first.
 
 ## Kept in this release
@@ -142,3 +155,6 @@ rehearsed on a server; each reversing SQL is run by its migration's test (`proje
 - The four tables of project fields are in the workspace's export, and in no person's own (D-457: a value is the project's).
   The account's erasure leaves a field's maker and a person value under the anonymised account; the workspace purge empties
   every table by name.
+- An item's GitHub link is in the workspace's export and in no person's own; the attempts to open an issue are in neither, and
+  are swept thirty days after their last change by projects' `sweep:github-operations` worker (D-454). The account's erasure
+  leaves the link's maker and an attempt's actor under the anonymised account; the workspace purge empties both tables by name.

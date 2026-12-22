@@ -1,6 +1,7 @@
 /**
- * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375) and
- * Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7). A loop
+ * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375),
+ * Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
+ * past their thirty days (`work-item-github.ts`, D-454). A loop
  * is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
@@ -24,6 +25,7 @@
 import { perWorkspaceWorker, type ModuleWorker } from '../../modules/workers/module-workers';
 import { checkDates } from './events';
 import { RETURN_BATCH_MAX, returnLaterIdeas } from './ideas/idea-return';
+import { GITHUB_OPERATIONS_SWEEP_BATCH, sweepGitHubOperations } from './work-item-github';
 
 /**
  * How often the date check looks: a project's day turns at its own midnight, so the check runs through the day and writes a
@@ -36,6 +38,12 @@ const DATE_CHECK_INTERVAL_MS = 15 * 60_000;
  * that day's start.
  */
 const RETURN_LATER_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How often the attempts to open a GitHub issue past their thirty days are swept (D-454): the longest interval a worker may
+ * have; a row kept an hour past its thirty days holds a request id and a digest, nothing more.
+ */
+const GITHUB_OPERATIONS_SWEEP_INTERVAL_MS = 60 * 60_000;
 
 export const projectsWorkers: readonly ModuleWorker[] = [
   {
@@ -58,6 +66,20 @@ export const projectsWorkers: readonly ModuleWorker[] = [
           workspace,
           async (transaction, seam) =>
             await returnLaterIdeas(transaction, clock, seam, workspace.workspaceId),
+        );
+    }),
+  },
+  {
+    name: 'sweep:github-operations',
+    intervalMs: GITHUB_OPERATIONS_SWEEP_INTERVAL_MS,
+    // A batch a transaction, until a batch comes back short, as Sonra's return.
+    work: perWorkspaceWorker(async (workspace, { clock, inWorkspace }) => {
+      let swept = GITHUB_OPERATIONS_SWEEP_BATCH;
+      while (swept === GITHUB_OPERATIONS_SWEEP_BATCH)
+        swept = await inWorkspace(
+          workspace,
+          async (transaction) =>
+            await sweepGitHubOperations(transaction, clock, workspace.workspaceId),
         );
     }),
   },

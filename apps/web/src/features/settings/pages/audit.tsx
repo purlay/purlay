@@ -468,6 +468,9 @@ export const AuditPage = (): React.JSX.Element => {
       case 'work_item.link_added':
       case 'work_item.link_removed':
       case 'work_item.block_overridden':
+      // An item's GitHub issue opened or linked (D-454).
+      case 'work_item.issue_created':
+      case 'work_item.github_linked':
         return t(`audit.action.${action}`, { actor });
       case 'comment.deleted':
         return t('audit.action.comment.deleted', { actor });

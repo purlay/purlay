@@ -114,6 +114,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly doIdeaId?: string;
   /** An idea of the workspace just captured, with no work: what a merge takes away (plan PR 5). */
   readonly freshIdeaId?: string;
+  /** The work an idea decided Yap became, with no GitHub issue yet: what opening or linking one acts on (D-454). */
+  readonly ideaWorkItemId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -277,6 +279,8 @@ export interface CrossTenantCase {
   readonly doIdea?: true;
   /** It acts on an idea just captured, with no work (plan PR 5): the crossing names that idea in place of the first one. */
   readonly freshIdea?: true;
+  /** It acts on the work of an idea decided Yap, with no GitHub issue (D-454): the crossing names that item in place of the first. */
+  readonly ideaWork?: true;
   readonly visibility: Visibility;
 }
 
@@ -1020,6 +1024,22 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId/follow': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/github': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'an item’s GitHub issue names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/github': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    ideaWork: true,
+    body: () => ({ clientRequestId: crypto.randomUUID(), repositoryId: 77 }),
+    visibility: { kind: 'none', reason: 'an issue opened from an item names no channel' },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/github/link': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    ideaWork: true,
+    body: () => ({ url: 'https://github.com/acme/api/issues/1' }),
+    visibility: { kind: 'none', reason: 'an issue linked to an item names no channel' },
   },
   'GET /api/workspaces/:workspaceId/projects': {
     refusal: 'WORKSPACE_NOT_FOUND',

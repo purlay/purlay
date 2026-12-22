@@ -1,7 +1,7 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
  * into a workspace — a project with its type and status, two items in it with a comment and a link between them, a line of its
- * recorded week, a shared view, a label worn by an item, two fields the first item holds values in, an idea that became the first item, and a template — so that erasure, purge and export
+ * recorded week, a shared view, a label worn by an item, two fields the first item holds values in, an idea that became the first item, that item's GitHub issue and the attempt that opened it, and a template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -300,6 +300,40 @@ export const seedLifecycle = async (
   await transaction
     .insertInto('idea_work_items')
     .values({ ...inWorkspace, idea_id: ideaId, work_item_id: itemId })
+    .execute();
+  // The first item's GitHub issue, opened from it, and the attempt that opened it (`projects/0032`), by nobody known.
+  const requestId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('work_item_github_operations')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      work_item_id: itemId,
+      client_request_id: requestId,
+      content_digest: '0'.repeat(64),
+      repository_id: 1,
+      repository_full_name: 'seeded/lifecycle',
+      marker: `<!-- purlay:${requestId} -->`,
+      status: 'created',
+      issue_number: 1,
+      created_at: SEEDED_AT,
+      updated_at: SEEDED_AT,
+    })
+    .execute();
+  await transaction
+    .insertInto('work_item_github_links')
+    .values({
+      ...inWorkspace,
+      work_item_id: itemId,
+      repository_id: 1,
+      repository_full_name: 'seeded/lifecycle',
+      kind: 'issue',
+      number: 1,
+      title: 'seeded for the lifecycle',
+      state: 'open',
+      state_at: SEEDED_AT,
+      origin: 'created',
+    })
     .execute();
   if (member !== undefined) {
     const theirs = { ...inWorkspace, idea_id: ideaId, user_id: member.user_id };

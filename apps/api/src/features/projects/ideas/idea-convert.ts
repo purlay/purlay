@@ -166,7 +166,7 @@ const typeOf = async (
   )?.id;
 
 /** What the work's description is written from: the idea's words, and a bug's fields. */
-interface IdeaWords {
+export interface IdeaWords {
   readonly number: number;
   readonly kind: string;
   readonly note: string | null;
@@ -177,7 +177,7 @@ interface IdeaWords {
   readonly actual: string | null;
 }
 
-const wordsOf = async (transaction: ProjectsTx, ideaId: string): Promise<IdeaWords> =>
+export const wordsOf = async (transaction: ProjectsTx, ideaId: string): Promise<IdeaWords> =>
   await transaction
     .selectFrom('ideas')
     .select(['number', 'kind', 'note', 'severity', 'environment', 'steps', 'expected', 'actual'])
@@ -218,12 +218,48 @@ const BODY_WORDS: Readonly<
 
 const ELLIPSIS = '…';
 
-/** The text cut to the item's limit in characters (code points, as the table counts), never through a surrogate pair. */
-const withinBodyLimit = (text: string): string => {
+/** The text cut to a limit in characters (code points, as a table counts), its head kept, never through a surrogate pair. */
+export const cutAt = (text: string, limit: number): string => {
   const characters = Array.from(text);
-  return characters.length <= WORK_ITEM_BODY_MAX
+  return characters.length <= limit
     ? text
-    : `${characters.slice(0, WORK_ITEM_BODY_MAX - 1).join('')}${ELLIPSIS}`;
+    : `${characters.slice(0, limit - 1).join('')}${ELLIPSIS}`;
+};
+
+/** The text cut to the item's limit. */
+const withinBodyLimit = (text: string): string => cutAt(text, WORK_ITEM_BODY_MAX);
+
+/** What an idea says, section by section, in one language: what a work item's description and a GitHub issue's body are made of. */
+export interface IdeaSections {
+  /** The idea's key with its word: `Fikir: F-33`. */
+  readonly key: string;
+  /** The Yap, and its reason on the next line when it has one. */
+  readonly decision: string;
+  readonly note: string | null;
+  /** A bug's environment, steps, expected and actual, each that it has. */
+  readonly bug: readonly string[];
+}
+
+export const ideaSections = (
+  idea: IdeaWords,
+  reason: string | null,
+  language: PushLocale,
+): IdeaSections => {
+  const words = BODY_WORDS[language];
+  const bug: string[] = [];
+  if (idea.environment !== null) bug.push(`${words.environment}: ${idea.environment}`);
+  if (idea.steps !== null)
+    bug.push(
+      [`${words.steps}:`, ...idea.steps.map((step, at) => `${String(at + 1)}. ${step}`)].join('\n'),
+    );
+  if (idea.expected !== null) bug.push(`${words.expected}:\n${idea.expected}`);
+  if (idea.actual !== null) bug.push(`${words.actual}:\n${idea.actual}`);
+  return {
+    key: `${words.idea}: ${ideaKey(idea.number)}`,
+    decision: reason === null ? words.decision : `${words.decision}\n${reason}`,
+    note: idea.note,
+    bug,
+  };
 };
 
 /**
@@ -235,19 +271,14 @@ export const workDescription = (
   reason: string | null,
   language: PushLocale,
 ): string => {
-  const words = BODY_WORDS[language];
-  const head = [`${words.idea}: ${ideaKey(idea.number)}`, words.decision];
-  if (reason !== null) head.push(reason);
-  const bug: string[] = [];
-  if (idea.environment !== null) bug.push(`${words.environment}: ${idea.environment}`);
-  if (idea.steps !== null)
-    bug.push(
-      [`${words.steps}:`, ...idea.steps.map((step, at) => `${String(at + 1)}. ${step}`)].join('\n'),
-    );
-  if (idea.expected !== null) bug.push(`${words.expected}:\n${idea.expected}`);
-  if (idea.actual !== null) bug.push(`${words.actual}:\n${idea.actual}`);
-  const sections = [head.join('\n'), ...(idea.note === null ? [] : [idea.note]), ...bug];
-  return withinBodyLimit(sections.join('\n\n'));
+  const sections = ideaSections(idea, reason, language);
+  return withinBodyLimit(
+    [
+      `${sections.key}\n${sections.decision}`,
+      ...(sections.note === null ? [] : [sections.note]),
+      ...sections.bug,
+    ].join('\n\n'),
+  );
 };
 
 /** The items the convert makes: the idea's own, and an epic's sub-items under it in the order named. */

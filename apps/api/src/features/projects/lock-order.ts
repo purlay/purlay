@@ -86,7 +86,10 @@
  * (`createWorkItems`: the project, the parent, the status's row, the project's log last), and only then writes its links and
  * its line, rows of the idea it already holds. A shipping (`idea-shipped.ts`, projects' own status fact) holds the ideas the
  * finished item reaches for update in the order of their ids, after the change that finished it has committed, and takes no
- * item.
+ * item. An item's GitHub issue (`work-item-github.ts`, D-454) is claimed, and an issue or pull request linked, under the idea
+ * the item is the work of held for share, then the item for update (level 3), then the operation's or the link's row (level 4);
+ * the finish of a claim takes only the item for update, then those rows; an operation's end is written by its own statement
+ * on its row alone. None of them holds a transaction across a call to GitHub.
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;

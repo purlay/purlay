@@ -43,6 +43,7 @@ export * from './projects-critical-path';
 export * from './projects-dashboard';
 export * from './projects-events';
 export * from './projects-fields';
+export * from './projects-github';
 export * from './projects-health';
 export * from './projects-keys';
 export * from './projects-my-work';

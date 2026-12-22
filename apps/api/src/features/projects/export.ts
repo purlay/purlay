@@ -383,7 +383,29 @@ const tables = [
     },
     (scope) => ({ ...inWorkspace(scope), order: 'idea_id, work_item_id' }),
   ),
+  // The GitHub issue or pull request each item points at (D-454): the work's record, as its items are.
+  tableExport(
+    'work_item_github_links',
+    {
+      work_item_id: 'export',
+      workspace_id: 'export',
+      repository_id: 'export',
+      repository_full_name: 'export',
+      kind: 'export',
+      number: 'export',
+      title: 'export',
+      state: 'export',
+      state_at: 'export',
+      origin: 'export',
+      created_by: 'export',
+      created_at: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id' }),
+  ),
 ] as const;
+
+/** The GitHub links of items (`projects/0032`): a database before them exports the rest and leaves them, and their people, out. */
+const GITHUB_TABLES = ['work_item_github_links'] as const;
 
 /** The tables of a project's fields (`projects/0031`): a database before them exports the rest and leaves them, and their people, out. */
 const FIELD_TABLES = [
@@ -417,8 +439,9 @@ const OWN_SET = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`) and
-  // the fields (`projects/0031`) are asked after too, so a database before them exports the rest and leaves them out.
+  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`), the
+  // fields (`projects/0031`) and the GitHub links (`projects/0032`) are asked after too, so a database before them exports the
+  // rest and leaves them out.
   ownSet: [
     ...OWN_SET,
     'project_events',
@@ -428,6 +451,7 @@ export const projectsExport = {
     'work_item_labels',
     ...IDEA_TABLES,
     ...FIELD_TABLES,
+    ...GITHUB_TABLES,
   ],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
@@ -478,6 +502,10 @@ export const projectsExport = {
                 namedInWorkspace('idea_events', 'actor_id', scope),
                 namedInWorkspace('idea_work_items', 'created_by', scope),
               ]),
+          // Who opened or linked an item's GitHub issue (D-454).
+          ...(scope.absent?.includes('work_item_github_links') === true
+            ? []
+            : [namedInWorkspace('work_item_github_links', 'created_by', scope)]),
         ],
   excluded: {
     idea_views:
@@ -489,6 +517,8 @@ export const projectsExport = {
       'each person’s own default view on a project: their own state, in their own export',
     my_work_placements:
       'each person’s own My work sections, their private plan: in their own export, never the workspace’s (D-386)',
+    work_item_github_operations:
+      'the bounded record of one attempt to open an issue for an item — its request id, a digest of what was asked, never the words: an idempotency record, nobody’s (D-454)',
   },
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),

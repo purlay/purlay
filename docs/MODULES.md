@@ -1049,7 +1049,7 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 the typed lifecycle decision per table (#990), the core-enum guard (#994), the member-of-two-workspaces list check
 (#988), its non-vacuous form (#1010), the purge coverage (#1009), the set-keyed enum allowance (#1007) and the row-level
 lifecycle proof for `deleted` and `window` decisions (#1011) are merged, and every `anonymised` lifecycle decision is
-probed (all 50; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
+probed (all 52; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
 no index starts with is held too (`query-columns.integration.test.ts`, seven reasoned exceptions, capped at 7), but
 only as far as a source scan sees: a `where` or `orderBy` with a literal column on a chain it can follow to its table.
 For an upsert’s guard it also reads the unique target columns of that same `onConflict` callback: a
@@ -1172,12 +1172,12 @@ no such event, and sweeps no expired trip (each is refused when read); D-461 say
 The work a workspace tracks (D-364): it absorbed issues, the second module (D-254), whose table is its `work_items`, and
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` to `0031_projects_fields.sql`, twenty-eight tables owned
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0032_projects_work_item_github.sql`, thirty tables owned
   by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
   `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
   `project_view_prefs`, `work_item_links`, `work_item_references`, `project_labels`, `work_item_labels`, `project_fields`,
   `project_field_options`, `work_item_field_values`, `work_item_field_choices`, `my_work_placements`, `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events`,
-  `idea_work_items`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
+  `idea_work_items`, `work_item_github_links`, `work_item_github_operations`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
   (`0139_workspace_time_zone`, a nullable column on `workspaces`). On a database that ran the retired issues set the
   first renames `issues` to `work_items` in place (its type, column, indexes and constraints with it), losing no row; on any
   other it makes the table in the same shape. Every later file adds, backfills, constrains or retires what the first made and is held
@@ -1194,7 +1194,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
 - **Audit and permissions.** Its actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
   `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `comment.deleted` when somebody else's comment is
   taken away, the `project.*`
-  ones, `saved_view.*`, `work_item.link_added`, `work_item.link_removed` and `work_item.block_overridden`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
+  ones, `saved_view.*`, `work_item.link_added`, `work_item.link_removed`, `work_item.block_overridden`, `work_item.issue_created` and `work_item.github_linked`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
   history, read under the same permission and never written; the role rule — any member makes and changes, only the
   creator or whoever holds `projects.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested
   through the route.
@@ -1222,6 +1222,13 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   actor, the two status names and the two states, `absent: 'drop'`. Projects consumes it itself (`ideas/idea-shipped.ts`, D-450 §8): a
   finish that leaves all the work an idea became done, and every milestone above it, ships the idea once; any other change is
   skipped. Chat will consume it too (design §6.9).
+- **GitHub.** The first work of an idea decided Yap may have one GitHub issue or pull request (D-454, `work-item-github.ts`): a decider
+  opens an issue from it, or links one that exists, through the core's GitHub App connection (`modules/github/`, D-461), never a
+  connection of its own; a server with no App does not serve the three routes. Opening one is recoverable by the same rules as chat's issue
+  from a thread (D-246 §4), the core's `modules/github/issue-operations.ts` (D-454 §3), over the module's own record (`work_item_github_operations`) swept thirty days after its last change by its
+  `sweep:github-operations` worker, a workspace at a time; the link (`work_item_github_links`) is the work's, exported with the
+  workspace and purged. Recorded as `work_item.issue_created` and `work_item.github_linked`. One way only: nothing GitHub says
+  afterwards changes the item.
 - **Search.** Two sources for the workspace-wide find (D-285): `projects`, a project's name that holds the words, and `work_items`, an
   item's title or body that does, with the name of its project (`within`), so a project is never pushed out by newer items that name
   it and each source says on its own whether it had more; three queries on the trigram indexes of

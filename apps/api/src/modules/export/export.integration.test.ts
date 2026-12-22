@@ -354,6 +354,23 @@ const fill = async (
     .insertInto('idea_work_items')
     .values({ ...inWorkspace, idea_id: idea, work_item_id: item, created_by: author.userId })
     .execute();
+  // The GitHub issue the idea's work was linked to, by the author (D-454); the attempts to open one are never exported.
+  await db
+    .insertInto('work_item_github_links')
+    .values({
+      ...inWorkspace,
+      work_item_id: item,
+      repository_id: '77',
+      repository_full_name: 'acme/api',
+      kind: 'issue',
+      number: 1,
+      title: 'An issue',
+      state: 'open',
+      state_at: NOW,
+      origin: 'linked',
+      created_by: author.userId,
+    })
+    .execute();
   // A recorded change of the project, by the author (D-375).
   await db
     .insertInto('project_events')
@@ -1217,6 +1234,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'work_item_field_choices.ndjson',
       'work_item_field_values.ndjson',
       'work_item_followers.ndjson',
+      'work_item_github_links.ndjson',
       'work_item_labels.ndjson',
       'work_item_links.ndjson',
       'work_items.ndjson',
@@ -1425,6 +1443,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       work_item_followers: {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+      },
+      work_item_github_links: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'kind',
+          'number',
+          'origin',
+          'repository_full_name',
+          'repository_id',
+          'state',
+          'state_at',
+          'title',
+          'work_item_id',
+          'workspace_id',
+        ],
       },
       work_item_labels: {
         rows: 1,
@@ -1744,6 +1779,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'work_item_field_choices.ndjson',
       'work_item_field_values.ndjson',
       'work_item_followers.ndjson',
+      'work_item_github_links.ndjson',
       'work_item_labels.ndjson',
       'work_item_links.ndjson',
       'work_items.ndjson',
@@ -1952,6 +1988,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       work_item_followers: {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+      },
+      work_item_github_links: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'kind',
+          'number',
+          'origin',
+          'repository_full_name',
+          'repository_id',
+          'state',
+          'state_at',
+          'title',
+          'work_item_id',
+          'workspace_id',
+        ],
       },
       work_item_labels: {
         rows: 1,

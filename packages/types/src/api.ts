@@ -1054,6 +1054,12 @@ export const AUDIT_ACTIONS = [
    * by `,`, and `comment`, the id of the reason posted on the item.
    */
   'work_item.block_overridden',
+  /**
+   * An item's GitHub issue opened by a decider, or an issue or pull request linked to it (D-454): `repository` (its full
+   * name), `number` and `kind` (`issue`, `pull`); never a title or a body.
+   */
+  'work_item.issue_created',
+  'work_item.github_linked',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1183,6 +1189,8 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.link_added',
   'work_item.link_removed',
   'work_item.block_overridden',
+  'work_item.issue_created',
+  'work_item.github_linked',
 ] as const satisfies readonly AuditAction[];
 
 export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [

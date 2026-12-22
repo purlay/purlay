@@ -49,7 +49,8 @@ jobs:
         with:
           # A queue entry's files are diffed locally, which needs the group's base commit: the compare API lists at
           # most 300 files, and a group bigger than that would read as touching nothing.
-          fetch-depth: ${{ github.event_name == 'merge_group' && 0 || 1 }}
+          # Written the negative way round: `0` is falsy in an expression, so `x && 0 || 1` is always 1.
+          fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}
           # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
 
@@ -63,12 +64,21 @@ jobs:
           # A queue entry has no pull request: its files are what its group adds to the commit it is built on.
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        # pipefail, and a listing that failed is dropped whole: half a list could read as "nothing relevant".
+        shell: bash
         run: |
-          if [ "$EVENT" = merge_group ]; then
-            git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"
-          else
-            gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename'
-          fi | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
+          list() {
+            if [ "$EVENT" = merge_group ]; then
+              git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"
+            else
+              gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename'
+            fi
+          }
+          if ! files="$(list)"; then
+            echo "::warning::the changed files could not be listed; treating them as relevant"
+            files=''
+          fi
+          printf '%s' "$files" | scripts/pr-touches.sh "$PATTERN" | tee -a "$GITHUB_OUTPUT"
 
       - if: steps.changes.outputs.relevant == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

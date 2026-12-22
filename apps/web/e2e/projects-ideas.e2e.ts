@@ -10,7 +10,7 @@ import type { Locator, Page } from '@playwright/test';
 import { messageId, type Idea } from '@purlay/types';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 import { admitGuest } from './guest-fixture';
-import { nameAs } from './projects-world';
+import { makeProject, nameAs, snapshotOf } from './projects-world';
 import { STILL } from '../screenshot-tolerance';
 import { isNarrow, shellReady, skipReleaseNotes, wallClock } from './support';
 
@@ -293,6 +293,115 @@ test.describe('Fikirler', () => {
     await page.goto(`/w/${workspace.slug}/projects/ideas`);
     await expect(page.getByText('Ideas are not open to guests')).toBeVisible();
     await expectNoAxe(page.locator('html'));
+  });
+
+  test('an owner turns a Do into an epic with sub-items from its panel: refused with no sub-item, then made, and the idea is Planned', async ({
+    newcomer,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(120_000);
+    const { owner, member, workspace } = await aPlace(newcomer);
+    const project = await makeProject(owner.api, workspace, 'Purlay web', {
+      templateId: 'software-team',
+    });
+    const bug = await capture(member, workspace.id, 'Arama Türkçe karakterde sonuç vermiyor', {
+      kind: 'bug',
+      severity: 'high',
+    });
+    await owner.api.post(`/api/workspaces/${workspace.id}/ideas/${bug.id}/decision`, {
+      value: 'do',
+      reason: 'Türkçe kullanıcıların ilk denediği şey arama',
+      basedOn: null,
+    });
+    const page = await owner.page();
+    if (isNarrow(page)) await page.setViewportSize(PHONE);
+    await openIdeas(page, workspace.slug, '?tab=decided');
+    await rowOf(page, bug.title).click();
+    const panel = page.locator('[data-idea-panel]');
+    await panel.getByRole('button', { name: 'Turn into work' }).click();
+
+    // The dialog opens on its first step, the focus on the shape chosen; its two steps are named.
+    const dialog = page.getByRole('dialog', { name: 'Turn into work' });
+    await expect(dialog.getByRole('radio', { name: /^One item/ })).toBeFocused();
+    await expect(dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveCount(2);
+    await expectNoAxe(dialog);
+
+    // An epic with no sub-item named is refused, said, and its first sub-item takes the focus.
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.getByRole('radio', { name: /^Epic with sub-items/ })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect(dialog.getByText('Write at least one sub-item for an epic')).toBeVisible();
+    const first = dialog.getByRole('textbox', { name: 'Sub-item 1' });
+    await expect(first).toBeFocused();
+    await page.keyboard.type('Arama dizinini Türkçe katlamayla kur');
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('textbox', { name: 'Sub-item 2' })).toBeFocused();
+    await page.keyboard.type('İ, ş, ğ için arama testleri');
+    await expectNoAxe(dialog);
+
+    // The preview: the three rows in the project, the bug's severity as their priority.
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Turn into work' })).toBeFocused();
+    await expect(dialog.getByText(`${project.detail.key}-?`)).toHaveCount(3);
+    await expect(dialog.getByText('High, because the bug’s severity is High')).toBeVisible();
+    await expectNoAxe(dialog);
+    await dialog.getByRole('button', { name: 'Create 3 items' }).click();
+
+    // Made: the toast names the epic, the panel is the idea's again with the focus on its heading, and it is Planned.
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText(new RegExp(`^${project.detail.key}-\\d+ created; F-\\d+ is Planned$`)),
+    ).toBeVisible();
+    await expect(panel.getByRole('heading', { level: 2, name: bug.title })).toBeFocused();
+    const items = await snapshotOf(owner.api, workspace.id, project.detail.id);
+    const epic = items.find((each) => each.title === bug.title);
+    expect(epic?.priority).toBe('high');
+    expect(items.filter((each) => each.parentId === epic?.id).map((each) => each.title)).toEqual([
+      'Arama dizinini Türkçe katlamayla kur',
+      'İ, ş, ğ için arama testleri',
+    ]);
+    const planned = await owner.api.get<{ idea: Idea }>(
+      `/api/workspaces/${workspace.id}/ideas/${bug.id}`,
+    );
+    expect(planned.idea.works.length).toBeGreaterThan(0);
+    // Its address again says why it no longer turns into work.
+    await page.goto(`/w/${workspace.slug}/projects/ideas?tab=decided&idea=${bug.id}&convert=work`);
+    await expect(
+      page.getByRole('dialog', { name: 'Turn into work' }).getByText(/has already become/),
+    ).toBeVisible();
+  });
+
+  test('on a phone the convert is a sheet whose sub-items are removed with a finger’s 44 px', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(120_000);
+    const { owner, workspace } = await aPlace(newcomer);
+    await makeProject(owner.api, workspace, 'Purlay web', { templateId: 'software-team' });
+    const idea = await capture(owner, workspace.id, 'Projeyi şablon olarak kaydet');
+    await owner.api.post(`/api/workspaces/${workspace.id}/ideas/${idea.id}/decision`, {
+      value: 'do',
+      reason: 'Yeni müşteri kurulumlarının yarısı bu adımda takılıyor',
+      basedOn: null,
+    });
+    const page = await owner.page();
+    await page.setViewportSize(PHONE);
+    // The screen first, then the convert's address: on a phone the sheet hides the screen's heading the helper waits for.
+    await openIdeas(page, workspace.slug);
+    await page.goto(`/w/${workspace.slug}/projects/ideas?tab=decided&idea=${idea.id}&convert=work`);
+    const sheet = page.getByRole('dialog', { name: 'Turn into work' });
+    await sheet.getByRole('radio', { name: /^Epic with sub-items/ }).click();
+    await sheet.getByRole('button', { name: 'Add sub-item' }).click();
+    const removes = sheet.getByRole('button', { name: /^Remove sub-item/ });
+    await expect(removes).toHaveCount(2);
+    for (const remove of await removes.all()) {
+      const box = await remove.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    // Nothing on the sheet runs past its sides.
+    expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
   });
 });
 

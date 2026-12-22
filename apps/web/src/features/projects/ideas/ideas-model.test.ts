@@ -42,6 +42,7 @@ describe('the address', () => {
       ideaId: null,
       capture: false,
       review: false,
+      convert: false,
     });
     expect(ideasSearch(readIdeasAddress(''))).toBe('');
   });
@@ -55,11 +56,26 @@ describe('the address', () => {
       ideaId: ID,
       capture: true,
       review: false,
+      convert: true,
     };
     expect(readIdeasAddress(ideasSearch(address))).toEqual(address);
     expect(
-      ideasSearch({ ...address, sort: 'newest', kind: null, source: null, capture: false }),
+      ideasSearch({
+        ...address,
+        sort: 'newest',
+        kind: null,
+        source: null,
+        capture: false,
+        convert: false,
+      }),
     ).toBe(`?tab=decided&idea=${ID}`);
+  });
+
+  test('the convert dialog is the open idea’s, never one of no idea', () => {
+    expect(readIdeasAddress(`?idea=${ID}&convert=work`).convert).toBe(true);
+    expect(readIdeasAddress('?convert=work').convert).toBe(false);
+    expect(readIdeasAddress(`?idea=${ID}&convert=1`).convert).toBe(false);
+    expect(ideasSearch({ ...readIdeasAddress(''), convert: true })).toBe('');
   });
 
   test('refuses what is not a choice or an id, as the default', () => {
@@ -97,7 +113,7 @@ describe('the address', () => {
   });
 
   test('another tab takes its own order, keeps the filters and closes the idea', () => {
-    const here = readIdeasAddress(`?kind=bug&idea=${ID}&new=idea`);
+    const here = readIdeasAddress(`?kind=bug&idea=${ID}&new=idea&convert=work`);
     expect(onTab(here, 'decided')).toEqual({
       ...here,
       tab: 'decided',
@@ -105,6 +121,7 @@ describe('the address', () => {
       ideaId: null,
       capture: false,
       review: false,
+      convert: false,
     });
   });
 });

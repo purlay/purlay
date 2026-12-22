@@ -34,6 +34,7 @@ import { fieldClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkError, WorkState } from '../parts/work-states';
 import { useToastsAbove } from '../parts/work-toast';
+import { convertRefusal } from './convert-model';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark, TraceBar } from './idea-marks';
 import { IdeaScore } from './idea-score';
@@ -66,6 +67,8 @@ export interface IdeaPanelProps {
   /** A decision asked for from the keyboard (Y, S, H) on the screen. */
   readonly askedDecision: DecisionValue | null;
   readonly onAskedDone: () => void;
+  /** Its decision bar's Turn into work, on a Yap with no work yet. */
+  readonly onConvert: () => void;
 }
 
 /** The panel's foot, its decision bar or a member's note: the toasts stand above it while it is shown, so none covers it. */
@@ -105,6 +108,7 @@ export const IdeaPanel = ({
   onAskedStepDone,
   askedDecision,
   onAskedDone,
+  onConvert,
 }: IdeaPanelProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const phone = usePhone(useContext(NarrowPortContext));
@@ -187,6 +191,8 @@ export const IdeaPanel = ({
 
   const decision = idea === undefined ? null : decisionOf(idea);
   const merged = idea?.state.status === 'merged';
+  // Whether it is a Yap with no work yet, which an owner or an admin turns into work.
+  const convertible = idea !== undefined && convertRefusal(idea, true) === null;
 
   return (
     <aside
@@ -254,11 +260,16 @@ export const IdeaPanel = ({
               onReconsider={() => {
                 void actions.reconsider(idea);
               }}
+              {...(convertible ? { onConvert } : {})}
             />
           ) : (
             <p className="m-0 flex items-center gap-2 text-meta text-ink-tertiary">
               <WorkGlyph name="lock" size="sm" />
-              {t('projects.ideas.decision.membersNote')}
+              {t(
+                convertible
+                  ? 'projects.ideas.convert.membersNote'
+                  : 'projects.ideas.decision.membersNote',
+              )}
               {decision === null ? null : (
                 <span className="ml-auto text-ink-secondary">
                   {t(`projects.ideas.decision.${decision.value}`)} ·{' '}

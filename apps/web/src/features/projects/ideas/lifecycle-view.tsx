@@ -107,7 +107,7 @@ const LifecycleView = ({
         <div
           aria-hidden="true"
           className={cn(
-            'flex h-9 items-center gap-3 px-4 text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
+            'flex min-h-9 items-center gap-3 px-4 py-1 text-fine-loose font-medium text-ink-secondary max-phone:hidden',
             TABLE_HEAD,
           )}
         >
@@ -117,7 +117,14 @@ const LifecycleView = ({
           {beside ? null : (
             <span className="flex min-w-0 flex-6">
               {TRACE_STEPS.map((step) => (
-                <span key={step} className={cn(COL.step, 'truncate px-0-5 text-center')}>
+                // A long step's name breaks where its language allows, never cut short.
+                <span
+                  key={step}
+                  className={cn(
+                    COL.step,
+                    'px-0-5 text-center leading-tight hyphens-auto break-words',
+                  )}
+                >
                   {t(`projects.ideas.stage.${step}`)}
                 </span>
               ))}
@@ -347,7 +354,7 @@ const useOutcome = (
     const words = t(`projects.ideas.decision.${decision.value}`);
     const later =
       decision.value === 'later'
-        ? ` ${t('projects.ideas.decision.returnsOn', { day: shortDay(locale, decision.revisitOn) })}`
+        ? `, ${t('projects.ideas.decision.returnsOn', { day: shortDay(locale, decision.revisitOn) })}`
         : '';
     return {
       node: (
@@ -428,7 +435,11 @@ const LifecycleRow = ({
         <VisuallyHidden>
           {outcome.said === ''
             ? stageWords
-            : t('projects.ideas.lifecycle.said', { stage: stageWords, outcome: outcome.said })}
+            : // The stage by its own name: a Sonra's outcome already says Sonra.
+              t('projects.ideas.lifecycle.said', {
+                stage: t(`projects.ideas.stage.${trace.stage}`),
+                outcome: outcome.said,
+              })}
         </VisuallyHidden>
         {beside ? null : <RoadTrack idea={idea} />}
         <span

@@ -21,6 +21,8 @@ import { useRowChoice } from '../parts/row-choice';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { BoardLane } from './board-lanes';
 import { assigneeStep, statusStep, useBulkChange } from './bulk-changes';
+import { fieldStep } from './field-move';
+import { knownPeople } from '../projects-api';
 import type { ProjectWork, WorkActions } from './project-views';
 import { useRowHold, type RowHold } from './row-hold';
 import { chooseBoxClasses } from './tree-row';
@@ -190,13 +192,23 @@ export const useCarryMany = (
   work: ProjectWork,
   actions: WorkActions,
 ): ((cards: readonly SnapshotItem[], to: BoardLane) => void) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const bulk = useBulkChange(work, actions);
   return (cards, to) => {
     if (to.kind === 'status') {
       const { status } = to;
       void bulk(cards, statusStep(status), (count) =>
         t('projects.bulk.moved', { count, status: status.name }),
+      );
+      return;
+    }
+    if (to.kind === 'option') {
+      const { field, option } = to;
+      const people = knownPeople(work.members, work.project.people) ?? [];
+      void bulk(cards, fieldStep(t, locale, to, work.fields, people), (count) =>
+        option === null
+          ? t('projects.bulk.fieldCleared', { count, field: field.name })
+          : t('projects.bulk.fieldSet', { count, field: field.name, value: option.name }),
       );
       return;
     }

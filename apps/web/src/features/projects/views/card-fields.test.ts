@@ -73,6 +73,17 @@ describe('a Board’s view state', () => {
     expect(definitionOf({ ...PLAIN_STATE, card: [A] }, true).columns?.order).not.toContain(A);
   });
 
+  test('a Board’s `group=f:` is the view’s one grouping, as a List’s (F6), kept in the definition’s group', () => {
+    const state = stateIn(`?group=${A}`, PLAIN_STATE);
+    expect(state.grouping).toBe(A);
+    expect(addressOf(PLAIN_STATE, state).group).toBe(A);
+    expect(definitionOf(state)).toEqual({ v: 1, group: A });
+    expect(stateOfDefinition({ v: 1, group: A }).grouping).toBe(A);
+    // Grouped by a field, a Board view and a List view are each drawn whole and saved over.
+    expect(keepsMoreThanDrawn({ v: 1, group: A }, false)).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, group: A })).toBe(false);
+  });
+
   test('a Board view naming its cards’ fields is drawn whole and saved over; the List’s rule is as it was', () => {
     const board: SavedViewDefinition = { v: 1, columns: { order: [A] } };
     expect(keepsMoreThanDrawn(board, false)).toBe(false);

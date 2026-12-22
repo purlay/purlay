@@ -379,10 +379,15 @@ describe('the columns a Board draws (D-464)', () => {
 
   test('a grouping’s keys: the statuses, or nobody, the members and every assignee of the items', () => {
     expect([
-      ...groupingLaneKeys({ byPerson: false, statuses: [], members: [], items: ITEMS }),
+      ...groupingLaneKeys({
+        grouping: { kind: 'status' },
+        statuses: [],
+        members: [],
+        items: ITEMS,
+      }),
     ]).toEqual([]);
     const byPerson = groupingLaneKeys({
-      byPerson: true,
+      grouping: { kind: 'person' },
       statuses: [],
       members: [],
       items: [...ITEMS, item(9, { assigneeId: id(990) })],

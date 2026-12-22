@@ -140,7 +140,7 @@ import { componentOf, preloadView } from './views/view-chunks';
 import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
-import { boardGroupsByPerson } from './views/board-lanes';
+import { boardGroupingPart } from './views/board-lanes';
 import { densityOf, hiddenOf, lanesOf } from './views/view-state';
 import { cardPart } from './views/card-fields';
 import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
@@ -773,8 +773,8 @@ const WorkScreen = ({
   const grouping =
     view.id === 'list'
       ? views.state.grouping
-      : view.id === 'board' && boardGroupsByPerson(views.state.grouping)
-        ? 'assignee'
+      : view.id === 'board'
+        ? boardGroupingPart(views.state.grouping)
         : null;
   // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
   const blockingKept = useRef<Blocking | null>(null);

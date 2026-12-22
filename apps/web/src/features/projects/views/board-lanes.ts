@@ -2,9 +2,20 @@
  * The Board's columns (views gap V2): its statuses in the project's order, or, grouped by assignee, a column per person who has
  * a card, as the List groups by person — oneself first, then everyone by name in the screen's language, someone no longer in
  * the workspace after them, nobody last. Nobody's column is always there, so a card can be dropped on it to take its assignee
- * away; a person with no card has no column, so a workspace of hundreds does not draw hundreds of empty ones.
+ * away; a person with no card has no column, so a workspace of hundreds does not draw hundreds of empty ones. Grouped by a
+ * single-select field of the project (D-457, F7), a column per option in the options' order and tone, Empty last.
  */
-import type { ProjectStatus, SnapshotItem, TreeGrouping, WorkspaceMember } from '@purlay/types';
+import {
+  isFieldRef,
+  type ProjectField,
+  type ProjectFieldOption,
+  type ProjectStatus,
+  type SnapshotItem,
+  type TreeGrouping,
+  type WorkspaceMember,
+} from '@purlay/types';
+import { fieldColumnOf } from '../fields/field-text';
+import { placeKey } from '../fields/field-values';
 
 /**
  * The Board's columns a view leaves out (D-464): `hidden`, by key, sorted, distinct and at most what a definition keeps;
@@ -18,6 +29,29 @@ export interface ViewLanes {
 
 /** Nobody's column: the cards no one is assigned. */
 const NOBODY_LANE = 'nobody';
+/** A select field's Empty column: the cards that hold none of its options (F7). */
+const EMPTY_LANE = 'empty';
+
+/** A project's single-select field: the only field the Board's columns are made of (F7). */
+export type SelectField = Extract<ProjectField, { readonly options: unknown }> & {
+  readonly kind: 'select';
+};
+
+export const isSelectField = (field: ProjectField): field is SelectField => field.kind === 'select';
+
+/** What the Board's columns are: the statuses, the people, or a single-select field's options and Empty (F7). */
+export type BoardGrouping =
+  | { readonly kind: 'status' }
+  | { readonly kind: 'person' }
+  | {
+      readonly kind: 'field';
+      readonly field: SelectField;
+      /** Its place among the project's fields, which an item's values are keyed by. */
+      readonly place: number;
+    };
+
+const BY_STATUS: BoardGrouping = { kind: 'status' };
+const BY_PERSON: BoardGrouping = { kind: 'person' };
 
 export type BoardLane =
   | {
@@ -34,19 +68,64 @@ export type BoardLane =
       readonly assigneeId: string | null;
       /** The person's face, where they are a member still. */
       readonly face: { readonly name: string; readonly username: string } | null;
+    }
+  | {
+      readonly kind: 'option';
+      readonly id: string;
+      readonly name: string;
+      readonly field: SelectField;
+      /** The option a card dropped here takes; `null` for the Empty column, where a card's value is cleared. */
+      readonly option: ProjectFieldOption | null;
     };
 
-/** How the Board groups its cards: by assignee, or by status for every other grouping a view may hold (a List's stage). */
-export const boardGroupsByPerson = (grouping: TreeGrouping | null): boolean =>
-  grouping === 'assignee';
+/**
+ * The part of a view's grouping a Board reads: by assignee, or by a project's field (`f:`, which `boardGroupingOf` reads against
+ * the fields); any other (a List's stage, priority…) is none, its columns the statuses.
+ */
+export const boardGroupingPart = (grouping: TreeGrouping | null): TreeGrouping | null =>
+  grouping === 'assignee' || (grouping !== null && isFieldRef(grouping)) ? grouping : null;
 
-/** Whether a card may be added to or dropped on a column: every one but a former member's, who takes no new work. */
+/**
+ * How the Board groups its cards, from the view's one grouping (D-457, F6's `f:` grouping): by a single-select field of the
+ * project (F7) while it is one; else by assignee, or by status for every other grouping a view may hold (a List's stage, or a
+ * field of another kind). A field deleted since, or made another kind, leaves the statuses' columns.
+ */
+export const boardGroupingOf = (
+  grouping: TreeGrouping | null,
+  fields: readonly ProjectField[],
+): BoardGrouping => {
+  const place =
+    grouping === null || !isFieldRef(grouping)
+      ? -1
+      : fields.findIndex((each) => fieldColumnOf(each) === grouping);
+  const field = fields[place];
+  if (field !== undefined && isSelectField(field)) return { kind: 'field', field, place };
+  return grouping === 'assignee' ? BY_PERSON : BY_STATUS;
+};
+
+/**
+ * Whether a card may be dropped on a column: every one but a former member's, who takes no new work. A card made in a column is
+ * `laneMakesCards`'.
+ */
 export const laneTakesCards = (lane: BoardLane): boolean =>
-  lane.kind === 'status' || lane.assigneeId === null || lane.face !== null;
+  lane.kind !== 'person' || lane.assigneeId === null || lane.face !== null;
+
+/**
+ * Whether a card may be made in a column (its Add): where it may be dropped, but in an option's column, since a new item is made
+ * without a field's value (the create request carries none); Empty's is made as any.
+ */
+export const laneMakesCards = (lane: BoardLane): boolean =>
+  laneTakesCards(lane) && !(lane.kind === 'option' && lane.option !== null);
 
 /** The column a card stands in. */
-export const laneIdOf = (byPerson: boolean, item: SnapshotItem): string =>
-  byPerson ? (item.assigneeId ?? NOBODY_LANE) : item.statusId;
+export const laneIdOf = (grouping: BoardGrouping, item: SnapshotItem): string => {
+  if (grouping.kind === 'status') return item.statusId;
+  if (grouping.kind === 'person') return item.assigneeId ?? NOBODY_LANE;
+  const value = item.values?.[placeKey(grouping.place)];
+  // An option taken away since leaves the index pointing at none: the card is in Empty, never lost.
+  const option = typeof value === 'number' ? grouping.field.options[value] : undefined;
+  return option?.id ?? EMPTY_LANE;
+};
 
 /**
  * Every key a column of the grouping can have (D-464): the project's statuses; or nobody, the members and whoever an item of
@@ -54,23 +133,26 @@ export const laneIdOf = (byPerson: boolean, item: SnapshotItem): string =>
  * hidden. What a hide or a show writes is pruned to these: a key of a status removed since or of the other grouping goes.
  */
 export const groupingLaneKeys = ({
-  byPerson,
+  grouping,
   statuses,
   members,
   items,
 }: {
-  readonly byPerson: boolean;
+  readonly grouping: BoardGrouping;
   readonly statuses: readonly ProjectStatus[];
   readonly members: readonly WorkspaceMember[];
   readonly items: readonly SnapshotItem[];
-}): ReadonlySet<string> =>
-  byPerson
+}): ReadonlySet<string> => {
+  if (grouping.kind === 'field')
+    return new Set([...grouping.field.options.map((option) => option.id), EMPTY_LANE]);
+  return grouping.kind === 'person'
     ? new Set([
         NOBODY_LANE,
         ...members.map((member) => member.user.id),
         ...items.flatMap((item) => (item.assigneeId === null ? [] : [item.assigneeId])),
       ])
     : new Set(statuses.map((status) => status.id));
+};
 
 /**
  * The columns the Board draws of `lanes` (D-464): without the ones hidden by key, and where empty ones are hidden, without
@@ -90,7 +172,7 @@ export const shownLanes = (
 };
 
 export const boardLanes = ({
-  byPerson,
+  grouping,
   statuses,
   cards,
   members,
@@ -98,17 +180,31 @@ export const boardLanes = ({
   compare,
   words,
 }: {
-  readonly byPerson: boolean;
+  readonly grouping: BoardGrouping;
   readonly statuses: readonly ProjectStatus[];
   /** The cards the Board draws: whose they are decides the people's columns. */
   readonly cards: readonly SnapshotItem[];
   readonly members: readonly WorkspaceMember[];
   readonly me: string;
   readonly compare: (a: string, b: string) => number;
-  readonly words: { readonly nobody: string; readonly former: string };
+  readonly words: { readonly nobody: string; readonly former: string; readonly empty: string };
 }): readonly BoardLane[] => {
-  if (!byPerson)
+  if (grouping.kind === 'status')
     return statuses.map((status) => ({ kind: 'status', id: status.id, name: status.name, status }));
+  if (grouping.kind === 'field') {
+    const { field } = grouping;
+    // In the options' order, Empty last, always there so a card can be dropped on it to clear its value.
+    return [
+      ...field.options.map((option): BoardLane => ({
+        kind: 'option',
+        id: option.id,
+        name: option.name,
+        field,
+        option,
+      })),
+      { kind: 'option', id: EMPTY_LANE, name: words.empty, field, option: null },
+    ];
+  }
   const assigned = new Set(
     cards.flatMap((card) => (card.assigneeId === null ? [] : [card.assigneeId])),
   );

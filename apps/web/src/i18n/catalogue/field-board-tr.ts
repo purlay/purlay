@@ -14,4 +14,13 @@ export const fieldBoardTr: Words = {
   'projects.board.cardFieldsHeading': 'Bu projenin alanları ({count}/{max})',
   'projects.board.cardFieldsNote': 'Bu görünüme özel. Boş bir değer kartta yer kaplamaz.',
   'projects.board.cardField': '{field}: {value}',
+  'projects.board.emptyOption': 'Boş',
+  'projects.bulk.fieldSet': {
+    one: '{count} işin {field} alanı {value} oldu',
+    other: '{count} işin {field} alanı {value} oldu',
+  },
+  'projects.bulk.fieldCleared': {
+    one: '{count} işin {field} alanı boşaltıldı',
+    other: '{count} işin {field} alanı boşaltıldı',
+  },
 };

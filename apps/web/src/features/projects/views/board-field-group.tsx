@@ -1,0 +1,50 @@
+/**
+ * The Board's Group menu's fields (D-457, F7, the approved `board-group` screen): after Status and Assignee, each of the project's
+ * single-select fields, whose options become the columns. A person field and a checkbox are not offered (the owner's ruling:
+ * a person's columns would read as Assignee's, a box's two say little). Chosen, the field is the view's one grouping, `f:` and
+ * its id, as the List's grouping by a field is (F6).
+ */
+import type { FieldRef, ProjectField, TreeGrouping } from '@purlay/types';
+import { glyphOf } from '../fields/field-kinds';
+import { fieldColumnOf } from '../fields/field-text';
+import { WorkGlyph } from '../parts/work-glyph';
+import { WorkMenuChoice } from '../parts/work-menu';
+import { boardGroupingOf, isSelectField, type SelectField } from './board-lanes';
+
+/**
+ * The field the Board's columns are made of now: the view's grouping, while it is a single select of the project; else none,
+ * and the columns are the statuses or the people.
+ */
+export const boardLaneField = (
+  grouping: TreeGrouping | null,
+  fields: readonly ProjectField[],
+): SelectField | null => {
+  const board = boardGroupingOf(grouping, fields);
+  return board.kind === 'field' ? board.field : null;
+};
+
+export const BoardFieldGroupChoices = ({
+  fields,
+  chosen,
+  onChoose,
+}: {
+  readonly fields: readonly ProjectField[];
+  readonly chosen: SelectField | null;
+  readonly onChoose: (field: FieldRef) => void;
+}): React.JSX.Element => (
+  <>
+    {/* The project's single-select fields, in its order. */}
+    {fields.filter(isSelectField).map((field) => (
+      <WorkMenuChoice
+        key={field.id}
+        checked={chosen?.id === field.id}
+        mark={<WorkGlyph name={glyphOf(field)} className="text-ink-tertiary" />}
+        onSelect={() => {
+          onChoose(fieldColumnOf(field));
+        }}
+      >
+        {field.name}
+      </WorkMenuChoice>
+    ))}
+  </>
+);

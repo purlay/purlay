@@ -82,13 +82,15 @@ import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
 import {
-  boardGroupsByPerson,
+  boardGroupingOf,
   boardLanes,
   laneIdOf,
+  laneMakesCards,
   laneTakesCards,
   shownLanes,
   type BoardLane,
 } from './board-lanes';
+import { useFieldMove } from './field-move';
 import { HiddenLanes, NoLanes } from './board-hidden-lanes';
 import { useLanesChange } from './use-lanes-change';
 import { useAssigneeMove } from './assignee-move';
@@ -464,9 +466,10 @@ const AddCard = ({
             (asked) => ({
               title: asked,
               projectId: work.project.id,
+              // Empty's card is made as any (`laneMakesCards`): with no value.
               ...(lane.kind === 'status'
                 ? { statusId: lane.status.id }
-                : lane.assigneeId === null
+                : lane.kind === 'option' || lane.assigneeId === null
                   ? {}
                   : { assigneeId: lane.assigneeId }),
               ...(stage === undefined ? {} : { parentId: stage.id }),
@@ -629,7 +632,7 @@ const Column = ({
   );
   const over = drag !== null && drag.over === lane.id && drag.from !== lane.id;
   // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
-  const adds = work.rights.edit && laneTakesCards(lane);
+  const adds = work.rights.edit && laneMakesCards(lane);
   const hue = laneHue(work, lane);
   const look = COLUMN_HUE[hue];
   if (collapsed) {
@@ -815,9 +818,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const moveStatus = useStatusMove(work, actions);
   const moveAssignee = useAssigneeMove(work, actions);
   const changeColumn = useColumnChange(work);
-  // Columns by status, or by person (views gap V2): every column lookup below goes through the card's lane.
-  const byPerson = boardGroupsByPerson(view.grouping);
-  const laneOf = useCallback((item: SnapshotItem): string => laneIdOf(byPerson, item), [byPerson]);
+  // Columns by status, by person (views gap V2) or by a single-select field (F7): every column lookup below goes through the
+  // card's lane.
+  const grouping = useMemo(
+    () => boardGroupingOf(view.grouping, work.fields),
+    [view.grouping, work.fields],
+  );
+  const byStatus = grouping.kind === 'status';
+  const laneOf = useCallback((item: SnapshotItem): string => laneIdOf(grouping, item), [grouping]);
   // Cards sorted or narrowed do not show the manual order a card's Move up or Move down changes (G9.6 W2).
   const order = listDrag({
     sort: view.sort,
@@ -849,14 +857,17 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     () => knownPeople(work.members, work.project.people) ?? [],
     [work.members, work.project.people],
   );
-  // The project's fields its cards show (F7), in the project's order, each with its place, which the values are keyed by.
+  const moveField = useFieldMove(work, actions, people);
+  // The project's fields its cards show (F7), in the project's order, each with its place, which the values are keyed by; the
+  // field the columns are made of is not, its column saying it.
+  const laneFieldId = grouping.kind === 'field' ? grouping.field.id : null;
   const cardFields = useMemo((): readonly CardField[] => {
     const shown = view.card;
     if (shown === undefined) return NO_CARD_FIELDS;
     return work.fields.flatMap((field, place) =>
-      shown.has(fieldColumnOf(field)) ? [{ field, place }] : [],
+      shown.has(fieldColumnOf(field)) && field.id !== laneFieldId ? [{ field, place }] : [],
     );
-  }, [work.fields, view.card]);
+  }, [work.fields, view.card, laneFieldId]);
   /** A card's name: its key and title, its status, who has it and when it is due, as the card shows them (D-394). */
   const cardName = (card: SnapshotItem, cardFacts: CardFacts): string => {
     const shows = (field: string): boolean => !(view.hidden ?? DEFAULT_HIDDEN_SET).has(field);
@@ -899,9 +910,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     card: SnapshotItem,
   ): { readonly hiddenFields: ReadonlySet<string>; readonly accent: Hue | null } => ({
     hiddenFields: view.hidden ?? DEFAULT_HIDDEN_SET,
-    // By status, the columns say the status: a Status colour kept is drawn as none there (`shownAccent`); by person it shows.
+    // By status, the columns say the status: a Status colour kept is drawn as none there (`shownAccent`); else it shows.
     accent: accentHue(
-      shownAccent(cardOptions.accent, !byPerson),
+      shownAccent(cardOptions.accent, byStatus),
       card.priority,
       lookOf(work, card.statusId).hue,
     ),
@@ -914,20 +925,24 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     [work.items, work.project],
   );
   // By status, a column with a limit draws a meter's line under its head, and so every head holds one (D-396).
-  const wipRow = !byPerson && statuses.some((status) => status.wipLimit !== null);
+  const wipRow = byStatus && statuses.some((status) => status.wipLimit !== null);
   // Every column of the grouping, before the view leaves any out (D-464).
   const allLanes = useMemo(
     () =>
       boardLanes({
-        byPerson,
+        grouping,
         statuses,
         cards: cardItems,
         members: work.members,
         me: user.id,
         compare: collator.compare,
-        words: { nobody: t('projects.items.nobody'), former: t('projects.board.formerMember') },
+        words: {
+          nobody: t('projects.items.nobody'),
+          former: t('projects.board.formerMember'),
+          empty: t('projects.board.emptyOption'),
+        },
       }),
-    [byPerson, statuses, cardItems, work.members, user.id, collator, t],
+    [grouping, statuses, cardItems, work.members, user.id, collator, t],
   );
   // The cards of every column of the grouping, a hidden one's too: a lookup, never drawn as such (`lanes` is what is drawn).
   const columns = useMemo(() => {
@@ -988,7 +1003,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const lanesChange = useLanesChange({
     work,
     actions,
-    byPerson,
+    grouping,
     allLanes,
     hiddenKeys,
     emptyHidden,
@@ -1122,6 +1137,17 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     remember(item.id, box);
     setSettling(item.id);
     moveAssignee(item, { assigneeId: lane.assigneeId, name: lane.name });
+  };
+
+  /** A card carried to another option's column: its value set to that option, Empty's cleared, said with Undo once taken. */
+  const setValue = (
+    item: SnapshotItem,
+    lane: Extract<BoardLane, { readonly kind: 'option' }>,
+    box: DOMRect,
+  ): void => {
+    remember(item.id, box);
+    setSettling(item.id);
+    moveField(item, lane);
   };
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
@@ -1296,8 +1322,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (to !== undefined) {
       if (to.id === item.statusId) return;
       event.preventDefault();
-      // By person, a card changed in status stays in its column.
-      following.current = { itemId: item.id, laneId: byPerson ? laneOf(item) : to.id };
+      // By person or a field, a card changed in status stays in its column.
+      following.current = { itemId: item.id, laneId: byStatus ? to.id : laneOf(item) };
       keyed.current = item.id;
       move(item, to);
     }
@@ -1374,6 +1400,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         return;
       }
       if (to.kind === 'status') move(item, to.status, box);
+      else if (to.kind === 'option') setValue(item, to, box);
       else assign(item, to, box);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1395,8 +1422,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   /** By person, a card given to someone moves to their column: the focus goes with it, as with a move from its menu. */
   const followIfMoved = (card: SnapshotItem, assigneeId: string | null): void => {
-    if (!byPerson || assigneeId === card.assigneeId) return;
-    following.current = { itemId: card.id, laneId: laneIdOf(true, { ...card, assigneeId }) };
+    if (grouping.kind !== 'person' || assigneeId === card.assigneeId) return;
+    following.current = { itemId: card.id, laneId: laneIdOf(grouping, { ...card, assigneeId }) };
   };
   /** The day picker over a card's trigger: its due day, its start the earliest it may be. */
   const pickDueOf =
@@ -1460,7 +1487,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         if (to.id !== card.statusId) {
           following.current = {
             itemId: card.id,
-            laneId: byPerson ? laneOf(card) : to.id,
+            laneId: byStatus ? to.id : laneOf(card),
           };
           keyed.current = card.id;
         }

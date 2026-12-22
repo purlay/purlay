@@ -72,7 +72,7 @@ import { keys } from '../../../data/keys';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { useQueryClient } from '@tanstack/react-query';
-import { cssVar } from '@purlay/tokens';
+import { cssVar, lengthPx } from '@purlay/tokens';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import { listDrag, type ListDrag } from './manual-order';
@@ -106,6 +106,8 @@ import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
 import { useProjectViewActions } from '../palette-places';
 import { useSortContext } from './sort-context';
+import { cardFieldWords, cardValuesOf, type CardField } from './card-values';
+import { fieldColumnOf } from '../fields/field-text';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -137,6 +139,7 @@ const LIFT = 'scale(1.02)';
 const LEFT_BEHIND = cssVar('opacity-carried');
 /** No cards, one array for every drawing that has none. */
 const NO_CARDS: readonly SnapshotItem[] = [];
+const NO_CARD_FIELDS: readonly CardField[] = [];
 
 interface Drag {
   readonly itemId: string;
@@ -310,6 +313,16 @@ const CARD_ROW: Readonly<Record<SavedViewDensity, string>> = {
   compact: '--size-card-row-compact',
   comfortable: '--size-card-row',
   spacious: '--size-card-row-spacious',
+};
+
+/**
+ * What the line of a card's fields adds to a windowed row (F7): its height and the density's gap over it (`AIR` in
+ * `board-card.tsx`), from the tokens. Every row of a window keeps one height, so it is added to each while the view shows a field.
+ */
+const VALUES_LINE_PX: Readonly<Record<SavedViewDensity, number>> = {
+  compact: lengthPx['size-pill-sm'] + lengthPx['space-1'],
+  comfortable: lengthPx['size-pill-sm'] + lengthPx['space-2'],
+  spacious: lengthPx['size-pill-sm'] + lengthPx['space-3'],
 };
 
 /** The gap under a card, in a list and in a windowed row alike: 4 compact, 8 otherwise (Board design v1). */
@@ -565,6 +578,8 @@ interface ColumnProps {
   readonly element: (element: HTMLElement | null) => void;
   /** Whether some column of the Board has a work-in-progress limit, so every head holds the meter's line (D-396). */
   readonly wipRow: boolean;
+  /** Whether the view shows any of the project's fields on its cards (F7): a windowed row holds their line. */
+  readonly valuesLine: boolean;
 }
 
 /**
@@ -588,10 +603,12 @@ const Column = ({
   hideRefused,
   element,
   wipRow,
+  valuesLine,
 }: ColumnProps): React.JSX.Element => {
   const { t } = useI18n();
   // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
-  const rowHeight = useRowHeight(CARD_ROW[density], CARD_ROW[density]);
+  const rowHeight =
+    useRowHeight(CARD_ROW[density], CARD_ROW[density]) + (valuesLine ? VALUES_LINE_PX[density] : 0);
   // Where the quick add stands: at the top from the head's Add item, at the foot from the column's own (Board design v1).
   const [adding, setAdding] = useState<'top' | 'bottom' | null>(null);
   const label = t('projects.board.column', { status: lane.name, count: cards.length });
@@ -832,6 +849,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     () => knownPeople(work.members, work.project.people) ?? [],
     [work.members, work.project.people],
   );
+  // The project's fields its cards show (F7), in the project's order, each with its place, which the values are keyed by.
+  const cardFields = useMemo((): readonly CardField[] => {
+    const shown = view.card;
+    if (shown === undefined) return NO_CARD_FIELDS;
+    return work.fields.flatMap((field, place) =>
+      shown.has(fieldColumnOf(field)) ? [{ field, place }] : [],
+    );
+  }, [work.fields, view.card]);
   /** A card's name: its key and title, its status, who has it and when it is due, as the card shows them (D-394). */
   const cardName = (card: SnapshotItem, cardFacts: CardFacts): string => {
     const shows = (field: string): boolean => !(view.hidden ?? DEFAULT_HIDDEN_SET).has(field);
@@ -852,6 +877,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           day: dueWords(card.dueOn, dueState(card.dueOn, work.today, card.state === 'open')).said,
         }),
       );
+    parts.push(...cardFieldWords(t, locale, cardFields, card, people));
     return parts.join(', ');
   };
   // Picked up, the carried card grows to its lift on the layout spring from the size it was, rather than jumping to it: once, as
@@ -1569,6 +1595,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         today={work.today}
         fixed={fixed}
         density={density}
+        values={cardValuesOf(t, locale, cardFields, card, people, fixed)}
         pickDue={edit && live ? pickDueOf(card) : undefined}
         pickAssignee={edit && live ? pickAssigneeOf(card) : undefined}
         rename={
@@ -1841,6 +1868,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
                 else columnElements.current.set(lane.id, element);
               }}
               wipRow={wipRow}
+              valuesLine={cardFields.length > 0}
             />
           ))}
           {/* The way back to the columns the view hides by key, at the row's end (D-464). It changes only with them, so a

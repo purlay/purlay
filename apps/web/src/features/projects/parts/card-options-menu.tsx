@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
 import { DEFAULT_CARD_OPTIONS, offeredAccents, shownAccent, useCardOptions } from './card-options';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden, type ViewField } from './view-fields';
+import { CardFieldsSection } from '../views/card-fields-menu';
 import { WorkButton } from './work-button';
 import {
   WorkMenu,
@@ -26,6 +27,8 @@ export const CardOptionsMenu = ({
   fields,
   hidden,
   onHidden,
+  card,
+  onCard,
   density,
   onDensity,
   columnsAreStatuses,
@@ -35,6 +38,9 @@ export const CardOptionsMenu = ({
   readonly fields: readonly ViewField[];
   readonly hidden: ReadonlySet<string>;
   readonly onHidden: (next: readonly string[]) => void;
+  /** The project's fields the cards show, by their columns' keys (F7), and how a check changes them. */
+  readonly card: ReadonlySet<string>;
+  readonly onCard: (card: readonly string[]) => void;
   /** The view's density. */
   readonly density: SavedViewDensity;
   readonly onDensity: (density: SavedViewDensity) => void;
@@ -110,6 +116,7 @@ export const CardOptionsMenu = ({
           {t('projects.toolbar.fieldsReset')}
         </WorkMenuItem>
       )}
+      <CardFieldsSection card={card} onCard={onCard} />
       <WorkMenuSeparator />
       <WorkMenuLabel>{t('projects.board.accent')}</WorkMenuLabel>
       {offeredAccents(columnsAreStatuses).map((choice) => (

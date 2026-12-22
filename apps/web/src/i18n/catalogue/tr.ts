@@ -21,6 +21,7 @@ import { fieldsTr } from './fields-tr';
 import { fieldCellsTr } from './field-cells-tr';
 import { fieldViewsTr } from './field-views-tr';
 import { fieldCalcsTr } from './field-calcs-tr';
+import { fieldBoardTr } from './field-board-tr';
 import { myWorkTr } from './my-work-tr';
 
 export const tr = {
@@ -3272,7 +3273,7 @@ export const tr = {
   'projects.board.density.comfortable': 'Rahat',
   'projects.board.density.compact': 'Sıkı',
   'projects.board.density.spacious': 'Geniş',
-  'projects.board.fields': 'Alanlar, görünümle kaydedilir',
+  'projects.board.fields': 'Kartta gösterilenler',
   'projects.board.cardSelected': 'seçili',
   'projects.board.cardName': '{key} {title}, {status}',
   'projects.board.cardAssignee': 'atanan: {name}',
@@ -5823,4 +5824,5 @@ export const tr = {
   ...fieldCellsTr,
   ...fieldViewsTr,
   ...fieldCalcsTr,
+  ...fieldBoardTr,
 } as const satisfies Catalogue;

@@ -17,6 +17,8 @@
  *   project's own fields a List hides (`f:` and the field's id, D-457 F6) are `hide=`, apart from its own columns, as every field
  *   is shown unless hidden. The functions take `list` for the List's way: the address and the definition are the same codec, only
  *   the columns differ. More filters' clauses on the fields are `field=` (`field-filters.ts`).
+ * - **A Board's `cols=`** names the project's fields its cards show, and its definition keeps them as `columns.order`
+ *   (`card-fields.ts`, F7): none until shown, so a field made later is hidden on the card.
  */
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -29,6 +31,7 @@ import {
   SavedViewDefinition,
   isFieldRef,
   savedViewDefinitionBytes,
+  type FieldRef,
   type ItemFilter,
   type SavedCalcs,
   type SavedViewDensity,
@@ -37,6 +40,7 @@ import {
 } from '@purlay/types';
 import type { Only } from '../project-work';
 import type { ViewLanes } from './board-lanes';
+import { cardAddress, cardIn, cardOfDefinition, savedCardOf } from './card-fields';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
 import {
   ITEM_COLUMN,
@@ -79,6 +83,8 @@ export interface ViewState {
   readonly lanes?: ViewLanes | undefined;
   /** The List's calculations under its fields that differ from their defaults (F8, `calcs-address.ts`); left out, none. */
   readonly calcs?: SavedCalcs | undefined;
+  /** The project's fields a Board's cards show (`card-fields.ts`, F7); left out, none. */
+  readonly card?: readonly FieldRef[] | undefined;
 }
 
 const LANE_KEY = new RegExp(SAVED_VIEW_LANE_KEY_PATTERN);
@@ -292,7 +298,7 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
     sort: chainAddress(state.sort),
     ...filterAddress(state.filter),
     fields: list ? null : fieldsAddress(hiddenOf(state)),
-    cols: list ? colsAddress(state) : null,
+    cols: list ? colsAddress(state) : cardAddress(state.card),
     hide: list ? hideAddress(hiddenOf(state)) : null,
     w: list ? widthsAddress(state.widths ?? []) : null,
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
@@ -347,7 +353,7 @@ export const stateIn = (search: string, base: ViewState, list = false): ViewStat
     filter: filterIn(read),
     grouping: groupingIn(read),
     sort: sortIn(read),
-    ...(list ? columnsIn(asked, read, base) : fieldsIn(read)),
+    ...(list ? columnsIn(asked, read, base) : { ...fieldsIn(read), ...cardIn(read) }),
     ...densityIn(read),
     ...lanesIn(read),
     ...(list ? calcsIn(read) : {}),
@@ -411,7 +417,7 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
     ...(state.grouping === null ? {} : { group: state.grouping }),
     ...definitionSort(state.sort),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
-    ...(list ? savedColumnsOf(state) : {}),
+    ...(list ? savedColumnsOf(state) : savedCardOf(state.card)),
     ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
     ...(state.lanes === undefined ? {} : { lanes: savedLanesOf(state.lanes) }),
     ...(list ? calcsPart(state.calcs) : {}),
@@ -454,7 +460,7 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
       : { density: definition.density }),
     // Read as an address's are, so one another client saved unsorted is the same state as this build's.
     ...lanesOf(definition.lanes?.hidden ?? [], definition.lanes?.empty === 'hidden'),
-    ...(list ? calcsPart(definition.calcs) : {}),
+    ...(list ? calcsPart(definition.calcs) : cardOfDefinition(definition)),
   };
 };
 

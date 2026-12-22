@@ -142,6 +142,7 @@ import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
 import { boardGroupsByPerson } from './views/board-lanes';
 import { densityOf, hiddenOf, lanesOf } from './views/view-state';
+import { cardPart } from './views/card-fields';
 import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
@@ -1064,6 +1065,12 @@ const WorkScreen = ({
   const lanes = views.state.lanes;
   // The List's calculations under its fields (F8): the same object while the view says the same, as the lanes.
   const calcs = views.state.calcs;
+  // The fields a Board's cards show (F7), by their canonical list, so the set is the same object while the choice is the same.
+  const cardKey = views.state.card?.join(',') ?? '';
+  const card = useMemo(
+    (): ReadonlySet<string> => new Set(cardKey === '' ? [] : cardKey.split(',')),
+    [cardKey],
+  );
   const shown: WorkView = useMemo(
     () => ({
       grouping,
@@ -1075,9 +1082,22 @@ const WorkScreen = ({
       density,
       ...(lanes === undefined ? {} : { lanes }),
       ...(calcs === undefined ? {} : { calcs }),
+      ...(card.size === 0 ? {} : { card }),
       id: views.currentId,
     }),
-    [grouping, sort, openId, hidden, columnOrder, widths, density, lanes, calcs, views.currentId],
+    [
+      grouping,
+      sort,
+      openId,
+      hidden,
+      columnOrder,
+      widths,
+      density,
+      lanes,
+      calcs,
+      card,
+      views.currentId,
+    ],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({
@@ -1388,6 +1408,10 @@ const WorkScreen = ({
       onEmptyLanes: (hide): void => {
         changeView({ ...viewState, lanes: lanesOf(viewState.lanes?.hidden ?? [], hide).lanes });
       },
+      card,
+      onCard: (next): void => {
+        changeView({ ...viewState, card: cardPart(next).card });
+      },
       ...(newItemType === undefined
         ? {}
         : {
@@ -1424,6 +1448,7 @@ const WorkScreen = ({
       columnOrder,
       widths,
       density,
+      card,
       changeView,
       viewState,
       actions,

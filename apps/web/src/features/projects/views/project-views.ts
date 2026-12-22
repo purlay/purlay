@@ -229,6 +229,8 @@ export interface WorkView {
   readonly lanes?: ViewLanes;
   /** The List's calculations under its fields that differ from their defaults (F8); left out, every field's default. */
   readonly calcs?: SavedCalcs;
+  /** The project's fields a Board's cards show, by their columns' keys (`card-fields.ts`, F7); left out, none. */
+  readonly card?: ReadonlySet<string>;
   /**
    * Which tab is shown: a standard view's kind or a saved view's id. A Timeline keeps its zoom and tray per view under it
    * (D-398); left out, the view's kind.

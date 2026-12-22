@@ -1214,12 +1214,12 @@ A search or a filter shows what it finds inside folded stages and parents. In Ma
 (`cursor: grab`; D-458), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
 row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
 layout FLIP (250 ms; under reduced motion at once, the place arriving by the 100 ms calm fade); the drop is one change said with
-one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): its own ground inside the table frame's hairline, a grey a tone off the white page in light and a step below the page in dark and midnight (`board-well`, D-421), the same for every
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column is a neutral well** (D-418, amending D-402): its own ground inside the table frame's hairline, the List head's near-white in light and the page itself in dark and midnight, the hairlines parting columns and cards (`board-well`, D-463, amending D-421), the same for every
 status, every well as tall as the fullest column and at least the board's view, its cards raised white on it; its head is the
 status's pill as the List's group heads draw it (glyph, name and count in the tone's tint and words; a passed work limit keeps its
 solid badge in the pill, D-400), and a line of late cards and estimate; while a card is carried over a column the whole well, its
-head included, takes the hue's tint inside a 2px focus-blue ring (in dark and midnight the tint stands a step above the recessed well,
-D-421; in light a neutral column's tint is the well's own, so there the ring alone says it). Its menu renames the status and gives it another of the eight tones (D-392), and an empty column says so in a
+head included, takes the hue's tint inside a 2px focus-blue ring (in dark and midnight the tint stands a hair above the well, which is the
+page, D-463; in light every tint, the neutral one too, stands darker than the near-white well). Its menu renames the status and gives it another of the eight tones (D-392), and an empty column says so in a
 dashed place a card would take, the status's glyph over the words. A **Board column collapses** from its menu to a
 44px strip in the same well, its count over the status's pill on its side, kept per person and project on the device; a click or Enter
 opens it again. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so

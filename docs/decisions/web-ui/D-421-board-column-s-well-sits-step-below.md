@@ -1,5 +1,7 @@
 # D-421. A Board column's well sits a step below the page in dark, so a card and its column part — amends D-418
 
+*Amended by D-463: the well is the page in dark and midnight (`#0e0e10`, a card 1.12:1 off it) and the List head's near-white in light (`#f7f8fb`); the hairlines part columns and cards.*
+
 **Decided (2026-12-16: on the owner's complaint, the builder's proposal, within the owner's standing "work without
 asking").** The owner said that in the dark themes the Board's columns and cards still could not
 be told apart. The numbers agreed. Measured on main (Chromium, the preview's world) with computed colours: the

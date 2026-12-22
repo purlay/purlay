@@ -93,6 +93,13 @@ const MAX_REVEAL_MS = 1000;
  */
 const FADE_TOKENS: ReadonlySet<string> = new Set(['duration-save-fade']);
 const MAX_FADE_MS = 1200;
+/**
+ * The whole of a moment: the short choreography that marks a flow passing from one step to the next (signing in, a decision
+ * taken, work made done; #2233). The step is made first and the moment plays over it, a press or a key ends it at once, and it is
+ * 0ms under reduced motion, so nothing waits on it. `duration-moment-` and what is named under it, under one cap.
+ */
+const MOMENT_FAMILY = 'duration-moment-';
+const MAX_MOMENT_MS = 1000;
 
 /**
  * The one length that stays under reduced motion: the plain fade that stands in for the left menu's moves there (left menu v1 §7,
@@ -102,13 +109,14 @@ const MAX_FADE_MS = 1200;
 export const CALM_TOKEN = 'duration-calm';
 
 /**
- * A motion the duration ladder does not judge: a celebration, a loop, a chart's reveal and a fading fill are events with
- * caps of their own (above), not interface transitions.
+ * A motion the duration ladder does not judge: a celebration, a loop, a chart's reveal, a fading fill and a flow's moment are
+ * events with caps of their own (above), not interface transitions.
  */
 export const isMotionException = (name: string): boolean =>
   isCelebration(name) ||
   LOOP_TOKENS.has(name) ||
   FADE_TOKENS.has(name) ||
+  name.startsWith(MOMENT_FAMILY) ||
   name.startsWith(REVEAL_FAMILY);
 
 /** How far a power of the type ratio may sit from the whole pixel a step rounds it to. */
@@ -618,7 +626,9 @@ export const parseTokens = (raw: unknown): Parsed => {
           ? MAX_FADE_MS
           : token.name.startsWith(REVEAL_FAMILY)
             ? MAX_REVEAL_MS
-            : MAX_DURATION_MS;
+            : token.name.startsWith(MOMENT_FAMILY)
+              ? MAX_MOMENT_MS
+              : MAX_DURATION_MS;
     return Number(match[1]) <= limit
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;

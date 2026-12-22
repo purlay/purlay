@@ -1645,10 +1645,11 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
     sending 🎉 sets off nothing, D-361). Another is a chart drawing itself in on the Overview's dashboard (approved
     v1.5, `duration-reveal-*`, at most 1s; the owner kept the exception on 2026-12-02): once a session, when its data first
     lands, never on a return from the Table, a filter or a refetch; a change of the trend range redraws the burn-up alone. The
-    numbers are readable from the first frame, so it delays nothing; its counters count up once with it. The last is a List
+    numbers are readable from the first frame, so it delays nothing; its counters count up once with it. A third is a List
     cell whose save the server took: the accent's soft fill fades behind its new value over 1.2s (`duration-save-fade`, the
     table spec §7, D-448). The value is there from the first frame, so it too delays nothing; under reduced motion no fill
-    shows.
+    shows. The last is a flow's moment, up to 1s (`duration-moment-*`, on `easing-moment`, which sets out and comes to rest
+    gently): the step it marks is made first, a press or a key ends it at once, and under reduced motion it is not drawn.
   - **Curves.** One family of easings in tokens: *standard* (in place), *enter* (decelerating, for what arrives), *exit*
     (accelerating, for what leaves) and *spring* (a slight overshoot for what settles after a drag), each a CSS
     `cubic-bezier` or `linear()` curve, so springs are CSS and need no script.

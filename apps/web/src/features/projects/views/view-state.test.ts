@@ -222,12 +222,82 @@ describe('the saved definition (D-377, version 1)', () => {
     );
   });
 
+  test('a Board’s hidden columns (D-464): sorted keys as lanes=, empty=hidden, round trips through the address and the definition', () => {
+    const lanes: ViewState = {
+      ...PLAIN_STATE,
+      lanes: { hidden: [OTHER_STATUS, 'nobody', STATUS].sort(), empty: 'hidden' },
+    };
+    const address = addressOf(PLAIN_STATE, lanes);
+    expect(address.lanes).toBe([OTHER_STATUS, 'nobody', STATUS].sort().join(','));
+    expect(address.empty).toBe('hidden');
+    expect(stateIn(applied('', address), PLAIN_STATE)).toEqual(lanes);
+    expect(definitionOf(lanes)).toEqual({
+      v: 1,
+      lanes: { hidden: [OTHER_STATUS, 'nobody', STATUS].sort(), empty: 'hidden' },
+    });
+    expect(stateOfDefinition(definitionOf(lanes))).toEqual(lanes);
+    // Either part alone, and neither: the clause is never written empty.
+    expect(definitionOf(stateIn('?empty=hidden', PLAIN_STATE))).toEqual({
+      v: 1,
+      lanes: { empty: 'hidden' },
+    });
+    expect(definitionOf(stateIn(`?lanes=${STATUS}`, PLAIN_STATE))).toEqual({
+      v: 1,
+      lanes: { hidden: [STATUS] },
+    });
+    expect(stateIn('?lanes=&empty=shown', PLAIN_STATE)).toEqual(PLAIN_STATE);
+    expect(definitionOf(PLAIN_STATE).lanes).toBeUndefined();
+    // The same choice in another order is the same address: nothing modified.
+    expect(isModified(lanes, stateIn(`?lanes=${STATUS},nobody,${OTHER_STATUS}`, lanes))).toBe(
+      false,
+    );
+  });
+
+  test('a Board’s hidden columns from outside (D-464): keys that cannot be one dropped, repeats once, at most 32', () => {
+    expect(stateIn('?lanes=f:status,İş,,nobody,nobody,a b', PLAIN_STATE).lanes).toEqual({
+      hidden: ['nobody'],
+    });
+    expect(stateIn(`?lanes=${'a'.repeat(65)}`, PLAIN_STATE).lanes).toBeUndefined();
+    const many = Array.from({ length: 40 }, (_, at) => `k${String(at).padStart(2, '0')}`);
+    const capped = stateIn(`?lanes=${many.join(',')}`, PLAIN_STATE).lanes?.hidden ?? [];
+    expect(capped).toEqual(many.slice(0, 32));
+    expect(readDefinition(definitionOf({ ...PLAIN_STATE, lanes: { hidden: capped } }))).not.toBe(
+      null,
+    );
+    // A definition another client saved in its own order reads as this build's, so it is not Modified on opening.
+    const saved = stateOfDefinition({ v: 1, lanes: { hidden: ['nobody', STATUS] } });
+    expect(saved.lanes).toEqual({ hidden: [STATUS, 'nobody'].sort() });
+    expect(isModified(saved, stateIn('', saved))).toBe(false);
+  });
+
+  test('over a saved view’s hidden columns an empty lanes= and empty= clear them, and Reset brings them back (D-464)', () => {
+    const view = stateOfDefinition({ v: 1, lanes: { hidden: [STATUS], empty: 'hidden' } });
+    const shown = { ...view, lanes: undefined };
+    const address = addressOf(view, shown);
+    expect(address.lanes).toBe('');
+    expect(address.empty).toBe('');
+    const read = stateIn(applied('', address), view);
+    expect(read.lanes).toBeUndefined();
+    expect(isModified(view, read)).toBe(true);
+    expect(stateIn('', view)).toEqual(view);
+  });
+
   test('a definition this build can read is read; a newer version or a broken one is not, and never throws', () => {
     expect(readDefinition({ v: 1, sort: 'due' })).toEqual({ v: 1, sort: 'due' });
     expect(readDefinition({ v: 2, sort: 'due', zoom: 'week' })).toBeNull();
     expect(readDefinition({ v: 1, sort: 'sideways' })).toBeNull();
     expect(readDefinition(null)).toBeNull();
     expect(readDefinition('v1')).toBeNull();
+    // A Board's hidden columns are read (D-464); beside a clause of a later build the whole definition is not, so the screen
+    // keeps it out of its writes (view-bar.test.tsx, "a view of a newer definition … is never saved over").
+    expect(readDefinition({ v: 1, lanes: { hidden: ['nobody'] } })).toEqual({
+      v: 1,
+      lanes: { hidden: ['nobody'] },
+    });
+    expect(
+      readDefinition({ v: 1, lanes: { hidden: ['nobody'] }, swimlanes: 'priority' }),
+    ).toBeNull();
+    expect(readDefinition({ v: 1, lanes: { hidden: ['nobody'], order: ['nobody'] } })).toBeNull();
   });
 
   test('a view with the List table’s columns, a grouping and a chain of sorts opens as itself, its chain drawn whole (D-431, D-432, D-433, D-439)', () => {

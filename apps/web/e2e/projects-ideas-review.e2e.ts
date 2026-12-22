@@ -135,7 +135,7 @@ test.describe('Fikirler’s review and road', () => {
       session.getByRole('heading', { level: 2, name: 'CSV olarak dışa aktar' }),
     ).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(session.getByText(/^You looked at 1 idea\./)).toBeVisible();
+    await expect(session.getByText(/^You looked at 2 ideas\. You skipped 1;/)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(session).toHaveCount(0);
 

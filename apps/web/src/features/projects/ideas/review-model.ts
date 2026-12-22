@@ -11,7 +11,7 @@
  */
 import type { Idea, IdeaDecision } from '@purlay/types';
 
-export type ReviewMark = IdeaDecision['value'] | 'skip';
+type ReviewMark = IdeaDecision['value'] | 'skip';
 
 export interface ReviewSession {
   /** The ideas' ids, in the order the session shows them. */
@@ -86,7 +86,15 @@ export const undoneHere = (session: ReviewSession, ideaId: string): ReviewSessio
   return { ...session, marks };
 };
 
-export const endReview = (session: ReviewSession): ReviewSession => ({ ...session, ended: true });
+/** Esc: the session ends; the idea on the card was looked at, so one left undecided is counted as skipped. */
+export const endReview = (session: ReviewSession): ReviewSession => {
+  const id = session.queue[session.at];
+  const marks =
+    id === undefined || session.marks[id] !== undefined
+      ? session.marks
+      : { ...session.marks, [id]: 'skip' as const };
+  return { ...session, marks, ended: true };
+};
 
 /** The summary is shown: the session was ended, or went past its last idea. */
 export const isOver = (session: ReviewSession): boolean =>

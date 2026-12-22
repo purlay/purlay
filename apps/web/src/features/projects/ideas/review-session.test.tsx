@@ -147,10 +147,10 @@ describe('the review session', () => {
         basedOn: '0190a000-0000-7000-8000-0000000ee001',
       },
     ]);
-    // Counted once, as the new decision.
+    // Counted once, as the new decision; the idea on the card when it ends was looked at, and left waiting.
     expect(titleOf()).toBe('CSV dışa aktar');
     await press('Escape');
-    expect(view.getByText(/^You looked at 1 idea\./)).toBeTruthy();
+    expect(view.getByText(/^You looked at 2 ideas\. You skipped 1;/)).toBeTruthy();
     view.unmount();
   });
 
@@ -186,6 +186,9 @@ describe('the review session', () => {
     await press('ArrowRight');
     expect(titleOf()).toBe('1 idea still awaits a decision');
     expect(sent.decisions).toEqual([]);
+    // Their summary counts only what they left: they decide nothing.
+    const counts = view.getByLabelText('Decisions in this review');
+    expect([...counts.querySelectorAll('dt')].map((each) => each.textContent)).toEqual(['Skipped']);
     view.unmount();
   });
 

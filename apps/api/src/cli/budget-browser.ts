@@ -183,6 +183,21 @@ export const MEASURES = [
     file: 'projects-list-labels-cpu4',
     at: ['byLabel', 'toFrame', 'p50'],
   },
+  // The List with a project's eight fields shown, every item holding a value in each (D-457), at 4× CPU: scrolled, a select
+  // field's editor opened, and a choice saved, in the document before the server.
+  ...frameTimes('projects List scroll with eight fields at 4× CPU', 'projects-list-fields-cpu4', [
+    'scroll',
+  ]),
+  {
+    name: 'projects field editor at 4× CPU, to the frame, median',
+    file: 'projects-list-fields-cpu4',
+    at: ['editorOpen', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects field saved at 4× CPU, to the document, median',
+    file: 'projects-field-saved-cpu4',
+    at: ['fieldSaved', 'toDocument', 'p50'],
+  },
   {
     name: 'projects first panel at 1× CPU',
     file: 'projects-list-cpu1',

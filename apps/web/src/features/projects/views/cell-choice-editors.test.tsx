@@ -36,6 +36,7 @@ const WORK: ProjectWork = {
   links: [],
   linkedItems: [],
   labels: [],
+  fields: [],
 };
 
 /** Draws a cell's menu with a button beside it, as the List draws the cell the menu opened from. */

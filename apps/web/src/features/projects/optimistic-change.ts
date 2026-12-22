@@ -24,6 +24,14 @@ import {
   snapshotRowOf,
 } from './project-store';
 import { holdsAll } from './conflict';
+import {
+  valueField,
+  valuesChanged,
+  withShown,
+  type ShownFields,
+  type ValueField,
+  type ValuesPatch,
+} from './fields/field-values';
 import { useProjectsApi } from './projects-api';
 import { sameValue } from './same-value';
 
@@ -48,8 +56,48 @@ const CHANGED_FIELDS = [
  */
 type ChangedField = (typeof CHANGED_FIELDS)[number] | 'rank';
 
-/** What a change shown at once looks like on its row: the fields it sets. */
-type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>>;
+/**
+ * What a change shown at once looks like on its row: the fields it sets, and the values of its project's fields it sets, each
+ * by its place (D-457), laid over the row one by one (`withShown`).
+ */
+type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>> & {
+  readonly values?: ValuesPatch;
+};
+
+/**
+ * What an answer changed that the change did not set, against the row the change expected (`expected`, the row before it with
+ * the change laid over): somebody else's write that landed between, each value by its field.
+ */
+const elsewhere = (
+  answered: SnapshotItem,
+  expected: SnapshotItem,
+  change: OptimisticFields,
+): readonly (ChangedField | ValueField)[] => {
+  const set = new Set(Object.keys(change.values ?? {}).map(valueField));
+  return [
+    ...CHANGED_FIELDS.filter(
+      (field) => !(field in change) && !sameValue(answered[field], expected[field]),
+    ),
+    ...valuesChanged(answered, expected).filter((field) => !set.has(field)),
+  ];
+};
+
+/** The row as it was before a change, where the change set it: what taking the change off puts back. */
+const undone = (before: SnapshotItem, change: OptimisticFields): ShownFields => {
+  const { values, ...own } = change;
+  return {
+    ...Object.fromEntries(
+      Object.keys(own).map((field) => [field, before[field as ChangedField]]),
+    ),
+    ...(values === undefined
+      ? {}
+      : {
+          values: Object.fromEntries(
+            Object.keys(values).map((key) => [key, before.values?.[key] ?? null]),
+          ),
+        }),
+  };
+};
 
 /**
  * How a change ended: settled by the server's answer, which its row now is, naming any field the person did not touch that the
@@ -60,7 +108,7 @@ export type ChangeOutcome =
   | {
       readonly kind: 'settled';
       readonly item: ChangedWorkItem;
-      readonly changedElsewhere: readonly ChangedField[];
+      readonly changedElsewhere: readonly (ChangedField | ValueField)[];
       readonly changedBy: string | null;
     }
   | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem }
@@ -142,7 +190,7 @@ export const optimisticChanges = ({
   /** A row with the changes still in flight laid over it, in the order they were made. */
   const withPending = (base: SnapshotItem, itemId: string): SnapshotItem =>
     (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(
-      (row, pending) => ({ ...row, ...pending.fields }),
+      (row, pending) => withShown(row, pending.fields),
       base,
     );
   /** Reads the snapshot again: an answer wore a label made since it was read, which its `labels` do not hold yet. */
@@ -171,7 +219,7 @@ export const optimisticChanges = ({
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
     void client.cancelQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
     if (before !== undefined)
-      patchSnapshot(client, workspaceId, projectId, { ...before, ...optimistic });
+      patchSnapshot(client, workspaceId, projectId, withShown(before, optimistic));
     const run = async (): Promise<ChangeOutcome> => {
       const against = seen === undefined ? undefined : expectedAt(itemId, seen);
       try {
@@ -220,13 +268,10 @@ export const optimisticChanges = ({
           patchSnapshot(client, workspaceId, projectId, withPending(answered, itemId));
           if (unknownRefs) relearn();
         }
-        const expected: Partial<SnapshotItem> = { ...before, ...optimistic };
-        const changedElsewhere =
+        const changedElsewhere: readonly (ChangedField | ValueField)[] =
           answered === null || before === undefined
             ? []
-            : CHANGED_FIELDS.filter(
-                (field) => !(field in optimistic) && !sameValue(answered[field], expected[field]),
-              );
+            : elsewhere(answered, withShown(before, optimistic), optimistic);
         const changedBy = changedElsewhere.length === 0 ? null : item.previousUpdatedBy;
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
@@ -254,17 +299,7 @@ export const optimisticChanges = ({
           before === undefined
             ? undefined
             : withPending(
-                current === undefined
-                  ? before
-                  : {
-                      ...current,
-                      ...Object.fromEntries(
-                        Object.keys(optimistic).map((field) => [
-                          field,
-                          before[field as ChangedField],
-                        ]),
-                      ),
-                    },
+                current === undefined ? before : withShown(current, undone(before, optimistic)),
                 itemId,
               );
         if (restored !== undefined) patchSnapshot(client, workspaceId, projectId, restored);

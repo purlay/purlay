@@ -15,6 +15,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { withShown } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
 
@@ -229,7 +230,7 @@ export const useBulkChange = (
           typeof each.step.back === 'function' ? each.step.back(now, putBack) : each.step.back;
         const done = await changed(
           // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
-          { ...(now.find((one) => one.id === each.item.id) ?? each.item), ...each.step.shown },
+          withShown(now.find((one) => one.id === each.item.id) ?? each.item, each.step.shown),
           back.shown,
           back.request,
         );

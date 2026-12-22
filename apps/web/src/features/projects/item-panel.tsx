@@ -17,6 +17,7 @@ import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   itemKeyOf,
+  type ProjectField,
   type SnapshotItem,
   type UpdateWorkItemRequest,
   type WorkItemPriority,
@@ -24,7 +25,7 @@ import {
 import { codeOf, failureKey } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey } from '../../i18n/types';
+import type { PlainKey, Translate } from '../../i18n/types';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
@@ -35,6 +36,12 @@ import { useSession } from '../session/session';
 import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf, fieldsAsked, type ConflictField } from './conflict';
+import {
+  isValueField,
+  placeOfValueField,
+  type ValueField,
+  type ValuesPatch,
+} from './fields/field-values';
 import { FollowButton } from './follow-button';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
@@ -112,8 +119,8 @@ import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
-/** The words for a field another person changed. */
-const FIELD_WORDS: Readonly<Record<ConflictField, PlainKey>> = {
+/** The words for an item's own field another person changed; a project's field is named by its name (`fieldWord`). */
+const FIELD_WORDS: Readonly<Record<Exclude<ConflictField, ValueField>, PlainKey>> = {
   title: 'projects.work.field.title',
   statusId: 'projects.work.field.status',
   assigneeId: 'projects.work.field.assignee',
@@ -123,6 +130,12 @@ const FIELD_WORDS: Readonly<Record<ConflictField, PlainKey>> = {
   estimateMinutes: 'projects.work.field.estimate',
   priority: 'projects.work.field.priority',
   labelRefs: 'projects.work.field.labels',
+};
+
+/** A field another person changed, in words: an item's own by its word, a project's field by its name (D-457). */
+const fieldWord = (t: Translate, fields: readonly ProjectField[], field: ConflictField): string => {
+  if (!isValueField(field)) return t(FIELD_WORDS[field]);
+  return fields[placeOfValueField(field)]?.name ?? t('projects.work.field.fields');
 };
 
 /** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
@@ -195,7 +208,10 @@ type Shown = Partial<
     | 'priority'
     | 'parentId'
   >
->;
+> & {
+  /** The project's fields it sets, by their places (D-457). */
+  readonly values?: ValuesPatch;
+};
 
 interface Conflict {
   readonly itemId: string;
@@ -380,8 +396,9 @@ const ItemPanel = ({
   const takeBegun = (
     item: SnapshotItem,
     request: UpdateWorkItemRequest,
+    shown: Shown,
   ): SnapshotItem | undefined => {
-    const fields = fieldsAsked(request);
+    const fields = fieldsAsked(request, shown);
     const seen = fields
       .map((field) => begun.current.get(field))
       .find((each) => each?.id === item.id);
@@ -409,7 +426,7 @@ const ItemPanel = ({
     setRefusal(null);
     setBlockedRefusal(null);
     offline.current = false;
-    const seen = takeBegun(item, request);
+    const seen = takeBegun(item, request, shown);
     const guard: ChangeGuard = seen === undefined ? 'now' : { seen };
     void changes.change(item.id, shown, request, guard).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'settled') accepted?.();
@@ -424,7 +441,7 @@ const ItemPanel = ({
           setBlockedRefusal({ ...outcome.failure.blocked, shown, request });
         offline.current = failureKey(codeOf(outcome.failure)) === 'failure.network';
       } else if (outcome.kind === 'conflict') {
-        const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
+        const { theirs, both } = conflictOf(outcome.shown, outcome.current, request, shown);
         if (both.length === 0) change(outcome.current, shown, request, accepted);
         if (theirs.length > 0)
           said(outcome.current, theirs, both.length === 0 ? null : { shown, request });
@@ -451,7 +468,7 @@ const ItemPanel = ({
       message: t('projects.panel.conflict', {
         name,
         fields: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-          theirs.map((field) => t(FIELD_WORDS[field])),
+          theirs.map((field) => fieldWord(t, work.fields, field)),
         ),
       }),
       ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),

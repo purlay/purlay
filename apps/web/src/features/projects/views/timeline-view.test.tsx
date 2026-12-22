@@ -181,6 +181,7 @@ const draw = async (over: Partial<ProjectWork> = {}, viewId?: string): Promise<D
     linkedItems: [],
     blocks: new Map(),
     labels: [],
+    fields: [],
     ...over,
   };
   const actions: WorkActions = {

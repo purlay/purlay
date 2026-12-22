@@ -11,6 +11,7 @@ import type {
   SnapshotFieldValue,
   SnapshotItem,
 } from '@purlay/types';
+import { sameValue } from '../same-value';
 
 /** An item's values as its row keeps them: by its field's place (`"0"` the first). */
 export type RowValues = NonNullable<SnapshotItem['values']>;
@@ -90,3 +91,48 @@ export const valuesWith = (
   const { [key]: _was, ...rest } = values ?? {};
   return value === null ? rest : { ...rest, [key]: value };
 };
+
+/**
+ * The values a change shows, by place: only the fields it sets, `null` for one it clears. A change of one field is never laid
+ * over a row as the whole record, so another person's value of another field, written meanwhile, is never put back by it.
+ */
+export type ValuesPatch = Readonly<Record<string, SnapshotFieldValue | null>>;
+
+/** What a change shows on a row: the item's own fields it sets, and the values of the fields it sets (`ValuesPatch`). */
+export type ShownFields = Partial<Omit<SnapshotItem, 'values'>> & {
+  readonly values?: ValuesPatch;
+};
+
+/** A row with what a change shows laid over it: its own fields replaced, its values only where the change sets them. */
+export const withShown = (row: SnapshotItem, shown: ShownFields): SnapshotItem => {
+  const { values: patch, ...own } = shown;
+  const laid = { ...row, ...own };
+  if (patch === undefined) return laid;
+  let values = row.values;
+  for (const [key, value] of Object.entries(patch)) values = valuesWith(values, key, value);
+  return withRowValues(laid, values);
+};
+
+/**
+ * One field's value as a change names what it set or what another person changed (`values.0` the first field's), beside an item's
+ * own fields (`dueOn`): so a conflict is about the one field both changed, never about every value of the item.
+ */
+export type ValueField = `values.${string}`;
+export const valueField = (key: string): ValueField => `values.${key}`;
+export const isValueField = (field: string): field is ValueField => field.startsWith('values.');
+/** The place a value's field holds, read from its name; -1 for a name of no value. */
+export const placeOfValueField = (field: string): number =>
+  isValueField(field) ? Number(field.slice('values.'.length)) : -1;
+
+/** The fields whose values differ between two rows, by place. */
+export const valuesChanged = (a: SnapshotItem, b: SnapshotItem): readonly ValueField[] =>
+  [...new Set([...Object.keys(a.values ?? {}), ...Object.keys(b.values ?? {})])]
+    .filter((key) => !sameValue(a.values?.[key], b.values?.[key]))
+    .toSorted((x, y) => Number(x) - Number(y))
+    .map(valueField);
+
+/** The places a change's values set whose value a row holds otherwise: none where it holds all of them. */
+export const valuesMissing = (row: SnapshotItem, patch: ValuesPatch): readonly string[] =>
+  Object.entries(patch)
+    .filter(([key, value]) => !sameValue(row.values?.[key], value ?? undefined))
+    .map(([key]) => key);

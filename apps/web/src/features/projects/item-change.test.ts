@@ -552,3 +552,94 @@ describe('the labels a row wears (D-439)', () => {
     expect(client.getQueryState(projectSnapshotKey(WORKSPACE, PROJECT))?.isInvalidated).toBe(true);
   });
 });
+
+describe('the values a row holds in its project’s fields (D-457)', () => {
+  const SEGMENT = '0199155c-9500-7b7f-8c11-2a4d3f9e1b70';
+  const AMOUNT = '0199155c-9501-7b7f-8c11-2a4d3f9e1b70';
+  const [KURUMSAL, KOBI] = ['0199155c-9510-7b7f-8c11-2a4d3f9e1b70', '0199155c-9511-7b7f-8c11-2a4d3f9e1b70'];
+  /** A world whose snapshot holds a select and a number, the item holding a value in each. */
+  const fieldedWorld = (): ReturnType<typeof aWorld> => {
+    const world = aWorld();
+    world.client.setQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT), {
+      projectId: PROJECT,
+      items: [row(ITEM, { values: { '0': 0, '1': 96_000 } }), row(OTHER, { title: 'İş 2' })],
+      fields: [
+        {
+          id: SEGMENT,
+          name: 'Segment',
+          kind: 'select',
+          options: [
+            { id: KURUMSAL, name: 'Kurumsal', tone: 'blue' },
+            { id: KOBI, name: 'KOBİ', tone: 'green' },
+          ],
+        },
+        {
+          id: AMOUNT,
+          name: 'Bedel',
+          kind: 'number',
+          number: { style: 'currency', currency: 'TRY', decimals: 0 },
+        },
+      ],
+    });
+    return world;
+  };
+
+  test('a value shown sets its own field alone, and the answer’s values are the row’s', async () => {
+    const { server, changes, rowOf } = fieldedWorld();
+    const settled = changes.change(
+      ITEM,
+      { values: { '1': 412_500 } },
+      { fieldValues: { [AMOUNT]: 412_500 } },
+    );
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 412_500 });
+    server.answer(
+      answerOf(row(ITEM), { fieldValues: { [SEGMENT]: KURUMSAL, [AMOUNT]: 412_500 } }),
+    );
+    const outcome = await settled;
+    expect(outcome.kind === 'settled' ? outcome.changedElsewhere : null).toEqual([]);
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 412_500 });
+  });
+
+  test('a value cleared leaves the field’s key out of the row, and a refusal puts that field alone back', async () => {
+    const { server, changes, rowOf } = fieldedWorld();
+    const first = changes.change(ITEM, { values: { '1': null } }, { fieldValues: { [AMOUNT]: null } });
+    const second = changes.change(ITEM, { values: { '0': 1 } }, { fieldValues: { [SEGMENT]: KOBI } });
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 1 });
+    server.refuse(new ApiError(403, 'FORBIDDEN', 'no'));
+    await flush();
+    // The clear is taken off; the select still in flight keeps showing.
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 1, '1': 96_000 });
+    server.answer(answerOf(row(ITEM), { fieldValues: { [SEGMENT]: KOBI, [AMOUNT]: 96_000 } }));
+    expect((await first).kind).toBe('refused');
+    expect((await second).kind).toBe('settled');
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 1, '1': 96_000 });
+  });
+
+  test('another field somebody else changed between is named by its place, and the row holds their value', async () => {
+    const { server, changes, rowOf } = fieldedWorld();
+    const settled = changes.change(
+      ITEM,
+      { values: { '1': 412_500 } },
+      { fieldValues: { [AMOUNT]: 412_500 } },
+    );
+    server.answer(
+      answerOf(row(ITEM), {
+        fieldValues: { [SEGMENT]: KOBI, [AMOUNT]: 412_500 },
+        previousUpdatedBy: AYSE,
+      }),
+    );
+    expect((await settled).kind === 'settled' && (await settled)).toMatchObject({
+      changedElsewhere: ['values.0'],
+      changedBy: AYSE,
+    });
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 1, '1': 412_500 });
+  });
+
+  test('a title saved keeps every value of the row', async () => {
+    const { server, changes, rowOf } = fieldedWorld();
+    const settled = changes.change(ITEM, { title: 'Yeni' }, { title: 'Yeni' });
+    server.answer(answerOf(row(ITEM, { title: 'Yeni' })));
+    expect((await settled).kind).toBe('settled');
+    expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 96_000 });
+  });
+});

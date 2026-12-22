@@ -210,6 +210,7 @@ const Harness = ({
     linkedItems: [],
     blocks: new Map(),
     labels: [],
+    fields: [],
   };
   const actions: WorkActions = {
     open: onOpen,

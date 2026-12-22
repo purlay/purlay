@@ -174,6 +174,7 @@ const draw = async (
     linkedItems: [],
     blocks: new Map(),
     labels: [],
+    fields: [],
     ...over,
   };
   const actions: WorkActions = {

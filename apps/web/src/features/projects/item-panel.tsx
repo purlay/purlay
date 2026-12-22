@@ -38,10 +38,15 @@ import { useWorkspace } from '../shell/workspace';
 import { conflictOf, fieldsAsked, type ConflictField } from './conflict';
 import {
   isValueField,
+  placeKey,
   placeOfValueField,
+  valueField,
   type ValueField,
   type ValuesPatch,
 } from './fields/field-values';
+import { fieldColumnOf } from './fields/field-text';
+import { ItemFieldsSection } from './fields/item-fields-section';
+import { valueSave } from './views/cell-saves';
 import { FollowButton } from './follow-button';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
@@ -868,6 +873,35 @@ const ItemPanel = ({
             )}
           </Prop>
         </dl>
+        <ItemFieldsSection
+          item={row}
+          itemKey={key}
+          fields={work.fields}
+          canEdit={canEdit}
+          members={work.members}
+          people={people}
+          me={user.id}
+          leadId={work.project.leadId}
+          today={work.today}
+          onBegin={(_field, place) => {
+            begin(valueField(placeKey(place)));
+          }}
+          onEnd={(_field, place) => {
+            end(valueField(placeKey(place)));
+          }}
+          onChange={(field, value) => {
+            const save = valueSave(
+              t,
+              locale,
+              row,
+              { column: fieldColumnOf(field), value },
+              work.fields,
+              people,
+            );
+            if (save !== null) change(row, save.shown, save.sent);
+          }}
+          after={(_field, place) => changedBy(valueField(placeKey(place)))}
+        />
         {full.data !== undefined ? (
           <Description
             // One field for the item while the panel shows it: the person's own saves and the reads after them flow into it

@@ -137,6 +137,42 @@ describe('a toast', () => {
     expect(getByRole('status').textContent).toBe('');
   });
 
+  test('a second action is drawn before the action, and either takes the toast with it', async () => {
+    const onEdit = mock(() => undefined);
+    const onUndo = mock(() => undefined);
+    const Two = (): React.JSX.Element => {
+      const { show } = useToast();
+      return (
+        <div>
+          <Button
+            onClick={() => {
+              show({
+                message: 'F-59 saved',
+                firstActionLabel: 'Edit',
+                onFirstAction: onEdit,
+                actionLabel: 'Undo',
+                onAction: onUndo,
+              });
+            }}
+          >
+            save
+          </Button>
+          <Toaster dismissLabel="Dismiss" />
+        </div>
+      );
+    };
+    const { getByRole } = await renderApp(<Two />);
+    await person().click(getByRole('button', { name: 'save' }));
+    const names = Array.from(getByRole('status').querySelectorAll('button')).map(
+      (button) => button.textContent,
+    );
+    expect(names).toEqual(['Edit', 'Undo', '']);
+    await person().click(getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(getByRole('status').textContent).toBe('');
+  });
+
   test('dismisses with its button, and with Escape from inside it', async () => {
     const { getByRole } = await renderApp(<Page />);
     await person().click(getByRole('button', { name: 'paste' }));
@@ -203,6 +239,15 @@ describe('the store', () => {
     store.getState().show({ message: 'a', actionLabel: 'Undo' });
     store.getState().show({ message: 'b', onAction: () => undefined });
     expect(store.getState().toasts.map((toast) => toast.action)).toEqual([null, null]);
+  });
+
+  test('so does the second action, and a toast without one has none', () => {
+    const { schedule } = fakeSchedule();
+    const store = createToastStore(schedule);
+    store.getState().show({ message: 'a', firstActionLabel: 'Edit' });
+    store.getState().show({ message: 'b', onFirstAction: () => undefined });
+    store.getState().show({ message: 'c' });
+    expect(store.getState().toasts.map((toast) => toast.firstAction)).toEqual([null, null, null]);
   });
 });
 

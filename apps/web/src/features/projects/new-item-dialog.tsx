@@ -39,8 +39,14 @@ import { useActionCycle } from './parts/action-cycle';
 import { DayPicker } from './parts/day-picker';
 import { Face } from './parts/face';
 import { PersonPicker } from './parts/person-picker';
-import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityGlyph, hueOfTone } from './parts/pill';
-import { StatusGlyph } from '../../ui/status-glyph';
+import {
+  NO_PROJECT,
+  PickerField as Field,
+  ProjectPicker,
+  SelectButton,
+  StatusPicker,
+} from './parts/item-pickers';
+import { PRIORITIES_MOST_FIRST, PriorityGlyph } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
 import { InWorkDialog, WorkButton } from './parts/work-button';
 import { workDialogOverlayClasses } from './parts/work-dialog';
@@ -68,9 +74,6 @@ const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
 /** A new item's description before anything is written in it. */
 const NO_DESCRIPTION = { text: '', format: 'markdown' } as const;
-
-/** No project chosen: the item is made in no project, with no type, as No project's add line makes it. */
-const NO_PROJECT = '';
 
 /** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
 type Placing = 'current-stage' | { readonly parentId: string | null };
@@ -103,55 +106,6 @@ const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
  * next in this tab finds none of another's.
  */
 const drafts = new Map<string, Draft>();
-
-/** A field drawn as a select: the chosen value with its glyph and a chevron, opening its menu. */
-const SelectButton = ({
-  glyph,
-  children,
-  className,
-  ...rest
-}: React.ComponentPropsWithoutRef<'button'> & {
-  readonly glyph: React.ReactNode;
-}): React.JSX.Element => (
-  <button
-    {...rest}
-    type="button"
-    className={cn(
-      compactFieldClasses,
-      // Drawn as a field, focused as one (addendum Q6): its edge turns the accent, with no ring round it.
-      'group flex items-center gap-2 text-left max-narrow:h-touch disabled:cursor-not-allowed disabled:text-ink-tertiary',
-      className,
-    )}
-  >
-    <span className="inline-flex shrink-0 text-ink-tertiary">{glyph}</span>
-    <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{children}</span>
-    <WorkGlyph
-      name="chevron"
-      size="sm"
-      className="shrink-0 text-ink-tertiary transition-transform duration-hover ease-standard group-hover:translate-y-0-5 group-data-[state=open]:translate-y-0-5 motion-reduce:transform-none"
-    />
-  </button>
-);
-
-/** A field's name over its value, as the dialog's fields are labelled. */
-const Field = ({
-  label,
-  id,
-  wide = false,
-  children,
-}: {
-  readonly label: string;
-  readonly id?: string;
-  readonly wide?: boolean;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <div className={cn('flex min-w-0 flex-col gap-2', wide && 'col-span-2 max-phone:col-span-1')}>
-    <span id={id} className="text-fine-loose font-medium text-ink-secondary">
-      {label}
-    </span>
-    {children}
-  </div>
-);
 
 const NewItemDialog = ({
   onClose,
@@ -494,52 +448,18 @@ const NewItemDialog = ({
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-3-5 max-phone:grid-cols-1">
                   <Field label={t('projects.newItem.project')}>
-                    <WorkMenu
-                      align="start"
-                      label={t('projects.newItem.project')}
-                      trigger={
-                        <SelectButton
-                          glyph={
-                            <WorkGlyph
-                              name={projectId === NO_PROJECT ? 'tray' : 'projects'}
-                              size="sm"
-                            />
-                          }
-                          aria-label={`${t('projects.newItem.project')}: ${projectName}`}
-                        >
-                          {projectName}
-                        </SelectButton>
-                      }
-                    >
-                      <WorkMenuChoice
-                        checked={projectId === NO_PROJECT}
-                        mark={<WorkGlyph name="tray" className="text-ink-tertiary" />}
-                        onSelect={() => {
-                          setProjectId(NO_PROJECT);
-                          setChosenType(null);
-                          setStatusId(null);
-                          setPlace(CURRENT_STAGE);
-                        }}
-                      >
-                        {t('projects.none.title')}
-                      </WorkMenuChoice>
-                      {rows.map((row) => (
-                        <WorkMenuChoice
-                          key={row.projectId}
-                          checked={projectId === row.projectId}
-                          mark={<WorkGlyph name="projects" className="text-ink-tertiary" />}
-                          onSelect={() => {
-                            if (row.projectId === projectId) return;
-                            setProjectId(row.projectId);
-                            setChosenType(null);
-                            setStatusId(null);
-                            setPlace(CURRENT_STAGE);
-                          }}
-                        >
-                          {row.name}
-                        </WorkMenuChoice>
-                      ))}
-                    </WorkMenu>
+                    <ProjectPicker
+                      projectId={projectId}
+                      rows={rows}
+                      name={projectName}
+                      withNoProject
+                      onChoose={(next) => {
+                        setProjectId(next);
+                        setChosenType(null);
+                        setStatusId(null);
+                        setPlace(CURRENT_STAGE);
+                      }}
+                    />
                   </Field>
                   <Field label={t('projects.newItem.type')}>
                     <WorkMenu
@@ -586,40 +506,14 @@ const NewItemDialog = ({
                   </Field>
                   {inProject && status !== undefined && (
                     <Field label={t('projects.panel.status')}>
-                      <WorkMenu
-                        align="start"
-                        label={t('projects.panel.status')}
-                        trigger={
-                          <SelectButton
-                            glyph={
-                              <span className={DOT_TEXT[hueOfTone(status.tone)]}>
-                                <StatusGlyph shape={status.glyph} size="sm" />
-                              </span>
-                            }
-                            aria-label={`${t('projects.panel.status')}: ${status.name}`}
-                          >
-                            {status.name}
-                          </SelectButton>
-                        }
-                      >
-                        {statuses.map((each) => (
-                          <WorkMenuChoice
-                            key={each.id}
-                            checked={each.id === status.id}
-                            mark={
-                              <span className={DOT_TEXT[hueOfTone(each.tone)]}>
-                                <StatusGlyph shape={each.glyph} size="sm" />
-                              </span>
-                            }
-                            onSelect={() => {
-                              // The project's first open status is the server's own: not sent when chosen back.
-                              setStatusId(each.id === firstOpen?.id ? null : each.id);
-                            }}
-                          >
-                            {each.name}
-                          </WorkMenuChoice>
-                        ))}
-                      </WorkMenu>
+                      <StatusPicker
+                        statuses={statuses}
+                        status={status}
+                        onChoose={(each) => {
+                          // The project's first open status is the server's own: not sent when chosen back.
+                          setStatusId(each.id === firstOpen?.id ? null : each.id);
+                        }}
+                      />
                     </Field>
                   )}
                   <Field label={t('projects.panel.assignee')}>

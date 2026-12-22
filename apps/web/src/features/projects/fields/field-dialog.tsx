@@ -658,8 +658,12 @@ const FieldDialog = ({
           }
           invalid={nameSaid !== null}
           {...(nameSaid === null ? {} : { 'aria-describedby': nameErrorId })}
-          onBlur={() => {
-            setTouched(true);
+          onBlur={(event) => {
+            // Left only for somewhere inside the dialog: the kind menu that opened it hands the focus to its button for
+            // a moment as it closes, and the dialog takes it back; that blur is not the person's (#2196).
+            const dialog = event.currentTarget.closest('[role="dialog"]');
+            if (event.relatedTarget instanceof Node && dialog?.contains(event.relatedTarget))
+              setTouched(true);
           }}
           onChange={(event) => {
             setDraft({ ...draft, name: event.target.value });

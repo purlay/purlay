@@ -7,6 +7,7 @@ import {
   isLight,
   main,
   movesOnlyTheVersion,
+  pullRequestProof,
   reuses as askReuse,
 } from './ci-scope';
 
@@ -326,7 +327,7 @@ describe('the lines CI reads', () => {
       stdout: '{"filename":"docs/UX.md"}',
       stderr: '',
     }));
-    expect(lines).toBe('light=true\nreuse=false');
+    expect(lines).toBe('light=true\nreuse=false\nmeasured=false');
   });
 
   test('read the files as GitHub sends them: a file that was not renamed has previous_filename null', () => {
@@ -335,7 +336,7 @@ describe('the lines CI reads', () => {
       stdout: '{"filename":"CONTRIBUTING.md","previous_filename":null,"patch":"@@ -1 +1 @@"}',
       stderr: '',
     }));
-    expect(lines).toBe('light=true\nreuse=false');
+    expect(lines).toBe('light=true\nreuse=false\nmeasured=false');
   });
 
   test('read a version bump when GitHub sends no patch for another file: not light, and no crash', () => {
@@ -344,7 +345,7 @@ describe('the lines CI reads', () => {
       stdout: '{"filename":"package.json","previous_filename":null,"patch":null}',
       stderr: '',
     }));
-    expect(lines).toBe('light=false\nreuse=false');
+    expect(lines).toBe('light=false\nreuse=false\nmeasured=false');
   });
 
   test('say a push to main is never light, and ask whether its content was verified', () => {
@@ -352,14 +353,17 @@ describe('the lines CI reads', () => {
       { EVENT: 'push', BRANCH: 'main', REPOSITORY: 'o/r', COMMIT: 'C' },
       github(world(FULL)),
     );
-    expect(lines).toBe('light=false\nreuse=true');
+    // Main's own measurements are the next baseline: a push never leaves them out.
+    expect(lines).toBe('light=false\nreuse=true\nmeasured=false');
   });
 
   test('say neither for any other event, a push to another branch included', () => {
     expect(
       main({ EVENT: 'push', BRANCH: 'feature', REPOSITORY: 'o/r', COMMIT: 'C' }, github({})),
-    ).toBe('light=false\nreuse=false');
-    expect(main({ EVENT: 'workflow_dispatch' }, github({}))).toBe('light=false\nreuse=false');
+    ).toBe('light=false\nreuse=false\nmeasured=false');
+    expect(main({ EVENT: 'workflow_dispatch' }, github({}))).toBe(
+      'light=false\nreuse=false\nmeasured=false',
+    );
   });
 
   test('refuse to guess when the pull request’s files cannot be read', () => {
@@ -384,7 +388,7 @@ describe('the merge queue’s commit (D-410)', () => {
       'head_sha=B&event=push': '1',
       'compare/B...Q': `${DOC_FILE}\n${VERSION_FILE}`,
     };
-    expect(main(queue, github(answers))).toBe('light=true\nreuse=false');
+    expect(main(queue, github(answers))).toBe('light=true\nreuse=false\nmeasured=false');
   });
 
   test('is not light when it adds one file that is not a document, or a package.json change that is not the version', () => {
@@ -397,7 +401,7 @@ describe('the merge queue’s commit (D-410)', () => {
           'compare/B...Q': `${DOC_FILE}\n{"filename":"scripts/x.ts","patch":null}`,
         }),
       ),
-    ).toBe('light=false\nreuse=false');
+    ).toBe('light=false\nreuse=false\nmeasured=false');
   });
 
   test('is not light on a base main has not proved: another group’s commit, or a run that did not succeed', () => {
@@ -407,18 +411,18 @@ describe('the merge queue’s commit (D-410)', () => {
       'commits/B/pulls': '',
       'compare/B...Q': DOC_FILE,
     };
-    expect(main(queue, github(answers))).toBe('light=false\nreuse=false');
+    expect(main(queue, github(answers))).toBe('light=false\nreuse=false\nmeasured=false');
   });
 
   test('is not light when the comparison may be cut short, or cannot be read, and never throws', () => {
     const many = Array.from({ length: 300 }, () => DOC_FILE).join('\n');
     const base = { 'head_sha=B&event=push': '1' };
     expect(main(queue, github({ ...base, 'compare/B...Q': many }))).toBe(
-      'light=false\nreuse=false',
+      'light=false\nreuse=false\nmeasured=false',
     );
-    expect(main(queue, github(base))).toBe('light=false\nreuse=false');
+    expect(main(queue, github(base))).toBe('light=false\nreuse=false\nmeasured=false');
     expect(main({ EVENT: 'merge_group', REPOSITORY: 'o/r' }, github({}))).toBe(
-      'light=false\nreuse=false',
+      'light=false\nreuse=false\nmeasured=false',
     );
   });
 
@@ -461,5 +465,305 @@ describe('the merge queue’s commit (D-410)', () => {
         );
       }
     });
+  });
+});
+
+/**
+ * A queue entry whose tree is its pull request's own is proved by that pull request's run (D-469). What is believed is
+ * only what GitHub recorded, and whatever is not certain is a full run: each refusal here is one way of being unsure.
+ */
+describe('the merge queue’s commit with the very tree of its pull request (D-469)', () => {
+  const branch = `gh-readonly-queue/main/pr-7-${'b'.repeat(40)}`;
+  const entry = {
+    EVENT: 'merge_group',
+    REPOSITORY: 'o/r',
+    BRANCH: branch,
+    BASE_SHA: 'B',
+    COMMIT: 'Q',
+  };
+  /** A Wednesday; the pull request's run began on the Tuesday before. */
+  const now = new Date('2026-12-23T10:00:00Z');
+  const PROVED = 'light=false\nreuse=true\nmeasured=true';
+  const RUN_ALL = 'light=false\nreuse=false\nmeasured=false';
+
+  const pull = { head: 'H', branch: 'fix/a+b', repository: 'o/r', base: 'main' };
+  const ciRun = {
+    id: 99,
+    status: 'completed',
+    attempt: 1,
+    created_at: '2026-12-22T09:00:00Z',
+    repository: 'o/r',
+    pulls: [{ number: 7, base: 'main' }],
+  };
+  const JOBS = [
+    ...FULL.split('\n'),
+    'schema-area (api)\tsuccess',
+    'schema-area (web)\tsuccess',
+    'api-measurements\tsuccess',
+    'cohort-measurements\tsuccess',
+    'light-suite\tskipped',
+    'webkit (1)\tsuccess',
+  ];
+
+  /** The runs of the pull request's branch, each head's tree with how it ended, after how many GitHub says there are. */
+  const BRANCH_RUNS = 'workflows/ci.yml/runs?branch=fix%2Fa%2Bb&event=pull_request';
+  const own = { id: 99, tree: 'treeQ', status: 'completed', conclusion: 'success', attempt: 1 };
+  const branchRuns = (
+    others: Partial<Record<keyof typeof own, unknown>>[],
+    total?: string,
+  ): Record<string, string> => ({
+    [BRANCH_RUNS]: [
+      total ?? String(others.length + 1),
+      ...[own, ...others.map((other) => ({ ...own, id: 98, ...other }))].map((one) =>
+        JSON.stringify(one),
+      ),
+    ].join('\n'),
+  });
+
+  /** What GitHub says of entry Q, built on B, for pull request 7 whose head H was run once, by run 99. */
+  const proved = (
+    over: {
+      pull?: Partial<typeof pull>;
+      run?: Partial<typeof ciRun>;
+      jobs?: string[];
+      answers?: Record<string, string>;
+    } = {},
+  ): Record<string, string> => {
+    const jobs = over.jobs ?? JOBS;
+    return {
+      'git/commits/Q': 'treeQ',
+      'git/commits/H': 'treeQ',
+      'pulls/7': JSON.stringify({ ...pull, ...over.pull }),
+      'compare/B...H': 'ahead',
+      'workflows/ci.yml/runs?head_sha=H&event=pull_request': JSON.stringify({
+        ...ciRun,
+        ...over.run,
+      }),
+      ...branchRuns([]),
+      'issues/7/events': '',
+      'runs/99/attempts/1/jobs?per_page=1': String(jobs.length),
+      'runs/99/attempts/1/jobs': jobs.join('\n'),
+      ...over.answers,
+    };
+  };
+  const verdict = (
+    answers: Record<string, string>,
+    environment: Record<string, string> = {},
+    at = now,
+  ): string => main({ ...entry, ...environment }, github(answers), at);
+  const without = (answers: Record<string, string>, key: string): Record<string, string> =>
+    Object.fromEntries(Object.entries(answers).filter(([name]) => name !== key));
+
+  test('is proved by that run, the measurements included', () => {
+    expect(verdict(proved())).toBe(PROVED);
+  });
+
+  test('is run when its tree is not the pull request’s: main moved, or another entry is under it', () => {
+    expect(verdict(proved({ answers: { 'git/commits/H': 'treeOther' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the pull request’s head is not built on the entry’s base: its run tested another merge', () => {
+    for (const status of ['diverged', 'behind', 'identical', '']) {
+      expect(verdict(proved({ answers: { 'compare/B...H': status } })), status).toBe(RUN_ALL);
+    }
+  });
+
+  test('is run for a pull request from a fork, whichever of the two records says so', () => {
+    expect(verdict(proved({ pull: { repository: 'evil/r' } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ run: { repository: 'evil/r' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the run belongs to another pull request, to two, or to none', () => {
+    for (const pulls of [
+      [{ number: 8, base: 'main' }],
+      [
+        { number: 7, base: 'main' },
+        { number: 8, base: 'main' },
+      ],
+      [],
+    ]) {
+      expect(verdict(proved({ run: { pulls } })), JSON.stringify(pulls)).toBe(RUN_ALL);
+    }
+  });
+
+  test('is run when the pull request was, or may have been, run against another branch than main', () => {
+    expect(verdict(proved({ pull: { base: 'feat/below' } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ run: { pulls: [{ number: 7, base: 'feat/below' }] } }))).toBe(RUN_ALL);
+    // Retargeted since the run began: what the run merged with is not what the pull request says now.
+    expect(verdict(proved({ answers: { 'issues/7/events': '2026-12-22T09:00:00Z' } }))).toBe(
+      RUN_ALL,
+    );
+    expect(verdict(proved({ answers: { 'issues/7/events': 'not a date' } }))).toBe(RUN_ALL);
+    // Retargeted before it began, the run was against main already.
+    expect(verdict(proved({ answers: { 'issues/7/events': '2026-12-22T08:59:59Z' } }))).toBe(
+      PROVED,
+    );
+  });
+
+  test('is run when the run was run again: green after red is a tree that answered both ways', () => {
+    expect(verdict(proved({ run: { attempt: 2 } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when another commit of the branch had the same tree and did not end green the first time', () => {
+    // An amend without a change, or a revert to what was there: a new commit whose run is a first attempt again.
+    for (const other of [
+      { conclusion: 'failure' },
+      { conclusion: 'cancelled' },
+      { conclusion: 'timed_out' },
+      { conclusion: null },
+      { status: 'in_progress', conclusion: null },
+      { attempt: 2 },
+    ]) {
+      const answers = proved({ answers: branchRuns([{ tree: 'treeOther' }, other]) });
+      expect(verdict(answers), JSON.stringify(other)).toBe(RUN_ALL);
+    }
+    // The same tree, green the first time as well, or another tree that was red, says nothing against it.
+    expect(verdict(proved({ answers: branchRuns([{}]) }))).toBe(PROVED);
+    const red = { tree: 'treeOther', conclusion: 'failure' };
+    expect(verdict(proved({ answers: branchRuns([red]) }))).toBe(PROVED);
+  });
+
+  test('is not refused for how its own run ended: its jobs say that, and a red WebKit leg reddens the run', () => {
+    const answers = { [BRANCH_RUNS]: `1\n${JSON.stringify({ ...own, conclusion: 'failure' })}` };
+    expect(verdict(proved({ answers }))).toBe(PROVED);
+  });
+
+  test('is run when the runs of the branch are not all listed, or one does not say its tree', () => {
+    for (const total of ['3', '0', '', 'null']) {
+      expect(verdict(proved({ answers: branchRuns([{}], total) })), total).toBe(RUN_ALL);
+    }
+    expect(verdict(proved({ answers: branchRuns([{ tree: null }]) }))).toBe(RUN_ALL);
+    // The run that would stand for the entry is not among them: the list is of something else.
+    const other = JSON.stringify({ ...own, id: 98 });
+    expect(verdict(proved({ answers: { [BRANCH_RUNS]: `1\n${other}` } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ answers: { [BRANCH_RUNS]: '0' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the head was run twice, or a run of it has not finished, or there is none', () => {
+    const key = 'workflows/ci.yml/runs?head_sha=H&event=pull_request';
+    const line = JSON.stringify(ciRun);
+    expect(verdict(proved({ answers: { [key]: `${line}\n${line.replace('99', '98')}` } }))).toBe(
+      RUN_ALL,
+    );
+    expect(verdict(proved({ run: { status: 'in_progress' } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ answers: { [key]: '' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the run began in another ISO week, or at no time that can be read', () => {
+    expect(verdict(proved({ run: { created_at: '2026-12-20T23:59:59Z' } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ run: { created_at: '2026-12-21T00:00:00Z' } }))).toBe(PROVED);
+    expect(verdict(proved({ run: { created_at: 'yesterday' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when any job it would leave out was skipped, cancelled, failed or is not there', () => {
+    for (const job of [
+      'verify',
+      'static',
+      'schema',
+      'schema-area (web)',
+      'browser (chromium-dark, suite)',
+      'browser (chromium-dark, measurements)',
+      'module-suites (none)',
+      'api-measurements',
+      'cohort-measurements',
+    ]) {
+      for (const outcome of ['skipped', 'cancelled', 'failure', 'null']) {
+        const jobs = JOBS.map((line) =>
+          line.startsWith(`${job}\t`) ? `${job}\t${outcome}` : line,
+        );
+        expect(jobs, job).not.toEqual(JOBS);
+        expect(verdict(proved({ jobs })), `${job} ${outcome}`).toBe(RUN_ALL);
+      }
+    }
+    for (const family of ['verify', 'schema-area', 'browser', 'api-measurements']) {
+      const jobs = JOBS.filter((line) => !line.startsWith(family));
+      expect(verdict(proved({ jobs })), family).toBe(RUN_ALL);
+    }
+  });
+
+  test('is run when a job of the run only reused a proof: the pull request’s code may have written it', () => {
+    const jobs = JOBS.map((line) =>
+      line.startsWith('schema-area (web)') ? `${line}\ttrue` : line,
+    );
+    expect(verdict(proved({ jobs }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the list of jobs is not the whole of it: a leg not listed may be the red one', () => {
+    const count = 'runs/99/attempts/1/jobs?per_page=1';
+    for (const said of [String(JOBS.length + 1), '0', '']) {
+      expect(verdict(proved({ answers: { [count]: said } })), said).toBe(RUN_ALL);
+    }
+  });
+
+  test('is run when GitHub does not answer any one of the questions, and never throws', () => {
+    for (const key of Object.keys(proved())) {
+      // Without the count, its path is answered by the list: a number of jobs that is no number.
+      expect(verdict(without(proved(), key)), key).toBe(RUN_ALL);
+    }
+    expect(verdict(proved({ answers: { 'pulls/7': 'null' } }))).toBe(RUN_ALL);
+    expect(verdict(proved({ answers: { 'pulls/7': '<html>' } }))).toBe(RUN_ALL);
+  });
+
+  test('is run when the branch is not one the queue makes for a pull request into main', () => {
+    for (const name of [
+      '',
+      'main',
+      'gh-readonly-queue/release/pr-7-' + 'b'.repeat(40),
+      'gh-readonly-queue/main/pr-7',
+      `x/${branch}`,
+      `${branch}/x`,
+    ]) {
+      expect(verdict(proved(), { BRANCH: name }), name).toBe(RUN_ALL);
+    }
+  });
+
+  test('is run when the switch is off, and then nothing is asked about the pull request', () => {
+    const asked: string[] = [];
+    const answers = github(proved());
+    const lines = main(
+      { ...entry, REUSE: 'off' },
+      (command) => {
+        asked.push(command[2] ?? '');
+        return answers(command);
+      },
+      now,
+    );
+    expect(lines).toBe(RUN_ALL);
+    expect(asked.filter((path) => path.includes('pulls/7'))).toEqual([]);
+  });
+
+  test('is only light when it is light: the light suite is its proof, not the pull request’s run', () => {
+    const answers = { 'head_sha=B&event=push': '1', 'compare/B...Q': DOC_FILE, ...proved() };
+    expect(verdict(answers)).toBe('light=true\nreuse=false\nmeasured=false');
+  });
+
+  test('says in the log which run stands for it, or why it is run', () => {
+    expect(pullRequestProof(entry, github(proved()), now)).toEqual({ run: '99' });
+    expect(pullRequestProof(entry, github(proved({ run: { attempt: 2 } })), now)).toEqual({
+      refused: 'its run 99 was run again: attempt 2',
+    });
+  });
+
+  test('is proof for the push that follows it, though the queue’s own run left the heavy jobs out', () => {
+    const queueRun = [
+      'static\tskipped',
+      'schema\tskipped',
+      'browser\tskipped',
+      'module-suites\tskipped',
+      'light-suite\tskipped',
+      'verify\tsuccess',
+    ].join('\n');
+    const answers = {
+      'head_sha=Q&event=merge_group': '88',
+      'runs/88/jobs': queueRun,
+      'git/commits/Q': 'treeQ',
+      'commits/Q/pulls': '7 H B',
+      'git/commits/H': 'treeQ',
+      'head_sha=H': '99',
+      'runs/99/jobs': FULL,
+    };
+    expect(reuses('o/r', 'Q', github(answers))).toBe(true);
+    // The queue's green alone is not: with the pull request's run gone, main runs everything.
+    expect(reuses('o/r', 'Q', github({ ...answers, 'head_sha=H': '' }))).toBe(false);
   });
 });

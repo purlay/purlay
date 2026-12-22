@@ -4,6 +4,8 @@
 
 *Amended 2026-12-22: WebKit no longer runs for a merge queue entry. It is reported and not required, so there it stopped nothing and repeated the pull request's run; the pull request's run and the weekly run of item 8 are its signal.*
 
+*Amended by D-469: a queue entry whose tree is its pull request's own is proved by that pull request's run, read from GitHub's record of it and never from the cache. Item 3 and the first rejection below hold for every other entry, and for every proof kept in the cache.*
+
 *Amended by D-442: the api-measurements family also leaves out the tokens, the module templates, the browser budget and the top-level documents, and a test walks the measured processes' imports to hold that.*
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-12)**, from the request to stop

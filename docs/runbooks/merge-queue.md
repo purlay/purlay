@@ -36,9 +36,12 @@ request's run and the weekly run are its signal. A workflow that is not listed (
 
 - Every workflow above has `merge_group` beside `pull_request`. A required check that never reports would block the
   queue forever, one that is skipped would count as passed.
-- **The full suite runs, but for legs proven on exactly these inputs.** `scope` says "not light, nothing reused" for
-  any event but a pull request or a push to `main`, and `changes` says every area changed, so no heavy job is skipped
-  on a queue entry. A browser suite leg, a cell of `module-suites` or the `web` area whose fingerprint
+- **An entry with its pull request's very tree is proved by that pull request's run (D-469).** When `main` has not moved
+  since the branch was rebased, `scope` looks for the one `ci` run of its head and, if that run is certain to have proved
+  this tree, the heavy jobs and the measurements are left out and `ci` takes about two minutes. The step `scope` prints
+  `the pull request's run <id> proved this very tree`, or `every job runs:` and why. A run that was run again never counts.
+- **Otherwise the full suite runs, but for legs proven on exactly these inputs.** `scope` says "nothing reused", and
+  `changes` says every area changed, so no heavy job is skipped unless the entry is light (D-410). A browser suite leg, a cell of `module-suites` or the `web` area whose fingerprint
   main or the queue already passed this week does none of its work and names that run (D-399); a pull request's own
   proofs are never believed here. `image` and
   `restore-rehearsal` decide whether the image or the backups were touched from the group's diff
@@ -75,12 +78,13 @@ queue**; the workflows need no other change.
 
 ## Caveats
 
-- **Every entry runs the full suite but its proven legs**, 25–45 minutes, with the rehearsal and the measurements (a
+- **An entry its pull request did not prove runs the full suite but its proven legs**, 25–45 minutes, with the rehearsal and the measurements (a
   measurement whose base has exactly the change's inputs is not taken: the same code can differ only by noise).
-  The documents-only shortcut (`light`) applies to pull requests only. Plan runner minutes accordingly.
+  The documents-only shortcut (`light`) applies when the entry's base is proved on `main` (D-410). Plan runner minutes accordingly.
 - **After the merge, `ci` runs again on the push to `main`**, and reuses the queue's run of that very commit: the queue
   moves main to the commit it tested, so `static`, the suite, the browser suites and the suites per cell are not run
-  again; the measurements are, as main's next baselines, unless their base has exactly the same inputs (D-399). `deploy` waits for it.
+  again; the measurements are, as main's next baselines, unless their base has exactly the same inputs (D-399). When the queue left the heavy jobs out because the pull request's run proved the
+  entry (D-469), main reuses that pull request's run instead, and runs everything if GitHub has not linked the commit to it yet. `deploy` waits for it.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
 - The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first
@@ -99,4 +103,5 @@ queue**; the workflows need no other change.
   `documents` ("an entry was merged after the release read main"): close the release pull request and run
   `bun run release` again, which gathers it.
 - **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
-  `CI_PROOF_REUSE` to `off`; delete it to reuse again. Proofs expire with the ISO week in their key.
+  `CI_PROOF_REUSE` to `off`; delete it to reuse again. It also stops a pull request's run standing for its queue entry
+  (D-469). Proofs expire with the ISO week in their key.

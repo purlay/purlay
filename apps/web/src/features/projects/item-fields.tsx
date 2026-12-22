@@ -18,7 +18,7 @@ export const focusFell = (): boolean => {
   return held === null || held === document.body || !held.isConnected;
 };
 
-/** A property's row: its name with its glyph in the 112px column, its value beside it. */
+/** A property's row: its name with its glyph in the label column (`size-props-label`), its value beside it. */
 export const Prop = ({
   glyph,
   label,

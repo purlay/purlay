@@ -75,7 +75,7 @@ describe('the List’s density follows the view', () => {
   test('Fields holds the same three keys and the same choice as the toolbar', async () => {
     const world = await open({ path: '?density=spacious' });
     await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
-    const dialog = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    const dialog = await world.view.findByRole('dialog', { name: 'The List’s columns' });
     const inFields = within(dialog).getByRole('group', { name: 'Row density' });
     expect(within(inFields).getAllByRole('button')).toHaveLength(3);
     expect(pressed(inFields)).toEqual(['Spacious rows']);

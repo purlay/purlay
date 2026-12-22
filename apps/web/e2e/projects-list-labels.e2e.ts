@@ -333,7 +333,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
       .getByRole('button', { name: /^Fields/ })
       .click();
     await page
-      .getByRole('dialog', { name: 'Fields shown in this view' })
+      .getByRole('dialog', { name: 'The List’s columns' })
       .getByRole('checkbox', { name: 'Labels' })
       .click();
     await page.keyboard.press('Escape');

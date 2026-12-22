@@ -16,8 +16,7 @@ import { makeProject, populate, projectReady } from './projects-world';
 const heads = (page: Page): Promise<readonly string[]> =>
   page.getByRole('main').getByRole('treegrid').getByRole('columnheader').allTextContents();
 const colsOf = (page: Page): string | null => new URL(page.url()).searchParams.get('cols');
-const fieldsOf = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Fields shown in this view' });
+const fieldsOf = (page: Page): Locator => page.getByRole('dialog', { name: 'The List’s columns' });
 
 test.describe('the List’s columns (D-433)', () => {
   const aProject = async ({

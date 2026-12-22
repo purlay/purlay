@@ -731,7 +731,7 @@ const Column = ({
           // may add (D-418).
           <div
             data-board-empty=""
-            className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-strong px-3 py-6 text-center text-control text-ink-secondary"
+            className="flex flex-col items-center gap-1 rounded-2 border-hairline border-dashed border-edge-container px-3 py-6 text-center text-control text-ink-secondary"
           >
             <span aria-hidden="true" className="mb-1 inline-flex text-ink-tertiary">
               <ColumnMark work={work} lane={lane} />

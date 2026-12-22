@@ -763,9 +763,10 @@ jobs:
   # do as the suite asks is skipped in the test, by engine and with why (`docs/spikes/cross-browser.md`).
   # Reported, not required: it is not in `verify`'s `needs`, so a red run shows on the pull request
   # and blocks nothing. To promote it once it has been green for a while, see CONTRIBUTING.md §5.
+  # Not on a queue entry: a job that stops nothing there only repeats the pull request's run.
   webkit:
     needs: [changes, scope]
-    if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
+    if: github.event_name != 'merge_group' && needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
     strategy:
       fail-fast: false
       matrix:

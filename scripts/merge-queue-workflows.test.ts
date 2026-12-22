@@ -130,6 +130,16 @@ describe('what a queue entry judges against', () => {
     }
   });
 
+  test('WebKit, which no required check reads, is the one job a queue entry leaves out', () => {
+    const webkit = ci.jobs['webkit']?.if;
+    expect(webkit).toStartWith("github.event_name != 'merge_group' && ");
+    // Left out of the queue only: the pull request and the weekly run are where it is read from.
+    expect(webkit).not.toContain("'pull_request'");
+    expect(webkit).not.toContain("'schedule'");
+    expect(Object.values(REQUIRED).flat()).not.toContain('webkit');
+    expect((ci.jobs['verify'] as { needs?: string[] }).needs).not.toContain('webkit');
+  });
+
   test('the changed mutations are judged against the merge group base commit', () => {
     const mutate = step('mutations-changed', /every mutation this change/);
     expect(mutate.env?.['BASE']).toContain('github.event.merge_group.base_sha');

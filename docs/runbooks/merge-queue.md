@@ -27,8 +27,8 @@ The queue waits for the same check names branch protection requires today. None 
 | `build` | `image.yml` |
 | `rehearse` | `restore-rehearsal.yml` |
 
-`webkit` is reported and **not** required (`CONTRIBUTING.md` §5); it is not in `verify`'s `needs`, so a red WebKit run
-does not stop a queue entry. A workflow that is not listed (`mutations`, `board`, `deploy`) does not run for the queue.
+`webkit` is reported and **not** required (`CONTRIBUTING.md` §5), and does not run for a queue entry: the pull
+request's run and the weekly run are its signal. A workflow that is not listed (`mutations`, `board`, `deploy`) does not run for the queue.
 
 ## How a queue entry is checked
 
@@ -38,7 +38,7 @@ does not stop a queue entry. A workflow that is not listed (`mutations`, `board`
   queue forever, one that is skipped would count as passed.
 - **The full suite runs, but for legs proven on exactly these inputs.** `scope` says "not light, nothing reused" for
   any event but a pull request or a push to `main`, and `changes` says every area changed, so no heavy job is skipped
-  on a queue entry. A browser suite leg, a WebKit shard, a cell of `module-suites` or the `web` area whose fingerprint
+  on a queue entry. A browser suite leg, a cell of `module-suites` or the `web` area whose fingerprint
   main or the queue already passed this week does none of its work and names that run (D-399); a pull request's own
   proofs are never believed here. `image` and
   `restore-rehearsal` decide whether the image or the backups were touched from the group's diff

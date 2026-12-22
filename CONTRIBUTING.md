@@ -674,8 +674,10 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   measures a budget regression again before it fails (D-227), and then measures main's code on that runner and fails
   only what is slower than main there too (D-443).
 - **WebKit is a ninth job, reported and not yet required.** `webkit` runs the suite on Safari's engine, light and
-  1440 wide, without the measuring files, whenever the browser jobs run. It is not in `verify`'s `needs`, so a red
-  run shows on the pull request and blocks nothing. To make it required once it has been green for a while
+  1440 wide, without the measuring files, whenever the browser jobs run, except for a merge queue entry: there it
+  could stop nothing and would only repeat the pull request's run. On `main` it runs only when the push does not
+  reuse an earlier run's proof (D-332, D-399), so the pull request's run and the weekly scheduled run are what it is
+  read from. It is not in `verify`'s `needs`, so a red run shows on the pull request and blocks nothing. To make it required once it has been green for a while
   (several runs on main and on pull requests, none retried into green): add `webkit` to `GATED` and `SKIPPABLE`
   in `scripts/ci-gate.ts` and to `verify`'s `needs`; give `changes` a `webkit` output equal to `browser`, which
   the gate reads to accept a skip; update `scripts/ci-gate.test.ts`; and only then add the check to branch

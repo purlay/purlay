@@ -759,7 +759,7 @@ const Column = ({
               setAdding('bottom');
             }}
             className={cn(
-              'flex h-9 w-full items-center gap-1 rounded-2 px-2 text-control font-normal text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-surface hover:text-ink max-phone:h-11',
+              'flex h-9 w-full items-center gap-1 rounded-2 px-2 text-control font-normal text-ink-secondary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink max-phone:h-11',
               livelyIconClasses,
             )}
           >

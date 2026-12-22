@@ -1,5 +1,3 @@
 ### Added
 
 - **Projects** — Fikirler's Review: one idea at a time over the whole page, critical bugs first, then high ones, then the oldest; 1…9 score it, Y, S and H decide with the reason's field open, Enter saves and goes on (Shift+Enter a new line), J or → skips, K or ← goes back to change a decision (its history says it was changed), Esc drops an open decision and then ends; a member scores and skips. Its summary counts Do, Later, No and Skipped and leads to the Do decisions or back to Awaiting (D-450, D-452)
-- **Projects** — Fikirler's From idea to product: one bar of the six stages with their counts, and every idea's road in groups, Shipped by the release its work went out with (its day, and in how many days each idea got there), On the way, Waiting, Stopped and Merged (into which idea); beside an open panel each row says its stage in words (D-450)
-- **API** — an idea's read names the release its work goes out with (`release`: the milestone's item, title and finish) and when each work was done (`works[].finishedAt`); both are additive (D-450)

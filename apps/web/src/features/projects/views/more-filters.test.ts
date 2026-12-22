@@ -66,6 +66,7 @@ describe('More filters in the address (design §6.34)', () => {
       due: null,
       done: null,
       blocked: null,
+      field: null,
     });
   });
 

@@ -17,6 +17,7 @@ import { dashboardExportEn } from './dashboard-export-en';
 import { ideasEn } from './ideas-en';
 import { fieldsEn } from './fields-en';
 import { fieldCellsEn } from './field-cells-en';
+import { fieldViewsEn } from './field-views-en';
 import { myWorkEn } from './my-work-en';
 
 export const en = {
@@ -2881,7 +2882,7 @@ export const en = {
   'projects.list.column.editedBy': 'Last edited by',
   'projects.list.column.edited': 'Last edited',
   'projects.toolbar.fields': 'Fields',
-  'projects.toolbar.fieldsLabel': 'Fields shown in this view',
+  'projects.toolbar.fieldsLabel': 'The List’s columns',
   'projects.toolbar.fieldsReset': 'Show the default fields',
   'projects.toolbar.fieldsCount': '{shown} of {total} shown',
   'projects.toolbar.fieldsHint': 'Drag or Alt+↑ ↓',
@@ -5904,4 +5905,5 @@ export const en = {
   ...ideasEn,
   ...fieldsEn,
   ...fieldCellsEn,
+  ...fieldViewsEn,
 } as const satisfies Record<string, Message>;

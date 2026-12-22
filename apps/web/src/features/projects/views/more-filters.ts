@@ -7,19 +7,22 @@
  *   status=<id>,<id>  assignee=<id>,none  priority=urgent,high  type=<id>  label=<id>,<id>
  *   due=before:YYYY-MM-DD | due=between:YYYY-MM-DD..YYYY-MM-DD | due=none  done=hide  blocked=1
  *
- * `label` keeps the items wearing any of the labels (D-439); there is no "no label", as a saved view's filter has none.
+ * `label` keeps the items wearing any of the labels (D-439); there is no "no label", as a saved view's filter has none. `field`
+ * holds every clause on the project's own fields (D-457, F6), written by `field-filters.ts`.
  */
 import {
   WORK_ITEM_PRIORITIES,
   type DueClause,
   type ItemFilter,
+  type ProjectField,
   type WorkItemPriority,
 } from '@purlay/types';
 import { isDay } from '../../../ui/calendar-month';
+import { fieldFilterAddress, fieldFilterIn } from './field-filters';
 
 /** The parameters More filters owns, each written or cleared as one. */
 type FilterParam =
-  'status' | 'assignee' | 'priority' | 'type' | 'label' | 'due' | 'done' | 'blocked';
+  'status' | 'assignee' | 'priority' | 'type' | 'label' | 'due' | 'done' | 'blocked' | 'field';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** An item given to nobody, as the address says it. */
@@ -63,6 +66,7 @@ export const filterIn = (search: string): ItemFilter => {
   const types = listIn(params, 'type').filter((value) => ID.test(value));
   const labels = listIn(params, 'label').filter((value) => ID.test(value));
   const due = dueIn(params.get('due'));
+  const fields = fieldFilterIn(params.get('field'));
   return {
     ...(statuses.length > 0 ? { statuses } : {}),
     ...(assignees.length > 0 ? { assignees } : {}),
@@ -72,6 +76,7 @@ export const filterIn = (search: string): ItemFilter => {
     ...(due === undefined ? {} : { due }),
     ...(params.get('done') === HIDE ? { hideFinished: true } : {}),
     ...(params.get('blocked') === ON ? { blocked: true } : {}),
+    ...(fields.length > 0 ? { fields } : {}),
   };
 };
 
@@ -90,6 +95,7 @@ export const filterAddress = (
   due: filter.due === undefined ? null : dueWord(filter.due),
   done: filter.hideFinished === true ? HIDE : null,
   blocked: filter.blocked === true ? ON : null,
+  field: fieldFilterAddress(filter.fields),
 });
 
 /** What the project holds now, which a filter's ids are read against; `people` is `null` until the members are read. */
@@ -99,6 +105,11 @@ export interface KnownValues {
   readonly people: ReadonlySet<string> | null;
   /** The project's labels (D-439), from its snapshot; `null` until it is read. */
   readonly labels: ReadonlySet<string> | null;
+  /**
+   * The project's own fields (D-457), from its snapshot; `null` until it is read. A view's references to them are read on their own
+   * (`known-fields.ts`), as a field since deleted is passed over without a word.
+   */
+  readonly fields?: readonly ProjectField[] | null;
 }
 
 /**
@@ -131,6 +142,8 @@ export const knownFilter = (
       ...(filter.due === undefined ? {} : { due: filter.due }),
       ...(filter.hideFinished === true ? { hideFinished: true } : {}),
       ...(filter.blocked === true ? { blocked: true } : {}),
+      // Read against the project's fields on their own (`known-fields.ts`): a clause of a field since deleted is passed over.
+      ...(filter.fields === undefined ? {} : { fields: filter.fields }),
       ...(statuses === undefined || statuses.length === 0 ? {} : { statuses }),
       ...(types === undefined || types.length === 0 ? {} : { types }),
       ...(assignees === undefined || assignees.length === 0 ? {} : { assignees }),

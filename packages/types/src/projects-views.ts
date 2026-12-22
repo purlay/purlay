@@ -411,10 +411,7 @@ export type SavedViewDefinitionFault =
 
 /** Whether a number clause asks for at least more than at most: no number is both. */
 export const fieldRangeReversed = (clause: FieldClause): boolean =>
-  'atLeast' in clause &&
-  clause.atLeast !== undefined &&
-  clause.atMost !== undefined &&
-  clause.atLeast > clause.atMost;
+  'atLeast' in clause && 'atMost' in clause && clause.atLeast > clause.atMost;
 
 export const savedViewDefinitionFault = (
   definition: SavedViewDefinition,

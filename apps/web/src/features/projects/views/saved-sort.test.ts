@@ -93,21 +93,24 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     expect(keepsMoreThanDrawn({ v: 1, filter: { hideFinished: true } })).toBe(false);
   });
 
-  test('a view that names a project’s own field (D-457) in its sort, grouping, columns or filter keeps more than this build draws', () => {
+  test('a view that sorts, groups, filters by or hides a project’s own field (D-457, F6) opens and saves as any other', () => {
     const field = 'f:0199155c-9400-7b7f-8c11-2a4d3f9e1b70' as const;
-    expect(keepsMoreThanDrawn({ v: 1, sort: field })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, sort: field })).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, sort: 'manual' })).toBe(false);
-    expect(keepsMoreThanDrawn({ v: 1, sorts: [{ key: field, dir: 'desc' }] })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, group: field })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { order: [field, 'due'] } })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { [field]: 200 } } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, sorts: [{ key: field, dir: 'desc' }] })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, group: field })).toBe(false);
     expect(
       keepsMoreThanDrawn({
         v: 1,
         filter: { fields: [{ field: '0199155c-9400-7b7f-8c11-2a4d3f9e1b70', ticked: true }] },
       }),
-    ).toBe(true);
-    // A hidden field is kept as it was by the fields' menu, which keeps every key it does not draw.
+    ).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, fields: { hidden: [field] } })).toBe(false);
+  });
+
+  test('a field’s place or width among the columns is not drawn per view: a view keeping one keeps more', () => {
+    const field = 'f:0199155c-9400-7b7f-8c11-2a4d3f9e1b70' as const;
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: [field, 'due'] } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { [field]: 200 } } })).toBe(true);
   });
 });

@@ -14,7 +14,9 @@
  *   screen keeps it out of its writes.
  * - **The List writes its columns as `cols=`** (the shown columns past Item, in order) and `w=` (changed widths); every other
  *   view writes the fields it hides as `fields=`. A List still reads an old `fields=` link; an asked `cols=` wins over it. The
- *   functions take `list` for the List's way: the address and the definition are the same codec, only the columns differ.
+ *   project's own fields a List hides (`f:` and the field's id, D-457 F6) are `hide=`, apart from its own columns, as every field
+ *   is shown unless hidden. The functions take `list` for the List's way: the address and the definition are the same codec, only
+ *   the columns differ. More filters' clauses on the fields are `field=` (`field-filters.ts`).
  */
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -25,6 +27,7 @@ import {
   SAVED_VIEW_HIDDEN_LANES_MAX,
   SAVED_VIEW_LANE_KEY_PATTERN,
   SavedViewDefinition,
+  isFieldRef,
   savedViewDefinitionBytes,
   type ItemFilter,
   type SavedViewDensity,
@@ -156,8 +159,10 @@ const STATE_PARAMS = [
   'due',
   'done',
   'blocked',
+  'field',
   'fields',
   'cols',
+  'hide',
   'w',
   'density',
   'lanes',
@@ -180,8 +185,10 @@ export const CLEARED_STATE: StateAddress = {
   due: null,
   done: null,
   blocked: null,
+  field: null,
   fields: null,
   cols: null,
+  hide: null,
   w: null,
   density: null,
   lanes: null,
@@ -196,6 +203,7 @@ const UNORDERED: ReadonlySet<StateParam> = new Set([
   'type',
   'label',
   'lanes',
+  'hide',
 ]);
 const LIST = ',';
 
@@ -219,12 +227,23 @@ const fieldsIn = (search: string): { readonly hidden?: readonly string[] } => {
   if (named === null || named === '') return {};
   if (named === NONE_HIDDEN) return { hidden: [] };
   // At most what a saved view keeps: a longer list would be a definition the server refuses on Save.
-  const hidden = canonicalHidden(named.split(LIST).filter((key) => FIELD_KEY.test(key))).slice(
-    0,
-    SAVED_VIEW_HIDDEN_FIELDS_MAX,
-  );
+  const hidden = canonicalHidden(
+    named.split(LIST).filter((key) => FIELD_KEY.test(key) || isFieldRef(key)),
+  ).slice(0, SAVED_VIEW_HIDDEN_FIELDS_MAX);
   return sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { hidden };
 };
+
+/** The project's fields a List hides (D-457, F6), as `hide=` writes them: nothing for none, every field being shown by default. */
+const hideAddress = (hidden: readonly string[]): string | null => {
+  const fields = hidden.filter(isFieldRef);
+  return fields.length === 0 ? null : fields.join(LIST);
+};
+
+/** The project's fields `hide=` names, each once, at most what a saved view hides. */
+const hideIn = (read: string): readonly string[] =>
+  canonicalHidden(
+    (new URLSearchParams(read).get('hide') ?? '').split(LIST).filter((key) => isFieldRef(key)),
+  ).slice(0, SAVED_VIEW_HIDDEN_FIELDS_MAX);
 
 /** The List's shown columns as `cols=` writes them: nothing for the standard List's, `-` for none past Item. */
 const colsAddress = (state: ViewState): string | null => {
@@ -268,6 +287,7 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
     ...filterAddress(state.filter),
     fields: list ? null : fieldsAddress(hiddenOf(state)),
     cols: list ? colsAddress(state) : null,
+    hide: list ? hideAddress(hiddenOf(state)) : null,
     w: list ? widthsAddress(state.widths ?? []) : null,
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
     lanes: state.lanes?.hidden?.join(LIST) ?? null,
@@ -277,12 +297,20 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
   return written;
 };
 
-/** The columns and fields the address asks: an asked `cols=`, else an asked `fields=`, else the view's own. */
-const columnsIn = (
-  asked: URLSearchParams,
-  read: string,
-  base: ViewState,
-): Pick<ViewState, 'hidden' | 'order' | 'widths'> => {
+type ColumnsPart = Pick<ViewState, 'hidden' | 'order' | 'widths'>;
+
+/**
+ * The columns and fields the address asks: the List's own by `cols=`, else an asked `fields=`, else the view's own; the project's
+ * fields it hides by `hide=` alone (D-457, F6), whatever the List's own columns say.
+ */
+const columnsIn = (asked: URLSearchParams, read: string, base: ViewState): ColumnsPart => {
+  const { hidden, ...rest } = ownColumnsIn(asked, read, base);
+  const own = (hidden ?? DEFAULT_HIDDEN).filter((key) => !isFieldRef(key));
+  return { ...rest, ...hiddenPart([...own, ...hideIn(read)]) };
+};
+
+/** The List's own columns the address asks: an asked `cols=`, else an asked `fields=`, else the view's own. */
+const ownColumnsIn = (asked: URLSearchParams, read: string, base: ViewState): ColumnsPart => {
   const widths = { ...widthsPart(widthsIn(new URLSearchParams(read).get('w') ?? '')) };
   const cols = asked.get('cols');
   const fromCols = cols === null || cols === '' ? null : colsIn(cols, base);
@@ -347,6 +375,9 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.due === undefined ? {} : { due: filter.due }),
   ...(filter.hideFinished === undefined ? {} : { hideFinished: filter.hideFinished }),
   ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
+  ...(filter.fields === undefined || filter.fields.length === 0
+    ? {}
+    : { fields: [...filter.fields] }),
 });
 
 /**

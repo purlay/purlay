@@ -78,7 +78,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const weekStart = useMemo(() => weekStartOf(locale), [locale]);
   const today = dayNumber(work.today);
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-  const sortContext = useSortContext(collator, project.statuses, work.members);
+  const sortContext = useSortContext(collator, project.statuses, work.members, work.fields);
   const container = useCallback((item: SnapshotItem) => isContainer(project, item), [project]);
 
   const tree = useMemo(

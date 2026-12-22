@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-import type { ItemFilter, ProjectDetail, SnapshotItem } from '@purlay/types';
+import type { ItemFilter, ProjectDetail, ProjectField, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import {
   allowedParents,
@@ -567,6 +567,42 @@ describe('what the search and the filter leave', () => {
       'task-1',
     ]);
     expect(shown({ only: 'mine', filter: { hideFinished: true } }, list)).toEqual([]);
+  });
+
+  test('a clause on a project’s own field keeps the work whose value passes it, with the other clauses (D-457, F6)', () => {
+    const budget = '0199155c-8100-7b7f-8c11-2a4d3f9e1c02';
+    const fields: readonly ProjectField[] = [
+      { id: budget, name: 'Bedel', kind: 'number', number: { style: 'plain', decimals: 0 } },
+    ];
+    const list = [
+      item('stage-a', null, 1),
+      item('task-1', 'stage-a', 2, { values: { '0': 1200 }, priority: 'urgent' }),
+      item('task-2', 'stage-a', 2, { values: { '0': 400 }, priority: 'urgent' }),
+      item('task-3', null, 2, { values: { '0': 5000 } }),
+    ];
+    const atLeast = (filter: ItemFilter): string[] =>
+      itemsShown(list, {
+        query: '',
+        only: null,
+        filter,
+        me: 'me',
+        today: '2026-12-01',
+        keyOf: keyed,
+        isWork: (each) => isWork(project, each),
+        fields,
+      }).map((each) => each.id);
+    expect(atLeast({ fields: [{ field: budget, atLeast: 1000 }] })).toEqual([
+      'stage-a',
+      'task-1',
+      'task-3',
+    ]);
+    expect(atLeast({ fields: [{ field: budget, atLeast: 1000 }], priorities: ['urgent'] })).toEqual(
+      ['stage-a', 'task-1'],
+    );
+    // A clause on a field the project no longer has narrows nothing, as a deleted field is passed over everywhere.
+    expect(shown({ filter: { fields: [{ field: budget, atLeast: 1000 }] } }, list)).toEqual(
+      list.map((each) => each.id),
+    );
   });
 
   test('a stage is never what a filter finds: an overdue stage with no overdue task in it is not shown', () => {

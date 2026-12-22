@@ -2,11 +2,17 @@
 import {
   DUE_BUCKETS,
   PRIORITY_GROUPS,
+  TICKED_GROUP,
+  UNTICKED_GROUP,
+  fieldOfRef,
   flattenTree,
   groupItems,
+  isFieldRef,
   overdueBelow,
   placedAlike,
   type DueBucket,
+  type FieldRef,
+  type ProjectField,
   type SortContext,
   type ItemTree,
   type SnapshotItem,
@@ -221,6 +227,10 @@ export interface GroupWords {
   readonly noPriority: string;
   readonly noDue: string;
   readonly noLabel: string;
+  /** A field's group of none, and a checkbox's two (D-457, F6). */
+  readonly empty: string;
+  readonly yes: string;
+  readonly no: string;
   readonly priority: Readonly<Record<Exclude<WorkItemPriority, 'none'>, string>>;
   readonly due: Readonly<Record<DueBucket, string>>;
 }
@@ -528,8 +538,51 @@ export interface DrawnGroup {
  * title, hue, mark and what its work comes to. Made again only when the items, the grouping or the sort change, so folding a
  * group of a List of 5 000 sorts nothing again.
  */
+/**
+ * The order of a field's groups (D-457, F6): a select's options in the field's order, a person's people as the Assignee groups
+ * are (themself first, then by name), a checkbox's ticked before not; the group of none last, as every grouping's.
+ */
+const fieldGroupOrder = (
+  fields: readonly ProjectField[],
+  grouping: FieldRef,
+  people: () => string[],
+): readonly string[] => {
+  const field = fieldOfRef(fields, grouping);
+  if (field === undefined) return [];
+  if (field.kind === 'select') return field.options.map((option) => option.id);
+  if (field.kind === 'person') return people();
+  return field.kind === 'checkbox' ? [TICKED_GROUP, UNTICKED_GROUP] : [];
+};
+
+/** A field's group heading: an option's name in its tone with its dot, a person, Yes or No; Empty or Nobody for none. */
+const fieldHeadingOf = (
+  work: Pick<ProjectWork, 'fields' | 'members'>,
+  grouping: FieldRef,
+  key: string | null,
+  words: GroupWords,
+): Pick<GroupLine, 'title' | 'hue' | 'mark'> => {
+  const field = fieldOfRef(work.fields, grouping);
+  if (field?.kind === 'person')
+    return {
+      title:
+        key === null
+          ? words.nobody
+          : (work.members.find((member) => member.user.id === key)?.user.displayName ??
+            words.nobody),
+      hue: 'neutral',
+      mark: { kind: 'glyph', glyph: 'user' },
+    };
+  if (field?.kind === 'checkbox')
+    return { title: key === TICKED_GROUP ? words.yes : words.no, hue: 'neutral', mark: null };
+  const option =
+    field?.kind === 'select' ? field.options.find((each) => each.id === key) : undefined;
+  return option === undefined
+    ? { title: words.empty, hue: 'neutral', mark: null }
+    : { title: option.name, hue: hueOfTone(option.tone), mark: { kind: 'dot' } };
+};
+
 export const groupsOf = (
-  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today' | 'labels'>,
+  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today' | 'labels' | 'fields'>,
   grouping: TreeGrouping,
   sort: WorkView['sort'],
   tree: ItemTree,
@@ -546,8 +599,9 @@ export const groupsOf = (
         a.id === me ? -1 : b.id === me ? 1 : context.compareTitles(a.displayName, b.displayName),
       )
       .map((person) => person.id);
-  const order: readonly string[] =
-    grouping === 'status'
+  const order: readonly string[] = isFieldRef(grouping)
+    ? fieldGroupOrder(work.fields, grouping, people)
+    : grouping === 'status'
       ? work.project.statuses.map((status) => status.id)
       : grouping === 'assignee'
         ? people()
@@ -588,12 +642,13 @@ export const groupsOf = (
 
 /** A group heading's title, hue and mark, by its grouping and key (`null`: the group of none). */
 const headingOf = (
-  work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
+  work: Pick<ProjectWork, 'project' | 'members' | 'labels' | 'fields'>,
   grouping: TreeGrouping,
   key: string | null,
   tree: ItemTree,
   words: GroupWords,
 ): Pick<GroupLine, 'title' | 'hue' | 'mark'> => {
+  if (isFieldRef(grouping)) return fieldHeadingOf(work, grouping, key, words);
   switch (grouping) {
     case 'status':
       return key === null

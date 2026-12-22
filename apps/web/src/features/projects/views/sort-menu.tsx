@@ -9,9 +9,11 @@ import {
   TREE_SORTS_MAX,
   naturalDirection,
   type SortDirection,
+  type ProjectField,
   type SortKey,
   type TreeSort,
 } from '@purlay/types';
+import { fieldColumnOf } from '../fields/field-text';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Select } from '../../../ui/select';
@@ -66,6 +68,10 @@ const focusAfterRemoving = (at: number, length: number): FocusAfter => {
 /** A quiet line under the rows: the bound, why rows cannot be dragged, the hint. */
 const noteClasses = 'm-0 px-3 py-1 text-fine-loose text-ink-tertiary';
 
+/** Whether another link of the chain holds the key: a key is in the chain once, so it cannot be chosen at `at`. */
+const heldElsewhere = (chain: TreeSort, at: number, key: SortKey): boolean =>
+  chain.some((other, place) => place !== at && other.key === key);
+
 /** The chain with one more key at its end: the first the chain does not hold, in its own first direction. */
 const withAnother = (chain: TreeSort): TreeSort => {
   const key = SORT_KEYS.find((each) => !chain.some((link) => link.key === each));
@@ -76,15 +82,19 @@ export const SortMenu = ({
   chain,
   onSort,
   drag,
+  fields,
   className,
 }: {
   readonly chain: TreeSort;
+  /** The project's own fields in its order: each a key after the product's (D-457, F6). */
+  readonly fields: readonly ProjectField[];
   readonly onSort: (chain: TreeSort) => void;
   /** Whether a row can be dragged, and if not why (`listDrag`): the popover says it (addendum A4). */
   readonly drag: ListDrag;
   readonly className?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const fieldKeys = fields.map(fieldColumnOf);
   const content = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<FocusAfter | null>(null);
   // Opened by a pointer, the popover itself takes the focus, so no field shows the keyboard's ring for a click; from the keyboard
@@ -119,7 +129,7 @@ export const SortMenu = ({
           {...(className === undefined ? {} : { className })}
         >
           {t('projects.toolbar.sort')}
-          <span className="font-normal text-ink-tertiary">{sortValue(t, chain)}</span>
+          <span className="font-normal text-ink-tertiary">{sortValue(t, chain, fields)}</span>
           {chain.length > 1 ? (
             // The keys are named beside it: the count is for the eye.
             <span
@@ -169,21 +179,27 @@ export const SortMenu = ({
                   aria-label={t('projects.toolbar.sortField', { number })}
                   value={link.key}
                   onChange={(event) => {
-                    const key = SORT_KEYS.find((each) => each === event.currentTarget.value);
+                    const chosen = event.currentTarget.value;
+                    const key = [...SORT_KEYS, ...fieldKeys].find((each) => each === chosen);
                     if (key !== undefined) onSort(withKey(chain, at, key));
                   }}
                   className="min-w-0 flex-1"
                 >
                   {SORT_KEYS.map((key) => (
-                    <option
-                      key={key}
-                      value={key}
-                      // A key is in the chain once: another link's key cannot be chosen here.
-                      disabled={key !== link.key && chain.some((other) => other.key === key)}
-                    >
-                      {sortKeyWord(t, key)}
+                    <option key={key} value={key} disabled={heldElsewhere(chain, at, key)}>
+                      {sortKeyWord(t, key, fields)}
                     </option>
                   ))}
+                  {fieldKeys.length === 0 ? null : (
+                    // The project's own fields after the product's keys, under their own heading (D-457, F6).
+                    <optgroup label={t('projects.fieldViews.heading')}>
+                      {fieldKeys.map((key) => (
+                        <option key={key} value={key} disabled={heldElsewhere(chain, at, key)}>
+                          {sortKeyWord(t, key, fields)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </Select>
                 <SegmentTrack
                   chosen={link.dir}
@@ -223,6 +239,10 @@ export const SortMenu = ({
               </div>
             );
           })}
+          {chain.length === 0 ? null : (
+            // Where an item without the key's value stands, either way (D-457, F6): the rows' order is never a guess.
+            <p className={noteClasses}>{t('projects.fieldViews.sortEmptyLast')}</p>
+          )}
           <div aria-hidden="true" className={workMenuSeparatorClasses} />
           {chain.length < TREE_SORTS_MAX ? (
             <button

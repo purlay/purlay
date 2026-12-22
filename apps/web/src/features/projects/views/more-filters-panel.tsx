@@ -1,8 +1,8 @@
 /**
  * More filters… (addendum A2): a popover anchored on Filter, in the menu's look — Status, Assignee (Nobody first, four people then
  * "N more"), Priority, Type, Labels (six then "N more", D-439) and Due — each choice applied at once and kept in the address
- * (`more-filters.ts`); its footer clears the choices and says how many items are shown. A section with one choice or none is left
- * out. Not a side sheet: the right side is the item panel's.
+ * (`more-filters.ts`), then a section for each of the project's own fields (D-457, F6); its footer clears the choices and says how
+ * many items are shown. A section with one choice or none is left out. Not a side sheet: the right side is the item panel's.
  */
 import * as Popover from '@radix-ui/react-popover';
 import { useState } from 'react';
@@ -10,6 +10,7 @@ import type {
   DueClause,
   ItemFilter,
   ProjectDetail,
+  ProjectField,
   ProjectLabel,
   User,
   WorkItemPriority,
@@ -20,16 +21,13 @@ import { shortDay } from '../health-words';
 import { DayField } from '../parts/day-field';
 import { Face } from '../parts/face';
 import { LabelDot } from '../parts/label-chip';
-import { PRIORITIES_MOST_FIRST, PriorityWord, hueOfTone, pillLook } from '../parts/pill';
+import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityWord, hueOfTone } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import {
-  CheckMark,
-  workMenuContentClasses,
-  workMenuLabelClasses,
-  workMenuSeparatorClasses,
-} from '../parts/work-menu';
+import { workMenuContentClasses } from '../parts/work-menu';
+import { FieldFilterSections } from './field-filter-sections';
+import { Check, Section, rowClasses, toggled } from './filter-rows';
 
 /** What the choices are made of: the project's statuses and work types, and the people an item can be given to. */
 export interface FilterChoices {
@@ -39,6 +37,8 @@ export interface FilterChoices {
   readonly people: readonly User[];
   /** The project's labels, in its order (D-439). */
   readonly labels: readonly ProjectLabel[];
+  /** The project's own fields, in its order (D-457): a section each after the List's facts. */
+  readonly fields: readonly ProjectField[];
 }
 
 /** People shown before "N more" (addendum A2). */
@@ -50,15 +50,6 @@ const PRIORITIES: readonly Exclude<WorkItemPriority, 'none'>[] = PRIORITIES_MOST
   (priority): priority is Exclude<WorkItemPriority, 'none'> => priority !== 'none',
 );
 
-/** A row of the popover: the menu's 32px item, its focus drawn inside it. */
-const rowClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
-
-const toggled = <Value,>(values: readonly Value[] | undefined, value: Value): Value[] => {
-  const was = values ?? [];
-  return was.includes(value) ? was.filter((each) => each !== value) : [...was, value];
-};
-
 /** The filter with one clause set anew; an emptied list is left out, as the address leaves it. */
 const withClause = <Key extends keyof ItemFilter>(
   filter: ItemFilter,
@@ -69,46 +60,6 @@ const withClause = <Key extends keyof ItemFilter>(
   const empty = value === undefined || (Array.isArray(value) && value.length === 0);
   return empty ? rest : { ...rest, [key]: value };
 };
-
-const Check = ({
-  checked,
-  onToggle,
-  children,
-}: {
-  readonly checked: boolean;
-  readonly onToggle: () => void;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <button
-    type="button"
-    role="checkbox"
-    aria-checked={checked}
-    data-filter-choice=""
-    onClick={onToggle}
-    className={rowClasses}
-  >
-    <CheckMark checked={checked} />
-    {children}
-  </button>
-);
-
-const Section = ({
-  label,
-  first,
-  children,
-}: {
-  readonly label: string;
-  readonly first: boolean;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <div role="group" aria-label={label} data-filter-section="">
-    {first ? null : <div aria-hidden="true" className={workMenuSeparatorClasses} />}
-    <div aria-hidden="true" className={workMenuLabelClasses}>
-      {label}
-    </div>
-    {children}
-  </div>
-);
 
 export const MoreFiltersPanel = ({
   choices,
@@ -128,6 +79,7 @@ export const MoreFiltersPanel = ({
   const { t, locale } = useI18n();
   const [allPeople, setAllPeople] = useState(false);
   const [allLabels, setAllLabels] = useState(false);
+  const [clears, setClears] = useState(0);
   // Which day field is open: the one asked for, or the clause the address holds.
   const [asking, setAsking] = useState<'before' | 'between' | null>(null);
   const due = filter.due;
@@ -215,11 +167,16 @@ export const MoreFiltersPanel = ({
               onToggle={() => {
                 onFilter(withClause(filter, 'statuses', toggled(filter.statuses, status.id)));
               }}
+              // Its glyph in its tone and its plain name, lined up with the other rows (D-457, F6, the approved filter).
+              mark={
+                <StatusGlyph
+                  shape={status.glyph}
+                  size="sm"
+                  className={DOT_TEXT[hueOfTone(status.tone)]}
+                />
+              }
             >
-              <span className={pillLook(hueOfTone(status.tone), 'sm')}>
-                <StatusGlyph shape={status.glyph} size="sm" />
-                {status.name}
-              </span>
+              <span className="min-w-0 flex-1 truncate">{status.name}</span>
             </Check>
           ))}
         </Section>
@@ -397,6 +354,17 @@ export const MoreFiltersPanel = ({
             <span className="min-w-0 flex-1 truncate">{t('projects.filter.noDue')}</span>
           </Check>
         </Section>
+        {/* The project's own fields after the List's facts, a section each (D-457, F6). */}
+        <FieldFilterSections
+          // Cleared, the bounds typed and not yet kept go with the clauses.
+          key={clears}
+          fields={choices.fields}
+          people={choices.people}
+          clauses={filter.fields ?? []}
+          onClauses={(clauses) => {
+            onFilter(withClause(filter, 'fields', clauses));
+          }}
+        />
         {/* On the panel's bottom edge, over its padding (`-bottom-1 -mb-1`, the padding moved inside): a sticky box stops at the
             scroller's padding, and a choice scrolled under it showed half cut in that strip (r5 M2). */}
         <div className="sticky -bottom-1 -mb-1 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-2 pb-2 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
@@ -408,6 +376,7 @@ export const MoreFiltersPanel = ({
               setAsking(null);
               setFrom(null);
               setTo(null);
+              setClears((count) => count + 1);
               onFilter(filter.hideFinished === true ? { hideFinished: true } : {});
             }}
           >

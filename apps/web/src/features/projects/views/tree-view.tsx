@@ -47,7 +47,7 @@ import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
-import { AddFieldHead } from '../fields/field-menus';
+import { ADD_FIELD, AddFieldHead } from '../fields/field-menus';
 import { useFieldManagement } from '../fields/field-management';
 import {
   WindowedRows,
@@ -98,8 +98,6 @@ import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
 import {
-  ADD_FIELD,
-  ADD_FIELD_TRACK,
   cellColumnsOf,
   columnOrder,
   columnTemplate,
@@ -269,11 +267,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const labelsFit = labelChipsFit(widthOf(widths, LABELS_COLUMN));
   // The List's frame, as wide as it is drawn: the columns are pinned and capped against it (`columnTemplate`).
   const [frame, setFrame] = useState(0);
-  // The "+" that adds a field is a track after the last column, for who may add one (D-457); the columns are counted with it.
-  const trailing = useFieldManagement()?.canManage === true ? ADD_FIELD_TRACK : 0;
+  // The "+" that adds a field stands at the head row's end, for who may add one (D-457).
+  const canAddField = useFieldManagement()?.canManage === true;
   const layout = useMemo(
-    () => (columns === null ? null : columnTemplate(columns, widths, frame, trailing)),
-    [columns, widths, frame, trailing],
+    () => (columns === null ? null : columnTemplate(columns, widths, frame)),
+    [columns, widths, frame],
   );
   // The workspace's days, for Last edited: read here once, not in every drawn row.
   const { dayOf } = useWorkspaceDays();
@@ -1808,7 +1806,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     landing: 'title',
     columns: [
       ...(boxDrawn ? shown : shown.filter((column) => column !== 'check')),
-      ...(trailing > 0 ? [ADD_FIELD] : []),
+      ...(canAddField ? [ADD_FIELD] : []),
     ],
     render: (cell) => (
       <div
@@ -1816,7 +1814,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         aria-rowindex={1}
         style={ROW_GRID}
         className={cn(
-          'grid h-full items-stretch text-fine-loose font-medium whitespace-nowrap text-ink-secondary transition-shadow duration-hover ease-standard [[data-scrolled]>&]:shadow-card',
+          'relative grid h-full items-stretch text-fine-loose font-medium whitespace-nowrap text-ink-secondary transition-shadow duration-hover ease-standard [[data-scrolled]>&]:shadow-card',
           TABLE_HEAD,
         )}
       >
@@ -1858,7 +1856,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           drawn={shown}
           columns={headColumns}
           frame={frame}
-          trailing={trailing}
+          endRoom={canAddField}
           frameElement={listBox}
           cell={cell}
           facesOnly={facesOnly}

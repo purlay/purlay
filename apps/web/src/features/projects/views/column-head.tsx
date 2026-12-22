@@ -108,9 +108,9 @@ export interface ColumnHeadsProps {
   readonly columns: ListColumnsState;
   /** How wide the List's frame is drawn, which the widths are pinned and capped against (`columnTemplate`). */
   readonly frame: number;
-  /** The width of the track after the last column (`columnTemplate`): the "+" that adds a field, 0 where there is none. */
-  readonly trailing?: number;
   /** The List's frame, where the widths are written while they move. */
+  /** Room is left at the last head's end for the "+" that adds a field, which stands over the row's end (D-457). */
+  readonly endRoom?: boolean;
   readonly frameElement: React.RefObject<HTMLElement | null>;
   /** The roving tab stop's share for a head (`WindowedRows`). */
   readonly cell: (column: string) => HeadCellAttributes;
@@ -143,7 +143,7 @@ export const ColumnHeads = ({
   drawn,
   columns,
   frame,
-  trailing = 0,
+  endRoom = false,
   frameElement,
   cell,
   facesOnly,
@@ -198,7 +198,7 @@ export const ColumnHeads = ({
   const drawWidths = (next: ColumnWidths): void => {
     const element = frameElement.current;
     if (element === null) return;
-    const layout = columnTemplate(drawn, next, frame, trailing);
+    const layout = columnTemplate(drawn, next, frame);
     element.style.setProperty('--cols', layout.template);
     element.toggleAttribute('data-pinned', layout.pinned);
     for (const group of element.querySelectorAll<HTMLElement>(
@@ -273,7 +273,7 @@ export const ColumnHeads = ({
     endWidthMode(true);
     // Read once Width… has kept its width: the drag works from the columns as they now are.
     const widths = widthsNow();
-    const grip = gripOf(drawn, widths, frame, key, trailing);
+    const grip = gripOf(drawn, widths, frame, key);
     if (grip === null) return;
     const held = event.currentTarget;
     held.setPointerCapture(event.pointerId);
@@ -425,7 +425,7 @@ export const ColumnHeads = ({
 
   /** What a head holds beside its words: its chevron, its grip, the line a carried head would land on. */
   const extras = (key: string, end: boolean): React.ReactNode => {
-    const grip = gripOf(drawn, widths, frame, key, trailing);
+    const grip = gripOf(drawn, widths, frame, key);
     const last = key === drawn.at(-1);
     const at = shown.indexOf(key);
     const moves = carry !== null && carry.key !== key;
@@ -489,7 +489,10 @@ export const ColumnHeads = ({
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
     // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge.
-    const words = item ? 'pl-8 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS));
+    const words = cn(
+      item ? 'pl-8 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS)),
+      endRoom && index === drawn.length - 1 && 'pr-10',
+    );
     const shared = {
       ...cell(key),
       'data-head-col': key,

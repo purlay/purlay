@@ -287,7 +287,8 @@ test.describe('the item picker', () => {
         if (card === null || shown === null)
           throw new Error('the composer or the picker is not drawn');
         const top = Math.min(card.y, shown.y);
-        await expect(page).toHaveScreenshot(`item-picker-${String(width)}-${theme}.png`, {
+        // Soft: a change to the composer changes all six, and one run then shows them all.
+        await expect.soft(page).toHaveScreenshot(`item-picker-${String(width)}-${theme}.png`, {
           animations: 'disabled',
           clip: {
             x: card.x,

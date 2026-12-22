@@ -326,4 +326,25 @@ describe('a card carried between a field’s columns', () => {
     expect(world.view.getByText('Set Segment of 2 items to KOBİ')).toBeDefined();
     await leave(world);
   });
+
+  test('a card chosen with them that holds the option already is skipped, nothing sent for it', async () => {
+    const server = serving();
+    const world = await byField(server);
+    fireEvent.click(within(columnOf(world, 1)).getByRole('listitem', { name: /Raf montajı/ }), {
+      metaKey: true,
+    });
+    fireEvent.click(
+      within(columnOf(world, 2)).getByRole('listitem', { name: /Tadilat firması seçimi/ }),
+      { metaKey: true },
+    );
+    await settle();
+    await carry(world, /Tadilat firması seçimi/, 2, 1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await settle();
+    expect(fieldsSent(server)).toEqual([[id(4), { [SEGMENT.id]: id(952) }]]);
+    expect(titlesIn(columnOf(world, 1))).toContain('IZM-6 Raf montajı');
+    await leave(world);
+  });
 });

@@ -2,7 +2,7 @@
  * What each kind of a project's field is to the screens (D-457): its name, the line the kind menu says under it, and its glyph.
  * One table, so the kind menu, the dialog and the Fields popover say a kind alike.
  */
-import type { FieldKind, ProjectField } from '@purlay/types';
+import type { FieldKind, NumberStyle, ProjectField } from '@purlay/types';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
 
@@ -73,7 +73,7 @@ export const KIND_GROUPS: readonly {
 ];
 
 /** A glyph for a kind of number field's look: a currency, a percentage, or a plain number. */
-export const glyphOfNumber = (style: 'plain' | 'percent' | 'currency'): WorkGlyphName =>
+export const glyphOfNumber = (style: NumberStyle): WorkGlyphName =>
   style === 'currency' ? 'field-currency' : style === 'percent' ? 'field-percent' : 'hash';
 
 /** A field's glyph: its kind's, a number field's by its look. */

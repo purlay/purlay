@@ -88,7 +88,7 @@ export const withRowValues = (row: SnapshotItem, values: RowValues | undefined):
 };
 
 /** A row's values with one field's set (`null` clears it): a new record, the row's left as it was. */
-export const valuesWith = (
+const valuesWith = (
   values: RowValues | undefined,
   key: string,
   value: SnapshotFieldValue | null,

@@ -122,12 +122,15 @@ test.describe('the List’s column heads (D-440)', () => {
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x - 40, y, { steps: 10 });
+    // 24 px, not more: in a narrow frame Item is at its least width, and the "+" that adds a field takes a 36 px track of the room
+    // the columns could grow into (D-457), so Status can grow by less than that. What this holds is the rule while there is room:
+    // the edge stays under the pointer.
+    await page.mouse.move(x - 24, y, { steps: 10 });
     const during = await head(page, 'Status').boundingBox();
-    expect(Math.abs((during?.x ?? 0) - (x - 40))).toBeLessThanOrEqual(2);
+    expect(Math.abs((during?.x ?? 0) - (x - 24))).toBeLessThanOrEqual(2);
     expect(param(page, 'w')).toBeNull();
     await page.mouse.up();
-    await expect.poll(() => param(page, 'w')).toBe('status.168');
+    await expect.poll(() => param(page, 'w')).toBe('status.152');
     // The press that ended the drag sorted nothing.
     expect(param(page, 'sort')).toBeNull();
     // Escape in a drag puts the width back.
@@ -138,8 +141,8 @@ test.describe('the List’s column heads (D-440)', () => {
     await page.mouse.move(again.x + again.width / 2 + 24, y, { steps: 4 });
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    expect(Math.round((await head(page, 'Status').boundingBox())?.width ?? 0)).toBe(168);
-    expect(param(page, 'w')).toBe('status.168');
+    expect(Math.round((await head(page, 'Status').boundingBox())?.width ?? 0)).toBe(152);
+    expect(param(page, 'w')).toBe('status.152');
     await grip.dblclick();
     await expect.poll(() => param(page, 'w')).toBeNull();
     expect(param(page, 'sort')).toBeNull();

@@ -12,7 +12,7 @@
 # path filter skips reports nothing, and a pull request that broke `backup.sh` could merge
 # without it. Whether the pull request touches anything the rehearsal exercises is decided
 # inside the job (scripts/pr-touches.sh); when it does not, the steps are skipped and the
-# job reports success in seconds. The weekly run and a push to main always run it.
+# job reports success in seconds. A merge queue entry is decided the same way, and the weekly run always runs it.
 name: restore-rehearsal
 
 on:
@@ -41,7 +41,7 @@ jobs:
       pull-requests: read
     env:
       # What the rehearsal builds, runs and restores.
-      PATTERN: '^(scripts/(backup|restore|restore-pitr|prune-wal|check-backup|compare-databases|ops-common|production-init|restore-rehearsal|pr-touches)\.sh|scripts/(rehearsal-|bucket-)[^/]*\.ts|docs/spikes/backup-restore\.seed\.sql|docker-compose\.production\.yml|docker/|Dockerfile|\.dockerignore|apps/api/|packages/(db|types)/|bun\.lock|\.github/workflows/restore-rehearsal\.yml)'
+      PATTERN: '^(scripts/(backup|restore|restore-pitr|prune-wal|check-backup|compare-databases|ops-common|production-init|restore-rehearsal|pr-touches)\.sh|scripts/(rehearsal-|bucket-)[^/]*\.ts|docs/spikes/backup-restore\.seed\.sql|docker-compose\.production\.yml|docker/|Dockerfile|\.dockerignore|apps/api/|packages/(db|markdown|types)/|bun\.lock|\.github/workflows/restore-rehearsal\.yml)'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,15 +64,17 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         # pipefail, and a listing that failed is dropped whole: half a list could read as "nothing relevant".
+        # A moved file is listed under both its names, and a path that is not ASCII is listed as it is, unquoted.
         shell: bash
         run: |
           list() {
             case "$EVENT" in
               pull_request)
-                gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename'
+                gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files" \
+                  --jq '.[] | .filename, .previous_filename // empty'
                 ;;
               merge_group)
-                git diff --name-only "$GROUP_BASE" "$GROUP_HEAD"
+                git -c core.quotePath=false diff --no-renames --name-only "$GROUP_BASE" "$GROUP_HEAD"
                 ;;
             esac
           }

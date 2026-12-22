@@ -6,7 +6,7 @@
  * them from there — a copy here would be one more thing to keep in step.
  */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const repo = join(import.meta.dir, '..');
@@ -60,11 +60,34 @@ describe('what each workflow runs for', () => {
     'package.json',
     'scripts/image-smoke.sh',
     'docker-compose.production.yml',
+    'apps/web/src/main.tsx',
+    'docs/changelog/v0.1.0.md',
   ])('a change to %s runs the image build', (path) => {
     expect(decide(image, [path])).toBe('relevant=true');
   });
 
-  test.each(['docs/DECISIONS.md', 'apps/web/src/main.tsx', 'README.md'])(
+  // The pattern and the Dockerfile are two lists of the same thing: what the build reads from the repository. A path
+  // copied and not matched is an image that breaks first at publish time, on main.
+  test('every path the Dockerfile copies from the repository runs the image build', () => {
+    const copied = readFileSync(join(repo, 'Dockerfile'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('COPY ') && !line.includes('--from='))
+      .flatMap((line) =>
+        line
+          .split(/\s+/)
+          .slice(1, -1)
+          .filter((word) => !word.startsWith('--')),
+      );
+    expect(copied).toContain('apps/api/src');
+    const unmatched = [...new Set(copied)].filter((source) => {
+      // A directory is matched by what is in it, so one file under it stands for the whole.
+      const path = statSync(join(repo, source)).isDirectory() ? `${source}/probe` : source;
+      return decide(image, [path]) !== 'relevant=true';
+    });
+    expect(unmatched).toEqual([]);
+  });
+
+  test.each(['docs/DECISIONS.md', 'apps/web/e2e/sign-in.e2e.ts', 'README.md'])(
     'a change to %s alone does not',
     (path) => {
       expect(decide(image, [path])).toBe('relevant=false');
@@ -90,6 +113,7 @@ describe('what each workflow runs for', () => {
     'docker/garage.production.toml',
     'Dockerfile',
     'packages/db/migrations/0011_x.sql',
+    'packages/markdown/src/index.ts',
     '.github/workflows/restore-rehearsal.yml',
   ])('a change to %s runs the restore rehearsal', (path) => {
     expect(decide(rehearsal, [path])).toBe('relevant=true');

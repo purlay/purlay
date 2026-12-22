@@ -71,8 +71,11 @@ const IDENTITY = {
   GIT_CONFIG_GLOBAL: '/dev/null',
 };
 
-/** A repository with one commit, and one more on top that changes `changed`. */
-const aGroup = (changed: string): { root: string; base: string; head: string } => {
+/** A repository with one commit, and one more on top that changes `changed`, or moves `movedFrom` to it. */
+const aGroup = (
+  changed: string,
+  movedFrom?: string,
+): { root: string; base: string; head: string } => {
   const root = mkdtempSync(join(tmpdir(), 'queue-group-'));
   directories.push(root);
   const git = (...args: string[]): string => {
@@ -92,10 +95,15 @@ const aGroup = (changed: string): { root: string; base: string; head: string } =
   mkdirSync(join(root, 'scripts'));
   copyFileSync('scripts/pr-touches.sh', join(root, 'scripts/pr-touches.sh'));
   chmodSync(join(root, 'scripts/pr-touches.sh'), 0o755);
+  if (movedFrom !== undefined) write(movedFrom, 'moved\n');
   git('add', '.');
   git('commit', '--quiet', '-m', 'base');
   const base = git('rev-parse', 'HEAD');
-  write(changed, 'changed\n');
+  if (movedFrom === undefined) write(changed, 'changed\n');
+  else {
+    mkdirSync(join(root, dirname(changed)), { recursive: true });
+    git('mv', movedFrom, changed);
+  }
   git('add', '.');
   git('commit', '--quiet', '-m', 'change');
   return { root, base, head: git('rev-parse', 'HEAD') };
@@ -120,6 +128,8 @@ describe.each(['image.yml', 'restore-rehearsal.yml'])('%s deciding whether to ru
         cwd: group.root,
         env: {
           ...process.env,
+          // A runner's git has its own defaults (quoted non-ASCII paths, rename detection), not this machine's.
+          GIT_CONFIG_GLOBAL: '/dev/null',
           PATTERN: job.env!['PATTERN']!,
           GITHUB_OUTPUT: output,
           ...environment,
@@ -149,8 +159,47 @@ describe.each(['image.yml', 'restore-rehearsal.yml'])('%s deciding whether to ru
     );
   });
 
-  test('skips a queue entry that touches only the web client', () => {
-    expect(queueEntry('apps/web/src/screen.tsx')).toMatchObject({
+  test('skips a queue entry that touches only a document', () => {
+    expect(queueEntry('docs/OVERVIEW.md')).toMatchObject({ status: 0, output: 'relevant=false' });
+  });
+
+  /** What the pull request's file listing answers, through the step's own `jq` filter. */
+  const pullRequest = (listing: readonly object[]): ReturnType<typeof decide> => {
+    const group = aGroup('README.md');
+    mkdirSync(join(group.root, 'bin'));
+    writeFileSync(join(group.root, 'listing.json'), JSON.stringify(listing));
+    writeFileSync(
+      join(group.root, 'bin/gh'),
+      '#!/bin/sh\nwhile [ "$1" != --jq ]; do shift; done\nexec jq -r "$2" listing.json\n',
+      { mode: 0o755 },
+    );
+    return decide(group, {
+      EVENT: 'pull_request',
+      REPOSITORY: 'o/r',
+      PULL_REQUEST: '1',
+      PATH: `${join(group.root, 'bin')}:${process.env['PATH'] ?? ''}`,
+    });
+  };
+
+  test('runs for a queue entry that moves a covered file out of what is covered', () => {
+    const group = aGroup('docs/moved.ts', 'apps/api/src/moved.ts');
+    expect(
+      decide(group, { EVENT: 'merge_group', GROUP_BASE: group.base, GROUP_HEAD: group.head }),
+    ).toMatchObject({ status: 0, output: 'relevant=true' });
+  });
+
+  test('runs for a queue entry whose path is not ASCII', () => {
+    expect(queueEntry('apps/api/src/çizelge.ts')).toMatchObject({ output: 'relevant=true' });
+  });
+
+  test('runs for a pull request that moves a covered file out of what is covered', () => {
+    expect(
+      pullRequest([{ filename: 'docs/moved.ts', previous_filename: 'apps/api/src/moved.ts' }]),
+    ).toMatchObject({ status: 0, output: 'relevant=true' });
+  });
+
+  test('skips a pull request whose listing names nothing covered', () => {
+    expect(pullRequest([{ filename: 'docs/OVERVIEW.md' }])).toMatchObject({
       status: 0,
       output: 'relevant=false',
     });
@@ -161,7 +210,7 @@ describe.each(['image.yml', 'restore-rehearsal.yml'])('%s deciding whether to ru
   });
 
   test('runs, and warns, when the base commit is not in the checkout', () => {
-    const done = queueEntry('apps/web/src/screen.tsx', '0'.repeat(40));
+    const done = queueEntry('docs/OVERVIEW.md', '0'.repeat(40));
     expect(done).toMatchObject({ status: 0, output: 'relevant=true' });
     expect(done.log).toContain('::warning::');
   });

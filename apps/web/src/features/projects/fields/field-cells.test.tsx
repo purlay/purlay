@@ -416,6 +416,216 @@ describe('a select of many options', () => {
     expect(server.sent).toHaveLength(0);
     await leave(world);
   });
+
+  const searching = async (
+    items: readonly SnapshotItem[] = ITEMS,
+  ): Promise<{ readonly server: Server; readonly world: World; readonly box: HTMLElement }> => {
+    const server = serving([CITY_FIELD], items);
+    const world = await open({ over: server.over });
+    const cell = cellOf(world, 'Tadilat firması seçimi', CITY_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    const box = await world.view.findByRole('combobox', { name: /Şehir/ });
+    return { server, world, box };
+  };
+
+  test('a name no option holds says so, and the pointer takes an option it is over', async () => {
+    const { server, world, box } = await searching();
+    await person().type(box, 'zzz');
+    expect(world.view.getByText('Nobody by that name').getAttribute('role')).toBe('status');
+    await person().clear(box);
+    const bursa = within(world.view.getByRole('listbox', { name: /Şehir/ })).getByRole('option', {
+      name: 'Bursa',
+    });
+    fireEvent.pointerMove(bursa);
+    fireEvent.pointerDown(bursa);
+    fireEvent.click(bursa);
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [CITY_FIELD.id]: id(1003) });
+    await leave(world);
+  });
+
+  test('a held city is cleared from the last rows, and Escape or Tab leave with nothing sent', async () => {
+    const held = ITEMS.map((each) =>
+      each.title === 'Tadilat firması seçimi' ? { ...each, values: { '0': 8 } } : each,
+    );
+    const first = await searching(held);
+    const rows = within(first.world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole(
+      'option',
+    );
+    expect(rows.map((row) => row.textContent).slice(-2)).toEqual(['Clear choice', 'Edit options…']);
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(first.world.view.queryByRole('combobox', { name: /Şehir/ })).toBeNull();
+    const cell = cellOf(first.world, 'Tadilat firması seçimi', CITY_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await first.world.view.findByRole('combobox', { name: /Şehir/ });
+    await person().keyboard('{Tab}');
+    await settle();
+    expect(first.world.view.queryByRole('combobox', { name: /Şehir/ })).toBeNull();
+    expect(first.server.sent).toHaveLength(0);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await first.world.view.findByRole('combobox', { name: /Şehir/ });
+    await person().keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    await settle();
+    expect(first.server.sent.at(-1)?.request.fieldValues).toEqual({ [CITY_FIELD.id]: null });
+    await leave(first.world);
+  });
+
+  test('a press outside its card ends it, with nothing sent', async () => {
+    const { server, world } = await searching();
+    await person().click(document.body);
+    await settle();
+    expect(world.view.queryByRole('combobox', { name: /Şehir/ })).toBeNull();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+});
+
+describe('an editor’s other keys and ways out', () => {
+  const ROW = 'Tadilat firması seçimi';
+  const RATE_FIELD: ProjectField = {
+    id: id(1130),
+    name: 'Oran',
+    kind: 'number',
+    number: { style: 'percent', decimals: 0 },
+  };
+  const COUNT_FIELD: ProjectField = {
+    id: id(1140),
+    name: 'Adet',
+    kind: 'number',
+    number: { style: 'plain', decimals: 0 },
+  };
+  const MAIL_FIELD: ProjectField = { id: id(1150), name: 'E-posta', kind: 'email' };
+  const TAGS_FIELD: ProjectField = {
+    id: id(1160),
+    name: 'Etiketler',
+    kind: 'multi_select',
+    options: ['Acil', 'Şantiye', 'Ofis'].map((name, at) => ({
+      id: id(1161 + at),
+      name,
+      tone: 'neutral' as const,
+    })),
+  };
+  const KINDS = [STAGE_FIELD, RATE_FIELD, COUNT_FIELD, MAIL_FIELD, SITE_FIELD, SIGNED_FIELD];
+
+  const editing = async (
+    field: ProjectField,
+    fields: readonly ProjectField[] = KINDS,
+    items: readonly SnapshotItem[] = ITEMS,
+    title = ROW,
+  ): Promise<{ readonly server: Server; readonly world: World }> => {
+    const server = serving(fields, items);
+    const world = await open({ over: server.over });
+    const cell = cellOf(world, title, field);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await settle();
+    return { server, world };
+  };
+
+  test('a select’s number key takes its option at once', async () => {
+    const { server, world } = await editing(STAGE_FIELD);
+    await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().keyboard('2');
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [STAGE_FIELD.id]: id(952) });
+    await leave(world);
+  });
+
+  test('Escape and Tab leave a select’s menu with nothing sent', async () => {
+    const { server, world } = await editing(STAGE_FIELD);
+    await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('menu', { name: /Aşama/ })).toBeNull();
+    const cell = cellOf(world, ROW, STAGE_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().keyboard('{Tab}');
+    await settle();
+    expect(world.view.queryByRole('menu', { name: /Aşama/ })).toBeNull();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('Clear choice takes a held option off, sent as none', async () => {
+    const { server, world } = await editing(STAGE_FIELD, FIELDS, HELD, 'Raf montajı');
+    const menu = await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().click(within(menu).getByRole('menuitem', { name: 'Clear choice' }));
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [STAGE_FIELD.id]: null });
+    await leave(world);
+  });
+
+  test('Edit options… in a short select’s menu opens the field’s dialog once the menu has gone', async () => {
+    const { server, world } = await editing(STAGE_FIELD);
+    const menu = await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().click(within(menu).getByRole('menuitem', { name: 'Edit options…' }));
+    expect(await world.view.findByRole('dialog', { name: 'Edit field' })).toBeDefined();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('Enter on a box’s cell ticks it where it is, as Space does: it opens no editor', async () => {
+    const { server, world } = await editing(SIGNED_FIELD);
+    expect(world.view.queryByRole('dialog', { name: /İmzalandı/ })).toBeNull();
+    expect(world.view.queryByRole('menu', { name: /İmzalandı/ })).toBeNull();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [SIGNED_FIELD.id]: true });
+    await leave(world);
+  });
+
+  test('a percent opens on its value with its sign, and Escape leaves it as it was', async () => {
+    const held = ITEMS.map((each) =>
+      each.title === ROW ? { ...each, values: { '1': 45 } } : each,
+    );
+    const { server, world } = await editing(RATE_FIELD, KINDS, held);
+    const box = await world.view.findByRole('textbox', { name: /Oran/ });
+    expect((box as HTMLInputElement).value).toBe('45');
+    expect(world.view.getByText('%')).toBeDefined();
+    await person().type(box, '0');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('a typed card whose focus is taken elsewhere ends, saving what was typed as a field saves on leaving', async () => {
+    const { server, world } = await editing(COUNT_FIELD);
+    const box = await world.view.findByRole('textbox', { name: /Adet/ });
+    await person().type(box, '12');
+    rowOf(world, ROW).focus();
+    await settle();
+    expect(world.view.queryByRole('textbox', { name: /Adet/ })).toBeNull();
+    expect(server.sent.map((each) => each.request.fieldValues)).toEqual([{ [COUNT_FIELD.id]: 12 }]);
+    await leave(world);
+  });
+
+  test('an e-mail and a link are typed in a field the keyboard of a phone fits', async () => {
+    const mail = await editing(MAIL_FIELD);
+    const address = await mail.world.view.findByRole('textbox', { name: /E-posta/ });
+    expect(address.getAttribute('inputmode')).toBe('email');
+    await leave(mail.world);
+    const site = await editing(SITE_FIELD);
+    const link = await site.world.view.findByRole('textbox', { name: /Site/ });
+    expect(link.getAttribute('inputmode')).toBe('url');
+    expect(link.getAttribute('placeholder')).toBe('https://');
+    await leave(site.world);
+  });
+
+  test('a multi-select of more than two shows two and says how many more', async () => {
+    const held = ITEMS.map((each) =>
+      each.title === ROW ? { ...each, values: { '0': [0, 1, 2] } } : each,
+    );
+    const world = await open({ over: serving([TAGS_FIELD], held).over });
+    const cell = cellOf(world, ROW, TAGS_FIELD);
+    expect(cell.textContent).toContain('Acil');
+    expect(cell.textContent).toContain('+1');
+    await leave(world);
+  });
 });
 
 describe('where a link or an address opens', () => {
@@ -460,6 +670,19 @@ describe('the item panel’s Fields', () => {
     await leave(world);
   });
 
+  test('a value’s button opens its kind’s editor; a choice is sent and the focus comes back to the button', async () => {
+    const server = serving();
+    const world = await open({ path: `?item=${id(6)}`, over: server.over });
+    const section = await panelOf(world);
+    await person().click(within(section).getByRole('button', { name: 'Aşama: Sözleşme' }));
+    const menu = await world.view.findByRole('menu', { name: /Aşama/ });
+    await person().click(within(menu).getByRole('menuitemradio', { name: /Teklif/ }));
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [STAGE_FIELD.id]: id(951) });
+    expect(world.view.queryByRole('menu', { name: /Aşama/ })).toBeNull();
+    await leave(world);
+  });
+
   test('a guest reads the values, with nothing to press', async () => {
     const world = await open({ path: `?item=${id(6)}`, guest: true, over: serving().over });
     const section = await panelOf(world);
@@ -469,10 +692,20 @@ describe('the item panel’s Fields', () => {
     await leave(world);
   });
 
-  test('with no fields, who manages them is invited to add one, and a member sees no section', async () => {
+  test('with no fields, who manages them is invited after the description to add one, and a member sees no section', async () => {
     const owner = await open({ path: `?item=${id(6)}`, over: serving([]).over });
     const section = await panelOf(owner);
-    expect(within(section).getByRole('button', { name: 'Add field' })).toBeDefined();
+    // After the description, so the description does not move when the project's fields arrive.
+    const description = owner.view.getByRole('heading', { name: 'Description' });
+    expect(
+      description.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(section).queryByText(/\/8$/u)).toBeNull();
+    await person().click(within(section).getByRole('button', { name: 'Add field' }));
+    // A menu is named by its button, as Radix wires it.
+    const kinds = await owner.view.findByRole('menu', { name: 'Add field' });
+    await person().click(within(kinds).getByRole('menuitem', { name: /Text/ }));
+    expect(await owner.view.findByRole('dialog', { name: 'New field' })).toBeDefined();
     await leave(owner);
     const member = await open({
       path: `?item=${id(6)}`,

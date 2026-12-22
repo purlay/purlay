@@ -119,6 +119,21 @@ head and column rules with soft tags, brought back the column lines the owner re
   A chosen row and the row open in the panel keep the white surface, where the translucent tint would take the hint to
   3.95:1; dark keeps the surface, as before. No token changes.
 
+**Corrections (the 0.19 pre-release scan, 2026-12-21).**
+
+- **Point 1's title starts on one edge (#2122).** An item's key holds the width of the project's longest key, so a title
+  starts at the same x for KSA2-9 and KSA2-10 (497 and 500 px before, 500 on every row after). The figures a shorter number
+  lacks are drawn unseen (tabular, hidden from a screen reader); the digits are those of the project's highest item number
+  over every item, so a filter does not move the column. The phone shows no key and is unchanged.
+- **Point 10's quick actions leave the title while any cell is edited (#2126).** They were hidden only under the title's
+  field; with Priority open on a row in a 280 px Item column they stood over the words of the item being changed. They are
+  now hidden while any cell of the row is edited, as for the title (hidden, not taken out, D-448). A press on the status
+  pill's own menu does not set the edited state and still shows them.
+- **Point 2's priority is the same in More filters (#2132).** The panel drew the four priorities as the capsule badge the
+  Board, My work and the panel keep; it draws them as the List does, bars and word (`PriorityWord`). Status keeps its pills,
+  as the List's status does.
+- **The edge cue of D-433 is a fade (#2128).** Recorded in D-433, where the cue is defined.
+
 The pass continues in the pull requests the plan names (head and group head, hover and quick actions, the cell menus, the
 conflict note, the phone's card, the docs); each adds its line here.
 

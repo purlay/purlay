@@ -16,6 +16,7 @@ import { dashboardEn } from './dashboard-en';
 import { dashboardExportEn } from './dashboard-export-en';
 import { ideasEn } from './ideas-en';
 import { fieldsEn } from './fields-en';
+import { fieldCellsEn } from './field-cells-en';
 import { myWorkEn } from './my-work-en';
 
 export const en = {
@@ -5892,4 +5893,5 @@ export const en = {
   ...myWorkEn,
   ...ideasEn,
   ...fieldsEn,
+  ...fieldCellsEn,
 } as const satisfies Record<string, Message>;

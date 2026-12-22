@@ -35,7 +35,6 @@ import {
   WorkMenuChoice,
   WorkMenuGroup,
   WorkMenuItem,
-  WorkMenuLabel,
   WorkMenuNote,
   WorkMenuSeparator,
 } from './parts/work-menu';
@@ -51,17 +50,14 @@ import {
   type ItemGrouping,
   type ProjectField,
   type SavedViewDensity,
-  type SortKey,
   type TreeGrouping,
   type TreeSort,
 } from '@purlay/types';
 import { glyphOf } from './fields/field-kinds';
 import { fieldColumnOf } from './fields/field-text';
 import { GROUPINGS } from './views/project-views';
-import { SORT_KEYS, withFirst } from './views/sort-chain';
-import { SortMenu } from './views/sort-menu';
-import { SortChainLine } from './views/sort-chain-line';
-import { sortKeyWord, sortValue } from './views/sort-words';
+import { SortChainSection, SortChoices, SortMenu } from './views/sort-menu';
+import { sortValue } from './views/sort-words';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
 import { FieldsPopover } from './views/fields-popover';
@@ -70,6 +66,8 @@ import { BOARD_FIELDS } from './parts/view-fields';
 import type { ColumnWidths } from './views/list-columns';
 
 const metaLabel = 'text-ink-tertiary';
+/** The Board's sorts, which are the List's own keys alone. */
+const NO_FIELDS: readonly ProjectField[] = [];
 
 /**
  * A name as a title draws it: a dash never starts a line, held to the word before it (G0a audit B6). Held by a span that does
@@ -684,6 +682,8 @@ export const ViewRow = memo(function ViewRow({
   const list = toolbar.view === 'list';
   // The Timeline has no group or sort of its own: its controls (zoom, Today, No dates) are drawn by the view (D-398).
   const board = toolbar.view === 'board';
+  // A phone's Sort chain, kept open while its options are shut (`SortChainSection`).
+  const [chainOpen, setChainOpen] = useState(false);
   // More filters… opens once the menu has gone, anchored on the button whose menu asked for it: Filter, or a phone's options.
   const [moreAt, setMoreAt] = useState<MoreAt | null>(null);
   const moreNext = useRef<MoreAt | null>(null);
@@ -909,68 +909,17 @@ export const ViewRow = memo(function ViewRow({
     </>
   );
   // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
-  // after it and named (D-432, spec §10). A desk's List has the Sort popover, whose rows make the whole chain.
-  const [firstLink, ...keptLinks] = toolbar.sort;
-  const sortChoice = (key: SortKey): React.JSX.Element => {
-    const chosen = firstLink?.key === key ? firstLink : undefined;
-    return (
-      <WorkMenuChoice
-        key={key}
-        checked={chosen !== undefined}
-        onSelect={() => {
-          // The key already first turns, so a phone, which has no head to click, sorts either way (spec §10).
-          toolbar.onSort(
-            chosen !== undefined
-              ? [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...keptLinks]
-              : withFirst(toolbar.sort, key),
-          );
-        }}
-        // Its direction and the keys kept after it, each with its own, under the key and read with it (D-432): a phone
-        // has no head to show an arrow on.
-        {...(chosen === undefined
-          ? {}
-          : {
-              description: (
-                <SortChainLine first={chosen} kept={keptLinks} fields={toolbar.fields} />
-              ),
-            })}
-      >
-        {sortKeyWord(t, key, toolbar.fields)}
-      </WorkMenuChoice>
-    );
-  };
+  // after it and named (D-432, spec §10). The List's phone sorts by the project's own fields too (D-457, F6); the Board reads its
+  // own keys alone.
   const sortChoices = (
     <WorkMenuGroup label={t('projects.toolbar.sortLabel')}>
-      <WorkMenuChoice
-        checked={firstLink === undefined}
-        onSelect={() => {
-          toolbar.onSort([]);
-        }}
-      >
-        {t('projects.work.sort.manual')}
-      </WorkMenuChoice>
-      {SORT_KEYS.map(sortChoice)}
-      {/* The List's phone sorts by the project's own fields too (D-457, F6); the Board reads its own keys alone. */}
-      {list && toolbar.fields.length > 0 ? (
-        <>
-          <WorkMenuSeparator />
-          <WorkMenuLabel>{t('projects.fieldViews.heading')}</WorkMenuLabel>
-          {toolbar.fields.map((field) => sortChoice(fieldColumnOf(field)))}
-          <WorkMenuNote>{t('projects.fieldViews.sortEmptyLast')}</WorkMenuNote>
-        </>
-      ) : null}
-      {toolbar.drag === 'sort' || toolbar.drag === 'narrowed' ? (
-        <>
-          <WorkMenuSeparator />
-          <WorkMenuLabel>
-            {t(
-              toolbar.drag === 'sort'
-                ? 'projects.toolbar.dragSort'
-                : 'projects.toolbar.dragNarrowed',
-            )}
-          </WorkMenuLabel>
-        </>
-      ) : null}
+      <SortChoices
+        chain={toolbar.sort}
+        onSort={toolbar.onSort}
+        fields={list ? toolbar.fields : NO_FIELDS}
+        drag={toolbar.drag}
+        desk={false}
+      />
     </WorkMenuGroup>
   );
   const sortMenu = list ? (
@@ -1147,6 +1096,17 @@ export const ViewRow = memo(function ViewRow({
                   {list ? fieldGroupChoices : null}
                   <WorkMenuSeparator />
                   {sortChoices}
+                  {/* The List's whole chain, which a phone, with no head to Shift+click, builds here alone (D-432). */}
+                  {list ? (
+                    <SortChainSection
+                      chain={toolbar.sort}
+                      onSort={toolbar.onSort}
+                      fields={toolbar.fields}
+                      open={chainOpen}
+                      onOpenChange={setChainOpen}
+                      desk={false}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </WorkMenu>,

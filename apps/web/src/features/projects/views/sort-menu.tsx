@@ -1,133 +1,170 @@
 /**
- * The List's Sort popover (D-432, spec §4.3): up to three keys, each a field, its direction and a way to remove it; Add a sort;
- * Manual order; and the hint that Shift with a click on a column head adds a sort. Every change applies at once, as More
- * filters' do. Its button says the chain ("Sort · Priority, Due") with a count from two keys.
+ * The sorts a List and a Board are given from a menu (D-432, spec §4.3 and §10, the approved F6 prototype): Manual order and
+ * each key, the List's own and then the project's fields (D-457). Choosing a key puts it first in its natural direction and keeps
+ * the chain's other keys after it (`withFirst`); choosing the first key again turns it. The keys kept after it are made with
+ * Shift and a click on a head, and named under the first.
+ *
+ * A desk's List has a menu of its own, as the approved prototype draws it: the first key's direction as a choice above the keys,
+ * that empty values stay last either way, and each key with its column's glyph. A phone's options and the Board say the
+ * direction under the chosen key instead.
+ *
+ * The List's whole chain, on a desk and a phone, is under the menu's foot, folded under Sort chain (D-432, kept there by D-457):
+ * see `SortChainSection`.
  */
-import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useRef } from 'react';
 import {
   TREE_SORTS_MAX,
-  naturalDirection,
-  type SortDirection,
   type ProjectField,
+  type SortDirection,
   type SortKey,
   type TreeSort,
 } from '@purlay/types';
+import { useEffect, useRef, useState } from 'react';
+import { glyphOf } from '../fields/field-kinds';
 import { fieldColumnOf } from '../fields/field-text';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { cn } from '../../../ui/cn';
-import { Select } from '../../../ui/select';
-import { segmentLook } from '../parts/density-switch';
-import { SegmentTrack } from '../parts/segment-track';
-import { WorkButton, WorkIconButton } from '../parts/work-button';
-import { WorkGlyph } from '../parts/work-glyph';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { WorkButton } from '../parts/work-button';
+import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import {
-  MENU_EDGE_PX,
-  MENU_GAP_PX,
-  workMenuContentClasses,
-  workMenuLabelClasses,
-  workMenuSeparatorClasses,
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuFold,
+  WorkMenuGroup,
+  WorkMenuIconItem,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuNote,
+  WorkMenuSeparator,
+  WorkMenuSub,
 } from '../parts/work-menu';
+import { LIST_COLUMNS } from './list-columns';
 import type { ListDrag } from './manual-order';
-import { SORT_KEYS } from './sort-chain';
+import { SORT_KEYS, withFirst, withLast, withTurned, withoutLink } from './sort-chain';
+import { SortChainLine } from './sort-chain-line';
 import { sortKeyWord, sortValue } from './sort-words';
 
-/** A line of the popover: the menu's 32px item, its focus drawn inside it. */
-const lineClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
-
-const DIRECTIONS: readonly {
+interface Way {
   readonly dir: SortDirection;
   readonly glyph: 'arrow-up' | 'arrow-down';
   readonly label: 'projects.toolbar.sortAscending' | 'projects.toolbar.sortDescending';
-}[] = [
-  { dir: 'asc', glyph: 'arrow-up', label: 'projects.toolbar.sortAscending' },
-  { dir: 'desc', glyph: 'arrow-down', label: 'projects.toolbar.sortDescending' },
-];
+}
+const ASCENDING: Way = { dir: 'asc', glyph: 'arrow-up', label: 'projects.toolbar.sortAscending' };
+const DESCENDING: Way = {
+  dir: 'desc',
+  glyph: 'arrow-down',
+  label: 'projects.toolbar.sortDescending',
+};
+const DIRECTIONS: readonly Way[] = [ASCENDING, DESCENDING];
+const wayOf = (dir: SortDirection): Way => (dir === 'asc' ? ASCENDING : DESCENDING);
 
-/** The chain with its link at `at` given another key, in that key's own first direction. */
-const withKey = (chain: TreeSort, at: number, key: SortKey): TreeSort =>
-  chain.map((link, place) => (place === at ? { key, dir: naturalDirection(key) } : link));
+/** A key's glyph, its List column's; when an item was made has no column, so it is a day's. */
+const GLYPH_OF_KEY: ReadonlyMap<SortKey, WorkGlyphName> = new Map(
+  [...LIST_COLUMNS.values()].flatMap((column) =>
+    column.sortKey === undefined ? [] : [[column.sortKey, column.glyph] as const],
+  ),
+);
+const DAY_GLYPH: WorkGlyphName = 'calendar';
 
-const withDirection = (chain: TreeSort, at: number, dir: SortDirection): TreeSort =>
-  chain.map((link, place) => (place === at ? { ...link, dir } : link));
+const markOf = (glyph: WorkGlyphName): React.JSX.Element => (
+  <WorkGlyph name={glyph} className="text-ink-tertiary" />
+);
 
-/** Where the focus goes once a change has been drawn: a row's field or Remove, or Add a sort when no row is left. */
-type FocusAfter = { readonly at: number; readonly part: 'field' | 'remove' } | 'add';
+interface SortProps {
+  readonly chain: TreeSort;
+  readonly onSort: (chain: TreeSort) => void;
+  /** The project's own fields in its order, each a key after the List's own (D-457, F6); none on the Board. */
+  readonly fields: readonly ProjectField[];
+  /** Whether a row can be dragged, and if not why (`listDrag`, addendum A4). */
+  readonly drag: ListDrag;
+}
 
 /**
- * Where the focus goes after `at` is removed from a chain of `length` (WCAG 2.4.3: it is never lost to the page): the Remove of
- * the row that takes its place, else the one before it, else Add a sort.
+ * Manual order, the List's keys and the project's fields, each a choice. `desk`: each with its glyph, and the chain named under
+ * the first key only where Shift has kept others after it (the direction is the menu's own choice there).
  */
-const focusAfterRemoving = (at: number, length: number): FocusAfter => {
-  if (at < length - 1) return { at, part: 'remove' };
-  if (at > 0) return { at: at - 1, part: 'remove' };
-  return 'add';
+export const SortChoices = ({
+  chain,
+  onSort,
+  fields,
+  drag,
+  desk,
+}: SortProps & { readonly desk: boolean }): React.JSX.Element => {
+  const { t } = useI18n();
+  const [first, ...kept] = chain;
+  const choice = (key: SortKey, glyph: WorkGlyphName): React.JSX.Element => {
+    const chosen = first?.key === key ? first : undefined;
+    const described = chosen !== undefined && (!desk || kept.length > 0);
+    return (
+      <WorkMenuChoice
+        key={key}
+        checked={chosen !== undefined}
+        {...(desk ? { mark: markOf(glyph) } : {})}
+        onSelect={() => {
+          // The key already first turns, so a phone, which has no head to click, sorts either way (spec §10).
+          onSort(
+            chosen === undefined
+              ? withFirst(chain, key)
+              : [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...kept],
+          );
+        }}
+        {...(described
+          ? { description: <SortChainLine first={chosen} kept={kept} fields={fields} /> }
+          : {})}
+      >
+        {sortKeyWord(t, key, fields)}
+      </WorkMenuChoice>
+    );
+  };
+  return (
+    <>
+      <WorkMenuChoice
+        checked={first === undefined}
+        {...(desk ? { mark: markOf('grip') } : {})}
+        onSelect={() => {
+          onSort([]);
+        }}
+      >
+        {t('projects.work.sort.manual')}
+      </WorkMenuChoice>
+      {SORT_KEYS.map((key) => choice(key, GLYPH_OF_KEY.get(key) ?? DAY_GLYPH))}
+      {fields.length === 0 ? null : (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuLabel>{t('projects.fieldViews.heading')}</WorkMenuLabel>
+          {fields.map((field) => choice(fieldColumnOf(field), glyphOf(field)))}
+          {/* Said once: on a desk it stands under the direction. */}
+          {desk ? null : <WorkMenuNote>{t('projects.fieldViews.sortEmptyLast')}</WorkMenuNote>}
+        </>
+      )}
+      {drag === 'sort' || drag === 'narrowed' ? (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuLabel>
+            {t(drag === 'sort' ? 'projects.toolbar.dragSort' : 'projects.toolbar.dragNarrowed')}
+          </WorkMenuLabel>
+        </>
+      ) : null}
+    </>
+  );
 };
 
-/** A quiet line under the rows: the bound, why rows cannot be dragged, the hint. */
-const noteClasses = 'm-0 px-3 py-1 text-fine-loose text-ink-tertiary';
-
-/** Whether another link of the chain holds the key: a key is in the chain once, so it cannot be chosen at `at`. */
-const heldElsewhere = (chain: TreeSort, at: number, key: SortKey): boolean =>
-  chain.some((other, place) => place !== at && other.key === key);
-
-/** The chain with one more key at its end: the first the chain does not hold, in its own first direction. */
-const withAnother = (chain: TreeSort): TreeSort => {
-  const key = SORT_KEYS.find((each) => !chain.some((link) => link.key === each));
-  return key === undefined ? chain : [...chain, { key, dir: naturalDirection(key) }];
-};
-
+/** A desk's List: the Sort button, which names the chain with a count from two keys, and its menu. */
 export const SortMenu = ({
   chain,
   onSort,
-  drag,
   fields,
+  drag,
   className,
-}: {
-  readonly chain: TreeSort;
-  /** The project's own fields in its order: each a key after the product's (D-457, F6). */
-  readonly fields: readonly ProjectField[];
-  readonly onSort: (chain: TreeSort) => void;
-  /** Whether a row can be dragged, and if not why (`listDrag`): the popover says it (addendum A4). */
-  readonly drag: ListDrag;
-  readonly className?: string;
-}): React.JSX.Element => {
+}: SortProps & { readonly className?: string }): React.JSX.Element => {
   const { t } = useI18n();
-  const fieldKeys = fields.map(fieldColumnOf);
-  const content = useRef<HTMLDivElement>(null);
-  const focusAfter = useRef<FocusAfter | null>(null);
-  // Opened by a pointer, the popover itself takes the focus, so no field shows the keyboard's ring for a click; from the keyboard
-  // the first field does, as Radix does by default.
-  const byPointer = useRef(false);
-  const change = (next: TreeSort, after: FocusAfter): void => {
-    focusAfter.current = after;
-    onSort(next);
-  };
-  useEffect(() => {
-    const after = focusAfter.current;
-    const root = content.current;
-    if (after === null || root === null) return;
-    focusAfter.current = null;
-    const target =
-      after === 'add'
-        ? root.querySelector<HTMLElement>('[data-sort-add]')
-        : root.querySelectorAll<HTMLElement>(`[data-sort-${after.part}]`)[after.at];
-    target?.focus();
-  }, [chain]);
+  const [first, ...kept] = chain;
+  // Kept while the menu is shut, so a key added (which closes it) leaves the chain open for the next.
+  const [chainOpen, setChainOpen] = useState(false);
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <WorkButton
-          glyph="sort"
-          onPointerDown={() => {
-            byPointer.current = true;
-          }}
-          onKeyDown={() => {
-            byPointer.current = false;
-          }}
-          {...(className === undefined ? {} : { className })}
-        >
+    <WorkMenu
+      label={t('projects.toolbar.sortLabel')}
+      trigger={
+        <WorkButton glyph="sort" {...(className === undefined ? {} : { className })}>
           {t('projects.toolbar.sort')}
           <span className="font-normal text-ink-tertiary">{sortValue(t, chain, fields)}</span>
           {chain.length > 1 ? (
@@ -140,149 +177,165 @@ export const SortMenu = ({
             </span>
           ) : null}
         </WorkButton>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          ref={content}
-          // Its left edge stays under the button's while the button's words grow and shrink with the chain, so the rows do not
-          // slide from under the pointer as keys are added (the approved prototype's place).
-          align="start"
-          sideOffset={MENU_GAP_PX}
-          collisionPadding={MENU_EDGE_PX}
-          tabIndex={-1}
-          onOpenAutoFocus={(event) => {
-            if (!byPointer.current) return;
-            event.preventDefault();
-            content.current?.focus();
-          }}
-          aria-label={t('projects.toolbar.sortLabel')}
-          className={cn(workMenuContentClasses, 'flex w-filter-panel flex-col outline-none')}
-        >
-          <p className={cn(workMenuLabelClasses, 'm-0')}>{t('projects.toolbar.sortBy')}</p>
-          {chain.map((link, at) => {
-            const number = at + 1;
-            return (
-              <div
-                // Keyed by its place, so a row given another field is the same row and keeps the focus.
-                key={number}
-                data-sort-link=""
-                className="flex items-center gap-2 py-1 pr-1 pl-3"
+      }
+    >
+      {first === undefined ? null : (
+        <>
+          <WorkMenuGroup label={t('projects.toolbar.sortDirection')}>
+            {DIRECTIONS.map((way) => (
+              <WorkMenuChoice
+                key={way.dir}
+                checked={first.dir === way.dir}
+                mark={markOf(way.glyph)}
+                onSelect={() => {
+                  onSort([{ ...first, dir: way.dir }, ...kept]);
+                }}
               >
-                <span
-                  aria-hidden="true"
-                  className="w-3 text-fine-loose text-ink-tertiary tabular-nums"
-                >
-                  {number}
-                </span>
-                <Select
-                  data-sort-field=""
-                  aria-label={t('projects.toolbar.sortField', { number })}
-                  value={link.key}
-                  onChange={(event) => {
-                    const chosen = event.currentTarget.value;
-                    const key = [...SORT_KEYS, ...fieldKeys].find((each) => each === chosen);
-                    if (key !== undefined) onSort(withKey(chain, at, key));
+                {t(way.label)}
+              </WorkMenuChoice>
+            ))}
+          </WorkMenuGroup>
+          {/* Where an item without the key's value stands, either way (D-457, F6): the rows' order is never a guess. */}
+          <WorkMenuNote>{t('projects.fieldViews.sortEmptyLast')}</WorkMenuNote>
+          <WorkMenuSeparator />
+        </>
+      )}
+      <SortChoices chain={chain} onSort={onSort} fields={fields} drag={drag} desk />
+      <SortChainSection
+        chain={chain}
+        onSort={onSort}
+        fields={fields}
+        open={chainOpen}
+        onOpenChange={setChainOpen}
+        desk
+      />
+    </WorkMenu>
+  );
+};
+
+/** Where the focus goes once a removed line is drawn away: the next line's Remove, else the one before it, else Sort chain. */
+type FocusAfter = number | 'fold';
+
+const focusAfterRemoving = (at: number, length: number): FocusAfter => {
+  if (at < length - 1) return at;
+  if (at > 0) return at - 1;
+  return 'fold';
+};
+
+/** A line's place in the chain, from 1, in the glyph column the menu's other items draw their glyph in. */
+const PLACE_CLASSES =
+  'inline-grid size-icon-md shrink-0 place-items-center text-fine-loose text-ink-tertiary tabular-nums';
+
+/**
+ * The List's whole chain of sorts (D-432), under the Sort menu's foot on a desk and a phone's options, folded under Sort chain
+ * (the owner's decision on D-457: the approved menu above it, the chain kept). Open, a line per key in its place: the key and
+ * its direction, which choosing turns, and Remove, the middle key's too; then Add a sort (the keys the chain does not hold, the
+ * List's own and then the project's fields), that three is the most, and on a desk that Shift with a click on a head adds a
+ * key. A phone draws no head, so it builds its chain here. Turning and removing keep the menu open, and a line removed hands the
+ * focus on (WCAG 2.4.3); a key added closes the menu, as a key chosen above does, and the chain stays open for the next.
+ */
+export const SortChainSection = ({
+  chain,
+  onSort,
+  fields,
+  open,
+  onOpenChange,
+  desk,
+}: Omit<SortProps, 'drag'> & {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly desk: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const lines = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<FocusAfter | null>(null);
+  useEffect(() => {
+    const after = focusAfter.current;
+    const root = lines.current;
+    if (after === null || root === null) return;
+    focusAfter.current = null;
+    const target =
+      after === 'fold'
+        ? root.closest('[role="menu"]')?.querySelector<HTMLElement>('[data-menu-fold]')
+        : root.querySelectorAll<HTMLElement>('[data-sort-remove]')[after];
+    target?.focus();
+  }, [chain]);
+  const free = (keys: readonly SortKey[]): readonly SortKey[] =>
+    keys.filter((key) => !chain.some((link) => link.key === key));
+  const freeOwn = free(SORT_KEYS);
+  const freeFields = fields.filter((field) => free([fieldColumnOf(field)]).length > 0);
+  const add = (key: SortKey, glyph: WorkGlyphName): React.JSX.Element => (
+    <WorkMenuItem
+      key={key}
+      mark={markOf(glyph)}
+      onSelect={() => {
+        onSort(withLast(chain, key));
+      }}
+    >
+      {sortKeyWord(t, key, fields)}
+    </WorkMenuItem>
+  );
+  return (
+    <>
+      <WorkMenuSeparator />
+      <WorkMenuFold label={t('projects.toolbar.sortChain')} open={open} onOpenChange={onOpenChange}>
+        <div ref={lines} className="contents">
+          {chain.map((link, at) => {
+            const place = at + 1;
+            const way = wayOf(link.dir);
+            const word = sortKeyWord(t, link.key, fields);
+            return (
+              // Keyed by its place, so a line whose key moves up keeps the focus where it was.
+              <div key={place} data-sort-link="" className="flex items-center">
+                <WorkMenuItem
+                  keepsOpen
+                  mark={
+                    <span aria-hidden="true" className={PLACE_CLASSES}>
+                      {place}
+                    </span>
+                  }
+                  description={
+                    <span className="inline-flex items-center gap-1">
+                      <WorkGlyph name={way.glyph} size="xs" />
+                      {t(way.label)}
+                      <VisuallyHidden>. {t('projects.toolbar.sortTurn')}</VisuallyHidden>
+                    </span>
+                  }
+                  onSelect={() => {
+                    onSort(withTurned(chain, at));
                   }}
-                  className="min-w-0 flex-1"
                 >
-                  {SORT_KEYS.map((key) => (
-                    <option key={key} value={key} disabled={heldElsewhere(chain, at, key)}>
-                      {sortKeyWord(t, key, fields)}
-                    </option>
-                  ))}
-                  {fieldKeys.length === 0 ? null : (
-                    // The project's own fields after the product's keys, under their own heading (D-457, F6).
-                    <optgroup label={t('projects.fieldViews.heading')}>
-                      {fieldKeys.map((key) => (
-                        <option key={key} value={key} disabled={heldElsewhere(chain, at, key)}>
-                          {sortKeyWord(t, key, fields)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </Select>
-                <SegmentTrack
-                  chosen={link.dir}
-                  role="group"
-                  aria-label={t('projects.toolbar.sortDirection', { number })}
-                >
-                  {DIRECTIONS.map((choice) => (
-                    <button
-                      key={choice.dir}
-                      type="button"
-                      aria-pressed={link.dir === choice.dir}
-                      aria-label={t(choice.label)}
-                      onClick={() => {
-                        onSort(withDirection(chain, at, choice.dir));
-                      }}
-                      // The chosen side's mark is a fill, which forced colours drop: it keeps an outline (D-406's rule).
-                      className={cn(
-                        segmentLook(link.dir === choice.dir, 'icon'),
-                        'calendar-pressed-forced',
-                      )}
-                    >
-                      <WorkGlyph name={choice.glyph} size="sm" />
-                    </button>
-                  ))}
-                </SegmentTrack>
-                <WorkIconButton
+                  {word}
+                </WorkMenuItem>
+                <WorkMenuIconItem
                   glyph="close"
                   data-sort-remove=""
-                  label={t('projects.toolbar.sortRemove', { number })}
-                  onClick={() => {
-                    change(
-                      chain.filter((_, place) => place !== at),
-                      focusAfterRemoving(at, chain.length),
-                    );
+                  label={t('projects.toolbar.sortRemove', { number: place, key: word })}
+                  onSelect={() => {
+                    focusAfter.current = focusAfterRemoving(at, chain.length);
+                    onSort(withoutLink(chain, at));
                   }}
                 />
               </div>
             );
           })}
-          {chain.length === 0 ? null : (
-            // Where an item without the key's value stands, either way (D-457, F6): the rows' order is never a guess.
-            <p className={noteClasses}>{t('projects.fieldViews.sortEmptyLast')}</p>
-          )}
-          <div aria-hidden="true" className={workMenuSeparatorClasses} />
-          {chain.length < TREE_SORTS_MAX ? (
-            <button
-              type="button"
-              data-sort-add=""
-              onClick={() => {
-                change(withAnother(chain), { at: chain.length, part: 'field' });
-              }}
-              className={lineClasses}
-            >
-              <WorkGlyph name="plus" className="text-ink-tertiary" />
-              {t('projects.toolbar.sortAdd')}
-            </button>
-          ) : (
-            <p className={noteClasses}>{t('projects.toolbar.sortMax')}</p>
-          )}
-          <button
-            type="button"
-            aria-pressed={chain.length === 0}
-            onClick={() => {
-              onSort([]);
-            }}
-            className={lineClasses}
-          >
-            {t('projects.work.sort.manual')}
-            {chain.length === 0 ? (
-              // As a menu's chosen choice: its check at the line's end (`WorkMenuChoice`).
-              <WorkGlyph name="check" className="ml-auto text-accent-text" />
-            ) : null}
-          </button>
-          {drag === 'sort' || drag === 'narrowed' ? (
-            <p className={noteClasses}>
-              {t(drag === 'sort' ? 'projects.toolbar.dragSort' : 'projects.toolbar.dragNarrowed')}
-            </p>
-          ) : null}
-          <p className="m-0 mt-1 border-t-hairline border-table-divider px-3 pt-2 pb-1 text-fine-loose text-ink-tertiary">
-            {t('projects.toolbar.sortHint')}
-          </p>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </div>
+        {chain.length < TREE_SORTS_MAX ? (
+          <WorkMenuSub glyph="plus" label={t('projects.toolbar.sortAdd')}>
+            {freeOwn.map((key) => add(key, GLYPH_OF_KEY.get(key) ?? DAY_GLYPH))}
+            {freeFields.length === 0 ? null : (
+              <>
+                <WorkMenuSeparator />
+                <WorkMenuLabel>{t('projects.fieldViews.heading')}</WorkMenuLabel>
+                {freeFields.map((field) => add(fieldColumnOf(field), glyphOf(field)))}
+              </>
+            )}
+          </WorkMenuSub>
+        ) : null}
+        <WorkMenuNote>{t('projects.toolbar.sortMax')}</WorkMenuNote>
+        {/* A phone draws no head to click. */}
+        {desk ? <WorkMenuNote>{t('projects.toolbar.sortHint')}</WorkMenuNote> : null}
+      </WorkMenuFold>
+    </>
   );
 };

@@ -11,6 +11,9 @@ import {
   headSort,
   placeInChain,
   withFirst,
+  withLast,
+  withTurned,
+  withoutLink,
 } from './sort-chain';
 
 const DUE_ASC = { key: 'due', dir: 'asc' } as const;
@@ -153,5 +156,28 @@ describe('the chain as the menus and heads read it', () => {
     for (const inherited of ['constructor', 'toString', 'valueOf'])
       expect(SORT_KEY_OF_COLUMN.get(inherited)).toBeUndefined();
     expect(SORT_KEYS).not.toContain('remaining');
+  });
+});
+
+describe('the Sort chain’s own edits (D-432)', () => {
+  const chain: TreeSort = [PRIORITY_DESC, DUE_ASC, TITLE_ASC];
+
+  test('a link turns where it stands, the others as they were', () => {
+    expect(withTurned(chain, 1)).toEqual([PRIORITY_DESC, DUE_DESC, TITLE_ASC]);
+    expect(withTurned([DUE_DESC], 0)).toEqual([DUE_ASC]);
+  });
+
+  test('a link is taken out wherever it stands, the middle one too, and the ones after it move up', () => {
+    expect(withoutLink(chain, 1)).toEqual([PRIORITY_DESC, TITLE_ASC]);
+    expect(withoutLink(chain, 0)).toEqual([DUE_ASC, TITLE_ASC]);
+    expect(withoutLink(chain, 2)).toEqual([PRIORITY_DESC, DUE_ASC]);
+    expect(withoutLink([DUE_ASC], 0)).toEqual([]);
+  });
+
+  test('a key joins the end in its natural direction; a held key, or a fourth, changes nothing', () => {
+    expect(withLast([], 'priority')).toEqual([PRIORITY_DESC]);
+    expect(withLast([PRIORITY_DESC], 'due')).toEqual([PRIORITY_DESC, DUE_ASC]);
+    expect(withLast([PRIORITY_DESC, DUE_ASC], 'due')).toEqual([PRIORITY_DESC, DUE_ASC]);
+    expect(withLast(chain, 'edited')).toBe(chain);
   });
 });

@@ -1203,8 +1203,12 @@ ascending or descending, an empty value last either way; what every key leaves t
 a sort that ends in Priority keeps its ties in manual order. **A click on a column head** sorts by it alone, again turns it, a
 third time returns to Manual order; **Shift+click** adds it to the sort or turns it there (a fourth is refused: "Three sorts at
 most. Remove one in Sort first"). A sorted head is drawn in ink with its arrow, and from two keys on its place as a small number;
-the new order is said politely. **Sort** opens a popover on a desk: a row per key (the field, Ascending | Descending, Remove),
-Add a sort, Manual order, and the hint. The address says `sort=due` for one key in its usual direction, else
+the new order is said politely. **Sort** opens a menu on a desk (the approved F6 prototype, D-457): the first key's direction
+(Ascending | Descending) and that empty values stay last, then Manual order and each key with its column's glyph, then the
+project's fields; choosing a key puts it first and keeps the others after it, which are named under it. At the menu's foot, on
+a desk and in a List's phone options, **Sort chain** folds open (it says whether it is open, and the menu stays): a line per key
+in its place with its direction, which choosing turns, and its own Remove, the middle key's too; Add a sort (the keys the chain
+does not hold); "Three sorts at most"; and on a desk "Shift+click a column head adds a sort" (D-432). The address says `sort=due` for one key in its usual direction, else
 `sort=priority.desc,due.asc` (the comma written `%2C`, as in `fields`; a typed comma reads the same). The Board's columns follow
 the List's first key; the Board's Sort menu and a phone's options choose one key at a time and keep the others after it; under the
 chosen key its direction and each kept key's are drawn with their arrows and said with it, and Group by, Sort and Show only are

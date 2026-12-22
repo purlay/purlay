@@ -1555,20 +1555,26 @@ describe('the toolbar', () => {
     await settle();
     expect(world.here()).toContain('group=assignee');
     expect(world.main().textContent).toContain('Nobody');
-    // The List's Sort is a popover of up to three keys (D-432): each applies at once.
-    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
-    const sort = await world.view.findByRole('dialog', { name: 'Sort items in each group' });
-    const manual = within(sort).getByRole('button', { name: 'Manual order' });
-    expect(manual.getAttribute('aria-pressed')).toBe('true');
-    expect(within(sort).queryByRole('combobox')).toBeNull();
-    await person().click(within(sort).getByRole('button', { name: 'Add a sort' }));
-    await settle();
-    expect(world.here()).toContain('sort=due');
-    const field = (number: number): HTMLSelectElement =>
-      within(sort).getByRole<HTMLSelectElement>('combobox', {
-        name: `Field of sort ${String(number)}`,
-      });
-    expect([...field(1).options].map((option) => option.textContent)).toEqual([
+    // The List's Sort is a menu (the approved F6 prototype): Manual order and each key, each with its glyph, applied at once.
+    const sortButton = within(world.main()).getByRole('button', { name: /^Sort/ });
+    const sortMenu = async (): Promise<HTMLElement> => {
+      await person().click(sortButton);
+      return await world.view.findByRole('menu', { name: /^Sort/ });
+    };
+    const sortOf = (): string | null => new URLSearchParams(world.here().split('?')[1]).get('sort');
+    let sort = await sortMenu();
+    expect(
+      within(sort)
+        .getByRole('menuitemradio', { name: 'Manual order' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    // Manual order has no direction to choose.
+    expect(within(sort).queryByRole('group', { name: 'Direction' })).toBeNull();
+    const keys = within(sort)
+      .getAllByRole('menuitemradio')
+      .map((choice) => choice.textContent);
+    expect(keys).toEqual([
+      'Manual order',
       'Due',
       'Priority',
       'Start',
@@ -1580,78 +1586,67 @@ describe('the toolbar', () => {
       'Last edited',
       'Created by',
     ]);
-    await person().selectOptions(field(1), 'created');
+    for (const choice of within(sort).getAllByRole('menuitemradio'))
+      expect(choice.querySelector('svg')).not.toBeNull();
+    await person().click(within(sort).getByRole('menuitemradio', { name: 'Due' }));
     await settle();
-    expect(world.here()).toContain('sort=created');
-    await person().click(within(sort).getByRole('button', { name: 'Add a sort' }));
+    expect(sortOf()).toBe('due');
+    // A key chosen, its direction is a choice of its own above the keys, and empty values are said to stay last.
+    sort = await sortMenu();
+    const direction = within(sort).getByRole('group', { name: 'Direction' });
+    expect(
+      within(direction)
+        .getByRole('menuitemradio', { name: 'Ascending' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(within(sort).getByText('Empty values stay last either way.')).toBeDefined();
+    await person().click(within(direction).getByRole('menuitemradio', { name: 'Descending' }));
     await settle();
-    // The next key the chain does not hold joins in its own first direction; one already held cannot be chosen again.
-    expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe('created.asc,due.asc');
-    expect([...field(2).options].find((option) => option.value === 'created')?.disabled).toBe(true);
-    await person().click(
-      within(within(sort).getByRole('group', { name: 'Direction of sort 2' })).getByRole('button', {
-        name: 'Descending',
-      }),
-    );
+    expect(sortOf()).toBe('due.desc');
+    // Another key goes first in its own first direction, the one before kept after it (spec §10).
+    sort = await sortMenu();
+    await person().click(within(sort).getByRole('menuitemradio', { name: 'Created' }));
     await settle();
-    expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe(
-      'created.asc,due.desc',
-    );
-    expect(within(world.main()).getByRole('button', { name: /^Sort/ }).textContent).toContain(
-      'Created, Due',
-    );
-    await person().click(within(sort).getByRole('button', { name: 'Remove sort 1' }));
-    await settle();
-    expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe('due.desc');
+    expect(sortOf()).toBe('created.asc,due.desc');
+    expect(sortButton.textContent).toContain('Created, Due');
     // Manual order is the default, and leaves the address.
-    await person().click(within(sort).getByRole('button', { name: 'Manual order' }));
+    sort = await sortMenu();
+    await person().click(within(sort).getByRole('menuitemradio', { name: 'Manual order' }));
     await settle();
     expect(world.here()).not.toContain('sort=');
     await leave(world);
   });
 
-  test('in the Sort popover the focus is never lost: a field changed keeps it, Remove hands it on, Add gives it to the new field', async () => {
-    const world = await open({ path: '?sort=due,priority' });
-    // Opened from the keyboard, the first field takes the focus; by a click the popover itself does (no ring for a click).
-    within(world.main()).getByRole('button', { name: /^Sort/ }).focus();
-    await person().keyboard('{Enter}');
-    const sort = await world.view.findByRole('dialog', { name: 'Sort items in each group' });
-    const field = (number: number): HTMLElement =>
-      within(sort).getByRole('combobox', { name: `Field of sort ${String(number)}` });
-    await waitFor(() => {
-      expectFocusOn(field(1));
-    });
-    await person().selectOptions(field(2), 'status');
-    await settle();
-    expect(new URLSearchParams(world.here().split('?')[1]).get('sort')).toBe('due.asc,status.asc');
-    expectFocusOn(field(2));
-    await person().click(within(sort).getByRole('button', { name: 'Remove sort 1' }));
-    await settle();
-    expectFocusOn(within(sort).getByRole('button', { name: 'Remove sort 1' }));
-    await person().click(within(sort).getByRole('button', { name: 'Remove sort 1' }));
-    await settle();
-    expectFocusOn(within(sort).getByRole('button', { name: 'Add a sort' }));
-    await person().click(within(sort).getByRole('button', { name: 'Add a sort' }));
-    await settle();
-    expectFocusOn(field(1));
-    await leave(world);
-    const clicked = await open({ path: '?sort=due' });
-    await person().click(within(clicked.main()).getByRole('button', { name: /^Sort/ }));
-    const popover = await clicked.view.findByRole('dialog', { name: 'Sort items in each group' });
-    await waitFor(() => {
-      expectFocusOn(popover);
-    });
-    await leave(clicked);
-  });
-
-  test('the Sort popover holds three keys at most, and says so', async () => {
+  test('a chain of three in the Sort menu: Direction turns its first key and keeps the rest, named under that key', async () => {
     const world = await open({ path: '?sort=due,priority,title' });
-    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
-    const sort = await world.view.findByRole('dialog', { name: 'Sort items in each group' });
-    expect(within(sort).queryByRole('button', { name: 'Add a sort' })).toBeNull();
-    expect(within(sort).getByText('Three sorts at most')).toBeDefined();
-    expect(within(sort).getByText('Shift+click a column head adds a sort')).toBeDefined();
+    const sortButton = within(world.main()).getByRole('button', { name: /^Sort/ });
+    const sortOf = (): string | null => new URLSearchParams(world.here().split('?')[1]).get('sort');
+    await person().click(sortButton);
+    let sort = await world.view.findByRole('menu', { name: /^Sort/ });
+    const due = within(sort).getByRole('menuitemradio', { name: 'Due' });
+    expect(due.getAttribute('aria-checked')).toBe('true');
+    expect(descriptionOf(due)).toBe('Ascending, then Priority descending, Item ascending');
+    await person().click(
+      within(within(sort).getByRole('group', { name: 'Direction' })).getByRole('menuitemradio', {
+        name: 'Descending',
+      }),
+    );
+    await settle();
+    expect(sortOf()).toBe('due.desc,priority.desc,title.asc');
+    // The first key chosen again turns, as on a phone; one key alone names nothing under it.
+    await person().click(sortButton);
+    sort = await world.view.findByRole('menu', { name: /^Sort/ });
+    await person().click(within(sort).getByRole('menuitemradio', { name: 'Due' }));
+    await settle();
+    expect(sortOf()).toBe('due.asc,priority.desc,title.asc');
     await leave(world);
+    const lone = await open({ path: '?sort=due' });
+    await person().click(within(lone.main()).getByRole('button', { name: /^Sort/ }));
+    const menu = await lone.view.findByRole('menu', { name: /^Sort/ });
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Due' }).getAttribute('aria-describedby'),
+    ).toBeNull();
+    await leave(lone);
   });
 });
 
@@ -1801,10 +1796,10 @@ describe('manual order (design §6.28)', () => {
     await leave(world);
     const old = await open({ items: RANKED, path: '?sort=created' });
     await person().click(within(old.main()).getByRole('button', { name: /^Sort/ }));
-    expect(await old.view.findByRole('combobox', { name: 'Field of sort 1' })).toHaveProperty(
-      'value',
-      'created',
-    );
+    const menu = await old.view.findByRole('menu', { name: /^Sort/ });
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Created' }).getAttribute('aria-checked'),
+    ).toBe('true');
     await leave(old);
   });
 });

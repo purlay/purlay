@@ -1741,9 +1741,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-phone-sort-never-turns',
     why: 'on a phone, which draws no column heads, the chosen sort key cannot be turned, so nothing sorts descending there (D-432)',
-    file: 'apps/web/src/features/projects/project-head.tsx',
-    find: "                  ? [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...keptLinks]",
-    replace: '                  ? toolbar.sort',
+    file: 'apps/web/src/features/projects/views/sort-menu.tsx',
+    find: "              : [{ key, dir: chosen.dir === 'asc' ? 'desc' : 'asc' }, ...kept],",
+    replace: '              : chain,',
     tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
   },
   {

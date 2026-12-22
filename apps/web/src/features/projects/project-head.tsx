@@ -570,6 +570,12 @@ export interface Toolbar {
   /** Whether the Board leaves out its columns with no card after the filter (D-464), and how the Group menu's check sets it. */
   readonly emptyLanesHidden: boolean;
   readonly onEmptyLanes: (hide: boolean) => void;
+  /**
+   * How many columns the Board's view hides by key that its grouping draws (D-464), and how they all come back: said by the
+   * Group button and offered by its menu and a phone's options, where no scroll of the row hides them (#2210).
+   */
+  readonly hiddenLanes: number;
+  readonly onShowLanes: () => void;
   /** The project's fields a Board's cards show (F7), by their columns' keys, and how Card options changes them. */
   readonly card: ReadonlySet<string>;
   readonly onCard: (card: readonly string[]) => void;
@@ -920,6 +926,11 @@ export const ViewRow = memo(function ViewRow({
       >
         {t('projects.board.hideEmpty')}
       </WorkMenuChoice>
+      {toolbar.hiddenLanes > 0 ? (
+        <WorkMenuItem glyph="eye" onSelect={toolbar.onShowLanes}>
+          {t('projects.board.showHidden', { count: toolbar.hiddenLanes })}
+        </WorkMenuItem>
+      ) : null}
     </>
   );
   // One key at a time, for the Board (which reads the first key alone) and a phone's options: the chain's other keys are kept
@@ -1062,6 +1073,11 @@ export const ViewRow = memo(function ViewRow({
                         : 'projects.work.group.status',
                     )}
                 </span>
+                {toolbar.hiddenLanes > 0 ? (
+                  <span className="font-normal text-ink-tertiary tabular-nums">
+                    {t('projects.board.hiddenCount', { count: toolbar.hiddenLanes })}
+                  </span>
+                ) : null}
               </WorkButton>
             }
           >

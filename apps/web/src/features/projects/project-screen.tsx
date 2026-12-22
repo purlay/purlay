@@ -140,7 +140,7 @@ import { componentOf, preloadView } from './views/view-chunks';
 import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
-import { boardGroupingPart } from './views/board-lanes';
+import { boardGroupingOf, boardGroupingPart, boardLanes } from './views/board-lanes';
 import { densityOf, hiddenOf, lanesOf } from './views/view-state';
 import { cardPart } from './views/card-fields';
 import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
@@ -1050,6 +1050,29 @@ const WorkScreen = ({
       projectFields,
     ],
   );
+  // The Board's columns its view hides by key that its grouping draws (D-464), as its row's end counts them: the toolbar says
+  // how many and brings them back, wherever the row is scrolled (#2210).
+  // The columns are the Board's own (`boardLanes`, over the cards it draws: the filter's, no stage), read for their keys alone.
+  const hiddenLaneKeys = views.state.lanes?.hidden;
+  const boardShape = work?.project;
+  const boardItems = work?.items;
+  const boardMembers = work?.members;
+  const hiddenLanes = useMemo(() => {
+    if (view.id !== 'board' || hiddenLaneKeys === undefined) return 0;
+    if (boardShape === undefined || boardItems === undefined || boardMembers === undefined)
+      return 0;
+    const drawn = boardLanes({
+      grouping: boardGroupingOf(grouping, projectFields),
+      statuses: boardShape.statuses,
+      cards: boardItems.filter((item) => !isContainer(boardShape, item)),
+      members: boardMembers,
+      me: '',
+      compare: () => 0,
+      words: { nobody: '', former: '', empty: '' },
+    });
+    const keys = new Set(hiddenLaneKeys);
+    return drawn.filter((lane) => keys.has(lane.id)).length;
+  }, [view.id, hiddenLaneKeys, boardShape, boardItems, boardMembers, grouping, projectFields]);
   // The fields the view hides, by their canonical list, so the set is the same object while the choice is the same.
   const hiddenKey = hiddenOf(views.state).join(',');
   const hidden = useMemo(
@@ -1408,6 +1431,14 @@ const WorkScreen = ({
       onEmptyLanes: (hide): void => {
         changeView({ ...viewState, lanes: lanesOf(viewState.lanes?.hidden ?? [], hide).lanes });
       },
+      hiddenLanes,
+      onShowLanes: (): void => {
+        // Said as the row's end says it, the empty ones staying as the view says.
+        actions.lanesBy?.(
+          lanesOf([], viewState.lanes?.empty === 'hidden').lanes,
+          t('projects.board.allShownSaid'),
+        );
+      },
       card,
       onCard: (next): void => {
         changeView({ ...viewState, card: cardPart(next).card });
@@ -1456,6 +1487,8 @@ const WorkScreen = ({
       kindOptions,
       chooseNewItem,
       narrowed,
+      hiddenLanes,
+      t,
     ],
   );
 

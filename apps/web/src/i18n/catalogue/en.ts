@@ -3261,6 +3261,11 @@ export const en = {
   'projects.board.hiddenMenu': 'Hidden columns',
   'projects.board.showColumn': 'Show {status}',
   'projects.board.showAll': 'Show all columns',
+  'projects.board.showHidden': {
+    one: 'Show {count} hidden column',
+    other: 'Show {count} hidden columns',
+  },
+  'projects.board.hiddenCount': '· {count} hidden',
   'projects.board.showEmpty': 'Show empty columns',
   'projects.board.hiddenSaid': '{status} hidden',
   'projects.board.shownSaid': '{status} shown',

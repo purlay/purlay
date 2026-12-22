@@ -3196,6 +3196,8 @@ export const tr = {
   'projects.board.hiddenMenu': 'Gizli sütunlar',
   'projects.board.showColumn': '{status} sütununu göster',
   'projects.board.showAll': 'Tüm sütunları göster',
+  'projects.board.showHidden': { other: '{count} gizli sütunu göster' },
+  'projects.board.hiddenCount': '· {count} gizli',
   'projects.board.showEmpty': 'Boş sütunları göster',
   'projects.board.hiddenSaid': '{status} sütunu gizlendi',
   'projects.board.shownSaid': '{status} sütunu gösteriliyor',

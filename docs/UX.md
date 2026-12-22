@@ -2122,7 +2122,9 @@ optionally GitHub, D-454) is a three-step dialog. A guest has no place and its a
 member has the same screens without the decision bar, with the sentence in its place. The rail's count is the owners' and admins'
 alone (D-451). Four additions to chat's screens (D-450): the message menu's "Convert to idea" (full members), which saves at once with
 Edit and Undo in its toast and becomes "Open idea" on a converted message; the note under that message, the converting person's
-alone; a filled `+` in chat's phone header; and a "New idea" button at the head of the phone drawers.
+alone; a filled New idea, Fikirler's bulb, last in chat's phone header (its people's `+` stays as it is; under 360px it is not drawn, so the channel's name keeps its room); and a "New idea" button
+at the head of the phone drawers, under the workspace's band (the drawer still opens on the workspace's name). Both open the capture sheet over the screen they are
+on, which stays once it is saved; neither is drawn on a desk, nor for a guest.
 
 **My work** (plan G4, D-386, design spec v1 of 2026-12-09). The work assigned to the person, open, in four sections they
 place it in: **To plan** (every new assignment lands there, in due order, with no order of its own), **Do today**, **Do next

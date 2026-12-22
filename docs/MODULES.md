@@ -469,6 +469,13 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   no key cap and no letter chooses it. What the item leaves behind is the core's, so chat draws it without the module: a line
   under the message for the person who did it (`modules/message-notes.ts`) and a dialog the shell draws inside the workspace, outliving the menu and the
   row (`modules/module-layer.tsx`). Projects' is Fikre dönüştür (`features/projects/ideas/capture-from-message.tsx`).
+- **What a phone makes from anywhere (D-450).** A module offers one thing to make with `phoneCreate` (`label`, `glyph`,
+  `fullMembers`, and `load`, a small chunk of its own whose default is the dialog). The shell reads it through the registry
+  (`phoneCreateOf`, the first module run that offers one) and draws it twice on a narrow window alone: filled, as the last
+  button of chat's header, and as a button under the drawer's band, its ring on itself as the shell's lone controls draw it
+  (`features/shell/phone-create.tsx`). The press asks for the chunk and opens its dialog in the module layer over the screen it
+  was asked from; a chunk that does not come is said in a toast. A guest is offered none kept for full members and its chunk
+  is never asked for. Projects' is New idea (`features/projects/ideas/new-idea-anywhere.tsx`).
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,
   and a manifest that imported a component which imports the router would fail at start-up. The chunk is asked for in

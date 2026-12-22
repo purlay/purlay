@@ -283,9 +283,12 @@ describe('a select of many options', () => {
     cell.focus();
     fireEvent.keyDown(cell, { key: 'Enter' });
     const box = await world.view.findByRole('combobox', { name: /Şehir/ });
-    expect(
-      within(world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole('option'),
-    ).toHaveLength(11);
+    // The eleven options, then the way to their dialog for who manages the fields (an owner, here).
+    const listed = within(world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole(
+      'option',
+    );
+    expect(listed).toHaveLength(12);
+    expect(listed.at(-1)?.textContent).toBe('Edit options…');
     await person().type(box, 'ist');
     const found = within(world.view.getByRole('listbox', { name: /Şehir/ })).getAllByRole('option');
     expect(found.map((option) => option.textContent)).toEqual(['İstanbul']);

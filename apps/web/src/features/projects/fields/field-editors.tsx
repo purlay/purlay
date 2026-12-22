@@ -184,8 +184,11 @@ const SelectEditor = ({
 /** Past this many options a select's editor is found by typing (the approved plan), as a person or a label is. */
 const SEARCHED_PAST = 10;
 
-/** One row of a searched select: an option by its place, or the choice that clears the field. */
-type OptionRow = { readonly kind: 'option'; readonly place: number } | { readonly kind: 'clear' };
+/** One row of a searched select: an option by its place, the choice that clears the field, or its options' dialog. */
+type OptionRow =
+  | { readonly kind: 'option'; readonly place: number }
+  | { readonly kind: 'clear' }
+  | { readonly kind: 'manage' };
 
 /**
  * A select of many options (more than `SEARCHED_PAST`): a field to type in over the options, as the person picker's, which
@@ -206,6 +209,8 @@ const SearchedSelectEditor = ({
   const listId = useId();
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
+  const management = useFieldManagement();
+  const manages = management?.canManage === true;
   const ended = useRef<EditEnd>('away');
   const over = useRef(false);
   const rows = useMemo((): readonly OptionRow[] => {
@@ -213,8 +218,13 @@ const SearchedSelectEditor = ({
     const found = field.options.flatMap((option, place): OptionRow[] =>
       key === '' || savedViewNameKey(option.name).includes(key) ? [{ kind: 'option', place }] : [],
     );
-    return key === '' && value !== undefined ? [...found, { kind: 'clear' }] : found;
-  }, [field.options, typed, value]);
+    if (key !== '') return found;
+    return [
+      ...found,
+      ...(value === undefined ? [] : [{ kind: 'clear' } as const]),
+      ...(manages ? [{ kind: 'manage' } as const] : []),
+    ];
+  }, [field.options, typed, value, manages]);
   const shown = Math.min(active, Math.max(rows.length - 1, 0));
   const rowId = (at: number): string => `${listId}-${String(at)}`;
   // The List's end of it in a transition, as the menu's (D-369): the value chosen is drawn first.
@@ -227,6 +237,13 @@ const SearchedSelectEditor = ({
     });
   };
   const take = (row: OptionRow): void => {
+    if (row.kind === 'manage') {
+      // The dialog takes the focus: the List leaves it where it goes.
+      ended.current = 'away';
+      end();
+      management?.editField(field);
+      return;
+    }
     ended.current = 'enter';
     const place = row.kind === 'clear' ? null : row.place;
     if (place !== (value ?? null))
@@ -305,7 +322,7 @@ const SearchedSelectEditor = ({
               const checked = row.kind === 'option' && row.place === value;
               return (
                 <li
-                  key={option?.id ?? 'clear'}
+                  key={option?.id ?? row.kind}
                   id={rowId(at)}
                   role="option"
                   aria-selected={checked}
@@ -323,12 +340,20 @@ const SearchedSelectEditor = ({
                   className={cn(workMenuItemClasses, 'text-ink')}
                 >
                   {option === undefined ? (
-                    <WorkGlyph name="close" className="text-ink-tertiary" />
+                    <WorkGlyph
+                      name={row.kind === 'manage' ? 'edit' : 'close'}
+                      className="text-ink-tertiary"
+                    />
                   ) : (
                     <LabelDot hue={hueOfTone(option.tone)} />
                   )}
                   <span className="min-w-0 flex-1 truncate">
-                    {option?.name ?? t('projects.fields.editor.clear')}
+                    {option?.name ??
+                      t(
+                        row.kind === 'manage'
+                          ? 'projects.fields.editor.options'
+                          : 'projects.fields.editor.clear',
+                      )}
                   </span>
                   {checked ? <WorkGlyph name="check" className="text-accent-text" /> : null}
                 </li>

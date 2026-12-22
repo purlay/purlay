@@ -298,6 +298,22 @@ describe('a select of many options', () => {
     expect(cellOf(world, 'Tadilat firması seçimi', CITY_FIELD).textContent).toBe('İstanbul');
     await leave(world);
   });
+
+  test('Edit options… opens the field’s dialog with the focus in it, and the cell’s edit ends', async () => {
+    const server = serving([CITY_FIELD], ITEMS);
+    const world = await open({ over: server.over });
+    const cell = cellOf(world, 'Tadilat firması seçimi', CITY_FIELD);
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await world.view.findByRole('combobox', { name: /Şehir/ });
+    await person().keyboard('{ArrowUp}{Enter}');
+    const dialog = await world.view.findByRole('dialog', { name: 'Edit field' });
+    await settle();
+    expect(world.view.queryByRole('combobox', { name: /Şehir/ })).toBeNull();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
 });
 
 describe('where a link or an address opens', () => {

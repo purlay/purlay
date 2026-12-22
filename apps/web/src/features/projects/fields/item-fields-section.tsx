@@ -5,7 +5,8 @@
  * project, reads. Every row says what an empty field lacks: "Boş", "Kimse", and an unticked box "Hayır" (the owner's ruling;
  * the List leaves it blank).
  *
- * A project with no fields shows nothing to a member; to who may manage the fields, the section invites one with "Alan ekle".
+ * A project with no fields shows nothing to a member; to who may manage the fields, an invitation after the description offers
+ * one with "Alan ekle" (`ItemFieldsInvite`).
  */
 import { useId, useRef, useState } from 'react';
 import {
@@ -158,63 +159,82 @@ const FieldRow = ({
   );
 };
 
-/** The way to a first field, for who may manage the fields: the List's kind menu, from the panel. */
-const FirstFieldInvite = (): React.JSX.Element | null => {
+/** The section's heading, with how many of the eight are used for who manages the fields. */
+const FieldsHeading = ({
+  id,
+  count,
+}: {
+  readonly id: string;
+  readonly count: number | null;
+}): React.JSX.Element => {
   const { t } = useI18n();
-  const management = useFieldManagement();
-  if (management?.canManage !== true) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3 text-control text-ink-tertiary">
-      <p className="m-0">{t('projects.fields.panel.invite')}</p>
-      <WorkMenu
-        label={t('projects.fields.kindMenu')}
-        trigger={
-          <WorkButton
-            tier="secondary"
-            height="small"
-            press="grown"
-            glyph="plus"
-            onPointerEnter={management.preload}
-          >
-            {t('projects.fields.add')}
-          </WorkButton>
-        }
-      >
-        <KindChoices count={0} onPick={management.addField} />
-      </WorkMenu>
-    </div>
+    <h3 id={id} className="m-0 flex items-center justify-between text-row font-semibold text-ink">
+      {t('projects.fields.panel.title')}
+      {count === null ? null : (
+        <span className="text-fine-loose font-normal text-ink-tertiary tabular-nums">
+          {`${String(count)}/${String(FIELDS_PER_PROJECT_MAX)}`}
+        </span>
+      )}
+    </h3>
   );
 };
 
+/** The project's fields and this item's values in them, under the item's own properties; nothing where it has none. */
 export const ItemFieldsSection = (props: ItemFieldsSectionProps): React.JSX.Element | null => {
+  const headingId = useId();
+  const management = useFieldManagement();
+  const { fields } = props;
+  if (fields.length === 0) return null;
+  return (
+    <section aria-labelledby={headingId} className="mt-6">
+      <FieldsHeading id={headingId} count={management?.canManage === true ? fields.length : null} />
+      <dl className="mt-2 mb-0 flex flex-col gap-0-5 text-control">
+        {fields.map((field, place) => (
+          <FieldRow key={field.id} field={field} place={place} props={props} />
+        ))}
+      </dl>
+    </section>
+  );
+};
+
+/**
+ * In a project with no fields, the invitation to a first one, for who may manage them. It stands after the description, not
+ * where the values will: the fields come with the project's snapshot, so a panel opened by its address cannot keep room for it
+ * while it waits, and the description would drop when it came (`projects-addendum.e2e.ts`, a phone's panel). The way to it is
+ * the List's kind menu.
+ */
+export const ItemFieldsInvite = ({
+  fields,
+}: {
+  readonly fields: readonly ProjectField[];
+}): React.JSX.Element | null => {
   const { t } = useI18n();
   const headingId = useId();
   const management = useFieldManagement();
-  const canManage = management?.canManage === true;
-  const { fields } = props;
-  if (fields.length === 0 && !canManage) return null;
+  if (fields.length > 0 || management?.canManage !== true) return null;
   return (
-    <section aria-labelledby={headingId} className="mt-6">
-      <h3
-        id={headingId}
-        className="m-0 flex items-center justify-between text-row font-semibold text-ink"
-      >
-        {t('projects.fields.panel.title')}
-        {canManage && fields.length > 0 ? (
-          <span className="text-fine-loose font-normal text-ink-tertiary tabular-nums">
-            {`${String(fields.length)}/${String(FIELDS_PER_PROJECT_MAX)}`}
-          </span>
-        ) : null}
-      </h3>
-      {fields.length === 0 ? (
-        <FirstFieldInvite />
-      ) : (
-        <dl className="mt-2 mb-0 flex flex-col gap-0-5 text-control">
-          {fields.map((field, place) => (
-            <FieldRow key={field.id} field={field} place={place} props={props} />
-          ))}
-        </dl>
-      )}
+    <section aria-labelledby={headingId} className="mt-8">
+      <FieldsHeading id={headingId} count={null} />
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-control text-ink-tertiary">
+        <p className="m-0">{t('projects.fields.panel.invite')}</p>
+        <WorkMenu
+          label={t('projects.fields.kindMenu')}
+          trigger={
+            <WorkButton
+              tier="secondary"
+              height="small"
+              press="grown"
+              glyph="plus"
+              onPointerEnter={management.preload}
+            >
+              {t('projects.fields.add')}
+            </WorkButton>
+          }
+        >
+          <KindChoices count={0} onPick={management.addField} />
+        </WorkMenu>
+      </div>
     </section>
   );
 };

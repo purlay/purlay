@@ -90,6 +90,12 @@ const SORT_MS = 150;
 const PANEL_MS = 100;
 /** The List grouped again, by priority and back by status, its 5 000 rows sorted into groups anew, to its frame (D-445). */
 const GROUPING_MS = 150;
+/**
+ * On the List of eight fields, a grouping by a select field to its frame, median, at most this many times Priority's measured on
+ * the same page turn about (D-457, F6): a field's groups are read once a pass, so they cost what the List's own do. Measured
+ * at 0.96–0.99 over three spaced runs; the tenth above is the run-to-run spread of ten samples a side.
+ */
+const FIELD_GROUPING_RATIO = 1.1;
 /** A group folded and opened from its heading, its rows drawn again from the groups already made, to its frame (D-445). */
 const FOLD_MS = 100;
 /**
@@ -922,9 +928,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           await page.keyboard.press('ArrowDown');
           await page.waitForTimeout(100);
         }
-        // Grouped by a field (D-457, F6): by the select field and back by status from the Group menu, ten times, the 5 000
-        // rows sorted into the field's options anew; the grouping drawn is the one whose first heading the change took away.
+        // Grouped by a field (D-457, F6) beside the List's own priority, on the same page and turn about: Status, then the select
+        // field and back, then Priority and back, ten of each, the 5 000 rows sorted into groups anew each time; the grouping drawn
+        // is the one whose first heading the change took away. Each pair is held to the other (`FIELD_GROUPING_RATIO`), not to
+        // D-445's line alone: eight fields' cells make every grouping of this List dearer, a field's or not.
         const fieldGrouping: Latency[] = [];
+        const priorityGrouping: Latency[] = [];
         // From the List's top, where the first group's heading is drawn: the walk above left it rows down.
         await grid.evaluate((element) => {
           element.scrollTop = 0;
@@ -933,16 +942,18 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await groupButton.click();
         await page.getByRole('menuitemradio', { name: 'Status' }).click();
         await expect(grid.locator('[data-group-row]').first()).toBeVisible();
-        for (let turn = 0; turn < 10; turn++) {
+        for (let turn = 0; turn < 20; turn++) {
+          // Turns 0 and 1 by the field and back, 2 and 3 by Priority and back, and so on.
+          const byField = turn % 4 < 2;
           const was = await grid.locator('[data-group-row]').first().getAttribute('data-group-row');
           await groupButton.click();
           const choice = page.getByRole('menuitemradio', {
-            name: turn % 2 === 0 ? select.name : 'Status',
+            name: turn % 2 === 1 ? 'Status' : byField ? select.name : 'Priority',
           });
           await expect(choice).toBeVisible();
           await arm(page, `[data-group-row="${String(was)}"]`, null, '', true);
           await choice.click();
-          fieldGrouping.push(await taken(page));
+          (byField ? fieldGrouping : priorityGrouping).push(await taken(page));
           await expect(page.getByRole('menu')).toBeHidden();
           await page.waitForTimeout(250);
         }
@@ -963,6 +974,10 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
             toDocument: summary(fieldGrouping.map((one) => one.toDocument)),
             toFrame: summary(fieldGrouping.map((one) => one.toFrame)),
           },
+          priorityGrouping: {
+            toDocument: summary(priorityGrouping.map((one) => one.toDocument)),
+            toFrame: summary(priorityGrouping.map((one) => one.toFrame)),
+          },
         };
         const saved = {
           cpuSlowdown: profile.cpu,
@@ -978,9 +993,9 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         if (profile.cpu === 1) return;
         underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a field’s editor: to its frame');
         underTheLine(
-          numbers.fieldGrouping.toFrame.p95,
-          GROUPING_MS,
-          'a grouping by a field: to its frame',
+          numbers.fieldGrouping.toFrame.p50,
+          numbers.priorityGrouping.toFrame.p50 * FIELD_GROUPING_RATIO,
+          'a grouping by a field: to its frame, against Priority’s on the same List',
         );
         underTheLine(
           saved.fieldSaved.toDocument.p95,

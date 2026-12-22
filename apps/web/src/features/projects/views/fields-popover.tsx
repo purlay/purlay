@@ -39,6 +39,8 @@ import {
   type ListColumnsState,
 } from './list-columns';
 import { chooseBoxClasses } from './tree-row';
+import { useFieldManagement } from '../fields/field-management';
+import { ProjectFieldsSection } from '../fields/project-fields-section';
 
 /** A line of the popover: 36 px, its grip, box, name and width in one row. */
 const lineClasses =
@@ -67,6 +69,7 @@ export const FieldsPopover = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const content = useRef<HTMLDivElement>(null);
+  const management = useFieldManagement();
   const [said, setSaid] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -174,7 +177,12 @@ export const FieldsPopover = ({
     );
   };
   return (
-    <Popover.Root>
+    // Held by the screen where the project's fields are managed, so "Manage fields…" of the kind menu opens it (D-457).
+    <Popover.Root
+      {...(management === null
+        ? {}
+        : { open: management.popoverOpen, onOpenChange: management.setPopoverOpen })}
+    >
       <Popover.Trigger asChild>
         <WorkButton
           glyph="columns"
@@ -310,6 +318,7 @@ export const FieldsPopover = ({
               );
             })}
           </ul>
+          <ProjectFieldsSection />
           <div aria-hidden="true" className={workMenuSeparatorClasses} />
           <div className={cn(lineClasses, 'justify-between')}>
             <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>

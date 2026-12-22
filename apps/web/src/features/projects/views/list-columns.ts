@@ -48,6 +48,10 @@ export const ITEM_COLUMN = 'title';
 /** The box that chooses a row: always first, 36 px, no key a view keeps. */
 const BOX_COLUMN = 'check';
 const BOX_WIDTH = lengthPx['space-9'];
+/** The track at the head row's end that holds the "+" adding a field (D-457): as wide as the box's, and no column of its own. */
+export const ADD_FIELD_TRACK = BOX_WIDTH;
+/** The head cell of that track, as the keys that walk the heads name it. */
+export const ADD_FIELD = 'add-field';
 /** The item's labels (D-439): hidden until a view shows it. */
 export const LABELS_COLUMN = 'labels';
 /**
@@ -403,12 +407,14 @@ const pinnedItemCap = (frame: number): number =>
 
 /**
  * The grid's columns as one CSS value (`--cols`) and whether the box and Item are pinned: only when the columns are wider than the
- * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it.
+ * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it. `trailing` is the width
+ * of a last track no column is drawn in (the head's "+" that adds a field, D-457), counted in the room the columns take.
  */
 export const columnTemplate = (
   drawn: readonly string[],
   widths: ColumnWidths,
   frame: number,
+  trailing = 0,
 ): {
   readonly template: string;
   readonly pinned: boolean;
@@ -419,19 +425,20 @@ export const columnTemplate = (
   const item = widthOf(widths, ITEM_COLUMN, drawn);
   const total = drawn.reduce(
     (sum, key) => sum + (key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key, drawn)),
-    0,
+    trailing,
   );
   const capped = Math.min(item, pinnedItemCap(frame));
   const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;
-  const template = drawn
-    .map((key) =>
+  const template = [
+    ...drawn.map((key) =>
       key === BOX_COLUMN
         ? `${String(BOX_WIDTH)}px`
         : key === ITEM_COLUMN
           ? `minmax(${String(pinned ? capped : item)}px, 1fr)`
           : `${String(widthOf(widths, key, drawn))}px`,
-    )
-    .join(' ');
+    ),
+    ...(trailing > 0 ? [`${String(trailing)}px`] : []),
+  ].join(' ');
   return {
     template,
     pinned,
@@ -470,10 +477,11 @@ export const gripOf = (
   widths: ColumnWidths,
   frame: number,
   key: string,
+  trailing = 0,
 ): ColumnGrip | null => {
   const column = columnOf(key);
   if (column === undefined || !drawn.includes(key)) return null;
-  const { width: total, pinned } = columnTemplate(drawn, widths, frame);
+  const { width: total, pinned } = columnTemplate(drawn, widths, frame, trailing);
   const set = widthOf(widths, key, drawn);
   if (frame > total) {
     if (key === ITEM_COLUMN) return null;

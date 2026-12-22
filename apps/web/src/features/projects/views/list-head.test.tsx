@@ -39,8 +39,11 @@ const KIRA = 'Kira sözleşmesi';
 const TADILAT = 'Tadilat firması seçimi';
 
 const grid = (world: World): HTMLElement => within(world.main()).getByRole('treegrid');
+// The columns' heads: not the "+" that adds a field (D-457), which the fields' tests draw and walk to.
 const heads = (world: World): readonly HTMLElement[] =>
-  within(grid(world)).getAllByRole('columnheader');
+  within(grid(world))
+    .getAllByRole('columnheader')
+    .filter((head) => head.querySelector('[data-add-field]') === null);
 const headNamed = (world: World, name: string): HTMLElement =>
   within(grid(world)).getByRole('columnheader', { name });
 const sorted = (world: World): readonly (readonly [string, string])[] =>
@@ -225,7 +228,10 @@ describe('the keyboard reaches the head', () => {
         name: 'Select every item shown',
       }),
     );
+    // The "+" that adds a field (D-457) is the last head the keys reach, for who may add one.
     press('End');
+    expectFocusOn(must(world.main().querySelector<HTMLElement>('[data-add-field]')));
+    press('ArrowLeft');
     expectFocusOn(headNamed(world, 'Estimate'));
     press('ArrowDown');
     expectFocusOn(stageOf(world, 'Plan'));

@@ -62,7 +62,9 @@ export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => 
  * What the viewer may do in a project, so a screen offers only what the server would take: change its items — add, edit, move,
  * delete — a member may and a guest may not (decision 7: a guest whose access names projects sees them), and nobody in an
  * archived project; add a container (a stage, an epic), the project's lead, an owner or an admin, as the dialog that names
- * the lead allows them.
+ * the lead allows them. The project's own fields (D-457) are made, changed and deleted by the same people as a container is
+ * added, which is the rule the server holds for them (`projects/http/fields.ts`: no guest, no archived project, then the
+ * lead, an owner or an admin): `containers` says it.
  */
 export interface WorkRights {
   readonly edit: boolean;

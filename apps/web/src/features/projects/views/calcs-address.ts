@@ -10,9 +10,8 @@ const PAIR = '.';
 const LIST = ',';
 
 /** Pairs in their keys' order: one choice is one address and one definition, whatever order it was made in. */
-export const inKeyOrder = <T>(
-  pairs: readonly (readonly [string, T])[],
-): (readonly [string, T])[] => pairs.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+export const inKeyOrder = <T>(pairs: readonly (readonly [string, T])[]): (readonly [string, T])[] =>
+  pairs.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** The calculations as a state keeps them: left out where there are none. */
 export const calcsPart = (calcs: SavedCalcs | undefined): { readonly calcs?: SavedCalcs } =>

@@ -131,7 +131,10 @@ const byHand = (
 const plain = (counted: CountedSummaries): Record<string, FieldSummary> =>
   Object.fromEntries(counted.summaries);
 
-const workOf = (items: readonly SnapshotItem[], fields: readonly ProjectField[] = FIELDS) => ({
+const workOf = (
+  items: readonly SnapshotItem[],
+  fields: readonly ProjectField[] = FIELDS,
+): Parameters<typeof fieldSummariesOf>[1] => ({
   project,
   fields,
   items,
@@ -278,7 +281,9 @@ describe('the List’s calculations under its fields (F8)', () => {
       { calc: 'average', value: 6 },
     );
     const other = [row('b', { '0': 7 }), row('a', { '0': 5 })];
-    expect(fieldSummariesOf(kept, workOf(other), calcs).summaries.get(`f:${BUDGET.id}`)?.value).toBe(12);
+    expect(
+      fieldSummariesOf(kept, workOf(other), calcs).summaries.get(`f:${BUDGET.id}`)?.value,
+    ).toBe(12);
     // A view whose calculations are new objects but say the same counts on from the last count.
     const sameWords: SavedCalcs = { [`f:${BUDGET.id}`]: 'sum' };
     expect(fieldSummariesOf(kept, workOf(items), sameWords).tallies).toBe(kept.tallies);
@@ -297,8 +302,11 @@ describe('a field’s calculation as a view keeps it (F8)', () => {
   });
 
   test('set, it keeps only what differs from the default, in the order of the keys', () => {
-    const set = (calcs: SavedCalcs | undefined, field: ProjectField, calc: FieldCalc) =>
-      calcsWith(calcs, field, calc);
+    const set = (
+      calcs: SavedCalcs | undefined,
+      field: ProjectField,
+      calc: FieldCalc,
+    ): SavedCalcs | undefined => calcsWith(calcs, field, calc);
     expect(set(undefined, BUDGET, 'sum')).toBeUndefined();
     expect(set(undefined, BUDGET, 'none')).toEqual({ [`f:${BUDGET.id}`]: 'none' });
     const two = set(set(undefined, NOTE, 'filled'), SCORE, 'min');

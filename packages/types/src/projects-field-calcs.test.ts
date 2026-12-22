@@ -58,7 +58,10 @@ describe('a saved view’s calculations under its fields (F8)', () => {
 
   test('a currency is summed where the view says nothing; every other field says nothing', () => {
     expect(
-      defaultCalcOf({ kind: 'number', number: { style: 'currency', currency: 'TRY', decimals: 2 } }),
+      defaultCalcOf({
+        kind: 'number',
+        number: { style: 'currency', currency: 'TRY', decimals: 2 },
+      }),
     ).toBe('sum');
     expect(defaultCalcOf({ kind: 'number', number: { style: 'percent', decimals: 0 } })).toBe(
       'none',

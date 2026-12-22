@@ -1608,7 +1608,7 @@ describe('the toolbar', () => {
     await person().click(within(sort).getByRole('menuitemradio', { name: 'Created' }));
     await settle();
     expect(sortOf()).toBe('created.asc,due.desc');
-    expect(sortButton.textContent).toContain('Created, Due');
+    expect(sortButton.textContent).toContain('Created+1');
     // Manual order is the default, and leaves the address.
     sort = await sortMenu();
     await person().click(within(sort).getByRole('menuitemradio', { name: 'Manual order' }));

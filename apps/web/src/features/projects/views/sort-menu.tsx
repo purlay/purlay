@@ -148,7 +148,7 @@ export const SortChoices = ({
   );
 };
 
-/** A desk's List: the Sort button, which names the chain with a count from two keys, and its menu. */
+/** A desk's List: the Sort button, which names the chain's first key and "+n" for the rest, and its menu. */
 export const SortMenu = ({
   chain,
   onSort,
@@ -160,21 +160,22 @@ export const SortMenu = ({
   const [first, ...kept] = chain;
   // Kept while the menu is shut, so a key added (which closes it) leaves the chain open for the next.
   const [chainOpen, setChainOpen] = useState(false);
+  const named = t('projects.toolbar.sortNamed', { keys: sortValue(t, chain, fields) });
   return (
     <WorkMenu
       label={t('projects.toolbar.sortLabel')}
+      tip={named}
       trigger={
+        // The chain's first key and how many follow it, so a long chain never pushes New item to a second line (#2185): the
+        // button's tip says every key (its description to a screen reader, the name staying the words it shows), and a key's
+        // name too long for a view's label is cut.
         <WorkButton glyph="sort" {...(className === undefined ? {} : { className })}>
           {t('projects.toolbar.sort')}
-          <span className="font-normal text-ink-tertiary">{sortValue(t, chain, fields)}</span>
-          {chain.length > 1 ? (
-            // The keys are named beside it: the count is for the eye.
-            <span
-              aria-hidden="true"
-              className="inline-grid h-4-5 min-w-4-5 place-items-center rounded-pill bg-ink px-1 text-door text-table-surface tabular-nums"
-            >
-              {chain.length}
-            </span>
+          <span className="max-w-view-label min-w-0 truncate font-normal text-ink-tertiary">
+            {sortValue(t, chain.slice(0, 1), fields)}
+          </span>
+          {kept.length > 0 ? (
+            <span className="font-normal text-ink-tertiary tabular-nums">{`+${String(kept.length)}`}</span>
           ) : null}
         </WorkButton>
       }

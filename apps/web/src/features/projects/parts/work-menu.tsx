@@ -16,6 +16,7 @@ import { createContext, use, useContext, useEffect, useId, useRef, useState } fr
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
+import { Tooltip } from '../../../ui/tooltip';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -245,6 +246,8 @@ interface WorkMenuProps {
   readonly side?: 'top' | 'right' | 'bottom' | 'left';
   readonly children: React.ReactNode;
   readonly label?: string;
+  /** What its button's tip says, as the view bar's other buttons do: a button whose words are cut short. */
+  readonly tip?: string;
   readonly onOpenChange?: (open: boolean) => void;
   readonly open?: boolean;
   readonly modal?: boolean;
@@ -271,6 +274,7 @@ export const WorkMenu = ({
   side = 'bottom',
   children,
   label,
+  tip,
   onOpenChange,
   open,
   modal,
@@ -293,7 +297,13 @@ export const WorkMenu = ({
       onOpenChange={change}
       {...(modal === undefined ? {} : { modal })}
     >
-      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      {tip === undefined ? (
+        <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      ) : (
+        <Tooltip look="slip" side="bottom" content={tip}>
+          <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+        </Tooltip>
+      )}
       <RadixMenu.Portal>
         <WorkMenuContent
           align={align}

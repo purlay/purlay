@@ -15,7 +15,7 @@ const TAB_STOPS =
 export const MODAL_PANEL =
   '[data-item-panel][aria-modal="true"], [data-idea-panel][aria-modal="true"], [data-idea-review][aria-modal="true"]';
 /** The Projects toasts' stack (`work-toast.tsx`). */
-const TOAST_STACK = '[data-work-toasts]';
+export const TOAST_STACK = '[data-work-toasts]';
 
 const stopsIn = (holder: Element | null): HTMLElement[] =>
   holder === null

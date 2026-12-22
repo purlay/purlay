@@ -471,24 +471,18 @@
       "gate": "raw-value",
       "sites": [
         "raw-value r={c - 0.75} in HealthGlyph",
-        "raw-value strokeOpacity={0.7} in HealthGlyph",
-        "raw-value r={r + 0.75} in StatusGlyph",
-        "raw-value d={`M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4`} in StatusGlyph"
+        "raw-value strokeOpacity={0.7} in HealthGlyph"
       ],
-      "value": "r ± 0.75, the tick’s path, an edge at 0.7",
-      "reason": "A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity.",
+      "value": "a ring 0.75 inside its box, an edge at 0.7",
+      "reason": "A health glyph drawn in its own viewBox: a ring’s radius, an edge’s opacity.",
       "decision": "D-401"
     },
     {
       "id": "glyph-sizes",
       "gate": "constant",
-      "sites": [
-        "HEALTH_SIZE holds 8 12 in HealthGlyph",
-        "STATUS_SIZE holds 12 16 in StatusGlyph",
-        "r = c - 1.25 in StatusGlyph"
-      ],
-      "value": "boxes 8, 12, 16; a ring 1.25 inside",
-      "reason": "A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke.",
+      "sites": ["HEALTH_SIZE holds 8 12 in HealthGlyph", "STATUS_SIZE holds 12 16 in StatusGlyph"],
+      "value": "boxes 8, 12, 16",
+      "reason": "A glyph’s viewBox at each size, the box its classes size it to.",
       "decision": "D-401"
     },
     {
@@ -599,6 +593,74 @@
       "value": "an item's key out of sight on a phone's List row",
       "reason": "The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk.",
       "decision": "D-458"
+    },
+    {
+      "id": "moment-shares",
+      "gate": "constant",
+      "sites": [
+        "SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in fadeGround",
+        "SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in fadeCard",
+        "SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in gatherButton",
+        "SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in shrinkToPoint",
+        "SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in joinMark",
+        "DISC_SHOWS holds 0.35 0.6 in shrinkToPoint",
+        "COPY_FADES holds 0.45 0.75 in gatherButton",
+        "PART_DRAWN = 0.45 in joinMark",
+        "DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in flyPieces",
+        "DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in closeWindow",
+        "DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in drawTick",
+        "DONE_SHARES holds 0.18 0.24 0.34 0.41 in fillDisc",
+        "DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawTick",
+        "DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawOnPill",
+        "DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawOnCard"
+      ],
+      "value": "when each stage of a moment starts and how long it takes, as shares of the moment",
+      "reason": "A moment's length is its token (duration-moment-*); a stage is a part of it, 0 to 1, so a change of the token stretches the whole choreography and no stage has a length of its own.",
+      "decision": "D-468"
+    },
+    {
+      "id": "moment-geometry",
+      "gate": "constant",
+      "sites": [
+        "MARK_SIDE = 96 in shrinkToPoint",
+        "MARK_SIDE = 96 in joinMark",
+        "MARK_BOX = 1024 in shrinkToPoint",
+        "MARK_BOX = 1024 in joinMark",
+        "POINT_SCALE = 0.22 in shrinkToPoint",
+        "LEAVING_SCALE = 1.12 in joinMark",
+        "PIECES = 10 in flyPieces",
+        "FAN_CENTRE = -90 in flyPieces",
+        "FAN_STEP = 20 in flyPieces",
+        "BURST holds 32 46 60 in flyPieces",
+        "PIECE_SIDE = 16 in drawPiece",
+        "PIECE_SIDE = 16 in flyPieces",
+        "PIECE_SIDE = 16 in closeWindow",
+        "PIECE_SIDE = 16 in drawTick",
+        "DOT_RADIUS = 3.5 in drawPiece",
+        "DOT_RADIUS = 3.5 in flyPieces",
+        "STROKE_LENGTH = 11 in drawPiece",
+        "STROKE_LENGTH = 11 in flyPieces",
+        "DISC_SIDE = 32 in flyPieces",
+        "DISC_SIDE = 32 in closeWindow",
+        "DISC_SIDE = 32 in drawTick",
+        "TICK_WIDTH = 2.5 in flyPieces",
+        "TICK_WIDTH = 2.5 in closeWindow",
+        "TICK_WIDTH = 2.5 in drawTick",
+        "CLOSED_SCALE = 0.06 in closeWindow",
+        "SMALL = 0.4 in flyPieces",
+        "MERGED = 0.6 in flyPieces",
+        "LANDING_SCALE = 0.3 in drawTick",
+        "OPEN_RING = 0.75 in drawOnPill",
+        "FILL_FROM = 0.2 in fillDisc",
+        "TINT_PEAK = 0.35 in tint",
+        "CARD_FACE = 12 in fillDisc",
+        "CARD_FACE = 12 in drawTick",
+        "CARD_FACE = 12 in drawOnPill",
+        "CARD_FACE = 12 in drawOnCard"
+      ],
+      "value": "a moment's shapes, scales and opacities",
+      "reason": "Shapes drawn for under a second on a layer or in a glyph's own box, taking no room in any layout: the mark's artwork box, the fan the pieces fly on, what a shape grows from and shrinks to.",
+      "decision": "D-468"
     }
   ]
 }

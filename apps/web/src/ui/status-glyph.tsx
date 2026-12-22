@@ -14,6 +14,31 @@ const STATUS_SIZE = {
   md: { box: 16, className: 'size-icon-md' },
 } as const;
 
+/** The ring's radius in a box of `side`: its 1.5 line stays inside the box. */
+const ringOf = (side: number): number => side / 2 - 1.25;
+
+/**
+ * The done glyph's shapes in a box of `side`, for the component here and for what draws it by script (the moment of work done,
+ * `features/projects/views/done-moment.ts`): the ring the other glyphs draw, the disc that fills it to its outer edge, the tick.
+ */
+export const doneFace = (
+  side: number,
+): {
+  readonly centre: number;
+  readonly ring: number;
+  readonly disc: number;
+  readonly tick: string;
+} => {
+  const centre = side / 2;
+  const ring = ringOf(side);
+  return {
+    centre,
+    ring,
+    disc: ring + 0.75,
+    tick: `M${String(centre - 2.4)} ${String(centre)}l1.7 1.7 3.2-3.4`,
+  };
+};
+
 /**
  * A status's glyph, at 12 or 16px (the design's 14 is the scale's 16, D-387 step 5): a dashed ring (to do), a ring half filled (in progress), three
  * quarters (in review), a filled disc with a check (done). The ring's radius leaves the 1.5 line inside the box.
@@ -32,7 +57,7 @@ export const StatusGlyph = ({
 }): React.JSX.Element => {
   const { box: side, className: sized } = STATUS_SIZE[size];
   const c = side / 2;
-  const r = c - 1.25;
+  const r = ringOf(side);
   const inner = r - 1.75;
   const box = `0 0 ${String(side)} ${String(side)}`;
   const classes = cn('shrink-0', sized, className);
@@ -52,11 +77,12 @@ export const StatusGlyph = ({
     );
   }
   if (shape === 'check') {
+    const face = doneFace(side);
     return (
       <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
-        <circle cx={c} cy={c} r={r + 0.75} fill="currentColor" />
+        <circle cx={c} cy={c} r={face.disc} fill="currentColor" />
         <path
-          d={`M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4`}
+          d={face.tick}
           fill="none"
           className={cn('icon-stroke', tick)}
           strokeLinecap="round"

@@ -1676,7 +1676,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   - **The hand-off** (D-434). A sign-in made on the card becomes the workspace in one movement: the card's server side grows into
     the rail and the sidebar in 250ms while the card leaves in 100ms and the workspace comes in over 200ms. In a narrow
     window, whose navigation is a drawer, the two pages cross. It starts when the identity is known and delays nothing: where
-    it cannot run, the page changes.
+    it cannot run, the page changes. Where the moment of signing in plays, it takes this one's place.
+  - **Moments** (D-468). Three steps a person made have a moment of their own, drawn over the page that has already changed:
+    signing in, by a password, a code or a link (the button gathers into a point and the mark's three parts join over it), a Yap
+    (the idea's window closes into a green tick) and work made done (its glyph draws itself and its row or card is tinted
+    green, in the List, on the Board, or on the panel's pill). A press or a key ends one at once; another person's change
+    plays none; under reduced motion none is drawn.
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** one ladder, 4, 8, 12, 16 and the pill (D-404): 8px for a control and a row, 12px for a card and a

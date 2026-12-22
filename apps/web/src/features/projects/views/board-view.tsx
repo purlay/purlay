@@ -831,7 +831,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
-  const moveStatus = useStatusMove(work, actions);
+  const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
+    cards.current.get(itemId),
+  );
   const moveAssignee = useAssigneeMove(work, actions);
   const changeColumn = useColumnChange(work);
   // Columns by status, by person (views gap V2) or by a single-select field (F7): every column lookup below goes through the

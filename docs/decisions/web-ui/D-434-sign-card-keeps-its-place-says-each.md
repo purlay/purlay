@@ -1,5 +1,7 @@
 # D-434. The sign-in card keeps its place, says each answer once and becomes the workspace — amends D-366
 
+*Amended by D-468: the moment of signing in plays in place of the hand-off's view transition (§7), which stays for reduced motion and where the moment cannot play.*
+
 **Decided (the owner, 2026-12-17: the approved sign-in design, all seven of its open choices as recommended).** The card did its
 work but not well: an answer pushed the button down, the second step was a different card that landed elsewhere, "too many
 attempts" read as a fault and left a button that could only be refused again, a person offline waited for nothing, nothing

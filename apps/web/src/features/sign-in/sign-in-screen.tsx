@@ -45,12 +45,16 @@ import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
 import { handOff } from './hand-off';
 import { ServerIdentity, Wordmark } from './server-identity';
+import { playSignInMoment } from './sign-in-moment';
 import { SignInSteps } from './sign-in-steps';
 import { useReadIdentity } from './use-identity';
 
 const CompanySignIn = lazy(async () => ({
   default: (await import('./company-sign-in')).CompanySignIn,
 }));
+
+/** The button a sign-in on the card was sent with: the first of the step shown, before the company's own form beside it. */
+const PRESSED = '[data-step]:not([inert]) button[type="submit"]';
 
 type SentenceKey =
   | 'signIn.cancelled'
@@ -163,6 +167,7 @@ export const SignInScreen = (): React.JSX.Element => {
   // A sign-in answered after the person left the card does not carry them anywhere: the page they went to has its own rule.
   const present = useRef(false);
   const handingOff = useRef(false);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     present.current = true;
     return (): void => {
@@ -196,6 +201,9 @@ export const SignInScreen = (): React.JSX.Element => {
    */
   const goOn = (): void => {
     if (!present.current) return;
+    // Wherever it goes, from the button of the step it was made on, a password's or a code's, as it is drawn now.
+    const pressed = card.current?.querySelector<HTMLElement>(PRESSED);
+    if (card.current !== null && pressed != null) playSignInMoment(pressed, card.current);
     if (workspace !== '') {
       navigate(workspaceAccessHref(workspace), { replace: true });
       return;
@@ -330,7 +338,7 @@ export const SignInScreen = (): React.JSX.Element => {
 
   return (
     <Main className="sign-in-ground text-ink">
-      <div inert={leaving} className={cn('sign-in-card', rises && 'sign-in-enter')}>
+      <div ref={card} inert={leaving} className={cn('sign-in-card', rises && 'sign-in-enter')}>
         <div className="sign-in-brand">
           <div className="flex flex-col gap-6">
             <Wordmark />

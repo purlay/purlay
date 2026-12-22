@@ -86,6 +86,7 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { PersonPicker } from './parts/person-picker';
+import { STATUS_PILL } from './views/done-moment';
 import type { ListDrag } from './views/manual-order';
 import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
@@ -617,6 +618,7 @@ const ItemPanel = ({
                 trigger={
                   <button
                     type="button"
+                    data-status-pill={look.shape}
                     aria-label={t('projects.work.statusOf', {
                       title: row.title,
                       status: look.name,
@@ -1032,11 +1034,16 @@ const ItemPanel = ({
     })();
   };
   /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
-  const moveStatus = useStatusMove(work, actions, (item, shown, request, then) => {
-    change(item, shown, request, () => {
-      then?.('accepted');
-    });
-  });
+  const moveStatus = useStatusMove(
+    work,
+    actions,
+    (item, shown, request, then) => {
+      change(item, shown, request, () => {
+        then?.('accepted');
+      });
+    },
+    () => panel.current?.querySelector<HTMLElement>(STATUS_PILL),
+  );
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
   const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
     change(item, shown, request, accepted);

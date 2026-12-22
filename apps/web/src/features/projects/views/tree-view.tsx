@@ -1142,7 +1142,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
-  const moveStatus = useStatusMove(work, actions);
+  const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
+    inner.current.get(itemId),
+  );
   /**
    * A row's quick add: an add line under the item, its branch opened to show where the new item lands; at the deepest level,
    * where nothing can go under it, the line goes under its parent, beside it. One line at a time: a stage's closes.

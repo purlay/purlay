@@ -212,7 +212,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-48 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+50 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -255,8 +255,8 @@ record that allows it and names it.
 | `feed-motion-class` | not-understood | `animate-feed-${movement}` | The chat feed’s arrival motion picks its animation class by name at runtime, through classList, which no gate read before. Found by the scanner’s new reach; a table of whole class names replaces it in a follow-up. | D-401 | 1 |
 | `burn-up-label-offsets` | raw-value | 4, 8 and 16 off a point or the plot | The burn-up chart’s labels sit a few px off the point or the plot they name, in the chart’s own SVG space. | D-401 | 10 |
 | `burn-up-margins` | constant | margins 10, 26, 34; right 64 or 140; the tip 70 above | The burn-up chart’s plot margins and its tip’s offset, in the chart’s own SVG space. | D-401 | 4 |
-| `glyph-geometry` | raw-value | r ± 0.75, the tick’s path, an edge at 0.7 | A health or status glyph drawn in its own viewBox: a ring’s radius, a tick’s path, an edge’s opacity. | D-401 | 4 |
-| `glyph-sizes` | constant | boxes 8, 12, 16; a ring 1.25 inside | A glyph’s viewBox at each size, the box its classes size it to; its ring set in by half a stroke. | D-401 | 3 |
+| `glyph-geometry` | raw-value | a ring 0.75 inside its box, an edge at 0.7 | A health glyph drawn in its own viewBox: a ring’s radius, an edge’s opacity. | D-401 | 2 |
+| `glyph-sizes` | constant | boxes 8, 12, 16 | A glyph’s viewBox at each size, the box its classes size it to. | D-401 | 2 |
 | `chart-grid-placement` | constant | day and column counts | Counts that place a mark on the burn-up’s days and the heat calendar’s columns: a grid’s places, not lengths. | D-401 | 5 |
 | `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-401 | 6 |
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
@@ -266,6 +266,8 @@ record that allows it and names it.
 | `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 | `list-key-on-phone` | raw-value | an item's key out of sight on a phone's List row | The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk. | D-458 | 1 |
+| `moment-shares` | constant | when each stage of a moment starts and how long it takes, as shares of the moment | A moment's length is its token (duration-moment-*); a stage is a part of it, 0 to 1, so a change of the token stretches the whole choreography and no stage has a length of its own. | D-468 | 15 |
+| `moment-geometry` | constant | a moment's shapes, scales and opacities | Shapes drawn for under a second on a layer or in a glyph's own box, taking no room in any layout: the mark's artwork box, the fan the pieces fly on, what a shape grows from and shrinks to. | D-468 | 35 |
 
 ### `dashboard-dark-ramps`
 
@@ -536,14 +538,11 @@ record that allows it and names it.
 
 - `raw-value r={c - 0.75} in HealthGlyph`
 - `raw-value strokeOpacity={0.7} in HealthGlyph`
-- `raw-value r={r + 0.75} in StatusGlyph`
-- `raw-value d={'M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4'} in StatusGlyph`
 
 ### `glyph-sizes`
 
 - `HEALTH_SIZE holds 8 12 in HealthGlyph`
 - `STATUS_SIZE holds 12 16 in StatusGlyph`
-- `r = c - 1.25 in StatusGlyph`
 
 ### `chart-grid-placement`
 
@@ -607,3 +606,59 @@ record that allows it and names it.
 ### `list-key-on-phone`
 
 - `raw-value max-phone:sr-only in RowBody`
+
+### `moment-shares`
+
+- `SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in fadeGround`
+- `SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in fadeCard`
+- `SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in gatherButton`
+- `SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in shrinkToPoint`
+- `SIGN_IN_SHARES holds 0.06 0.16 0.18 0.2 0.22 0.24 0.42 in joinMark`
+- `DISC_SHOWS holds 0.35 0.6 in shrinkToPoint`
+- `COPY_FADES holds 0.45 0.75 in gatherButton`
+- `PART_DRAWN = 0.45 in joinMark`
+- `DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in flyPieces`
+- `DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in closeWindow`
+- `DECISION_SHARES holds 0.16 0.19 0.21 0.28 0.34 0.35 0.43 in drawTick`
+- `DONE_SHARES holds 0.18 0.24 0.34 0.41 in fillDisc`
+- `DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawTick`
+- `DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawOnPill`
+- `DONE_SHARES holds 0.18 0.24 0.34 0.41 in drawOnCard`
+
+### `moment-geometry`
+
+- `MARK_SIDE = 96 in shrinkToPoint`
+- `MARK_SIDE = 96 in joinMark`
+- `MARK_BOX = 1024 in shrinkToPoint`
+- `MARK_BOX = 1024 in joinMark`
+- `POINT_SCALE = 0.22 in shrinkToPoint`
+- `LEAVING_SCALE = 1.12 in joinMark`
+- `PIECES = 10 in flyPieces`
+- `FAN_CENTRE = -90 in flyPieces`
+- `FAN_STEP = 20 in flyPieces`
+- `BURST holds 32 46 60 in flyPieces`
+- `PIECE_SIDE = 16 in drawPiece`
+- `PIECE_SIDE = 16 in flyPieces`
+- `PIECE_SIDE = 16 in closeWindow`
+- `PIECE_SIDE = 16 in drawTick`
+- `DOT_RADIUS = 3.5 in drawPiece`
+- `DOT_RADIUS = 3.5 in flyPieces`
+- `STROKE_LENGTH = 11 in drawPiece`
+- `STROKE_LENGTH = 11 in flyPieces`
+- `DISC_SIDE = 32 in flyPieces`
+- `DISC_SIDE = 32 in closeWindow`
+- `DISC_SIDE = 32 in drawTick`
+- `TICK_WIDTH = 2.5 in flyPieces`
+- `TICK_WIDTH = 2.5 in closeWindow`
+- `TICK_WIDTH = 2.5 in drawTick`
+- `CLOSED_SCALE = 0.06 in closeWindow`
+- `SMALL = 0.4 in flyPieces`
+- `MERGED = 0.6 in flyPieces`
+- `LANDING_SCALE = 0.3 in drawTick`
+- `OPEN_RING = 0.75 in drawOnPill`
+- `FILL_FROM = 0.2 in fillDisc`
+- `TINT_PEAK = 0.35 in tint`
+- `CARD_FACE = 12 in fillDisc`
+- `CARD_FACE = 12 in drawTick`
+- `CARD_FACE = 12 in drawOnPill`
+- `CARD_FACE = 12 in drawOnCard`

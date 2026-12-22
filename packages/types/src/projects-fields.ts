@@ -249,7 +249,9 @@ export type ReorderFieldOptionsRequest = Static<typeof ReorderFieldOptionsReques
  * these a field takes is its kind's (`fieldValueFits`), checked at the boundary against the field as it stands.
  */
 export const FieldValueInput = /* @__PURE__ */ Type.Union([
-  /* @__PURE__ */ Type.String({ maxLength: FIELD_URL_MAX }),
+  // The longest string of any kind, in the UTF-16 units a schema check counts: at most two to a character. Each kind's own
+  // bound, in characters, is `fieldValueFits`'s.
+  /* @__PURE__ */ Type.String({ maxLength: FIELD_URL_MAX * 2 }),
   /* @__PURE__ */ Type.Number(),
   /* @__PURE__ */ Type.Boolean(),
   /* @__PURE__ */ Type.Array(Uuid, { maxItems: FIELD_OPTIONS_MAX, uniqueItems: true }),
@@ -289,7 +291,7 @@ const WEB_ADDRESS = '^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#]+\\S*$';
 
 /** What a value of each kind is, its emptiness aside (`null`, `false`, `[]` clear and are not checked here). */
 const VALUE_OF: Readonly<Record<FieldKind, TSchema>> = {
-  text: /* @__PURE__ */ Type.String({ minLength: 1, maxLength: FIELD_TEXT_MAX, format: 'name' }),
+  text: /* @__PURE__ */ Type.String({ minLength: 1, format: 'name' }),
   number: /* @__PURE__ */ Type.Number({ minimum: -FIELD_NUMBER_MAX, maximum: FIELD_NUMBER_MAX }),
   date: /* @__PURE__ */ Type.String({ format: 'date' }),
   select: Uuid,
@@ -300,12 +302,24 @@ const VALUE_OF: Readonly<Record<FieldKind, TSchema>> = {
   }),
   person: Uuid,
   checkbox: /* @__PURE__ */ Type.Literal(true),
+  // Their `maxLength` is in UTF-16 units, at most two to a character, so it refuses no value within its bound: it stops a
+  // long paste before the patterns are run over it.
   url: /* @__PURE__ */ Type.String({
-    maxLength: FIELD_URL_MAX,
+    maxLength: FIELD_URL_MAX * 2,
     format: 'link',
     pattern: WEB_ADDRESS,
   }),
-  email: /* @__PURE__ */ Type.String({ maxLength: FIELD_EMAIL_MAX, format: 'email' }),
+  email: /* @__PURE__ */ Type.String({ maxLength: FIELD_EMAIL_MAX * 2, format: 'email' }),
+};
+
+/**
+ * The longest string of each kind that has a length, in characters (code points), as the table's `char_length` counts it: a
+ * schema's `maxLength` would count UTF-16 units, two for an emoji.
+ */
+const LENGTH_OF: Readonly<Partial<Record<FieldKind, number>>> = {
+  text: FIELD_TEXT_MAX,
+  url: FIELD_URL_MAX,
+  email: FIELD_EMAIL_MAX,
 };
 
 /** Whether a value clears its field: `null` any, `false` a checkbox, `[]` a multi-select. */
@@ -323,6 +337,10 @@ export const clearsField = (kind: FieldKind, value: FieldValueInput): boolean =>
  */
 export const fieldValueFits = (kind: FieldKind, value: FieldValueInput): boolean => {
   if (!Value.Check(VALUE_OF[kind], value)) return false;
+  const max = LENGTH_OF[kind];
+  // A text is kept with its edges trimmed, so it is counted so.
+  if (max !== undefined && typeof value === 'string')
+    return Array.from(kind === 'text' ? value.trim() : value).length <= max;
   // Four decimals at most: the column keeps four, and a fifth would come back changed.
   return typeof value !== 'number' || Number(value.toFixed(FIELD_NUMBER_DECIMALS_MAX)) === value;
 };

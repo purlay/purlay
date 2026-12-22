@@ -15,7 +15,7 @@ import {
   FIELD_TEXT_MAX,
   FIELD_URL_MAX,
   FIELDS_PER_PROJECT_MAX,
-  type FieldValueInput,
+  FieldValueInput,
   ProjectField,
   ReorderFieldOptionsRequest,
   ReorderProjectFieldsRequest,
@@ -227,6 +227,32 @@ describe('a project’s fields on the wire (D-457)', () => {
     ];
     for (const [kind, value] of refused)
       expect([kind, value, fieldValueFits(kind, value)]).toEqual([kind, value, false]);
+  });
+
+  test('a length is counted in characters, as the table counts it: an emoji is one, and a text’s edge spaces are none', () => {
+    // Outside the basic plane: two UTF-16 units each, one code point each.
+    const rocket = '🚀';
+    const link = 'https://purlay.test/';
+    const domain = '@purlay.test';
+    const linkOf = (length: number): string => `${link}${rocket.repeat(length - link.length)}`;
+    const bounds: readonly (readonly [FieldKind, (length: number) => string, number])[] = [
+      ['text', (length: number): string => rocket.repeat(length), FIELD_TEXT_MAX],
+      ['url', linkOf, FIELD_URL_MAX],
+      [
+        'email',
+        (length: number): string => `${rocket.repeat(length - domain.length)}${domain}`,
+        FIELD_EMAIL_MAX,
+      ],
+    ];
+    for (const [kind, ofLength, max] of bounds) {
+      expect([kind, fieldValueFits(kind, ofLength(max))]).toEqual([kind, true]);
+      expect([kind, fieldValueFits(kind, ofLength(max + 1))]).toEqual([kind, false]);
+    }
+    expect(fieldValueFits('text', rocket.repeat(150))).toBe(true);
+    // A text is kept trimmed, so it is counted trimmed, as the request boundary counts a name.
+    expect(fieldValueFits('text', `  ${rocket.repeat(FIELD_TEXT_MAX)}  `)).toBe(true);
+    // The request's own shape lets the longest of them through to this check.
+    expect(Value.Check(FieldValueInput, linkOf(FIELD_URL_MAX))).toBe(true);
   });
 
   test('null clears any field, false a checkbox and [] a multi-select; nothing else clears', () => {

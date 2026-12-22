@@ -356,6 +356,17 @@ describe('each kind’s editor in its cell', () => {
     expect(cellOf(world, ROW, NOTE_FIELD).textContent).toBe('Kadıköy şubesi önce');
     await leave(world);
   });
+
+  test('a text’s counter counts characters, as its bound does: an emoji is one', async () => {
+    const { server, world } = await opening(NOTE_FIELD);
+    const box = await world.view.findByRole('textbox', { name: /Not/ });
+    fireEvent.change(box, { target: { value: '🚀'.repeat(150) } });
+    expect(world.view.queryByText('150/200')).not.toBeNull();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [NOTE_FIELD.id]: '🚀'.repeat(150) });
+    await leave(world);
+  });
 });
 
 describe('a select of many options', () => {

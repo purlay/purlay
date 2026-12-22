@@ -5,6 +5,8 @@ import {
   ProjectDashboard,
   ProjectEventPageReceived,
   ProjectDetail,
+  ProjectField,
+  ProjectFieldOption,
   ProjectLabel,
   ProjectOverview,
   ProjectPage,
@@ -21,7 +23,12 @@ import {
   MyWorkPage,
   PlacedMyWork,
   PlacedMyWorkBulk,
+  type CreateFieldOptionRequest,
+  type CreateProjectFieldRequest,
   type CreateProjectLabelRequest,
+  type ReorderFieldOptionsRequest,
+  type UpdateFieldOptionRequest,
+  type UpdateProjectFieldRequest,
   type CreateProjectRequest,
   type MyWorkQuery,
   type PlaceMyWorkBulkRequest,
@@ -159,6 +166,52 @@ export interface ProjectsApi {
     projectId: string,
     input: CreateProjectLabelRequest,
   ) => Promise<ProjectLabel>;
+  /**
+   * A new field of the project, last in its order (D-457), by its lead, an owner or an admin; the same id again answers the
+   * field it made, so a make sent twice makes one.
+   */
+  readonly createField: (
+    workspaceId: string,
+    projectId: string,
+    input: CreateProjectFieldRequest,
+  ) => Promise<ProjectField>;
+  /** A field's new name, a number field's new look, or both; its kind never changes. */
+  readonly updateField: (
+    workspaceId: string,
+    projectId: string,
+    fieldId: string,
+    input: UpdateProjectFieldRequest,
+  ) => Promise<ProjectField>;
+  /** A field and, with it, every item's value in it. */
+  readonly deleteField: (workspaceId: string, projectId: string, fieldId: string) => Promise<void>;
+  /** A new option, last in its field's order; the same id again answers the option it made. */
+  readonly createFieldOption: (
+    workspaceId: string,
+    projectId: string,
+    fieldId: string,
+    input: CreateFieldOptionRequest,
+  ) => Promise<ProjectFieldOption>;
+  readonly updateFieldOption: (
+    workspaceId: string,
+    projectId: string,
+    fieldId: string,
+    optionId: string,
+    input: UpdateFieldOptionRequest,
+  ) => Promise<ProjectFieldOption>;
+  /** An option and, with it, every item's tick of it. */
+  readonly deleteFieldOption: (
+    workspaceId: string,
+    projectId: string,
+    fieldId: string,
+    optionId: string,
+  ) => Promise<void>;
+  /** The field's options in a new order: every option, each once. The field as it now stands. */
+  readonly reorderFieldOptions: (
+    workspaceId: string,
+    projectId: string,
+    fieldId: string,
+    input: ReorderFieldOptionsRequest,
+  ) => Promise<ProjectField>;
   /** A new view, last in its part; the same id again answers the view it made (an undone delete makes it again). */
   readonly createSavedView: (
     workspaceId: string,
@@ -291,6 +344,8 @@ const projectPath = (workspaceId: string, projectId: string): string =>
   `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}`;
 const viewsPath = (workspaceId: string, projectId: string): string =>
   `${projectPath(workspaceId, projectId)}/views`;
+const fieldsPath = (workspaceId: string, projectId: string): string =>
+  `${projectPath(workspaceId, projectId)}/fields`;
 const itemPath = (workspaceId: string, itemId: string): string =>
   `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`;
 
@@ -421,6 +476,49 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       'POST',
       `${projectPath(workspaceId, projectId)}/labels`,
       ProjectLabel,
+      options({ body: input }),
+    ),
+  createField: (workspaceId, projectId, input) =>
+    http.request(
+      'POST',
+      fieldsPath(workspaceId, projectId),
+      ProjectField,
+      options({ body: input }),
+    ),
+  updateField: (workspaceId, projectId, fieldId, input) =>
+    http.request(
+      'PATCH',
+      `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}`,
+      ProjectField,
+      options({ body: input }),
+    ),
+  deleteField: (workspaceId, projectId, fieldId) =>
+    http.send('DELETE', `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}`, options()),
+  createFieldOption: (workspaceId, projectId, fieldId, input) =>
+    http.request(
+      'POST',
+      `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}/options`,
+      ProjectFieldOption,
+      options({ body: input }),
+    ),
+  updateFieldOption: (workspaceId, projectId, fieldId, optionId, input) =>
+    http.request(
+      'PATCH',
+      `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}/options/${at(optionId)}`,
+      ProjectFieldOption,
+      options({ body: input }),
+    ),
+  deleteFieldOption: (workspaceId, projectId, fieldId, optionId) =>
+    http.send(
+      'DELETE',
+      `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}/options/${at(optionId)}`,
+      options(),
+    ),
+  reorderFieldOptions: (workspaceId, projectId, fieldId, input) =>
+    http.request(
+      'PUT',
+      `${fieldsPath(workspaceId, projectId)}/${at(fieldId)}/options/order`,
+      ProjectField,
       options({ body: input }),
     ),
   createSavedView: (workspaceId, projectId, input) =>

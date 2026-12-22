@@ -24,6 +24,7 @@ import {
   FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
 } from './projects-fields';
+import { SavedCalcs } from './projects-field-calcs';
 import { savedViewNameKey } from './projects-names';
 
 /**
@@ -367,11 +368,14 @@ const DEFINITION_CLAUSES = {
     ),
   ),
   lanes: /* @__PURE__ */ Type.Optional(SavedLanes),
+  /** The List's bottom row under the project's own fields (F8, `projects-field-calcs.ts`): additive, as `lanes`. */
+  calcs: /* @__PURE__ */ Type.Optional(SavedCalcs),
 };
 
 /**
  * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
- * the fields it hides, the List table's columns, its cards' density and a Board's hidden columns (`lanes`). A clause left out is
+ * the fields it hides, the List table's columns, its cards' density, a Board's hidden columns (`lanes`) and the List's
+ * calculations under its fields (`calcs`). A clause left out is
  * the view type's default. Nothing else is taken (`additionalProperties: false`).
  *
  * It sorts one of two ways, never both (D-431): `sort`, one key in its natural direction, what a view kept before chains and

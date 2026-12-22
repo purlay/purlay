@@ -15,7 +15,7 @@ const results = (
   touched = 'true',
   touchedModules = 'true',
   touchedMutations = 'true',
-  scoped: { light: string; reuse: string } = { light: 'false', reuse: 'false' },
+  scoped: { light: string; reuse: string; measured?: string } = { light: 'false', reuse: 'false' },
 ): string =>
   JSON.stringify({
     scope: { result: over.scope ?? 'success', outputs: scoped },
@@ -256,6 +256,50 @@ describe('the gate', () => {
         `${job} ended skipped`,
       ]);
     }
+  });
+
+  describe('a queue entry its pull request’s run proved (D-469)', () => {
+    const proved = { light: 'false', reuse: 'true', measured: 'true' };
+    const left = {
+      static: 'skipped',
+      schema: 'skipped',
+      'module-suites': 'skipped',
+      browser: 'skipped',
+      'api-measurements': 'skipped',
+      'cohort-measurements': 'skipped',
+    };
+
+    test('passes with the heavy jobs and the measurements left out', () => {
+      expect(judge(results(left, 'true', 'true', 'true', proved))).toEqual([]);
+    });
+
+    test('refuses the cheap jobs left out, which run on every entry, and any job that failed', () => {
+      for (const job of ['modules', 'mutations-changed', 'changes'] as const) {
+        expect(
+          judge(results({ ...left, [job]: 'skipped' }, 'true', 'true', 'true', proved)),
+        ).toContain(`${job} ended skipped`);
+      }
+      for (const job of Object.keys(left)) {
+        for (const outcome of ['failure', 'cancelled']) {
+          expect(
+            judge(results({ ...left, [job]: outcome }, 'true', 'true', 'true', proved)),
+          ).toContain(`${job} ended ${outcome}`);
+        }
+      }
+    });
+
+    test('refuses the measurements left out when they were not said to be proved, or by a scope that failed', () => {
+      for (const measured of ['false', '']) {
+        expect(judge(results(left, 'true', 'true', 'true', { ...proved, measured }))).toEqual([
+          'api-measurements ended skipped',
+          'browser ended skipped',
+          'cohort-measurements ended skipped',
+        ]);
+      }
+      expect(
+        judge(results({ ...left, scope: 'failure' }, 'true', 'true', 'true', proved)),
+      ).toContain('browser ended skipped');
+    });
   });
 
   test('refuses the heavy jobs skipped on a commit whose content was not said to be verified', () => {

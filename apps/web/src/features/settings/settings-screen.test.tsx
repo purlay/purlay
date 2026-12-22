@@ -186,6 +186,21 @@ describe('a settings address', () => {
     view.unmount();
   });
 
+  test('of the shortcut reference turns single keys off, and the reference below says so (D-453)', async () => {
+    const view = await open('/w/acme/settings/shortcuts');
+    const main = view.getByRole('main');
+    const setting = await within(main).findByRole('checkbox', { name: 'Single-key shortcuts' });
+    const reference = within(main).getByRole('region', { name: 'Keyboard shortcuts' });
+    expect(within(reference).queryAllByText('Off')).toHaveLength(0);
+    await person().click(setting);
+    expect((setting as HTMLInputElement).checked).toBe(false);
+    expect(within(reference).queryAllByText('Off').length).toBeGreaterThan(0);
+    await person().click(setting);
+    expect((setting as HTMLInputElement).checked).toBe(true);
+    expect(within(reference).queryAllByText('Off')).toHaveLength(0);
+    view.unmount();
+  });
+
   test('of the shortcut reference passes the accessibility audit', async () => {
     const view = await open('/w/acme/settings/shortcuts');
     await view.findByRole('heading', { level: 1, name: 'Keyboard shortcuts' });

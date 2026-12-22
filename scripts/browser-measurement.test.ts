@@ -178,7 +178,7 @@ describe('the browser job', () => {
   // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
   // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way. A measuring
   // leg that regressed twice measures main as a third pass (D-443), so it has 25.
-  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 25', () => {
+  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 40', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
@@ -196,7 +196,7 @@ describe('the browser job', () => {
     expect(steps[suite]?.run).toBe(
       `bun run test:e2e -- --shard=\${{ matrix.shard }}/${String(shards.length)}`,
     );
-    expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 25 || 20 }}");
+    expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 40 || 20 }}");
   });
 
   test('boots the app with fewer modules once a project, in its first shard', () => {

@@ -43,8 +43,9 @@ same minute on another runner, measured 53.5 ms; #1934 (the chat feed's motion) 
   reached main is so measured against the code before it and is not cleared by itself.
 - A run cleared by main is never kept: the history stays what ordinary runners measured. Adding a slow runner's numbers
   would make the slowest of five a slow machine's, and the first look blind for the next five pushes.
-- The measuring legs have 25 minutes (the suite keeps 20): a second-shard leg that measured twice took 11.4 minutes, and
-  main's install and pass add about six.
+- The measuring legs have 40 minutes (the suite keeps 20). Amended 2026-12-23 (#2246): they had 25, from a leg that
+  measured twice in 11.4 minutes. On a slow runner, the case the third look exists for, one look takes about ten
+  minutes, so three never fit: three legs were cancelled during the third on 2026-12-22, their changes not judged.
 
 **The replay, old verdict and new.** Main measured on the same runner is modelled by the identical code's other pass on
 that runner, the only same-runner number the logs hold:

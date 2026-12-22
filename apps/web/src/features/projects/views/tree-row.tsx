@@ -1,11 +1,20 @@
 /** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import {
   WORK_ITEM_DEPTH_MAX,
+  isFieldRef,
   labelsWorn,
+  type FieldRef,
+  type ProjectField,
   type ProjectStatus,
+  type SnapshotFieldValue,
   type SnapshotItem,
+  type User,
 } from '@purlay/types';
+import { FieldCell, type FieldColumns } from '../fields/field-cell';
+import { FieldEditor } from '../fields/field-editors';
+import { isChosenKind } from '../fields/field-text';
+import { placeKey } from '../fields/field-values';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { CELL_ATTRIBUTE } from '../../../ui/grid-focus';
@@ -78,6 +87,51 @@ const Empty = ({
     <VisuallyHidden>{said}</VisuallyHidden>
   </>
 );
+
+/**
+ * A project's field's editor over its cell (D-457): it holds the item as it was when it opened, which its save is guarded
+ * against (#1980), as every cell's editor does.
+ */
+const FieldCellEditor = ({
+  item,
+  itemKey,
+  column,
+  field,
+  value,
+  work,
+  people,
+  me,
+  onSave,
+  onEnd,
+  onDropped,
+}: React.ComponentProps<typeof TitleEditor> & {
+  readonly column: FieldRef;
+  readonly field: ProjectField;
+  readonly value: SnapshotFieldValue | undefined;
+  readonly work: Pick<ProjectWork, 'members' | 'project' | 'today'>;
+  readonly people: readonly User[];
+  readonly me: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const [seen] = useState(item);
+  return (
+    <FieldEditor
+      field={field}
+      value={value}
+      label={t('projects.fields.editor.name', { field: field.name, key: itemKey })}
+      members={work.members}
+      people={people}
+      me={me}
+      leadId={work.project.leadId}
+      today={work.today}
+      onChoose={(chosen) => {
+        onSave({ column, value: chosen }, seen);
+      }}
+      onEnd={onEnd}
+      onDropped={onDropped}
+    />
+  );
+};
 
 /**
  * An item's due day as its cell and a phone's line say it (D-458): a late one in the red beside the clock, so it is not told by
@@ -198,6 +252,10 @@ export interface RowContext {
   readonly editable: readonly EditableColumn[];
   /** What a cell's editor does with its edit: saves it, ends (the List places the focus), or says one that could not be kept. */
   readonly cellEdit: CellEdits;
+  /** The project's fields by their columns' keys (D-457): a row draws a cell for each of them that is drawn. */
+  readonly fieldColumns: FieldColumns;
+  /** Everyone a person's field may name: the members, and the people the project tells a guest of. */
+  readonly people: readonly User[];
 }
 
 /** The List's side of a cell's editor (`tree-view.tsx`): stable across draws, so a row redraws only when its own edit changes. */
@@ -336,10 +394,14 @@ export const RowBody = memo(function RowBody({
   } => {
     if (columns === null) return {};
     const edits = ctx.editable.find((each) => each === column && editsOnClick(each));
+    const fieldKind = ctx.fieldColumns.get(column)?.field.kind;
+    const chosen =
+      edits !== undefined &&
+      (fieldKind === undefined ? isChosenColumn(edits) : isChosenKind(fieldKind));
     return {
       [CELL_ATTRIBUTE]: column,
       // A cell chosen from takes the pointer's hand, one typed into its text cursor (spec §4.5).
-      ...(edits === undefined ? {} : { 'data-edits': isChosenColumn(edits) ? 'chosen' : 'typed' }),
+      ...(edits === undefined ? {} : { 'data-edits': chosen ? 'chosen' : 'typed' }),
       ...(editing === column ? { 'data-editing': column } : {}),
       ...(!work.rights.edit || NEVER_EDITED.has(column) ? { 'aria-readonly': true } : {}),
       ...(stopCell === column ? { tabIndex: 0 as const } : {}),
@@ -984,8 +1046,34 @@ export const RowBody = memo(function RowBody({
             {shortDay(locale, dayOf(item.updatedAt))}
           </div>
         );
-      default:
-        return null;
+      default: {
+        const own = ctx.fieldColumns.get(column);
+        if (own === undefined || !isFieldRef(column)) return null;
+        return (
+          <FieldCell
+            key={column}
+            field={own.field}
+            value={item.values?.[placeKey(own.place)]}
+            colIndex={at(column)}
+            cell={walked(column)}
+            edits={editsHere(column)}
+            people={ctx.people}
+            editor={
+              editing === column ? (
+                <FieldCellEditor
+                  {...editorOf(column)}
+                  column={column}
+                  field={own.field}
+                  value={item.values?.[placeKey(own.place)]}
+                  work={work}
+                  people={ctx.people}
+                  me={ctx.me}
+                />
+              ) : null
+            }
+          />
+        );
+      }
     }
   };
   return (

@@ -11,7 +11,10 @@
  * moves the rows below it; its height is read as drawn.
  */
 import { useId, useLayoutEffect, useRef } from 'react';
-import { labelsWorn, type SnapshotItem } from '@purlay/types';
+import { isFieldRef, labelsWorn, type FieldRef, type SnapshotItem } from '@purlay/types';
+import { fieldColumnOf, isChosenKind, valueWords } from '../fields/field-text';
+import { placeKey } from '../fields/field-values';
+import { knownPeople } from '../projects-api';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
@@ -28,7 +31,7 @@ const valueOf = (
   t: Translate,
   locale: Locale,
   work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
-  column: EditableColumn,
+  column: Exclude<EditableColumn, FieldRef>,
   item: SnapshotItem,
 ): string | null => {
   switch (column) {
@@ -82,13 +85,14 @@ const sentenceOf = (text: string, name: string, value: string | null): Sentence 
 export const conflictWords = (
   t: Translate,
   locale: Locale,
-  work: Pick<ProjectWork, 'project' | 'members' | 'labels'>,
+  work: Pick<ProjectWork, 'project' | 'members' | 'labels' | 'fields'>,
   column: EditableColumn,
   by: { readonly displayName: string } | null,
   current: SnapshotItem,
   wanted: SnapshotItem,
 ): ConflictWords => {
   const name = by?.displayName ?? t('projects.list.conflict.someone');
+  if (isFieldRef(column)) return valueConflictWords(t, locale, work, column, name, current, wanted);
   const field = t(`projects.list.conflict.field.${column}`);
   const theirs = valueOf(t, locale, work, column, current);
   const mine = valueOf(t, locale, work, column, wanted);
@@ -109,6 +113,56 @@ export const conflictWords = (
             isChosenColumn(column)
               ? 'projects.list.conflict.mineChosen'
               : 'projects.list.conflict.mineTyped',
+            { value: VALUE_SLOT },
+          ),
+      name,
+      mine,
+    ),
+  };
+};
+
+/**
+ * A project's field's two sentences (D-457), as an item's own field's: "Jonas Berg changed the Segment field to KOBİ while you
+ * were editing." and "Your change to Kurumsal wasn't saved.", the field by its name.
+ */
+const valueConflictWords = (
+  t: Translate,
+  locale: Locale,
+  work: Pick<ProjectWork, 'project' | 'members' | 'fields'>,
+  column: FieldRef,
+  name: string,
+  current: SnapshotItem,
+  wanted: SnapshotItem,
+): ConflictWords => {
+  const place = work.fields.findIndex((each) => fieldColumnOf(each) === column);
+  const field = work.fields[place];
+  const people = knownPeople(work.members, work.project.people) ?? [];
+  const valueIn = (item: SnapshotItem): string | null =>
+    field === undefined
+      ? null
+      : valueWords(t, locale, field, item.values?.[placeKey(place)], people);
+  const fieldName = field?.name ?? t('projects.work.field.fields');
+  const theirs = valueIn(current);
+  const mine = valueIn(wanted);
+  return {
+    theirs: sentenceOf(
+      theirs === null
+        ? t('projects.fields.conflict.cleared', { name: NAME_SLOT, field: fieldName })
+        : t('projects.fields.conflict.changed', {
+            name: NAME_SLOT,
+            field: fieldName,
+            value: VALUE_SLOT,
+          }),
+      name,
+      theirs,
+    ),
+    mine: sentenceOf(
+      mine === null
+        ? t('projects.fields.conflict.mineCleared', { field: fieldName })
+        : t(
+            field !== undefined && !isChosenKind(field.kind)
+              ? 'projects.list.conflict.mineTyped'
+              : 'projects.list.conflict.mineChosen',
             { value: VALUE_SLOT },
           ),
       name,

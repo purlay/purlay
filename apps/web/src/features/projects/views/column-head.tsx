@@ -32,6 +32,7 @@ import {
   LABELS_COLUMN,
   WIDTH_STEP,
   WIDTH_STEP_LARGE,
+  NO_OWN_WIDTHS,
   columnOf,
   columnTemplate,
   draggedWidth,
@@ -46,6 +47,7 @@ import {
   withWidth,
   type ColumnWidths,
   type ListColumnsState,
+  type OwnWidths,
 } from './list-columns';
 import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
 import { HeadGlyph, SortHead } from './sort-head';
@@ -108,8 +110,8 @@ export interface ColumnHeadsProps {
   readonly columns: ListColumnsState;
   /** How wide the List's frame is drawn, which the widths are pinned and capped against (`columnTemplate`). */
   readonly frame: number;
-  /** The width of the track after the last column (`columnTemplate`): the "+" that adds a field, 0 where there is none. */
-  readonly trailing?: number;
+  /** The widths of the drawn tracks that are no List column (`columnTemplate`): a project's fields, the "+" that adds one. */
+  readonly own?: OwnWidths;
   /** The List's frame, where the widths are written while they move. */
   readonly frameElement: React.RefObject<HTMLElement | null>;
   /** The roving tab stop's share for a head (`WindowedRows`). */
@@ -143,7 +145,7 @@ export const ColumnHeads = ({
   drawn,
   columns,
   frame,
-  trailing = 0,
+  own = NO_OWN_WIDTHS,
   frameElement,
   cell,
   facesOnly,
@@ -198,7 +200,7 @@ export const ColumnHeads = ({
   const drawWidths = (next: ColumnWidths): void => {
     const element = frameElement.current;
     if (element === null) return;
-    const layout = columnTemplate(drawn, next, frame, trailing);
+    const layout = columnTemplate(drawn, next, frame, own);
     element.style.setProperty('--cols', layout.template);
     element.toggleAttribute('data-pinned', layout.pinned);
     for (const group of element.querySelectorAll<HTMLElement>(
@@ -273,7 +275,7 @@ export const ColumnHeads = ({
     endWidthMode(true);
     // Read once Width… has kept its width: the drag works from the columns as they now are.
     const widths = widthsNow();
-    const grip = gripOf(drawn, widths, frame, key, trailing);
+    const grip = gripOf(drawn, widths, frame, key, own);
     if (grip === null) return;
     const held = event.currentTarget;
     held.setPointerCapture(event.pointerId);
@@ -425,7 +427,7 @@ export const ColumnHeads = ({
 
   /** What a head holds beside its words: its chevron, its grip, the line a carried head would land on. */
   const extras = (key: string, end: boolean): React.ReactNode => {
-    const grip = gripOf(drawn, widths, frame, key, trailing);
+    const grip = gripOf(drawn, widths, frame, key, own);
     const last = key === drawn.at(-1);
     const at = shown.indexOf(key);
     const moves = carry !== null && carry.key !== key;

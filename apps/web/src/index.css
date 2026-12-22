@@ -426,6 +426,27 @@
   max-height: var(--radix-dropdown-menu-content-available-height);
 }
 
+/*
+ * An empty field cell's hint, drawn from its own `data-hint` (D-458): the cell stays one node at rest, its words shown under the
+ * pointer and on the keyboard's focus only, where the person may fill it.
+ */
+@utility field-hint {
+  &::before {
+    content: attr(data-hint);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-ink-tertiary);
+    opacity: 0;
+    transition: opacity var(--duration-hover) var(--ease-standard);
+  }
+  &:hover::before,
+  &:focus-visible::before {
+    opacity: 1;
+  }
+}
+
 /* Words turned on their side, read bottom to top: a collapsed Board column's status pill (addendum Q5). */
 @utility text-sideways {
   writing-mode: vertical-rl;

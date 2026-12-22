@@ -4,7 +4,7 @@
  * sentence ends in its full stop, and the name and the values are phrases of their own, which the note line marks.
  */
 import { describe, expect, test } from 'bun:test';
-import type { SnapshotItem } from '@purlay/types';
+import type { ProjectField, SnapshotItem } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { tr } from '../../../i18n/catalogue/tr';
 import { createTranslate } from '../../../i18n/translate';
@@ -15,6 +15,23 @@ import { plainOf, type ConflictWords } from './project-views';
 
 const EN = createTranslate('en', en);
 const TR = createTranslate('tr', tr);
+const FIELDS: readonly ProjectField[] = [
+  {
+    id: id(950),
+    name: 'Segment',
+    kind: 'select',
+    options: [
+      { id: id(951), name: 'Kurumsal', tone: 'blue' },
+      { id: id(952), name: 'KOBİ', tone: 'green' },
+    ],
+  },
+  {
+    id: id(960),
+    name: 'Bedel',
+    kind: 'number',
+    number: { style: 'currency', currency: 'TRY', decimals: 0 },
+  },
+];
 const WORK = {
   project: PROJECT,
   members: MEMBERS,
@@ -22,6 +39,7 @@ const WORK = {
     { id: id(901), name: 'İstanbul', tone: 'blue' },
     { id: id(902), name: 'Acil', tone: 'red' },
   ],
+  fields: FIELDS,
 } as const;
 const AYSE = { displayName: 'Ayşe Yılmaz' };
 const EMPTY: SnapshotItem = {
@@ -140,5 +158,22 @@ describe('a conflict’s words', () => {
     expect(plainOf(conflictWords(EN, 'en', WORK, 'assignee', null, gone, EMPTY).theirs)).toBe(
       'Someone else changed the assignee to A former member while you were editing.',
     );
+  });
+
+  test('name a project’s field by its name, and its value as the field shows it (D-457)', () => {
+    const theirs = { ...FULL, values: { '0': 1, '1': 96_000 } };
+    const mine = { ...FULL, values: { '0': 0, '1': 412_500 } };
+    expect(read(conflictWords(TR, 'tr', WORK, `f:${id(950)}`, AYSE, theirs, mine))).toEqual({
+      theirs: 'Ayşe Yılmaz siz düzenlerken Segment alanını KOBİ olarak değiştirdi.',
+      mine: 'Seçtiğiniz Kurumsal kaydedilmedi.',
+    });
+    expect(plainOf(conflictWords(EN, 'en', WORK, `f:${id(960)}`, AYSE, theirs, mine).mine)).toBe(
+      'Your change to TRY\u00a0412,500 wasn’t saved.',
+    );
+    expect(
+      plainOf(
+        conflictWords(TR, 'tr', WORK, `f:${id(960)}`, AYSE, { ...FULL, values: {} }, mine).theirs,
+      ),
+    ).toBe('Ayşe Yılmaz siz düzenlerken Bedel alanını boşalttı.');
   });
 });

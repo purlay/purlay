@@ -1,7 +1,8 @@
 /**
  * A copy of the repository for a test of the document check to plant a defect in
  * (`check-docs-base-numbers.test.ts`, `check-docs-after-release.test.ts`), and what every test of the check shares: the
- * run and the edits a defect is planted with (also `check-docs.test.ts`, on the small tree of `testing/docs-tree.ts`).
+ * run and the edits a defect is planted with (also `check-docs.test.ts`, which plants on the small tree of
+ * `testing/docs-tree.ts` and copies the repository for its one whole-repository case).
  *
  * A copy is the whole tree, some four thousand files, so it is removed as soon as the test that made it ends
  * (`removeCopies` in an `afterEach`): left for one hook at the end, forty-five copies took 79 s to delete on a CI

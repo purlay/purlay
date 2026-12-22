@@ -11,14 +11,15 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { cpSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { DECISION, decisionFile, edit, run } from './check-docs-copy';
+import { join } from 'node:path';
+import { aCopy, DECISION, decisionFile, edit, removeCopies, run } from './check-docs-copy';
 import { aTree, removeTrees, SECTION, write } from './testing/docs-tree';
 
 /** A test starts Python two or three times, which under the load of the full suite passes the runner's five seconds. */
 setDefaultTimeout(30_000);
 
 afterEach(removeTrees);
+afterEach(removeCopies);
 
 const OK = { status: 0, output: expect.stringContaining('[ok]') as string };
 
@@ -43,8 +44,10 @@ const planted = (file: string, line: string): string => {
 };
 
 describe('the document check', () => {
+  // A copy of what git would commit: the check reads every file under it, and an ignored note on one machine is no
+  // part of the repository.
   test('passes on the repository as it is', () => {
-    expect(run(resolve('.'))).toEqual(OK);
+    expect(run(aCopy())).toEqual(OK);
   });
 
   test('passes on the tree the defects below are planted in', () => {

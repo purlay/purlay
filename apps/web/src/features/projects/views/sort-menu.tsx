@@ -20,6 +20,8 @@ import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import {
+  MENU_EDGE_PX,
+  MENU_GAP_PX,
   workMenuContentClasses,
   workMenuLabelClasses,
   workMenuSeparatorClasses,
@@ -135,8 +137,8 @@ export const SortMenu = ({
           // Its left edge stays under the button's while the button's words grow and shrink with the chain, so the rows do not
           // slide from under the pointer as keys are added (the approved prototype's place).
           align="start"
-          sideOffset={4}
-          collisionPadding={8}
+          sideOffset={MENU_GAP_PX}
+          collisionPadding={MENU_EDGE_PX}
           tabIndex={-1}
           onOpenAutoFocus={(event) => {
             if (!byPointer.current) return;

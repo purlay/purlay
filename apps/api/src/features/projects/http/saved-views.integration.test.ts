@@ -188,6 +188,13 @@ const DEFINITION: SavedViewDefinition = {
   density: 'spacious',
   // A Board view's hidden columns by key and its empty ones hidden (D-464), additive: kept and answered as any clause is.
   lanes: { hidden: ['01900000-0000-7000-8000-000000000001', 'nobody'], empty: 'hidden' },
+  // A List view's calculations under its fields (D-457, F8), additive: kept and answered as any clause is; a field's kind is
+  // not the server's to check, so a calculation stays whatever the field became.
+  calcs: {
+    'f:01900000-0000-7000-8000-0000000000f1': 'average',
+    'f:01900000-0000-7000-8000-0000000000f2': 'none',
+    'f:01900000-0000-7000-8000-0000000000f3': 'empty',
+  },
 };
 
 /** Makes a view and answers it; the make must succeed. */
@@ -1123,6 +1130,12 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         { v: 1, lanes: { hidden: ['a'.repeat(65)] } },
         { v: 1, lanes: { empty: 'shown' } },
         { v: 1, lanes: { hidden: ['nobody'], collapsed: ['nobody'] } },
+        // The calculations under the fields (F8): a clause that says nothing, a key not a field's, or a word not one.
+        { v: 1, calcs: {} },
+        { v: 1, calcs: { title: 'filled' } },
+        { v: 1, calcs: { 'f:01900000-0000-7000-8000-0000000000F1': 'sum' } },
+        { v: 1, calcs: { 'f:01900000-0000-7000-8000-0000000000f1': 'median' } },
+        { v: 1, calcs: { 'f:01900000-0000-7000-8000-0000000000f1': 'Sum' } },
       ])
         refusedOnDefinition(await make(wrong));
       // Accepted on a List view too, kept for the Board it may become, and stored as sent (D-464).

@@ -64,6 +64,12 @@ import {
 } from './fields';
 import { patchLabel, postLabel, putLabelOrder, removeLabel } from './labels';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
+import {
+  getWorkItemGitHub,
+  postWorkItemGitHubIssue,
+  postWorkItemGitHubLink,
+  STATUS_OF_OUTCOME,
+} from './work-item-github';
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
@@ -198,6 +204,39 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/work-items/:itemId/follow',
       async ({ request, params }) =>
         await putFollow(context, request, params.workspaceId, params.itemId, false),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/github',
+      async ({ request, params }) =>
+        await getWorkItemGitHub(context, request, params.workspaceId, params.itemId),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/work-items/:itemId/github',
+      async ({ request, params, body, set }) => {
+        const outcome = await postWorkItemGitHubIssue(
+          context,
+          request,
+          params.workspaceId,
+          params.itemId,
+          body,
+        );
+        set.status = STATUS_OF_OUTCOME[outcome.status];
+        return outcome;
+      },
+    )
+    .post(
+      '/api/workspaces/:workspaceId/work-items/:itemId/github/link',
+      async ({ request, params, body, set }) => {
+        const { link, created } = await postWorkItemGitHubLink(
+          context,
+          request,
+          params.workspaceId,
+          params.itemId,
+          body,
+        );
+        set.status = created ? 201 : 200;
+        return link;
+      },
     )
     .delete('/api/workspaces/:workspaceId/work-items/:itemId', async ({ request, params, set }) => {
       await removeWorkItem(context, request, params.workspaceId, params.itemId);

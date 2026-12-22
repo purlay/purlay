@@ -3998,6 +3998,310 @@ describe('integration: a project’s fields and the values its items hold in the
   );
 });
 
+describe('integration: a work item’s GitHub issue and the attempts to open one (projects/0032, D-454)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b321';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b322';
+  const AYSE = '00000000-0000-7000-8000-00000000a321';
+  const PROJECT = '00000000-0000-7000-8000-00000000c321';
+  const FOREIGN_PROJECT = '00000000-0000-7000-8000-00000000c322';
+  const A = '00000000-0000-7000-8000-00000000d321';
+  const B = '00000000-0000-7000-8000-00000000d322';
+  const FOREIGN = '00000000-0000-7000-8000-00000000d323';
+  const NEW_TABLES = ['work_item_github_links', 'work_item_github_operations'];
+  const DIGEST = 'a'.repeat(64);
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the fields left it: its files up to `0031`, under the set's own id. */
+  const atFields = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0031-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[01])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0032_projects_work_item_github.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  interface LinkRow {
+    readonly item: string;
+    readonly number: number;
+    readonly workspace?: string;
+    readonly repository?: number;
+    readonly kind?: string;
+    readonly state?: string;
+    readonly origin?: string;
+    readonly title?: string;
+  }
+
+  const link = (db: Kysely<unknown>, row: LinkRow): Promise<unknown> =>
+    sql`insert into work_item_github_links (work_item_id, workspace_id, repository_id, repository_full_name, kind,
+                                            number, title, state, state_at, origin, created_by)
+        values (${row.item}, ${row.workspace ?? WORKSPACE}, ${row.repository ?? 77}, 'acme/api',
+                ${row.kind ?? 'issue'}, ${row.number}, ${row.title ?? 'Karanlık mod'}, ${row.state ?? 'open'},
+                now(), ${row.origin ?? 'created'}, ${AYSE})`.execute(db);
+
+  interface OperationRow {
+    readonly item: string;
+    readonly status: string;
+    readonly workspace?: string;
+    readonly request?: string;
+    readonly reason?: string | null;
+    readonly issue?: number | null;
+    readonly digest?: string;
+  }
+
+  const operation = (db: Kysely<unknown>, row: OperationRow): Promise<unknown> => {
+    const request = row.request ?? crypto.randomUUID();
+    return sql`insert into work_item_github_operations (id, workspace_id, work_item_id, actor_id, client_request_id,
+                                                        content_digest, repository_id, repository_full_name, marker,
+                                                        status, reason, issue_number, created_at, updated_at)
+        values (${crypto.randomUUID()}, ${row.workspace ?? WORKSPACE}, ${row.item}, ${AYSE}, ${request},
+                ${row.digest ?? DIGEST}, 77, 'acme/api', ${`<!-- purlay:${request} -->`}, ${row.status},
+                ${row.reason ?? null}, ${row.issue ?? null}, now(), now())`.execute(db);
+  };
+
+  const links = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(work_item_id::text, 1) || ':' || kind || ':' || number || ':' || coalesce(right(created_by::text, 1), '-')
+               as line
+          from work_item_github_links order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const operations = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select right(work_item_id::text, 1) || ':' || status as line
+          from work_item_github_operations order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name = any(${NEW_TABLES})
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const indexes = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select indexname as name from pg_indexes
+         where schemaname = current_schema() and tablename = any(${NEW_TABLES})
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  /** A project of the workspace with two items, and one of another workspace with one. */
+  const seed = async (db: Kysely<unknown>): Promise<void> => {
+    await sql`insert into users (id, email, username, display_name)
+        values (${AYSE}, 'ayse-0032@example.test', 'ayse0032', 'Ayşe Yılmaz')`.execute(db);
+    await sql`insert into workspaces (id, name, slug) values
+        (${WORKSPACE}, 'Acme', 'acme-0032'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0032')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number) values
+        (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', 2), (${FOREIGN_PROJECT}, ${OTHER_WORKSPACE}, 'Başka', 'BSK', 1)`.execute(
+      db,
+    );
+    for (const [project, workspace] of [
+      [PROJECT, WORKSPACE],
+      [FOREIGN_PROJECT, OTHER_WORKSPACE],
+    ] as const) {
+      const type = crypto.randomUUID();
+      const status = crypto.randomUUID();
+      await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+          values (${type}, ${workspace}, ${project}, 'Görev', 0, 'task')`.execute(db);
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          values (${status}, ${workspace}, ${project}, 'Yapılacak', 0, 'open')`.execute(db);
+      const items = project === PROJECT ? [A, B] : [FOREIGN];
+      for (const [index, id] of items.entries())
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
+            values (${id}, ${workspace}, 'İş', ${project}, ${type}, ${status}, ${index + 1},
+                    ${index === 0 ? 'V' : 'W'})`.execute(db);
+    }
+  };
+
+  test(
+    'no item changes; the database holds one link an item and a GitHub item to one item of a workspace, a merge to a pull request and an opening to an issue, one undecided attempt an item and an attempt’s issue and reason to its status; deletes cascade as the header says; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atFields()]);
+        await seed(db);
+        const before = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by 1`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        const after = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by 1`.execute(db);
+        expect(after.rows).toEqual(before.rows);
+        expect(await tables(db)).toEqual(NEW_TABLES);
+        expect(await indexes(db)).toEqual([
+          'idx_work_item_github_links_created_by',
+          'idx_work_item_github_operations_actor',
+          'idx_work_item_github_operations_item',
+          'idx_work_item_github_operations_undecided',
+          'idx_work_item_github_operations_updated',
+          'work_item_github_links_github_item',
+          'work_item_github_links_pkey',
+          'work_item_github_operations_pkey',
+          'work_item_github_operations_request',
+        ]);
+
+        // A link: one an item; a GitHub item linked to one item of a workspace, and to another workspace's item too.
+        expect(await refusal(link(db, { item: A, number: 12 }))).toBe('none');
+        expect(await refusal(link(db, { item: A, number: 13 }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(link(db, { item: B, number: 12 }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(link(db, { item: B, number: 12, kind: 'pull', origin: 'linked' })),
+        ).toBe('none');
+        expect(
+          await refusal(link(db, { item: FOREIGN, number: 12, workspace: OTHER_WORKSPACE })),
+        ).toBe('none');
+        await sql`delete from work_item_github_links where work_item_id in (${B}, ${FOREIGN})`.execute(
+          db,
+        );
+        // Another workspace's item, named under this workspace, is not a key that holds.
+        expect(await refusal(link(db, { item: FOREIGN, number: 14 }))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        // Merged is a pull request's; an opening from an item is an issue's; a title GitHub's length at most.
+        expect(await refusal(link(db, { item: B, number: 15, state: 'merged' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(link(db, { item: B, number: 15, kind: 'pull' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(link(db, { item: B, number: 15, title: 'ş'.repeat(257) }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(link(db, { item: B, number: 15, repository: 0 }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(link(db, { item: B, number: 0 }))).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            link(db, {
+              item: B,
+              number: 15,
+              kind: 'pull',
+              state: 'merged',
+              origin: 'linked',
+              title: 'ş'.repeat(256),
+            }),
+          ),
+        ).toBe('none');
+
+        // An attempt: one undecided an item, whoever made it; a decided one leaves room for the next.
+        const request = crypto.randomUUID();
+        expect(await refusal(operation(db, { item: A, status: 'pending', request }))).toBe('none');
+        expect(await refusal(operation(db, { item: A, status: 'unknown' }))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        expect(await refusal(operation(db, { item: B, status: 'pending', request }))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        expect(await refusal(operation(db, { item: A, status: 'created', issue: 12 }))).toBe(
+          'none',
+        );
+        expect(
+          await refusal(operation(db, { item: A, status: 'refused', reason: 'no-access' })),
+        ).toBe('none');
+        // A created attempt names its issue; a refused one its reason; nothing else either.
+        expect(await refusal(operation(db, { item: B, status: 'created' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(operation(db, { item: B, status: 'refused' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(
+          await refusal(operation(db, { item: B, status: 'pending', reason: 'no-access' })),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(operation(db, { item: B, status: 'unknown', issue: 3 }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(operation(db, { item: B, status: 'waiting' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(
+          await refusal(operation(db, { item: B, status: 'pending', digest: 'A'.repeat(64) })),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(operation(db, { item: FOREIGN, status: 'pending' }))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await operations(db)).toEqual(['1:created', '1:pending', '1:refused']);
+
+        // The account's row gone: its link names nobody, its attempts go. (An erasure soft-deletes the account, so both keep
+        // naming it: D-256.)
+        expect(await refusal(operation(db, { item: B, status: 'pending' }))).toBe('none');
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        expect(await links(db)).toEqual(['1:issue:12:-', '2:pull:15:-']);
+        expect(await operations(db)).toEqual([]);
+        // An item's delete takes its link; the workspace's delete, the purge's last step, takes the rest.
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0032b@example.test', 'ayse0032b', 'Ayşe Yılmaz')`.execute(db);
+        expect(await refusal(operation(db, { item: B, status: 'pending' }))).toBe('none');
+        await sql`delete from work_items where id = ${B}`.execute(db);
+        expect(await links(db)).toEqual(['1:issue:12:-']);
+        expect(await operations(db)).toEqual([]);
+        expect(
+          await refusal(link(db, { item: FOREIGN, number: 12, workspace: OTHER_WORKSPACE })),
+        ).toBe('none');
+        await sql`delete from workspaces where id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(await links(db)).toEqual(['1:issue:12:-']);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(NEW_TABLES);
+
+        // The way back the header gives: both tables go, every link and attempt with them; every item stays.
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        expect(await indexes(db)).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: A }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(NEW_TABLES);
+        expect(await refusal(link(db, { item: A, number: 12 }))).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

@@ -1271,6 +1271,8 @@ export const en = {
   'audit.action.work_item.link_removed': '{actor} removed a link between two items',
   'audit.action.work_item.block_overridden':
     '{actor} finished an item while something blocking it was open',
+  'audit.action.work_item.issue_created': '{actor} opened a GitHub issue for an item',
+  'audit.action.work_item.github_linked': '{actor} linked GitHub work to an item',
   'audit.action.comment.deleted': '{actor} deleted somebody else’s comment on an item',
   'audit.action.project.created': '{actor} made a project',
   'audit.action.project.deleted': '{actor} deleted a project',
@@ -1315,6 +1317,8 @@ export const en = {
   'audit.kind.work_item.link_added': 'Items linked',
   'audit.kind.work_item.link_removed': 'Link between items removed',
   'audit.kind.work_item.block_overridden': 'Item finished over a blocker',
+  'audit.kind.work_item.issue_created': 'GitHub issue opened for an item',
+  'audit.kind.work_item.github_linked': 'GitHub work linked to an item',
   'audit.kind.comment.deleted': 'Comment deleted',
   'audit.kind.project.created': 'Project made',
   'audit.kind.project.deleted': 'Project deleted',

@@ -1070,10 +1070,12 @@ describe('the audit log', () => {
       audit: () =>
         Promise.resolve(
           page([
-            anEntry(5, { action: 'work_item.priority_changed', ...item }),
-            anEntry(4, { action: 'work_item.link_added', ...item }),
-            anEntry(3, { action: 'work_item.link_removed', ...item }),
-            anEntry(2, { action: 'work_item.block_overridden', ...item }),
+            anEntry(7, { action: 'work_item.priority_changed', ...item }),
+            anEntry(6, { action: 'work_item.link_added', ...item }),
+            anEntry(5, { action: 'work_item.link_removed', ...item }),
+            anEntry(4, { action: 'work_item.block_overridden', ...item }),
+            anEntry(3, { action: 'work_item.issue_created', ...item }),
+            anEntry(2, { action: 'work_item.github_linked', ...item }),
             anEntry(1, { action: 'comment.deleted', targetType: 'comment', targetId: entryId(61) }),
           ]),
         ),
@@ -1083,6 +1085,8 @@ describe('the audit log', () => {
       `${ME.displayName} linked two items`,
       `${ME.displayName} removed a link between two items`,
       `${ME.displayName} finished an item while something blocking it was open`,
+      `${ME.displayName} opened a GitHub issue for an item`,
+      `${ME.displayName} linked GitHub work to an item`,
       `${ME.displayName} deleted somebody else’s comment on an item`,
     ]);
   });

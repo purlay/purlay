@@ -605,7 +605,7 @@ describe('the workers of the modules a process runs', () => {
   const namesOf = (running: readonly BundledModule[]): string[] =>
     compose(running, carried).workers.map(({ module, name }) => `${module}/${name}`);
 
-  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
+  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450), the sweep of its GitHub attempts (D-454) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
     expect(namesOf([chatModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
@@ -619,11 +619,13 @@ describe('the workers of the modules a process runs', () => {
       'chat/deliver:urgent-repeats',
       'projects/check:dates',
       'projects/return:later',
+      'projects/sweep:github-operations',
       'projects/outbox:consume',
     ]);
     expect(namesOf([projectsModule])).toEqual([
       'projects/check:dates',
       'projects/return:later',
+      'projects/sweep:github-operations',
       'projects/outbox:consume',
     ]);
     expect(namesOf([])).toEqual([]);

@@ -231,6 +231,17 @@ export const ErrorCode = Type.Union([
   Type.Literal('IDEA_ALREADY_CONVERTED'),
   /** The workspace already holds as many ideas as it may: a capture waits for room, by a delete (D-450 §3). */
   Type.Literal('IDEAS_LIMIT'),
+  /**
+   * The item is not what reaches GitHub: only an idea's first work item — its single item or its epic — of an idea decided Yap
+   * opens or links an issue (D-454 §2).
+   */
+  Type.Literal('WORK_ITEM_NOT_IDEA_WORK'),
+  /**
+   * The item already points at a GitHub issue or pull request, or an issue is being opened for it now: an item has one (D-454).
+   */
+  Type.Literal('WORK_ITEM_GITHUB_LINKED'),
+  /** The GitHub issue or pull request is already linked to another work item of this workspace (D-454). */
+  Type.Literal('GITHUB_WORK_LINKED_ELSEWHERE'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -542,6 +553,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   IDEA_UNDO_UNAVAILABLE: 409,
   IDEA_ALREADY_CONVERTED: 409,
   IDEAS_LIMIT: 409,
+  WORK_ITEM_NOT_IDEA_WORK: 409,
+  WORK_ITEM_GITHUB_LINKED: 409,
+  GITHUB_WORK_LINKED_ELSEWHERE: 409,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,

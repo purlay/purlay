@@ -484,6 +484,36 @@ const aTenant = async (
     source: 'web',
   });
   expect(freshIdea.status).toBe(201);
+  // A fifth, decided Yap and made work, with no GitHub issue yet: what opening or linking one acts on (D-454).
+  const workIdeaId = messageId(new Date(NOW.getTime() + 5));
+  const workIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
+    id: workIdeaId,
+    title: 'Crossing to GitHub',
+    detail: { kind: 'idea' },
+    source: 'web',
+  });
+  expect(workIdea.status).toBe(201);
+  const workYap = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/ideas/${workIdeaId}/decision`,
+    cookie,
+    { value: 'do', basedOn: null },
+  );
+  expect(workYap.status).toBe(200);
+  const work = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/ideas/${workIdeaId}/convert`,
+    cookie,
+    { id: messageId(new Date(NOW.getTime() + 6)), projectId, shape: 'single' },
+  );
+  expect(work.status).toBe(201);
+  const {
+    items: [ideaWork],
+  } = (await work.json()) as { items: { id: string }[] };
+  if (ideaWork === undefined) throw new Error('the convert made no work');
+  const ideaWorkItemId = ideaWork.id;
   // An incoming webhook to revoke (D-245).
   const hook = await call(db, 'POST', `/api/channels/${channelId}/incoming-webhooks`, cookie, {
     name: 'CI',
@@ -621,6 +651,7 @@ const aTenant = async (
     laterEventId,
     doIdeaId,
     freshIdeaId,
+    ideaWorkItemId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -799,6 +830,8 @@ export const crossTenantPart = (
           return { ...ids, ideaId: ids.doIdeaId };
         if (crossing.freshIdea === true && ids.freshIdeaId !== undefined)
           return { ...ids, ideaId: ids.freshIdeaId };
+        if (crossing.ideaWork === true && ids.ideaWorkItemId !== undefined)
+          return { ...ids, itemId: ids.ideaWorkItemId };
         return ids;
       };
 

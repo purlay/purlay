@@ -290,6 +290,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'IDEA_UNDO_UNAVAILABLE':
     case 'IDEA_ALREADY_CONVERTED':
     case 'IDEAS_LIMIT':
+    // GitHub for ideas' work (D-454): the step that says them in words of its own is built with its screens.
+    case 'WORK_ITEM_NOT_IDEA_WORK':
+    case 'WORK_ITEM_GITHUB_LINKED':
+    case 'GITHUB_WORK_LINKED_ELSEWHERE':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

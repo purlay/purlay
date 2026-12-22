@@ -1295,6 +1295,39 @@ export interface WorkItemFollowers {
   workspace_id: string;
 }
 
+export interface WorkItemGithubLinks {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  kind: string;
+  number: number;
+  origin: string;
+  repository_full_name: string;
+  repository_id: Int8;
+  state: string;
+  state_at: Timestamp;
+  title: string;
+  work_item_id: string;
+  workspace_id: string;
+}
+
+export interface WorkItemGithubOperations {
+  actor_id: string | null;
+  attempts: Generated<number>;
+  client_request_id: string;
+  content_digest: string;
+  created_at: Timestamp;
+  id: string;
+  issue_number: number | null;
+  marker: string;
+  reason: string | null;
+  repository_full_name: string;
+  repository_id: Int8;
+  status: string;
+  updated_at: Timestamp;
+  work_item_id: string;
+  workspace_id: string;
+}
+
 export interface WorkItemLabels {
   label_id: string;
   position: number;
@@ -1965,6 +1998,8 @@ export interface DB {
   work_item_field_choices: WorkItemFieldChoices;
   work_item_field_values: WorkItemFieldValues;
   work_item_followers: WorkItemFollowers;
+  work_item_github_links: WorkItemGithubLinks;
+  work_item_github_operations: WorkItemGithubOperations;
   work_item_labels: WorkItemLabels;
   work_item_links: WorkItemLinks;
   work_item_references: WorkItemReferences;

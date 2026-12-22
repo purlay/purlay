@@ -240,6 +240,10 @@ const excluded = {
     'an item’s values are the work’s, a person field’s too, in the workspace’s export, not a person’s',
   work_item_field_choices:
     'the options an item ticks are the work’s, in the workspace’s export, not a person’s',
+  work_item_github_links:
+    'the GitHub work an item points at: the team’s record, in the workspace’s export (D-454)',
+  work_item_github_operations:
+    'a bounded idempotency record of opening an issue for an item: nobody’s record (D-454)',
 } as const satisfies Readonly<Record<string, string>>;
 
 export const projectsPersonalExport = {

@@ -32,6 +32,7 @@ import { sendMessage } from './features/chat/messages/messages';
 import { purgeRetention } from './features/chat/messages/retention-purge';
 import { deliverScheduled } from './features/chat/scheduled/delivery';
 import { sweepGitHubDeliveries, sweepLinkPreviews } from './features/chat/sweeps';
+import { sweepGitHubOperations } from './features/projects/work-item-github';
 import { sweepObjectDeletions } from './modules/attachments/deletions';
 import { storeUpload } from './modules/attachments/uploads';
 import { recordAudit } from './modules/audit/audit';
@@ -201,6 +202,38 @@ const anInboxEntry = async (
       subject_id: entry.subjectId ?? anId(),
       read_at: entry.read ? entry.at : null,
       created_at: entry.at,
+    })
+    .execute();
+};
+
+/** An attempt of ada's to open an item's GitHub issue, on an item of its own, last changed at `at`, found by `marker`. */
+const aWorkItemGitHubOperation = async (
+  db: Transaction,
+  world: World,
+  marker: string,
+  at: Date,
+): Promise<void> => {
+  const item = crypto.randomUUID();
+  await db
+    .insertInto('work_items')
+    .values({ id: item, workspace_id: world.workspaceId, title: 'to GitHub', created_by: null })
+    .execute();
+  await db
+    .insertInto('work_item_github_operations')
+    .values({
+      id: crypto.randomUUID(),
+      workspace_id: world.workspaceId,
+      work_item_id: item,
+      actor_id: world.adaId,
+      client_request_id: crypto.randomUUID(),
+      content_digest: 'ab'.repeat(32),
+      repository_id: '77',
+      repository_full_name: 'acme/api',
+      marker,
+      status: 'refused',
+      reason: 'not-created',
+      created_at: at,
+      updated_at: at,
     })
     .execute();
 };
@@ -1826,6 +1859,39 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // The GitHub issue ada linked to an item stays the work's, under the anonymised account (D-454, `projects/0032`).
+  work_item_github_links: by('work_item_github_links', 'created_by', adas, async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'to GitHub', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_github_links')
+      .values({
+        work_item_id: item,
+        workspace_id: world.workspaceId,
+        repository_id: '77',
+        repository_full_name: 'acme/api',
+        kind: 'issue',
+        number: 1,
+        title: 'An issue',
+        state: 'open',
+        state_at: NOW,
+        origin: 'linked',
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  // An attempt ada made to open an item's issue stays until its sweep, under the anonymised account (D-454, `projects/0032`).
+  work_item_github_operations: by(
+    'work_item_github_operations',
+    'actor_id',
+    adas,
+    async (db, world) => {
+      await aWorkItemGitHubOperation(db, world, crypto.randomUUID(), NOW);
+    },
+  ),
   // A link ada made between two items stays the work's, under the anonymised account (plan G2, `projects/0024`).
   work_item_links: by('work_item_links', 'created_by', adas, async (db, world) => {
     const [blocker, blocked] = [anId(), anId()];
@@ -2153,6 +2219,16 @@ const SWEEPS = {
   },
   'sweep:github-deliveries': async (db: Transaction) => {
     await sweepGitHubDeliveries({ database: db, clock });
+  },
+  // Projects' worker sweeps a workspace at a time: here each workspace that holds one of the probe's attempts.
+  'sweep:github-operations': async (db: Transaction) => {
+    const workspaces = await db
+      .selectFrom('work_item_github_operations')
+      .select('workspace_id')
+      .distinct()
+      .where('marker', 'in', [EXPIRED.mark, KEPT.mark])
+      .execute();
+    for (const { workspace_id } of workspaces) await sweepGitHubOperations(db, clock, workspace_id);
   },
   'sweep:deletions': async (db: Transaction) => {
     await sweepObjectDeletions({
@@ -2535,6 +2611,14 @@ const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
           updated_at: row.at,
         })
         .execute();
+    },
+  ),
+  work_item_github_operations: marked(
+    'sweep:github-operations',
+    'work_item_github_operations',
+    'marker',
+    async (db, world, row) => {
+      await aWorkItemGitHubOperation(db, world, row.mark, row.at);
     },
   ),
   // Due at the database's `now()`, not the test's clock: a key is due when the row is written, or an hour on, as an

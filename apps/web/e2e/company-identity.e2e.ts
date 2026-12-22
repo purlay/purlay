@@ -77,6 +77,9 @@ test('an owner verifies DNS, tests and enables a provider, links an identity and
     await expect(
       providers.getByRole('button', { name: 'Enable sign-in', exact: true }),
     ).toBeDisabled();
+    // The list can take the new provider from the live update before the save answers; the form, and the secret
+    // typed into it, leave only then. The page is read for the secret once the form has gone.
+    await expect(page.getByLabel('Client secret', { exact: true })).toHaveCount(0);
     expect(await page.content()).not.toContain(world.oidc.clientSecret);
     await providers.getByRole('button', { name: 'Test sign-in', exact: true }).click();
     await expect(providers.getByText('Test passed; sign-in is off', { exact: true })).toBeVisible();

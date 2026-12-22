@@ -138,7 +138,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   line under the bar says how to make one's own; otherwise a once-only hint stands beside + View the first time a view is
   changed. The Board has Group (its
   columns by status, or by assignee: oneself first, then by name, a former member, Nobody last; a card carried to a
-  person's column is given to them) and Sort, both kept by a saved Board view. A change of
+  person's column is given to them; or by priority: Urgent, High, Medium, Low, No priority last, a card carried to a
+  column taking its priority) and Sort, both kept by a saved Board view. A change of
   filter, grouping or sort is the person's own until saved: a dot on the tab and **Modified · Reset · Save view** (Save as
   new view… where the person may not change the view, or where the view keeps options this version cannot show, which
   Modified's tip then says, D-431), held in the address as what differs from the view (an empty value
@@ -2195,12 +2196,17 @@ List's bulk bar acts on them, and a drag of a chosen card carries every chosen c
 once with one Undo.
 The Board's **Fields** are chosen in its **Card options**, a card's lines (assignee, due, priority, estimate, sub-items, dependencies,
 comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
-columns are not statuses, so never on today's Board; the person's own on the device) and set the density (the view's, the List's too, D-436).
+columns are not statuses; neither where the columns already say it; the person's own on the device) and set the density (the view's, the List's too, D-436).
 Under "Shown on the card", **This project's fields (n/8)** checks which of the project's fields a card of the view shows (D-457, F7):
 none until checked, so a new field starts hidden; Add field for who manages fields. A card's values stand on one line under its
 badges, in the List cell's marks (a choice's dot and name, a person's face, an amount or a day after its glyph, a ticked box as
 "✓ <field>"), an empty value taking no room, each field named under the pointer and in the card's name; in a windowed column the
-line stays one line and is cut at its edge. **Group** offers the project's single-select fields after Status and Assignee: a column
+line stays one line and is cut at its edge. **Group** offers **Priority** after Status and Assignee (#2209): a column per
+priority in the List's group order, each head the List's priority group pill (Urgent's solid red with "!", the others' bars in
+their hue), **No priority** last; a card does not repeat its priority there; a card (or every chosen card) carried to a column
+takes that priority through the one change a status drag uses, said with Undo (one already at it is skipped, a guest carries
+none); a column's Add makes an item of its priority; hidden columns are kept by the priority's key (`urgent`, `high`,
+`medium`, `low`, `none`). Then the project's single-select fields: a column
 per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
 option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
 Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed

@@ -765,7 +765,7 @@ describe('the keyboard (UX §7)', () => {
     view.unmountAll();
   });
 
-  test('with single keys off (D-453), T and R do nothing and draw no key; Esc and ⌘⇧R still work', async () => {
+  test('with single keys off (D-453), T and R do nothing and draw no key; Esc still closes the thread', async () => {
     const storage = memoryStorage();
     storage.setItem(singleKeysKey(ME.id), 'off');
     const view = await mount({ storage });

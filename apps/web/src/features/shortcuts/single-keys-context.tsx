@@ -1,8 +1,8 @@
 /**
  * The person's single-key setting (D-453), held for the signed-in page and kept in the browser (`single-keys.ts`).
  *
- * Every module's single-key layer asks `allowed`, the one gate, and draws its key caps and `aria-keyshortcuts` through `shown`;
- * no layer reads the setting itself. `allowed` is the same function for as long as the person is signed in and reads the setting
+ * Every module's single-key layer asks `allowed`, the one gate, and draws its key caps and `aria-keyshortcuts` through `shown`
+ * (or, for a hint line of several caps, `on`). `allowed` is the same function for as long as the person is signed in and reads the setting
  * as it is at the press, so a listener bound once (the screen's keys, a feed's) never asks a stale copy. A change in another tab
  * of the same browser applies here too. A page without storage, or whose storage refuses, keeps the choice for as long as it is
  * open and leaves one inspectable note (`noteStorageFailure`). With nothing above it the hook says on and changes nothing, so a

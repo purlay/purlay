@@ -41,7 +41,8 @@ if it needed a new place.
   digit, so the Timeline's `+` and `−` and every key with a modifier are never the gate's.
 - **Every layer found**, not only the two the decision named: Projects' screen and row keys and Fikirler's (with the review
   session's), My work's `M`, the Calendar's `N` and `T`, the Timeline's `T`, and chat's `T`, `R` and `E` on a message. A single
-  key added later (chat's `F`, should it ever act outside its menu) reads the same `allowed`; there is no second place to ask.
+  key added later (chat's `F`, should it ever act outside its menu, or Fikirler's `B`, named in §1 but bound by no screen yet)
+  reads the same `allowed`; there is no second place to ask.
 - **Not the gate's: the keys of an open menu** (a status menu's digits, the priority menu's, a split button's), its own
   accelerators while it holds the focus, as the design's table has chat's `F` ("in the menu"). They are active only while their
   control has the focus, which WCAG 2.1.4 allows.

@@ -300,6 +300,67 @@ describe('integration: a chat message becomes an idea', () => {
     });
   });
 
+  test('a private channel’s or a direct message’s message stays there: 403 IDEA_SOURCE_NOT_PUBLIC to its reader, before the body is read, and nothing to find', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const quiet = await aRoom(db, ['ada', 'bob'], { type: 'private', outsiders: ['oli'] });
+      const inQuiet = await aMessage(db, quiet, 'ada', 'Özel kanalda söylendi');
+      const direct = await aRoom(db, ['cem', 'dua'], { type: 'direct_message' });
+      const inDirect = await aMessage(db, direct, 'cem', 'İkimiz arasında');
+      const refused = { status: 403, code: 'IDEA_SOURCE_NOT_PUBLIC' };
+      const bob = await cookieOf(db, memberOf(quiet, 'bob').userId);
+      const dua = await cookieOf(db, memberOf(direct, 'dua').userId);
+      for (const body of [{ id: anId(), title: 'Fikir' }, { title: '' }]) {
+        // A member of the private channel, and the author too.
+        expect(outcome(await call('POST', ideaPath(inQuiet), bob, body))).toEqual(refused);
+        expect(
+          outcome(
+            await call(
+              'POST',
+              ideaPath(inQuiet),
+              await cookieOf(db, memberOf(quiet, 'ada').userId),
+              body,
+            ),
+          ),
+        ).toEqual(refused);
+        // Either side of the direct message.
+        expect(outcome(await call('POST', ideaPath(inDirect), dua, body))).toEqual(refused);
+        // Who cannot read it is told nothing new: the one 404 of a message.
+        const oli = quiet.outsiders['oli'];
+        if (oli === undefined) throw new Error('no oli');
+        expect(
+          outcome(await call('POST', ideaPath(inQuiet), await cookieOf(db, oli.userId), body)),
+        ).toEqual({ status: 404, code: 'MESSAGE_NOT_FOUND' });
+      }
+      expect(await rowsOf(db, inQuiet)).toEqual([]);
+      expect(await rowsOf(db, inDirect)).toEqual([]);
+      // The menu's question has the one answer for them: no idea.
+      for (const [room, message, cookie] of [
+        [quiet, inQuiet, bob],
+        [direct, inDirect, dua],
+      ] as const) {
+        const found = await call(
+          'GET',
+          `/api/workspaces/${room.workspaceId}/ideas?messageId=${message}`,
+          cookie,
+        );
+        expect(found.status).toBe(200);
+        expect((found.body as IdeaPage).data).toEqual([]);
+      }
+      // A public channel's message still becomes one.
+      const open = await aRoom(db, ['ada']);
+      const said = await aMessage(db, open, 'ada', 'Herkese açık');
+      expect(
+        (
+          await call('POST', ideaPath(said), await cookieOf(db, memberOf(open, 'ada').userId), {
+            id: anId(),
+            title: 'Herkese açık',
+          })
+        ).status,
+      ).toBe(201);
+    });
+  });
+
   test('the body is held to its contract: a title of one line, 1 to 200 characters; Unicode is kept as sent', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

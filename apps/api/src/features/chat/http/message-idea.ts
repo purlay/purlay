@@ -6,8 +6,9 @@
  * read: a session, then the message as `requireMessageById` finds it for the caller — one that is not there, is deleted, is in
  * another workspace or in a channel the caller cannot read is the one `404 MESSAGE_NOT_FOUND`, never a `403` — then the caller's
  * membership of the message's workspace, then the door (`404 ROUTE_NOT_FOUND` where projects is not run or not granted to the
- * workspace, as its own routes are), then whom the door refuses (a guest, `403 FORBIDDEN`). Only then is the body read. The check
- * and the capture are one transaction.
+ * workspace, as its own routes are), then whom the door refuses (a guest, `403 FORBIDDEN`), then where it was said: a private
+ * channel's or a direct message's message is `403 IDEA_SOURCE_NOT_PUBLIC` (the owner, 2026-12-22), told only to whom it is
+ * readable. Only then is the body read. The check and the capture are one transaction.
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { IdeaFromMessageRequest } from '@purlay/types';
@@ -23,6 +24,12 @@ import type { ChatRouteDependencies } from './dependencies';
 
 const noDoor = (): AppError => new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
 
+const notPublic = (): AppError =>
+  new AppError({
+    code: 'IDEA_SOURCE_NOT_PUBLIC',
+    message: 'Only a public channel’s message becomes an idea.',
+  });
+
 const postMessageIdea = async (
   { auth, database, clock, ports }: ChatRouteDependencies,
   request: Request,
@@ -37,6 +44,9 @@ const postMessageIdea = async (
     const ideas = ports.of(context)['projects.ideas'];
     if (ideas === undefined) throw noDoor();
     ideas.admits(context);
+    // What was said in a private channel or a direct message stays there (the owner, 2026-12-22). Said to a reader alone: the
+    // message was found for this caller above, so this tells nothing they could not read.
+    if (channel.channelType !== 'public') throw notPublic();
     const input = validated(IdeaFromMessageRequest, body, IN_CHARACTERS);
     // The message's transaction, handed by hand: the door writes, and its write commits with this check or not at all.
     return await ideas.capture({

@@ -24,6 +24,23 @@ the one that knows: projects knows nothing of chat (design §6.9).
 4. **`POST /ideas` keeps refusing a client's `source: 'chat'`** (`400` on `source`): an id that no one checked is never stored.
    The wire's `CaptureIdeaRequest` keeps its chat shape (`origin` reads the same), so nothing a client sends changes.
 
+5. **On the web, the same direction.** Chat's message menu names no module: a manifest adds an item with `messageAction`
+   (its words, glyph, key and a `load` of the module's own small chunk), read through `messageActionsOf`. What the item leaves
+   is the core's, so chat draws it without the module: the note under the message for the person who converted it
+   (`modules/message-notes.ts`, kept for the page's life, never sent) and the edit dialog, which the shell draws inside the
+   workspace (`modules/module-layer.tsx`) so it outlives the menu, the row and the toast. A guest is offered nothing and the
+   chunk is never asked for. The note is the converter's alone; a note every reader sees needs a field chat stores, a later
+   wave.
+
+**Amended (the owner, 2026-12-22): a public channel's message alone.** An idea is read by the whole workspace, and a private
+channel's or a direct message's words are not. So such a message does not become an idea: chat's route refuses it with `403
+IDEA_SOURCE_NOT_PUBLIC` after the door and the guest check, before the body is read, and only to a caller who reads the message
+(anyone else has the one `404 MESSAGE_NOT_FOUND`, so the answer says nothing they could not read). On the web the manifest's
+`publicChannelsOnly` keeps the item, its `F` and its request off such a message's menu; a channel whose type is not yet known is
+taken for one that is not public. A channel's type never changes (`UpdateChannelRequest` has none), so no idea comes from such a message, and `GET
+…/ideas?messageId=`, which reads by the message alone, finds none for it. Were a type ever to change, that lookup would have to
+ask chat whether the caller reads the message, as the capture does.
+
 **Rejected.**
 
 - *Projects asks a chat port* (the plan): the cycle above. Breaking it by letting `startOrder` start mutual optional partners

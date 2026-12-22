@@ -294,6 +294,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'WORK_ITEM_NOT_IDEA_WORK':
     case 'WORK_ITEM_GITHUB_LINKED':
     case 'GITHUB_WORK_LINKED_ELSEWHERE':
+    // A private channel's or a direct message's message (D-460): its menu never offers it, so only a stale page meets it.
+    case 'IDEA_SOURCE_NOT_PUBLIC':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

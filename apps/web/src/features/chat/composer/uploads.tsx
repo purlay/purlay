@@ -369,6 +369,7 @@ const uploadRefusal = (
     case 'WORK_ITEM_NOT_IDEA_WORK':
     case 'WORK_ITEM_GITHUB_LINKED':
     case 'GITHUB_WORK_LINKED_ELSEWHERE':
+    case 'IDEA_SOURCE_NOT_PUBLIC':
     case 'LINK_NOT_FOUND':
     case 'LINK_EXISTS':
     case 'LINK_CYCLE':

@@ -242,6 +242,12 @@ export const ErrorCode = Type.Union([
   Type.Literal('WORK_ITEM_GITHUB_LINKED'),
   /** The GitHub issue or pull request is already linked to another work item of this workspace (D-454). */
   Type.Literal('GITHUB_WORK_LINKED_ELSEWHERE'),
+  /**
+   * A message of a private channel or of a direct message, which the caller reads, asked to become an idea: what was said there
+   * stays there, so only a public channel's message becomes one (the owner, 2026-12-22, D-460). Said only to whom the message
+   * is already readable; any other caller has the one `404 MESSAGE_NOT_FOUND`.
+   */
+  Type.Literal('IDEA_SOURCE_NOT_PUBLIC'),
   /** A link between items that is not there, or not in this workspace (plan G2). */
   Type.Literal('LINK_NOT_FOUND'),
   /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
@@ -556,6 +562,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   WORK_ITEM_NOT_IDEA_WORK: 409,
   WORK_ITEM_GITHUB_LINKED: 409,
   GITHUB_WORK_LINKED_ELSEWHERE: 409,
+  IDEA_SOURCE_NOT_PUBLIC: 403,
   LINK_NOT_FOUND: 404,
   LINK_EXISTS: 409,
   LINK_CYCLE: 409,

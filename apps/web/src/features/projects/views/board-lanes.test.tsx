@@ -98,6 +98,21 @@ describe('a Board view’s hidden columns (D-464)', () => {
     await leave(world);
   });
 
+  test('a guest, who changes nothing in the project, hides a column too: a choice of their own view', async () => {
+    const world = await open({ path: '?view=board', guest: true });
+    await person().click(within(world.main()).getByRole('button', { name: 'More for Done' }));
+    const menu = await world.view.findByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((choice) => choice.textContent),
+    ).toEqual(['Collapse column', 'Hide column']);
+    await person().click(within(menu).getByRole('menuitem', { name: 'Hide column' }));
+    await settle();
+    expect(lanesParam(world)).toBe(DONE);
+    await leave(world);
+  });
+
   test('the hidden columns’ menu shows one again, its menu then holding the focus, and Show all columns the rest', async () => {
     const world = await open({ path: `?view=board&lanes=${DOING},${DONE}` });
     expect(columnNames(world)).toEqual(['To do, 2 items']);
@@ -212,6 +227,15 @@ describe('a Board view’s hidden columns (D-464)', () => {
       (each) => each.tabIndex === 0,
     );
     expect(stops.map((each) => each.getAttribute('aria-label')?.split(' ')[0])).toEqual(['IZM-5']);
+    // The focus goes to the card beside where it was, as for a card a filter takes away, never to the page.
+    expectFocusOn(must(stops[0]));
+    // Its menu still reaches every status, the hidden one among them.
+    await person().click(within(must(stops[0])).getByRole('button', { name: 'More for IZM-5' }));
+    expect(
+      (await world.view.findAllByRole('menuitemradio')).map((choice) => choice.textContent),
+    ).toEqual(['To do', 'In progress2', 'Done3']);
+    await person().keyboard('{Escape}');
+    await settle();
     await person().click(must(hiddenButton(world)));
     await person().click(await world.view.findByRole('menuitem', { name: 'Show Done' }));
     await settle();

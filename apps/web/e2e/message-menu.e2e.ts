@@ -78,8 +78,9 @@ test.describe('a message’s More menu', () => {
         expect((box?.y ?? 0) + (box?.height ?? Infinity)).toBeLessThanOrEqual(window.height);
 
         const overflows = await menu.evaluate((node) => node.scrollHeight > node.clientHeight + 1);
+        // Its chevron, not its strip: the strip lies on the menu's edge, where WebKit's rounding clips part of a pixel.
         const cueAt = (edge: 'above' | 'below'): Locator =>
-          menu.locator(`[data-scroll-cue="${edge}"]`);
+          menu.locator(`[data-scroll-cue="${edge}"] svg`);
         const cue = cueAt('below');
         if (window.name === 'desktop' && place === 'middle') {
           // The audit's case: a desktop window has the room for all of it.

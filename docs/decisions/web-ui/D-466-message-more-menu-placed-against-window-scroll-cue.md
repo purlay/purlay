@@ -13,7 +13,8 @@ with finger-tall items, it was 274 px for 501 px.
    above (`avoidCollisions`), 8 px from the window's edges (`collisionPadding`). It may cover the composer while
    it is open, as every other menu and popover may: it is a moment, and the composer is where focus goes back once it is
    used. The quick reactions keep D-150's boundary: one row of tiles always fits.
-2. **A menu that is longer than its room says so** (`ui/menu.tsx`, every `Menu`, `AnchoredMenu` and `MenuSub`). At an edge
+2. **A menu that is longer than its room says so** (`ui/menu.tsx`, every `Menu`, `AnchoredMenu` and `MenuSub`;
+   not a list that scrolls in a box of its own inside one, as the author picker's). At an edge
    with items beyond it the items fade into a strip of the menu's surface where a small chevron points the way, as a long
    menu on a Mac shows its arrow. The cue takes no room. The wheel and a finger scroll the menu over it, and a press on it
    scrolls on: it never reaches the item it hides, which could be Delete. An item reached by the keyboard is scrolled clear

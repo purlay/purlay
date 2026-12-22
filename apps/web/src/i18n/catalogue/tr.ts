@@ -18,6 +18,7 @@ import { dashboardTr } from './dashboard-tr';
 import { dashboardExportTr } from './dashboard-export-tr';
 import { ideasTr } from './ideas-tr';
 import { fieldsTr } from './fields-tr';
+import { fieldCellsTr } from './field-cells-tr';
 import { myWorkTr } from './my-work-tr';
 
 export const tr = {
@@ -5793,4 +5794,5 @@ export const tr = {
   ...myWorkTr,
   ...ideasTr,
   ...fieldsTr,
+  ...fieldCellsTr,
 } as const satisfies Catalogue;

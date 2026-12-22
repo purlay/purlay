@@ -1,0 +1,104 @@
+/**
+ * The plans PostgreSQL runs a read with, so a test at volume can hold a statement to its index. A planner that changes its mind
+ * answers the same rows from another plan, which no test of the answer sees: the statement is only slower, by as much as the
+ * table has grown.
+ */
+import { expect } from 'bun:test';
+import type { Executor } from '@purlay/db';
+
+interface PlanNode {
+  readonly 'Node Type': string;
+  /** `CTE` and its name, on the topmost node of one that is materialized. */
+  readonly 'Subplan Name'?: string;
+  readonly 'Index Name'?: string;
+  readonly 'Index Cond'?: string;
+  /** Of one loop, averaged over all of them. */
+  readonly 'Rows Removed by Filter'?: number;
+  /** None for a node the plan holds and the statement never came to. */
+  readonly 'Actual Loops': number;
+  readonly Plans?: readonly PlanNode[];
+}
+
+const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesOf)];
+
+/** Every node that ran of every statement `read` asks, each explained as it was sent, with the same parameters. */
+const nodesRunBy = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+): Promise<PlanNode[]> => {
+  const executor = db.getExecutor();
+  // A nested expression is transformed as a statement is, so only one whose result came back was sent (`statement-counter.ts`).
+  const transformed = new WeakMap<object, Parameters<typeof executor.compileQuery>[0]>();
+  const statements: ReturnType<typeof executor.compileQuery>[] = [];
+  await read(
+    db.withPlugin({
+      transformQuery: ({ node, queryId }) => {
+        transformed.set(queryId, node);
+        return node;
+      },
+      transformResult: ({ result, queryId }) => {
+        const node = transformed.get(queryId);
+        if (node === undefined) throw new Error('a result came back for a statement never sent');
+        statements.push(executor.compileQuery(node, queryId));
+        return Promise.resolve(result);
+      },
+    }),
+  );
+  const nodes: PlanNode[] = [];
+  for (const statement of statements) {
+    const { rows } = await db.executeQuery<{ 'QUERY PLAN': readonly { Plan: PlanNode }[] }>({
+      ...statement,
+      sql: `explain (analyze, format json) ${statement.sql}`,
+    });
+    for (const { Plan } of rows[0]?.['QUERY PLAN'] ?? []) nodes.push(...nodesOf(Plan));
+  }
+  return nodes.filter((node) => node['Actual Loops'] > 0);
+};
+
+/** Whether the step `name` of what `read` asks, a `with` that is materialized, stops at a bound of its own or gives every row. */
+export const stepIsBounded = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+  name: string,
+): Promise<boolean> => {
+  const steps = (await nodesRunBy(db, read)).filter(
+    (node) => node['Subplan Name'] === `CTE ${name}`,
+  );
+  const [step] = steps;
+  if (step === undefined || steps.length > 1) throw new Error(`not one step ${name} in the plan`);
+  return step['Node Type'] === 'Limit';
+};
+
+/** An index read for a condition: one of several columns can also be read for the others alone, which is another plan. */
+export interface IndexRead {
+  readonly index: string;
+  /** What its condition holds, as the plan prints it: `~~` for a `LIKE`. */
+  readonly condition: string;
+}
+
+export interface PlanExpectation {
+  readonly indexRead: IndexRead;
+  /** Whether the read comes to that index, or is answered without it. */
+  readonly used: boolean;
+  /** The most rows any one node may read and throw away: what a walk of the table goes past. */
+  readonly maxRowsRemoved: number;
+}
+
+/** Holds the statements `read` asks to their plans. `read` must only read: each of its statements runs twice. */
+export const expectPlan = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+  { indexRead, used, maxRowsRemoved }: PlanExpectation,
+): Promise<void> => {
+  const nodes = await nodesRunBy(db, read);
+  const removed = nodes.map((node) => (node['Rows Removed by Filter'] ?? 0) * node['Actual Loops']);
+  expect({
+    used: nodes.some(
+      (node) =>
+        node['Index Name'] === indexRead.index &&
+        node['Index Cond']?.includes(indexRead.condition) === true,
+    ),
+    removedWithinBound: Math.max(...removed) <= maxRowsRemoved,
+    mostRemoved: Math.max(...removed),
+  }).toMatchObject({ used, removedWithinBound: true });
+};

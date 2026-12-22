@@ -35,7 +35,7 @@ import type { WorkspaceContext } from '../../../platform/tenancy';
 import { MESSAGE_COLUMNS } from '../messages/reader';
 import { asPage } from '../messages/threads';
 import { limitOf } from '../../../platform/pagination';
-import { literalPattern } from '../../../platform/like-pattern';
+import { givesTheIndexTrigrams, literalPattern } from '../../../platform/like-pattern';
 
 /** Filters can stand alone, but an unbounded empty search is never implicit. */
 export const validateSearch = (query: SearchCriteria): void => {
@@ -76,7 +76,9 @@ type MessagesWithParent = SelectQueryBuilder<
  * How many of the newest messages a search looks through before it asks the trigram index. A term
  * that is common fills a page from them and never needs the index, whose answer for such a term is
  * most of the workspace; a term that is not finds its few matches in the index in a few
- * milliseconds. Which of the two a term is, the planner cannot know from the pattern.
+ * milliseconds. Which of the two a term is, the planner cannot know from the pattern, so it is not
+ * left to choose: where the index has something to look for (`givesTheIndexTrigrams`), the older
+ * matches are materialized before they are bound (`search-volume.integration.test.ts` holds the plan).
  */
 const NEWEST_LOOKED_THROUGH = 5000;
 
@@ -215,6 +217,23 @@ export const searchIn = async (
         .orderBy('newest.id', 'desc')
         .limit(pageSize),
     )
+    // Every match first and the page cut from them after: with the page's bound in sight the planner walks the messages newest
+    // first, expecting to fill it soon, and for a word few or none hold it walks past all of them. Ordered in here as well as
+    // where the page is cut: the plan then sorts the matches once, and leaves out the hidden ones by a merge, not one by one.
+    // Words the index has no trigram of can only be walked for, so for them the bound stays and ends the walk with the page.
+    .with(
+      (cte) => cte('older_matching').materialized(),
+      () =>
+        filtered()
+          .select('messages.id')
+          .where(
+            sql<boolean>`messages.id < (select id from newest order by id limit 1)
+              and (select count(*) from newest_matching) < ${pageSize}
+              and purlay_fold(messages.content) like purlay_fold(${pattern})`,
+          )
+          .orderBy('messages.id', 'desc')
+          .$if(!givesTheIndexTrigrams(query.q), (matches) => matches.limit(pageSize)),
+    )
     .selectFrom('messages')
     .leftJoin('users', 'users.id', 'messages.sender_id')
     .select(MESSAGE_COLUMNS)
@@ -223,13 +242,14 @@ export const searchIn = async (
         .selectFrom('newest_matching')
         .select('newest_matching.id')
         .union(
-          executor
+          eb
             .selectFrom(
-              newestMatching(
-                sql<boolean>`messages.id < (select id from newest order by id limit 1)
-                  and (select count(*) from newest_matching) < ${pageSize}
-                  and purlay_fold(messages.content) like purlay_fold(${pattern})`,
-              ).as('older'),
+              eb
+                .selectFrom('older_matching')
+                .select('older_matching.id')
+                .orderBy('older_matching.id', 'desc')
+                .limit(pageSize)
+                .as('older'),
             )
             .select('older.id'),
         )

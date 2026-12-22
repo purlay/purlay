@@ -154,10 +154,11 @@ export const IdeaPanel = ({
     if (next !== null) onOpen(next);
   };
 
-  const save = async (request: DecideIdeaRequest): Promise<boolean> => {
+  const save = async (request: DecideIdeaRequest, onTaken: () => void): Promise<boolean> => {
     if (idea === undefined) return false;
     const saved = await actions.decide(idea, request, onUndone);
     if (saved) {
+      onTaken();
       setChoosing(null);
       onDecided(idea);
     }

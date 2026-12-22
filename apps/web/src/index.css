@@ -1886,6 +1886,77 @@
 :root[data-handoff]::view-transition-new(root) {
   animation: fade-in var(--duration-step) var(--easing-enter) var(--duration-morph-delay) both;
 }
+/*
+ * A moment's layer (`ui/moment.ts`, D-468): over everything, taking no pointer, gone when it has played. Named for view
+ * transitions, so a view changing under it does not freeze it into the picture of the old one. It is never on the page under
+ * reduced motion.
+ */
+@utility moment-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  pointer-events: none;
+  overflow: clip;
+  view-transition-name: moment;
+}
+::view-transition-group(moment),
+::view-transition-new(moment) {
+  animation: none;
+}
+::view-transition-old(moment) {
+  display: none;
+}
+/* A stand-in is a still: a copy's own animations would start again from nothing. */
+[data-stand-in],
+[data-stand-in] * {
+  animation: none !important;
+  transition: none !important;
+}
+/*
+ * Work made done (`projects/views/done-moment.ts`): the row's or the card's green on a layer under its words, the disc growing
+ * from its own middle, and the tick a card has while the moment plays, a little wider than the glyph it covers.
+ */
+[data-moment='done']::after {
+  background-color: var(--pill-green-bg);
+}
+/* What paints the row's fill again over its tint layer takes the green too: the quick actions' fade, and the box and Item while pinned. */
+[data-moment='done'] .row-quick-fade::before,
+[data-pinned] [data-moment='done'] [data-row-ground='pinned']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-index-raised) * -1);
+  pointer-events: none;
+  opacity: 0;
+  background-color: var(--pill-green-bg);
+}
+/* Sooner whole than the fade under it, so the row's own fill does not show as a dip between the two. */
+[data-moment='done'] .row-quick-fade::before {
+  background-color: transparent;
+  background-image: linear-gradient(to right, transparent, var(--pill-green-bg) var(--space-2));
+}
+[data-board-card][data-moment='done'] {
+  isolation: isolate;
+}
+[data-board-card][data-moment='done']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-index-raised) * -1);
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+[data-moment='disc'] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+[data-moment='card-tick'] {
+  position: absolute;
+  inset: calc(var(--space-0-5) * -1);
+  color: var(--pill-green-ink);
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   /* The card stays under the workspace as it comes, so the two cross without a dip between them. */
   :root[data-handoff]::view-transition-old(root) {

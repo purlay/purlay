@@ -31,6 +31,7 @@ import { FieldError, fieldClasses } from '../parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { characters } from '../work-item-text';
 import { useWorkspaceDays } from '../workspace-days';
+import { witnessDecision } from './decision-moment';
 import { basedOnOf, decisionOf } from './ideas-model';
 
 export type DecisionValue = IdeaDecision['value'];
@@ -110,7 +111,8 @@ interface DecisionBarProps {
   /** The choice open in the bar, or none. */
   readonly choosing: DecisionValue | null;
   readonly onChoose: (value: DecisionValue | null) => void;
-  readonly onSave: (request: DecideIdeaRequest) => Promise<boolean>;
+  /** Sends it and answers whether it was taken; `onTaken` runs as it is, before the screen acts on it (a Yap closes its window). */
+  readonly onSave: (request: DecideIdeaRequest, onTaken: () => void) => Promise<boolean>;
   readonly onReconsider: () => void;
   /**
    * What saves from the reason: ⌘↵ in the panel; in the review session ↵ too, ⇧↵ a new line (spec §5), as a session decides one
@@ -156,6 +158,8 @@ export const DecisionBar = ({
   }, [choosing]);
   const choiceButtons = useRef<Partial<Record<DecisionValue, HTMLButtonElement | null>>>({});
   const changeButton = useRef<HTMLButtonElement>(null);
+  const decisionForm = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
 
   const reset = (): void => {
     setReason('');
@@ -190,10 +194,21 @@ export const DecisionBar = ({
         : choosing === 'later'
           ? { value: 'later', reason: trimmed, revisitIn, basedOn }
           : { value: 'no', reason: trimmed, basedOn };
+    // A Yap is marked by its moment once it is taken (D-468): read now, while the form and Save are drawn.
+    const moment =
+      request.value === 'do' && decisionForm.current !== null && saveButton.current !== null
+        ? witnessDecision(decisionForm.current, saveButton.current)
+        : null;
+    const form = { openAsTaken: false };
     setSaving(true);
-    const saved = await onSave(request);
+    const saved = await onSave(request, () => {
+      form.openAsTaken = decisionForm.current !== null;
+    });
     setSaving(false);
-    if (saved) reset();
+    if (!saved) return;
+    reset();
+    // A window the person closed or left while it was asked does not come back to close again.
+    if (form.openAsTaken) moment?.();
   };
 
   if (choosing === null && decided !== null) {
@@ -310,7 +325,7 @@ export const DecisionBar = ({
         </span>
       </div>
       {choosing === null ? null : (
-        <div className="mt-3">
+        <div ref={decisionForm} className="mt-3">
           {choosing === 'later' ? (
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="text-control text-ink-secondary" aria-hidden="true">
@@ -385,6 +400,7 @@ export const DecisionBar = ({
               {t('projects.ideas.cancel')}
             </WorkButton>
             <WorkButton
+              ref={saveButton}
               tier="primary"
               height="control"
               aria-disabled={saving || undefined}

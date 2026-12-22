@@ -7,6 +7,7 @@
  * workspace's frame is not drawn in time, it simply changes.
  */
 import { flushSync } from 'react-dom';
+import { momentPlaying } from '../../ui/moment';
 
 const FRAME = '[data-shell="frame"]';
 /** The page is still while the browser waits for its new picture, so a frame that is late is not waited for longer than this. */
@@ -42,7 +43,13 @@ export const handOff = (go: () => void): void => {
   const viewing = document as Document & {
     startViewTransition?: (this: Document, change: () => Promise<void>) => HandOffTransition;
   };
-  if (typeof viewing.startViewTransition !== 'function' || root.dataset['morph'] !== undefined) {
+  // Under the moment of signing in the page changes plainly: its ground covers this motion whole, and a view transition holds
+  // every frame until the workspace is drawn, the moment's too.
+  if (
+    momentPlaying() ||
+    typeof viewing.startViewTransition !== 'function' ||
+    root.dataset['morph'] !== undefined
+  ) {
     go();
     return;
   }

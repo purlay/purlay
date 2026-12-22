@@ -4,12 +4,14 @@
  * somebody made meanwhile is read and said, with no Undo; digits in the open panel build its score, sent once; a note being
  * written stays with its idea when J and K walk on.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
-import type { IdeaChange } from '@purlay/types';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, within } from '@testing-library/react';
+import type { Idea, IdeaChange } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { holdingAnimations } from '../../../testing/moments';
+import { endMoment, momentPlaying } from '../../../ui/moment';
 import { openIdeas as open, panelOf, press, reasonOf } from '../testing/idea-screen-world';
 import { aDecision, anIdea } from '../testing/idea-world';
 import { clearToasts, must, settle } from '../testing/project-world';
@@ -159,6 +161,101 @@ describe('Fikirler, when the server answers otherwise', () => {
     // The head's New idea (the one C presses), not the empty tab's.
     expectFocusOn(document.querySelector('button[aria-keyshortcuts="C"]'));
     view.unmount();
+  });
+
+  describe('a Yap’s moment (D-468)', () => {
+    let animations: ReturnType<typeof holdingAnimations>;
+    beforeEach(() => {
+      animations = holdingAnimations();
+    });
+    afterEach(() => {
+      endMoment();
+      animations.stop();
+    });
+
+    /** Fikirler with `idea` open and a Yap sent, which the server answers when `answer` is called. */
+    const asked = async (
+      idea: Idea,
+      others: readonly Idea[] = [],
+    ): Promise<{ view: Awaited<ReturnType<typeof open>>['view']; answer: () => Promise<void> }> => {
+      const { promise, resolve } = Promise.withResolvers<IdeaChange>();
+      const { view } = await open(
+        [idea, ...others],
+        { decideIdea: () => promise },
+        `?idea=${idea.id}`,
+      );
+      await press('y');
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      expect(momentPlaying()).toBe(false);
+      return {
+        view,
+        answer: async (): Promise<void> => {
+          resolve({
+            idea: { ...idea, state: { status: 'decided', decision: aDecision('do') } },
+            eventId: '0190a000-0000-7000-8000-00000000e003',
+          });
+          await settle();
+        },
+      };
+    };
+
+    test('plays once the server has taken it', async () => {
+      const { view, answer } = await asked(anIdea({ title: 'Kapanan pencere' }));
+      await answer();
+      expect(document.querySelector('.moment-layer aside')?.textContent).toContain(
+        'Kapanan pencere',
+      );
+      view.unmount();
+    });
+
+    test('does not play over a window the person closed while it was asked', async () => {
+      const { view, answer } = await asked(anIdea({ title: 'Kapatılan pencere' }));
+      fireEvent.click(within(panelOf()).getByRole('button', { name: 'Close' }));
+      await settle();
+      expect(document.querySelector('[data-idea-panel]')).toBeNull();
+      await answer();
+      expect(momentPlaying()).toBe(false);
+      view.unmount();
+    });
+
+    test('does not play over another idea the person went on to', async () => {
+      const second = anIdea({ title: 'İkinci fikir' });
+      const { view, answer } = await asked(anIdea({ title: 'Birinci fikir' }), [second]);
+      act(() => {
+        must(panelOf().querySelector<HTMLElement>('h2')).focus();
+      });
+      await press('j');
+      expect(view.world.history.stack.at(-1)).toContain(second.id);
+      await answer();
+      expect(momentPlaying()).toBe(false);
+      view.unmount();
+    });
+
+    test('that cannot be prepared never keeps the decision from being sent', async () => {
+      const own = globalThis.reportError;
+      const reported: unknown[] = [];
+      globalThis.reportError = (error: unknown): void => {
+        reported.push(error);
+      };
+      const broken = new Error('no animations here');
+      Element.prototype.getAnimations = (): Animation[] => {
+        throw broken;
+      };
+      try {
+        const idea = anIdea({ title: 'Süssüz karar' });
+        const { view, sent } = await open([idea], {}, `?idea=${idea.id}`);
+        await press('y');
+        fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+        await settle();
+        expect(sent.decisions).toEqual([{ value: 'do', basedOn: null }]);
+        expect(reported).toEqual([broken]);
+        expect(momentPlaying()).toBe(false);
+        view.unmount();
+      } finally {
+        globalThis.reportError = own;
+      }
+    });
   });
 
   test('a note sent again after a lost answer is the same note, though the notes were drawn again between', async () => {

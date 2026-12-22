@@ -381,12 +381,13 @@ const ReviewCard = ({
     };
   }, [idea, decides, choosing, skip, back, onEnd, singleKeys.allowed]);
 
-  const save = async (request: DecideIdeaRequest): Promise<boolean> => {
+  const save = async (request: DecideIdeaRequest, onTaken: () => void): Promise<boolean> => {
     if (idea === undefined) return false;
     const saved = await actions.decide(idea, request, (undone) => {
       onSession((was) => (was === null ? was : undoneHere(was, undone.id)));
     });
     if (saved) {
+      onTaken();
       setChoosing(null);
       onSession((was) => (was === null ? was : decidedHere(was, idea.id, request.value)));
     }

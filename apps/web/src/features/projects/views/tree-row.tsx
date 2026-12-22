@@ -457,6 +457,7 @@ export const RowBody = memo(function RowBody({
             key="check"
             role="gridcell"
             aria-colindex={at('check')}
+            data-row-ground="pinned"
             className={cn(
               COL.check,
               'relative flex h-full items-center px-2',
@@ -510,6 +511,7 @@ export const RowBody = memo(function RowBody({
             key="title"
             role="gridcell"
             aria-colindex={at('title')}
+            data-row-ground="pinned"
             {...walked('title')}
             className={cn(
               // At a desk it clips, so it is what its sticky quick actions stop at: its own end, not the List's. A phone's has
@@ -738,6 +740,7 @@ export const RowBody = memo(function RowBody({
               <div
                 role="group"
                 aria-label={t('projects.list.quick')}
+                data-row-ground="quick"
                 // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
                 // Shown under the pointer, on the row's own focus and on a focus in them (a menu's button the focus came back
                 // to), never on a cell's focus, where they would cover the cell's ring (D-446, review visual S9). While any cell is

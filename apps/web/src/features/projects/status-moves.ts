@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
+import { useDoneMoment, type DoneMomentPlace } from './views/use-done-moment';
 import type {
   ChangeEnd,
   ItemChange,
@@ -34,19 +35,25 @@ export const useStatusMove = (
   work: ProjectWork,
   actions: WorkActions,
   change: ItemChange = actions.change,
+  /** Where the asking place draws an item, for the moment that marks work made done there (D-468); none plays without it. */
+  placeOf?: DoneMomentPlace,
 ): StatusMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   // The items as they are now, for an Undo pressed after later changes: it puts back the item as it is then.
   const latest = useRef(work);
   latest.current = work;
+  const done = useDoneMoment(work, placeOf);
   return (item, to, then, seen, byView) => {
     const statuses = latest.current.project.statuses;
     const was = statuses.find((status) => status.id === item.statusId);
     const key = itemKeyOf(latest.current.project.key, item.number);
     const said = (end: ChangeEnd): void => {
       then?.(end);
-      if (end !== 'accepted') return;
+      if (end !== 'accepted') {
+        done.forget(item.id);
+        return;
+      }
       show({
         glyph: 'check',
         message: t('projects.board.movedTo', { key, status: to.name }),
@@ -69,6 +76,7 @@ export const useStatusMove = (
             }),
       });
     };
+    done.ask(item, to);
     change(item, { statusId: to.id, state: to.category }, { status: to.id }, said, byView, seen);
   };
 };

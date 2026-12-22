@@ -14,11 +14,13 @@ import { ApiError, LibraryFailure } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { expectFocusOn, tabOrder } from '../../testing/focus';
 import { installDom } from '../../testing/dom';
+import { holdingAnimations, lessMotion } from '../../testing/moments';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import { renderApp } from '../../testing/render';
 import { systemClock } from '../../system-clock';
 import { Announcer } from '../../ui/announcer';
+import { endMoment, momentPlaying } from '../../ui/moment';
 import { browserInvitationPorts, forgetInvitation, keepInvitation } from '../invitations/pending';
 import { browserNativePorts, forgetNativeHandoff, keepNativeHandoff } from '../native/pending';
 
@@ -1041,17 +1043,67 @@ describe('where a sign-in goes', () => {
     };
   };
 
-  test('into the first workspace, as one movement, and it is said', async () => {
+  test('into the first workspace, under the moment of signing in alone, and it is said', async () => {
     const transitions = countingTransitions();
+    const animations = holdingAnimations();
     try {
       const view = await visit(signingIn());
       await type(view);
       await press(view);
       expect(view.world.history.stack.at(-1)).toStartWith('/w/acme');
       expect(view.world.history.stack).not.toContain('/');
-      expect(transitions.count()).toBe(1);
+      expect(momentPlaying()).toBe(true);
+      // A view transition would hold the moment's frames until the workspace is drawn.
+      expect(transitions.count()).toBe(0);
       expect(region(view, 'polite')).toBe('Signed in. Opening the workspace.');
     } finally {
+      endMoment();
+      animations.stop();
+      transitions.stop();
+    }
+  });
+
+  test('by a code, under the same moment, from the code’s own button', async () => {
+    const animations = holdingAnimations();
+    let signedIn = false;
+    try {
+      const view = await visit({
+        me: () => (signedIn ? Promise.resolve(aSession()) : Promise.reject(unauthenticated())),
+        signInWithPassword: () => Promise.resolve('second-step' as const),
+        verifySignInCode: () => {
+          signedIn = true;
+          return Promise.resolve();
+        },
+      });
+      await type(view);
+      await press(view);
+      expect(momentPlaying()).toBe(false);
+      fireEvent.change(code(view), { target: { value: '123456' } });
+      await settle();
+      expect(view.world.history.stack.at(-1)).toStartWith('/w/acme');
+      expect(momentPlaying()).toBe(true);
+      expect(document.querySelector('.moment-layer')?.textContent).toContain(
+        'Two-step verification',
+      );
+    } finally {
+      endMoment();
+      animations.stop();
+    }
+  });
+
+  test('under reduced motion, as one movement with no moment', async () => {
+    const transitions = countingTransitions();
+    const motion = globalThis.matchMedia;
+    globalThis.matchMedia = lessMotion;
+    try {
+      const view = await visit(signingIn());
+      await type(view);
+      await press(view);
+      expect(view.world.history.stack.at(-1)).toStartWith('/w/acme');
+      expect(momentPlaying()).toBe(false);
+      expect(transitions.count()).toBe(1);
+    } finally {
+      globalThis.matchMedia = motion;
       transitions.stop();
     }
   });
@@ -1147,6 +1199,7 @@ describe('where a sign-in goes', () => {
       for (let turn = 0; turn < 4; turn++) await settle();
       expect(view.world.history.stack.at(-1)).toBe('/sign-in/reset');
       expect(transitions.count()).toBe(0);
+      expect(momentPlaying()).toBe(false);
     } finally {
       transitions.stop();
     }

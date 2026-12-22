@@ -13,10 +13,12 @@ import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { WORKSPACE, aSession, aSignedInApi } from '../../testing/fixtures';
+import { holdingAnimations } from '../../testing/moments';
 import { person } from '../../testing/user';
 import { renderApp } from '../../testing/render';
 import { expectFocusOn } from '../../testing/focus';
 import { systemClock } from '../../system-clock';
+import { endMoment, momentPlaying } from '../../ui/moment';
 import { readSignInLink } from './email-sign-in-screen';
 
 installDom();
@@ -381,6 +383,33 @@ describe('a sign-in link, opened', () => {
       );
     } finally {
       if (original !== undefined) Object.defineProperty(window, 'sessionStorage', original);
+    }
+  });
+
+  test('a link signs in under the moment of signing in; one refused plays none', async () => {
+    const animations = holdingAnimations();
+    let refused = true;
+    try {
+      const view = await open(`#${TOKEN}`, {
+        previewEmailSignIn: () => Promise.resolve({ email: 'ada@example.test' }),
+        consumeEmailSignIn: () =>
+          refused ? Promise.reject(new ApiError(0, 'NETWORK', 'offline')) : Promise.resolve(),
+      });
+      const press = async (): Promise<void> => {
+        act(() => {
+          fireEvent.click(view.getByRole('button', { name: 'Sign in' }));
+        });
+        await settle();
+      };
+      await press();
+      expect(momentPlaying()).toBe(false);
+      refused = false;
+      await press();
+      expect(here(view).startsWith(`/w/${WORKSPACE.slug}`)).toBe(true);
+      expect(document.querySelector('.moment-layer')?.textContent).toContain('ada@example.test');
+    } finally {
+      endMoment();
+      animations.stop();
     }
   });
 

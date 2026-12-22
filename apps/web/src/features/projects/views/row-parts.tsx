@@ -238,6 +238,7 @@ export const StatusMenu = ({
           ref={pill}
           type="button"
           tabIndex={tabIndex}
+          data-status-pill={look.shape}
           aria-haspopup="menu"
           aria-label={t('projects.work.statusOf', { title: item.title, status: look.name })}
           onClick={(event) => {

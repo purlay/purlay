@@ -4,6 +4,8 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../../testing/dom';
+import { anAnimation } from '../../testing/moments';
+import { endMoment, playMoment } from '../../ui/moment';
 import { handOff } from './hand-off';
 
 installDom();
@@ -99,6 +101,20 @@ describe('the hand-off', () => {
     only().finish();
     await turn();
     expect(root.dataset['handoff']).toBeUndefined();
+  });
+
+  test('gives way to the moment of signing in, whose frames it would hold', () => {
+    withTransitions();
+    playMoment(() => [anAnimation().animation], {
+      length: '--duration-moment-sign-in',
+      anchored: false,
+    });
+    let went = 0;
+    handOff(() => went++);
+    expect(went).toBe(1);
+    expect(transitions).toEqual([]);
+    expect(root.dataset['handoff']).toBeUndefined();
+    endMoment();
   });
 
   test('a frame drawn a moment late is waited for', async () => {

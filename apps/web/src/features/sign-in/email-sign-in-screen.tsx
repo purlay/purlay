@@ -34,6 +34,7 @@ import { LogoMark } from '../../ui/notice';
 import { browserInvitationPorts, keepInvitation } from '../invitations/pending';
 import { browserNativePorts, keepNativeHandoff, nativePlatformIn } from '../native/pending';
 import { DoorCard, DoorNotice } from './door-card';
+import { playSignInMoment } from './sign-in-moment';
 
 // `<token>`, then `.<invitation>` if one rode along, then `~<challenge>~<state>` if the native application
 // asked (D-191). The pair is written by the server with the contract's patterns and read with the same.
@@ -175,6 +176,9 @@ export const EmailSignInScreen = (): React.JSX.Element => {
     setFailed(null);
     try {
       await signInByLink(link.token, link.invitation ?? undefined);
+      // From the button as it is drawn now, before the page goes on.
+      const card = action.current?.closest('section');
+      if (action.current !== null && card != null) playSignInMoment(action.current, card);
       if (link.invitation !== null) keepInvitation(link.invitation, ports);
       // The link was asked for by the native application, and may have opened in another browser than the one
       // the application's session is waiting in: what it carried is this tab's now, and home goes on to the consent.

@@ -88,16 +88,34 @@ type IdeaCaptureProps = {
   | {
       /** The saved idea's Open, from its toast. */
       readonly onOpen: (idea: Idea) => void;
+      /**
+       * Says the saved idea, where the Projects toast is not drawn (chat's screens, D-450: New idea from a phone's header);
+       * by default the Projects toast says it.
+       */
+      readonly announce?: (notice: SavedNotice) => void;
       readonly editing?: never;
       readonly onSaved?: never;
     }
-  | { readonly editing: Idea; readonly onSaved: (idea: Idea) => void; readonly onOpen?: never }
+  | {
+      readonly editing: Idea;
+      readonly onSaved: (idea: Idea) => void;
+      readonly onOpen?: never;
+      readonly announce?: never;
+    }
 );
+
+/** What is said once a new idea is saved: its words and its Open. */
+export interface SavedNotice {
+  readonly message: string;
+  readonly actionLabel: string;
+  readonly onAction: () => void;
+}
 
 export const IdeaCapture = ({
   onClose,
   returnFocus,
   onOpen,
+  announce,
   editing,
   onSaved,
 }: IdeaCaptureProps): React.JSX.Element => {
@@ -178,14 +196,15 @@ export const IdeaCapture = ({
     try {
       const idea = await actions.capture(request);
       kept = null;
-      toast.show({
+      const notice: SavedNotice = {
         message: t('projects.ideas.capture.saved', { key: ideaKey(idea.number) }),
-        glyph: 'check',
         actionLabel: t('projects.ideas.capture.open'),
         onAction: () => {
           onOpen(idea);
         },
-      });
+      };
+      if (announce === undefined) toast.show({ ...notice, glyph: 'check' });
+      else announce(notice);
       if (!stay) {
         onClose();
         return;

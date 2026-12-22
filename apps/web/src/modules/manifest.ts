@@ -221,6 +221,8 @@ export interface ModuleManifest {
   readonly notices: Readonly<Record<string, ModuleNotice>>;
   /** What it adds to a chat message's More menu, where chat runs too. */
   readonly messageAction?: ModuleMessageAction;
+  /** What it makes from anywhere on a phone: chat's header and the drawer's head draw it (D-450: Fikirler's New idea). */
+  readonly phoneCreate?: ModulePhoneCreate;
   /**
    * Its screens never open the release notes after an update (G0c UX-M5): a work screen is not where a product's changes are
    * read, and the notes stay due for the next screen of a module that does not keep them quiet.
@@ -258,6 +260,29 @@ export interface ModuleMessageAction {
    */
   readonly publicChannelsOnly?: true;
   readonly load: () => Promise<{ readonly default: MessageActionItem }>;
+}
+
+/**
+ * The dialog a module's `phoneCreate` opens, in the module layer over the screen it was asked from (`module-layer.tsx`):
+ * `onClose` takes it away, `returnFocus` gives the focus back to what opened it, which a closed drawer no longer holds.
+ */
+export type PhoneCreateDialog = React.ComponentType<{
+  readonly onClose: () => void;
+  readonly returnFocus: () => void;
+}>;
+
+/**
+ * What a module makes from anywhere on a phone (D-450: Fikirler's New idea): a filled button in chat's phone header and a
+ * button under the phone drawer's band, whatever module's screen is open. Neither is drawn on a desk, where the module's own screen
+ * has its button and its key. Its name and glyph are here, so both are drawn at once; the dialog is `load`, a small chunk of
+ * the module's own, asked for on the press.
+ */
+export interface ModulePhoneCreate {
+  readonly label: PlainKey;
+  readonly glyph: GlyphName;
+  /** Offered to full members alone: a guest is not shown it, and its chunk is never asked for. */
+  readonly fullMembers?: true;
+  readonly load: () => Promise<{ readonly default: PhoneCreateDialog }>;
 }
 
 /** A shortcut row, its group and label by key, and the row it sits after; the keys are a function of the platform's names. */

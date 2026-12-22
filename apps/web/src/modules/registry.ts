@@ -6,7 +6,12 @@
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction } from '@purlay/types';
 import { chat } from '../features/chat/manifest';
 import { projects } from '../features/projects/manifest';
-import type { ModuleManifest, ModuleMessageAction, ModuleNotice } from './manifest';
+import type {
+  ModuleManifest,
+  ModuleMessageAction,
+  ModuleNotice,
+  ModulePhoneCreate,
+} from './manifest';
 
 export const MODULES = [chat, projects] as const;
 
@@ -78,6 +83,25 @@ export const messageActionsOf = (
     if (!publicChannel && action.publicChannelsOnly === true) return [];
     return [{ module: module.id, action }];
   });
+
+/**
+ * What the person can make from anywhere on a phone (D-450): the first module run here that declares it, unless it is for full
+ * members and the person is a guest. One at most, because chat's header has room for one filled button. No module is named
+ * here.
+ */
+export const phoneCreateOf = (
+  modules: readonly string[],
+  guest: boolean,
+): ModulePhoneCreate | null => {
+  const manifests: readonly ModuleManifest[] = running(modules);
+  for (const module of manifests) {
+    const create = module.phoneCreate;
+    if (create === undefined) continue;
+    if (guest && create.fullMembers === true) continue;
+    return create;
+  }
+  return null;
+};
 
 /** The kinds of notice that name the person, of the modules a server runs: what the inbox's Mentions asks Updates for. */
 export const mentionKindsOf = (modules: readonly string[]): readonly string[] =>

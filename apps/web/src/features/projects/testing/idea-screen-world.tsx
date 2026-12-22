@@ -23,7 +23,7 @@ import { must, settle } from './project-world';
 /** Who is looking: an owner or an admin decides, a member does not, a guest has no place at all. */
 export type IdeasViewer = 'owner' | 'admin' | 'member' | 'guest';
 
-const meAs = (viewer: IdeasViewer): MeResponse => {
+export const meAs = (viewer: IdeasViewer): MeResponse => {
   const session = aSession();
   return {
     ...session,

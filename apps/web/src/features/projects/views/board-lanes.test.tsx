@@ -183,6 +183,41 @@ describe('a Board view’s hidden columns (D-464)', () => {
     await leave(world);
   });
 
+  test('the Group menu brings the hidden columns back too, a way to them that no scroll of the row hides (#2210)', async () => {
+    // A key of the other grouping, left from before, is no column here and is not counted.
+    const world = await open({ path: `?view=board&lanes=${DOING},${DONE},${IDS.alice}` });
+    const group = within(world.main()).getByRole('button', { name: /^Group/ });
+    expect(group.textContent).toBe('GroupStatus· 2 hidden');
+    await person().click(group);
+    await person().click(
+      within(await world.view.findByRole('menu')).getByRole('menuitem', {
+        name: 'Show 2 hidden columns',
+      }),
+    );
+    await settle();
+    expect(lanesParam(world)).toBeNull();
+    expect(columnNames(world)).toEqual(['To do, 2 items', 'In progress, 1 item', 'Done, 1 item']);
+    await world.view.findByText('All columns shown');
+    // None hidden now: the button says none, and the menu no longer offers it.
+    expect(group.textContent).toBe('GroupStatus');
+    await person().click(group);
+    expect(
+      within(await world.view.findByRole('menu')).queryByRole('menuitem', {
+        name: /hidden column/,
+      }),
+    ).toBeNull();
+    await leave(world);
+  });
+
+  test('the Group button counts the columns the row’s end does: a person hidden whose cards the filter leaves out is no column (#2210)', async () => {
+    const world = await open({ path: `?view=board&group=assignee&lanes=${IDS.alice}&only=mine` });
+    expect(hiddenButton(world)).toBeNull();
+    expect(within(world.main()).getByRole('button', { name: /^Group/ }).textContent).toBe(
+      'GroupAssignee',
+    );
+    await leave(world);
+  });
+
   test('Hide empty columns, in the Group menu, stays open on its check and leaves out the columns the filter empties', async () => {
     const world = await open({ path: '?view=board&only=mine' });
     expect(columnNames(world)).toEqual(['To do, 0 items', 'In progress, 1 item', 'Done, 0 items']);

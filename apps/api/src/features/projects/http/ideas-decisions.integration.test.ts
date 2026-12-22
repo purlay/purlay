@@ -507,7 +507,9 @@ describe('integration: Yap, Sonra and Hayır (D-450 §6, §7)', () => {
         revisitIn: '2w',
         basedOn: yap.eventId,
       });
-      expect(sonra.idea.works).toEqual([{ itemId, state: 'open', started: false }]);
+      expect(sonra.idea.works).toEqual([
+        { itemId, state: 'open', started: false, finishedAt: null },
+      ]);
       const changes = (await linesOf(world, idea.id)).filter((line) => line.kind !== 'captured');
       expect(changes.map((line) => [line.kind, line.from, line.to, line.reason])).toEqual([
         ['decided', 'new', 'no', 'Gerek yok'],

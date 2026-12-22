@@ -458,6 +458,7 @@ describe('an idea as the server answers', () => {
     following: true,
     works: [],
     milestones: [],
+    release: null,
   };
 
   test('is valid with its parts', () => {
@@ -468,10 +469,21 @@ describe('an idea as the server answers', () => {
         origin: { source: 'chat', messageId: OTHER_ID },
         state: { status: 'decided', decision: decision('later') },
         score: { impact: 3, effort: 1, confidence: 2, scoredBy: ID, scoredAt: AT },
-        works: [{ itemId: OTHER_ID, state: 'open', started: false }],
+        works: [{ itemId: OTHER_ID, state: 'open', started: false, finishedAt: null }],
         milestones: ['open'],
+        release: { itemId: ID, title: 'v0.16.0', finishedAt: null },
       }),
     ).toBe(true);
+  });
+
+  test('is refused without its release or a work without its finish: the fields are always sent', () => {
+    expect(Value.Check(Idea, { ...idea, release: undefined })).toBe(false);
+    expect(
+      Value.Check(Idea, {
+        ...idea,
+        works: [{ itemId: OTHER_ID, state: 'done', started: true }],
+      }),
+    ).toBe(false);
   });
 
   test('cannot name a message without chat, nor chat without a message', () => {

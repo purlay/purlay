@@ -30,6 +30,7 @@ export const anIdea = (over: Partial<Idea> = {}): Idea => {
     following: false,
     works: [],
     milestones: [],
+    release: null,
     ...over,
   };
 };

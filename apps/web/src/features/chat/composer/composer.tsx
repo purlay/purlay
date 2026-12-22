@@ -992,12 +992,11 @@ const Inner = ({
           }}
           className={cn(
             'relative flex flex-col rounded-overlay border-hairline bg-surface-100 shadow-raised transition-colors duration-hover ease-standard',
-            // One line of one weight, at rest and focused: the focused edge is the same hairline in a firmer
-            // neutral grey, not a second, thicker ring (D-207). A blue held for as long as somebody types is the
-            // brightest thing on the screen; the caret says where the typing is. Its bottom is a field's 3:1
-            // boundary in every state (D-400).
+            // Focused, the edge turns the focus colour and is 2px, drawn over the hairline from inside so nothing moves: the
+            // owner's rule for a place to type, and the message editor's look (D-467). An outline, not a shadow, so forced
+            // colours draw it too (`index.css`). At rest its bottom is a field's 3:1 boundary (D-400).
             focused
-              ? 'border-composer-focus border-b-field-edge-bottom'
+              ? 'border-focus-ring outline-solid outline-focus outline-focus-ring -outline-offset-focus'
               : 'border-composer-rest border-b-field-edge-bottom hover:border-composer-hover hover:border-b-field-edge-bottom',
           )}
         >

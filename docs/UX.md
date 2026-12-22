@@ -1257,6 +1257,11 @@ ring on changes only its style and width and never fades it in from the text's o
 keyboard did not bring — a screen placing it, a touch (`:focus-visible` tells them apart): a tip opened then stayed over the
 content beside it and named a key on a phone.
 
+**Chat's places to type** (D-467): the composer and a message's editor draw no glow; focused, the edge turns `focus-ring` and
+is 2px, drawn over the hairline from inside (`outline-offset: -2px`), so nothing moves. The composer's card draws it for the
+box inside it, as long as focus is anywhere in the card, by the pointer or the keyboard. Under forced colours it is the
+system's `Highlight`.
+
 **Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
 Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
 

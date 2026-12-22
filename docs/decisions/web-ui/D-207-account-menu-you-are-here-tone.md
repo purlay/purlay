@@ -2,6 +2,8 @@
 
 *Amended by D-318: the focus ring and the composer's edge are a moderate blue in both themes.*
 
+*Amended by D-467: the focused composer's edge is the focus ring itself, 2px over its hairline, as the message editor's; the calmer edge of its own is gone (WCAG 1.4.11 and the owner's rule for places to type).*
+
 **Decided (the owner, 2026-10-30).** Measured against the account switchers of Linear, Vercel, GitHub and
 Slack, the sidebar's foot fell short in three ways, and the place you are was drawn two ways:
 

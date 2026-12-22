@@ -7,6 +7,7 @@
  * to replace it fails here, wherever it is, instead of in somebody's keyboard months later.
  */
 import type { Page } from '@playwright/test';
+import { contrastRatio } from '@purlay/tokens/contrast';
 import { expect, test } from './fixtures';
 import {
   onEngine,
@@ -31,21 +32,11 @@ const ringOfFocused = async (
       const style = getComputedStyle(node);
       return style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth);
     };
-    // The composer's box draws its focus as its own edge turned a firmer grey, not as an outline: it counts as the
-    // indicator when the edge is the focused colour (`composer-focus`) and not the resting one.
+    // The composer's card draws the focus of the box inside it, however deep the box is: its edge turned the focus colour
+    // and thickened, an outline laid over its hairline (D-467).
     const composerEdge = ((): number => {
       const card = element.closest<HTMLElement>('[data-composer-card]');
-      if (card === null) return 0;
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--composer-focus)';
-      document.body.append(probe);
-      const focusedColour = getComputedStyle(probe).color;
-      probe.remove();
-      return getComputedStyle(card).borderTopColor === focusedColour
-        ? Number.parseFloat(
-            getComputedStyle(document.documentElement).getPropertyValue('--stroke-focus'),
-          ) || 2
-        : 0;
+      return card === null ? 0 : width(card);
     })();
     const ring = Math.max(
       width(element),
@@ -300,6 +291,120 @@ test.describe('focus', () => {
     const [opened] = await Promise.all([page.waitForEvent('popup'), link.click()]);
     expect(opened.url()).toContain('example.com/newest');
     await opened.close();
+  });
+
+  test('the composer’s focused edge is the message editor’s: the focus colour, 2px over its hairline, at least 3:1, nothing moved, and drawn under forced colours (D-467)', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await room({ members: ['dogancan', 'carol'] });
+    const mine = await api('dogancan').say(made.id, `a line to edit in ${made.name}`);
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    const composer = page.getByRole('textbox', { name: /^Message/ });
+
+    /** What a box draws as its edge, and over what: its own fill inside, the first painted ground outside. */
+    interface Edge {
+      readonly style: string;
+      readonly width: string;
+      readonly offset: string;
+      readonly colour: string;
+      readonly hex: string;
+      readonly inside: string;
+      readonly outside: string;
+      readonly box: readonly number[];
+    }
+    const edgeOf = async (selector: 'card' | 'focused'): Promise<Edge> =>
+      await page.evaluate((which) => {
+        const element =
+          which === 'card'
+            ? document.querySelector<HTMLElement>('[data-composer-card]')
+            : (document.activeElement as HTMLElement | null);
+        if (element === null) throw new Error(`no ${which} element`);
+        const hex = (value: string): string => {
+          const [r = 0, g = 0, b = 0] = (/rgba?\(([^)]+)\)/.exec(value)?.[1] ?? '')
+            .split(/[\s,/]+/)
+            .filter((part) => part !== '')
+            .map(Number);
+          return `#${[r, g, b].map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+        };
+        const painted = (start: Element | null): string => {
+          for (let node = start; node !== null; node = node.parentElement) {
+            const fill = getComputedStyle(node).backgroundColor;
+            if (!/rgba\([^)]*,\s*0\)$/.test(fill) && fill !== 'transparent') return hex(fill);
+          }
+          return '#ffffff';
+        };
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        return {
+          style: style.outlineStyle,
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+          colour: style.outlineColor,
+          hex: hex(style.outlineColor),
+          inside: painted(element),
+          outside: painted(element.parentElement),
+          box: [box.x, box.y, box.width, box.height].map(Math.round),
+        };
+      }, selector);
+
+    // A channel opens with the composer focused: let it go first, to see the card at rest.
+    await expect(composer).toBeFocused();
+    await composer.blur();
+    const resting = await edgeOf('card');
+    expect(resting.style).toBe('none');
+    await composer.click();
+    const focused = await edgeOf('card');
+    expect({ style: focused.style, width: focused.width, offset: focused.offset }).toEqual({
+      style: 'solid',
+      width: '2px',
+      offset: '-2px',
+    });
+    // Drawn over its hairline from inside: the card is where it was, as large as it was.
+    expect(focused.box).toEqual(resting.box);
+    // WCAG 1.4.11: a focus indicator at least 3:1 against what it sits on, inside and out.
+    expect(contrastRatio(focused.hex, focused.inside)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(focused.hex, focused.outside)).toBeGreaterThanOrEqual(3);
+
+    // The message editor: the same edge, the same colour.
+    const row = page.locator(`[data-message-id="${mine.id}"]`);
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await expect(row.locator('textarea')).toBeFocused();
+    const editor = await edgeOf('focused');
+    expect({
+      style: editor.style,
+      width: editor.width,
+      offset: editor.offset,
+      colour: editor.colour,
+    }).toEqual({
+      style: focused.style,
+      width: focused.width,
+      offset: focused.offset,
+      colour: focused.colour,
+    });
+    await page.keyboard.press('Escape');
+
+    // Forced colours draw no shadow and repaint every colour: the edge is still an outline, in the system's highlight.
+    await page.emulateMedia({ forcedColors: 'active' });
+    await composer.click();
+    const forced = await edgeOf('card');
+    expect({ style: forced.style, width: forced.width }).toEqual({ style: 'solid', width: '2px' });
+    const highlight = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'Highlight';
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    expect(forced.colour).toBe(highlight);
+    await page.emulateMedia({ forcedColors: 'none' });
   });
 
   test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward', async ({

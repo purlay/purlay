@@ -25,6 +25,7 @@ import { Link, useRoute } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt, type IdeaKeyPlace } from '../keys';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton } from '../parts/work-button';
@@ -137,6 +138,7 @@ const IdeasPlace = (): React.JSX.Element => {
   const describe = useDescribeFailure();
   const decides = useDecidesIdeas();
   const actions = useIdeaActions();
+  const singleKeys = useSingleKeys();
   const phone = usePhone(useContext(NarrowPortContext));
   const ideas = useMemo(() => list.data?.pages.flatMap((page) => page.data) ?? [], [list.data]);
   const listTab = isListTab(address.tab) ? address.tab : null;
@@ -184,7 +186,7 @@ const IdeasPlace = (): React.JSX.Element => {
       // The convert dialog over the screen takes no single key: Y on its shape card is not a decision.
       if (address.convert || typingAt(event.target)) return;
       const { place, ideaId } = keyPlaceOf(event.target, address.ideaId !== null);
-      const asked = ideaKeyFrom(event, place);
+      const asked = ideaKeyFrom(event, place, singleKeys.allowed);
       if (asked === null) return;
       if (asked.kind === 'capture') {
         event.preventDefault();
@@ -229,7 +231,18 @@ const IdeasPlace = (): React.JSX.Element => {
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [reviewing, address.ideaId, address.convert, ideas, order, decides, actions, capture, open]);
+  }, [
+    reviewing,
+    address.ideaId,
+    address.convert,
+    ideas,
+    order,
+    decides,
+    actions,
+    capture,
+    open,
+    singleKeys.allowed,
+  ]);
 
   /**
    * Where the focus goes when the panel gives it up: the row asked for when it is drawn; else (an idea opened from a notice
@@ -285,7 +298,7 @@ const IdeasPlace = (): React.JSX.Element => {
         height="primary"
         glyph="plus"
         press="grown"
-        aria-keyshortcuts="C"
+        aria-keyshortcuts={singleKeys.shown('C')}
         onClick={capture}
       >
         {t('projects.ideas.new')}

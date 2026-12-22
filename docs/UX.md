@@ -1162,7 +1162,11 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 **Projects' single keys** (design §6.34, `apps/web/src/features/projects/keys.ts`): one layer for the module, never while a
 field, a menu or a dialog (the item panel excepted) has the focus, never with a modifier, never a key chat binds on a message.
 The letters and the digits are **single keys** and one personal setting turns them all off, every module's included (D-453); with
-it off they do nothing, no key badge is drawn, and the shortcuts sheet says so.
+it off they do nothing, no key badge is drawn, and the shortcuts sheet says so. The setting, *Single-key shortcuts* (*Tek tuşlu
+kısayollar*), on by default, is the first row of Settings → Keyboard shortcuts and the first control of the shortcuts sheet (⌘/),
+which opens on it; it is kept in this browser for this person (`features/shortcuts/single-keys-context.tsx`), and every layer
+reads it through the one gate there, `useSingleKeys().allowed`. Off, a sheet row left with no key says *Off* (*Kapalı*); chords
+(⌘K and the like), the arrows, Enter, Esc and the keys inside an open menu still work.
 
 | Key | Where | What |
 |---|---|---|

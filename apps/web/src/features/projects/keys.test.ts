@@ -4,14 +4,30 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { installDom } from '../../testing/dom';
-import { ideaKeyFrom, itemKeyFrom, typingAt } from './keys';
+import { singleKeyAllowed } from '../shortcuts/single-keys';
+import {
+  ideaKeyFrom as ideaKeyGated,
+  itemKeyFrom as itemKeyGated,
+  typingAt,
+  type IdeaKey,
+  type IdeaKeyPlace,
+  type ItemKey,
+  type KeyPlace,
+  type KeyPress,
+} from './keys';
 
 installDom();
 
-const press = (
-  key: string,
-  over: Partial<Parameters<typeof itemKeyFrom>[0]> = {},
-): Parameters<typeof itemKeyFrom>[0] => ({
+/** With single keys on, as everybody has them until they turn them off (D-453). */
+const allOn = (): boolean => true;
+/** With single keys turned off. */
+const allOff = (key: string): boolean => singleKeyAllowed(key, false);
+const itemKeyFrom = (press: KeyPress, place: KeyPlace): ItemKey | null =>
+  itemKeyGated(press, place, allOn);
+const ideaKeyFrom = (press: KeyPress, place: IdeaKeyPlace): IdeaKey | null =>
+  ideaKeyGated(press, place, allOn);
+
+const press = (key: string, over: Partial<KeyPress> = {}): KeyPress => ({
   key,
   metaKey: false,
   ctrlKey: false,
@@ -169,5 +185,35 @@ describe('a single key in Fikirler (D-452)', () => {
     expect(ideaKeyFrom(press('h', { defaultPrevented: true }), 'panel')).toBeNull();
     expect(ideaKeyFrom(press('1', { repeat: true }), 'row')).toBeNull();
     for (const key of ['i', 'd', 't', 'r']) expect(ideaKeyFrom(press(key), 'row')).toBeNull();
+  });
+});
+
+describe('with single keys turned off (D-453)', () => {
+  test('no letter or digit asks for anything in Projects, wherever the focus is', () => {
+    for (const place of ['row', 'card', 'panel', 'screen'] as const)
+      for (const key of ['c', 'C', 'i', 'ı', 'İ', 'd', '1', '9', 'j', 'k'])
+        expect(itemKeyGated(press(key), place, allOff)).toBeNull();
+  });
+
+  test('nor in Fikirler: no capture, no score, no step, no decision, the review session’s card included', () => {
+    for (const place of ['row', 'panel', 'review', 'screen'] as const)
+      for (const key of ['c', '1', '5', '9', 'j', 'k', 'y', 'Y', 's', 'h'])
+        expect(ideaKeyGated(press(key), place, allOff)).toBeNull();
+  });
+
+  test('the gate is asked about the key as it was pressed', () => {
+    const asked: string[] = [];
+    const record = (key: string): boolean => {
+      asked.push(key);
+      return true;
+    };
+    expect(itemKeyGated(press('İ', { shiftKey: true }), 'row', record)).toEqual({
+      kind: 'assign-me',
+    });
+    expect(ideaKeyGated(press('Y', { shiftKey: true }), 'panel', record)).toEqual({
+      kind: 'decide',
+      value: 'do',
+    });
+    expect(asked).toEqual(['İ', 'Y']);
   });
 });

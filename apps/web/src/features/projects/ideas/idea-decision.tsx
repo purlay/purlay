@@ -20,6 +20,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { shortDay } from '../health-words';
 import { segmentLook } from '../parts/density-switch';
 import { Face } from '../parts/face';
@@ -132,6 +133,7 @@ export const DecisionBar = ({
 }: DecisionBarProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { zone } = useWorkspaceDays();
+  const { shown } = useSingleKeys();
   const fieldId = useId();
   const decided = decisionOf(idea);
   const [reason, setReason] = useState('');
@@ -271,6 +273,8 @@ export const DecisionBar = ({
         <span className="flex gap-2 max-phone:flex-1">
           {DECISION_VALUES.map((value) => {
             const chosen = choosing === value;
+            // With single keys off (D-453) the letter does nothing, so it is neither drawn nor said.
+            const key = shown(DECISION_KEY[value]);
             return (
               <button
                 key={value}
@@ -279,7 +283,7 @@ export const DecisionBar = ({
                 }}
                 type="button"
                 aria-pressed={chosen}
-                aria-keyshortcuts={DECISION_KEY[value]}
+                aria-keyshortcuts={key}
                 onClick={() => {
                   onChoose(chosen ? null : value);
                   setTried(false);
@@ -295,9 +299,11 @@ export const DecisionBar = ({
                 <WorkGlyph name={DECISION_GLYPH[value]} size="sm" />
                 {t(`projects.ideas.decision.${value}`)}
                 {/* Said by `aria-keyshortcuts`: the name a reader hears is the decision alone. */}
-                <span aria-hidden="true" className="ml-1 max-phone:hidden">
-                  <Kbd>{DECISION_KEY[value]}</Kbd>
-                </span>
+                {key === undefined ? null : (
+                  <span aria-hidden="true" className="ml-1 max-phone:hidden">
+                    <Kbd>{key}</Kbd>
+                  </span>
+                )}
               </button>
             );
           })}

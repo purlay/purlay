@@ -47,6 +47,7 @@ import { parseDuration } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useStatusMove } from '../status-moves';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
@@ -236,6 +237,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const { workspace } = useWorkspace();
   const { user } = useSession();
   const { show } = useWorkToast();
+  const { allowed } = useSingleKeys();
   const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
   const density = view.density ?? DEFAULT_DENSITY;
@@ -2552,7 +2554,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     else actions.open(item.id);
                   } else if (
                     editable.includes('due') &&
-                    itemKeyFrom(pressOf(event), 'row')?.kind === 'due'
+                    itemKeyFrom(pressOf(event), 'row', allowed)?.kind === 'due'
                   ) {
                     // D opens the due date's day picker in its cell, from the row or any of its cells (spec §5); where the
                     // column is not edited here, the screen's D opens it in the panel, as it did.
@@ -2586,7 +2588,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     clearChosen();
                   } else {
                     // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
-                    const asked = itemKeyFrom(pressOf(event), 'row');
+                    const asked = itemKeyFrom(pressOf(event), 'row', allowed);
                     const to =
                       asked?.kind === 'status' && work.rights.edit
                         ? work.project.statuses[asked.index]

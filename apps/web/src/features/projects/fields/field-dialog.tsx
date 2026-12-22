@@ -293,7 +293,8 @@ const CurrencyChoice = ({
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const searchBox = useRef<HTMLInputElement>(null);
-  // "Other…" was chosen: the focus goes to the search it opens, as to a dialog's first field.
+  // "Other…" was chosen: the focus goes to the search it opens, as to a dialog's first field, not back to the menu's button.
+  const toSearch = useRef(false);
   useEffect(() => {
     if (searching) searchBox.current?.focus();
   }, [searching]);
@@ -307,6 +308,12 @@ const CurrencyChoice = ({
       <span className="text-control font-medium text-ink">{t('projects.fields.number.unit')}</span>
       <WorkMenu
         label={t('projects.fields.number.unit')}
+        onCloseAutoFocus={(event) => {
+          if (!toSearch.current) return;
+          toSearch.current = false;
+          event.preventDefault();
+          searchBox.current?.focus();
+        }}
         trigger={
           <WorkButton glyph="field-currency" className="justify-start">
             {words(code)}
@@ -330,6 +337,7 @@ const CurrencyChoice = ({
         <WorkMenuChoice
           checked={false}
           onSelect={() => {
+            toSearch.current = true;
             setSearching(true);
           }}
         >

@@ -18,6 +18,7 @@ import { ideasEn } from './ideas-en';
 import { fieldsEn } from './fields-en';
 import { fieldCellsEn } from './field-cells-en';
 import { fieldViewsEn } from './field-views-en';
+import { fieldCalcsEn } from './field-calcs-en';
 import { myWorkEn } from './my-work-en';
 
 export const en = {
@@ -5907,4 +5908,5 @@ export const en = {
   ...fieldsEn,
   ...fieldCellsEn,
   ...fieldViewsEn,
+  ...fieldCalcsEn,
 } as const satisfies Record<string, Message>;

@@ -1062,6 +1062,8 @@ const WorkScreen = ({
   const widths = views.state.widths ?? NO_WIDTHS;
   // The Board's columns it leaves out (D-464): the same object while the view says the same (`sharingParts`).
   const lanes = views.state.lanes;
+  // The List's calculations under its fields (F8): the same object while the view says the same, as the lanes.
+  const calcs = views.state.calcs;
   const shown: WorkView = useMemo(
     () => ({
       grouping,
@@ -1072,9 +1074,10 @@ const WorkScreen = ({
       widths,
       density,
       ...(lanes === undefined ? {} : { lanes }),
+      ...(calcs === undefined ? {} : { calcs }),
       id: views.currentId,
     }),
-    [grouping, sort, openId, hidden, columnOrder, widths, density, lanes, views.currentId],
+    [grouping, sort, openId, hidden, columnOrder, widths, density, lanes, calcs, views.currentId],
   );
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
   const latestActions = useRef({
@@ -1164,6 +1167,12 @@ const WorkScreen = ({
         const latest = latestActions.current;
         latest.views.change({ ...latest.views.state, lanes: next });
         // A column hidden or shown again is said politely, as a column of the List is (D-440).
+        setSaid((was) => (was === words ? `${words}\u00a0` : words));
+      },
+      calcsBy: (next, words): void => {
+        const latest = latestActions.current;
+        latest.views.change({ ...latest.views.state, calcs: next });
+        // A calculation chosen under a field is said politely, as a column changed from its head is (D-440).
         setSaid((was) => (was === words ? `${words}\u00a0` : words));
       },
       revealItem,

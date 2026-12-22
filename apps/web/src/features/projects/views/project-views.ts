@@ -8,6 +8,7 @@ import {
   isFieldRef,
   type ItemGrouping,
   type ProjectViewKindStored,
+  type SavedCalcs,
   type SavedViewDensity,
   type TreeGrouping,
   type TreeSort,
@@ -226,6 +227,8 @@ export interface WorkView {
   readonly density?: SavedViewDensity;
   /** The Board's columns the view leaves out (D-464); left out, every column. */
   readonly lanes?: ViewLanes;
+  /** The List's calculations under its fields that differ from their defaults (F8); left out, every field's default. */
+  readonly calcs?: SavedCalcs;
   /**
    * Which tab is shown: a standard view's kind or a saved view's id. A Timeline keeps its zoom and tray per view under it
    * (D-398); left out, the view's kind.
@@ -275,6 +278,11 @@ export interface WorkActions {
    * `words` are said politely. Absent where the view's columns cannot be changed from inside it.
    */
   readonly lanesBy?: (lanes: ViewLanes | undefined, words: string) => void;
+  /**
+   * Changes the List's calculations under its fields (F8), from the bottom row: the address changes, and `words` are said
+   * politely. Absent where the view cannot be changed from inside it.
+   */
+  readonly calcsBy?: (calcs: SavedCalcs | undefined, words: string) => void;
   /** Folds (`true`) or opens every group the List draws, on this device: the Group menu's Fold every group. Set by the view. */
   readonly foldGroups?: { current: ((fold: boolean) => void) | null };
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */

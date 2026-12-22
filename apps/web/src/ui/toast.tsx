@@ -42,7 +42,18 @@ interface ToastInput {
   readonly message: string;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
+  /**
+   * A second way on, drawn before the action: "F-59 olarak fikirlere eklendi · Düzenle · Geri al" (D-450 §11.5), the Undo
+   * kept last, beside the close, where every other toast has it.
+   */
+  readonly firstActionLabel?: string;
+  readonly onFirstAction?: () => void;
   readonly durationMs?: number;
+}
+
+export interface ToastAction {
+  readonly label: string;
+  readonly run: () => void;
 }
 
 export interface Toast {
@@ -53,9 +64,13 @@ export interface Toast {
   readonly tag?: string;
   readonly id: number;
   readonly message: string;
-  readonly action: { readonly label: string; readonly run: () => void } | null;
+  readonly action: ToastAction | null;
+  readonly firstAction: ToastAction | null;
   readonly durationMs: number;
 }
+
+const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>
+  label === undefined || run === undefined ? null : { label, run };
 
 export interface ToastState {
   readonly toasts: readonly Toast[];
@@ -94,15 +109,12 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
           (input.tag === undefined
             ? undefined
             : get().toasts.find((toast) => toast.tag === input.tag)?.id) ?? next++;
-        const action =
-          input.actionLabel === undefined || input.onAction === undefined
-            ? null
-            : { label: input.actionLabel, run: input.onAction };
-        // What was asked, whole (its words, title, tag and a product's own fields), with the action and duration settled.
+        // What was asked, whole (its words, title, tag and a product's own fields), with the actions and duration settled.
         const toast: Toast = {
           ...input,
           id,
-          action,
+          action: actionOf(input.actionLabel, input.onAction),
+          firstAction: actionOf(input.firstActionLabel, input.onFirstAction),
           durationMs: input.durationMs ?? TOAST_DURATION_MS,
         };
         set((state) => ({
@@ -164,6 +176,25 @@ export const useToast = (): UseToast => {
 const toastClasses =
   'pointer-events-auto flex max-w-toast items-center gap-3 rounded-overlay border-hairline border-border-subtle bg-surface-100 py-2 pl-3 pr-2 text-body text-ink shadow-float animate-rise-in';
 
+/** An action runs, and its toast leaves: what it said is done. */
+const ToastButton = ({
+  action,
+  onDone,
+}: {
+  readonly action: ToastAction;
+  readonly onDone: () => void;
+}): React.JSX.Element => (
+  <Button
+    variant="ghost"
+    onClick={() => {
+      action.run();
+      onDone();
+    }}
+  >
+    {action.label}
+  </Button>
+);
+
 interface ToasterProps {
   /** The dismiss button's name, in the interface's language. */
   readonly dismissLabel: string;
@@ -178,56 +209,62 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
       role="status"
       className="pointer-events-none fixed bottom-16 left-4 right-4 z-toast flex flex-col items-start gap-2 max-narrow:bottom-4"
     >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          className={toastClasses}
-          onPointerEnter={() => {
-            pause(toast.id);
-          }}
-          onPointerLeave={(event) => {
-            if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
-          }}
-          onFocus={() => {
-            pause(toast.id);
-          }}
-          onBlur={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              !event.currentTarget.matches(':hover')
-            )
-              resume(toast.id);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') dismiss(toast.id);
-          }}
-        >
-          <span className="min-w-0 break-words">
-            {toast.title !== undefined && (
-              <strong className="block text-label">{toast.title}</strong>
-            )}
-            {toast.message}
-          </span>
-          {toast.action === null ? null : (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                toast.action?.run();
-                dismiss(toast.id);
-              }}
-            >
-              {toast.action.label}
-            </Button>
-          )}
-          <IconButton
-            label={dismissLabel}
-            glyph="close"
-            onClick={() => {
-              dismiss(toast.id);
+      {toasts.map((toast) => {
+        const done = (): void => {
+          dismiss(toast.id);
+        };
+        const close = <IconButton label={dismissLabel} glyph="close" onClick={done} />;
+        return (
+          <div
+            key={toast.id}
+            className={
+              toast.firstAction === null ? toastClasses : `${toastClasses} flex-wrap gap-y-0`
+            }
+            onPointerEnter={() => {
+              pause(toast.id);
             }}
-          />
-        </div>
-      ))}
+            onPointerLeave={(event) => {
+              if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
+            }}
+            onFocus={() => {
+              pause(toast.id);
+            }}
+            onBlur={(event) => {
+              if (
+                !event.currentTarget.contains(event.relatedTarget) &&
+                !event.currentTarget.matches(':hover')
+              )
+                resume(toast.id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') dismiss(toast.id);
+            }}
+          >
+            <span
+              className={
+                toast.firstAction === null ? 'min-w-0 break-words' : 'min-w-0 flex-1 break-words'
+              }
+            >
+              {toast.title !== undefined && (
+                <strong className="block text-label">{toast.title}</strong>
+              )}
+              {toast.message}
+            </span>
+            {toast.firstAction === null ? null : (
+              // Two ways on take a row of their own under the words, which keep their one line; the close stays beside
+              // the words, and last in the order the keyboard reads, as in every toast.
+              <div className="order-last flex basis-full justify-end gap-1">
+                <ToastButton action={toast.firstAction} onDone={done} />
+                {toast.action === null ? null : <ToastButton action={toast.action} onDone={done} />}
+              </div>
+            )}
+            {toast.firstAction !== null || toast.action === null ? null : (
+              <ToastButton action={toast.action} onDone={done} />
+            )}
+            {close}
+          </div>
+        );
+      })}
     </div>
   );
 };

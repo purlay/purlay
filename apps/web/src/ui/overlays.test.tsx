@@ -362,6 +362,48 @@ describe('Menu', () => {
     });
   });
 
+  test('a letter chooses the item it is the key of, while a letter of no such item only moves', async () => {
+    const forward = mock(() => undefined);
+    const idea = mock(() => undefined);
+    const { getByRole, queryByRole } = await renderApp(
+      <Menu trigger={<Button>More</Button>}>
+        <MenuItem onSelect={forward}>Forward…</MenuItem>
+        <MenuItem onSelect={idea} shortcut="F" chosenByKey>
+          Turn into idea
+        </MenuItem>
+        <MenuItem onSelect={forward} shortcut="E">
+          Edit
+        </MenuItem>
+      </Menu>,
+    );
+    await person().click(getByRole('button', { name: 'More' }));
+    await person().keyboard('{Control>}f{/Control}');
+    expect(idea).not.toHaveBeenCalled();
+    await person().keyboard('e');
+    expect(forward).not.toHaveBeenCalled();
+    expect(getByRole('menu')).toBeDefined();
+    await person().keyboard('f');
+    expect(idea).toHaveBeenCalledTimes(1);
+    expect(forward).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(queryByRole('menu')).toBeNull();
+    });
+  });
+
+  test('a disabled item is not chosen by its key', async () => {
+    const idea = mock(() => undefined);
+    const { getByRole } = await renderApp(
+      <Menu trigger={<Button>More</Button>}>
+        <MenuItem onSelect={idea} shortcut="F" chosenByKey disabled>
+          Turn into idea
+        </MenuItem>
+      </Menu>,
+    );
+    await person().click(getByRole('button', { name: 'More' }));
+    await person().keyboard('F');
+    expect(idea).not.toHaveBeenCalled();
+  });
+
   test('a disabled item cannot be chosen', async () => {
     const onSelect = mock(() => undefined);
     const { getByRole } = await renderApp(<Account onSelect={onSelect} />);

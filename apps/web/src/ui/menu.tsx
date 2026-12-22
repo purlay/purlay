@@ -108,6 +108,7 @@ export const Menu = ({
           sideOffset={4}
           collisionPadding={8}
           {...(boundary == null ? {} : { collisionBoundary: boundary })}
+          onKeyDown={chooseByKey}
           onCloseAutoFocus={(event) => {
             setLive(false);
             if (returnFocus?.() === false) event.preventDefault();
@@ -186,6 +187,7 @@ export const AnchoredMenu = ({
         side="bottom"
         sideOffset={4}
         collisionPadding={8}
+        onKeyDown={chooseByKey}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
@@ -202,15 +204,41 @@ interface MenuItemProps {
   readonly glyph?: GlyphName;
   /** The key that does the same thing, as a cap; none where it is a single key that is off (D-453). */
   readonly shortcut?: string | undefined;
+  /**
+   * Its one-letter shortcut, pressed while the menu is open, chooses it (a chat message's F, D-450): elsewhere a letter only
+   * moves to the item it starts, and the shortcut drawn is the key of the place the menu came from. With no shortcut (a single
+   * key that is off, D-453) no letter chooses it.
+   */
+  readonly chosenByKey?: true;
   readonly tone?: keyof typeof toneClasses;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
 }
 
+/**
+ * A letter typed in an open menu chooses the item whose shortcut it is (`chosenByKey`), before Radix's typeahead would only
+ * move to it. Only a plain letter, not one being composed, and only in this menu: a submenu's keys reach its parent's content
+ * through the portal, and are its own.
+ */
+const chooseByKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing) return;
+  if (event.key.length !== 1 || !(event.target instanceof Node)) return;
+  if (!event.currentTarget.contains(event.target)) return;
+  const key = event.key.toLocaleLowerCase('en');
+  const item = Array.from(event.currentTarget.querySelectorAll('[data-menu-key]')).find(
+    (candidate) =>
+      candidate.getAttribute('data-menu-key') === key && !candidate.hasAttribute('data-disabled'),
+  );
+  if (!(item instanceof HTMLElement)) return;
+  event.preventDefault();
+  item.click();
+};
+
 export const MenuItem = ({
   onSelect,
   glyph,
   shortcut,
+  chosenByKey,
   tone = 'default',
   disabled = false,
   children,
@@ -219,10 +247,20 @@ export const MenuItem = ({
     className={cn(itemClasses, toneClasses[tone])}
     onSelect={onSelect}
     disabled={disabled}
+    {...(chosenByKey === true && shortcut !== undefined
+      ? { 'data-menu-key': shortcut.toLocaleLowerCase('en'), 'aria-keyshortcuts': shortcut }
+      : {})}
   >
     {glyph === undefined ? null : <Icon name={glyph} />}
     <span className="flex-1">{children}</span>
-    {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
+    {shortcut === undefined ? null : chosenByKey === true ? (
+      // Its key is said as a key (aria-keyshortcuts), not read as a letter of its name.
+      <span aria-hidden="true">
+        <Kbd>{shortcut}</Kbd>
+      </span>
+    ) : (
+      <Kbd>{shortcut}</Kbd>
+    )}
   </RadixMenu.Item>
 );
 

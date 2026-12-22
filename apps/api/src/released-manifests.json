@@ -9,7 +9,6 @@
       "provides": [],
       "routes": [
         "/api/channels/**",
-        "/api/github-app/**",
         "/api/integrations/**",
         "/api/me/missed-mail",
         "/api/messages/**",
@@ -24,9 +23,6 @@
         "/api/workspaces/:workspaceId/conversations",
         "/api/workspaces/:workspaceId/dms",
         "/api/workspaces/:workspaceId/followed-threads",
-        "/api/workspaces/:workspaceId/github-app",
-        "/api/workspaces/:workspaceId/github-app/installation",
-        "/api/workspaces/:workspaceId/github-repositories",
         "/api/workspaces/:workspaceId/integrations/github",
         "/api/workspaces/:workspaceId/presence",
         "/api/workspaces/:workspaceId/read",
@@ -67,9 +63,12 @@
       "requires": [],
       "optional": [],
       "provides": [
+        "projects.ideas",
         "projects.records"
       ],
       "routes": [
+        "/api/workspaces/:workspaceId/ideas",
+        "/api/workspaces/:workspaceId/ideas/**",
         "/api/workspaces/:workspaceId/my-work",
         "/api/workspaces/:workspaceId/my-work/**",
         "/api/workspaces/:workspaceId/project-dashboard",
@@ -91,7 +90,8 @@
         "projects.item-status-changed"
       ],
       "consumes": [
-        "core.member-left"
+        "core.member-left",
+        "projects.item-status-changed"
       ],
       "entitlement": "grant",
       "retention": []
@@ -115,26 +115,5 @@
       }
     }
   ],
-  "exceptions": [
-    {
-      "change": "module 'chat' no longer owns the route '/api/github-app/**'",
-      "on": "2026-12-22",
-      "reason": "D-461: the GitHub App's connection is the core's; /api/github-app/authorization and /api/github-app/callback answer as before, at the same paths, whichever modules run"
-    },
-    {
-      "change": "module 'chat' no longer owns the route '/api/workspaces/:workspaceId/github-app'",
-      "on": "2026-12-22",
-      "reason": "D-461: the GitHub App's connection is the core's; the route answers as before, at the same path, whichever modules run"
-    },
-    {
-      "change": "module 'chat' no longer owns the route '/api/workspaces/:workspaceId/github-app/installation'",
-      "on": "2026-12-22",
-      "reason": "D-461: the GitHub App's connection is the core's; the route answers as before, at the same path, whichever modules run"
-    },
-    {
-      "change": "module 'chat' no longer owns the route '/api/workspaces/:workspaceId/github-repositories'",
-      "on": "2026-12-22",
-      "reason": "D-461: the repositories the caller and the App both reach are the core's; the route answers as before, at the same path, whichever modules run"
-    }
-  ]
+  "exceptions": []
 }

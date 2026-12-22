@@ -126,6 +126,48 @@ describe('a Board view’s hidden columns (D-464)', () => {
     await leave(world);
   });
 
+  test('Show all columns in the hidden columns’ menu shows every one hidden by key, the empty ones staying as the view says', async () => {
+    const world = await open({
+      path: `?view=board&lanes=${DOING},${DONE}&empty=hidden&only=mine`,
+    });
+    expect(columnNames(world)).toEqual([]);
+    // Every column gone, some by key: the board's place says the view hides them, and its button shows them all.
+    within(world.main()).getByText('This view hides every column');
+    await leave(world);
+    const shown = await open({ path: `?view=board&lanes=${DOING},${DONE}` });
+    await person().click(must(hiddenButton(shown)));
+    await person().click(await shown.view.findByRole('menuitem', { name: 'Show all columns' }));
+    await settle();
+    expect(lanesParam(shown)).toBeNull();
+    expect(columnNames(shown)).toEqual(['To do, 2 items', 'In progress, 1 item', 'Done, 1 item']);
+    await shown.view.findByText('All columns shown');
+    // The first column shown again holds the focus.
+    expectFocusOn(within(shown.main()).getByRole('button', { name: 'More for In progress' }));
+    await leave(shown);
+  });
+
+  test('at the cap a view hides no more: Hide column says why and writes nothing', async () => {
+    // Thirty-three people no longer in the workspace, each with a card, so thirty-three columns by person.
+    const former = Array.from({ length: 33 }, (_, at) =>
+      item(100 + at, { title: `Eski ${String(at)}`, assigneeId: id(900 + at) }),
+    );
+    const hidden = former.slice(0, 32).map((each) => each.assigneeId ?? '');
+    const world = await open({
+      path: `?view=board&group=assignee&lanes=${hidden.join(',')}`,
+      items: [...ITEMS, ...former],
+    });
+    expect(hiddenButton(world)?.textContent).toBe('32 hidden columns');
+    const before = world.here();
+    await person().click(within(world.main()).getByRole('button', { name: 'More for Nobody' }));
+    const hide = await world.view.findByRole('menuitem', { name: /^Hide column/ });
+    expect(hide.getAttribute('aria-disabled')).toBe('true');
+    expect(hide.textContent).toContain('A view hides at most 32 columns');
+    await person().click(hide);
+    await settle();
+    expect(world.here()).toBe(before);
+    await leave(world);
+  });
+
   test('Hide empty columns, in the Group menu, stays open on its check and leaves out the columns the filter empties', async () => {
     const world = await open({ path: '?view=board&only=mine' });
     expect(columnNames(world)).toEqual(['To do, 0 items', 'In progress, 1 item', 'Done, 0 items']);

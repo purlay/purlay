@@ -479,4 +479,12 @@ export const REPO: readonly Mutation[] = [
     replace: '',
     tests: ['scripts/ci-gate.test.ts'],
   },
+  {
+    id: 'workflow-checks-a-queue-entry-out-one-commit-deep',
+    why: 'the depth is written `x && 0 || 1`, which is always 1: the diff finds no base and the image is built on every queue entry',
+    file: '.github/workflows/image.yml',
+    find: "fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}",
+    replace: "fetch-depth: ${{ github.event_name == 'merge_group' && 0 || 1 }}",
+    tests: ['scripts/workflow-expressions.test.ts'],
+  },
 ];

@@ -156,10 +156,14 @@ test.describe('focus', () => {
           ),
         ];
         // The ring's own colour where the element sits: Projects' surfaces, the rail and the left menu among them, name
-        // their own (`work-type`), so each element is held to the ring of the place it is in.
+        // their own (`work-type`), so each element is held to the ring of the place it is in. A filled control may name one
+        // other, the ring that shows on a fill (`work-on-fill`), and is then held to that one exactly.
         const ringWhere = (element: HTMLElement): string => {
+          const own = getComputedStyle(element);
+          const onFill =
+            own.getPropertyValue('--focus-ring') === own.getPropertyValue('--focus-on-fill');
           const place = document.createElement('span');
-          place.style.color = 'var(--focus-ring)';
+          place.style.color = onFill ? 'var(--focus-on-fill)' : 'var(--focus-ring)';
           (element.parentElement ?? document.body).append(place);
           const colour = getComputedStyle(place).color;
           place.remove();
@@ -405,6 +409,74 @@ test.describe('focus', () => {
     });
     expect(forced.colour).toBe(highlight);
     await page.emulateMedia({ forcedColors: 'none' });
+  });
+
+  test('a filled control’s ring shows on its own fill: Send, and a checked box, at least 3:1, hovered too', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    /** The ring of the focused control and the fill it is drawn on: both rings here are inset, so the fill is all they lie on. */
+    const onItsFill = async (): Promise<{ style: string; offset: string; ratio: number }> => {
+      const drawn = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (element === null) throw new Error('nothing is focused');
+        const style = getComputedStyle(element);
+        const hex = (colour: string): string => {
+          const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(colour);
+          if (channels === null) throw new Error(`not an opaque colour: ${colour}`);
+          return `#${channels
+            .slice(1)
+            .map((channel) => Number(channel).toString(16).padStart(2, '0'))
+            .join('')}`;
+        };
+        return {
+          style: style.outlineStyle,
+          offset: style.outlineOffset,
+          ring: hex(style.outlineColor),
+          fill: hex(style.backgroundColor),
+        };
+      });
+      return {
+        style: drawn.style,
+        offset: drawn.offset,
+        ratio: contrastRatio(drawn.ring, drawn.fill),
+      };
+    };
+
+    await page.getByRole('textbox', { name: /^Message/ }).fill('words to send');
+    const send = page
+      .locator('[data-composer-card]')
+      .getByRole('button', { name: 'Send', exact: true });
+    await expect(send).toHaveAttribute('aria-disabled', 'false');
+    // A key first: the ring is the keyboard's, and a focus given by script follows what was used last.
+    await page.keyboard.press('Shift');
+    await send.focus();
+    const resting = await onItsFill();
+    expect({ style: resting.style, offset: resting.offset }).toEqual({
+      style: 'solid',
+      offset: '-2px',
+    });
+    expect(resting.ratio, 'Send at rest').toBeGreaterThanOrEqual(3);
+    await send.hover();
+    expect((await onItsFill()).ratio, 'Send hovered').toBeGreaterThanOrEqual(3);
+
+    const sidebar = await openNav(page);
+    await sidebar.getByRole('button', { name: 'New channel' }).click();
+    const box = page.getByRole('dialog', { name: 'New channel' }).getByRole('checkbox');
+    await box.focus();
+    await page.keyboard.press('Space');
+    await expect(box).toBeChecked();
+    const checked = await onItsFill();
+    expect({ style: checked.style, offset: checked.offset }).toEqual({
+      style: 'solid',
+      offset: '-2px',
+    });
+    expect(checked.ratio, 'a checked box').toBeGreaterThanOrEqual(3);
   });
 
   test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward', async ({

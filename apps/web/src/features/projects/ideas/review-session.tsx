@@ -28,7 +28,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useShortcutsDoor } from '../../shell/overlay';
 import { ideaKeyFrom, typingAt } from '../keys';
 import { Face } from '../parts/face';
-import { tabRound } from '../parts/phone-cycle';
+import { TOAST_STACK, tabRound } from '../parts/phone-cycle';
 import { pillLook } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -61,7 +61,7 @@ const SEGMENTS_MAX = 30;
 
 /** Escape on a toast (its Undo reached by Tab) closes that toast alone, never the decision or the session under it. */
 const onToast = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest('[data-work-toasts]') !== null;
+  target instanceof Element && target.closest(TOAST_STACK) !== null;
 
 interface Person {
   readonly name: string;

@@ -21,7 +21,7 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 /** How far a menu opens from its button, and how far it stays from the window's edge. */
 export const MENU_GAP_PX = lengthPx['space-1'];
-const EDGE_PX = lengthPx['space-2'];
+export const MENU_EDGE_PX = lengthPx['space-2'];
 
 // Forced colours drop the shadow that sets it apart: its edge is drawn there instead, and nowhere else (#1981).
 const MENU_CARD =
@@ -208,7 +208,7 @@ export const WorkMenuContent = ({
       side={side}
       alignOffset={placed?.align ?? alignOffset}
       sideOffset={placed?.side ?? sideOffset}
-      collisionPadding={EDGE_PX}
+      collisionPadding={MENU_EDGE_PX}
       loop
       {...(label === undefined ? {} : { 'aria-label': label })}
       // Radix names a menu by its button, over its own label: a List cell's menu is named by its column alone, not by the
@@ -531,7 +531,7 @@ export const WorkMenuSub = ({
           className={cn(card, ROOM)}
           sideOffset={placement.sideOffset}
           alignOffset={placement.alignOffset}
-          collisionPadding={EDGE_PX}
+          collisionPadding={MENU_EDGE_PX}
           sticky="always"
           loop
           onKeyDown={(event) => {

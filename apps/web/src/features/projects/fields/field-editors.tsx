@@ -8,7 +8,6 @@
  */
 import * as Popover from '@radix-ui/react-popover';
 import { startTransition, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { lengthPx } from '@purlay/tokens';
 import {
   FIELD_OPTIONS_MAX,
   FIELD_TEXT_MAX,
@@ -29,6 +28,7 @@ import { PersonPicker } from '../parts/person-picker';
 import { hueOfTone } from '../parts/pill';
 import { popoverFieldClasses } from '../parts/work-field';
 import {
+  MENU_EDGE_PX,
   MENU_GAP_PX,
   WorkMenu,
   WorkMenuChoice,
@@ -185,8 +185,6 @@ const SelectEditor = ({
 
 /** Past this many options a select's editor is found by typing (the approved plan), as a person or a label is. */
 const SEARCHED_PAST = 10;
-/** The room the searched editor keeps from the window's edge, as a menu keeps (`work-menu.tsx`). */
-const EDGE_PX = lengthPx['space-2'];
 
 /** One row of a searched select: an option by its place, the choice that clears the field, or its options' dialog. */
 type OptionRow =
@@ -285,7 +283,7 @@ const SearchedSelectEditor = ({
           align="start"
           side="bottom"
           sideOffset={MENU_GAP_PX}
-          collisionPadding={EDGE_PX}
+          collisionPadding={MENU_EDGE_PX}
           aria-label={label}
           className={cn(menuCard, 'flex flex-col')}
           onEscapeKeyDown={() => {

@@ -90,7 +90,12 @@ after it.
     notices); a field's meaning is the team's.
 11. **Saved views** (amends D-431, additive): a column, a hidden field, a sort key and a grouping may name a field as `f:<id>`,
     and a filter keeps clauses on fields. A view naming a field since deleted reads without it, as one naming a deleted label
-    does; the server does not check that a view's fields exist.
+    does; the server does not check that a view's fields exist. A List view also keeps the calculation under each field's
+    column in its bottom row (`calcs`, F8: `none`, `sum`, `average`, `min`, `max` for a number, `filled`, `empty` for every
+    other kind), only where it differs from the field's default (a currency field's sum, else none); the server checks the words
+    and the key's form, not the field's kind, and the List draws one that does not fit the kind as the default. The
+    calculation is over the work the List shows (the filter and the search applied, folded or not, stages left out), as
+    its other totals are (D-445), counted on from the last count as items change, a sum exact to the field's four decimals.
 12. **Trail**: `project.fields_changed` for a field or an option made, renamed or deleted (their words, as
     `project.labels_changed`), a field's first options each, as an option made later is; a new format, tone or order is not recorded, nor an item's values (as its other fields are not).
 13. **Exports and erasure.** The workspace's export holds all four tables; a person's own export holds none (the work's, not a

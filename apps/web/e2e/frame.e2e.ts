@@ -193,16 +193,21 @@ test.describe('the frame never scrolls the page', () => {
     test.setTimeout(90_000);
     const owner = api('dogancan');
     // Enough projects that the sidebar's list runs past the bottom of a 700 px window: its hidden words (a project's health
-    // said to a screen reader) once stretched the document below the frame (QC m3e B1).
-    const made = await Promise.all(
-      Array.from({ length: 16 }, (_, at) =>
-        owner.post<{ readonly id: string }>(`/api/workspaces/${tenant.workspaceId}/projects`, {
-          templateId: 'simple-list',
-          name: uniqueName(`Çerçeve ${String(at + 1)}`),
-          key: `F${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
-        }),
-      ),
-    );
+    // said to a screen reader) once stretched the document below the frame (QC m3e B1). Made one after another: sixteen at
+    // once could outrun the projects module's share of the database on a loaded runner, which answers 503 by design (#2159).
+    const made: { readonly id: string }[] = [];
+    for (let at = 0; at < 16; at += 1) {
+      made.push(
+        await owner.post<{ readonly id: string }>(
+          `/api/workspaces/${tenant.workspaceId}/projects`,
+          {
+            templateId: 'simple-list',
+            name: uniqueName(`Çerçeve ${String(at + 1)}`),
+            key: `F${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+          },
+        ),
+      );
+    }
     const project = `/w/${tenant.slug}/projects/p/${made[0]?.id ?? ''}`;
     const places = [
       `/w/${tenant.slug}/projects`,

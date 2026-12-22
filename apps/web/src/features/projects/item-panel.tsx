@@ -45,7 +45,7 @@ import {
   type ValuesPatch,
 } from './fields/field-values';
 import { fieldColumnOf } from './fields/field-text';
-import { ItemFieldsSection } from './fields/item-fields-section';
+import { ItemFieldsInvite, ItemFieldsSection } from './fields/item-fields-section';
 import { valueSave } from './views/cell-saves';
 import { FollowButton } from './follow-button';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
@@ -917,6 +917,7 @@ const ItemPanel = ({
         ) : (
           <DescriptionWaiting readOnly={!canEdit} />
         )}
+        <ItemFieldsInvite fields={work.fields} />
         <SubItems
           work={work}
           item={row}

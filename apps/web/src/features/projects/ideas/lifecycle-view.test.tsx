@@ -4,10 +4,12 @@
  * each row says its stage in words (S9).
  */
 import { describe, expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { openIdeas as open } from '../testing/idea-screen-world';
 import { aDecidedIdea, anIdea } from '../testing/idea-world';
-import { must } from '../testing/project-world';
+import { must, settle } from '../testing/project-world';
 
 installDom();
 
@@ -74,6 +76,69 @@ describe('Fikirden ürüne', () => {
     // No row draws its six steps beside the panel; without it, they do.
     expect(document.querySelector('[data-idea-row] [data-mark]')).toBeNull();
     expect(rowOf('Modülün yerleri').getAttribute('aria-current')).toBe('true');
+    view.unmount();
+  });
+
+  test('planned work names the release it goes out with; a row says its stage and outcome to a screen reader', async () => {
+    const planned = aDecidedIdea('do', {
+      title: 'Takvimde pazartesi',
+      works: [{ itemId: ITEM, state: 'open', started: false, finishedAt: null }],
+      milestones: ['open'],
+      release: { itemId: RELEASE, title: 'v0.16.0', finishedAt: null },
+    });
+    const { view } = await open([planned, later], {}, '?tab=lifecycle');
+    expect(groupNames()).toEqual(['On the way1', 'Stopped1']);
+    expect(rowOf('Takvimde pazartesi').textContent).toContain('Planned, v0.16.0');
+    // A Sonra is named by its stage, then its decision and day of return: never "Later, Later".
+    expect(rowOf('Emoji tepkileri').textContent).toMatch(/Stopped, Later, Back on/);
+    view.unmount();
+  });
+
+  test('the arrows, Home and End walk the rows, and the row walked to is the one Tab reaches', async () => {
+    const { view } = await open(ALL, {}, '?tab=lifecycle');
+    const rows = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>('[data-idea-row]'),
+    ];
+    const first = must(rows()[0]);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expectFocusOn(must(rows()[1]));
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'End' });
+    expectFocusOn(must(rows().at(-1)));
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'ArrowUp' });
+    expectFocusOn(must(rows().at(-2)));
+    // A key with a modifier is not the list's.
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'Home', shiftKey: true });
+    expectFocusOn(must(rows().at(-2)));
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
+    expectFocusOn(first);
+    await settle();
+    expect(rows().filter((row) => row.tabIndex === 0)).toEqual([first]);
+    view.unmount();
+  });
+
+  test('with more ideas to read, the counts say they cover the first ones and More reads on', async () => {
+    let asked = 0;
+    const { view } = await open(
+      [],
+      {
+        ideas: (_workspace, query) => {
+          asked += 1;
+          return Promise.resolve(
+            query.cursor === undefined
+              ? { data: [shipped, waiting], nextCursor: 'page-2' }
+              : { data: [later], nextCursor: null },
+          );
+        },
+      },
+      '?tab=lifecycle',
+    );
+    expect(view.getByText('The first 2 ideas; load more to count them all')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Show more ideas' }));
+    await settle();
+    expect(asked).toBeGreaterThan(1);
+    expect(view.queryByText(/load more to count them all/)).toBeNull();
+    expect(groupNames()).toContain('Stopped1');
     view.unmount();
   });
 });

@@ -9,12 +9,12 @@ import {
   FIELD_NAME_MAX,
   FIELD_NUMBER_DECIMALS_MAX,
   FIELD_OPTIONS_MAX,
-  NUMBER_STYLES,
   STATUS_TONES,
   isOptionFieldKind,
   messageId,
   type FieldKind,
   type FieldNumberFormat,
+  type NumberStyle,
   type ProjectField,
   type StatusTone,
 } from '@purlay/types';
@@ -98,6 +98,8 @@ const TONE_WORD = {
   pink: 'projects.board.tone.pink',
 } as const satisfies Record<StatusTone, string>;
 
+/** The look buttons as the approved screen orders them: the plain number, then money, then percent. */
+const STYLE_ORDER = ['plain', 'currency', 'percent'] as const satisfies readonly NumberStyle[];
 const SAMPLE = { plain: 412_500.5, currency: 412_500.5, percent: 45 } as const;
 const DECIMAL_CHOICES = Array.from({ length: FIELD_NUMBER_DECIMALS_MAX + 1 }, (_, at) => at);
 const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
@@ -408,7 +410,7 @@ const NumberLook = ({
         aria-label={t('projects.fields.number.format')}
         className="self-start"
       >
-        {NUMBER_STYLES.map((style) => (
+        {STYLE_ORDER.map((style) => (
           <button
             key={style}
             type="button"
@@ -422,7 +424,6 @@ const NumberLook = ({
             }}
             className={segmentLook(number.style === style, 'control')}
           >
-            <WorkGlyph name={glyphOfNumber(style)} size="sm" />
             {styleWords[style]}
           </button>
         ))}

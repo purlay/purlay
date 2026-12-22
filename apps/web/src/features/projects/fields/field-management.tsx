@@ -176,7 +176,7 @@ export const FieldManagementProvider = ({
         return null;
       } catch (failure) {
         // What was done before the refusal is the project's: read it again, so the screen and a save tried again start from it.
-        void reloadSnapshot(client, workspace.id, projectId);
+        await reloadSnapshot(client, workspace.id, projectId);
         return refusalOf(failure, draft);
       }
     },
@@ -244,7 +244,10 @@ export const FieldManagementProvider = ({
           target={dialog}
           otherNames={fields.filter((field) => field.id !== editing?.id).map((field) => field.name)}
           usage={
-            editing === null || editingPlace < 0 ? {} : optionUsage(items, editingPlace, editing)
+            // The field as it stands now: after a save that went half way its options hold other places than the dialog's.
+            editing === null || editingPlace < 0
+              ? {}
+              : optionUsage(items, editingPlace, fields[editingPlace] ?? editing)
           }
           onSave={(draft, fieldId, original) => save(dialog, draft, fieldId, original)}
           onClose={() => {

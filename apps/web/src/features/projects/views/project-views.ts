@@ -11,6 +11,7 @@ import type {
   TreeSort,
 } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
+import type { ViewLanes } from './board-lanes';
 import { chainIn } from './sort-chain';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
@@ -211,6 +212,8 @@ export interface WorkView {
   readonly widths?: ColumnWidths;
   /** How much air a List gives its rows and a Board its cards (D-394, D-436); left out, comfortable. */
   readonly density?: SavedViewDensity;
+  /** The Board's columns the view leaves out (D-464); left out, every column. */
+  readonly lanes?: ViewLanes;
   /**
    * Which tab is shown: a standard view's kind or a saved view's id. A Timeline keeps its zoom and tray per view under it
    * (D-398); left out, the view's kind.
@@ -255,6 +258,11 @@ export interface WorkActions {
    * where the view's grouping cannot be changed from inside it.
    */
   readonly groupBy?: (grouping: TreeGrouping | null) => void;
+  /**
+   * Hides or shows the Board's columns (D-464), from a column's menu and the hidden columns' menu: the address changes, and
+   * `words` are said politely. Absent where the view's columns cannot be changed from inside it.
+   */
+  readonly lanesBy?: (lanes: ViewLanes | undefined, words: string) => void;
   /** Folds (`true`) or opens every group the List draws, on this device: the Group menu's Fold every group. Set by the view. */
   readonly foldGroups?: { current: ((fold: boolean) => void) | null };
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */

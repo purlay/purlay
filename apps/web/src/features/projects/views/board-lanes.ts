@@ -81,8 +81,13 @@ export const shownLanes = (
   hidden: ReadonlySet<string>,
   emptyHidden: boolean,
   count: (laneId: string) => number,
-): readonly BoardLane[] =>
-  lanes.filter((lane) => !hidden.has(lane.id) && (!emptyHidden || count(lane.id) > 0));
+): readonly BoardLane[] => {
+  const shown = lanes.filter(
+    (lane) => !hidden.has(lane.id) && (!emptyHidden || count(lane.id) > 0),
+  );
+  // The same list where none is left out, so what is worked out from the columns drawn is not worked out again.
+  return shown.length === lanes.length ? lanes : shown;
+};
 
 export const boardLanes = ({
   byPerson,

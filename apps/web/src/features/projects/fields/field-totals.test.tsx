@@ -175,6 +175,19 @@ describe('the List’s bottom row under its fields (F8)', () => {
     await leave(world);
   });
 
+  test('follows the search: the sum is over the rows it leaves, and whole again when it is cleared', async () => {
+    const world = await open({ over: serving().over });
+    const search = within(world.main()).getByRole('searchbox', { name: 'Search items' });
+    await person().type(search, 'Raf');
+    await settle();
+    // Raf montajı alone is left: its 749,50.
+    expect(totalOf(world, AMOUNT).textContent).toBe(`Sum${amount(749.5)}`);
+    await person().clear(search);
+    await settle();
+    expect(totalOf(world, AMOUNT).textContent).toBe(`Sum${amount(2_000)}`);
+    await leave(world);
+  });
+
   test('follows the items as another person changes them', async () => {
     const server = serving();
     const world = await open({ over: server.over, path: `?calc=f:${PHASE.id}.filled` });

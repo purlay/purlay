@@ -1,6 +1,7 @@
 /**
  * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping, the sort, the
- * fields it hides, the List's column order and widths (D-433) and the density of a List's rows and a Board's cards (D-394, D-436).
+ * fields it hides, the List's column order and widths (D-433), the density of a List's rows and a Board's cards (D-394, D-436)
+ * and the Board's columns it leaves out (D-464).
  * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
  * parameters reproduces a changed view exactly.
  *
@@ -21,6 +22,8 @@ import {
   SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_DENSITIES,
   SAVED_VIEW_HIDDEN_FIELDS_MAX,
+  SAVED_VIEW_HIDDEN_LANES_MAX,
+  SAVED_VIEW_LANE_KEY_PATTERN,
   SavedViewDefinition,
   savedViewDefinitionBytes,
   type ItemFilter,
@@ -29,6 +32,7 @@ import {
   type TreeSort,
 } from '@purlay/types';
 import type { Only } from '../project-work';
+import type { ViewLanes } from './board-lanes';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
 import {
   ITEM_COLUMN,
@@ -63,7 +67,34 @@ export interface ViewState {
   readonly widths?: ColumnWidths;
   /** How much air a List gives its rows and a Board its cards; left out, comfortable. Read through `densityOf`. */
   readonly density?: SavedViewDensity;
+  /**
+   * The Board's columns it leaves out (D-464); left out (or `undefined`, as a change that shows them all writes it), every
+   * column. Made through `lanesOf`, so it is never empty.
+   */
+  readonly lanes?: ViewLanes | undefined;
 }
+
+const LANE_KEY = new RegExp(SAVED_VIEW_LANE_KEY_PATTERN);
+
+/**
+ * The lanes part of a state from hidden keys and the empty check: keys that cannot be one dropped, the rest sorted, distinct
+ * and capped, and nothing where neither says anything, so a state holds a clause the server takes or none.
+ */
+export const lanesOf = (
+  hidden: readonly string[],
+  emptyHidden: boolean,
+): { readonly lanes?: ViewLanes } => {
+  const keys = [...new Set(hidden.filter((key) => LANE_KEY.test(key)))]
+    .sort()
+    .slice(0, SAVED_VIEW_HIDDEN_LANES_MAX);
+  if (keys.length === 0 && !emptyHidden) return {};
+  return {
+    lanes: {
+      ...(keys.length === 0 ? {} : { hidden: keys }),
+      ...(emptyHidden ? { empty: 'hidden' as const } : {}),
+    },
+  };
+};
 
 /** A state's List column order past Item, the standard one where it says none. */
 const orderOf = (state: ViewState): readonly string[] => columnOrder(state.order);
@@ -129,6 +160,8 @@ const STATE_PARAMS = [
   'cols',
   'w',
   'density',
+  'lanes',
+  'empty',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
 /** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
@@ -151,6 +184,8 @@ export const CLEARED_STATE: StateAddress = {
   cols: null,
   w: null,
   density: null,
+  lanes: null,
+  empty: null,
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
@@ -160,8 +195,16 @@ const UNORDERED: ReadonlySet<StateParam> = new Set([
   'priority',
   'type',
   'label',
+  'lanes',
 ]);
 const LIST = ',';
+
+/** The lanes an address names (`lanes=` the hidden keys, `empty=hidden`), as `lanesOf` keeps them. */
+const lanesIn = (search: string): { readonly lanes?: ViewLanes } => {
+  const asked = new URLSearchParams(search);
+  const named = asked.get('lanes');
+  return lanesOf(named === null ? [] : named.split(LIST), asked.get('empty') === 'hidden');
+};
 
 const canonical = (param: StateParam, value: string | null): string | null =>
   value === null || !UNORDERED.has(param) ? value : value.split(LIST).sort().join(LIST);
@@ -227,6 +270,8 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
     cols: list ? colsAddress(state) : null,
     w: list ? widthsAddress(state.widths ?? []) : null,
     density: densityOf(state) === DEFAULT_DENSITY ? null : densityOf(state),
+    lanes: state.lanes?.hidden?.join(LIST) ?? null,
+    empty: state.lanes?.empty ?? null,
   };
   for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
   return written;
@@ -269,6 +314,7 @@ export const stateIn = (search: string, base: ViewState, list = false): ViewStat
     sort: sortIn(read),
     ...(list ? columnsIn(asked, read, base) : fieldsIn(read)),
     ...densityIn(read),
+    ...lanesIn(read),
   };
 };
 
@@ -328,8 +374,15 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
     ...(list ? savedColumnsOf(state) : {}),
     ...(densityOf(state) === DEFAULT_DENSITY ? {} : { density: densityOf(state) }),
+    ...(state.lanes === undefined ? {} : { lanes: savedLanesOf(state.lanes) }),
   };
 };
+
+/** A state's lanes as a definition keeps them, in lists of its own. */
+const savedLanesOf = (lanes: ViewLanes): NonNullable<SavedViewDefinition['lanes']> => ({
+  ...(lanes.hidden === undefined ? {} : { hidden: [...lanes.hidden] }),
+  ...(lanes.empty === undefined ? {} : { empty: lanes.empty }),
+});
 
 /**
  * A saved view's state. A List view (`list`) without `columns` was saved before the model, by this build never (it always writes
@@ -359,6 +412,8 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
     ...(definition.density === undefined || definition.density === DEFAULT_DENSITY
       ? {}
       : { density: definition.density }),
+    // Read as an address's are, so one another client saved unsorted is the same state as this build's.
+    ...lanesOf(definition.lanes?.hidden ?? [], definition.lanes?.empty === 'hidden'),
   };
 };
 

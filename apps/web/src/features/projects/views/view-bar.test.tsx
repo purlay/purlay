@@ -298,6 +298,24 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a version 1 view with a clause a later build added beside its hidden columns opens as its kind and is never saved over (D-464)', async () => {
+    // What an older build meets once a later one writes `lanes`, and what this build meets of the next clause.
+    const later = view(6, {
+      name: 'Stand-up',
+      kind: 'board',
+      definition: { v: 1, lanes: { hidden: ['nobody'], empty: 'hidden' }, swimlanes: 'priority' },
+    });
+    const world = await open({
+      path: `?view=${later.id}&sort=due`,
+      over: { projectViews: () => Promise.resolve(answer([later])) },
+    });
+    expect(currentOf(world)).toBe('Stand-up, Modified');
+    const main = within(world.main());
+    expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+    expect(main.getAllByRole('button', { name: 'Save as new view…' }).length).toBeGreaterThan(0);
+    await leave(world);
+  });
+
   test('a view a later build saved with a chain of sorts and columns opens as the nearest view, and is saved only as new (D-431)', async () => {
     const later = view(4, {
       name: 'Triage',

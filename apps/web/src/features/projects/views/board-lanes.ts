@@ -6,6 +6,16 @@
  */
 import type { ProjectStatus, SnapshotItem, TreeGrouping, WorkspaceMember } from '@purlay/types';
 
+/**
+ * The Board's columns a view leaves out (D-464): `hidden`, by key, sorted, distinct and at most what a definition keeps;
+ * `empty: 'hidden'`, every column with no card after the filter. Each present only where it says something
+ * (`view-state.ts`, `lanesOf`).
+ */
+export interface ViewLanes {
+  readonly hidden?: readonly string[];
+  readonly empty?: 'hidden';
+}
+
 /** Nobody's column: the cards no one is assigned. */
 const NOBODY_LANE = 'nobody';
 
@@ -37,6 +47,42 @@ export const laneTakesCards = (lane: BoardLane): boolean =>
 /** The column a card stands in. */
 export const laneIdOf = (byPerson: boolean, item: SnapshotItem): string =>
   byPerson ? (item.assigneeId ?? NOBODY_LANE) : item.statusId;
+
+/**
+ * Every key a column of the grouping can have (D-464): the project's statuses; or nobody, the members and whoever an item of
+ * the project is assigned to, the filter's hidden items too, so a person hidden while a filter leaves them no card stays
+ * hidden. What a hide or a show writes is pruned to these: a key of a status removed since or of the other grouping goes.
+ */
+export const groupingLaneKeys = ({
+  byPerson,
+  statuses,
+  members,
+  items,
+}: {
+  readonly byPerson: boolean;
+  readonly statuses: readonly ProjectStatus[];
+  readonly members: readonly WorkspaceMember[];
+  readonly items: readonly SnapshotItem[];
+}): ReadonlySet<string> =>
+  byPerson
+    ? new Set([
+        NOBODY_LANE,
+        ...members.map((member) => member.user.id),
+        ...items.flatMap((item) => (item.assigneeId === null ? [] : [item.assigneeId])),
+      ])
+    : new Set(statuses.map((status) => status.id));
+
+/**
+ * The columns the Board draws of `lanes` (D-464): without the ones hidden by key, and where empty ones are hidden, without
+ * those `count` gives no card (after the filter).
+ */
+export const shownLanes = (
+  lanes: readonly BoardLane[],
+  hidden: ReadonlySet<string>,
+  emptyHidden: boolean,
+  count: (laneId: string) => number,
+): readonly BoardLane[] =>
+  lanes.filter((lane) => !hidden.has(lane.id) && (!emptyHidden || count(lane.id) > 0));
 
 export const boardLanes = ({
   byPerson,

@@ -44,16 +44,17 @@ const CHOICES_SHOWN = 2;
 
 /**
  * A choice's mark: its tone's dot and its name, as a label's (`LabelMark`, `LabelDot`). A multi-select's first keeps its whole
- * name while the cell has room for it (`first`: it does not shrink, and is cut only at the cell's own width); the later ones
- * take what is left, so a narrow cell reads one name, not two halves.
+ * name while the cell has room for it (`first`): a later one narrows a thousand times faster, so it is all but gone before
+ * the first is cut, and a narrow cell reads one name, not two halves, its "+n" still inside it.
  */
 const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element => (
   <span
     key={option.id}
     className={cn(
       'inline-flex min-w-0 items-center gap-1-5 whitespace-nowrap',
-      first ? 'max-w-full shrink-0' : 'overflow-hidden',
+      !first && 'overflow-hidden',
     )}
+    style={first ? undefined : { flexShrink: 1000 }}
   >
     <span
       aria-hidden="true"

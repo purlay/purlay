@@ -315,6 +315,22 @@ describe('when the server refuses a make', () => {
     ).toBeDefined();
   });
 
+  test.each([
+    ['FIELD_OPTION_NAME_TAKEN', 'Another option of this field already has one of these names.'],
+    ['FIELD_OPTIONS_LIMIT', 'A field holds at most 50 options.'],
+    [
+      'FIELD_OPTIONS_CHANGED',
+      'The project’s fields changed meanwhile and were read again. Check them and try again.',
+    ],
+  ] as const)('%s is said above the buttons in its own words', async (code, words) => {
+    const world = await open({ over: refusing(code) });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(within(dialog).getByText(words)).toBeDefined();
+  });
+
   test('a refusal of the person’s right says it in the Projects words, not a generic one', async () => {
     const world = await open({ over: refusing('FORBIDDEN') });
     const dialog = await chooseKind(world, 'Text');
@@ -361,6 +377,14 @@ describe('deleting a field', () => {
         'No item has a value in this field yet. The field will be deleted, and this cannot be undone.',
       ),
     ).toBeDefined();
+  });
+
+  test('is asked from the edit dialog too, which closes for the confirmation', async () => {
+    const world = await open({ over: serving([STAGE_FIELD, NOTE_FIELD]).over });
+    const dialog = await openEditDialog(world, 'Işık');
+    await person().click(within(dialog).getByRole('button', { name: 'Delete field…' }));
+    expect(await world.view.findByRole('dialog', { name: 'Delete “Işık”?' })).toBeDefined();
+    expect(world.view.queryByRole('dialog', { name: 'Edit field' })).toBeNull();
   });
 
   test('a delete the server refuses is said in a toast and the field stays', async () => {

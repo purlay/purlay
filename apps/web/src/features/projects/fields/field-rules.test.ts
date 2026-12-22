@@ -10,6 +10,7 @@ import {
   nameProblemOf,
   optionProblemsOf,
   optionUsage,
+  placedOption,
   placeOfField,
   valuesInField,
   type DraftOption,
@@ -90,6 +91,29 @@ describe('the options’ order by the keys (Alt+↑, Alt+↓)', () => {
   test('the first does not move up and the last does not move down: the list is the same one', () => {
     expect(movedOption(options, 0, -1)).toBe(options);
     expect(movedOption(options, 2, 1)).toBe(options);
+  });
+});
+
+describe('the options’ order by dragging', () => {
+  const options = [option(1, 'a'), option(2, 'b'), option(3, 'c')];
+
+  test('the dragged option takes the place of the one it is dropped on, either way', () => {
+    expect(placedOption(options, idOf(1), idOf(3)).map((each) => each.name)).toEqual([
+      'b',
+      'c',
+      'a',
+    ]);
+    expect(placedOption(options, idOf(3), idOf(1)).map((each) => each.name)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+  });
+
+  test('a drop on itself, or of or on an option not in the list, leaves the same list', () => {
+    expect(placedOption(options, idOf(2), idOf(2))).toBe(options);
+    expect(placedOption(options, idOf(9), idOf(1))).toBe(options);
+    expect(placedOption(options, idOf(1), idOf(9))).toBe(options);
   });
 });
 

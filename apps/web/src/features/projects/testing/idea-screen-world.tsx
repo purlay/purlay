@@ -17,7 +17,7 @@ import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
-import { aDecision, anIdea } from './idea-world';
+import { aDecision, anIdea, resolving } from './idea-world';
 import { must, settle } from './project-world';
 
 /** Who is looking: an owner or an admin decides, a member does not, a guest has no place at all. */
@@ -93,6 +93,8 @@ export const openIdeas = async (
       idea: (_workspace, ideaId) => Promise.resolve({ idea: byId(ideaId), notes: [], events: [] }),
       ideaSummary: () => Promise.resolve({ unseen: 0 }),
       markIdeaSeen: () => Promise.resolve(),
+      // The work an idea became, as the reference resolve answers it: none of it seen, unless a test says.
+      referencedItems: resolving(),
       captureIdea: (_workspace, request) => {
         sent.captures.push(request);
         const made = anIdea({

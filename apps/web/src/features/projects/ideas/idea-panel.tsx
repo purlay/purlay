@@ -2,7 +2,7 @@
  * An idea's panel in Fikirler (D-451, approved design): beside the list at a desk, covering the page on a phone (a dialog of its
  * own there). Its head says the key and the kind, with the previous and next idea (K, J) and Close (Esc); its body the title,
  * who wrote it from where and when, the trace, Vote and Follow, the note and a bug's details, the evaluation, the decision
- * made, and the notes and the history. Its foot is the decision bar for an owner or an admin, a sentence saying who decides
+ * made, the work it became, and the notes and the history. Its foot is the decision bar for an owner or an admin, a sentence saying who decides
  * for anyone else. Opening it marks the idea seen, so it leaves the rail's count.
  */
 import {
@@ -22,6 +22,7 @@ import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { ItemReference } from '../../content/references/item-reference';
 import { useSession } from '../../session/session';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
@@ -434,6 +435,7 @@ const IdeaBody = ({
           <DecisionRecord decision={decision} decider={personOf(members, decision.decidedBy)} />
         </section>
       )}
+      <IdeaWorkSection works={idea.works} />
       {/* Keyed by the idea: a note being written stays with its idea, never carried by J or K to the next one. */}
       <IdeaNotesAndHistory
         key={`notes-${idea.id}`}
@@ -443,6 +445,31 @@ const IdeaBody = ({
         events={events}
       />
     </>
+  );
+};
+
+/**
+ * The work the idea became, as a link that stays: its own item (the single item, or the epic, first in `works`) drawn as an
+ * item's chip, with its key, title and status for this reader; an epic's sub-items are counted, not linked, as they are the
+ * epic's. Nothing for an idea with no work.
+ */
+const IdeaWorkSection = ({ works }: { readonly works: Idea['works'] }): React.ReactNode => {
+  const { t } = useI18n();
+  const headingId = useId();
+  const [own, ...under] = works;
+  if (own === undefined) return null;
+  return (
+    <section aria-labelledby={headingId} className="mt-7">
+      <h3 id={headingId} className="m-0 text-control font-semibold text-ink">
+        {t('projects.ideas.panel.work')}
+      </h3>
+      <p className="m-0 mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-ink-secondary">
+        <ItemReference id={own.itemId} label={t('projects.ideas.panel.work')} />
+        {under.length === 0 ? null : (
+          <span>{t('projects.ideas.panel.workSubItems', { count: under.length })}</span>
+        )}
+      </p>
+    </section>
   );
 };
 
@@ -657,6 +684,11 @@ const IdeaHistory = ({
               })}
               {event.reason === null ? null : (
                 <span className="mt-0-5 block text-ink-tertiary wrap-anywhere">{event.reason}</span>
+              )}
+              {event.kind !== 'converted' || event.workItemId === null ? null : (
+                <span className="mt-1 block">
+                  <ItemReference id={event.workItemId} label={t('projects.ideas.panel.work')} />
+                </span>
               )}
             </span>
           </li>

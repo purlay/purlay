@@ -297,7 +297,10 @@ export const Idea = /* @__PURE__ */ Type.Object({
   /** The caller's own vote and follow. */
   voted: /* @__PURE__ */ Type.Boolean(),
   following: /* @__PURE__ */ Type.Boolean(),
-  /** The work it became, and the states of the milestones above that work, the two `ideaStage` reads. */
+  /**
+   * The work it became, its own item first (the single item, or the epic) and then the epic's sub-items in their order, and the
+   * states of the milestones above that work, the two `ideaStage` reads.
+   */
   works: /* @__PURE__ */ Type.Array(IdeaWork),
   milestones: /* @__PURE__ */ Type.Array(WorkItemState),
   /** The milestone its work goes out with, or `null` when no milestone is above it (or it has no work). */

@@ -541,8 +541,10 @@ describe('integration: an epic is the idea with its named sub-items', () => {
       expect(subs.map((item) => item.number)).toEqual(
         subs.map((_, at) => (epic?.number ?? 0) + at + 1),
       );
-      expect([...made.idea.works.map((work) => work.itemId)].sort()).toEqual(
-        made.items.map((item) => item.id).sort(),
+      // The idea's own work first, then its sub-items in their order: what the panel and the road link to.
+      expect(made.idea.works.map((work) => work.itemId)).toEqual(made.items.map((item) => item.id));
+      expect((await detailOf(world, idea.id)).idea.works.map((work) => work.itemId)).toEqual(
+        made.items.map((item) => item.id),
       );
       expect((await detailOf(world, idea.id)).events.at(-1)).toMatchObject({
         kind: 'converted',

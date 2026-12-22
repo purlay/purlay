@@ -12,7 +12,7 @@ import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { onPhone, openIdeas, panelOf, press, reasonOf } from '../testing/idea-screen-world';
-import { aDecidedIdea, aDecision, anIdea } from '../testing/idea-world';
+import { aDecidedIdea, aDecision, anIdea, aReferencedWork, resolving } from '../testing/idea-world';
 import { clearToasts, id, leave, MEMBERS, must, settle } from '../testing/project-world';
 
 installDom();
@@ -204,6 +204,79 @@ describe('what the panel says of an idea', () => {
     );
     expect(within(panelOf()).getByText('Loading the idea')).toBeTruthy();
     await leave(pending);
+  });
+});
+
+describe('the work an idea became', () => {
+  const WORK = aReferencedWork();
+  const SUB = '0190a000-0000-7000-8000-00000000a014';
+  const converted = (itemId: string | null): IdeaEvent => ({
+    id: id(30),
+    kind: 'converted',
+    occurredAt: '2026-12-19T11:00:00.000Z',
+    actorId: AYSE.id,
+    from: 'do',
+    to: 'epic',
+    reason: null,
+    otherIdeaId: null,
+    workItemId: itemId,
+  });
+
+  test('the panel links its own work by key and says how many sub-items it has; its History line links it too', async () => {
+    const idea = aDecidedIdea('do', {
+      works: [
+        { itemId: WORK.id, state: 'open', started: true, finishedAt: null },
+        { itemId: SUB, state: 'open', started: false, finishedAt: null },
+        { itemId: id(15), state: 'open', started: false, finishedAt: null },
+      ],
+    });
+    const { view } = await openIdeas(
+      [idea],
+      {
+        ...withMembers,
+        referencedItems: resolving(WORK),
+        idea: () => Promise.resolve({ idea, notes: [], events: [converted(WORK.id)] }),
+      },
+      `?idea=${idea.id}`,
+    );
+    const panel = within(panelOf());
+    const work = panel.getByRole('region', { name: 'Work' });
+    const link = within(work).getByRole('link', { name: /^KDK-13, Şube açılışı/ });
+    expect(link.getAttribute('href')).toContain(WORK.id);
+    expect(work.textContent).toContain('and 2 sub-items');
+    // A sub-item is the epic's, never linked from the idea beside it.
+    expect(within(work).getAllByRole('link')).toHaveLength(1);
+    await click(panel.getByRole('tab', { name: 'History' }));
+    const line = must(
+      panel
+        .getAllByRole('listitem')
+        .find((each) => each.textContent.includes('turned it into work')),
+    );
+    expect(
+      within(line)
+        .getByRole('link', { name: /^KDK-13/ })
+        .getAttribute('href'),
+    ).toContain(WORK.id);
+    await leave({ view });
+  });
+
+  test('work the reader may not see is said unavailable, not linked; an idea with no work has no Work section', async () => {
+    const idea = aDecidedIdea('do', {
+      works: [{ itemId: WORK.id, state: 'open', started: false, finishedAt: null }],
+    });
+    const plain = anIdea();
+    const { view } = await openIdeas(
+      [idea, plain],
+      { ...withMembers, referencedItems: resolving() },
+      `?idea=${idea.id}`,
+    );
+    const work = within(panelOf()).getByRole('region', { name: 'Work' });
+    expect(within(work).queryByRole('link')).toBeNull();
+    expect(work.textContent).toContain('Unavailable');
+    await leave({ view });
+    const { view: other } = await openIdeas([plain], withMembers, `?idea=${plain.id}`);
+    expect(within(panelOf()).queryByRole('region', { name: 'Work' })).toBeNull();
+    await leave({ view: other });
   });
 });
 

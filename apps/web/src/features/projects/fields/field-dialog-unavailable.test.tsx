@@ -10,7 +10,7 @@ import { must, open, settle } from '../testing/project-world';
 
 installDom();
 
-const FAILED = 'Something went wrong on our side. Try again in a moment.';
+const FAILED = 'The field dialog did not open. Check your connection and try again.';
 let fetches = 0;
 const realChunks = await import('./field-chunks');
 await mock.module('./field-chunks', () => ({
@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 describe('the field dialog’s code not fetched', () => {
-  test('pointing at the "+" asks for it quietly, and choosing a kind says it failed and opens nothing', async () => {
+  test('pointing at the "+" asks for it quietly; choosing a kind asks again, says to check the connection and opens nothing', async () => {
     const world = await open({});
     const add = must(world.main().querySelector<HTMLElement>('[data-add-field]'));
     fireEvent.pointerEnter(add);
@@ -35,11 +35,14 @@ describe('the field dialog’s code not fetched', () => {
     expect(fetches).toBeGreaterThan(0);
     expect(world.view.queryByText(FAILED)).toBeNull();
 
+    const before = fetches;
     await person().click(add);
     const menu = await world.view.findByRole('menu', { name: 'Add field' });
     await person().click(within(menu).getByRole('menuitem', { name: /^Text/ }));
     await settle();
+    expect(fetches).toBeGreaterThan(before);
     expect(world.view.queryByRole('dialog', { name: 'New field' })).toBeNull();
     expect(await world.view.findByText(FAILED)).toBeDefined();
+    expect(world.view.queryByText(/on our side/)).toBeNull();
   });
 });

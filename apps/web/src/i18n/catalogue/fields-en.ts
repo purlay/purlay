@@ -31,6 +31,8 @@ export const fieldsEn = {
   'projects.fields.used': '{used}/{max} fields in use',
   'projects.fields.limit': 'This project uses all {max} of its fields. Delete one to add another.',
   'projects.fields.manage': 'Manage fields…',
+  'projects.fields.unavailable':
+    'The field dialog did not open. Check your connection and try again.',
 
   'projects.fields.popover.title': 'This project’s fields',
   'projects.fields.popover.none': 'No fields yet.',

@@ -40,6 +40,8 @@ export const fieldsTr: Words = {
   'projects.fields.limit':
     'Bu projede {max} alanın hepsi kullanılıyor. Yeni bir alan için önce birini silin.',
   'projects.fields.manage': 'Alanları yönet…',
+  'projects.fields.unavailable':
+    'Alan penceresi açılmadı. Bağlantınızı kontrol edip tekrar deneyin.',
 
   'projects.fields.popover.title': 'Bu projenin alanları',
   'projects.fields.popover.none': 'Henüz alan yok.',

@@ -25,7 +25,7 @@ import { fieldColumnOf, optionsOf } from './field-text';
 import { placeKey } from './field-values';
 
 /** The calculations that say something. */
-export type ShownCalc = Exclude<FieldCalc, 'none'>;
+type ShownCalc = Exclude<FieldCalc, 'none'>;
 
 /** The calculation a field's column shows: the view's where it fits the field's kind, else the field's default. */
 export const calcOf = (field: ProjectField, calcs: SavedCalcs | undefined): FieldCalc => {

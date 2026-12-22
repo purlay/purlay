@@ -10,6 +10,7 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import {
   PERSONAL_VIEWS_PER_PERSON_MAX,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
+  SAVED_VIEW_HIDDEN_LANES_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
   messageId,
   savedViewDefinitionBytes,
@@ -185,6 +186,8 @@ const DEFINITION: SavedViewDefinition = {
   fields: { hidden: ['priority'] },
   // A Board view's cards' density (D-394), additive: kept and answered as any clause is.
   density: 'spacious',
+  // A Board view's hidden columns by key and its empty ones hidden (D-464), additive: kept and answered as any clause is.
+  lanes: { hidden: ['01900000-0000-7000-8000-000000000001', 'nobody'], empty: 'hidden' },
 };
 
 /** Makes a view and answers it; the make must succeed. */
@@ -1094,8 +1097,43 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         { v: 1, columns: { widths: { title: 722 } } },
         { v: 1, columns: { widths: { title: 101 } } },
         { v: 1, columns: { widths: { 'due-day': 120 } } },
+        // A Board's columns (D-464): a clause that says nothing, a key twice, past the cap, not a key, or an unknown word.
+        { v: 1, lanes: {} },
+        { v: 1, lanes: { hidden: [] } },
+        { v: 1, lanes: { hidden: ['nobody', 'nobody'] } },
+        {
+          v: 1,
+          lanes: {
+            hidden: Array.from(
+              { length: SAVED_VIEW_HIDDEN_LANES_MAX + 1 },
+              (_, at) => `k${String(at)}`,
+            ),
+          },
+        },
+        { v: 1, lanes: { hidden: ['f:status'] } },
+        { v: 1, lanes: { hidden: ['a'.repeat(65)] } },
+        { v: 1, lanes: { empty: 'shown' } },
+        { v: 1, lanes: { hidden: ['nobody'], collapsed: ['nobody'] } },
       ])
         refusedOnDefinition(await make(wrong));
+      // Accepted on a List view too, kept for the Board it may become, and stored as sent (D-464).
+      const lanes: SavedViewDefinition = {
+        v: 1,
+        lanes: {
+          hidden: Array.from({ length: SAVED_VIEW_HIDDEN_LANES_MAX }, (_, at) => `k${String(at)}`),
+        },
+      };
+      const withLanes = await make(lanes);
+      expect(outcome(withLanes)).toEqual({ status: 201, code: undefined });
+      expect(
+        (
+          await db
+            .selectFrom('project_saved_views')
+            .select('definition')
+            .where('id', '=', (withLanes.body as SavedView).id)
+            .executeTakeFirstOrThrow()
+        ).definition,
+      ).toEqual(lanes);
       // The same key twice in a chain, in two directions: refused by name, on a make and on a save.
       const twice = { v: 1, sorts: [sort('due'), sort('due', 'desc')] };
       refusedOnDefinition(await make(twice));

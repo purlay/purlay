@@ -260,6 +260,35 @@ const SavedColumns = /* @__PURE__ */ FromClient(
   { minProperties: 1 },
 );
 
+/** The most columns one Board view hides by name (D-464). */
+export const SAVED_VIEW_HIDDEN_LANES_MAX = 32;
+/** What a Board column's key may be (D-464): the web reads an address's keys by the same pattern. */
+export const SAVED_VIEW_LANE_KEY_PATTERN = '^[0-9A-Za-z_-]{1,64}$';
+/**
+ * A Board column as a view names it (D-464): what its cards are grouped by, a status's or a person's id, `nobody`, or a later
+ * grouping's own key (a priority, a field's option). Read against the grouping the view draws; a key it does not draw is kept
+ * and does nothing.
+ */
+const LaneKey = /* @__PURE__ */ Type.String({ pattern: SAVED_VIEW_LANE_KEY_PATTERN });
+
+/**
+ * A Board view's columns (D-464): `hidden`, the columns it leaves out by name; `empty: 'hidden'`, every column with no card
+ * after the filter left out too. Each says something when present, so the clause is never empty.
+ */
+const SavedLanes = /* @__PURE__ */ FromClient(
+  {
+    hidden: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Array(LaneKey, {
+        minItems: 1,
+        maxItems: SAVED_VIEW_HIDDEN_LANES_MAX,
+        uniqueItems: true,
+      }),
+    ),
+    empty: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal('hidden')),
+  },
+  { minProperties: 1 },
+);
+
 /** The clauses every definition may hold, whichever way it sorts. */
 const DEFINITION_CLAUSES = {
   v: /* @__PURE__ */ Type.Literal(1),
@@ -290,12 +319,13 @@ const DEFINITION_CLAUSES = {
       SAVED_VIEW_DENSITIES.map((density) => /* @__PURE__ */ Type.Literal(density)),
     ),
   ),
+  lanes: /* @__PURE__ */ Type.Optional(SavedLanes),
 };
 
 /**
  * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
- * the fields it hides, the List table's columns and its cards' density. A clause left out is the view type's default. Nothing
- * else is taken (`additionalProperties: false`).
+ * the fields it hides, the List table's columns, its cards' density and a Board's hidden columns (`lanes`). A clause left out is
+ * the view type's default. Nothing else is taken (`additionalProperties: false`).
  *
  * It sorts one of two ways, never both (D-431): `sort`, one key in its natural direction, what a view kept before chains and
  * what an older tab reads; or `sorts`, a chain of one to `SAVED_VIEW_SORTS_MAX` keys with their directions. Both at once could

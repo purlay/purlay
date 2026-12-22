@@ -1797,6 +1797,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         <div data-board-row="" className="flex min-h-full flex-1 shrink-0 items-stretch gap-3">
           {lanes.length === 0 ? (
             <NoLanes
+              ref={lanesChange.noLanes}
               onlyEmpty={lanesChange.hidden.length === 0}
               onShowAll={lanesChange.showEverything}
             />

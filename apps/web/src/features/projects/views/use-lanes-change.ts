@@ -22,7 +22,10 @@ interface Pending {
   readonly boxes: Boxes;
   /** Whether the view now says what was written. */
   readonly done: () => boolean;
-  /** The column to focus (its menu, or its strip), else the hidden columns' button, else the first column. */
+  /**
+   * The column to focus (its menu, or its strip), else the hidden columns' button, else the first column, else, none left,
+   * the board's empty place's button.
+   */
   readonly focusLane: string | null;
 }
 
@@ -39,6 +42,8 @@ export interface LanesChange {
   readonly showEverything: () => void;
   /** The hidden columns' button, where the focus goes when a column is hidden. */
   readonly control: React.RefObject<HTMLButtonElement | null>;
+  /** The board's empty place's button, where the focus goes when the last column drawn is hidden. */
+  readonly noLanes: React.RefObject<HTMLButtonElement | null>;
   /** A menu's choice runs once the menu has gone (`onCloseAutoFocus`), so the focus it puts is not taken back. */
   readonly asked: React.RefObject<(() => void) | null>;
   readonly onMenuClosed: (event: Event) => void;
@@ -91,6 +96,7 @@ export const useLanesChange = ({
     [allLanes, hiddenKeys],
   );
   const control = useRef<HTMLButtonElement | null>(null);
+  const noLanes = useRef<HTMLButtonElement | null>(null);
   const asked = useRef<(() => void) | null>(null);
   const pending = useRef<Pending | null>(null);
   // The latest view, for a `done` asked after the render that wrote it.
@@ -110,7 +116,8 @@ export const useLanesChange = ({
         ? null
         : focusTarget(columnElements.current.get(waiting.focusLane))) ??
       control.current ??
-      focusTarget(columnElements.current.values().next().value);
+      focusTarget(columnElements.current.values().next().value) ??
+      noLanes.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({
       block: 'nearest',
@@ -170,6 +177,7 @@ export const useLanesChange = ({
       );
     },
     control,
+    noLanes,
     asked,
     onMenuClosed: (event): void => {
       const run = asked.current;

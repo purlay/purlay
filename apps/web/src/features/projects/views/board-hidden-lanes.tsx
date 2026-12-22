@@ -90,14 +90,14 @@ HiddenLanes.displayName = 'HiddenLanes';
  * No column left to draw (D-464): every one hidden by key, or the ones left all empty with empty columns hidden. Said in the
  * board's place, with the way back: every column, or, where only the empty ones are left out, those.
  */
-export const NoLanes = ({
-  onlyEmpty,
-  onShowAll,
-}: {
-  /** Nothing is hidden by key: the columns are gone because none has a card and empty ones are hidden. */
-  readonly onlyEmpty: boolean;
-  readonly onShowAll: () => void;
-}): React.JSX.Element => {
+export const NoLanes = forwardRef<
+  HTMLButtonElement,
+  {
+    /** Nothing is hidden by key: the columns are gone because none has a card and empty ones are hidden. */
+    readonly onlyEmpty: boolean;
+    readonly onShowAll: () => void;
+  }
+>(({ onlyEmpty, onShowAll }, ref): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <div
@@ -108,9 +108,11 @@ export const NoLanes = ({
       <p className="text-control text-ink-secondary">
         {t(onlyEmpty ? 'projects.board.noColumnsEmpty' : 'projects.board.noColumnsHidden')}
       </p>
-      <WorkButton glyph="eye" className="mt-3" onClick={onShowAll}>
+      {/* Where the focus goes when the last column is hidden from its menu: its button went with it. */}
+      <WorkButton ref={ref} glyph="eye" className="mt-3" onClick={onShowAll}>
         {t(onlyEmpty ? 'projects.board.showEmpty' : 'projects.board.showAll')}
       </WorkButton>
     </div>
   );
-};
+});
+NoLanes.displayName = 'NoLanes';

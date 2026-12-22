@@ -257,6 +257,18 @@ describe('a Board view’s hidden columns (D-464)', () => {
     await leave(world);
   });
 
+  test('the last column hidden from its menu leaves the focus on the board’s Show all columns, never on the page', async () => {
+    const world = await open({ path: `?view=board&lanes=${TODO},${DOING}` });
+    expect(columnNames(world)).toEqual(['Done, 1 item']);
+    await person().click(within(world.main()).getByRole('button', { name: 'More for Done' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Hide column' }));
+    await settle();
+    expect(columnNames(world)).toEqual([]);
+    expect(lanesParam(world)).toBe([DOING, DONE, TODO].sort().join(','));
+    expectFocusOn(within(world.main()).getByRole('button', { name: 'Show all columns' }));
+    await leave(world);
+  });
+
   test('every column empty with empty ones hidden offers Show empty columns, which turns the check off', async () => {
     // A plan of stages alone: a stage has no card, so every column is empty (a filter that keeps nothing is the screen's own).
     const world = await open({

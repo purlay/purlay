@@ -76,7 +76,7 @@ export const ReleaseNotesDialog = ({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { t, format, locale } = useI18n();
   // A release is a moment: confetti, a few seconds, over the window as it opens (reduced motion: none), and gone with it.
   useEffect(() => {
     if (!open) return;
@@ -85,6 +85,15 @@ export const ReleaseNotesDialog = ({
   }, [open]);
   const featured = notes.groups.find((group) => group.category === 'Featured');
   const rest = notes.groups.filter((group) => group.category !== 'Featured');
+  // In Turkish the big things are read in Turkish where the notes carry it; everything else is English, as written (D-459).
+  const turkish = locale === 'tr';
+  const featuredShown = (featured?.items ?? []).map((item) => ({
+    ...item,
+    area: turkish && item.tr !== null ? item.tr.area : item.area,
+    body: turkish && item.tr !== null ? item.tr.body : readableNote(item.body),
+  }));
+  const englishRemains =
+    rest.length > 0 || (featured?.items ?? []).some((item) => item.tr === null);
   return (
     <Dialog
       open={open}
@@ -120,7 +129,7 @@ export const ReleaseNotesDialog = ({
               {t('releaseNotes.category.Featured')}
             </h3>
             <ul className="flex flex-col gap-4">
-              {areaRuns(featured.items).map(({ item, heading }, index) => (
+              {areaRuns(featuredShown).map(({ item, heading }, index) => (
                 // A release's notes are read whole and their order is fixed by `areaRuns`, so a position is the identity. A bullet under an area
                 // already named follows it closely.
                 <li
@@ -136,12 +145,18 @@ export const ReleaseNotesDialog = ({
                   {item.area !== null && heading === null ? (
                     <VisuallyHidden>{item.area}</VisuallyHidden>
                   ) : null}
-                  <div className="text-body text-ink">{renderContent(readableNote(item.body))}</div>
+                  <div className="text-body text-ink">{renderContent(item.body)}</div>
                 </li>
               ))}
             </ul>
           </section>
         )}
+        {turkish && englishRemains ? (
+          // What the rest of the window is written in: said where the English begins, once.
+          <p lang="tr" className="text-caption text-ink-muted">
+            {t('releaseNotes.englishOnly')}
+          </p>
+        ) : null}
         {rest.map((group) => (
           <section key={group.category} className="flex flex-col">
             <h3 className="flex items-center gap-2 pb-2 text-label font-semibold text-ink">

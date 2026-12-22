@@ -35,7 +35,15 @@ as it was written in [`pre-0.1.0.md`](pre-0.1.0.md).
   would notice.
 - Hardening of who may do what, what is limited, and what is kept secret is **Security**, not Changed.
 - Start each bullet with its area in bold and a dash: it is shown as a label above the sentence. In **Featured**
-  the area is the card's title, so make it a name a person would say (`**Editor** — …`).
+  the area is the card's title, so make it a name a person would say (`**Editor** — …`). A **Featured** entry also
+  carries its Turkish text on a line under the bullet, which GitHub does not draw (D-459):
+
+  ```markdown
+  ### Featured
+
+  - **Editor** — It reads what you paste: a table stays a table (D-123)
+    <!-- tr: **Düzenleyici** — Yapıştırdığınızı okur: tablo tablo olarak kalır -->
+  ```
 
 A release lists its categories in the order above and, within one, the entries in the order of their files'
 names; the release pull request is where that order is changed by hand. A test holds every file waiting in

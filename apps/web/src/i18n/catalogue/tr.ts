@@ -4796,6 +4796,7 @@ export const tr = {
   'releaseNotes.title': 'Purlay {version} sürümündeki yenilikler',
   'releaseNotes.description': '{date} tarihinde yayımlandı.',
   'releaseNotes.close': 'Anladım',
+  'releaseNotes.englishOnly': 'Sürüm notları İngilizcedir',
   'releaseNotes.category.Featured': 'Öne çıkanlar',
   'releaseNotes.category.Added': 'Yeni',
   'releaseNotes.category.Changed': 'İyileştirme',

@@ -8,6 +8,7 @@ const notesText = (version: string): string =>
     '### Featured',
     '',
     '- **Editor** — It reads what you paste: a table stays a table',
+    '  <!-- tr: **Düzenleyici** — Yapıştırdığınızı okur: tablo tablo olarak kalır -->',
     '',
     '### Added',
     '',

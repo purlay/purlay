@@ -17,6 +17,7 @@ import {
   gather,
   NOTES_HEADING,
   problemsIn,
+  TRANSLATION_LINE,
   UNRELEASED,
   unrecorded,
 } from './changelog';
@@ -38,6 +39,19 @@ describe('the shape the client reads', () => {
     expect(heading).toBeDefined();
     // The same pattern, however the dash is written in each source: judged by what each accepts.
     const mine = new RegExp(heading?.slice(1, -1) ?? '');
+    // The Turkish text's line (D-459) is read by one pattern in both.
+    const translation = /TRANSLATION_LINE = (\/.*\/);/.exec(client)?.[1];
+    expect(translation).toBeDefined();
+    const theirs = new RegExp(translation?.slice(1, -1) ?? '');
+    for (const line of [
+      '  <!-- tr: **Alan** — Cümle -->',
+      '<!-- tr: **Alan** — Cümle -->',
+      '  <!-- tr: -->',
+      '  <!-- tr: x --> trailing',
+      '  <!-- tr: x -->  ',
+    ]) {
+      expect(theirs.test(line)).toBe(TRANSLATION_LINE.test(line));
+    }
     for (const line of [
       '# Purlay v0.1.0 — 2026-10-26',
       '# Purlay v0.1.0 - 2026-10-26',
@@ -82,6 +96,23 @@ describe('what the judge refuses', () => {
       expect.stringContaining('belongs before "### Added"'),
     ]);
     expect(problemsIn('### Featured\n')).toEqual([expect.stringContaining('has no bullet')]);
+  });
+
+  test('accepts the Turkish text under a Featured bullet, once, and refuses it anywhere else (D-459)', () => {
+    const tr = '  <!-- tr: **Alan** — Cümle -->';
+    expect(problemsIn(`### Featured\n\n- **A** — b\n${tr}\n`)).toEqual([]);
+    expect(problemsIn(`### Added\n\n- **A** — b\n${tr}\n`)).toEqual([
+      expect.stringContaining('"### Featured" only'),
+    ]);
+    expect(problemsIn(`### Featured\n\n- **A** — b\n${tr}\n${tr}\n`)).toEqual([
+      expect.stringContaining('one Turkish text, not two'),
+    ]);
+    expect(problemsIn(`### Featured\n\n- **A** — b\n  <!-- tr: no area -->\n`)).toEqual([
+      expect.stringContaining('does not start "**Alan** — "'),
+    ]);
+    expect(problemsIn(`### Featured\n\n${tr}\n- **A** — b\n`)).toEqual([
+      expect.stringContaining('no bullet above it'),
+    ]);
   });
 
   test('refuses a heading that is not a category', () => {
@@ -157,6 +188,19 @@ describe('an entry waiting for a release (D-424)', () => {
     expect(fragmentProblems(fragment(ENTRY, name))).toEqual([
       expect.stringContaining('is not a branch name'),
     ]);
+  });
+
+  test('a Featured entry brings its Turkish text, which is no part of its sentence or its citation (D-459)', () => {
+    const featured = '### Featured\n\n- **Search** — find by author (D-12)\n';
+    expect(fragmentProblems(fragment(featured))).toEqual([
+      expect.stringContaining('carries its Turkish text'),
+    ]);
+    expect(
+      fragmentProblems(fragment(`${featured}  <!-- tr: **Arama** — yazara göre bul -->\n`)),
+    ).toEqual([]);
+    expect(
+      citedDecisions(`${featured}  <!-- tr: **Arama** — yazara göre bul (D-99) -->\n`),
+    ).toEqual([12]);
   });
 
   test('refuses two categories, or two bullets: each entry is a file of its own', () => {

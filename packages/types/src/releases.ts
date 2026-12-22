@@ -62,6 +62,18 @@ export const RELEASE_CATEGORIES = [
 /** The notes' first line: `# Purlay v0.1.0 — 2026-10-26`. */
 export const RELEASE_NOTES_HEADING = /^# Purlay v(\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$/;
 
+/**
+ * The Turkish text of a Featured bullet (D-459): a line under the bullet, indented two spaces, that GitHub does not draw,
+ * `  <!-- tr: **Alan** — Cümle -->`. It is the same shape as the bullet's own words, an area and a sentence.
+ */
+export const TRANSLATION_LINE = /^\s+<!-- tr: (.+) -->\s*$/;
+
+/** A bullet's words in Turkish: its area and its sentence, as `readItem` reads the English. */
+export interface ReleaseNotesTranslation {
+  readonly area: string | null;
+  readonly body: string;
+}
+
 /** One bullet of a release's notes, as it was written and as it is drawn. */
 export interface ReleaseNotesItem {
   /** What was written after the `- `, continuation lines joined: the whole bullet, as markdown. */
@@ -70,6 +82,8 @@ export interface ReleaseNotesItem {
   readonly area: string | null;
   /** What follows the area and its dash, as markdown; the whole bullet when there is no area. */
   readonly body: string;
+  /** The Turkish text of a Featured bullet; `null` where it has none (every other bullet, and Featured ones of older releases). */
+  readonly tr: ReleaseNotesTranslation | null;
 }
 
 export interface ReleaseNotesGroup {
@@ -92,7 +106,7 @@ export interface ReleaseNotes {
  * that shape is its words alone.
  */
 export const readItem = (markdown: string): ReleaseNotesItem => {
-  const plain = { markdown, area: null, body: markdown };
+  const plain = { markdown, area: null, body: markdown, tr: null };
   if (!markdown.startsWith('**')) return plain;
   const close = markdown.indexOf('**', 2);
   if (close < 3) return plain;
@@ -105,7 +119,14 @@ export const readItem = (markdown: string): ReleaseNotesItem => {
   const afterDash = dash.slice(1);
   const words = afterDash.trimStart();
   if (words.length === afterDash.length || words.trimEnd() === '') return plain;
-  return { markdown, area: area.trim(), body: words.trim() };
+  return { markdown, area: area.trim(), body: words.trim(), tr: null };
+};
+
+/** A bullet with its Turkish text read the way its English is: an area, a dash, a sentence; one not in that shape is none. */
+const withTranslation = (item: ReleaseNotesItem, turkish: string | null): ReleaseNotesItem => {
+  if (turkish === null) return item;
+  const { area, body, markdown } = readItem(turkish);
+  return markdown === body && area === null ? item : { ...item, tr: { area, body } };
 };
 
 /**
@@ -118,19 +139,29 @@ export const readReleaseNotes = (text: string): ReleaseNotes | null => {
   const heading = RELEASE_NOTES_HEADING.exec(lines[0] ?? '');
   if (heading === null) return null;
   const [, version = '', date = ''] = heading;
-  const groups: { category: ReleaseNotesGroup['category']; items: string[] }[] = [];
-  let current: { category: ReleaseNotesGroup['category']; items: string[] } | undefined;
+  const groups: {
+    category: ReleaseNotesGroup['category'];
+    items: string[];
+    tr: (string | null)[];
+  }[] = [];
+  let current:
+    { category: ReleaseNotesGroup['category']; items: string[]; tr: (string | null)[] } | undefined;
   for (const line of lines.slice(1)) {
     const category =
       line.startsWith('###') && /^\s/.test(line.slice(3)) ? line.slice(3).trim() : undefined;
     if (category !== undefined) {
       const known = RELEASE_CATEGORIES.find((name) => name === category);
-      current = known === undefined ? undefined : { category: known, items: [] };
+      current = known === undefined ? undefined : { category: known, items: [], tr: [] };
       if (current !== undefined) groups.push(current);
     } else if (current === undefined) {
       continue;
     } else if (line.startsWith('- ')) {
       current.items.push(line.slice(2).trim());
+      current.tr.push(null);
+    } else if (TRANSLATION_LINE.test(line)) {
+      // Not part of the bullet's sentence: the Turkish text of the bullet above.
+      if (current.items.length > 0)
+        current.tr[current.items.length - 1] = TRANSLATION_LINE.exec(line)?.[1]?.trim() ?? null;
     } else if (line.startsWith('  ') && line.trim() !== '') {
       const last = current.items.at(-1);
       if (last !== undefined) current.items[current.items.length - 1] = `${last} ${line.trim()}`;
@@ -141,6 +172,11 @@ export const readReleaseNotes = (text: string): ReleaseNotes | null => {
     date,
     groups: groups
       .filter((group) => group.items.length > 0)
-      .map((group) => ({ category: group.category, items: group.items.map(readItem) })),
+      .map((group) => ({
+        category: group.category,
+        items: group.items.map((markdown, at) =>
+          withTranslation(readItem(markdown), group.tr[at] ?? null),
+        ),
+      })),
   };
 };

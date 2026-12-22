@@ -4891,6 +4891,7 @@ export const en = {
   'releaseNotes.title': 'What’s new in Purlay {version}',
   'releaseNotes.description': 'Released {date}.',
   'releaseNotes.close': 'Got it',
+  'releaseNotes.englishOnly': 'The release notes are in English.',
   'releaseNotes.category.Featured': 'Featured',
   'releaseNotes.category.Added': 'New',
   'releaseNotes.category.Changed': 'Improved',

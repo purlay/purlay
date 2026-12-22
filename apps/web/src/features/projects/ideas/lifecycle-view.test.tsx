@@ -52,7 +52,7 @@ describe('Fikirden ürüne', () => {
     ]);
     expect(groupNames()).toEqual(['Shipped: v0.15.01', 'Waiting1', 'Stopped1', 'Merged1']);
     expect(view.getByText('Released December 17')).toBeTruthy();
-    expect(rowOf('Modülün yerleri').textContent).toContain('in 11 days');
+    expect(rowOf('Modülün yerleri').textContent).toContain('shipped in 11 days');
     expect(rowOf('Modülün yerleri').querySelectorAll('[data-mark]')).toHaveLength(6);
     expect(view.queryByRole('button', { name: /^Type/ })).toBeNull();
     view.unmount();

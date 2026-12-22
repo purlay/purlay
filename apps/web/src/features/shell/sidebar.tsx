@@ -29,6 +29,7 @@ import { isModuleMatch, moduleOf } from '../../router/routes';
 import { sidebarModule } from '../../modules/registry';
 import { ModuleSidebarHead } from './module-sidebar';
 import { ModuleNav } from './module-nav';
+import { PhoneCreateDrawerButton } from './phone-create';
 import { SidebarHeadButtons, useModuleArrival } from './sidebar-head';
 import { LazySettingsNav } from '../settings/load';
 import { WhenRun } from './module-gate';
@@ -77,6 +78,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
             <SidebarHeadButtons />
             <ModuleSidebarHead module={own} />
           </div>
+          {overlay ? <PhoneCreateDrawerButton /> : null}
           <div ref={arrival} className="flex min-h-0 flex-1 flex-col">
             {/* Remounted for each person and workspace, so one's folds are never drawn or written in another (D-195). */}
             <ModuleNav key={`${own.id}.${user.id}.${workspace.id}`} module={own} />
@@ -101,6 +103,8 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
             <SidebarHeadButtons />
             <SidebarOptions />
           </div>
+          {/* On a phone the drawer opens on what the person can make from anywhere (D-450), above everything it lists. */}
+          {overlay ? <PhoneCreateDrawerButton /> : null}
           <WhenRun module="chat">
             <div className="px-2 py-3">
               <JumpField />

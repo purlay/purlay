@@ -9,6 +9,7 @@ import type {
   CreateProjectFieldRequest,
   ProjectDetail,
   ProjectField,
+  ProjectFieldOption,
   ProjectSnapshot,
   SnapshotItem,
 } from '@purlay/types';
@@ -16,6 +17,7 @@ import { ApiError } from '../../../data/errors';
 import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
@@ -396,5 +398,176 @@ describe('changing a field', () => {
     await person().click(within(dialog).getByRole('button', { name: 'Save' }));
     await settle();
     expect(calls).toEqual([optionId(2)]);
+  });
+});
+
+const openEditDialog = async (world: World, fieldName: string): Promise<HTMLElement> => {
+  await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+  const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+  await person().click(within(popover).getByRole('button', { name: `Options for ${fieldName}` }));
+  await person().click(await world.view.findByRole('menuitem', { name: 'Edit field…' }));
+  return await world.view.findByRole('dialog', { name: 'Edit field' });
+};
+
+describe('a save that goes half way', () => {
+  /** A server that keeps the options and numbers an item's option by its place, as the snapshot does; the first rename is refused. */
+  const keeping = (): { readonly over: Partial<Api>; readonly calls: string[] } => {
+    const calls: string[] = [];
+    let options = [
+      { id: optionId(1), name: 'Teklif', tone: 'blue' },
+      { id: optionId(2), name: 'Sözleşme', tone: 'green' },
+      { id: optionId(3), name: 'Teslim', tone: 'amber' },
+    ] as ProjectFieldOption[];
+    let refused = false;
+    return {
+      calls,
+      over: {
+        projectSnapshot: () =>
+          Promise.resolve<ProjectSnapshot>({
+            projectId: PROJECT_ID,
+            items: [
+              item(1, { values: { '0': options.findIndex((each) => each.id === optionId(3)) } }),
+            ],
+            links: [],
+            linkedItems: [],
+            fields: [{ id: fieldId(1), name: 'Aşama', kind: 'select', options: [...options] }],
+          }),
+        deleteFieldOption: (_workspace, _project, _field, option): Promise<void> => {
+          calls.push(`delete ${option}`);
+          options = options.filter((each) => each.id !== option);
+          return Promise.resolve();
+        },
+        updateFieldOption: (
+          _workspace,
+          _project,
+          _field,
+          option,
+          change,
+        ): Promise<ProjectFieldOption> => {
+          calls.push(`update ${option}`);
+          if (!refused) {
+            refused = true;
+            return Promise.reject(new ApiError(500, 'INTERNAL', 'Down.'));
+          }
+          const was = options.find((each) => each.id === option);
+          if (was === undefined)
+            return Promise.reject(new ApiError(404, 'FIELD_OPTION_NOT_FOUND', 'Gone.'));
+          const next = { ...was, ...change };
+          options = options.map((each) => (each.id === option ? next : each));
+          return Promise.resolve(next);
+        },
+      },
+    };
+  };
+
+  const renameLastAndDropFirst = async (dialog: HTMLElement): Promise<void> => {
+    await person().click(within(dialog).getByRole('button', { name: 'Remove “Teklif”' }));
+    const last = within(dialog).getByDisplayValue('Teslim');
+    await typeInto(last, 'Teslimat');
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+  };
+
+  test('the use of an option is counted on the field as the re-read left it, so a used one still asks', async () => {
+    const server = keeping();
+    const world = await open({ over: server.over });
+    const dialog = await openEditDialog(world, 'Aşama');
+    await renameLastAndDropFirst(dialog);
+    expect(server.calls).toEqual([`delete ${optionId(1)}`, `update ${optionId(3)}`]);
+    // The first option is gone, so “Teslim” is now the second: the dialog's own list would count the item on “Sözleşme”.
+    await person().click(within(dialog).getByRole('button', { name: 'Remove “Teslimat”' }));
+    expect(within(dialog).getByText(/“Teslimat” is chosen on 1 item/)).toBeDefined();
+  });
+
+  test('saved again, it sends only what is left: the removal made is not made twice', async () => {
+    const server = keeping();
+    const world = await open({ over: server.over });
+    const dialog = await openEditDialog(world, 'Aşama');
+    await renameLastAndDropFirst(dialog);
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.calls).toEqual([
+      `delete ${optionId(1)}`,
+      `update ${optionId(3)}`,
+      `update ${optionId(3)}`,
+    ]);
+    expect(world.view.queryByRole('dialog', { name: 'Edit field' })).toBeNull();
+  });
+});
+
+describe('a make whose answer was lost', () => {
+  test('is tried again under the same id, and the field it already made is not the name that blocks it', async () => {
+    const fields: ProjectField[] = [];
+    const ids: string[] = [];
+    let lost = true;
+    const world = await open({
+      over: {
+        projectSnapshot: () =>
+          Promise.resolve<ProjectSnapshot>({
+            projectId: PROJECT_ID,
+            items: [...ITEMS],
+            links: [],
+            linkedItems: [],
+            fields: [...fields],
+          }),
+        createField: (_workspace, _project, input): Promise<ProjectField> => {
+          ids.push(input.id);
+          if (!fields.some((field) => field.id === input.id))
+            fields.push({ id: input.id, name: input.name, kind: 'text' });
+          if (lost) {
+            lost = false;
+            return Promise.reject(new ApiError(500, 'INTERNAL', 'Down.'));
+          }
+          return Promise.resolve(must(fields.find((field) => field.id === input.id)));
+        },
+      },
+    });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(fields).toHaveLength(1);
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(within(dialog).queryByText(/already has a/)).toBeNull();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0] ?? '');
+    expect(world.view.queryByRole('dialog', { name: 'New field' })).toBeNull();
+  });
+
+  test('a refusal that comes after the dialog was closed is said in a toast', async () => {
+    let refuse: (error: Error) => void = () => undefined;
+    const world = await open({
+      over: {
+        ...serving([]).over,
+        createField: () =>
+          new Promise<ProjectField>((_resolve, reject) => {
+            refuse = reject;
+          }),
+      },
+    });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await person().click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    refuse(new ApiError(409, 'FIELDS_LIMIT', 'Full.'));
+    await settle();
+    expect(
+      await world.view.findByText('A project holds at most 8 fields. Delete one first.'),
+    ).toBeDefined();
+  });
+});
+
+describe('the delete confirmation', () => {
+  test('gives the focus to the "+" when it is cancelled, for what opened it has gone from the page', async () => {
+    const world = await open({ over: serving([STAGE_FIELD, NOTE_FIELD]).over });
+    await person().click(within(world.main()).getByRole('button', { name: /^Fields/ }));
+    const popover = await world.view.findByRole('dialog', { name: 'Fields shown in this view' });
+    await person().click(within(popover).getByRole('button', { name: 'Options for Işık' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete field…' }));
+    const confirm = await world.view.findByRole('dialog', { name: 'Delete “Işık”?' });
+    await person().click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expectFocusOn(must(addButton(world)));
   });
 });

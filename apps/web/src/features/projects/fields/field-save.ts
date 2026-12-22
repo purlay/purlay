@@ -22,8 +22,8 @@ export interface EditOutcome {
   /** The field as the last call left it. */
   readonly field: ProjectField;
   /**
-   * Whether an option was taken away or the options reordered: an item's value in a choice is the option's place, so a project
-   * holding the field as it was cannot be patched, only read again.
+   * Whether an option was taken away, made or the options reordered: an item's value in a choice is the option's place, and
+   * somebody else's change may have moved the places meanwhile, so the project is read again, not patched.
    */
   readonly reread: boolean;
 }
@@ -82,6 +82,7 @@ export const runEditSteps = async (
           step.option,
         );
         latest = withOptions(latest, (options) => [...options, answered]);
+        reread = true;
         break;
       }
       case 'reorderOptions':

@@ -202,6 +202,35 @@ describe('editing a field sends only what changed, in an order the server takes'
     expect(steps.map((each) => each.step)).toEqual(['deleteOption', 'createOption']);
   });
 
+  test('an option somebody else removed while the dialog was open is not made again under its id', () => {
+    const draft = draftOf(stage);
+    const meanwhile: ProjectField = {
+      ...stage,
+      options: ('options' in stage ? stage.options : []).filter((each) => each.id !== idOf(2)),
+    };
+    // The person still sees it, and renames another option: nothing brings “Sözleşme” back.
+    const renamed = draft.options.map((each) =>
+      each.id === idOf(1) ? { ...each, name: 'Teklif 2' } : each,
+    );
+    expect(editStepsOf(meanwhile, { ...draft, options: renamed }, original)).toEqual([
+      { step: 'updateOption', optionId: idOf(1), change: { name: 'Teklif 2' } },
+    ]);
+  });
+
+  test('an option this dialog made before a save was refused, then took out again, is removed on the next save', () => {
+    const draft = draftOf(stage);
+    const madeBefore: ProjectField = {
+      ...stage,
+      options: [...('options' in stage ? stage.options : []), option(8, 'Yarım')],
+    };
+    const made = new Set([idOf(8)]);
+    expect(editStepsOf(madeBefore, draft, original, made)).toEqual([
+      { step: 'deleteOption', optionId: idOf(8) },
+    ]);
+    // Without that knowledge it is somebody else's, and stays.
+    expect(editStepsOf(madeBefore, draft, original)).toEqual([]);
+  });
+
   test('an option somebody made while the dialog was open is kept, never removed by this save', () => {
     const draft = draftOf(stage);
     const meanwhile: ProjectField = {

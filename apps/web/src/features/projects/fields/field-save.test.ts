@@ -63,6 +63,8 @@ describe('an edit as a run of calls', () => {
     expect(await rereadAfter(STEPS[1]!)).toBe(false);
     expect(await rereadAfter(STEPS[0]!)).toBe(true);
     expect(await rereadAfter(STEPS[3]!)).toBe(true);
+    // An option made is read again too: the project may have moved the places meanwhile.
+    expect(await rereadAfter(STEPS[2]!)).toBe(true);
   });
 
   test('stops at the first refusal and says it as it was, the calls after it never made', async () => {

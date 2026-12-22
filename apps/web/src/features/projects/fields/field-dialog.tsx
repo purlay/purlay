@@ -7,7 +7,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   FIELD_NAME_MAX,
+  FIELD_NUMBER_DECIMALS_MAX,
   FIELD_OPTIONS_MAX,
+  NUMBER_STYLES,
   STATUS_TONES,
   isOptionFieldKind,
   messageId,
@@ -63,15 +65,22 @@ export interface SaveRefusal {
 
 export interface FieldDialogProps {
   readonly target: FieldDialogTarget;
-  /** The project's other fields' names: a name among them by the one folding is refused. */
-  readonly otherNames: readonly string[];
+  /**
+   * The project's fields as it holds them. A name among the others' by the one folding is refused; the dialog's own field is
+   * left out, which after a make whose answer was lost is already there under the id the retry sends.
+   */
+  readonly fields: readonly ProjectField[];
   /** How many items tick each option of the field, by its id: a removal asks first where any does. */
   readonly usage: Readonly<Record<string, number>>;
-  /** Saves the draft; the refusal the server gave, or `null` once it is saved. The field's id is the same for a repeated save. */
+  /**
+   * Saves the draft; the refusal the server gave, or `null` once it is saved. The field's id is the same for a repeated save.
+   * `made` are the options this dialog added (kept even once taken out again, for a save that went half way may have made them).
+   */
   readonly onSave: (
     draft: FieldDraft,
     fieldId: string,
     original: ReadonlySet<string>,
+    made: ReadonlySet<string>,
   ) => Promise<SaveRefusal | null>;
   readonly onDelete?: () => void;
   readonly onClose: () => void;
@@ -89,8 +98,8 @@ const TONE_WORD = {
   pink: 'projects.board.tone.pink',
 } as const satisfies Record<StatusTone, string>;
 
-const NUMBER_STYLES = ['plain', 'currency', 'percent'] as const;
 const SAMPLE = { plain: 412_500.5, currency: 412_500.5, percent: 45 } as const;
+const DECIMAL_CHOICES = Array.from({ length: FIELD_NUMBER_DECIMALS_MAX + 1 }, (_, at) => at);
 const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
 
 const nameWords = (t: Translate, problem: NameProblem): string =>
@@ -168,13 +177,6 @@ const OptionLine = ({
     );
   return (
     <li
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', option.id);
-        onDragStart();
-      }}
-      onDragEnd={onDragEnd}
       onDragOver={(event) => {
         event.preventDefault();
         onDragOver();
@@ -194,6 +196,16 @@ const OptionLine = ({
       <span className="flex items-center gap-1">
         <span
           aria-hidden="true"
+          // Only the grip drags, so the name beside it can be selected with the mouse; the row is the picture of what is carried.
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', option.id);
+            const row = event.currentTarget.closest('li');
+            if (row !== null) event.dataTransfer.setDragImage(row, 0, 0);
+            onDragStart();
+          }}
+          onDragEnd={onDragEnd}
           className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary opacity-40 transition-opacity duration-hover ease-standard group-hover/option:opacity-100"
         >
           <WorkGlyph name="grip" size="sm" />
@@ -332,7 +344,10 @@ const CurrencyChoice = ({
             onChange={(event) => {
               setQuery(event.target.value);
             }}
-            className={cn(compactFieldClasses, 'h-control w-full px-2 text-control')}
+            className={cn(
+              compactFieldClasses,
+              'h-control w-full px-2 text-control max-phone:h-touch',
+            )}
           />
           {found.length === 0 ? (
             <p role="status" className="m-0 px-1 text-meta text-ink-tertiary">
@@ -352,7 +367,7 @@ const CurrencyChoice = ({
                       setQuery('');
                       onChoose(each);
                     }}
-                    className="press-icon flex h-control w-full items-center rounded-md px-2 text-left text-control text-ink transition-colors duration-hover ease-standard hover:bg-table-hover"
+                    className="press-icon flex h-control w-full items-center rounded-md px-2 text-left max-phone:h-touch text-control text-ink transition-colors duration-hover ease-standard hover:bg-table-hover"
                   >
                     {words(each)}
                   </button>
@@ -431,7 +446,7 @@ const NumberLook = ({
             role="group"
             aria-label={t('projects.fields.number.decimalsLabel')}
           >
-            {[0, 1, 2, 3, 4].map((decimals) => (
+            {DECIMAL_CHOICES.map((decimals) => (
               <button
                 key={decimals}
                 type="button"
@@ -465,7 +480,7 @@ const NumberLook = ({
 
 const FieldDialog = ({
   target,
-  otherNames,
+  fields,
   usage,
   onSave,
   onDelete,
@@ -487,6 +502,8 @@ const FieldDialog = ({
   const [original] = useState<ReadonlySet<string>>(
     () => new Set(target.mode === 'edit' ? initial.options.map((option) => option.id) : []),
   );
+  const made = useRef(new Set<string>());
+  const otherNames = fields.filter((field) => field.id !== fieldId).map((field) => field.name);
   const [draft, setDraft] = useState<FieldDraft>(initial);
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -550,7 +567,7 @@ const FieldDialog = ({
     }
     setRefusal(null);
     setSaving(true);
-    const refused = await onSave(draft, fieldId, original);
+    const refused = await onSave(draft, fieldId, original, made.current);
     setSaving(false);
     if (refused === null) {
       onClose();
@@ -734,6 +751,7 @@ const FieldDialog = ({
                 const tone =
                   STATUS_TONES[(draft.options.length + 1) % STATUS_TONES.length] ?? 'neutral';
                 const added = { id: makeId(), name: '', tone };
+                made.current.add(added.id);
                 setDraft({ ...draft, options: [...draft.options, added] });
                 setFocusAfter(added.id);
               }}

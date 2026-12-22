@@ -5,7 +5,15 @@
  * (`canManage`); a person who may not has no provider's controls, and the server would refuse them anyway.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
@@ -83,6 +91,10 @@ export const FieldManagementProvider = ({
   const [dialog, setDialog] = useState<FieldDialogTarget | null>(null);
   const [deleting, setDeleting] = useState<ProjectField | null>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const dialogOpen = useRef(false);
+  useEffect(() => {
+    dialogOpen.current = dialog !== null;
+  }, [dialog]);
 
   const preload = useCallback((): void => {
     fieldDialogChunk.preload().catch(() => undefined);
@@ -144,6 +156,7 @@ export const FieldManagementProvider = ({
       draft: FieldDraft,
       fieldId: string,
       original: ReadonlySet<string>,
+      made: ReadonlySet<string>,
     ): Promise<SaveRefusal | null> => {
       const name = savedViewName(draft.name);
       try {
@@ -161,7 +174,7 @@ export const FieldManagementProvider = ({
         const held = client
           .getQueryData<ProjectSnapshot>(projectSnapshotKey(workspace.id, projectId))
           ?.fields?.find((field) => field.id === target.field.id);
-        const steps = editStepsOf(held ?? target.field, draft, original);
+        const steps = editStepsOf(held ?? target.field, draft, original, made);
         if (steps.length === 0) return null;
         const outcome = await runEditSteps(
           api,
@@ -177,7 +190,10 @@ export const FieldManagementProvider = ({
       } catch (failure) {
         // What was done before the refusal is the project's: read it again, so the screen and a save tried again start from it.
         await reloadSnapshot(client, workspace.id, projectId);
-        return refusalOf(failure, draft);
+        const refusal = refusalOf(failure, draft);
+        // The dialog was closed while the save ran: it is no longer there to say why, so a toast does.
+        if (!dialogOpen.current) toast.show({ message: refusal.message, tone: 'error' });
+        return refusal;
       }
     },
     [api, client, projectId, refusalOf, t, toast, workspace.id],
@@ -242,14 +258,14 @@ export const FieldManagementProvider = ({
           // A dialog for another field or kind is a new one: its draft starts over.
           key={dialog.mode === 'edit' ? dialog.field.id : dialog.kind}
           target={dialog}
-          otherNames={fields.filter((field) => field.id !== editing?.id).map((field) => field.name)}
+          fields={fields}
           usage={
             // The field as it stands now: after a save that went half way its options hold other places than the dialog's.
             editing === null || editingPlace < 0
               ? {}
               : optionUsage(items, editingPlace, fields[editingPlace] ?? editing)
           }
-          onSave={(draft, fieldId, original) => save(dialog, draft, fieldId, original)}
+          onSave={(draft, fieldId, original, made) => save(dialog, draft, fieldId, original, made)}
           onClose={() => {
             setDialog(null);
           }}
@@ -278,6 +294,7 @@ export const FieldManagementProvider = ({
           }
           confirmLabel={t('projects.fields.deleteConfirm')}
           confirmGlyph="trash"
+          returnFocus={focusAddButton}
           onConfirm={() => {
             void remove(deleting);
           }}

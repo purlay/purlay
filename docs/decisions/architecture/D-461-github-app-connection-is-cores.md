@@ -1,4 +1,4 @@
-# D-461. The GitHub App's connection is the core's, not chat's — amends D-454
+# D-461. The GitHub App's connection is the core's, not chat's — amends D-454, D-275
 
 **Decided (2026-12-22, under the owner's mandate for D-454).** D-454 lets Projects open a GitHub issue for its work with a
 person's own App token, through the workspace's installation. Both were chat's: the three tables

@@ -15,7 +15,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { cloneElement, useRef, useState } from 'react';
+import { cloneElement, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
@@ -23,9 +23,122 @@ import { Kbd } from './kbd';
 import { VisuallyHidden } from './visually-hidden';
 
 // Grows out of the control it opened from, and leaves a little faster (D-211). A long one scrolls inside the room the window
-// leaves it (`max-h-menu-room`) rather than running past its edge.
+// leaves it (`max-h-menu-room`) rather than running past its edge, and says so (`ScrollCues`); an item the keyboard reaches
+// is scrolled clear of the cue (`scroll-py-9`, the cue's height: its fade and its strip).
 const contentClasses =
-  'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain rounded-popover border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain scroll-py-9 rounded-popover border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+
+/** What of a scrolling menu is out of sight: items above its top, items below its foot. */
+export interface ScrollEdges {
+  readonly above: boolean;
+  readonly below: boolean;
+}
+
+const ALL_IN_SIGHT: ScrollEdges = { above: false, below: false };
+
+/** Whole pixels only: a fraction of one is a zoomed window's rounding, not an item out of sight. */
+export const scrollEdges = ({
+  scrollTop,
+  clientHeight,
+  scrollHeight,
+}: Pick<Element, 'scrollTop' | 'clientHeight' | 'scrollHeight'>): ScrollEdges => ({
+  above: Math.floor(scrollTop) > 0,
+  below: Math.ceil(scrollTop + clientHeight) < scrollHeight,
+});
+
+/**
+ * One edge's sign: the items fade into a strip of the menu's own surface where a chevron points the way, so no item's words run
+ * under the chevron. A press on the strip scrolls on, and never reaches the item the strip hides.
+ */
+const ScrollCue = ({
+  edge,
+  onPress,
+}: {
+  readonly edge: keyof ScrollEdges;
+  readonly onPress: () => void;
+}): React.JSX.Element => (
+  <div
+    data-scroll-cue={edge}
+    className={cn(
+      'pointer-events-none absolute inset-x-0 flex',
+      // Past the menu's own padding, to its edge: a sticky line stops short of it.
+      edge === 'above' ? '-top-1 flex-col-reverse' : '-bottom-1 flex-col',
+    )}
+  >
+    <div
+      className={cn(
+        'h-3 from-transparent to-surface-100',
+        edge === 'above' ? 'bg-linear-to-t' : 'bg-linear-to-b',
+      )}
+    />
+    <div
+      className="pointer-events-auto flex h-6 items-center justify-center bg-surface-100 text-ink-muted"
+      onClick={onPress}
+    >
+      <Icon name={edge === 'above' ? 'more-above' : 'more-below'} size="sm" />
+    </div>
+  </div>
+);
+
+/**
+ * A menu's items, and the sign at each edge that has more of them (D-466), as a long menu on a Mac shows its arrows. The signs
+ * hang from sticky lines of no height, so they take no room. They are drawn for the eye: a screen reader is told of every item
+ * already, and the keyboard's arrows reach each one.
+ *
+ * It is the menu's content, so it is mounted, and listens, only while the menu is open: a feed holds two closed menus a row.
+ * Radix gives the menu its room after it is drawn, which the observer sees; the person's scrolling is the rest.
+ */
+const ScrollCues = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => {
+  const top = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState<ScrollEdges>(ALL_IN_SIGHT);
+  const menuOf = (): Element | null => top.current?.closest('[role="menu"]') ?? null;
+  useEffect(() => {
+    const menu = menuOf();
+    if (menu === null) return;
+    const measure = (): void => {
+      const next = scrollEdges(menu);
+      setEdges((now) => (now.above === next.above && now.below === next.below ? now : next));
+    };
+    measure();
+    menu.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(menu);
+    return (): void => {
+      menu.removeEventListener('scroll', measure);
+      observer?.disconnect();
+    };
+  }, []);
+  /** Half the menu's height: what was at the edge stays in sight. */
+  const scrollOn = (direction: 1 | -1): void => {
+    const menu = menuOf();
+    if (menu !== null) menu.scrollTop += (direction * menu.clientHeight) / 2;
+  };
+  return (
+    <>
+      <div ref={top} aria-hidden="true" className="sticky top-0 h-0">
+        {edges.above && (
+          <ScrollCue
+            edge="above"
+            onPress={() => {
+              scrollOn(-1);
+            }}
+          />
+        )}
+      </div>
+      {children}
+      <div aria-hidden="true" className="sticky bottom-0 h-0">
+        {edges.below && (
+          <ScrollCue
+            edge="below"
+            onPress={() => {
+              scrollOn(1);
+            }}
+          />
+        )}
+      </div>
+    </>
+  );
+};
 
 // `rounded-row` inside the menu's `rounded-popover` and its 4px of padding: the item's corner follows the menu's.
 const itemClasses =
@@ -114,7 +227,7 @@ export const Menu = ({
             if (returnFocus?.() === false) event.preventDefault();
           }}
         >
-          {children}
+          <ScrollCues>{children}</ScrollCues>
         </RadixMenu.Content>
       </RadixMenu.Portal>
     </RadixMenu.Root>
@@ -193,7 +306,7 @@ export const AnchoredMenu = ({
           onClosed();
         }}
       >
-        {children}
+        <ScrollCues>{children}</ScrollCues>
       </RadixMenu.Content>
     </RadixMenu.Portal>
   </RadixMenu.Root>
@@ -361,7 +474,7 @@ export const MenuSub = ({ glyph, label, children }: MenuSubProps): React.JSX.Ele
           collisionPadding={EDGE_PX}
           sticky="always"
         >
-          {children}
+          <ScrollCues>{children}</ScrollCues>
         </RadixMenu.SubContent>
       </RadixMenu.Portal>
     </RadixMenu.Sub>

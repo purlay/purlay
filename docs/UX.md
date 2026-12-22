@@ -737,7 +737,9 @@ page of the same name.
   is on every message**: Copy text, Save and Pin again, **Remind me…** (below), then Edit (`E`) and Delete on your own; an
   owner or an admin may delete anybody's, told it goes on the audit trail. React opens the quick
   set as one row of tiles, the name of the one reached under it and yours marked as chosen, opening
-  upward and kept inside the feed so it never covers the composer.
+  upward and kept inside the feed so it never covers the composer. More opens upward too but is placed against the window,
+  flipping down where there is no room above (D-466); a menu longer than its room scrolls inside and says so with a fade and a
+  chevron at the edge that has more.
 - **A message that mentions you** tints your own `@name` in the text (a pale accent wash with the accent's text, D-321), and says so to a screen reader;
   the message has no edge (D-119 §5, amended). A **quotation** is a recessed block with a quote glyph,
   never an edge, so the two cannot be mistaken for each other.

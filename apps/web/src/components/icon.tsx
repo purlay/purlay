@@ -61,6 +61,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsUpDown,
   Code,
   CircleAlert,
@@ -253,6 +254,9 @@ const glyphs = {
   zoom: ZoomIn,
   'task-list': ListChecks,
   collapse: ChevronDown,
+  /** A menu that scrolls has more of its items out of sight, above or below (D-466). */
+  'more-above': ChevronUp,
+  'more-below': ChevronDown,
   'pull-request': GitPullRequest,
   merged: GitMerge,
   'open-question': CircleHelp,

@@ -132,11 +132,11 @@ export const MessageActions = ({
       {actions}
       <SaveToggle message={message} />
       <PinToggle message={message} />
+      {/* Against the window, not the feed (D-466): a dozen items do not fit the feed's room above a message mid-way down. */}
       <MoreMenu
         message={message}
         mine={mine}
         moduleActions={moduleActions}
-        boundary={boundary}
         onOpenChange={opened}
         dormant={!shown}
       />
@@ -180,14 +180,12 @@ const MoreMenu = ({
   message,
   mine,
   moduleActions,
-  boundary,
   onOpenChange,
   dormant,
 }: {
   readonly message: Message;
   readonly mine: boolean;
   readonly moduleActions: readonly MessageActionOf[];
-  readonly boundary: Element | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly dormant: boolean;
 }): React.JSX.Element => {
@@ -230,7 +228,6 @@ const MoreMenu = ({
       <Menu
         align="end"
         side="top"
-        boundary={boundary}
         dormant={dormant}
         onOpenChange={(open) => {
           if (open) {

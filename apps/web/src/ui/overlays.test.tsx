@@ -21,6 +21,7 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  scrollEdges,
   subPlacement,
 } from './menu';
 import { Tooltip } from './tooltip';
@@ -451,6 +452,93 @@ describe('Menu', () => {
     const { getByRole } = await renderApp(<Account onSelect={() => undefined} />);
     await person().click(getByRole('button', { name: 'Account' }));
     await expectNoAxeViolations(getByRole('menu'));
+  });
+
+  // The test's DOM lays nothing out: the menu's measures are given, as the window would give them (B1, #2219).
+  const measure = (menu: HTMLElement, scrollHeight: number, clientHeight: number): void => {
+    Object.defineProperty(menu, 'scrollHeight', { configurable: true, value: scrollHeight });
+    Object.defineProperty(menu, 'clientHeight', { configurable: true, value: clientHeight });
+  };
+  const cue = (edge: 'above' | 'below'): Element | null =>
+    document.querySelector(`[data-scroll-cue="${edge}"]`);
+
+  test('a menu longer than its room says there is more below, then above, and says nothing once all of it is in sight', async () => {
+    const onSelect = mock(() => undefined);
+    const { getByRole } = await renderApp(<Account onSelect={onSelect} />);
+    await person().click(getByRole('button', { name: 'Account' }));
+    const menu = getByRole('menu');
+    expect(cue('above')).toBeNull();
+    expect(cue('below')).toBeNull();
+
+    measure(menu, 369, 305);
+    act(() => {
+      menu.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() => {
+      expect(cue('below')).not.toBeNull();
+    });
+    expect(cue('above')).toBeNull();
+    // Drawn for the eye only: a screen reader hears the menu's items, and none of them is the cue.
+    expect(cue('below')?.closest('[aria-hidden="true"]')).not.toBeNull();
+
+    // A press on it scrolls on; the item it hides is not chosen, and the menu stays.
+    const strip = cue('below')?.querySelector('svg')?.parentElement;
+    if (strip == null) throw new Error('the cue has no chevron');
+    await person().click(strip);
+    expect(menu.scrollTop).toBeGreaterThan(0);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(getByRole('menu')).toBe(menu);
+
+    act(() => {
+      menu.scrollTop = 64;
+      menu.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() => {
+      expect(cue('above')).not.toBeNull();
+    });
+    expect(cue('below')).toBeNull();
+
+    measure(menu, 369, 369);
+    act(() => {
+      menu.scrollTop = 0;
+      menu.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() => {
+      expect(cue('above')).toBeNull();
+    });
+    expect(cue('below')).toBeNull();
+    await expectNoAxeViolations(menu);
+  });
+});
+
+describe('what a scrolling menu has out of sight', () => {
+  test('nothing, where all of it fits', () => {
+    expect(scrollEdges({ scrollTop: 0, clientHeight: 369, scrollHeight: 369 })).toEqual({
+      above: false,
+      below: false,
+    });
+  });
+
+  test('below at its top, both in its middle, above at its end', () => {
+    expect(scrollEdges({ scrollTop: 0, clientHeight: 305, scrollHeight: 369 })).toEqual({
+      above: false,
+      below: true,
+    });
+    expect(scrollEdges({ scrollTop: 30, clientHeight: 305, scrollHeight: 369 })).toEqual({
+      above: true,
+      below: true,
+    });
+    expect(scrollEdges({ scrollTop: 64, clientHeight: 305, scrollHeight: 369 })).toEqual({
+      above: true,
+      below: false,
+    });
+  });
+
+  test('a fraction of a pixel left by a zoomed window is not more', () => {
+    expect(scrollEdges({ scrollTop: 0.5, clientHeight: 305, scrollHeight: 369 }).above).toBe(false);
+    expect(scrollEdges({ scrollTop: 63.4, clientHeight: 305, scrollHeight: 369 }).below).toBe(
+      false,
+    );
   });
 });
 

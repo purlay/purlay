@@ -49,7 +49,8 @@ not see it.
 
 "Convert to idea" in a chat message's menu (full members) saves at once, in two taps, with Edit and Undo in the toast; a message
 becomes one idea, and its menu then says "Open idea F-59". The converting person sees a note under the message. On a phone, a
-filled `+` in chat's header and a "New idea" button at the head of the drawers open the capture sheet (D-450).
+filled New idea (Fikirler's bulb) in chat's header and a "New idea" button at the head of the drawers open the capture sheet; under
+360px the drawers' alone (D-450).
 
 ## Next wave (not in the first release)
 

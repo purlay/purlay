@@ -100,7 +100,9 @@ it, so any can be dropped alone.
   converted shows "Open idea F-59" in its menu.
 - **The note under the message** ("added to ideas as F-59"), drawn only on the converting person's screen in the first release;
   a note every member sees needs chat to carry a per-message mark (next wave).
-- **A filled `+` ("New idea") in chat's phone header.**
+- **A filled `+` ("New idea") in chat's phone header.** *Built (2026-12-22)* with Fikirler's bulb in place of the `+`: the
+  live header already ends on the people's add `+`, which the approved sketch did not show, and two `+` side by side would not
+  say which is which.
 - **A "New idea" button at the head of the phone drawers** (Chat and Projects).
 
 **Rejected.**

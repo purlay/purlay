@@ -1790,7 +1790,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-saved-view-newer-unseen',
     why: 'a view a later build made with a column this build has none for is not marked as keeping more than this build draws, so Save is offered over it and drops that column (D-431, D-433)',
     file: 'apps/web/src/features/projects/views/saved-sort.ts',
-    find: '  keepsUnknownColumns(definition.columns) ||\n',
+    find: '  (list ? keepsUnknownColumns(definition.columns) : !drawsCardColumns(definition.columns)) ||\n',
     replace: '',
     tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
   },

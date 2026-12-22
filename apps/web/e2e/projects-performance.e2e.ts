@@ -874,9 +874,17 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         );
         const cdp = await page.context().newCDPSession(page);
         await slowed(cdp, profile.cpu);
-        await page.goto(`/w/${slug}/projects/p/${projectId}`);
+        // Every field calculated in the bottom row (F8), the dearest a number's extreme, so a save is counted on its worst day.
+        const calcs = fields
+          .map((field) => `f:${field.id}.${field.kind === 'number' ? 'max' : 'filled'}`)
+          .join(',');
+        await page.goto(`/w/${slug}/projects/p/${projectId}?calc=${calcs}`);
         const grid = page.getByRole('main').getByRole('treegrid');
         await expect(grid.locator('[data-item-row]').first()).toBeVisible({ timeout: 30_000 });
+        await expect(
+          page.getByRole('main').locator('[data-list-totals] [data-field-total]'),
+          'the bottom row calculates each of the project’s fields',
+        ).toHaveCount(fields.length);
         await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
         const refresh = await refreshInterval(page);
 

@@ -1044,7 +1044,7 @@ describe('integration: the limits of a saved view (spec §4)', () => {
       expect((labelled.body as SavedView).definition).toEqual(byLabel);
       // A project's own field (D-457): `f:<its id>` as a column, a width, hidden, a sort and a grouping; its bare id in a filter's
       // clause. Kept as sent; one clause a field.
-      const [stage, owner] = [anId(), anId()];
+      const [stage, owner, budget, review] = [anId(), anId(), anId(), anId()];
       const byField: SavedViewDefinition = {
         v: 1,
         group: `f:${stage}`,
@@ -1056,8 +1056,11 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         fields: { hidden: [`f:${owner}`] },
         filter: {
           fields: [
-            { field: stage, options: [anId()] },
+            // None beside the options, a number between bounds, a day by quick ranges (F6).
+            { field: stage, options: [anId(), null] },
             { field: owner, empty: true },
+            { field: budget, atLeast: 1000, atMost: 2500.5 },
+            { field: review, dates: ['past', null] },
           ],
         },
       };
@@ -1075,8 +1078,14 @@ describe('integration: the limits of a saved view (spec §4)', () => {
           },
         }),
       );
+      // No number is at least ten and at most nine: the shape passes it, the fault refuses it.
+      refusedOnDefinition(
+        await make({ v: 1, filter: { fields: [{ field: budget, atLeast: 10, atMost: 9 }] } }),
+      );
       for (const wrong of [
         { v: 1, group: 'f:not-an-id' },
+        { v: 1, filter: { fields: [{ field: budget }] } },
+        { v: 1, filter: { fields: [{ field: review, dates: ['tomorrow'] }] } },
         { v: 1, sort: `F:${stage}` },
         { v: 1, filter: { fields: [{ field: `f:${stage}`, empty: true }] } },
         { v: 1, filter: { fields: [{ field: stage, options: [] }] } },

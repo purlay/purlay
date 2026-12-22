@@ -18,7 +18,12 @@ import {
   TYPES_PER_PROJECT_MAX,
   WorkItemPriority,
 } from './projects';
-import { FIELD_ID_TEXT, FIELD_OPTIONS_MAX, FIELDS_PER_PROJECT_MAX } from './projects-fields';
+import {
+  FIELD_ID_TEXT,
+  FIELD_NUMBER_MAX,
+  FIELD_OPTIONS_MAX,
+  FIELDS_PER_PROJECT_MAX,
+} from './projects-fields';
 import { savedViewNameKey } from './projects-names';
 
 /**
@@ -141,29 +146,71 @@ const SavedDue = /* @__PURE__ */ Type.Union([
 ]);
 
 /**
+ * The quick ranges a date field is filtered by (D-457), named rather than resolved, so a saved view reads them on the day it is
+ * opened: before today, this week (Monday to Sunday, as the due groups), this calendar month.
+ */
+export const FIELD_DATE_RANGES = ['past', 'this_week', 'this_month'] as const;
+export type FieldDateRange = (typeof FIELD_DATE_RANGES)[number];
+
+const FieldBound = /* @__PURE__ */ Type.Number({
+  minimum: -FIELD_NUMBER_MAX,
+  maximum: FIELD_NUMBER_MAX,
+});
+
+/**
  * A clause on one of the project's own fields (D-457): the items whose select or multi-select ticks any of `options`, whose person
- * is any of `people`, whose checkbox is ticked or not (`ticked`), or that hold a value of it or none (`empty`), for any kind.
+ * is any of `people`, whose checkbox is ticked or not (`ticked`), that hold a value of it or none (`empty`, any kind), whose number
+ * is within `atLeast` and `atMost` (either may be left out, never both), or whose day falls in any of `dates`. `null` among the
+ * options, the people or the dates is an item holding no value, so "none" is one choice beside the others of the same field
+ * (amended in F6: the options and the people took no `null`, and the number and the date clauses are new).
  */
 const SavedFieldClause = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({
     field: Uuid,
-    options: /* @__PURE__ */ Type.Array(Uuid, {
-      minItems: 1,
-      maxItems: FIELD_OPTIONS_MAX,
-      uniqueItems: true,
-    }),
+    options: /* @__PURE__ */ Type.Array(
+      /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+      {
+        minItems: 1,
+        maxItems: FIELD_OPTIONS_MAX + 1,
+        uniqueItems: true,
+      },
+    ),
   }),
   /* @__PURE__ */ FromClient({
     field: Uuid,
-    people: /* @__PURE__ */ Type.Array(Uuid, {
-      minItems: 1,
-      maxItems: SAVED_VIEW_ASSIGNEES_MAX,
-      uniqueItems: true,
-    }),
+    people: /* @__PURE__ */ Type.Array(
+      /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+      {
+        minItems: 1,
+        maxItems: SAVED_VIEW_ASSIGNEES_MAX,
+        uniqueItems: true,
+      },
+    ),
   }),
   /* @__PURE__ */ FromClient({ field: Uuid, ticked: /* @__PURE__ */ Type.Boolean() }),
   /* @__PURE__ */ FromClient({ field: Uuid, empty: /* @__PURE__ */ Type.Boolean() }),
+  /* @__PURE__ */ FromClient(
+    {
+      field: Uuid,
+      atLeast: /* @__PURE__ */ Type.Optional(FieldBound),
+      atMost: /* @__PURE__ */ Type.Optional(FieldBound),
+    },
+    // At least one bound; at least above at most is the fault's (`field-range-reversed`), 400 on `definition`.
+    { minProperties: 2 },
+  ),
+  /* @__PURE__ */ FromClient({
+    field: Uuid,
+    dates: /* @__PURE__ */ Type.Array(
+      /* @__PURE__ */ Type.Union([
+        ...FIELD_DATE_RANGES.map((range) => /* @__PURE__ */ Type.Literal(range)),
+        /* @__PURE__ */ Type.Null(),
+      ]),
+      { minItems: 1, maxItems: FIELD_DATE_RANGES.length + 1, uniqueItems: true },
+    ),
+  }),
 ]);
+/** One clause on a project's own field, as More filters and a saved view keep it. */
+export type FieldClause = Static<typeof SavedFieldClause>;
 
 /** The filter a view keeps, clause for clause More filters' (`ItemFilter`); `null` among the assignees is nobody. */
 const SavedFilter = /* @__PURE__ */ FromClient({
@@ -356,7 +403,18 @@ export type SavedViewDefinition = Static<typeof SavedViewDefinition>;
  * `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes it.
  */
 export type SavedViewDefinitionFault =
-  'sort-repeated' | 'width-off-step' | 'too-many-widths' | 'field-clause-repeated';
+  | 'sort-repeated'
+  | 'width-off-step'
+  | 'too-many-widths'
+  | 'field-clause-repeated'
+  | 'field-range-reversed';
+
+/** Whether a number clause asks for at least more than at most: no number is both. */
+export const fieldRangeReversed = (clause: FieldClause): boolean =>
+  'atLeast' in clause &&
+  clause.atLeast !== undefined &&
+  clause.atMost !== undefined &&
+  clause.atLeast > clause.atMost;
 
 export const savedViewDefinitionFault = (
   definition: SavedViewDefinition,
@@ -373,6 +431,7 @@ export const savedViewDefinitionFault = (
   const clauses = definition.filter?.fields ?? [];
   if (new Set(clauses.map((clause) => clause.field)).size !== clauses.length)
     return 'field-clause-repeated';
+  if (clauses.some(fieldRangeReversed)) return 'field-range-reversed';
   return null;
 };
 

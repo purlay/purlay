@@ -17,6 +17,7 @@ import {
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
   UpdateSavedViewRequest,
+  fieldRangeReversed,
   isFieldRef,
   isStandardViewName,
   savedViewDefinitionBytes,
@@ -352,7 +353,14 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 1, filter: { fields: [{ field: ID }] } },
       { v: 1, filter: { fields: [{ field: ID, options: [] }] } },
       { v: 1, filter: { fields: [{ field: ID, ticked: true, empty: false }] } },
-      { v: 1, filter: { fields: [{ field: ID, people: [null] }] } },
+      { v: 1, filter: { fields: [{ field: ID, people: [] }] } },
+      { v: 1, filter: { fields: [{ field: ID, options: [null, null] }] } },
+      { v: 1, filter: { fields: [{ field: ID, atLeast: '1' }] } },
+      { v: 1, filter: { fields: [{ field: ID, atMost: 100_000_000_000 }] } },
+      { v: 1, filter: { fields: [{ field: ID, atLeast: 1, ticked: true }] } },
+      { v: 1, filter: { fields: [{ field: ID, dates: [] }] } },
+      { v: 1, filter: { fields: [{ field: ID, dates: ['tomorrow'] }] } },
+      { v: 1, filter: { fields: [{ field: ID, dates: ['past', 'past'] }] } },
     ])
       expect({ definition, valid: Value.Check(SavedViewDefinition, definition) }).toEqual({
         definition,
@@ -370,6 +378,40 @@ describe('a saved view’s definition (version 1)', () => {
     };
     expect(Value.Check(SavedViewDefinition, twice)).toBe(true);
     expect(savedViewDefinitionFault(twice)).toBe('field-clause-repeated');
+  });
+
+  test('a field clause says none beside the options and the people, a number between bounds, and a day by quick range (F6)', () => {
+    const other = '01890a5d-ac96-774b-bcce-b302099a8058';
+    const widened: SavedViewDefinition = {
+      v: 1,
+      filter: {
+        fields: [
+          { field: ID, options: [other, null] },
+          { field: '01890a5d-ac96-774b-bcce-b302099a8059', people: [null] },
+          { field: '01890a5d-ac96-774b-bcce-b302099a805a', atLeast: -2.5 },
+          { field: '01890a5d-ac96-774b-bcce-b302099a805b', atMost: 99_999_999_999.9999 },
+          { field: '01890a5d-ac96-774b-bcce-b302099a805c', atLeast: 10, atMost: 10 },
+          { field: '01890a5d-ac96-774b-bcce-b302099a805d', dates: ['past', 'this_week', null] },
+        ],
+      },
+    };
+    expect(Value.Check(SavedViewDefinition, widened)).toBe(true);
+    expect(savedViewDefinitionFault(widened)).toBeNull();
+    // A view a build before F6 saved reads as it did: the narrower clauses are members of the wider ones.
+    const older: SavedViewDefinition = {
+      v: 1,
+      filter: { fields: [{ field: ID, options: [other] }] },
+    };
+    expect(Value.Check(SavedViewDefinition, older)).toBe(true);
+    // No number is at least 10 and at most 9: the shape passes it, the fault refuses it.
+    const reversed: SavedViewDefinition = {
+      v: 1,
+      filter: { fields: [{ field: ID, atLeast: 10, atMost: 9 }] },
+    };
+    expect(Value.Check(SavedViewDefinition, reversed)).toBe(true);
+    expect(savedViewDefinitionFault(reversed)).toBe('field-range-reversed');
+    expect(fieldRangeReversed({ field: ID, atLeast: 10 })).toBe(false);
+    expect(fieldRangeReversed({ field: ID, ticked: true })).toBe(false);
   });
 
   test('its size is the octets of its compact JSON, Turkish letters counted as two', () => {

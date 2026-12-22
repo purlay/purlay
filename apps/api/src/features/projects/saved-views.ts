@@ -333,6 +333,7 @@ const FAULT_WORDS: Readonly<Record<SavedViewDefinitionFault, string>> = {
   'width-off-step': `A column's width is a multiple of ${String(SAVED_VIEW_COLUMN_WIDTH_STEP)} pixels.`,
   'too-many-widths': `A view keeps the widths of at most ${String(SAVED_VIEW_COLUMNS_MAX)} columns.`,
   'field-clause-repeated': 'A view filters by each field once: remove the repeated clause.',
+  'field-range-reversed': "A number filter's least value is at most its greatest.",
 };
 
 /**

@@ -31,9 +31,11 @@ export const FEATURED_MAX = 3;
  * The Turkish text of a Featured bullet (D-459): a line indented two spaces under it that GitHub does not draw,
  * `  <!-- tr: **Alan** — Cümle -->`. `@purlay/types` holds the same pattern (`TRANSLATION_LINE`); a test holds the two.
  */
-export const TRANSLATION_LINE = /^\s+<!-- tr: (.+) -->\s*$/;
+export const TRANSLATION_LINE = /^ {2}<!-- tr: ((?:(?!-->).)+) -->\s*$/;
 /** What a translation says: an area in bold, a dash, a sentence — as a bullet's own words. */
 const TRANSLATION_SHAPE = /^\*\*[^*\s][^*]*\*\* — \S/;
+/** A citation, which the window drops from the English words (`readableNote`) and has no such step for the Turkish. */
+const CITATION_INSIDE = /\(D-\d+/;
 
 /**
  * What is wrong with the body of a release's notes, or of an entry waiting for one, one line per
@@ -104,6 +106,13 @@ export const problemsIn = (body: string): readonly string[] => {
       continue;
     }
     const translation = TRANSLATION_LINE.exec(line)?.[1];
+    // Begun as a Turkish text but not one GitHub keeps hidden: it is drawn into the release page, which D-459 is for avoiding.
+    if (translation === undefined && /^\s*<!-- tr:/.test(line)) {
+      problems.push(
+        `${where}: a Turkish text is one line indented two spaces, \`<!-- tr: … -->\`, with no "-->" inside it`,
+      );
+      continue;
+    }
     if (translation !== undefined) {
       if (current !== 'Featured')
         problems.push(`${where}: a Turkish text belongs under a bullet of "### Featured" only`);
@@ -112,6 +121,10 @@ export const problemsIn = (body: string): readonly string[] => {
       else if (!TRANSLATION_SHAPE.test(translation.trim()))
         problems.push(
           `${where}: the Turkish text does not start "**Alan** — " followed by its sentence`,
+        );
+      else if (CITATION_INSIDE.test(translation))
+        problems.push(
+          `${where}: the decision a bullet cites stays on its English line, not in the Turkish text`,
         );
       translated = true;
       continue;

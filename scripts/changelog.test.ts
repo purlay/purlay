@@ -48,6 +48,9 @@ describe('the shape the client reads', () => {
       '<!-- tr: **Alan** — Cümle -->',
       '  <!-- tr: -->',
       '  <!-- tr: x --> trailing',
+      '  <!-- tr: x --> y -->',
+      '   <!-- tr: x -->',
+      '\t<!-- tr: x -->',
       '  <!-- tr: x -->  ',
     ]) {
       expect(theirs.test(line)).toBe(TRANSLATION_LINE.test(line));
@@ -109,6 +112,16 @@ describe('what the judge refuses', () => {
     ]);
     expect(problemsIn(`### Featured\n\n- **A** — b\n  <!-- tr: no area -->\n`)).toEqual([
       expect.stringContaining('does not start "**Alan** — "'),
+    ]);
+    // Drawn by GitHub if it is not a closed one-line comment, or not indented as a continuation: refused, never lost.
+    expect(problemsIn('### Featured\n\n- **A** — b\n  <!-- tr: **A** — x --> y -->\n')).toEqual([
+      expect.stringContaining('no "-->" inside'),
+    ]);
+    expect(problemsIn('### Featured\n\n- **A** — b\n   <!-- tr: **A** — x -->\n')).toEqual([
+      expect.stringContaining('no "-->" inside'),
+    ]);
+    expect(problemsIn('### Featured\n\n- **A** — b\n  <!-- tr: **A** — x (D-1) -->\n')).toEqual([
+      expect.stringContaining('stays on its English line'),
     ]);
     expect(problemsIn(`### Featured\n\n${tr}\n- **A** — b\n`)).toEqual([
       expect.stringContaining('no bullet above it'),

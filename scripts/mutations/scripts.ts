@@ -83,6 +83,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/budget-web.test.ts'],
   },
   {
+    id: 'changelog-accepts-a-featured-entry-without-its-turkish-text',
+    why: 'a release features something the Turkish interface can only read in English, and nothing said so when the entry was written',
+    file: 'scripts/changelog.ts',
+    find: 'if (/^### Featured\\s*$/m.test(text) && !lines.some((line) => TRANSLATION_LINE.test(line)))',
+    replace: 'if (false)',
+    tests: ['scripts/changelog.test.ts'],
+  },
+  {
     id: 'changelog-accepts-a-fragment-of-two-categories',
     why: "a pull request's one file holds two categories, and the next file that edits one of them conflicts again",
     file: 'scripts/changelog.ts',

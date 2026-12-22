@@ -384,6 +384,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       empty: t('projects.fields.value.none'),
       yes: t('projects.fields.value.yes'),
       no: t('projects.fields.value.no'),
+      former: t('projects.picker.former'),
       priority: {
         urgent: t('projects.priority.urgent'),
         high: t('projects.priority.high'),

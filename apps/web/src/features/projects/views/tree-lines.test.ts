@@ -92,6 +92,7 @@ const words: GroupWords = {
   empty: 'Boş',
   yes: 'Evet',
   no: 'Hayır',
+  former: 'Eski üye',
   priority: { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
   due: {
     overdue: 'Gecikmiş',
@@ -537,7 +538,7 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
       const values: Readonly<Record<string, SnapshotItem['values']>> = {
         'urgent-late': { '0': 1, '1': 'ilker', '2': true },
         'high-today': { '0': 0, '1': 'ada' },
-        'low-next': { '0': 1 },
+        'low-next': { '0': 1, '1': 'left-the-workspace' },
       };
       const own = values[each.id];
       return own === undefined ? each : { ...each, values: own };
@@ -576,14 +577,15 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
       ]);
     });
 
-    test('by a person: each named, in the people’s order; Nobody last', () => {
+    test('by a person: each named, in the people’s order, one who left as a former member, never Nobody; Nobody last', () => {
       const lines = byField(OWNER);
       expect(heads(lines)).toEqual([
         ['Ada Yıldız', 'neutral', { kind: 'glyph', glyph: 'user' }],
         ['İlker Aydın', 'neutral', { kind: 'glyph', glyph: 'user' }],
+        ['Eski üye', 'neutral', { kind: 'glyph', glyph: 'user' }],
         ['Kimse', 'neutral', { kind: 'glyph', glyph: 'user' }],
       ]);
-      expect(shapeOf(lines)).toContain('group:Kimse:3');
+      expect(shapeOf(lines)).toContain('group:Kimse:2');
     });
 
     test('by a checkbox: Yes, then No for every box left empty', () => {

@@ -197,15 +197,17 @@ const CARD_FROM_COLUMN = { light: 1.09, dark: 1.09, midnight: 1.09 } as const;
 /**
  * A Board column's well at rest (`board-well`, D-463, amending D-418 and D-421). In light it is the List head's near-white, a
  * step off the white page; in dark it is the page itself, the recessed `#060607` having read as black holes (the owner,
- * 2026-12-22). A column is its hairline (`edge-container` on the well, `COLUMN_WELL`) and the well's tone where it has one; a
- * card its own hairline on the well, then its surface's step. The floors are the steps the client contract knows
- * (`bundle.test.ts`) and are refused, not reported: light keeps the well a step off the page, and every theme keeps the card
- * off the well, by at least D-421's dark 1.09 where the well is the page.
+ * 2026-12-22). A column is its hairline (`COLUMN_WELL`) and the well's tone where it has one; a card its own firmer hairline
+ * on the well, then its surface's step. The floors are the steps the client contract knows (`bundle.test.ts`) and are refused,
+ * not reported: light keeps the well a step off the page, and every theme keeps the card off the well, by at least D-421's
+ * dark 1.09 where the well is the page.
  */
 const WELL_FROM_PAGE = { light: 1.05 } as const;
 const CARD_FROM_WELL = { light: 1.05, dark: 1.09, midnight: 1.09 } as const;
-/** The hairline of a column and of a card on the well: what parts them where the tones are a step apart (D-463). */
-const EDGE_ON_WELL = 1.3;
+/** A card's hairline on the well (`edge-container`): what parts it from the well where the tones are a step apart (D-463). */
+const CARD_EDGE_ON_WELL = 1.3;
+/** A column's quieter hairline (`table-divider`, the List rows' line) on its well and on the page: a lane, not a box (D-463). */
+const LANE_EDGE = 1.09;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -523,13 +525,22 @@ export const PAIRS: readonly Pair[] = [
     why: 'a Board card a raised step off the well it rests in, in every theme (D-418, D-463)',
     theme,
   })),
-  ...(['light', 'dark', 'midnight'] as const).map((theme): Pair => ({
-    foreground: 'edge-container',
-    background: 'board-well',
-    minimum: EDGE_ON_WELL,
-    why: 'the hairline of a Board column and of a card on its well: with the tones a step apart, the line parts them (D-463)',
-    theme,
-  })),
+  ...(['light', 'dark', 'midnight'] as const).flatMap((theme): Pair[] => [
+    {
+      foreground: 'edge-container',
+      background: 'board-well',
+      minimum: CARD_EDGE_ON_WELL,
+      why: 'the hairline of a Board card on its well: with the tones a step apart, the line parts them (D-463)',
+      theme,
+    },
+    {
+      foreground: 'table-divider',
+      background: 'board-well',
+      minimum: LANE_EDGE,
+      why: 'a Board column’s quieter hairline, a lane drawn on the page rather than a box (D-463)',
+      theme,
+    },
+  ]),
   ...cross(
     ['ink', 'ink-secondary', 'ink-tertiary'],
     ['board-well'],

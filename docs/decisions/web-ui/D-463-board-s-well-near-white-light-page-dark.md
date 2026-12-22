@@ -27,8 +27,9 @@ light Board read as grey boxes holding white boxes, and the dark one as black ho
 
   Every ring keeps 3:1 and every word 4.5:1. The dark card stands 1.12:1 off its well, above D-421's floor of 1.09.
 - **Held in `pairs.ts`**, refused, not reported, at steps the client contract knows: the well 1.05:1 off the page in light
-  (none in dark, where it is the page); a card 1.05:1 off the well in light and 1.09:1 in dark and midnight; the hairline on
-  the well 1.3:1 in every theme.
+  (none in dark, where it is the page); a card 1.05:1 off the well in light and 1.09:1 in dark and midnight; on the
+  well, a card's hairline (`edge-container`) 1.3:1 and a column's quieter line (`table-divider`, the List rows') 1.09:1 in
+  every theme.
 
 **Rejected.** *A white well in light*, the List's container: cards and columns would be told apart by hairlines alone, and a
 card's surface step would be gone. *A dark well between the page and the card* (`#121215`): D-421's finding stands, the card

@@ -11,7 +11,8 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { openIdeas as open, press } from '../testing/idea-screen-world';
 import { anIdea } from '../testing/idea-world';
-import { clearToasts, must, settle } from '../testing/project-world';
+import { IDS } from '../../../testing/fixtures';
+import { MEMBERS, clearToasts, must, settle } from '../testing/project-world';
 
 installDom();
 
@@ -223,6 +224,83 @@ describe('the review session', () => {
     await settle();
     expect(titleOf()).toBe('Sayfa bir');
     expect(sessionOf().textContent).toContain('1 / 2');
+    view.unmount();
+  });
+
+  test('a bug’s card shows its note, steps and environment, its author by name, and that it came back from Later', async () => {
+    const bug = anIdea({
+      title: 'Ek yüklerken sayfa donuyor',
+      note: 'Yalnız büyük dosyalarda.',
+      authorId: IDS.alice,
+      returnedAt: '2026-12-20T09:00:00.000Z',
+      detail: {
+        kind: 'bug',
+        severity: 'critical',
+        steps: ['20 MB üstü bir PDF seç', 'Yükle'],
+        environment: 'Firefox 146',
+        expected: null,
+        actual: null,
+      },
+    });
+    const { view } = await open(
+      [bug],
+      { members: () => Promise.resolve([...MEMBERS]) },
+      '?review=1',
+    );
+    const card = sessionOf();
+    expect(card.textContent).toContain('Yalnız büyük dosyalarda.');
+    expect([...card.querySelectorAll('ol li')].map((step) => step.textContent)).toEqual([
+      '20 MB üstü bir PDF seç',
+      'Yükle',
+    ]);
+    expect(card.textContent).toContain('EnvironmentFirefox 146');
+    expect(card.textContent).toContain('Ayşe Yılmaz');
+    expect(card.textContent).toContain('Back from Later');
+    view.unmount();
+  });
+
+  test('Undo on a decision’s toast takes it out of the summary’s count: the idea awaits again', async () => {
+    const ideas = ['Birinci', 'İkinci', 'Üçüncü'].map((title, index) =>
+      anIdea({ number: index + 1, title }),
+    );
+    const { view, sent } = await open(ideas, {}, '?review=1');
+    const toasts = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>('[data-work-toasts] > div'),
+    ];
+    const decideDo = async (): Promise<void> => {
+      await press('y');
+      fireEvent.keyDown(reasonOf(), { key: 'Enter' });
+      await settle();
+    };
+    await decideDo();
+    expect(titleOf()).toBe('İkinci');
+    // Escape on a toast closes it alone: the session goes on under it.
+    fireEvent.keyDown(must(toasts().at(-1)), { key: 'Escape' });
+    await settle();
+    expect(titleOf()).toBe('İkinci');
+    await decideDo();
+    expect(titleOf()).toBe('Üçüncü');
+    fireEvent.click(view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body);
+    await settle();
+    expect(sent.undone).toHaveLength(1);
+    await press('Escape');
+    // Birinci decided; İkinci undone, awaiting again; Üçüncü left on the card.
+    expect(titleOf()).toBe('2 ideas still await a decision');
+    view.unmount();
+  });
+
+  test('→ skips and ← goes back; past thirty ideas the progress is one bar', async () => {
+    const ideas = Array.from({ length: 31 }, (_, index) =>
+      anIdea({ number: index + 1, title: `Fikir ${String(index + 1)}` }),
+    );
+    const { view } = await open(ideas, {}, '?review=1');
+    expect(sessionOf().textContent).toContain('1 / 31');
+    await press('ArrowRight');
+    expect(titleOf()).toBe('Fikir 2');
+    await press('ArrowLeft');
+    expect(titleOf()).toBe('Fikir 1');
+    // One bar of what was seen and what is left, not thirty-one segments.
+    expect(sessionOf().querySelectorAll('[style*="flex-grow"]')).toHaveLength(2);
     view.unmount();
   });
 

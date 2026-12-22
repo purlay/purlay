@@ -922,6 +922,30 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           await page.keyboard.press('ArrowDown');
           await page.waitForTimeout(100);
         }
+        // Grouped by a field (D-457, F6): by the select field and back by status from the Group menu, ten times, the 5 000
+        // rows sorted into the field's options anew; the grouping drawn is the one whose first heading the change took away.
+        const fieldGrouping: Latency[] = [];
+        // From the List's top, where the first group's heading is drawn: the walk above left it rows down.
+        await grid.evaluate((element) => {
+          element.scrollTop = 0;
+        });
+        const groupButton = page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+        await groupButton.click();
+        await page.getByRole('menuitemradio', { name: 'Status' }).click();
+        await expect(grid.locator('[data-group-row]').first()).toBeVisible();
+        for (let turn = 0; turn < 10; turn++) {
+          const was = await grid.locator('[data-group-row]').first().getAttribute('data-group-row');
+          await groupButton.click();
+          const choice = page.getByRole('menuitemradio', {
+            name: turn % 2 === 0 ? select.name : 'Status',
+          });
+          await expect(choice).toBeVisible();
+          await arm(page, `[data-group-row="${String(was)}"]`, null, '', true);
+          await choice.click();
+          fieldGrouping.push(await taken(page));
+          await expect(page.getByRole('menu')).toBeHidden();
+          await page.waitForTimeout(250);
+        }
         await slowed(cdp, 1);
 
         const numbers = {
@@ -934,6 +958,10 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           editorOpen: {
             toDocument: summary(editorOpen.map((one) => one.toDocument)),
             toFrame: summary(editorOpen.map((one) => one.toFrame)),
+          },
+          fieldGrouping: {
+            toDocument: summary(fieldGrouping.map((one) => one.toDocument)),
+            toFrame: summary(fieldGrouping.map((one) => one.toFrame)),
           },
         };
         const saved = {
@@ -949,6 +977,11 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         framesUnderTheLine(numbers.scroll, profile, 'List scroll, eight fields');
         if (profile.cpu === 1) return;
         underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a field’s editor: to its frame');
+        underTheLine(
+          numbers.fieldGrouping.toFrame.p95,
+          GROUPING_MS,
+          'a grouping by a field: to its frame',
+        );
         underTheLine(
           saved.fieldSaved.toDocument.p95,
           NEXT_FRAME_WORK_MS,

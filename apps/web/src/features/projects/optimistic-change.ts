@@ -10,7 +10,6 @@ import type {
   ProjectSnapshot,
   SnapshotItem,
   UpdateWorkItemRequest,
-  WorkItem,
 } from '@purlay/types';
 import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import { useReducedMotion } from '../../ui/reduced-motion';
@@ -86,9 +85,7 @@ const elsewhere = (
 const undone = (before: SnapshotItem, change: OptimisticFields): ShownFields => {
   const { values, ...own } = change;
   return {
-    ...Object.fromEntries(
-      Object.keys(own).map((field) => [field, before[field as ChangedField]]),
-    ),
+    ...Object.fromEntries(Object.keys(own).map((field) => [field, before[field as ChangedField]])),
     ...(values === undefined
       ? {}
       : {

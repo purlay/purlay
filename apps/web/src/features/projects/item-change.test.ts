@@ -556,7 +556,10 @@ describe('the labels a row wears (D-439)', () => {
 describe('the values a row holds in its project’s fields (D-457)', () => {
   const SEGMENT = '0199155c-9500-7b7f-8c11-2a4d3f9e1b70';
   const AMOUNT = '0199155c-9501-7b7f-8c11-2a4d3f9e1b70';
-  const [KURUMSAL, KOBI] = ['0199155c-9510-7b7f-8c11-2a4d3f9e1b70', '0199155c-9511-7b7f-8c11-2a4d3f9e1b70'];
+  const [KURUMSAL, KOBI] = [
+    '0199155c-9510-7b7f-8c11-2a4d3f9e1b70',
+    '0199155c-9511-7b7f-8c11-2a4d3f9e1b70',
+  ];
   /** A world whose snapshot holds a select and a number, the item holding a value in each. */
   const fieldedWorld = (): ReturnType<typeof aWorld> => {
     const world = aWorld();
@@ -592,9 +595,7 @@ describe('the values a row holds in its project’s fields (D-457)', () => {
       { fieldValues: { [AMOUNT]: 412_500 } },
     );
     expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 412_500 });
-    server.answer(
-      answerOf(row(ITEM), { fieldValues: { [SEGMENT]: KURUMSAL, [AMOUNT]: 412_500 } }),
-    );
+    server.answer(answerOf(row(ITEM), { fieldValues: { [SEGMENT]: KURUMSAL, [AMOUNT]: 412_500 } }));
     const outcome = await settled;
     expect(outcome.kind === 'settled' ? outcome.changedElsewhere : null).toEqual([]);
     expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 412_500 });
@@ -602,8 +603,16 @@ describe('the values a row holds in its project’s fields (D-457)', () => {
 
   test('a value cleared leaves the field’s key out of the row, and a refusal puts that field alone back', async () => {
     const { server, changes, rowOf } = fieldedWorld();
-    const first = changes.change(ITEM, { values: { '1': null } }, { fieldValues: { [AMOUNT]: null } });
-    const second = changes.change(ITEM, { values: { '0': 1 } }, { fieldValues: { [SEGMENT]: KOBI } });
+    const first = changes.change(
+      ITEM,
+      { values: { '1': null } },
+      { fieldValues: { [AMOUNT]: null } },
+    );
+    const second = changes.change(
+      ITEM,
+      { values: { '0': 1 } },
+      { fieldValues: { [SEGMENT]: KOBI } },
+    );
     expect(rowOf(ITEM)?.values).toEqual({ '0': 1 });
     server.refuse(new ApiError(403, 'FORBIDDEN', 'no'));
     await flush();

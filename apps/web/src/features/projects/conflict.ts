@@ -85,7 +85,8 @@ export const holdsAll = (current: SnapshotItem, wanted: ShownFields): boolean =>
   return (
     (Object.keys(own) as (keyof typeof own)[]).every((field) =>
       sameValue(current[field], own[field]),
-    ) && (values === undefined || valuesMissing(current, values).length === 0)
+    ) &&
+    (values === undefined || valuesMissing(current, values).length === 0)
   );
 };
 

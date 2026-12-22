@@ -853,8 +853,7 @@ const WorkScreen = ({
       // A project's own field is named by its name (D-457); one gone since is named as fields are.
       const wordOf = (field: string): string => {
         const place = placeOfValueField(field);
-        if (place >= 0)
-          return projectFields[place]?.name ?? t('projects.work.field.fields');
+        if (place >= 0) return projectFields[place]?.name ?? t('projects.work.field.fields');
         return t(FIELD_WORDS[field] ?? 'projects.work.field.title');
       };
       const fieldWords = (fields: readonly string[]): string =>

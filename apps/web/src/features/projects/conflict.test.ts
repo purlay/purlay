@@ -161,9 +161,9 @@ describe('a project’s own fields, each a field of its own (D-457)', () => {
   });
 
   test('a change asks only for the fields it shows', () => {
-    expect(fieldsAsked({ fieldValues: { [AMOUNT]: 412_500 } }, { values: { '1': 412_500 } })).toEqual(
-      ['values.1'],
-    );
+    expect(
+      fieldsAsked({ fieldValues: { [AMOUNT]: 412_500 } }, { values: { '1': 412_500 } }),
+    ).toEqual(['values.1']);
   });
 
   test('their change of one field while the person changed another is sent again, not asked', () => {

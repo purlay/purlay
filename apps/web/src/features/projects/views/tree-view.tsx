@@ -59,6 +59,7 @@ import { FieldHeads } from '../fields/field-heads';
 import { AddFieldHead } from '../fields/field-menus';
 import { fieldColumnOf, fieldColumnWidth } from '../fields/field-text';
 import { useFieldManagement } from '../fields/field-management';
+import { useFieldTotals } from '../fields/use-field-totals';
 import {
   WindowedRows,
   type FootCellAttributes,
@@ -450,6 +451,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
     return totalsKept.current.totals;
   }, [work.project, work.items, work.today]);
+  // What it says under each of the project's fields (F8), counted on the same way.
+  const fieldTotals = useFieldTotals(work, fieldColumns, view.calcs, actions.calcsBy);
   // The rows, drawn again only from what they are drawn from: an item opened in the panel leaves them as they were, a change of
   // a few items that moves nothing swaps those rows in (`patchedLines`), and a note puts its line in under its row alone
   // (`notedLines`, D-458) — 5 000 rows are not walked again for one status or one conflict (D-369).
@@ -1814,10 +1817,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               rowIndex: number,
               cell: (column: string) => FootCellAttributes,
             ): React.ReactNode => (
-              <ListTotalsRow totals={totals} columns={columns} rowIndex={rowIndex} cell={cell} />
+              <ListTotalsRow
+                totals={totals}
+                columns={columns}
+                rowIndex={rowIndex}
+                cell={cell}
+                fields={fieldTotals}
+              />
             ),
           },
-    [columns, cellColumns, sizes.head, totals],
+    [columns, cellColumns, sizes.head, totals, fieldTotals],
   );
   // The held heading's chevron folds its group or stage, and brings its heading back into sight, where the fold leaves it.
   const showHeading = useCallback((key: string): void => {

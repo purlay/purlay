@@ -4,6 +4,8 @@
 
 *Amended by D-206: The workspace is drawn once, at the head of the sidebar; the dark theme is layered greys, not black.*
 
+*Amended by D-471: Inter is its variable cut in every module; the static files are gone.*
+
 **Amended 2026-10-12 by D-118**: navigation is dark navy in both themes and the accent is blue.
 
 D-100 gave the interface an identity, and the owner replaced it on 2026-10-12 with one of their own: a

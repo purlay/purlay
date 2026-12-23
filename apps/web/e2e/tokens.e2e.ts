@@ -82,8 +82,8 @@ test.describe('the tokens, as computed', () => {
     page,
   }) => {
     const loaded = await page.evaluate(async () => {
-      const sans = await document.fonts.load('400 14px "Inter"', 'ğşİıçöü');
-      const bold = await document.fonts.load('600 14px "Inter"', 'Aa');
+      const sans = await document.fonts.load('400 14px "Inter Variable"', 'ğşİıçöü');
+      const bold = await document.fonts.load('600 14px "Inter Variable"', 'Aa');
       const mono = await document.fonts.load('400 13px "JetBrains Mono"', 'ğş0123');
       const origins = performance
         .getEntriesByType('resource')
@@ -95,7 +95,7 @@ test.describe('the tokens, as computed', () => {
         mono: mono.length,
         extended: performance
           .getEntriesByType('resource')
-          .some((entry) => entry.name.endsWith('/fonts/inter-latin-ext-400-normal.woff2')),
+          .some((entry) => entry.name.endsWith('/fonts/inter-variable-latin-ext.woff2')),
         origins: [...new Set(origins)],
         here: location.origin,
       };

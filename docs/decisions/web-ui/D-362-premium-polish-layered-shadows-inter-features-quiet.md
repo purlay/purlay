@@ -1,5 +1,7 @@
 # D-362. Premium polish: layered shadows, Inter features, calmer composer, front door — amends D-110
 
+*Amended by D-471: the page sets `cv11` alone, on Inter's variable cut; `ss03` is gone.*
+
 **Decided (the owner, 2026-11-28).** The interface read as too plain for an enterprise product. The owner asked for a
 more premium, clearer feel with the main colours untouched. No colour token changed; what changed is depth, type, density
 and the front door.

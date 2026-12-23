@@ -202,7 +202,7 @@ export interface ThemedToken {
 export interface TextStyle {
   readonly name: string;
   readonly group: string;
-  readonly family: 'sans' | 'mono' | 'work';
+  readonly family: 'sans' | 'mono';
   /** The size after following an alias: a px literal. */
   readonly size: string;
   /** The type step the size follows (`text-ui`), when it is written as one. */
@@ -234,7 +234,7 @@ export interface Model {
   readonly borderWidth: readonly PlainToken[];
   readonly duration: readonly PlainToken[];
   readonly easing: readonly PlainToken[];
-  readonly fonts: { readonly sans: string; readonly mono: string; readonly work: string };
+  readonly fonts: { readonly sans: string; readonly mono: string };
   readonly faces: readonly FontFace[];
   readonly text: readonly TextStyle[];
 }

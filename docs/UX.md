@@ -1623,7 +1623,8 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
 
 - **Type:** Inter for prose and JetBrains Mono for what is machine text — code, a time, a count, a
   key, a hash — served from this origin in Latin and Latin Extended (the Turkish letters are in the
-  second) with a system stack behind them while they load (D-110). Base 14px, code 13px, line-height
+  second) with a system stack behind them while they load (D-110). Inter is its variable cut in every module, its optical
+  size following the type size (D-471). Base 14px, code 13px, line-height
   24px prose / 20px code, on the 4px grid (D-387).
 - **Colour:** dark and light ship together (D-98), the OS preference until a person chooses, the
   choice kept per device. Both are designed together: neutral greys (the dark theme's carry a faint cool tint, and its ground is a near-black, D-318), one blue accent and a navigation

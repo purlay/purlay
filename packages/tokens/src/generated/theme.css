@@ -1118,10 +1118,6 @@
   font-family: var(--font-mono);
 }
 
-@utility font-work {
-  font-family: var(--font-work);
-}
-
 @utility icon-stroke {
   stroke-width: var(--stroke-icon);
 }

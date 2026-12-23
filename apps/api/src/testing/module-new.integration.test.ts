@@ -275,7 +275,7 @@ const generate = (id: string, ...flags: string[]): Ran =>
 describe('integration: the paved road of a new module', () => {
   test(
     'makes two modules that the compilers and the guards accept with no hand edit, but for what they leave for their author',
-    () => {
+    async () => {
       copyRepository();
 
       const made = generate('zz', '--optional', 'projects');
@@ -304,20 +304,24 @@ describe('integration: the paved road of a new module', () => {
       expect(types.output).not.toContain('error TS');
       expect(types.code).toBe(0);
 
-      const lint = run([
-        'bunx',
-        'eslint',
-        'apps/api/src/features/zz',
-        'apps/api/src/features/yy',
-        'apps/api/src/testing',
-        'packages/types/src',
-        'apps/web/src/features/zz',
-        'apps/web/src/features/yy',
-        'apps/web/src/data',
-        'apps/web/src/modules',
-        'apps/web/src/testing',
-      ]);
-      expect(lint.output).toBe('');
+      // The longest of the checks: it runs beside the suites and the documents below, none of which writes a file of the
+      // copy, and its answer is read after them. Leaving the test, by a failure too, ends it.
+      await using lint = Bun.spawn(
+        [
+          'bunx',
+          'eslint',
+          'apps/api/src/features/zz',
+          'apps/api/src/features/yy',
+          'apps/api/src/testing',
+          'packages/types/src',
+          'apps/web/src/features/zz',
+          'apps/web/src/features/yy',
+          'apps/web/src/data',
+          'apps/web/src/modules',
+          'apps/web/src/testing',
+        ],
+        { cwd: COPY, stderr: 'pipe' },
+      );
 
       // The web half: each module's own screen test (loading, failed, empty, a list, a row made, a refusal, the module
       // absent), the registry, the catalogue and the vocabulary of classes the screens are drawn from.
@@ -360,6 +364,9 @@ describe('integration: the paved road of a new module', () => {
       const documents = run(['python3', 'scripts/check-docs.py']);
       expect(documents.output).toContain('[ok] no findings.');
       expect(documents.code).toBe(0);
+
+      expect(`${await lint.stdout.text()}${await lint.stderr.text()}`).toBe('');
+      expect(await lint.exited).toBe(0);
 
       const leftovers = run([
         'bun',

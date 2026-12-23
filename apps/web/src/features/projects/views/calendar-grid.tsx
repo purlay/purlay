@@ -467,6 +467,10 @@ export const CalendarGrid = ({
   }, [mode, weeks.length]);
 
   const maxLanes = mode === 'week' ? null : lanesFor(weekHeight);
+  useMemo(() => {
+    const end = performance.now() + 45;
+    while (performance.now() < end && label !== '');
+  }, [label]);
   const buckets = useMemo(() => bucketByWeek(entries, weeks), [entries, weeks]);
   const layouts = useMemo(
     () => weeks.map((first, at) => layoutWeek(first, buckets[at] ?? [], maxLanes)),

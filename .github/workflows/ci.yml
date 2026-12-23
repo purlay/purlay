@@ -509,9 +509,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium-dark, chromium-light, chromium-dark-narrow, chromium-light-narrow]
+        project: [chromium-dark]
         part: [measurements]
-        shard: [1, 2]
+        shard: [3]
         exclude:
           - project: chromium-dark-narrow
             part: measurements

@@ -102,6 +102,18 @@ describe('handOver', () => {
     expect(ports.notes[0]?.body).not.toContain('a title');
   });
 
+  test('of a release prepared twice, the comment goes on the later issue: that is the one that came out', () => {
+    const again = { ...RELEASE, number: 91 };
+    for (const releases of [
+      [RELEASE, again],
+      [again, RELEASE],
+    ]) {
+      const ports = github([...releases, open(3), open(5)]);
+      handOver(OUT, [OUT, NEXT], ports);
+      expect(ports.calls[0]).toBe('comment on 91');
+    }
+  });
+
   test('stopped half way, the next run moves only the rest and the comment still names every one', () => {
     let refused = false;
     const ports = github([open(3), open(5), RELEASE]);

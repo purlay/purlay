@@ -20,6 +20,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { useSession } from '../../session/session';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { shortDay } from '../health-words';
 import { segmentLook } from '../parts/density-switch';
@@ -123,6 +124,12 @@ interface DecisionBarProps {
   readonly onConvert?: () => void;
 }
 
+/**
+ * What was typed for a decision that was sent and not yet taken, by person and idea: it outlives the bar, so a decision the
+ * server refused after the person left is there to send again (#2270).
+ */
+const sentDrafts = new Map<string, { readonly reason: string; readonly revisitIn: RevisitIn }>();
+
 /** The decision bar: the three choices, or a decided idea's change, and the form a choice opens. */
 export const DecisionBar = ({
   idea,
@@ -138,8 +145,15 @@ export const DecisionBar = ({
   const { shown } = useSingleKeys();
   const fieldId = useId();
   const decided = decisionOf(idea);
-  const [reason, setReason] = useState('');
-  const [revisitIn, setRevisitIn] = useState<RevisitIn>(REVISIT_IN_DEFAULT);
+  const draftKey = `${useSession().user.id}/${idea.id}`;
+  const [reason, setReason] = useState(() => sentDrafts.get(draftKey)?.reason ?? '');
+  const [revisitIn, setRevisitIn] = useState<RevisitIn>(
+    () => sentDrafts.get(draftKey)?.revisitIn ?? REVISIT_IN_DEFAULT,
+  );
+  // Typed on after a refusal, the draft follows; before anything is sent the bar alone keeps the words.
+  useEffect(() => {
+    if (sentDrafts.has(draftKey)) sentDrafts.set(draftKey, { reason, revisitIn });
+  }, [draftKey, reason, revisitIn]);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   // A reason is asked for a Sonra and a Hayır, and for any change of a decision (D-450 §6).
@@ -201,11 +215,13 @@ export const DecisionBar = ({
         : null;
     const form = { openAsTaken: false };
     setSaving(true);
+    sentDrafts.set(draftKey, { reason, revisitIn });
     const saved = await onSave(request, () => {
       form.openAsTaken = decisionForm.current !== null;
     });
     setSaving(false);
     if (!saved) return;
+    sentDrafts.delete(draftKey);
     reset();
     // A window the person closed or left while it was asked does not come back to close again.
     if (form.openAsTaken) moment?.();

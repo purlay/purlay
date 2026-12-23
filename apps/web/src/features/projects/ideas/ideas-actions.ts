@@ -17,11 +17,15 @@ import {
 } from '@purlay/types';
 import { useCallback, useMemo } from 'react';
 import { isApiError } from '../../../data/errors';
+import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { ideaPath } from '../../../router/project-addresses';
+import { useRoute } from '../../../router/router-provider';
 import { announce } from '../../../ui/announcer';
+import { useToast } from '../../../ui/toast';
 import { useWorkspace } from '../../shell/workspace';
-import { requestDetail, useWorkToast } from '../parts/work-toast';
+import { ACTION_TOAST_MS, requestDetail, useWorkToast, workToastDrawn } from '../parts/work-toast';
 import { scoreWords } from './idea-marks';
 import { useIdeasApi } from './ideas-api';
 import { scoreValueOf } from './ideas-model';
@@ -53,7 +57,56 @@ export const useIdeaActions = (): IdeaActions => {
   const { workspace } = useWorkspace();
   const { t, locale } = useI18n();
   const toast = useWorkToast();
+  const { show: showInShell } = useToast();
+  const { navigate } = useRoute();
+  const describe = useDescribeFailure();
   const workspaceId = workspace.id;
+  const { slug } = workspace;
+
+  /**
+   * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one is drawn, else the
+   * shell's. There a notice with no action of its own leads with the idea and gives a way to it, and a failure is worded as
+   * the shell words one, its cause after what failed. Asked of the drawn stack and not of the route, which a closure left
+   * behind by its screen cannot read.
+   */
+  const sayOfDecision = useCallback(
+    (
+      idea: Idea,
+      notice: {
+        readonly message: string;
+        readonly glyph?: 'check' | 'info';
+        readonly failure?: unknown;
+        readonly actionLabel?: string;
+        readonly onAction?: () => void;
+        readonly tag?: string;
+      },
+    ): void => {
+      const { failure, glyph, ...said } = notice;
+      if (workToastDrawn()) {
+        toast.show({
+          ...said,
+          ...(glyph === undefined ? {} : { glyph }),
+          ...(failure === undefined ? {} : { tone: 'error', ...requestDetail(t, failure) }),
+        });
+        return;
+      }
+      showInShell({
+        ...(said.actionLabel === undefined
+          ? {
+              title: ideaKey(idea.number),
+              actionLabel: t('projects.ideas.capture.open'),
+              onAction: (): void => {
+                navigate(`/w/${slug}/${ideaPath(idea.id)}`);
+              },
+            }
+          : {}),
+        ...said,
+        ...(failure === undefined ? {} : { message: `${said.message}. ${describe(failure)}` }),
+        durationMs: ACTION_TOAST_MS,
+      });
+    },
+    [toast, showInShell, navigate, slug, t, describe],
+  );
 
   const readAgain = useCallback(
     () => client.invalidateQueries({ queryKey: keys.ideas(workspaceId) }),
@@ -79,11 +132,11 @@ export const useIdeaActions = (): IdeaActions => {
         announce('polite', t('projects.ideas.toast.undone'));
         onUndone?.(back);
       } catch (failure) {
-        failed(t('projects.ideas.toast.undoFailed'), failure);
+        sayOfDecision(idea, { message: t('projects.ideas.toast.undoFailed'), failure });
         void readAgain();
       }
     },
-    [api, client, workspaceId, readAgain, t, failed],
+    [api, client, workspaceId, readAgain, t, sayOfDecision],
   );
 
   return useMemo<IdeaActions>(
@@ -104,7 +157,7 @@ export const useIdeaActions = (): IdeaActions => {
           const change = await api.decideIdea(workspaceId, idea.id, request);
           putIdea(client, workspaceId, change.idea);
           void readAgain();
-          toast.show({
+          sayOfDecision(idea, {
             message: t('projects.ideas.toast.decided', {
               key: ideaKey(idea.number),
               decision: t(`projects.ideas.decision.${request.value}`),
@@ -121,15 +174,19 @@ export const useIdeaActions = (): IdeaActions => {
           if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
             // Somebody decided meanwhile: their decision is read and shown, and this one is not sent over it.
             void readAgain();
-            toast.show({ message: t('projects.ideas.toast.changedMeanwhile'), glyph: 'info' });
+            sayOfDecision(idea, {
+              message: t('projects.ideas.toast.changedMeanwhile'),
+              glyph: 'info',
+            });
             return false;
           }
-          failed(
-            isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
-              ? t('projects.ideas.toast.decidersOnly')
-              : t('projects.ideas.toast.decideFailed'),
+          sayOfDecision(idea, {
+            message:
+              isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
+                ? t('projects.ideas.toast.decidersOnly')
+                : t('projects.ideas.toast.decideFailed'),
             failure,
-          );
+          });
           return false;
         }
       },
@@ -220,6 +277,18 @@ export const useIdeaActions = (): IdeaActions => {
         }
       },
     }),
-    [api, client, workspaceId, readAgain, readListsAgain, toast, t, locale, failed, undo],
+    [
+      api,
+      client,
+      workspaceId,
+      readAgain,
+      readListsAgain,
+      toast,
+      t,
+      locale,
+      failed,
+      undo,
+      sayOfDecision,
+    ],
   );
 };

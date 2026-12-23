@@ -118,6 +118,12 @@ const workToast: WorkToast = {
 
 export const useWorkToast = (): WorkToast => workToast;
 
+/** The stacks drawn now: none while no Projects screen is open. */
+let drawnStacks = 0;
+
+/** Whether a Projects toast shown now would be drawn; what is answered after the person has left is said by the shell's. */
+export const workToastDrawn = (): boolean => drawnStacks > 0;
+
 /**
  * Puts text on the clipboard and says so in the Projects toast, as every other thing done in Projects is said (G0a audit B1):
  * "Link copied", or that the browser refused, so the person selects it by hand. The clipboard is the content ports' (a test
@@ -236,6 +242,12 @@ export const WorkToaster = ({
   const live = useStore(workStore, (state) => state.toasts);
   const bars = useStore(barsAtFoot);
   const aboveBar = bars.length > 0;
+  useEffect(() => {
+    drawnStacks += 1;
+    return (): void => {
+      drawnStacks -= 1;
+    };
+  }, []);
   const barTop = Math.max(0, ...bars);
   const { dismiss, pause, resume } = workStore.getState();
   // Per toast, what ends the hold of a pointer resting on it.

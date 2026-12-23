@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
-import type { Idea, IdeaChange } from '@purlay/types';
+import { ideaKey, type Idea, type IdeaChange } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
@@ -210,6 +210,121 @@ describe('Fikirler, when the server answers otherwise', () => {
       await settle();
       await answer();
       expect(view.world.history.read().search).toContain(other.id);
+      view.unmount();
+    });
+
+    test('adds nothing to their history once they are back on the list', async () => {
+      const { view, answer } = await sent();
+      fireEvent.click(within(panelOf()).getByRole('button', { name: 'Close' }));
+      await settle();
+      const entries = view.world.history.stack.length;
+      await answer();
+      expect(view.world.history.stack).toHaveLength(entries);
+      view.unmount();
+    });
+
+    test('keeps Forward when they went back to the list by the browser', async () => {
+      const { promise, resolve } = Promise.withResolvers<IdeaChange>();
+      const { view } = await open([idea, other], { decideIdea: () => promise });
+      const { history } = view.world;
+      fireEvent.click(must(document.querySelector(`[data-idea-row="${idea.id}"]`)));
+      await settle();
+      await press('y');
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      await act(async () => {
+        history.back();
+        await Promise.resolve();
+      });
+      await settle();
+      const entries = history.stack.length;
+      resolve({
+        idea: { ...idea, state: { status: 'decided', decision: aDecision('do') } },
+        eventId: '0190a000-0000-7000-8000-00000000e006',
+      });
+      await settle();
+      expect(history.stack).toHaveLength(entries);
+      view.unmount();
+    });
+
+    test('leaves the focus in a review they started', async () => {
+      const { view, answer } = await sent();
+      fireEvent.click(within(panelOf()).getByRole('button', { name: 'Close' }));
+      await settle();
+      fireEvent.click(view.getByRole('button', { name: /^Review/ }));
+      await settle();
+      const focused = document.activeElement;
+      const entries = view.world.history.stack.length;
+      await answer();
+      await act(async () => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      expectFocusOn(focused);
+      expect(view.world.history.stack).toHaveLength(entries);
+      view.unmount();
+    });
+
+    test('leaves a New idea they are writing alone', async () => {
+      const { view, answer } = await sent();
+      fireEvent.click(view.getByRole('button', { name: 'New idea' }));
+      await settle();
+      const entries = view.world.history.stack.length;
+      await answer();
+      expect(view.world.history.stack).toHaveLength(entries);
+      view.unmount();
+    });
+  });
+
+  describe('a decision answered once the person has left Ideas (#2270)', () => {
+    const idea = anIdea({ title: 'Ayrılınca yanıtlanan', number: 7 });
+
+    /** A Hayır with its reason sent, then the person gone to another screen before the server answers. */
+    const sentThenGone = async (): Promise<{
+      view: Awaited<ReturnType<typeof open>>['view'];
+      answer: ReturnType<typeof Promise.withResolvers<IdeaChange>>;
+    }> => {
+      const answer = Promise.withResolvers<IdeaChange>();
+      const { view } = await open([idea], { decideIdea: () => answer.promise }, `?idea=${idea.id}`);
+      await press('h');
+      fireEvent.change(reasonOf(), { target: { value: 'Sohbette zaten var' } });
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      await act(async () => {
+        // The router reads an address the history gives back to it.
+        view.world.history.push('/w/acme/elsewhere');
+        view.world.history.push('/w/acme/elsewhere/on');
+        view.world.history.back();
+        await Promise.resolve();
+      });
+      await settle();
+      return { view, answer };
+    };
+
+    test('says a failure where they are, names the idea, and keeps the reason', async () => {
+      const { view, answer } = await sentThenGone();
+      answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
+      await settle();
+      const said = view.getByText(/^The decision was not saved\. /).closest('div');
+      expect(said?.textContent).toContain(ideaKey(idea.number));
+      await act(async () => {
+        fireEvent.click(view.getByRole('button', { name: 'Open' }));
+        await Promise.resolve();
+      });
+      await settle();
+      await press('h');
+      expect(reasonOf().value).toBe('Sohbette zaten var');
+      view.unmount();
+    });
+
+    test('says a success with its Undo where they are', async () => {
+      const { view, answer } = await sentThenGone();
+      answer.resolve({
+        idea: { ...idea, state: { status: 'decided', decision: aDecision('no') } },
+        eventId: '0190a000-0000-7000-8000-00000000e005',
+      });
+      await settle();
+      expect(view.getByText(`Decision on ${ideaKey(idea.number)}: No`)).toBeDefined();
+      expect(view.getByRole('button', { name: 'Undo' })).toBeDefined();
       view.unmount();
     });
   });

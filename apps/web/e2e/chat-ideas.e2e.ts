@@ -23,6 +23,9 @@ interface Place {
   readonly messageId: string;
 }
 
+/** Either item of the ideas, and not a menu item that names a person whose name has the word in it (Block chat-ideas-…). */
+const IDEA_ITEM = /^(Turn into|Open) idea/;
+
 /** An owner, a channel of their workspace (public unless asked) and a message in it. */
 const aPlace = async (
   newcomer: (label: string) => Promise<Newcomer>,
@@ -210,7 +213,7 @@ test.describe('a chat message becomes an idea', () => {
     const row = await openChannel(page, place);
     await openMenu(page, row);
     await expect(page.getByRole('menuitem', { name: /^Copy text/ })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: /idea/i })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: IDEA_ITEM })).toHaveCount(0);
     await expect(row.locator('[data-message-note]')).toHaveCount(0);
     expect(asked.filter((url) => url.includes('messageId='))).toEqual([]);
     expect(asked.filter((url) => url.includes('capture-from-message'))).toEqual([]);
@@ -230,7 +233,7 @@ test.describe('a chat message becomes an idea', () => {
       const row = await openChannel(page, place);
       await openMenu(page, row);
       await expect(page.getByRole('menuitem', { name: /^Copy text/ })).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: /idea/i })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: IDEA_ITEM })).toHaveCount(0);
       await page.keyboard.press('f');
       await expect(page.getByRole('status').filter({ hasText: 'Ideas' })).toHaveCount(0);
       expect(await ideaOf(place)).toBeNull();

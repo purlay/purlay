@@ -133,3 +133,52 @@ for (const size of [
       .toBe(last?.id);
   });
 }
+
+test('a card let go where the board holds no column goes nowhere', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const owner = api('dogancan');
+  const made = await makeProject(
+    owner,
+    { id: tenant.workspaceId, slug: tenant.slug },
+    uniqueName('Boş depo'),
+    { leadId: tenant.userIds.dogancan },
+  );
+  const item = await addItem(owner, tenant.workspaceId, made.detail.id, 'Bırakılan kart');
+  await signIn();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${made.path}?view=board`);
+  for (const status of made.detail.statuses.slice(-3)) {
+    await page.getByRole('button', { name: `More for ${status.name}` }).click();
+    await page.getByRole('menuitem', { name: 'Hide column' }).click();
+  }
+  const card = page.locator('[data-board-card]', { hasText: 'Bırakılan kart' });
+  const scroller = page.locator('[data-board-row]').locator('..');
+  const board = await scroller.boundingBox();
+  const hidden = await page.locator('[data-board-row] > *').last().boundingBox();
+  if (board === null || hidden === null) throw new Error('the board is not drawn');
+  const statusNow = async (): Promise<string | undefined> => {
+    const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+    return items.find((each) => each.id === item.id)?.statusId;
+  };
+
+  const places = [
+    { x: board.x + board.width - 20, y: board.y + 200 },
+    { x: hidden.x + hidden.width / 2, y: hidden.y + 12 },
+    { x: board.x + board.width - 4, y: 20 },
+  ];
+  for (const place of places) {
+    const from = await card.boundingBox();
+    if (from === null) throw new Error('the card is not drawn');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(place.x, place.y, { steps: 8 });
+    await page.mouse.up();
+    await framesPass(page);
+    await expect(card).toBeVisible();
+    expect(await statusNow()).toBe(item.statusId);
+  }
+});

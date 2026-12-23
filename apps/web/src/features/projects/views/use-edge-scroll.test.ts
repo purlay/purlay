@@ -110,6 +110,22 @@ describe('useEdgeScroll', () => {
     expect(element.scrollLeft).toBeLessThan(500);
   });
 
+  // The zone is 48 wide at each side of the 400; a thing picked up in one must come 24 toward that edge, from outside 8.
+  test.each([
+    ['in the left zone, 23 toward it', 40, 17, 'still'],
+    ['in the left zone, 24 toward it', 40, 16, 'back'],
+    ['in the right zone, 23 toward it', 360, 383, 'still'],
+    ['in the right zone, 24 toward it', 360, 384, 'on'],
+    ['outside the left zone, 10 into it', 50, 40, 'back'],
+    ['outside the right zone, 10 into it', 350, 360, 'on'],
+  ])('picked up %s', (_case, fromX, x, goes) => {
+    const element = scroller(2000, 500);
+    carry(element, { x, y: 50, fromX });
+    run();
+    const moved = Math.sign(element.scrollLeft - 500);
+    expect(moved).toBe({ still: 0, back: -1, on: 1 }[goes] ?? Number.NaN);
+  });
+
   test.each([
     ['above', -1],
     ['below', 101],

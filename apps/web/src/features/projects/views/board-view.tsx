@@ -1376,20 +1376,28 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     }
   };
 
+  /**
+   * The board's own padding at its sides, where scrolling to an end leads, stands for the column against it: a pointer there
+   * is read just inside the padding. Anywhere else is read where it is.
+   */
+  const besideThePadding = (x: number, y: number): number => {
+    const element = boardRef.current;
+    if (element === null) return x;
+    const box = element.getBoundingClientRect();
+    if (x < box.left || x > box.right || y < box.top || y > box.bottom) return x;
+    const style = getComputedStyle(element);
+    // A pixel inside, so a column edge a fraction short of the padding's still counts.
+    const first = box.left + (parseFloat(style.paddingLeft) || 0) + 1;
+    const last = box.right - (parseFloat(style.paddingRight) || 0) - 1;
+    return Math.min(Math.max(x, first), last);
+  };
+
   /** Where the pointer is over the board: the column under it, and the place among its cards. */
   const placeAt = (x: number, y: number, itemId: string): { over: string | null; at: number } => {
     const drawn = [...bodies.current].map(
       ([laneId, element]) => [laneId, element.getBoundingClientRect()] as const,
     );
-    // The board's own padding outside its first and last columns, where scrolling to an end leads, is theirs.
-    const board = boardRef.current?.getBoundingClientRect();
-    const across =
-      board !== undefined && x >= board.left && x <= board.right
-        ? Math.min(
-            Math.max(x, Math.min(...drawn.map(([, box]) => box.left))),
-            Math.max(...drawn.map(([, box]) => box.right)),
-          )
-        : x;
+    const across = besideThePadding(x, y);
     for (const [laneId, box] of drawn) {
       if (across < box.left || across > box.right) continue;
       const column = (columns.get(laneId) ?? []).filter((card) => card.id !== itemId);

@@ -1,15 +1,17 @@
 /**
- * The last job of the board workflow's daily run: when that run is broken twice in a row it opens one issue, keeps it up
- * to date, and closes it when the run works again (D-474). It reads how the jobs ended, so it is started after them.
+ * The last job of the board workflow: when the daily run is broken twice in a row, or none has worked for two days, it opens
+ * one issue, keeps it up to date, and closes it when the run works again (D-474). It reads how the jobs ended, so it is
+ * started after them. An event's run looks at the same daily runs: only it can notice that GitHub starts none any more.
  */
 import { alarmFor } from './board-alarm-run';
 import {
   addComment,
   closeIssue,
-  fetchDailyRunBefore,
+  fetchDailyRuns,
   fetchJobs,
   fetchOwnOpenIssue,
   ghHere,
+  isDailyRun,
   orLater,
   rewriteIssue,
 } from './board-github';
@@ -24,22 +26,25 @@ if (run === undefined || !/^\d+$/.test(run)) {
 
 const TITLE = 'The board: its daily run is broken';
 const address = `https://github.com/purlay/purlay/actions/runs/${run}`;
-const body = `**Türkçe:** Panonun günlük bakımı üst üste iki kez bozuldu; düzelene kadar pano, etiketler ve sürüm devri geride kalabilir.
+const body = `**Türkçe:** Panonun günlük bakımı üst üste iki kez bozuldu ya da iki gündür hiç çalışmadı; düzelene kadar pano, etiketler ve sürüm devri geride kalabilir.
 
-The board workflow's daily run broke twice in a row. The last broken run: ${address}
+The board workflow's daily run broke twice in a row, or none has worked for two days. Last seen by this run: ${address}
 
 Until it works, issues can lack their note and their defaults, and a released version keeps its open issues. Nothing that was
-written is wrong, and the next run that works does the rest and closes this issue.
+written is wrong: the next daily run that works does the rest and closes this issue. When the workflow's list of runs shows no
+scheduled one of the last two days, GitHub does not start it: look whether the workflow is disabled.
 `;
 
 orLater(() => {
-  const before = fetchDailyRunBefore(run);
+  const now = new Date();
+  const scheduled = fetchDailyRuns()
+    .filter(({ id }) => id !== run)
+    .map(({ id, at }) => ({ at, jobs: fetchJobs(id) }));
+  const runs = isDailyRun()
+    ? [{ at: now.toISOString(), jobs: fetchJobs(run) }, ...scheduled]
+    : scheduled;
   const open = fetchOwnOpenIssue(TITLE);
-  const action = alarmFor({
-    now: fetchJobs(run),
-    before: before === undefined ? [] : fetchJobs(before),
-    open,
-  });
+  const action = alarmFor({ runs, now, open });
 
   if (action === 'open') {
     const issue = createIssue(ghHere, {
@@ -49,7 +54,7 @@ orLater(() => {
       body,
     });
     completeIssue(ghHere, issue, { Priority: 'High', Effort: 'Low' });
-    say(`the daily run broke twice in a row: #${issue} is opened`);
+    say(`the daily run is broken: #${issue} is opened`);
   } else if (action === 'update' && open !== undefined) {
     rewriteIssue(open, body);
     say(`the daily run is still broken: #${String(open)} names this run`);

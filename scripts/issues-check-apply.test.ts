@@ -41,6 +41,8 @@ case "$*" in
   *"issues?state=open"*) cat "$ANSWERS/issues" ;;
   *"pullRequests("*) echo '{"data":{"repository":{"pullRequests":${EMPTY}}}}' ;;
   *"milestones("*) echo '{"data":{"repository":{"milestones":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":${JSON.stringify(MILESTONES)}}}}}' ;;
+  *"timelineItems("*) cat "$ANSWERS/history" ;;
+  *"releases"*) cat "$ANSWERS/released" ;;
   *"totalCount"*) echo '{"data":{"repository":{"issues":{"totalCount":3}}}}' ;;
   *"issues(states:OPEN"*) echo '{"data":{"repository":{"issues":${EMPTY}}}}' ;;
   *"comments("*) echo '{"data":{"repository":{"issue":{"comments":${EMPTY}}}}}' ;;
@@ -51,8 +53,29 @@ esac
 writeFileSync(join(folder, 'gh'), STUB);
 chmodSync(join(folder, 'gh'), 0o755);
 
-const check = (arg: string, listed: readonly string[]): Bun.SyncSubprocess<'pipe', 'pipe'> => {
+const check = (
+  arg: string,
+  listed: readonly string[],
+  {
+    history = [],
+    released = [],
+    most = '',
+  }: { history?: readonly object[]; released?: readonly string[]; most?: string } = {},
+): Bun.SyncSubprocess<'pipe', 'pipe'> => {
   writeFileSync(join(folder, 'issues'), listed.map((line) => `${line}\n`).join(''));
+  writeFileSync(
+    join(folder, 'history'),
+    JSON.stringify({
+      data: {
+        repository: {
+          issue: {
+            timelineItems: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: history },
+          },
+        },
+      },
+    }),
+  );
+  writeFileSync(join(folder, 'released'), released.map((tag) => `${tag}\n`).join(''));
   return Bun.spawnSync(['bun', '--no-env-file', join(import.meta.dir, 'issues-check.ts'), arg], {
     stdout: 'pipe',
     stderr: 'pipe',
@@ -61,6 +84,7 @@ const check = (arg: string, listed: readonly string[]): Bun.SyncSubprocess<'pipe
       ANSWERS: folder,
       GITHUB_ACTIONS: 'true',
       GH_TOKEN: 'workflow',
+      MOST_REPAIRS: most,
     },
   });
 };
@@ -91,4 +115,36 @@ test('a version is guessed among those still to come: the one after the current,
   expect(run.stderr.toString()).toBe('');
   expect(run.stdout.toString()).toContain('Version v0.21.0');
   expect(run.exitCode).toBe(0);
+});
+
+test('a version whose release is out is not guessed, though its milestone is still open', () => {
+  const old = { createdAt: '2026-01-01T00:00:00Z', milestone: null };
+  const listed = [row(7, 'seven', old), row(8, 'eight'), row(9, 'nine')];
+  const run = check('--dry-run', listed, { released: ['v0.20.0'] });
+  expect(run.stderr.toString()).toBe('');
+  expect(run.stdout.toString()).toContain('#7 is given defaults: Priority Medium, Effort Medium\n');
+});
+
+test('GitHub’s own history says what had a value: a priority and a version somebody cleared stay empty', () => {
+  const old = { createdAt: '2026-01-01T00:00:00Z', milestone: null };
+  const history = [
+    { __typename: 'IssueFieldAddedEvent', issueField: { name: 'Priority' } },
+    { __typename: 'IssueFieldRemovedEvent', issueField: { name: 'Priority' } },
+    { __typename: 'DemilestonedEvent' },
+  ];
+  const listed = [row(7, 'seven', old), row(8, 'eight'), row(9, 'nine')];
+  const run = check('--dry-run', listed, { history });
+  expect(run.stderr.toString()).toBe('');
+  expect(run.stdout.toString()).toContain('#7 is given defaults: Effort Medium\n');
+});
+
+test('the limit holds the comments too: those past it wait for the next run', () => {
+  rmSync(join(folder, 'commented'), { force: true });
+  const run = check('--comment', [row(8, 'eight'), row(7, 'seven'), row(6, 'six')], {
+    most: '2',
+  });
+  expect(run.stderr.toString()).toBe('');
+  expect(run.exitCode).toBe(0);
+  expect(readFileSync(join(folder, 'commented'), 'utf8')).toBe('6\n7\n');
+  expect(run.stdout.toString()).toContain('1 more are left to the next run');
 });

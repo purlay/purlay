@@ -27,35 +27,62 @@ export interface Unassigned {
 interface AuthorPorts {
   /** Who was taken off the issue, and when. Asked only of an issue nobody holds. */
   readonly unassignedFrom: (issue: number) => readonly Unassigned[];
+  /** Whether GitHub lets this person hold an issue here: one who left the organization cannot. */
+  readonly mayHold: (login: string) => boolean;
+  /** Whether the issue is open and nobody holds it, read again right before the write. */
+  readonly isFree: (issue: number) => boolean;
   readonly assign: (issue: number, login: string) => void;
 }
 
+interface Taker {
+  readonly login: string;
+  readonly pull: ClosingPull;
+}
+
+/** The newest pull request first: past the limit, it is the old ones that wait for the next run. */
 export const authorRepairs = (
   pulls: readonly ClosingPull[],
   own: string,
   ports: AuthorPorts,
-): Repair[] => {
-  const taker = new Map<number, { readonly login: string; readonly pull: ClosingPull }>();
+): { readonly repairs: readonly Repair[]; readonly cannot: readonly string[] } => {
+  const takers = new Map<number, Taker>();
   for (const pull of [...pulls].sort((a, b) => a.number - b.number)) {
     if (pull.author === null || pull.isBot || pull.fromFork) continue;
     for (const { number, repository, open, held } of pull.closes) {
-      if (repository === own && open && !held && !taker.has(number))
-        taker.set(number, { login: pull.author, pull });
+      if (repository === own && open && !held && !takers.has(number))
+        takers.set(number, { login: pull.author, pull });
     }
   }
-  return [...taker]
-    .filter(
-      ([issue, { login, pull }]) =>
-        !ports
-          .unassignedFrom(issue)
-          .some(
-            (taken) => taken.login === login && Date.parse(taken.at) > Date.parse(pull.createdAt),
-          ),
-    )
-    .map(([issue, { login, pull }]) => ({
-      what: `#${String(issue)} goes to the author of #${String(pull.number)}, which closes it`,
-      run: (): void => {
-        ports.assign(issue, login);
-      },
-    }));
+  const wasTakenOff = (issue: number, { login, pull }: Taker): boolean =>
+    ports
+      .unassignedFrom(issue)
+      .some((taken) => taken.login === login && Date.parse(taken.at) > Date.parse(pull.createdAt));
+
+  const known = new Map<string, boolean>();
+  const mayHold = (login: string): boolean => {
+    const may = known.get(login) ?? ports.mayHold(login);
+    known.set(login, may);
+    return may;
+  };
+  const waiting = [...takers]
+    .filter(([issue, taker]) => !wasTakenOff(issue, taker))
+    .sort(([, a], [, b]) => b.pull.number - a.pull.number);
+  return {
+    cannot: waiting
+      .filter(([, { login }]) => !mayHold(login))
+      .map(
+        ([issue, { pull }]) =>
+          `#${String(issue)} stays with nobody: GitHub lets the author of #${String(pull.number)} hold no issue here`,
+      ),
+    repairs: waiting
+      .filter(([, { login }]) => mayHold(login))
+      .map(([issue, taker]) => ({
+        what: `#${String(issue)} goes to the author of #${String(taker.pull.number)}, which closes it`,
+        run: (): boolean => {
+          if (!ports.isFree(issue) || wasTakenOff(issue, taker)) return false;
+          ports.assign(issue, taker.login);
+          return true;
+        },
+      })),
+  };
 };

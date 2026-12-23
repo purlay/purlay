@@ -2,10 +2,20 @@
 
 /** One job of a run, as GitHub's API tells it. */
 export interface Job {
-  /** Null while it runs, as the alarm's own does. */
+  readonly name: string;
+  /** Null while it runs. */
   readonly conclusion: string | null;
   readonly steps: number;
 }
+
+/** A daily run: when it was made, and its jobs. */
+export interface DailyRun {
+  readonly at: string;
+  readonly jobs: readonly Job[];
+}
+
+/** The jobs that do the daily run's work. The alarm's own is none: when it breaks, the work is done all the same. */
+export const DAILY_JOBS: readonly string[] = ['stages', 'complete', 'milestones'];
 
 /**
  * A job that ran out of time is `cancelled` to GitHub, and so is one that gave way to a newer run (measured
@@ -13,26 +23,37 @@ export interface Job {
  */
 const gaveWay = (job: Job): boolean => job.conclusion === 'cancelled' && job.steps === 0;
 
-const broke = (job: Job): boolean =>
-  ['failure', 'timed_out', 'cancelled'].includes(job.conclusion ?? '') && !gaveWay(job);
+const isBroken = ({ jobs }: DailyRun): boolean =>
+  jobs.some(
+    (job) =>
+      DAILY_JOBS.includes(job.name) &&
+      ['failure', 'timed_out', 'cancelled'].includes(job.conclusion ?? '') &&
+      !gaveWay(job),
+  );
+
+const isDone = ({ jobs }: DailyRun): boolean =>
+  DAILY_JOBS.every((name) => jobs.some((job) => job.name === name && job.conclusion === 'success'));
+
+const LATE_MS = 48 * 3_600_000;
 
 export interface Look {
-  /** This run's jobs. */
-  readonly now: readonly Job[];
-  /** The jobs of the daily run before this one; none when there was no such run. */
-  readonly before: readonly Job[];
+  /** The runs GitHub started by itself, the newest first, and this one before them when it does the daily work. */
+  readonly runs: readonly DailyRun[];
+  readonly now: Date;
   /** The number of the alarm's open issue. */
   readonly open: number | undefined;
 }
 
 /**
- * One broken run is no alarm: the next one does what it left. The alarm ends with a run whose every job ended well;
- * one that gave way is no proof that it works.
+ * One broken run is no alarm: the next one does what it left. Two in a row are, and so are two days without one that is
+ * not broken, which is how it shows that GitHub starts none any more. A run that did all its work ends the alarm; one that
+ * gave way is no proof that it works.
  */
-export const alarmFor = ({ now, before, open }: Look): 'open' | 'update' | 'close' | 'none' => {
-  if (now.some(broke)) {
-    if (open !== undefined) return 'update';
-    return before.some(broke) ? 'open' : 'none';
-  }
-  return open !== undefined && !now.some(gaveWay) ? 'close' : 'none';
+export const alarmFor = ({ runs, now, open }: Look): 'open' | 'update' | 'close' | 'none' => {
+  const [last, before] = runs;
+  const late = !runs.some((run) => now.getTime() - Date.parse(run.at) <= LATE_MS && !isBroken(run));
+  const twice = last !== undefined && before !== undefined && isBroken(last) && isBroken(before);
+  if (open === undefined) return late || twice ? 'open' : 'none';
+  if (late || last === undefined || isBroken(last)) return 'update';
+  return isDone(last) ? 'close' : 'none';
 };

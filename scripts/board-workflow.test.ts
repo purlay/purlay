@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DAILY_JOBS } from './board-alarm-run';
 
 const text = readFileSync(join(import.meta.dir, '../.github/workflows/board.yml'), 'utf8');
 const lines = text.split('\n');
@@ -137,20 +138,33 @@ describe('board workflow', () => {
     expect(condition).toContain("github.event_name == 'schedule' ||");
   });
 
-  test('every run of the stages gives the authors their issues, whatever event started it (#2368)', () => {
-    const step = /- name: Give the issues[^\n]*\n([\s\S]*?)run: bun run board:authors\n/.exec(
-      job('stages'),
-    )?.[1];
+  test('every run of the stages gives the authors their issues, and neither step stops the other (#2368)', () => {
+    const [before = '', step] = job('stages').split('- name: Give the issues that pull requests');
+    expect(before).toContain('run: bun run queue -- --apply\n');
     expect(step).toContain('GH_TOKEN: ${{ github.token }}');
-    expect(step).not.toContain('if:');
+    expect(step).toContain('run: bun run board:authors\n');
+    expect(step?.match(/\bif: .*/g)).toEqual(['if: ${{ !cancelled() }}']);
   });
 
   test('the alarm looks after every job of the daily run, also when one of them failed', () => {
     expect(job('alarm')).toContain(
-      "if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')\n    needs: [stages, complete, milestones]\n",
+      "always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||",
     );
+    expect(job('alarm')).toContain(`needs: [${DAILY_JOBS.join(', ')}]\n`);
     expect(job('alarm')).toContain('      actions: read\n');
-    expect(keysUnder('jobs', 2)).toEqual(['stages', 'complete', 'milestones', 'alarm']);
+    expect(keysUnder('jobs', 2)).toEqual([...DAILY_JOBS, 'alarm']);
+    // The alarm knows a job by the name GitHub shows, which is its key only while it has no other.
+    for (const name of DAILY_JOBS) expect(job(name)).not.toMatch(/^ {4}name:/m);
+  });
+
+  test('an issue opened or closed looks too: only an event sees that GitHub starts no daily run', () => {
+    expect(job('alarm')).toContain(
+      `(github.event_name == 'issues' && contains(fromJSON('["opened","closed"]'), github.event.action))`,
+    );
+  });
+
+  test('one alarm looks at a time, or two could both open the issue', () => {
+    expect(job('alarm')).toContain('group: board-alarm\n      cancel-in-progress: false');
   });
 
   test('the labels are looked at also when the handover failed', () => {

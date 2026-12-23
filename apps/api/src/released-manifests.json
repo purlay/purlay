@@ -10,11 +10,15 @@
       "routes": [
         "/api/channels/**",
         "/api/integrations/**",
+        "/api/me/blocks",
+        "/api/me/blocks/:userId",
         "/api/me/missed-mail",
         "/api/messages/**",
         "/api/missed-mail/stop",
         "/api/notifications",
         "/api/notifications/read",
+        "/api/reports/**",
+        "/api/server/reports",
         "/api/webhooks/**",
         "/api/workspaces/:workspaceId/archived-channels",
         "/api/workspaces/:workspaceId/channel-groups",
@@ -24,10 +28,12 @@
         "/api/workspaces/:workspaceId/dms",
         "/api/workspaces/:workspaceId/followed-threads",
         "/api/workspaces/:workspaceId/integrations/github",
+        "/api/workspaces/:workspaceId/members/:userId/report",
         "/api/workspaces/:workspaceId/presence",
         "/api/workspaces/:workspaceId/read",
         "/api/workspaces/:workspaceId/record-mentions",
         "/api/workspaces/:workspaceId/reminders",
+        "/api/workspaces/:workspaceId/reports",
         "/api/workspaces/:workspaceId/saved",
         "/api/workspaces/:workspaceId/saved-searches",
         "/api/workspaces/:workspaceId/saved-searches/:searchId",
@@ -39,7 +45,8 @@
       ],
       "jobs": [
         "deliver:webhooks",
-        "mail:missed"
+        "mail:missed",
+        "mail:reports"
       ],
       "frames": [
         "MESSAGE_SEND",
@@ -55,6 +62,7 @@
         "sweep:github-deliveries",
         "sweep:guest-expiry",
         "sweep:link-previews",
+        "sweep:reports",
         "sweep:webhook-deliveries"
       ]
     },

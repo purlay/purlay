@@ -327,6 +327,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           work={work}
           actions={actions}
           selected={selected}
+          sort={view.sort}
           above={foot?.height}
           onClear={() => {
             // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.

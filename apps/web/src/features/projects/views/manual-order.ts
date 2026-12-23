@@ -9,18 +9,22 @@ import {
   rankBetween,
   rankFits,
   type SnapshotItem,
+  type SortContext,
   type TreeGrouping,
   type TreeSort,
 } from '@purlay/types';
 import type { KeyPlace, KeyPress } from '../keys';
 import type { ItemChange } from './project-views';
-import { blockOf, inPlanOrder, type Line } from './tree-lines';
+import { blockOf, inListStageOrder, type Line } from './tree-lines';
 
 /** Which way an item moves among its siblings. */
 export type Step = 'up' | 'down';
 
-/** Siblings in the manual order: by rank, compared byte by byte, ties by id (the titles are never read). */
-const byRank = compareBy([], { compareTitles: () => 0 });
+/** What an order with no sort asks of the language: nothing, as the titles are never read. */
+const UNSORTED: SortContext = { compareTitles: () => 0 };
+
+/** Siblings in the manual order: by rank, compared byte by byte, ties by id. */
+const byRank = compareBy([], UNSORTED);
 
 /**
  * Where a step puts the item: right after `after` (`null`: first), and the key that place takes between its new neighbours, or
@@ -118,16 +122,17 @@ export const inManualOrder = (siblings: readonly SnapshotItem[]): readonly Snaps
   siblings.toSorted(byRank);
 
 /**
- * The chosen of a project's items (`all`), from any parents, as the List draws them in the manual order: the stages in the
- * plan's order, and under each parent its items by rank. The order many are moved, and put back, in.
+ * The chosen of a project's items (`all`), from any parents: the stages as the List stands them under `sort`, and under each
+ * parent its items in the manual order, which a sort of the view never changes. The order many are moved, and put back, in.
  */
 export const inListOrder = (
   all: readonly SnapshotItem[],
   chosen: readonly SnapshotItem[],
+  sort: TreeSort,
   isStage: (item: SnapshotItem) => boolean,
 ): readonly SnapshotItem[] => {
   const wanted = new Set(chosen.map((each) => each.id));
-  const { roots, children } = inPlanOrder(buildTree(all, [], { compareTitles: () => 0 }), isStage);
+  const { roots, children } = inListStageOrder(buildTree(all, [], UNSORTED), sort, isStage);
   const walk = (siblings: readonly SnapshotItem[]): readonly SnapshotItem[] =>
     siblings.flatMap((each) => [
       ...(wanted.has(each.id) ? [each] : []),

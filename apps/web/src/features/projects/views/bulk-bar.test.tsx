@@ -548,26 +548,42 @@ describe('the bar, round 3', () => {
     await leave(world);
   });
 
-  test('a move of items from two stages puts them there as the List draws them, the first stage’s first', async () => {
-    const world = await open({
-      items: [
-        // The stage drawn first has the later id: the plan's order is its number's.
-        item(2, { typeId: STAGE, title: 'Plan', number: 1 }),
-        item(1, { typeId: STAGE, title: 'Hazırlık', number: 2 }),
-        item(3, { typeId: STAGE, title: 'Açılış' }),
-        item(20, { parentId: id(1), depth: 2, title: 'Sıra 3' }),
-        item(21, { parentId: id(2), depth: 2, rank: 'K', title: 'Sıra 2' }),
-        item(22, { parentId: id(2), depth: 2, rank: 'B', title: 'Sıra 1' }),
-      ],
+  // Two stages put by hand the other way round from their numbers, and an item of neither between them.
+  const REORDERED = [
+    item(1, { typeId: STAGE, title: 'Plan', number: 1, rank: 'K' }),
+    item(2, { typeId: STAGE, title: 'Hazırlık', number: 2, rank: 'B' }),
+    item(3, { typeId: STAGE, title: 'Açılış', number: 3, rank: 'k' }),
+    item(20, { parentId: id(1), depth: 2, rank: 'B', title: 'Sıra 1' }),
+    item(21, { parentId: id(1), depth: 2, rank: 'K', title: 'Sıra 2' }),
+    item(22, { parentId: id(2), depth: 2, rank: 'B', title: 'Sıra 3' }),
+    item(23, { parentId: id(2), depth: 2, rank: 'K', title: 'Sıra 4' }),
+    item(24, { rank: 'F', title: 'Sıra 5' }),
+  ];
+  for (const [order, path, expected] of [
+    ['put by hand', '', ['Sıra 3', 'Sıra 4', 'Sıra 5', 'Sıra 1', 'Sıra 2']],
+    ['sorted by name', '?sort=title', ['Sıra 1', 'Sıra 2', 'Sıra 5', 'Sıra 3', 'Sıra 4']],
+  ] as const)
+    test(`a move of items from two stages keeps the order the List draws the stages in, ${order}`, async () => {
+      const world = await open({ path, items: REORDERED });
+      const drawnItems = (): (string | undefined)[] =>
+        [...world.main().querySelectorAll('[data-item-row]')].flatMap(
+          (row) => /Sıra \d/.exec(row.textContent)?.[0] ?? [],
+        );
+      const before = drawnItems();
+      for (const title of before) await person().click(box(world, title ?? ''));
+      await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+      const picker = await world.view.findByRole('listbox', { name: 'Move' });
+      await person().click(within(picker).getByRole('option', { name: 'Açılış' }));
+      await settle();
+      const titleOf = new Map(REORDERED.map((each) => [each.id, each.title]));
+      const sent: (string | undefined)[] = world.updated.map((each) => titleOf.get(each.itemId));
+      expect(sent).toEqual([...expected]);
+      // The stages stand in the same order on the screen; sorted by name, the loose item has a place of its own there.
+      const staged = (titles: readonly (string | undefined)[]): (string | undefined)[] =>
+        titles.filter((title) => title !== 'Sıra 5');
+      expect(staged(sent)).toEqual(staged(before));
+      await leave(world);
     });
-    for (const title of ['Sıra 3', 'Sıra 1', 'Sıra 2']) await person().click(box(world, title));
-    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
-    const picker = await world.view.findByRole('listbox', { name: 'Move' });
-    await person().click(within(picker).getByRole('option', { name: 'Açılış' }));
-    await settle();
-    expect(world.updated.map((each) => each.itemId)).toEqual([id(22), id(21), id(20)]);
-    await leave(world);
-  });
 
   test('a change that changes nothing says so, rather than nothing at all (r3 S15)', async () => {
     const world = await open();

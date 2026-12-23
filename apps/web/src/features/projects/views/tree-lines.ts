@@ -16,6 +16,7 @@ import {
   type SortContext,
   type ItemTree,
   type SnapshotItem,
+  type TreeSort,
   type TreeGrouping,
   type TreeRow,
   type WorkItemPriority,
@@ -872,3 +873,13 @@ export const inPlanOrder = (tree: ItemTree, isStage: (item: SnapshotItem) => boo
   const roots = tree.roots.map((root) => (isStage(root) ? (planned[next++] ?? root) : root));
   return { ...tree, roots };
 };
+
+/**
+ * The tree with its stages as the List stands them: in the manual order where people put them (design §6.28), under any other
+ * sort in the plan's order. The one rule for the List's rows and for a move of items from several stages (#2411).
+ */
+export const inListStageOrder = (
+  tree: ItemTree,
+  sort: TreeSort,
+  isStage: (item: SnapshotItem) => boolean,
+): ItemTree => (sort.length === 0 ? tree : inPlanOrder(tree, isStage));

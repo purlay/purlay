@@ -72,7 +72,9 @@ const GRIP =
  * rather than sit under them. The head's own state for a head that is no sort, its group's for a sort's zone.
  */
 const YIELDS =
-  'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12 group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12 coarse:pl-10';
+  // A coarse pointer's chevron always stands, further in: its room is important, or a hover's or a focus's narrower one,
+  // whose selector weighs more, takes it back where the pointer can hover. Width…'s is important too, and wins by weight.
+  'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12! group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12! coarse:pl-10!';
 /** Where the chevron and Width…'s width stand: clear of the grips, a coarse pointer's too. */
 const CHEVRON_AT = { start: 'left-1-5 coarse:left-4', end: 'right-1-5 coarse:right-4' } as const;
 /** Where the grip stands: across the edge that moves, or just inside the last column's end, which the frame clips. */

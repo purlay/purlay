@@ -8,7 +8,7 @@
  * A project with no fields shows nothing to a member; to who may manage the fields, an invitation after the description offers
  * one with "Alan ekle" (`ItemFieldsInvite`).
  */
-import { useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import {
   FIELDS_PER_PROJECT_MAX,
   type FieldValueInput,
@@ -19,7 +19,7 @@ import {
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { Prop, focusFell, propButtonClasses } from '../item-fields';
+import { Prop, propButtonClasses, usePropEditor } from '../item-fields';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu } from '../parts/work-menu';
@@ -66,8 +66,7 @@ const FieldRow = ({
   readonly props: ItemFieldsSectionProps;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
-  const [editing, setEditing] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const { editing, open, close, button } = usePropEditor();
   const { item, canEdit, people } = props;
   const value = item.values?.[placeKey(place)];
   const none = <span className="text-ink-tertiary">{t(noneOf(field.kind))}</span>;
@@ -120,7 +119,7 @@ const FieldRow = ({
                 return;
               }
               props.onBegin(field, place);
-              setEditing(true);
+              open();
             }}
             className={cn(propButtonClasses, 'ml-0 max-w-full')}
           >
@@ -159,12 +158,8 @@ const FieldRow = ({
                 props.onChange(field, chosen);
               }}
               onEnd={() => {
-                setEditing(false);
+                close();
                 props.onEnd(field, place);
-                // The editor took the focus away with it: its value's button takes it back, unless the person went elsewhere.
-                requestAnimationFrame(() => {
-                  if (focusFell()) button.current?.focus();
-                });
               }}
             />
           ) : null}

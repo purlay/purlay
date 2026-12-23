@@ -182,7 +182,8 @@ const useStageChanges = ({
     },
     /**
      * Its open items one level under it moved to the next stage in their order, with what is under them; then the stage closes.
-     * One refused is named with the move, the rest go on past it, and the stage stays open, as the server would keep it.
+     * One refused is named with the move, the rest go on past it, and the stage stays open, as the server would keep it; so it
+     * does when the move stops on the way.
      */
     moveRestAndClose: async (stage, next): Promise<void> => {
       const all = work.allItems ?? work.items;
@@ -193,7 +194,7 @@ const useStageChanges = ({
         (count) => t('projects.bulk.movedUnder', { count, place: next.title }),
         { inOrder: true, saidWithNext: true },
       );
-      if (moved.refused === 0) setStage(stage, 'done', moved);
+      if (moved.notChanged === 0) setStage(stage, 'done', moved);
     },
   };
 };

@@ -4,6 +4,7 @@
  * pure key the server makes (`rankBetween`). No action is drag-only: these reach every place a drag would.
  */
 import {
+  buildTree,
   compareBy,
   rankBetween,
   rankFits,
@@ -13,7 +14,7 @@ import {
 } from '@purlay/types';
 import type { KeyPlace, KeyPress } from '../keys';
 import type { ItemChange } from './project-views';
-import { blockOf, type Line } from './tree-lines';
+import { blockOf, inPlanOrder, type Line } from './tree-lines';
 
 /** Which way an item moves among its siblings. */
 export type Step = 'up' | 'down';
@@ -68,17 +69,27 @@ export const stepItem = (
 };
 
 /**
+ * The siblings before an item where it is, the nearest first: what a move of many remembers, so its Undo puts each back after
+ * the nearest that is still there (#2411).
+ */
+export const siblingsBefore = (
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): readonly string[] => {
+  const siblings = inManualOrder(items.filter((each) => each.parentId === item.parentId));
+  const at = siblings.findIndex((each) => each.id === item.id);
+  return siblings
+    .slice(0, Math.max(at, 0))
+    .map((each) => each.id)
+    .toReversed();
+};
+
+/**
  * The sibling right before an item where it is, `null` when it is the first: what a move remembers, so its Undo puts the item
  * back in its place (r3 M8) rather than last, where the server puts an item that comes into a set.
  */
-export const siblingBefore = (
-  items: readonly SnapshotItem[],
-  item: SnapshotItem,
-): string | null => {
-  const siblings = items.filter((each) => each.parentId === item.parentId).toSorted(byRank);
-  const at = siblings.findIndex((each) => each.id === item.id);
-  return at <= 0 ? null : (siblings[at - 1]?.id ?? null);
-};
+export const siblingBefore = (items: readonly SnapshotItem[], item: SnapshotItem): string | null =>
+  siblingsBefore(items, item)[0] ?? null;
 
 /**
  * Where an item goes under `parentId`, right after `after` (`null`: first) — a step, a drop, or an Undo putting it back: the place
@@ -102,12 +113,28 @@ export const placeAfter = (
   return { after, rank: rank !== null && rankFits(rank) ? rank : null };
 };
 
-/** Items in the manual order within each sibling set, the sets one after another: an order to put many back in (r3 M8). */
-export const inManualOrder = (items: readonly SnapshotItem[]): readonly SnapshotItem[] =>
-  items.toSorted((a, b) => {
-    const set = (a.parentId ?? '').localeCompare(b.parentId ?? '');
-    return set === 0 ? byRank(a, b) : set;
-  });
+/** Siblings, the items under one parent, in the manual order. */
+export const inManualOrder = (siblings: readonly SnapshotItem[]): readonly SnapshotItem[] =>
+  siblings.toSorted(byRank);
+
+/**
+ * The chosen of a project's items (`all`), from any parents, as the List draws them in the manual order: the stages in the
+ * plan's order, and under each parent its items by rank. The order many are moved, and put back, in.
+ */
+export const inListOrder = (
+  all: readonly SnapshotItem[],
+  chosen: readonly SnapshotItem[],
+  isStage: (item: SnapshotItem) => boolean,
+): readonly SnapshotItem[] => {
+  const wanted = new Set(chosen.map((each) => each.id));
+  const { roots, children } = inPlanOrder(buildTree(all, [], { compareTitles: () => 0 }), isStage);
+  const walk = (siblings: readonly SnapshotItem[]): readonly SnapshotItem[] =>
+    siblings.flatMap((each) => [
+      ...(wanted.has(each.id) ? [each] : []),
+      ...walk(children.get(each.id) ?? []),
+    ]);
+  return walk(roots);
+};
 
 /**
  * Whether a List row can be dragged (addendum A4): only in Manual order, ungrouped and with nothing narrowing the List — a hidden

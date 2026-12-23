@@ -881,8 +881,12 @@ const WorkScreen = ({
         const unsentNow =
           outcome.kind === 'refused' && failureKey(codeOf(outcome.failure)) === 'failure.network';
         if (outcome.kind === 'refused') then?.('refused', outcome.failure);
-        // The view that asked says a change that never left in its own toast, with Try again: not twice (D-448).
-        if (outcome.kind === 'refused' && !(unsentNow && byView?.unsent === true)) {
+        // The view that asked says a change that never left in its own toast, with Try again: not twice (D-448). So does a run of
+        // many, whose one toast names what stopped it.
+        const saidByView =
+          outcome.kind === 'refused' &&
+          ((unsentNow && byView?.unsent === true) || byView?.refusal?.(outcome.failure) === true);
+        if (outcome.kind === 'refused' && !saidByView) {
           const { words, more } = refusalLines(
             t,
             describe,

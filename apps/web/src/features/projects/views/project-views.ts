@@ -87,10 +87,12 @@ export interface ConflictSaid {
  * What the view that asked for a change says itself, instead of the screen beside its row (a cell edited in place, D-448):
  * `unsent`, a change that never reached the server, in its own toast with Try again; `conflict`, a field another person changed
  * meanwhile, which `conflict` says and reports how. `reread` is Try again's: the item is read first, and a change it already
- * holds is saved as it is (spec §7.8).
+ * holds is saved as it is (spec §7.8). `refusal` tells which refusals the view says itself, whatever they are (a run of many,
+ * whose end says them in one toast).
  */
 export interface SaidByView {
   readonly unsent?: boolean;
+  readonly refusal?: (failure: unknown) => boolean;
   readonly conflict?: (conflict: FieldConflict) => ConflictSaid;
   readonly reread?: boolean;
 }

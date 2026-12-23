@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { ApiError } from '../../../data/errors';
 import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
@@ -316,8 +317,11 @@ describe('the bar, round 3', () => {
   };
 
   /** Twenty-five tasks under one stage, chosen all by Ctrl A. */
-  const twentyFive = async (): Promise<World> => {
+  const twentyFive = async (
+    over: Pick<NonNullable<Parameters<typeof open>[0]>, 'refuse'> = {},
+  ): Promise<World> => {
     const world = await open({
+      ...over,
       items: [
         item(1, { typeId: STAGE, title: 'Plan' }),
         ...Array.from({ length: 25 }, (_, at) =>
@@ -413,6 +417,24 @@ describe('the bar, round 3', () => {
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
     await clearToasts();
+  });
+
+  test('a connection lost in the first ten stops a long change there: said once, with no alert for each item', async () => {
+    const world = await twentyFive({
+      refuse: (itemId) => itemId !== id(10) && new ApiError(0, 'NETWORK', 'No answer.'),
+    });
+    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
+    await settle();
+    expect(world.view.getByText('Moved 1 item to In progress')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-11, IZM-12, IZM-13, and 21 more. Check your connection and try again.',
+      ),
+    ).toBeDefined();
+    expect(world.updated).toHaveLength(10);
+    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
+    await leave(world);
   });
 
   test('a move puts the chosen in the order they stood in, though the first change is slow to arrive', async () => {
@@ -512,19 +534,38 @@ describe('the bar, round 3', () => {
     );
     expect(await world.view.findByText('Put back 2 items', {}, { timeout: 3000 })).toBeDefined();
     expect(world.view.getByText('Not put back: IZM-22')).toBeDefined();
-    // Sıra 4 does not ask to follow Sıra 3, which is not back: it goes back under Plan, last, as any move in does.
+    // Sıra 4 does not ask to follow Sıra 3, which is not back: it follows Sıra 2, the nearest before it that is there.
     expect(world.updated.slice(3)).toMatchObject([
       { itemId: id(21), request: { parentId: id(1), after: id(20) } },
       { itemId: id(22), request: { parentId: id(1), after: id(21) } },
-      { itemId: id(23), request: { parentId: id(1) } },
+      { itemId: id(23), request: { parentId: id(1), after: id(21) } },
     ]);
-    expect(world.updated[5]?.request.after).toBeUndefined();
     const order = [...world.main().querySelectorAll('[data-item-row]')]
       .map((row) => /Sıra \d/.exec(row.textContent)?.[0])
       .filter((title) => title !== undefined);
-    // Sıra 2 is back in its place; Sıra 3, not put back, is still under Hazırlık, after Plan's items.
-    expect(order.slice(0, 2)).toEqual(['Sıra 1', 'Sıra 2']);
-    expect(order.at(-1)).toBe('Sıra 3');
+    // Sıra 3, not put back, is still under Hazırlık, after Plan's items.
+    expect(order).toEqual(['Sıra 1', 'Sıra 2', 'Sıra 4', 'Sıra 5', 'Sıra 3']);
+    await leave(world);
+  });
+
+  test('a move of items from two stages puts them there as the List draws them, the first stage’s first', async () => {
+    const world = await open({
+      items: [
+        // The stage drawn first has the later id: the plan's order is its number's.
+        item(2, { typeId: STAGE, title: 'Plan', number: 1 }),
+        item(1, { typeId: STAGE, title: 'Hazırlık', number: 2 }),
+        item(3, { typeId: STAGE, title: 'Açılış' }),
+        item(20, { parentId: id(1), depth: 2, title: 'Sıra 3' }),
+        item(21, { parentId: id(2), depth: 2, rank: 'K', title: 'Sıra 2' }),
+        item(22, { parentId: id(2), depth: 2, rank: 'B', title: 'Sıra 1' }),
+      ],
+    });
+    for (const title of ['Sıra 3', 'Sıra 1', 'Sıra 2']) await person().click(box(world, title));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Açılış' }));
+    await settle();
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(22), id(21), id(20)]);
     await leave(world);
   });
 

@@ -51,7 +51,7 @@ import {
   useBulkChange,
   type BulkStep,
 } from './bulk-changes';
-import { inManualOrder } from './manual-order';
+import { inListOrder } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
@@ -141,8 +141,11 @@ export const BulkBar = ({
       items.filter((item) => !isContainer(work.project, item)).map((item) => item.id),
     );
     const heads = new Set(outermostChosen(all, branchHeads).map((item) => item.id));
-    const moved = inManualOrder(
-      items.filter((item) => heads.has(item.id) || isContainer(work.project, item)),
+    const isStage = (item: SnapshotItem): boolean => isContainer(work.project, item);
+    const moved = inListOrder(
+      all,
+      items.filter((item) => heads.has(item.id) || isStage(item)),
+      isStage,
     );
     void bulk(
       moved,

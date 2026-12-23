@@ -11,6 +11,20 @@ import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 const MISSING = 'isn’t in this project';
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 
+declare global {
+  interface Window {
+    /** The frames asked for while they are held; none are held while it is not set. */
+    heldFrames?: FrameRequestCallback[] | undefined;
+  }
+}
+
+/** Runs in the page: lets a test hold every frame asked for (`heldFrames`), as a machine too busy to draw does. */
+const holdableFrames = (): void => {
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback): number =>
+    window.heldFrames === undefined ? ask(callback) : -window.heldFrames.push(callback);
+};
+
 interface Moving {
   readonly name: string;
   readonly made: MadeProject;
@@ -110,7 +124,7 @@ test.describe('an item moved to another project from its panel', () => {
     await expect(page.getByText(MISSING)).toHaveCount(0);
   });
 
-  test('is held in its panel until the move is answered, though the window comes back and the panel is opened again meanwhile', async ({
+  test('is held in its panel until the move is answered, though the window comes back and the panel is opened again meanwhile, and the page draws no frame', async ({
     page,
     signIn,
     api,
@@ -119,6 +133,8 @@ test.describe('an item moved to another project from its panel', () => {
     test.setTimeout(90_000);
     const { name, made, destination, title, next } = await twoProjects(api, tenant);
     await signIn();
+    // A busy machine draws no frame for half a second: held here from the first close to the answer, so both closes wait for one.
+    await page.addInitScript(holdableFrames);
     await page.goto(made.path);
     await projectReady(page, name);
     await itemRow(page, title).getByText(title).click();
@@ -139,7 +155,11 @@ test.describe('an item moved to another project from its panel', () => {
     });
     await moveTo(page, destination);
     await moved.promise;
-    await panelOf(page).getByRole('button', { name: 'Close' }).click();
+    await page.evaluate(() => {
+      window.heldFrames = [];
+    });
+    // Sent, not pressed: Playwright's own press waits for the frames held here.
+    await panelOf(page).getByRole('button', { name: 'Close' }).dispatchEvent('click');
     await expect(itemRow(page, title)).toBeFocused();
     await page.goBack();
     await expect(panelOf(page)).toBeVisible();
@@ -154,6 +174,16 @@ test.describe('an item moved to another project from its panel', () => {
 
     answer.resolve(undefined);
     await expectMoved(page, destination);
+    const held = await page.evaluate(() => {
+      const waiting = window.heldFrames ?? [];
+      window.heldFrames = undefined;
+      requestAnimationFrame((at) => {
+        for (const callback of waiting) callback(at);
+      });
+      return waiting.length;
+    });
+    // Both closes were waiting, or this shows nothing.
+    expect(held).toBeGreaterThanOrEqual(2);
     await expect(itemRow(page, next)).toBeFocused();
   });
 });

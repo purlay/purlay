@@ -157,6 +157,20 @@ const runEnds = (): void => {
 /** Whether the server took an item's change; `stop` where it did not and the rest would fare no better: they are not sent. */
 type SendEnd = boolean | 'stop';
 
+/** Sends a batch one after another, up to the one that stops it. */
+const sendInTurn = async <T>(
+  batch: readonly T[],
+  send: (item: T) => Promise<SendEnd>,
+): Promise<readonly SendEnd[]> => {
+  const ends: SendEnd[] = [];
+  for (const each of batch) {
+    const end = await send(each);
+    ends.push(end);
+    if (end === 'stop') break;
+  }
+  return ends;
+};
+
 /**
  * Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken, one never sent not.
  * `inOrder` sends one after another within a batch, where each depends on the one before (a place after the item put back just
@@ -180,12 +194,7 @@ const paced = async <T>(
     for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
       const turn = wait(BATCH_EVERY_MS);
       const batch = items.slice(at, at + WRITES_PER_BATCH);
-      if (inOrder)
-        for (const each of batch) {
-          ends.push(await send(each));
-          if (ends.at(-1) === 'stop') break;
-        }
-      else ends.push(...(await Promise.all(batch.map(send))));
+      ends.push(...(await (inOrder ? sendInTurn(batch, send) : Promise.all(batch.map(send)))));
       if (ends.includes('stop')) break;
       if (at + WRITES_PER_BATCH < items.length) {
         onBatch?.(ends.length);

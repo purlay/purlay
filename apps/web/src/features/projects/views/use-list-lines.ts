@@ -32,7 +32,7 @@ import { useSortContext } from './sort-context';
 import {
   groupedLines,
   groupsOf,
-  inPlanOrder,
+  inListStageOrder,
   linesOf,
   notedLines,
   patchedLines,
@@ -123,10 +123,7 @@ const useItemTree = (
           )
         : buildTree(work.items, view.sort, sortContext);
     built.current = { items: work.items, sort: view.sort, context: sortContext, tree: next };
-    // Under manual order the stages are where people put them (design §6.28); under any other sort, in the plan's order.
-    return view.sort.length === 0
-      ? next
-      : inPlanOrder(next, (item) => isContainer(work.project, item));
+    return inListStageOrder(next, view.sort, (item) => isContainer(work.project, item));
   }, [work.items, view.sort, sortContext, work.project]);
 };
 

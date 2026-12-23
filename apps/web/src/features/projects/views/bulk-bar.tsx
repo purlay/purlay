@@ -10,7 +10,7 @@
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
 import { Fragment, useMemo, useState } from 'react';
-import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
+import type { ProjectStatus, SnapshotItem, TreeSort, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
@@ -61,6 +61,7 @@ export const BulkBar = ({
   work,
   actions,
   selected,
+  sort,
   onClear,
   onDelete,
   above,
@@ -68,6 +69,8 @@ export const BulkBar = ({
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly selected: ReadonlySet<string>;
+  /** The view's sort, which says how its stages stand: a move of items from several keeps that order. */
+  readonly sort: TreeSort;
   readonly onClear: () => void;
   readonly onDelete: () => void;
   /** Over the List's totals, by their height (`SelectionBar`). */
@@ -145,6 +148,7 @@ export const BulkBar = ({
     const moved = inListOrder(
       all,
       items.filter((item) => heads.has(item.id) || isStage(item)),
+      sort,
       isStage,
     );
     void bulk(

@@ -2066,6 +2066,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           work={work}
           actions={actions}
           selected={choice.selected}
+          sort={view.sort}
           onClear={clearChosen}
           onDelete={() => {
             setDeletingMany(true);

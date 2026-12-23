@@ -133,6 +133,7 @@ import {
   type PanelAsk,
   type ProjectViewProps,
   type ProjectWork,
+  type SaidByView,
   type WorkActions,
   type WorkView,
 } from './views/project-views';
@@ -201,6 +202,13 @@ const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
   priority: 'projects.work.field.priority',
   labelRefs: 'projects.work.field.labels',
 };
+
+/**
+ * Whether the view that asked says a refusal itself, so the screen does not say it twice: a change that never left (`unsent`), in
+ * its own toast with Try again (D-448), or what stopped a run of many, in the run's one toast.
+ */
+const isSaidByView = (failure: unknown, unsent: boolean, byView: SaidByView | undefined): boolean =>
+  (unsent && byView?.unsent === true) || byView?.refusal?.(failure) === true;
 
 /** The project screen's address with what changed in it: the view, grouping, sort and open item. */
 const addressWith = (
@@ -881,12 +889,7 @@ const WorkScreen = ({
         const unsentNow =
           outcome.kind === 'refused' && failureKey(codeOf(outcome.failure)) === 'failure.network';
         if (outcome.kind === 'refused') then?.('refused', outcome.failure);
-        // The view that asked says a change that never left in its own toast, with Try again: not twice (D-448). So does a run of
-        // many, whose one toast names what stopped it.
-        const saidByView =
-          outcome.kind === 'refused' &&
-          ((unsentNow && byView?.unsent === true) || byView?.refusal?.(outcome.failure) === true);
-        if (outcome.kind === 'refused' && !saidByView) {
+        if (outcome.kind === 'refused' && !isSaidByView(outcome.failure, unsentNow, byView)) {
           const { words, more } = refusalLines(
             t,
             describe,

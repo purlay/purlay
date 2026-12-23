@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { SnapshotItem } from '@purlay/types';
+import type { SnapshotItem, TreeSort } from '@purlay/types';
 import type { KeyPress } from '../keys';
 import {
   inListOrder,
@@ -122,7 +122,7 @@ describe('dragging a List row (addendum A4)', () => {
 });
 
 describe('items of many parents in the order the List draws them (#2411)', () => {
-  test('stages by their number, the items under each by rank, sub-items after the item that holds them', () => {
+  test('stages where they were put, by their number under a sort; the items under each by rank, sub-items after theirs', () => {
     const isStage = (each: SnapshotItem): boolean => each.typeId === 'stage';
     const stage = (id: string, number: number, rank: string): SnapshotItem => ({
       ...item(id, rank, null),
@@ -130,7 +130,7 @@ describe('items of many parents in the order the List draws them (#2411)', () =>
       number,
     });
     const all = [
-      // Sorted by its id or its rank, the second stage would come first.
+      // The second stage of the plan was put first by hand.
       stage('a-second', 2, 'B'),
       stage('z-first', 1, 'K'),
       item('late', 'k', 'z-first'),
@@ -139,12 +139,10 @@ describe('items of many parents in the order the List draws them (#2411)', () =>
       item('sub', 'B', 'early'),
     ];
     const chosen = all.filter((each) => !isStage(each));
-    expect(inListOrder(all, chosen, isStage).map((each) => each.id)).toEqual([
-      'early',
-      'sub',
-      'late',
-      'other',
-    ]);
+    const ordered = (sort: TreeSort): string[] =>
+      inListOrder(all, chosen, sort, isStage).map((each) => each.id);
+    expect(ordered([])).toEqual(['other', 'early', 'sub', 'late']);
+    expect(ordered([{ key: 'title', dir: 'asc' }])).toEqual(['early', 'sub', 'late', 'other']);
   });
 });
 

@@ -174,7 +174,7 @@ const LEAVE_MS = 150;
 const HOVER_HOLD_MS = 10_000;
 
 const stackClasses =
-  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) z-toast mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
+  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 

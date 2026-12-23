@@ -393,7 +393,7 @@ export const canGrantClipboard = (info: TestInfo): boolean => engineOf(info) ===
  * Set by script, not by a style sheet, which the content security policy would refuse.
  */
 export const hideToasts = async (page: Page): Promise<void> => {
-  await page.locator('div[role="status"].z-toast').evaluate((toaster: HTMLElement) => {
+  await page.locator('div[role="status"].toasts-layer').evaluate((toaster: HTMLElement) => {
     toaster.style.visibility = 'hidden';
   });
 };

@@ -235,6 +235,7 @@ export const BarMore = ({
             glyph="more"
             label={label}
             data-bar-more=""
+            data-picking={picking?.id}
             aria-disabled={waiting ? true : undefined}
             className={FINGER_ICON}
           />

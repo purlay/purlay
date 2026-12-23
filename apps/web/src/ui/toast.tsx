@@ -364,7 +364,7 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
       // Said beside the role: a dialog hides from a screen reader whatever is outside it but what says so (#2474).
       aria-live="polite"
       {...TOASTS}
-      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 z-toast flex flex-col items-start justify-end-safe max-narrow:bottom-(--toasts-foot-narrow)"
+      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 toasts-layer flex flex-col items-start justify-end-safe max-narrow:bottom-(--toasts-foot-narrow)"
       style={{ '--toasts-foot-narrow': foot } as React.CSSProperties}
     >
       {toasts.length === 0 ? null : (

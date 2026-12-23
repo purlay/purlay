@@ -111,10 +111,9 @@ export const openerOf = (active: Element | null): HTMLElement | null => {
   if (!(active instanceof HTMLElement) || active === document.body) return null;
   const trigger = active.closest('[role="menu"]')?.getAttribute('aria-labelledby');
   const button = trigger == null ? null : document.getElementById(trigger);
-  // A trigger that is itself gone (a submenu's item) is no better than the item: nothing, then, and
-  // Radix's own return is left to stand.
-  const opener = button ?? active;
-  return opener.isConnected ? opener : null;
+  // A submenu's button is an item of the menu over it, and goes with it: the button of that one, then.
+  if (button !== null) return openerOf(button);
+  return active.isConnected ? active : null;
 };
 
 /**

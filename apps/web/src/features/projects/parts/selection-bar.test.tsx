@@ -336,8 +336,9 @@ describe('the bar fits its list (#2520)', () => {
     more.focus();
     await person().keyboard('{Enter}');
     const menu = await view.findByRole('menu', { name: 'More' });
-    // Over the toasts, which stand where it opens: under one it could not be pressed.
-    expect(menu.className).toContain('z-toast');
+    // The toasts, which stand where it opens, go under it; it stays under the palette and every dialog.
+    expect(menu.className).toContain('over-toasts');
+    expect(menu.className).not.toContain('z-toast');
     act(() => {
       within(menu).getByRole('menuitem', { name: 'Priority' }).focus();
     });
@@ -359,6 +360,24 @@ describe('the bar fits its list (#2520)', () => {
     });
     expect(view.queryByRole('menu')).toBeNull();
     expectFocusOn(more);
+  });
+
+  test('a menu open as the list is resized gives the focus to its action, wherever that is now', async () => {
+    room = barRoom(ROOM_FOR_ALL);
+    const { view } = await mount({ actions: threeActions().actions });
+    const open = async (name: string): Promise<void> => {
+      view.getByRole('button', { name }).focus();
+      await person().keyboard('{Enter}');
+      await view.findByRole('menu', { name });
+    };
+    await open('Priority');
+    room.resize(120);
+    expect(view.queryByRole('menu')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'More' }));
+    await open('More');
+    room.resize(ROOM_FOR_ALL);
+    expect(view.queryByRole('menu')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Priority' }));
   });
 
   test('while a change runs its actions say so and neither a menu nor “⋯” opens', async () => {

@@ -31,13 +31,22 @@ const MENU_CARD =
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
 export const workMenuContentClasses = cn('z-popover', MENU_CARD);
 
+/** The page's layer for what a toast must not cover: while it is on the page the toasts stand under it (`toasts-layer`, index.css). */
+export const OVER_TOASTS = 'over-toasts';
+
+/** Whether what is opened here opens where the toasts stand: from the bar for chosen rows, just under them (D-502). */
+export const WhereToastsStand = createContext(false);
+
 /**
  * The layer a popover opens in: over the page, or inside a Projects dialog over its scrim (`z-palette`), as the dialog's tips
- * do; a popover under the scrim is drawn but cannot be pressed (the New item dialog's pickers were). The bar for chosen rows
- * asks for it too: its menus open where the toasts stand (#2520).
+ * do; a popover under the scrim is drawn but cannot be pressed (the New item dialog's pickers were). Where the toasts stand
+ * (`WhereToastsStand`) it stays in the page's layer, under every dialog and the palette, and the toasts go under it.
  */
-export const useWorkPopoverLayer = (): 'z-popover' | 'z-toast' =>
-  useContext(InWorkDialog) ? 'z-toast' : 'z-popover';
+export const useWorkPopoverLayer = (): string => {
+  const whereToastsStand = useContext(WhereToastsStand);
+  if (useContext(InWorkDialog)) return 'z-toast';
+  return whereToastsStand ? OVER_TOASTS : 'z-popover';
+};
 
 /** The menu's card in the layer it opens in: the menu's own and every picker drawn as it is. */
 export const useWorkMenuContentClasses = (): string => cn(useWorkPopoverLayer(), MENU_CARD);
@@ -230,6 +239,12 @@ export const WorkMenuContent = ({
         if (event.key !== 'Tab' || event.defaultPrevented) return;
         event.preventDefault();
         onClose();
+      }}
+      // The command palette or the shortcuts opened by their keys: the menu goes, or it would be there under them, and still be
+      // what Escape and a press are for once they close.
+      onFocusOutside={(event) => {
+        if (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null)
+          onClose();
       }}
       {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
       {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}

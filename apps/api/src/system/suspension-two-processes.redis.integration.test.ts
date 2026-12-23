@@ -18,11 +18,11 @@ import {
   cloneIntegrationDatabase,
   type ClonedDatabase,
 } from '@purlay/db';
-import { systemClock } from './platform/clock';
-import { createLogger } from './platform/logging';
-import { bunRedisClient, connectRedis, type RedisLink } from './platform/redis';
-import { SUSPENSION_TTL_MS } from './platform/suspended-modules';
-import { suspensionPeersBehind } from './realtime/entitlement-peers';
+import { systemClock } from '../platform/clock';
+import { createLogger } from '../platform/logging';
+import { bunRedisClient, connectRedis, type RedisLink } from '../platform/redis';
+import { SUSPENSION_TTL_MS } from '../platform/suspended-modules';
+import { suspensionPeersBehind } from '../realtime/entitlement-peers';
 import {
   aClusterNamespace,
   eventually,
@@ -31,10 +31,10 @@ import {
   startClusterNode,
   untilReady,
   type ClusterNode,
-} from './testing/cluster-node';
-import { redisUrlForTests } from './testing/redis';
-import { aSignedInUser, type SignedInUser } from './testing/signed-in';
-import { aUniqueSlug } from './testing/users';
+} from '../testing/cluster-node';
+import { redisUrlForTests } from '../testing/redis';
+import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
+import { aUniqueSlug } from '../testing/users';
 
 const BOOT_MS = 30_000;
 /** A process is in the cluster's records once its Redis connection is up, a second or so after it listens. */

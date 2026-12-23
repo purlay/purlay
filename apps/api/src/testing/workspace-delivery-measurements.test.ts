@@ -120,7 +120,7 @@ describe('the native cohort measurement', () => {
   test('derives every eligible cell from the exact suite and its needs, including all modules', () => {
     const suite = resolve(
       import.meta.dir,
-      '../realtime/workspace-delivery-batch.integration.test.ts',
+      '../ingress/ws/workspace-delivery-batch.integration.test.ts',
     );
     const needs = needsReader(bundledModules.map(({ manifest }) => manifest.id))(suite);
     expect(needs.length).toBeGreaterThan(0);

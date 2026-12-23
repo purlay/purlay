@@ -5,22 +5,22 @@
  * The router is driven directly, as `realtime.integration.test.ts` drives it: authorising the
  * channel is a real query, and what the room hears is what the bus delivered.
  */
-import { nobodyActive } from '../platform/attention';
+import { nobodyActive } from '../../platform/attention';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId, TYPING_TTL_MS, type ServerFrame } from '@purlay/types';
-import { aSession } from '../testing/signed-in';
-import { channelTopic } from '../platform/events';
-import { createLogger } from '../platform/logging';
-import { atomicallyOn } from '../platform/transactions';
-import { aMovableClock } from '../testing/doubles';
-import { aRoom } from '../testing/rooms';
-import { inProcessEventBus } from './bus';
-import { inMemoryPresenceRegistry } from './presence';
-import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from './rate-limiter';
-import { routeFrame } from './router';
-import { chatFrameHandlers } from '../features/chat/frames';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
+import { aSession } from '../../testing/signed-in';
+import { channelTopic } from '../../platform/events';
+import { createLogger } from '../../platform/logging';
+import { atomicallyOn } from '../../platform/transactions';
+import { aMovableClock } from '../../testing/doubles';
+import { aRoom } from '../../testing/rooms';
+import { inProcessEventBus } from '../../realtime/bus';
+import { inMemoryPresenceRegistry } from '../../realtime/presence';
+import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { routeFrame } from '../../realtime/router';
+import { chatFrameHandlers } from '../../features/chat/frames';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
 
 afterAll(async () => {
   await closeIntegrationDatabase();

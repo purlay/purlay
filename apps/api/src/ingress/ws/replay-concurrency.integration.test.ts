@@ -5,25 +5,25 @@
  * inferred from timing. Every socket here is a router identity of its own over one database
  * transaction, the way `subscribe-order.integration.test.ts` drives one.
  */
-import { nobodyActive } from '../platform/attention';
+import { nobodyActive } from '../../platform/attention';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
-import { createApp } from '../ingress/http/app';
-import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
-import { testDependencies } from '../testing/doubles';
-import { missedIn } from '../features/chat/messages/messages';
-import { fixedClock } from '../platform/clock';
-import { createLogger } from '../platform/logging';
-import { atomicallyOn } from '../platform/transactions';
-import { aUniqueSlug } from '../testing/users';
-import { inProcessEventBus } from './bus';
-import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from './rate-limiter';
-import { inMemoryPresenceRegistry } from './presence';
-import { createReplayGate, type ReplayGate } from './replay-gate';
-import { routeFrame } from './router';
-import { chatFrames } from '../features/chat/frames';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
+import { createApp } from '../http/app';
+import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { testDependencies } from '../../testing/doubles';
+import { missedIn } from '../../features/chat/messages/messages';
+import { fixedClock } from '../../platform/clock';
+import { createLogger } from '../../platform/logging';
+import { atomicallyOn } from '../../platform/transactions';
+import { aUniqueSlug } from '../../testing/users';
+import { inProcessEventBus } from '../../realtime/bus';
+import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { inMemoryPresenceRegistry } from '../../realtime/presence';
+import { createReplayGate, type ReplayGate } from '../../realtime/replay-gate';
+import { routeFrame } from '../../realtime/router';
+import { chatFrames } from '../../features/chat/frames';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
 
 afterAll(async () => {
   await closeIntegrationDatabase();

@@ -125,7 +125,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | Command | Needs | Runs |
 |---|---|---|
 | `bun run verify` | a database, to be complete | Typecheck (both compilers), lint, format, **every test** through `test:all`, the enforcement demonstration, the document consistency check, and that `.env.example` still matches the loader. Without a reachable database the integration tests are not run, and it says so in a banner: that is a unit-only result, not the gate CI runs |
-| `bun run test:all` | a database, to be complete | Unit and integration tests together, held to the coverage floor in `bunfig.toml`. In CI a missing database is a failure, never a skip (#202). With `PURLAY_TEST_AREA=web`, `scripts` or `api` it runs the tests of one area in one process (what each of CI's `schema-area` jobs does, D-341): `web` needs no database, the others refuse to run without one, and the floor is left to `coverage:floor` |
+| `bun run test:all` | a database, to be complete | Unit and integration tests together, held to the coverage floor in `bunfig.toml`. In CI a missing database is a failure, never a skip (#202). With `PURLAY_TEST_AREA=web`, `scripts`, `api` or `projects` it runs the tests of one area in one process (what each of CI's `schema-area` jobs does, D-341): `web` needs no database, the others refuse to run without one, and the floor is left to `coverage:floor` |
 | `bun run coverage:changed [test file…]` | `DATABASE_URL`, when a test it runs needs a database | Before a push: whether the source files this branch changes are over the floor in `bunfig.toml`, measured on the tests the changes reach through imports, or only on the test files named. It reads no `.env` file and stops when a test needs a database and none is given. It runs only some of the tests, so it can show less than CI does: `coverage:floor` has the last word (#2450) |
 | `bun run coverage:floor` | the areas' `coverage/area-*` | Holds every file to the floor in `bunfig.toml` in the process of the area that owns it, and checks that the areas ran every test file between them, each its own, and that no file was loaded only by another area's tests (D-341). What CI's `schema` job runs after downloading the areas, handing it in `AREAS_RESULT` how the `schema-area` jobs ended (anything but `success` is a refusal; unset, it says nothing) |
 | `bun run test` | nothing | The unit tests alone — the fast loop |
@@ -703,8 +703,8 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   the gate reads to accept a skip; update `scripts/ci-gate.test.ts`; and only then add the check to branch
   protection, which a human changes.
 - **The required `verify` check is a verdict, not a job of steps.** `static` runs the checks that need
-  no service and `schema-area` runs every test once, as three areas side by side (`apps/web`; `scripts`;
-  `apps/api` with `packages`), each on a runner of its own (D-341); `schema` holds every file to the coverage
+  no service and `schema-area` runs every test once, as four areas side by side (`apps/web`; `scripts`;
+  `apps/api` with `packages` in two, by the folders in `scripts/test-area.ts`), each on a runner of its own (D-341, D-493); `schema` holds every file to the coverage
   floor in the process of its own area. `verify` needs all of them and the browser jobs, runs whatever they did,
   and passes only when each succeeded — a failure, a cancellation, a skip or a
   missing result is a refusal (`bun run ci:gate`, D-203). The browser jobs may skip only where `changes`

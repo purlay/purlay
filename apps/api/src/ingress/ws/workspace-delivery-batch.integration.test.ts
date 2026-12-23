@@ -13,29 +13,32 @@ import {
 import { parseServerMessage, type ServerFrame } from '@purlay/types';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { cohortMode, cohortReceiptPath } from '../testing/workspace-delivery-measurements';
-import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../testing/signed-in';
-import { aRoom } from '../testing/rooms';
-import { aMovableClock } from '../testing/doubles';
-import { SESSION_COOKIE } from '../platform/cookies';
-import { NO_LOG } from '../platform/events';
-import { withinRequest } from '../platform/logging';
-import { activeWorkspaceMembership, requireWorkspaceSecurityMembership } from '../platform/tenancy';
-import { readWorkspaceContentPermits } from '../platform/workspace-content-fence';
-import { credentialCipher } from '../platform/crypto';
-import { DEFAULT_DEADLINE_MS } from '../platform/request-deadline';
-import { BUDGETS } from '../cli/budget-latency-verdict';
-import { recordPrimaryAuthentication } from '../modules/auth/authentication-evidence';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
-import { workspaceAccessStatus } from '../modules/workspaces/security/access';
-import { workspaceFrameProjector } from '../features/chat/channels/workspace-delivery';
-import { liveChannelScope } from '../features/chat/channels/live-history';
-import { requireChannelById } from '../features/chat/channels/guard';
-import { withinDeferredSource } from '../platform/deferred-source';
-import { createSocketHub } from './hub';
-import { companyWorkspaceMfaActor } from '../modules/workspaces/security/mfa.testing';
-import { companySessionCookies } from '../modules/auth/company-sessions';
-import { companyFrameProjector } from '../features/chat/channels/company-delivery';
+import { cohortMode, cohortReceiptPath } from '../../testing/workspace-delivery-measurements';
+import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
+import { aRoom } from '../../testing/rooms';
+import { aMovableClock } from '../../testing/doubles';
+import { SESSION_COOKIE } from '../../platform/cookies';
+import { NO_LOG } from '../../platform/events';
+import { withinRequest } from '../../platform/logging';
+import {
+  activeWorkspaceMembership,
+  requireWorkspaceSecurityMembership,
+} from '../../platform/tenancy';
+import { readWorkspaceContentPermits } from '../../platform/workspace-content-fence';
+import { credentialCipher } from '../../platform/crypto';
+import { DEFAULT_DEADLINE_MS } from '../../platform/request-deadline';
+import { BUDGETS } from '../../cli/budget-latency-verdict';
+import { recordPrimaryAuthentication } from '../../modules/auth/authentication-evidence';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import { workspaceAccessStatus } from '../../modules/workspaces/security/access';
+import { workspaceFrameProjector } from '../../features/chat/channels/workspace-delivery';
+import { liveChannelScope } from '../../features/chat/channels/live-history';
+import { requireChannelById } from '../../features/chat/channels/guard';
+import { withinDeferredSource } from '../../platform/deferred-source';
+import { createSocketHub } from '../../realtime/hub';
+import { companyWorkspaceMfaActor } from '../../modules/workspaces/security/mfa.testing';
+import { companySessionCookies } from '../../modules/auth/company-sessions';
+import { companyFrameProjector } from '../../features/chat/channels/company-delivery';
 
 const measurementMode = cohortMode(process.env);
 

@@ -16,18 +16,18 @@ import {
   cloneIntegrationDatabase,
   type ClonedDatabase,
 } from '@purlay/db';
-import { DEVELOPMENT_ENCRYPTION_KEY } from './platform/config';
-import { systemClock } from './platform/clock';
-import { SUSPENSION_TTL_MS } from './platform/suspended-modules';
+import { DEVELOPMENT_ENCRYPTION_KEY } from '../platform/config';
+import { systemClock } from '../platform/clock';
+import { SUSPENSION_TTL_MS } from '../platform/suspended-modules';
 import {
   eventually,
   killClusterNodes,
   startClusterNode,
   untilReady,
   type ClusterNode,
-} from './testing/cluster-node';
-import { aSignedInUser, type SignedInUser } from './testing/signed-in';
-import { aUniqueSlug } from './testing/users';
+} from '../testing/cluster-node';
+import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
+import { aUniqueSlug } from '../testing/users';
 
 const BOOT_MS = 30_000;
 /** The TTL, and what a loaded runner adds to a timer and a query. */
@@ -155,7 +155,7 @@ describe('integration: two API processes on one database', () => {
       const rest = { ...process.env };
       delete rest['REDIS_URL'];
       const done = Bun.spawnSync(
-        ['bun', '--no-env-file', 'run', `${import.meta.dir}/cli/module-suspension.ts`, ...args],
+        ['bun', '--no-env-file', 'run', `${import.meta.dir}/../cli/module-suspension.ts`, ...args],
         {
           env: {
             ...rest,

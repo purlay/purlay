@@ -354,7 +354,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/company-delivery.ts',
     find: '            return await inChannel(frame.data.channelId);',
     replace: '            return frame;',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-event-presence-unfiltered',
@@ -362,7 +362,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/company-delivery.ts',
     find: 'frame.data.changes.filter((change) => known.has(change.userId))',
     replace: 'frame.data.changes.filter(() => true)',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-event-revocations-unfiltered',
@@ -370,7 +370,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/company-delivery.ts',
     find: 'frame.data.channelIds.filter((id) => own.has(id))',
     replace: 'frame.data.channelIds.filter(() => true)',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-event-workspace-unfiltered',
@@ -378,7 +378,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/company-delivery.ts',
     find: '            return frame.data.workspaceId === context.workspaceId ? frame : undefined;',
     replace: '            return frame;',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'conversation-names-the-caller',
@@ -402,7 +402,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/departures.ts',
     find: 'eb.not(',
     replace: '((kept: unknown) => kept)(',
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'direct-message-opened-to-a-blocker',
@@ -1289,7 +1289,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/settings.ts',
     find: "await recordDeparture(executor, context.channelId, context.userId, 'left');",
     replace: '',
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'leaving-a-workspace-keeps-how-they-left-its-channels',
@@ -1299,7 +1299,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     replace:
       ".deleteFrom('channel_departures')\n    .where('channel_id', '=', crypto.randomUUID())",
     tests: [
-      'apps/api/src/realtime/departed-subscribe.integration.test.ts',
+      'apps/api/src/ingress/ws/departed-subscribe.integration.test.ts',
       'apps/api/src/modules/workspaces/members.integration.test.ts',
     ],
   },
@@ -1516,7 +1516,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/departures.ts',
     find: ".innerJoin('channel_members', (join) =>",
     replace: ".leftJoin('channel_members', (join) =>",
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'removed-member-keeps-channels',
@@ -1532,7 +1532,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/settings.ts',
     find: "await recordDeparture(executor, context.channelId, userId, 'removed');",
     replace: '',
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'rename-by-someone-not-in-the-channel',
@@ -1672,7 +1672,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
     find: ".where(guestMessageHistoryFor('ready_message'))",
     replace: '',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-final-scope-conversion-ignored',
@@ -1680,7 +1680,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
     find: 'scopeKey(row, entry) !== entry.scope.key',
     replace: 'false',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-legacy-control-resync-forgotten',
@@ -1688,7 +1688,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
     find: "workspace?.access_policy_epoch === '0' ? { restart: frame } : { frame }",
     replace: '{ frame }',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-membership-control-hint-dropped',
@@ -1696,7 +1696,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
     find: 'if (frame.data.accessChanged !== true) return { frame };',
     replace: 'if (frame.data.accessChanged !== true) return { frame: undefined };',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-native-owner-mismatch-ignored',
@@ -1704,7 +1704,7 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
     find: 'permit?.userId === row.userId',
     replace: 'true',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-starts-with-no-channel',

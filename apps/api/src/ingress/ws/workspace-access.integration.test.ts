@@ -1,164 +1,65 @@
 /** Real native sources remain separate across live output, background jobs and prepared archives. @needs-modules chat */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, sql, type Transaction } from '@purlay/db';
+import { closeIntegrationDatabase, withRollback, sql } from '@purlay/db';
 import { messageId, parseServerMessage, type ServerFrame } from '@purlay/types';
-import { aRoom } from '../testing/rooms';
-import { aSession, aTestAuth } from '../testing/signed-in';
-import { aMovableClock } from '../testing/doubles';
-import { NO_LOG } from '../platform/events';
-import { SESSION_COOKIE } from '../platform/cookies';
-import { withinRequest } from '../platform/logging';
-import { atomicallyOn } from '../platform/transactions';
-import { requireWorkspaceSecurityMembership } from '../platform/tenancy';
-import { withinDeferredSource } from '../platform/deferred-source';
-import { credentialCipher } from '../platform/crypto';
-import { recordPrimaryAuthentication } from '../modules/auth/authentication-evidence';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
-import { createSocketHub } from '../realtime/hub';
-import { workspaceFrameProjector } from '../features/chat/channels/workspace-delivery';
-import { chatModule } from '../features/chat/module';
-import { liveChannelScope } from '../features/chat/channels/live-history';
-import { requireChannelById } from '../features/chat/channels/guard';
-import { sendMessage } from '../features/chat/messages/messages';
-import { scheduleMessage } from '../features/chat/scheduled/scheduled';
-import { deliverScheduled } from '../features/chat/scheduled/delivery';
-import { setReminder } from '../features/chat/reminders/reminders';
-import { deliverReminders } from '../features/chat/reminders/delivery';
-import { PUSH_QUIET_BUS } from '../testing/pending-push';
-import { eligiblePushSources } from '../modules/push/workspace-access';
-import { workspaceAccessStatus } from '../modules/workspaces/security/access';
+import { aRoom } from '../../testing/rooms';
+import { aSession, aTestAuth } from '../../testing/signed-in';
+import { NO_LOG } from '../../platform/events';
+import { SESSION_COOKIE } from '../../platform/cookies';
+import { withinRequest } from '../../platform/logging';
+import { requireWorkspaceSecurityMembership } from '../../platform/tenancy';
+import { withinDeferredSource } from '../../platform/deferred-source';
+import { credentialCipher } from '../../platform/crypto';
+import { createSocketHub } from '../../realtime/hub';
+import { workspaceFrameProjector } from '../../features/chat/channels/workspace-delivery';
+import { chatModule } from '../../features/chat/module';
+import { liveChannelScope } from '../../features/chat/channels/live-history';
+import { requireChannelById } from '../../features/chat/channels/guard';
+import { sendMessage } from '../../features/chat/messages/messages';
+import { scheduleMessage } from '../../features/chat/scheduled/scheduled';
+import { deliverScheduled } from '../../features/chat/scheduled/delivery';
+import { setReminder } from '../../features/chat/reminders/reminders';
+import { deliverReminders } from '../../features/chat/reminders/delivery';
+import { PUSH_QUIET_BUS } from '../../testing/pending-push';
+import {
+  activityIn,
+  endAccessToA,
+  type GovernedWorkspaces,
+  governedWorkspaces,
+} from '../../testing/governed-workspaces';
+import { workspaceAccessStatus } from '../../modules/workspaces/security/access';
 import {
   claimPersonalDownload,
   requestPersonalExport,
   runPersonalExport,
-} from '../modules/export/personal-requests';
-import { exportCatalogue, personalExportCatalogue } from '../export-catalogue';
-import { exportPerson } from '../modules/export/personal';
-import { aMemoryStore } from '../testing/storage';
+} from '../../modules/export/personal-requests';
+import { exportCatalogue, personalExportCatalogue } from '../../export-catalogue';
+import { exportPerson } from '../../modules/export/personal';
+import { aMemoryStore } from '../../testing/storage';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { routeFrame } from '../realtime/router';
-import { nobodyActive } from '../platform/attention';
-import { inMemoryPresenceRegistry } from '../realtime/presence';
-import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../realtime/rate-limiter';
-import { aBrowser, KEYS } from '../testing/push-service';
-import { enableTestPush, TEST_PUSH_POLICY } from '../testing/push-config';
-import { subscribe } from '../modules/push/subscriptions';
-import { devicesFor } from '../modules/push/devices';
-import { claimPush } from '../modules/push/queue';
-import { createDelivery } from '../modules/push/delivery';
-import { chatPushNotices } from '../features/chat/notifications/push-notices';
-import { noNoticeWords } from '../modules/push/notices';
-import { send } from '../features/chat/messages/messages';
-import { fixedClock } from '../platform/clock';
-import { legacyPersonalWorkspaces, requirePreparedWorkspaceSet } from '../modules/export/source';
-import { companyWorkspaceMfaActor } from '../modules/workspaces/security/mfa.testing';
+import { nobodyActive } from '../../platform/attention';
+import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { fixedClock } from '../../platform/clock';
+import { legacyPersonalWorkspaces, requirePreparedWorkspaceSet } from '../../modules/export/source';
+import { companyWorkspaceMfaActor } from '../../modules/workspaces/security/mfa.testing';
 import {
   readWorkspaceContentPermits,
   requireWorkspaceSessionAccess,
-} from '../platform/workspace-content-fence';
-import { lockWorkspaceProjectionScope } from '../modules/workspaces/provisioning/scope';
-import { requireManualWorkspaceSource } from '../modules/workspaces/provisioning/native-state';
-import { blockWorkspaceAdmission } from '../modules/workspaces/provisioning/source-offboarding';
-import { activeWorkspaceMembership } from '../platform/tenancy';
-import { createSocketLifecycle } from '../ingress/ws/socket';
-import { chatFrameHandlers } from '../features/chat/frames';
-import { testConfig } from '../testing/doubles';
-import { channelTopic } from '../platform/events';
+} from '../../platform/workspace-content-fence';
+import { lockWorkspaceProjectionScope } from '../../modules/workspaces/provisioning/scope';
+import { requireManualWorkspaceSource } from '../../modules/workspaces/provisioning/native-state';
+import { blockWorkspaceAdmission } from '../../modules/workspaces/provisioning/source-offboarding';
+import { activeWorkspaceMembership } from '../../platform/tenancy';
+import { createSocketLifecycle } from './socket';
+import { chatFrameHandlers } from '../../features/chat/frames';
+import { testConfig } from '../../testing/doubles';
+import { channelTopic } from '../../platform/events';
 
 afterAll(closeIntegrationDatabase);
-const fixture = async (
-  db: Transaction,
-): Promise<{
-  readonly db: Transaction;
-  readonly a: Awaited<ReturnType<typeof aRoom>>;
-  readonly b: Awaited<ReturnType<typeof aRoom>>;
-  readonly clock: ReturnType<typeof aMovableClock>;
-  readonly userId: string;
-  readonly source: Awaited<ReturnType<typeof aSession>>;
-  readonly dependencies: {
-    readonly database: Transaction;
-    readonly clock: ReturnType<typeof aMovableClock>;
-    readonly sessionLifetime: () => typeof NO_SESSION_LIFETIME;
-  };
-  readonly inSource: <T>(work: () => Promise<T>) => Promise<T>;
-}> => {
-  const a = await aRoom(db, ['source', 'writer']);
-  const b = await aRoom(db, ['other']);
-  const person = a.members['source'];
-  if (person === undefined) throw new Error('Missing source');
-  const userId = person.userId;
-  await db
-    .insertInto('workspace_members')
-    .values({ workspace_id: b.workspaceId, user_id: userId, role: 'member' })
-    .execute();
-  await db
-    .insertInto('channel_members')
-    .values({ channel_id: b.channelId, user_id: userId })
-    .execute();
-  const clock = aMovableClock(new Date());
-  const source = await aSession(db, clock, userId);
-  await recordPrimaryAuthentication(db, source.sessionId, userId, {
-    method: 'password',
-    authenticatedAt: clock.now(),
-  });
-  const dependencies = {
-    database: db,
-    clock,
-    sessionLifetime: (): typeof NO_SESSION_LIFETIME => NO_SESSION_LIFETIME,
-  };
-  for (const workspaceId of [a.workspaceId, b.workspaceId]) {
-    await db
-      .updateTable('workspaces')
-      .set({ access_policy_epoch: '1' })
-      .where('id', '=', workspaceId)
-      .execute();
-    await db
-      .insertInto('workspace_access_policies')
-      .values({
-        workspace_id: workspaceId,
-        epoch: '1',
-        mode: 'enforced',
-        sign_in: 'any',
-        require_mfa: false,
-        idle_minutes: 15,
-        max_age_hours: 1,
-        mfa_max_age_minutes: 5,
-      })
-      .execute();
-    expect(
-      (
-        await workspaceAccessStatus(
-          {
-            ...dependencies,
-            lifetime: dependencies.sessionLifetime,
-            cipher: credentialCipher(Buffer.alloc(32, 7).toString('base64')),
-          },
-          {
-            context: await requireWorkspaceSecurityMembership(db, userId, workspaceId),
-            sessionId: source.sessionId,
-          },
-        )
-      ).state,
-    ).toBe('allowed');
-  }
-  return {
-    db,
-    a,
-    b,
-    clock,
-    userId,
-    source,
-    dependencies,
-    inSource: async <T>(work: () => Promise<T>): Promise<T> =>
-      await withinDeferredSource(dependencies, { userId, sessionId: source.sessionId }, work),
-  };
-};
-type Fixture = Awaited<ReturnType<typeof fixture>>;
-
 const capturedCompanyRows = async (
-  f: Fixture,
+  f: GovernedWorkspaces,
   sessionId: string,
 ): Promise<() => Promise<number>> => {
   const permit = (
@@ -189,14 +90,6 @@ const capturedCompanyRows = async (
       },
     );
 };
-const endA = async (f: Fixture): Promise<void> => {
-  await f.db
-    .updateTable('workspace_session_assurances')
-    .set({ ended_at: f.clock.now(), end_reason: 'source_revoked' })
-    .where('workspace_id', '=', f.a.workspaceId)
-    .where('session_id', '=', f.source.sessionId)
-    .execute();
-};
 const revised = (
   channelId: string,
   content: string,
@@ -215,20 +108,10 @@ const revised = (
     mentions: [],
   },
 });
-const activity = async (
-  f: Fixture,
-): Promise<readonly { readonly workspace_id: string; readonly last_used_at: Date }[]> =>
-  await f.db
-    .selectFrom('workspace_session_assurances')
-    .select(['workspace_id', 'last_used_at'])
-    .where('session_id', '=', f.source.sessionId)
-    .orderBy('workspace_id')
-    .execute();
-
 describe('integration: workspace delivery provenance', () => {
   test('a missed guest extension hint retires only a workspace whose actual policy now requires remediation', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       await db
         .updateTable('workspace_members')
         .set({
@@ -280,7 +163,7 @@ describe('integration: workspace delivery provenance', () => {
           .where('workspace_id', '=', f.a.workspaceId)
           .where('user_id', '=', f.userId)
           .execute();
-        await endA(f);
+        await endAccessToA(f);
         f.clock.advance(1_001);
         hub.deliver('missed-policy', revised(f.a.channelId, 'obsolete guest output'));
         await hub.settled();
@@ -314,7 +197,7 @@ describe('integration: workspace delivery provenance', () => {
     'the final native projector fails closed at the actual %s boundary',
     async (stage) => {
       await withRollback(async (db) => {
-        const f = await fixture(db);
+        const f = await governedWorkspaces(db);
         const signal = new AbortController();
         const failure = new Error(`actual delivery boundary: ${stage}`);
         const selected = new Set<unknown>();
@@ -350,7 +233,7 @@ describe('integration: workspace delivery provenance', () => {
             return f.clock.now();
           },
         };
-        const before = await activity(f);
+        const before = await activityIn(f);
         const frame: ServerFrame = {
           event: 'INBOX_UPDATED',
           data: { workspaceId: f.a.workspaceId },
@@ -367,14 +250,14 @@ describe('integration: workspace delivery provenance', () => {
           expect(result).toEqual({ workspaceId: f.a.workspaceId, channelIds: [] });
         else expect(result).toBe(failure);
         expect(finalQueries).toBe(stage === 'final-query' || stage === 'abort-final' ? 1 : 0);
-        expect(await activity(f)).toEqual(before);
+        expect(await activityIn(f)).toEqual(before);
       });
     },
   );
 
   test('the actual socket lifecycle binds inbound and outbound enforcement to the admitted native SID', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const frames: ServerFrame[] = [];
       const closes: number[] = [];
       const lifecycle = createSocketLifecycle({
@@ -424,7 +307,7 @@ describe('integration: workspace delivery provenance', () => {
         await lifecycle.bus.publish(channelTopic(f.a.channelId), allowed);
         await lifecycle.settled();
         expect(frames).toEqual([allowed]);
-        await endA(f);
+        await endAccessToA(f);
         frames.length = 0;
         lifecycle.message(socket, {
           id: crypto.randomUUID(),
@@ -450,7 +333,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('a reminder whose original native session ended is removed without borrowing a live unrelated session', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       let id = '';
       await f.inSource(async () => {
         const context = await requireChannelById(db, f.userId, f.a.channelId);
@@ -494,7 +377,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('a batch native SID cannot stand for another canonical user in the same workspace', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const other = f.a.members['writer'];
       if (other === undefined) throw new Error('Missing second canonical user');
       const frame = revised(f.a.channelId, 'wrong native owner must not read');
@@ -509,7 +392,7 @@ describe('integration: workspace delivery provenance', () => {
   });
   test('the final SQL history cutoff blocks a queued edit after a same-millisecond guest floor change', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const base = new Date(f.clock.now().getTime() - 1_000);
       const stamp = (micros: string): string => base.toISOString().replace('Z', `${micros}Z`);
       const context = await f.inSource(
@@ -583,7 +466,7 @@ describe('integration: workspace delivery provenance', () => {
   });
   test('a captured non-directory company source cannot adopt a different native directory origin', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const dependencies = {
         ...f.dependencies,
         lifetime: f.dependencies.sessionLifetime,
@@ -619,7 +502,7 @@ describe('integration: workspace delivery provenance', () => {
     'captured company manual admission remains exact when its retained state is %s',
     async (state) => {
       await withRollback(async (db) => {
-        const f = await fixture(db);
+        const f = await governedWorkspaces(db);
         const dependencies = {
           ...f.dependencies,
           lifetime: f.dependencies.sessionLifetime,
@@ -675,7 +558,7 @@ describe('integration: workspace delivery provenance', () => {
     'captured corporate final proof rejects current outer-row %s retirement',
     async (change) => {
       await withRollback(async (db) => {
-        const f = await fixture(db);
+        const f = await governedWorkspaces(db);
         const dependencies = {
           ...f.dependencies,
           lifetime: f.dependencies.sessionLifetime,
@@ -742,7 +625,7 @@ describe('integration: workspace delivery provenance', () => {
   );
   test('a full member converted after the actual audience read cannot receive queued pre-guest history', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const context = await f.inSource(
         async () => await requireChannelById(db, f.userId, f.a.channelId),
       );
@@ -816,7 +699,7 @@ describe('integration: workspace delivery provenance', () => {
   });
   test('governed recipient metadata stays live; held/replay A is retired while B and the native socket continue without activity', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const sent: ServerFrame[] = [];
       const closed: number[] = [];
       const left: string[] = [];
@@ -854,7 +737,7 @@ describe('integration: workspace delivery provenance', () => {
           for (const id of [f.a.channelId, f.b.channelId])
             hub.restrictChannel?.('s', id, scopes(db, await requireChannelById(db, f.userId, id)));
         });
-        const before = await activity(f);
+        const before = await activityIn(f);
         hub.deliver('s', revised(f.a.channelId, 'allowed A'));
         await hub.settled();
         expect(
@@ -865,7 +748,7 @@ describe('integration: workspace delivery provenance', () => {
         sent.length = 0;
         hub.hold('s');
         hub.deliver('s', revised(f.a.channelId, 'held A'));
-        await endA(f);
+        await endAccessToA(f);
         hub.reply('s', [revised(f.a.channelId, 'replay A'), revised(f.b.channelId, 'allowed B')]);
         await hub.settled();
         expect(
@@ -881,7 +764,7 @@ describe('integration: workspace delivery provenance', () => {
         expect(left).toEqual([f.a.channelId]);
         expect(closed).toEqual([]);
         expect(await hub.identity('s')).toMatchObject({ sessionId: f.source.sessionId });
-        expect(await activity(f)).toEqual(before);
+        expect(await activityIn(f)).toEqual(before);
         hub.deliver('s', {
           event: 'WORKSPACE_UPDATED',
           ts: 1,
@@ -901,203 +784,9 @@ describe('integration: workspace delivery provenance', () => {
     });
   });
 
-  test('ACTIVE refreshes only allowed A; denied A cannot refresh B or its own terminal proof', async () => {
-    await withRollback(async (db) => {
-      const f = await fixture(db);
-      const before = await activity(f);
-      f.clock.advance(61_000);
-      const active = async (workspaceId: string): Promise<readonly ServerFrame[]> =>
-        await f.inSource(
-          async () =>
-            await routeFrame(
-              {
-                ...f.dependencies,
-                atomically: atomicallyOn(db),
-                bus: PUSH_QUIET_BUS,
-                log: NO_LOG,
-                limiter: inProcessRateLimiter(f.clock, SOCKET_FRAME_BUDGET),
-                userWrites: inProcessRateLimiter(f.clock, SOCKET_FRAME_BUDGET),
-                presence: inMemoryPresenceRegistry(f.clock),
-                attention: nobodyActive,
-                online: { active: () => undefined },
-                socket: { hold: () => undefined, isOpen: () => true, drop: () => undefined },
-              },
-              {
-                socketId: 's',
-                userId: f.userId,
-                sessionId: f.source.sessionId,
-                expiresAt: new Date(f.clock.now().getTime() + 86_400_000),
-              },
-              { id: crypto.randomUUID(), op: 'ACTIVE', payload: { workspaceId } },
-            ),
-        );
-      expect(await active(f.a.workspaceId)).toEqual([]);
-      const after = await activity(f);
-      expect(after.find((row) => row.workspace_id === f.a.workspaceId)?.last_used_at).toEqual(
-        f.clock.now(),
-      );
-      expect(after.find((row) => row.workspace_id === f.b.workspaceId)).toEqual(
-        before.find((row) => row.workspace_id === f.b.workspaceId),
-      );
-      await endA(f);
-      f.clock.advance(61_000);
-      expect(await active(f.a.workspaceId)).toMatchObject([
-        {
-          event: 'ERROR',
-          workspaceId: f.a.workspaceId,
-          data: { code: 'WORKSPACE_ACCESS_REQUIRED' },
-        },
-      ]);
-      expect(await activity(f)).toEqual(after);
-    });
-  });
-
-  test('push cohorts use the exact native source, deny unknown/missing lifetimes and never adopt or touch A/B proof', async () => {
-    await withRollback(async (db) => {
-      const f = await fixture(db);
-      const legacy = await aSession(db, f.clock, f.userId);
-      const epochs = new Map([
-        [f.a.workspaceId, '1'],
-        [f.b.workspaceId, '1'],
-      ]);
-      const candidates = [f.source.sessionId, legacy.sessionId, crypto.randomUUID()].flatMap(
-        (sessionId) =>
-          [f.a.workspaceId, f.b.workspaceId].map((workspaceId) => ({ workspaceId, sessionId })),
-      );
-      const before = await activity(f);
-      expect([...(await eligiblePushSources(f.dependencies, epochs, candidates))].sort()).toEqual(
-        [
-          `${f.a.workspaceId}:${f.source.sessionId}`,
-          `${f.b.workspaceId}:${f.source.sessionId}`,
-        ].sort(),
-      );
-      expect(
-        (await eligiblePushSources({ database: db, clock: f.clock }, epochs, candidates)).size,
-      ).toBe(0);
-      await endA(f);
-      expect([...(await eligiblePushSources(f.dependencies, epochs, candidates))]).toEqual([
-        `${f.b.workspaceId}:${f.source.sessionId}`,
-      ]);
-      expect(await activity(f)).toEqual(before);
-      expect(
-        await db
-          .selectFrom('workspace_session_assurances')
-          .select('session_id')
-          .where('session_id', '=', legacy.sessionId)
-          .execute(),
-      ).toEqual([]);
-    });
-  });
-
-  test.each([false, true])(
-    'a prepared encrypted push uses the actual recipient source, including final handoff revoked=%s',
-    async (revoked) => {
-      await withRollback(async (db) => {
-        const f = await fixture(db);
-        const writer = f.a.members['writer'];
-        const reader = f.a.members['source'];
-        if (writer === undefined || reader === undefined) throw new Error('Missing push people');
-        const writerSession = await aSession(db, f.clock, writer.userId);
-        await recordPrimaryAuthentication(db, writerSession.sessionId, writer.userId, {
-          method: 'password',
-          authenticatedAt: f.clock.now(),
-        });
-        await workspaceAccessStatus(
-          {
-            ...f.dependencies,
-            lifetime: f.dependencies.sessionLifetime,
-            cipher: credentialCipher(Buffer.alloc(32, 7).toString('base64')),
-          },
-          {
-            context: await requireWorkspaceSecurityMembership(db, writer.userId, f.a.workspaceId),
-            sessionId: writerSession.sessionId,
-          },
-        );
-        await enableTestPush(db, f.clock);
-        const browser = await aBrowser();
-        await subscribe(
-          db,
-          f.clock,
-          { userId: f.userId, sessionId: f.source.sessionId },
-          {
-            endpoint: `https://push.example.com/${f.source.sessionId}`,
-            keys: { p256dh: browser.p256dh, auth: browser.auth },
-            locale: 'en',
-          },
-          KEYS.publicKey,
-        );
-        const message = await withinDeferredSource(
-          f.dependencies,
-          { userId: writer.userId, sessionId: writerSession.sessionId },
-          async () =>
-            await send(
-              {
-                atomically: atomicallyOn(db),
-                clock: f.clock,
-                bus: PUSH_QUIET_BUS,
-              },
-              await requireChannelById(db, writer.userId, f.a.channelId),
-              {
-                id: messageId(f.clock.now()),
-                content: `@${reader.username} actual queued message`,
-              },
-            ),
-        );
-        const dependencies = {
-          ...f.dependencies,
-          log: NO_LOG,
-          keys: KEYS,
-          attention: nobodyActive,
-          notices: chatPushNotices,
-          noticeWords: noNoticeWords,
-          ...TEST_PUSH_POLICY,
-        };
-        const devices = await devicesFor(dependencies, message.id, [f.userId]);
-        expect(devices).toHaveLength(1);
-        const claim = await claimPush(dependencies);
-        const device = devices[0];
-        if (claim === undefined || device?.provider !== 'web')
-          throw new Error('Missing actual durable push');
-        expect(claim.sessionId).toBe(f.source.sessionId);
-        let keysRead = 0;
-        let posts = 0;
-        const before = await activity(f);
-        const deliver = await createDelivery(
-          {
-            ...dependencies,
-            keys: async () => {
-              keysRead += 1;
-              if (keysRead === 2 && revoked) await endA(f);
-              return KEYS;
-            },
-            post: async (_url, _headers, body) => {
-              posts += 1;
-              expect(await browser.read(body)).toMatchObject(device.payload);
-              return { kind: 'answered' as const, status: 201 };
-            },
-          },
-          { failed: () => undefined },
-        );
-        expect(await deliver(device, claim)).toEqual(
-          revoked ? { kind: 'canceled' } : { kind: 'delivered', status: 201 },
-        );
-        expect(keysRead).toBe(2);
-        expect(posts).toBe(revoked ? 0 : 1);
-        expect(await activity(f)).toEqual(before);
-        expect(
-          await db
-            .selectFrom('push_deliveries')
-            .select('attempts')
-            .where('intent_id', '=', claim.intentId)
-            .executeTakeFirst(),
-        ).toEqual({ attempts: 1 });
-      });
-    },
-  );
-
   test('scheduled/reminder sources are captured at the producer and background cannot borrow an unrelated session', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const sendAt = new Date(f.clock.now().getTime() + 60_000).toISOString();
       const scheduled = messageId(f.clock.now());
       let root = '';
@@ -1129,8 +818,8 @@ describe('integration: workspace delivery provenance', () => {
           .where('message_id', '=', root)
           .executeTakeFirst(),
       ).toEqual({ source_session_id: f.source.sessionId });
-      const before = await activity(f);
-      await endA(f);
+      const before = await activityIn(f);
+      await endAccessToA(f);
       f.clock.advance(60_001);
       expect(
         await withinRequest(
@@ -1154,7 +843,7 @@ describe('integration: workspace delivery provenance', () => {
       expect(await deliverReminders({ ...f.dependencies, bus: PUSH_QUIET_BUS, log: NO_LOG })).toBe(
         1,
       );
-      expect(await activity(f)).toEqual(before);
+      expect(await activityIn(f)).toEqual(before);
       expect(
         await db.selectFrom('messages').select('id').where('id', '=', scheduled).execute(),
       ).toEqual([]);
@@ -1163,7 +852,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('prepared personal archive binds its original SID and exact included workspace set; account-only remains independent', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const ready = async (ids: string[] | null, source = f.source.sessionId): Promise<string> => {
         const id = messageId(f.clock.now());
         await db
@@ -1186,7 +875,7 @@ describe('integration: workspace delivery provenance', () => {
       const a = await ready([f.a.workspaceId]);
       const b = await ready([f.b.workspaceId]);
       const account = await ready([]);
-      await endA(f);
+      await endAccessToA(f);
       expect(
         await claimPersonalDownload(db, f.clock, f.userId, a, f.dependencies).catch(
           (error: unknown) => error,
@@ -1221,7 +910,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('final projector handles controls, workspace hints, presence and exact company provenance; legacy archive metadata stays conservative', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const project = workspaceFrameProjector(db, f.clock, f.dependencies.sessionLifetime);
       const identity = { userId: f.userId, sessionId: f.source.sessionId };
       const signal = AbortSignal.timeout(3_000);
@@ -1274,7 +963,7 @@ describe('integration: workspace delivery provenance', () => {
       expect(await project(identity, [], presence, signal)).toMatchObject({
         frame: { data: { changes: [changes[0]] } },
       });
-      await endA(f);
+      await endAccessToA(f);
       expect(await project(identity, [], presence, signal)).toEqual({ frame: undefined });
       expect(await legacyPersonalWorkspaces(db).catch((error: unknown) => error)).toMatchObject({
         body: { code: 'EXPORT_NOT_FOUND' },
@@ -1365,7 +1054,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('personal snapshot excludes blocked A direct/link-only rows and retains B plus own account records', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       await f.inSource(async () => {
         for (const room of [f.a, f.b])
           await sendMessage(db, f.clock, await requireChannelById(db, f.userId, room.channelId), {
@@ -1373,7 +1062,7 @@ describe('integration: workspace delivery provenance', () => {
             content: room.workspaceId === f.a.workspaceId ? 'blocked A words' : 'retained B words',
           });
       });
-      await endA(f);
+      await endAccessToA(f);
       const target = await mkdtemp(join(tmpdir(), 'purlay-delivery-person-'));
       try {
         const person = await db
@@ -1410,11 +1099,11 @@ describe('integration: workspace delivery provenance', () => {
 
   test('the real personal job captures source at request and atomically publishes only its actual included workspace set', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const request = await f.inSource(
         async () => await requestPersonalExport(db, f.clock, f.userId),
       );
-      await endA(f);
+      await endAccessToA(f);
       const storage = aMemoryStore();
       await runPersonalExport(
         {
@@ -1446,7 +1135,7 @@ describe('integration: workspace delivery provenance', () => {
 
   test('authority ending during real archive upload prevents READY and removes only its owned prepared object', async () => {
     await withRollback(async (db) => {
-      const f = await fixture(db);
+      const f = await governedWorkspaces(db);
       const request = await f.inSource(
         async () => await requestPersonalExport(db, f.clock, f.userId),
       );
@@ -1459,7 +1148,7 @@ describe('integration: workspace delivery provenance', () => {
             ...storage,
             putFile: async (key, path, type) => {
               await storage.putFile(key, path, type);
-              await endA(f);
+              await endAccessToA(f);
             },
           },
           catalogue: exportCatalogue,

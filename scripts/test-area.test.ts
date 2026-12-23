@@ -28,7 +28,9 @@ describe('which area a run is', () => {
   test.each(['Web', 'api ', 'packages', 'all', '1/4', 'web,api'])(
     'refuses "%s": a run that ran everything or nothing would report a pass for the wrong suite',
     (value) => {
-      expect(() => parseArea(value)).toThrow('PURLAY_TEST_AREA must be one of web, scripts, api');
+      expect(() => parseArea(value)).toThrow(
+        'PURLAY_TEST_AREA must be one of web, scripts, api, projects',
+      );
     },
   );
 
@@ -47,8 +49,11 @@ describe('who owns a path', () => {
     ['apps/web/src/a.test.tsx', 'web'],
     ['apps/web/scripts/pdf-assets.test.ts', 'web'],
     ['apps/api/src/a.integration.test.ts', 'api'],
-    ['packages/markdown/src/engine.ts', 'api'],
-    ['packages/db/src/client.ts', 'api'],
+    ['apps/api/src/a-new-folder/a.ts', 'api'],
+    ['apps/api/src/features/chat/a.ts', 'api'],
+    ['apps/api/src/features/projects/a.ts', 'projects'],
+    ['packages/markdown/src/engine.ts', 'projects'],
+    ['packages/db/src/client.ts', 'projects'],
     ['scripts/ci-gate.test.ts', 'scripts'],
   ] as const)('%s belongs to %s', (path, area) => {
     expect(ownerOf(path)).toBe(area);
@@ -97,7 +102,7 @@ describe('the areas are the whole suite', () => {
   test('a test file of an area is run in that area and not in another, wherever it sits', () => {
     expect(of('web')).toContain('apps/web/scripts/pdf-assets.test.ts');
     expect(of('scripts')).not.toContain('apps/web/scripts/pdf-assets.test.ts');
-    expect(of('api')).toContain('packages/markdown/src/engine.test.ts');
+    expect(of('projects')).toContain('packages/markdown/src/engine.test.ts');
     expect(of('scripts')).toContain('scripts/test-area.test.ts');
   });
 

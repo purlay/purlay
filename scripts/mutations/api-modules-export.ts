@@ -385,7 +385,7 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     file: 'apps/api/src/modules/export/personal-requests.ts',
     find: '      const included = staged.source_workspace_ids ?? (await legacyPersonalWorkspaces(transaction));',
     replace: '      const included: readonly string[] = [];',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-personal-ready-inclusion-set-forgotten',
@@ -393,7 +393,7 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     file: 'apps/api/src/modules/export/personal-requests.ts',
     find: '                      source_workspace_ids: [...exported.workspaceIds],',
     replace: '                      source_workspace_ids: [],',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-personal-ready-source-validation-ignored',
@@ -401,6 +401,6 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     file: 'apps/api/src/modules/export/personal-requests.ts',
     find: '                  const fence = await requirePreparedWorkspaceSet(\n                    transaction,\n                    userId,\n                    exported.workspaceIds,\n                  );',
     replace: '                  const fence = sql<boolean>`true`;',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
 ];

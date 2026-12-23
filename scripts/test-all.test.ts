@@ -50,7 +50,7 @@ describe('test:all as one area of the suite (D-341)', () => {
     (area) => {
       const { exitCode, output } = testAll({ CI: 'true', PURLAY_TEST_AREA: area });
       expect(exitCode).toBe(1);
-      expect(output).toContain('PURLAY_TEST_AREA must be one of web, scripts, api');
+      expect(output).toContain('PURLAY_TEST_AREA must be one of web, scripts, api, projects');
     },
   );
 

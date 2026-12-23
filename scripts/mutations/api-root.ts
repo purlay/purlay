@@ -27,7 +27,7 @@ export const API_ROOT: readonly Mutation[] = [
     file: 'apps/api/src/index.ts',
     find: '  if (signInProblem !== undefined) {\n',
     replace: '  if (false) {\n',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/system/migrate-on-start.integration.test.ts'],
   },
   {
     id: 'boot-entry-names-a-feature',
@@ -849,7 +849,7 @@ export const API_ROOT: readonly Mutation[] = [
     file: 'apps/api/src/index.ts',
     find: 'set: moduleSetOf(modules.modules.map((module) => module.manifest.id)),',
     replace: 'set: moduleSetOf([]),',
-    tests: ['apps/api/src/realtime/module-set.redis.integration.test.ts'],
+    tests: ['apps/api/src/system/module-set.redis.integration.test.ts'],
   },
   {
     id: 'permission-table-misses-an-endpoint',
@@ -979,7 +979,7 @@ export const API_ROOT: readonly Mutation[] = [
     file: 'apps/api/src/index.ts',
     find: 'await untilMigrated(database, log, undefined, modules.migrationSets);',
     replace: 'await untilMigrated(database, log);',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/system/migrate-on-start.integration.test.ts'],
   },
   {
     id: 'start-waits-for-no-set',
@@ -987,7 +987,7 @@ export const API_ROOT: readonly Mutation[] = [
     file: 'apps/api/src/index.ts',
     find: 'await untilMigrated(database, log, undefined, modules.migrationSets);',
     replace: 'await untilMigrated(database, log, undefined, []);',
-    tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
+    tests: ['apps/api/src/system/migrate-on-start.integration.test.ts'],
   },
   {
     id: 'suspension-composition-ignores-a-stop-for-events',

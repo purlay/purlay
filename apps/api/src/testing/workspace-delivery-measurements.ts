@@ -18,7 +18,7 @@ import { moduleCells, type ModuleCell } from './module-cells';
 import { needsReader } from './module-needs';
 
 const REPOSITORY = resolve(import.meta.dir, '../../../..');
-const SUITE = 'apps/api/src/realtime/workspace-delivery-batch.integration.test.ts';
+const SUITE = 'apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.ts';
 const OUTPUT = resolve(REPOSITORY, '.budget/workspace-cohort');
 
 /** Direct tests remain strict. Only the two general suite runners explicitly delegate the clock to this command. */

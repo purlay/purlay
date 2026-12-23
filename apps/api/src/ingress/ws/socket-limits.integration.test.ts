@@ -16,12 +16,12 @@ import {
   DROP_HOOK_MS,
 } from '@purlay/db';
 import { CLOSE_CODES, messageId, type ServerFrame } from '@purlay/types';
-import { createApp, type HttpApplication } from '../ingress/http/app';
-import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
-import { testConfig, testDependencies } from '../testing/doubles';
-import { fixedClock } from '../platform/clock';
-import { AUTH_BUDGET, COSTLY_READ_BUDGET, WRITE_BUDGET } from '../ingress/http/rate-limit';
-import { aUniqueSlug } from '../testing/users';
+import { createApp, type HttpApplication } from '../http/app';
+import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { testConfig, testDependencies } from '../../testing/doubles';
+import { fixedClock } from '../../platform/clock';
+import { AUTH_BUDGET, COSTLY_READ_BUDGET, WRITE_BUDGET } from '../http/rate-limit';
+import { aUniqueSlug } from '../../testing/users';
 
 const origin = 'https://purlay.test';
 const NOW = new Date('2026-09-09T12:00:00.000Z');

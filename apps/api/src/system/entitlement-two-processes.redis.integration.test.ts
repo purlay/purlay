@@ -19,10 +19,10 @@ import {
   cloneIntegrationDatabase,
   type ClonedDatabase,
 } from '@purlay/db';
-import { systemClock } from './platform/clock';
-import { createLogger } from './platform/logging';
-import { bunRedisClient, connectRedis, type RedisLink } from './platform/redis';
-import { peersBehind } from './realtime/entitlement-peers';
+import { systemClock } from '../platform/clock';
+import { createLogger } from '../platform/logging';
+import { bunRedisClient, connectRedis, type RedisLink } from '../platform/redis';
+import { peersBehind } from '../realtime/entitlement-peers';
 import {
   aClusterNamespace,
   eventually,
@@ -31,10 +31,10 @@ import {
   startClusterNode,
   untilReady,
   type ClusterNode,
-} from './testing/cluster-node';
-import { redisUrlForTests } from './testing/redis';
-import { aSignedInUser, type SignedInUser } from './testing/signed-in';
-import { aUniqueSlug } from './testing/users';
+} from '../testing/cluster-node';
+import { redisUrlForTests } from '../testing/redis';
+import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
+import { aUniqueSlug } from '../testing/users';
 
 /** A process boots in a couple of seconds on an idle machine; the budget is for a runner busy with other jobs' tests. */
 const BOOT_MS = 30_000;

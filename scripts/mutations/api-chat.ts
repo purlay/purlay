@@ -256,7 +256,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: "context.reply({ event: 'ACCESS_REVOKED', data: { channelIds: ids, reason } }, refId)",
     replace: "context.reply({ event: 'ACCESS_REVOKED', data: { channelIds: ids, reason } })",
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'export-bound-reads-the-old-column',
@@ -893,7 +893,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '...(await missedRevocations(context, channelIds, frame.id))',
     replace: '',
-    tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
     id: 'replay-gate-holds-a-first-subscription',
@@ -901,7 +901,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '        const turn = requests.some((request) => request.afterMessageId !== null)\n          ? context.replayGate\n          : unlimited;\n',
     replace: '        const turn = context.replayGate;\n',
-    tests: ['apps/api/src/realtime/replay-concurrency.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/replay-concurrency.integration.test.ts'],
   },
   {
     id: 'replay-ignores-the-gate',
@@ -909,7 +909,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '          ? context.replayGate\n',
     replace: '          ? unlimited\n',
-    tests: ['apps/api/src/realtime/replay-concurrency.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/replay-concurrency.integration.test.ts'],
   },
   {
     id: 'replay-read-for-a-socket-that-closed-while-waiting',
@@ -917,7 +917,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '          socket.isOpen(identity.socketId)\n            ? await replaySince(database, clock, requests, readReplay)\n            : null,\n',
     replace: '          await replaySince(database, clock, requests, readReplay),\n',
-    tests: ['apps/api/src/realtime/replay-concurrency.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/replay-concurrency.integration.test.ts'],
   },
   {
     id: 'report-about-its-reader',
@@ -1298,7 +1298,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '        attachmentIds: frame.payload.attachmentIds,\n',
     replace: '',
-    tests: ['apps/api/src/realtime/sockets.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
   },
   {
     id: 'typing-heard-from-a-non-member',
@@ -1306,7 +1306,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '    if (!(await isChannelMember(context.database, channel))) return [];\n',
     replace: '',
-    tests: ['apps/api/src/realtime/typing.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/typing.integration.test.ts'],
   },
   {
     id: 'typing-into-a-channel-unseen',
@@ -1314,7 +1314,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '    const channel = await requireChannelById(\n      context.database,\n      identity.userId,\n      frame.payload.channelId,\n    );\n    // Seeing a public channel is not being in it: what a non-member types could not be sent\n    // (D-156), so the room is not told they are typing. Dropped, not refused — an announcement\n    // is not a request, and it takes no place in memory either.\n    if (!(await isChannelMember(context.database, channel))) return [];\n',
     replace: '    const channel = { channelId: frame.payload.channelId };\n',
-    tests: ['apps/api/src/realtime/typing.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/typing.integration.test.ts'],
   },
   {
     id: 'typing-outlives-the-message',
@@ -1322,7 +1322,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/frames.ts',
     find: '    presence.stopTyping(channel.channelId, identity.userId);\n',
     replace: '',
-    tests: ['apps/api/src/realtime/typing.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/typing.integration.test.ts'],
   },
   {
     id: 'typing-remembered-before-it-is-allowed',
@@ -1331,7 +1331,7 @@ export const API_CHAT: readonly Mutation[] = [
     find: '  TYPING: async (context, frame) => {\n    const { identity, presence } = context;\n',
     replace:
       '  TYPING: async (context, frame) => {\n    const { identity, presence } = context;\n    void presence.startTyping(frame.payload.channelId, identity.userId, TYPING_TTL_MS);\n',
-    tests: ['apps/api/src/realtime/typing.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/typing.integration.test.ts'],
   },
   {
     id: 'web-preview-http-empty-null',
@@ -1355,7 +1355,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/personal-export.ts',
     find: '    return scope === undefined ? own : { ...own, where: sql`(${own.where}) and (${scope})` };',
     replace: '    return own;',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-reminder-producer-forgets-native-source',
@@ -1363,7 +1363,7 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/reminders/reminders.ts',
     find: '      source_session_id: sourceSessionId ?? null,',
     replace: '      source_session_id: null,',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-scheduled-producer-forgets-native-source',
@@ -1371,6 +1371,6 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/scheduled/scheduled.ts',
     find: '        source_session_id: currentRequest()?.sessionId ?? null,',
     replace: '        source_session_id: null,',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
 ];

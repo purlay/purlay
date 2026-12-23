@@ -2,12 +2,12 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import type { ServerFrame } from '@purlay/types';
-import { aRoom } from '../testing/rooms';
-import { aSession } from '../testing/signed-in';
-import { countStatements } from '../testing/statement-counter';
-import { aMovableClock } from '../testing/doubles';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
-import { workspaceFrameProjector } from '../features/chat/channels/workspace-delivery';
+import { aRoom } from '../../testing/rooms';
+import { aSession } from '../../testing/signed-in';
+import { countStatements } from '../../testing/statement-counter';
+import { aMovableClock } from '../../testing/doubles';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import { workspaceFrameProjector } from '../../features/chat/channels/workspace-delivery';
 
 afterAll(closeIntegrationDatabase);
 

@@ -10,7 +10,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { audit, contrastFindings, pairReport } from './audit';
 import { contrastRatio } from './contrast';
-import { emit } from './emit';
+import { emit, RANGES } from './emit';
 import { CALM_TOKEN, parseTokens, type Model } from './model';
 import { decisionReader, judgeExceptions, parseExceptions } from './exceptions';
 import { EXEMPT, PAIRS } from './pairs';
@@ -726,6 +726,35 @@ describe('contrast', () => {
       expect(names.has(pair.background)).toBe(true);
     }
     for (const name of Object.keys(EXEMPT)) expect(names.has(name)).toBe(true);
+  });
+});
+
+describe('the ranges of a face with a Turkish file', () => {
+  /** Every code point a `unicode-range` names. */
+  const letters = (range: string): number[] =>
+    range.split(', ').flatMap((part) => {
+      const [, first, last = first] = /^U\+([\dA-F]+)(?:-([\dA-F]+))?$/.exec(part) ?? [];
+      if (first === undefined || last === undefined) throw new Error(`not a range: ${part}`);
+      const start = Number.parseInt(first, 16);
+      return Array.from({ length: Number.parseInt(last, 16) - start + 1 }, (_, i) => start + i);
+    });
+  const latin = letters(RANGES.latin);
+  const latinExt = letters(RANGES['latin-ext']);
+  const rest = letters(RANGES['latin-ext-rest']);
+  const turkish = letters(RANGES.turkish);
+  /** The dagger †: Latin's range names it with its whole block, but only the Latin Extended file draws it. */
+  const DAGGER = 0x2020;
+
+  test('name no letter twice but the dagger, so one letter never fetches two files', () => {
+    expect(turkish.filter((letter) => rest.includes(letter))).toEqual([]);
+    expect(turkish.filter((letter) => latin.includes(letter))).toEqual([]);
+    expect(rest.filter((letter) => latin.includes(letter))).toEqual([DAGGER]);
+  });
+
+  test('leave out no letter: Turkish and the rest are Latin Extended, but for what Latin already holds', () => {
+    expect([...turkish, ...rest].sort((a, b) => a - b)).toEqual(
+      latinExt.filter((letter) => letter === DAGGER || !latin.includes(letter)),
+    );
   });
 });
 

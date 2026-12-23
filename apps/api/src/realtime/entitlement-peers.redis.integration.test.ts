@@ -13,9 +13,9 @@ import {
   peersBehind,
   workspaceProvisioningPeersBehind,
 } from './entitlement-peers';
-import { NODE_TTL_MS, moduleSetOf, watchModuleSet } from './module-set';
+import { moduleSetOf, watchModuleSet } from './module-set';
 import { requirePeersReady } from '../modules/entitlements/peers';
-import { aRecordingLogger } from '../testing/doubles';
+import { aManualTimers, aRecordingLogger } from '../testing/doubles';
 
 const log = createLogger({ level: 'silent' });
 const namespace = `peers-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
@@ -151,18 +151,38 @@ describe('integration: a hostile peer cannot freeze the cluster’s restrictions
   const FAR_FUTURE = Date.now() + 10 * 365 * 86_400_000;
   const fields = async (key: string): Promise<string[]> =>
     (await link.send('HKEYS', [key])) as string[];
+  /** The records a node renews here: its module set, and that it reads grants. */
+  const RECORDS = 2;
+  const RENEWED_WITHIN_MS = 5_000;
+  const armed = async (timers: ReturnType<typeof aManualTimers>): Promise<void> => {
+    for (let waited = 0; timers.pending() < RECORDS; waited += 5) {
+      if (waited > RENEWED_WITHIN_MS) throw new Error('the node did not renew its records');
+      await Bun.sleep(5);
+    }
+  };
+  /**
+   * The node's next renewal, come and answered: a node arms the one after only when Redis has answered. When it comes is
+   * held by the tests of each record (`module-set.test.ts`, `entitlement-peers.test.ts`); what it does is what Redis is for.
+   */
+  const renewed = async (timers: ReturnType<typeof aManualTimers>): Promise<void> => {
+    await armed(timers);
+    timers.runAll();
+    await armed(timers);
+  };
 
   test('a field with no lapse, a lapse that is not a number and a lapse further ahead than a node writes are ignored and removed, and peersBehind still answers', async () => {
     const recording = aRecordingLogger();
+    const timers = aManualTimers();
     const node = watchModuleSet({
       link,
       nodeId: 'honest',
       set: moduleSetOf(['chat']),
       mode: 'managed',
       log: recording.log,
+      timers,
     });
-    const reads = advertiseEntitlements({ link, nodeId: 'honest', log });
-    await settle();
+    const reads = advertiseEntitlements({ link, nodeId: 'honest', log, timers });
+    await armed(timers);
     expect(await peersBehind(link)).toBe(0);
     await link.send('HSET', [link.names.moduleSet, 'evil', 'garbage-without-a-separator']);
     await link.send('HSET', [link.names.moduleSet, 'worse', 'soon|chat|open']);
@@ -183,7 +203,7 @@ describe('integration: a hostile peer cannot freeze the cluster’s restrictions
     ]);
 
     // The next announcement and the next advertisement take the fields out, so nothing needs deleting by hand, and say so.
-    await Bun.sleep(NODE_TTL_MS / 3 + 500);
+    await renewed(timers);
     expect((await fields(link.names.moduleSet)).sort()).toEqual(['honest']);
     expect((await fields(link.names.entitlementNodes)).sort()).toEqual(['honest']);
     expect(
@@ -191,26 +211,28 @@ describe('integration: a hostile peer cannot freeze the cluster’s restrictions
     ).toBe(true);
     await node.stop();
     await reads.stop();
-  }, 20_000);
+  });
 
   test('a field that is a real peer’s own is overwritten by its next renewal and never stops a restriction for good', async () => {
+    const timers = aManualTimers();
     const node = watchModuleSet({
       link,
       nodeId: 'honest-2',
       set: moduleSetOf(['chat']),
       mode: 'open',
       log,
+      timers,
     });
-    const reads = advertiseEntitlements({ link, nodeId: 'honest-2', log });
-    await settle();
+    const reads = advertiseEntitlements({ link, nodeId: 'honest-2', log, timers });
+    await armed(timers);
     await link.send('HSET', [link.names.entitlementNodes, 'honest-2', 'forged']);
     expect(await peersBehind(link)).toBe(1);
     await link.send('HSET', [link.names.entitlementNodes, 'honest-2', String(FAR_FUTURE)]);
     // A capability that lapses in ten years is not one a node writes: the node is behind until its own renewal says otherwise.
     expect(await peersBehind(link)).toBe(1);
-    await Bun.sleep(NODE_TTL_MS / 3 + 500);
+    await renewed(timers);
     expect(await peersBehind(link)).toBe(0);
     await node.stop();
     await reads.stop();
-  }, 20_000);
+  });
 });

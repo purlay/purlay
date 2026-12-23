@@ -3,7 +3,7 @@
  * expiry neither fires at once nor never, and the end of a session is announced
  * before the connection closes (#194).
  */
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, jest, test } from 'bun:test';
 import { CLOSE_CODES, MAX_FRAME_BYTES, type ServerFrame } from '@purlay/types';
 import { anAuthThatMustNotBeTouched } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
@@ -564,33 +564,37 @@ describe('restricted live channel delivery', () => {
     expect(checks).toBe(1);
   });
 
-  test(
-    'a stalled expiry check is aborted at the unchanged request deadline and resyncs',
-    async () => {
-      const { hub, sent, closes, clock } = await rig();
-      let seen: AbortSignal | undefined;
-      hub.restrictChannel?.('guest', channelId, {
-        key: 'stalled',
-        expiresAt: clock.now().getTime() + 1,
-        expiry: {
-          workspaceId: '11111111-1111-4111-8111-111111111112',
-          recheck: (signal) => {
-            seen = signal;
-            return new Promise<boolean>(() => undefined);
-          },
+  test('a stalled expiry check is aborted at the unchanged request deadline and resyncs', async () => {
+    const { hub, sent, closes, clock } = await rig();
+    let seen: AbortSignal | undefined;
+    hub.restrictChannel?.('guest', channelId, {
+      key: 'stalled',
+      expiresAt: clock.now().getTime() + 1,
+      expiry: {
+        workspaceId: '11111111-1111-4111-8111-111111111112',
+        recheck: (signal) => {
+          seen = signal;
+          return new Promise<boolean>(() => undefined);
         },
-        accepts: () => Promise.resolve(true),
-      });
-      clock.now = (): Date => new Date('2026-11-10T00:00:01Z');
+      },
+      accepts: () => Promise.resolve(true),
+    });
+    clock.now = (): Date => new Date('2026-11-10T00:00:01Z');
+    // The production deadline, on a clock the test moves: not a millisecond sooner, and nobody waits for it.
+    jest.useFakeTimers();
+    try {
       hub.deliver('guest', revision('stalled'));
+      jest.advanceTimersByTime(DEFAULT_DEADLINE_MS - 1);
+      expect(seen?.aborted).toBe(false);
+      jest.advanceTimersByTime(1);
       await hub.settled();
-      expect(seen?.aborted).toBe(true);
-      expect(sent.length).toBe(0);
-      expect(closes).toEqual([CLOSE_CODES.RESYNC]);
-    },
-    // Exercise the real production deadline: the test must live long enough to observe it.
-    DEFAULT_DEADLINE_MS + 5_000,
-  );
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(seen?.aborted).toBe(true);
+    expect(sent.length).toBe(0);
+    expect(closes).toEqual([CLOSE_CODES.RESYNC]);
+  });
 
   test('revocation drops an authorization result that was already waiting', async () => {
     const { hub, sent } = await rig();

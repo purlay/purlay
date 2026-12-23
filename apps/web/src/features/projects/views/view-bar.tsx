@@ -29,11 +29,15 @@ import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
+import { useBoxResize } from '../parts/measured-fit';
 import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuContent, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
 import { AddViewMenu } from './add-view-menu';
+
+/** The bar fits in its own box, as wide as the page leaves it. */
+const itself = (bar: HTMLElement): HTMLElement => bar;
 
 /** Which part of the bar a view sits in: its order is standard · shared · personal. */
 export type BarPart = 'standard' | 'shared' | 'personal';
@@ -251,17 +255,7 @@ export const ViewBar = memo(function ViewBar({
   useLayoutEffect(() => {
     refit();
   }, [refit, tabs, t]);
-  useEffect(() => {
-    const root = bar.current;
-    if (root === null || typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(() => {
-      refit();
-    });
-    watch.observe(root);
-    return (): void => {
-      watch.disconnect();
-    };
-  }, [refit]);
+  useBoxResize(bar, itself, refit);
 
   // The selection line: under the current tab, sliding there from where it is drawn now.
   // A phone's strip: the current tab brought to its middle, and its edges faded while more waits that way.

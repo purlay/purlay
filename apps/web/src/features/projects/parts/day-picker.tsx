@@ -51,6 +51,8 @@ export interface DayPickerProps {
   readonly refusal?: string;
   /** When the picker was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
   readonly asked?: number;
+  /** What takes the focus back where `trigger` is only the place it opens at (the bar's "⋯", whose menu asked for it). */
+  readonly returnTo?: () => HTMLElement | null;
   /** The picker opened, by the person or asked for: what the day is then is what a pick is made against. */
   readonly onOpen?: () => void;
   /** The picker is closed, after any pick: it is not called while a pick's change is still to be made. */
@@ -116,6 +118,7 @@ export const DayPicker = ({
   trigger,
   refusal,
   asked,
+  returnTo,
   onOpen,
   onClose,
   note,
@@ -158,7 +161,11 @@ export const DayPicker = ({
     if (inCellNow.current !== undefined) return;
     const own = content.current;
     if (!own?.contains(document.activeElement)) return;
-    document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(own.id)}"]`)?.focus();
+    const button =
+      returnTo === undefined
+        ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(own.id)}"]`)
+        : returnTo();
+    button?.focus();
   };
 
   const allowed = (day: string): boolean =>

@@ -33,7 +33,8 @@ export const workMenuContentClasses = cn('z-popover', MENU_CARD);
 
 /**
  * The layer a popover opens in: over the page, or inside a Projects dialog over its scrim (`z-palette`), as the dialog's tips
- * do; a popover under the scrim is drawn but cannot be pressed (the New item dialog's pickers were).
+ * do; a popover under the scrim is drawn but cannot be pressed (the New item dialog's pickers were). The bar for chosen rows
+ * asks for it too: its menus open where the toasts stand (#2520).
  */
 export const useWorkPopoverLayer = (): 'z-popover' | 'z-toast' =>
   useContext(InWorkDialog) ? 'z-toast' : 'z-popover';
@@ -266,6 +267,7 @@ interface WorkMenuProps {
   readonly inCell?: boolean;
   /** Where it opens from, measured as it opens, when that is not its button's edge: see `WorkMenuContent`'s. */
   readonly placeOnOpen?: () => MenuOffsets | null;
+  readonly className?: string | undefined;
 }
 
 export const WorkMenu = ({
@@ -284,6 +286,7 @@ export const WorkMenu = ({
   cellEditor = false,
   inCell = false,
   placeOnOpen,
+  className,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
   const [openHere, setOpenHere] = useState(false);
@@ -316,6 +319,7 @@ export const WorkMenu = ({
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
           {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
           {...(placeOnOpen === undefined ? {} : { placeOnOpen })}
+          {...(className === undefined ? {} : { className })}
           cellEditor={cellEditor}
           inCell={inCell}
         >
@@ -513,10 +517,15 @@ export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX
 export const WorkMenuSub = ({
   glyph,
   label,
+  className,
+  onKeyDown,
   children,
 }: {
   readonly glyph: WorkGlyphName;
   readonly label: string;
+  readonly className?: string;
+  /** A key inside the open submenu: a priority menu's number keys. */
+  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { item, open, onOpenChange, placement } = useSubMenu();
@@ -538,13 +547,14 @@ export const WorkMenuSub = ({
       </RadixMenu.SubTrigger>
       <RadixMenu.Portal>
         <RadixMenu.SubContent
-          className={cn(card, ROOM)}
+          className={cn(card, ROOM, className)}
           sideOffset={placement.sideOffset}
           alignOffset={placement.alignOffset}
           collisionPadding={MENU_EDGE_PX}
           sticky="always"
           loop
           onKeyDown={(event) => {
+            onKeyDown?.(event);
             // Radix keeps Tab inside a submenu too: it leaves the whole menu, as from the menu itself.
             if (event.key !== 'Tab') return;
             event.preventDefault();

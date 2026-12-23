@@ -2,7 +2,7 @@
  * The List's bar for many items (design §6.34, G1.8): a range by Shift, all by Ctrl or ⌘ A, Escape letting them go; a due date on
  * twelve items with one refused and listed, eleven kept; a move with one refused for depth; one Undo putting back what was kept.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../../data/errors';
 import { typeDay } from '../../../testing/date';
@@ -10,6 +10,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { IDS } from '../../../testing/fixtures';
+import { barRoom, type BarRoom } from '../testing/bar-room';
 import {
   ITEMS,
   PROJECT,
@@ -660,6 +661,97 @@ describe('the bar, items that already have what is asked', () => {
     expectFocusOn(due);
     expect(world.updated.filter((each) => each.request.dueOn === null)).toHaveLength(2);
     expect(await world.view.findByText('Due date taken off 2 items')).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('the bar in a list with no room for all of it (#2520)', () => {
+  /** Room for what stays, Status and Assignee, and "⋯". */
+  const NARROW = 370;
+  let room: BarRoom;
+  beforeEach(() => {
+    room = barRoom(NARROW);
+  });
+  afterEach(() => {
+    room.restore();
+  });
+  const more = (world: World): HTMLElement =>
+    within(bar(world)).getByRole('button', { name: 'More' });
+  const choose = async (world: World, name: string): Promise<void> => {
+    await person().click(more(world));
+    await person().click(await world.view.findByRole('menuitem', { name }));
+    await settle();
+  };
+
+  test('Status and Assignee stay; Priority, Due date, Move and Delete are in “⋯”, in the bar’s order', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    expect(
+      within(bar(world))
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['Status', 'Assignee', 'More', 'Clear selection']);
+    await person().click(more(world));
+    const menu = await world.view.findByRole('menu', { name: 'More' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((entry) => entry.textContent),
+    ).toEqual(['Priority', 'Due date', 'Move', 'Delete']);
+    await leave(world);
+  });
+
+  test('Due date opens its picker, taken by the keys; the day is set and “⋯” has the focus', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await choose(world, 'Due date');
+    const picker = await world.view.findByRole('dialog', { name: 'Due date' });
+    within(picker).getByRole('textbox', { name: 'Due date' }).focus();
+    await person().keyboard('21.11.2026{Enter}');
+    await settle();
+    expect(world.updated.map((each) => each.request.dueOn)).toEqual(['2026-11-21']);
+    expectFocusOn(more(world));
+    // Asked for again, it opens again; back from the bar into "⋯", it stays closed until it is.
+    await choose(world, 'Due date');
+    expect(await world.view.findByRole('dialog', { name: 'Due date' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    expectFocusOn(more(world));
+    room.resize(NARROW + 250);
+    expect(within(bar(world)).getByRole('button', { name: 'Due date' })).toBeDefined();
+    room.resize(NARROW);
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'Due date' })).toBeNull();
+    await leave(world);
+  });
+
+  test('Move opens the places; Escape gives the focus back to “⋯”, and a place takes the chosen item', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await choose(world, 'Move');
+    await world.view.findByRole('listbox', { name: 'Move' });
+    await person().keyboard('{Escape}');
+    await waitFor(() => {
+      expect(world.view.queryByRole('listbox', { name: 'Move' })).toBeNull();
+    });
+    await settle();
+    expectFocusOn(more(world));
+    await choose(world, 'Move');
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Tadilat firması seçimi' }));
+    await settle();
+    expect(world.updated).toMatchObject([{ request: { parentId: id(4) } }]);
+    await leave(world);
+  });
+
+  test('a priority is chosen from its submenu by its key', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    more(world).focus();
+    await person().keyboard('{Enter}{ArrowRight}');
+    fireEvent.keyDown(await world.view.findByRole('menu', { name: 'Priority' }), { key: '2' });
+    await settle();
+    expect(world.updated.map((each) => each.request.priority)).toEqual(['high']);
     await leave(world);
   });
 });

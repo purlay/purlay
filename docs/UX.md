@@ -2285,7 +2285,9 @@ none); a column's Add makes an item of its priority; hidden columns are kept by 
 per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
 option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
 Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
-and what it refused, with one Undo. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
+and what it refused, with one Undo. At a desk it fits its list at every width (D-502): what has no room goes into its ⋯ from the
+end (Delete, Move, Due date, Priority; on My work Move to, Due date), Status, Assignee, Mark done and Clear never, and what it
+opens stands over the toasts. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
 Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's

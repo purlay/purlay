@@ -4,23 +4,24 @@
  * days differ, so none is shown chosen. A note may say first whom the change reaches (My work: everyone on the items' projects).
  */
 import { useI18n } from '../../../i18n/i18n-provider';
-import { cn } from '../../../ui/cn';
 import { useToday } from '../today';
 import { DayPicker } from './day-picker';
-import { BAR_ACTION, OPEN_PRESSED } from './selection-bar';
-import { WorkButton } from './work-button';
+import type { FromMore } from './selection-actions';
 
 export const BulkDuePicker = ({
   onDue,
   note,
   waiting = false,
-  className,
+  trigger,
+  from,
 }: {
   readonly onDue: (day: string | null) => void;
-  /** While a change of the chosen rows runs: it says so and does not open, keeping the focus. */
+  /** While a change of the chosen rows runs: it does not open, its button keeping the focus. */
   readonly waiting?: boolean;
   readonly note?: string;
-  readonly className?: string;
+  /** Its button on the bar, or what it opens beside from "⋯". */
+  readonly trigger: React.ReactElement;
+  readonly from?: FromMore | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const today = useToday();
@@ -31,17 +32,9 @@ export const BulkDuePicker = ({
       onChange={onDue}
       waiting={waiting}
       {...(note === undefined ? {} : { note })}
-      trigger={
-        <WorkButton
-          tier="ghost"
-          glyph="calendar"
-          phone="touch"
-          aria-disabled={waiting}
-          className={cn(OPEN_PRESSED, BAR_ACTION, className)}
-        >
-          {t('projects.bulk.due')}
-        </WorkButton>
-      }
+      {...(from === undefined ? {} : { returnTo: from.more })}
+      {...(from?.asked === undefined ? {} : { asked: from.asked })}
+      trigger={trigger}
     />
   );
 };

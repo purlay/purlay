@@ -1,15 +1,19 @@
 /**
  * The chosen rows' bar and the toasts over it (D-449, r3 M2): a desk's bar floats at the foot of its list, which ends above the
  * page's foot when the list is short, so the toasts stand over where the bar really is; a phone's sheet is placed
- * in the window itself, and they stand over that too (D-490).
+ * in the window itself, and they stand over that too (D-490). At a desk what its list has no room for is in "⋯" (#2520).
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { en } from '../../../i18n/catalogue/en';
 import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
+import { expectFocusOn } from '../../../testing/focus';
+import { person } from '../../../testing/user';
 import { TooltipProvider } from '../../../ui/tooltip';
+import { barRoom, type BarRoom } from '../testing/bar-room';
+import type { BarAction } from './selection-actions';
 import { SelectionBar, type BarFailure } from './selection-bar';
 import { WorkToaster } from './work-toast';
 
@@ -64,8 +68,22 @@ interface Mounted {
   readonly view: ReturnType<typeof render>;
 }
 
+const STATUS: BarAction = {
+  kind: 'press',
+  id: 'status',
+  label: 'Status',
+  glyph: 'task',
+  keeps: true,
+  onPress: () => undefined,
+};
+
 const mount = async (
-  bar: { readonly onClear?: () => void; readonly failure?: BarFailure } = {},
+  bar: {
+    readonly onClear?: () => void;
+    readonly failure?: BarFailure;
+    readonly waiting?: boolean;
+    readonly actions?: readonly BarAction[];
+  } = {},
 ): Promise<Mounted> => {
   const view = render(
     <I18nProvider
@@ -84,9 +102,9 @@ const mount = async (
             label="Selected items"
             onClear={bar.onClear ?? ((): undefined => undefined)}
             failure={bar.failure ?? null}
-          >
-            <button type="button">Status</button>
-          </SelectionBar>
+            waiting={bar.waiting ?? false}
+            actions={bar.actions ?? [STATUS]}
+          />
         </div>
       </TooltipProvider>
     </I18nProvider>,
@@ -217,5 +235,140 @@ describe('the chosen rows’ bar', () => {
     expect(bar.textContent).toContain('1');
     fireEvent.click(view.getByRole('button', { name: 'Retry' }));
     expect(retried).toBe(1);
+  });
+});
+
+describe('the bar fits its list (#2520)', () => {
+  /** Eight at each side, and 80 + 3 × 100 + 10 + 30: what the count, the three actions, the line and Clear need. */
+  const ROOM_FOR_ALL = 436;
+  let room: BarRoom | undefined;
+  afterEach(() => {
+    room?.restore();
+    room = undefined;
+  });
+
+  /** Status, which stays, a priority menu chosen by a key too, and Delete; and what was done. */
+  const threeActions = (): { readonly actions: readonly BarAction[]; readonly done: string[] } => {
+    const done: string[] = [];
+    return {
+      done,
+      actions: [
+        STATUS,
+        {
+          kind: 'menu',
+          id: 'priority',
+          label: 'Priority',
+          glyph: 'signal',
+          entries: <span>High</span>,
+          onKey: (key): boolean => {
+            if (key !== '2') return false;
+            done.push('high');
+            return true;
+          },
+        },
+        {
+          kind: 'press',
+          id: 'delete',
+          label: 'Delete',
+          glyph: 'trash',
+          danger: true,
+          onPress: (): void => {
+            done.push('delete');
+          },
+        },
+      ],
+    };
+  };
+  const names = (view: Mounted['view']): (string | null)[] =>
+    view
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+  test('with room for all nothing is in “⋯”; a pixel less, the last action goes in, and comes back with the room', async () => {
+    room = barRoom(ROOM_FOR_ALL);
+    const { view } = await mount({ actions: threeActions().actions });
+    expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
+    room.resize(ROOM_FOR_ALL - 1);
+    expect(names(view)).toEqual(['Status', 'Priority', 'More', 'Clear selection']);
+    room.resize(120);
+    expect(names(view)).toEqual(['Status', 'More', 'Clear selection']);
+    room.resize(ROOM_FOR_ALL);
+    expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
+  });
+
+  test('the focus goes with a button into “⋯” and back out; a focus elsewhere is left alone', async () => {
+    room = barRoom(ROOM_FOR_ALL);
+    const { view } = await mount({ actions: threeActions().actions });
+    act(() => {
+      view.getByRole('button', { name: 'Delete' }).focus();
+    });
+    room.resize(120);
+    expectFocusOn(view.getByRole('button', { name: 'More' }));
+    room.resize(ROOM_FOR_ALL);
+    expectFocusOn(view.getByRole('button', { name: 'Priority' }));
+    act(() => {
+      view.getByRole('button', { name: 'Clear selection' }).focus();
+    });
+    room.resize(120);
+    expectFocusOn(view.getByRole('button', { name: 'Clear selection' }));
+  });
+
+  test('what could not be changed takes the count’s place where there is no room for both', async () => {
+    const failure = { count: 1, onRetry: (): void => undefined };
+    room = barRoom(ROOM_FOR_ALL + 200);
+    const { view } = await mount({ actions: threeActions().actions, failure });
+    const count = view.getByRole('toolbar').querySelector('span');
+    expect(count?.textContent).toBe('2 selected');
+    expect(count?.classList.contains('hidden')).toBe(false);
+    // Status, "⋯", what could not be changed, the line and Clear: 370, and 80 more for the count.
+    room.resize(16 + 370);
+    expect(names(view)).toEqual(['Status', 'More', 'Retry', 'Clear selection']);
+    expect(count?.classList.contains('hidden')).toBe(true);
+    room.resize(16 + 450);
+    expect(count?.classList.contains('hidden')).toBe(false);
+  });
+
+  test('in “⋯” a menu is a submenu that keeps its keys, and Delete is done once the menu has gone', async () => {
+    room = barRoom(120);
+    const { actions, done } = threeActions();
+    const { view } = await mount({ actions });
+    const more = view.getByRole('button', { name: 'More' });
+    more.focus();
+    await person().keyboard('{Enter}');
+    const menu = await view.findByRole('menu', { name: 'More' });
+    // Over the toasts, which stand where it opens: under one it could not be pressed.
+    expect(menu.className).toContain('z-toast');
+    act(() => {
+      within(menu).getByRole('menuitem', { name: 'Priority' }).focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    const priorities = await view.findByRole('menu', { name: 'Priority' });
+    // Another key does nothing; the menu's own key chooses, and closes it whole.
+    fireEvent.keyDown(priorities, { key: '9' });
+    expect(done).toEqual([]);
+    fireEvent.keyDown(priorities, { key: '2' });
+    expect(done).toEqual(['high']);
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull();
+    });
+
+    await person().click(more);
+    await person().click(await view.findByRole('menuitem', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(done).toEqual(['high', 'delete']);
+    });
+    expect(view.queryByRole('menu')).toBeNull();
+    expectFocusOn(more);
+  });
+
+  test('while a change runs its actions say so and neither a menu nor “⋯” opens', async () => {
+    room = barRoom(ROOM_FOR_ALL - 1);
+    const { view } = await mount({ actions: threeActions().actions, waiting: true });
+    for (const name of ['Priority', 'More']) {
+      const button = view.getByRole('button', { name });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      await person().click(button);
+      expect(view.queryByRole('menu')).toBeNull();
+    }
   });
 });

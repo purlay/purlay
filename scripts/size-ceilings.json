@@ -774,9 +774,6 @@
       "functions": [1150, 200],
       "complexity": [41, 25, 24]
     },
-    "apps/web/src/features/projects/views/bulk-bar.tsx": {
-      "functions": [260]
-    },
     "apps/web/src/features/projects/views/calendar-day-list.tsx": {
       "functions": [170]
     },
@@ -848,8 +845,8 @@
       "complexity": [40, 36]
     },
     "apps/web/src/features/projects/views/view-bar.tsx": {
-      "lines": [1100],
-      "functions": [550],
+      "lines": [1050],
+      "functions": [525],
       "complexity": [23]
     },
     "apps/web/src/features/push/push.tsx": {

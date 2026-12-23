@@ -18,7 +18,7 @@ import {
   type ValueField,
   type ValuesPatch,
 } from './fields/field-values';
-import { CONFLICT_TOAST_MS } from './item-description';
+import { CONFLICT_TOAST_MS } from './use-description-toasts';
 import { ChangedChip } from './item-fields';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
 import { useWorkToast } from './parts/work-toast';

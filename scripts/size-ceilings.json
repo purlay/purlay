@@ -659,10 +659,6 @@
       "functions": [280],
       "complexity": [23]
     },
-    "apps/web/src/features/projects/item-description.tsx": {
-      "functions": [230],
-      "depth": [4, 4, 4]
-    },
     "apps/web/src/features/projects/item-links.tsx": {
       "lines": [850],
       "functions": [390, 220]

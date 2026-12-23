@@ -40,6 +40,7 @@ import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
 import { blockedRefusal, blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
+import { forgetUnsavedDescriptions } from './unsaved-descriptions';
 
 installDom();
 
@@ -56,6 +57,9 @@ await mock.module('../content/editing/rich-editor', () => ({
 afterAll(async () => {
   await mock.module('../content/editing/rich-editor', () => realEditor);
 });
+
+// A description still unsaved as a test ends is kept for the page's life, which here is the whole file's.
+afterEach(forgetUnsavedDescriptions);
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
 const clearToasts = async (): Promise<void> => {
@@ -1861,10 +1865,15 @@ describe('the description, when it cannot be saved', () => {
 
   test('a refusal, an item that cannot be read again, and a save that never settles are each said', async () => {
     const refused = (failure: ApiError) => (): Promise<ChangedWorkItem> => Promise.reject(failure);
-    for (const [update, current] of [
-      [refused(new ApiError(0, 'NETWORK', 'offline')), recordOf(ROW)],
-      [refused(STALE), null],
-      [refused(STALE), recordOf(ROW, { updatedAt: THEIRS_AT })],
+    const kept = /^The description wasn’t saved\. Your text is kept here/;
+    for (const [update, current, said] of [
+      [
+        refused(new ApiError(0, 'NETWORK', 'offline')),
+        recordOf(ROW),
+        /^The change was not saved\./,
+      ],
+      [refused(STALE), null, kept],
+      [refused(STALE), recordOf(ROW, { updatedAt: THEIRS_AT }), kept],
     ] as const) {
       let reads = 0;
       const { view } = await draw({
@@ -1882,9 +1891,10 @@ describe('the description, when it cannot be saved', () => {
       await person().type(await descriptionOf(view), 'Not');
       await person().click(panel.getByRole('button', { name: 'Save' }));
       await settle();
-      expect(view.getByText(/^The change was not saved\./)).toBeDefined();
+      expect(view.getByText(said)).toBeDefined();
       await clearToasts();
       view.unmount();
+      forgetUnsavedDescriptions();
     }
   });
 });

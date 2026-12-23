@@ -141,12 +141,13 @@ test.describe('the sign-in card', () => {
       await arrive(page, (route) => answer(route));
       await send(page);
       await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
-      await expect(page).toHaveScreenshot(`sign-in-wrong${name}.png`, STILL);
+      // Soft: a difference fails the test all the same, and the pictures after it are still taken and compared.
+      await expect.soft(page).toHaveScreenshot(`sign-in-wrong${name}.png`, STILL);
       answer = asksForTheCode;
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.locator('[data-step]')).toHaveCount(1);
       await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
-      await expect(page).toHaveScreenshot(`sign-in-code${name}.png`, STILL);
+      await expect.soft(page).toHaveScreenshot(`sign-in-code${name}.png`, STILL);
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(page).toHaveScreenshot(`sign-in-code-phone${name}.png`, STILL);
     });

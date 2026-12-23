@@ -184,7 +184,8 @@ test.describe('a reference to a work item in a message', () => {
     await expect(body.locator('[data-item-reference="item"]')).toHaveCount(titles.length + 1);
     await expect(body.locator('[data-item-reference="unavailable"]')).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
-    await expect(body).toHaveScreenshot('item-reference-chips.png');
+    // Soft: a difference fails the test all the same, and the card's picture below is still taken and compared.
+    await expect.soft(body).toHaveScreenshot('item-reference-chips.png');
     await body.locator('[data-item-reference="item"]').first().hover();
     const card = page.getByRole('group', { name: titles[0] ?? '' });
     await expect(card).toBeVisible();

@@ -18,10 +18,8 @@
  * in them. Every figure is also written as JSON (`test-results/performance/`) and attached to the
  * report (`info.annotations`), where a regression that is still under the line can be seen.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, test } from './fixtures';
-import { history, isNarrow, onEngine, writeInParallel } from './support';
+import { history, isNarrow, onEngine, record, writeInParallel } from './support';
 
 /** The p-th percentile (nearest rank) of a list of numbers. */
 const percentile = (values: readonly number[], p: number): number => {
@@ -43,13 +41,6 @@ const summary = (values: readonly number[]): { p50: number; p95: number; max: nu
   p95: percentile(values, 95),
   max: Math.max(...values),
 });
-
-/** One JSON per figure and project, so a run leaves numbers behind. */
-const record = (name: string, project: string, numbers: unknown): void => {
-  const folder = join(import.meta.dirname, '..', 'test-results', 'performance');
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}-${project}.json`), JSON.stringify(numbers, null, 2));
-};
 
 test.describe('cold load', () => {
   test('to an interactive channel with a warm cache is under a second and a half', async ({
@@ -88,7 +79,7 @@ test.describe('cold load', () => {
         loadEventEnd: entry?.loadEventEnd ?? -1,
       };
     });
-    record('cold-load', info.project.name, { elapsed, all: loads, ...navigation });
+    record('cold-load', info, { elapsed, all: loads, ...navigation });
     info.annotations.push({
       type: 'cold-load',
       description: `${elapsed.toFixed(0)} ms to an interactive channel, the median of five (ttfb ${navigation.responseStart.toFixed(0)}, dom interactive ${navigation.domInteractive.toFixed(0)}, load ${navigation.loadEventEnd.toFixed(0)})`,
@@ -170,7 +161,7 @@ test.describe('interaction latency', () => {
       toDocument: summary(marks.map((mark) => mark.dom - mark.down)),
       toNextFrame: summary(marks.map((mark) => mark.frame - mark.down)),
     };
-    record('keystroke-to-paint', info.project.name, numbers);
+    record('keystroke-to-paint', info, numbers);
     info.annotations.push({
       type: 'keystroke-to-paint',
       description: `row in the document p95 ${numbers.toDocument.p95.toFixed(1)} ms · carried by a frame p95 ${numbers.toNextFrame.p95.toFixed(1)} ms`,
@@ -246,7 +237,7 @@ test.describe('interaction latency', () => {
       await page.waitForTimeout(60);
     }
     const numbers = summary(timings);
-    record('channel-switch', info.project.name, { ...numbers, all: timings });
+    record('channel-switch', info, { ...numbers, all: timings });
     info.annotations.push({
       type: 'channel-switch',
       description: `p50 ${numbers.p50.toFixed(1)} ms · p95 ${numbers.p95.toFixed(1)} ms · max ${numbers.max.toFixed(1)} ms`,
@@ -350,7 +341,7 @@ test.describe('long scrolls and memory (measured and reported)', () => {
       },
       memory: { beforeMB: before / 1e6, afterMB: after / 1e6, growthMB: (after - before) / 1e6 },
     };
-    record('fling-and-memory', info.project.name, numbers);
+    record('fling-and-memory', info, numbers);
     info.annotations.push({
       type: 'fling',
       description: `${String(scrolled.frames)} frames over ${String(scrolled.rows)} rows: ${String(longTasks.length)} long task(s), longest ${numbers.fling.longestMs.toFixed(0)} ms`,

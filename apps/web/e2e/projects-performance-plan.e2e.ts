@@ -32,7 +32,6 @@ import {
   PROFILES,
   refreshInterval,
   runName,
-  say,
   SCROLL_PX_PER_SECOND,
   SCROLL_SECONDS_EACH_WAY,
   slowed,
@@ -45,7 +44,7 @@ import {
   WORLD_ITEMS,
 } from './projects-measuring';
 import { chooseView, snapshotOf } from './projects-world';
-import { isNarrow, onEngine } from './support';
+import { isNarrow, onEngine, say } from './support';
 
 /**
  * The Timeline's links (D-403): each leaf blocks the next `TIMELINE_SPREAD`, a DAG of the size the grid is held to (10 000 links
@@ -184,7 +183,7 @@ test.describe('a project of 5 000 items (design §6.23): the Timeline and the Ca
       };
       say(
         `projects-timeline${links === 0 ? '' : '-links'}-cpu${String(profile.cpu)}`,
-        info.project.name,
+        info,
         numbers,
       );
       framesUnderTheLine(numbers.scroll, profile, 'Timeline scroll down');
@@ -281,7 +280,7 @@ test.describe('a project of 5 000 items (design §6.23): the Timeline and the Ca
           cachedToFrame: summary(switches.cached.map((one) => one.toFrame)),
         },
       };
-      say(runName('calendar', 0, profile), info.project.name, numbers);
+      say(runName('calendar', 0, profile), info, numbers);
 
       framesUnderTheLine(numbers.drag, profile, 'chip drag');
       if (profile.cpu === 1) {
@@ -437,7 +436,7 @@ test.describe('a Board column of a typical project, every card drawn (D-369)', (
           longestTask: longest(cancelLong),
         },
       };
-      say(`projects-board-column-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      say(`projects-board-column-cpu${String(profile.cpu)}`, info, numbers);
 
       underTheLine(numbers.hover.longestTask, profile.longTask, 'hover: longest task');
       underTheLine(numbers.press.longestTask, profile.longTask, 'press: longest task');
@@ -505,7 +504,7 @@ test.describe('the New item split on a project of 5 000 items (buttons v1 §9)',
         refreshIntervalMs: refresh,
         split: framesOf(pressed.frames, pressed.long),
       };
-      say(`projects-buttons-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      say(`projects-buttons-cpu${String(profile.cpu)}`, info, numbers);
       framesUnderTheLine(numbers.split, profile, 'New item split');
     });
   }
@@ -650,7 +649,7 @@ test.describe('the List with Labels shown on a project of 5 000 items (D-439)', 
         toFrame: summary(byPriority.map((one) => one.toFrame)),
       },
     };
-    say(runName('list-labels', 0, profile), info.project.name, numbers);
+    say(runName('list-labels', 0, profile), info, numbers);
     framesUnderTheLine(numbers.scroll, profile, 'List scroll, Labels shown');
     underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a labels editor: to its frame');
     underTheLine(

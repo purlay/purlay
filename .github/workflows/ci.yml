@@ -506,14 +506,13 @@ jobs:
     # suite rather than after it, so measuring alone adds no time to the run.
     # A project's suite is one to three shards (#1713, `SUITE_SHARDS`), by how much of it the project takes (D-495): the
     # two that take everything have three and two, those that take only the tests that look have two and one. Each runner
-    # keeps two workers, so a test competes for a runner exactly as before. The measurements are two shards too, by file and
-    # not by test (`MEASURING_SHARDS`, `playwright.config.ts`): one pass of them took 10 to 11.6 minutes, and a regression measured
-    # again a second pass, which cancelled the job at 20. The second and third shards are the projects' 5 000-item world,
-    # in two files because its one file was the longest leg of the run (7.7 minutes of measuring against 4.5 for the
-    # first shard); the narrow projects do not measure it, so they keep one leg, as `exclude` says. A third
-    # shard is `include`d, not listed. A measuring leg whose
-    # numbers regressed twice measures main's code as a third pass (D-443): a shard-2 pass took 4.4 to 5.3 minutes, so on the
-    # slow runner that needs it three passes and main's install come to about 18 minutes, and the measuring legs get 25.
+    # keeps two workers, so a test competes for a runner exactly as before. The measurements are taken in one theme, the
+    # dark one (D-497), and are three shards, by file and not by test (`MEASURING_SHARDS`, `playwright.config.ts`). The second
+    # and third are the projects' 5 000-item world, in two files because its one file was the longest leg of the run; the
+    # narrow project does not measure it, so it keeps one leg, as `exclude` says. A third shard is `include`d, not listed.
+    # A measuring leg whose numbers jumped runs the tests that took them up to six times more, main's and the change's in
+    # turn: with every judged test of the second shard to be run again that is 27 minutes, on a slow runner whose pass took
+    # 10, so the measuring legs get 50. A leg with nothing to run again takes 5 to 13.
     strategy:
       fail-fast: false
       matrix:
@@ -527,9 +526,10 @@ jobs:
           - project: chromium-dark-narrow
             part: measurements
             shard: 2
+          - project: chromium-light
+            part: measurements
           - project: chromium-light-narrow
             part: measurements
-            shard: 2
         include:
           - project: chromium-dark
             part: suite
@@ -537,11 +537,8 @@ jobs:
           - project: chromium-dark
             part: measurements
             shard: 3
-          - project: chromium-light
-            part: measurements
-            shard: 3
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ matrix.part == 'measurements' && 40 || 20 }}
+    timeout-minutes: ${{ matrix.part == 'measurements' && 50 || 20 }}
     permissions:
       contents: read
       # The runs, caches and artifacts a proof is checked against (D-399, `scripts/ci-proof.ts`).
@@ -638,9 +635,8 @@ jobs:
 
       # Cold load, keystroke to paint and the channel switch (D-49), as the tests above measured
       # them: blocking on a regression against the slowest of main's last runs of this project, never on the line,
-      # which a hosted runner sits far above. A regression is measured again, alone, and fails only if it
-      # repeats (`--remeasure`, D-227) and is past main measured on this runner too (D-443). Kept and shared as the
-      # latency budgets are (#73).
+      # which a hosted runner sits far above. A number that jumped is only suspected by this look: it fails when it is
+      # slower than main measured in turn with it on this runner (D-497). Kept and shared as the latency budgets are (#73).
       - name: the last browser measurement on main
         id: baseline
         if: matrix.part == 'measurements'
@@ -683,13 +679,14 @@ jobs:
       - name: the browser budgets hold against main's last measurement
         id: budget
         if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --remeasure --needs-main
-      # Numbers that regressed on both looks are judged once more, against main measured on this same runner (D-443, #1933):
-      # main's kept runs were measured on other machines, and a slow one measured the projects' List at three times them,
-      # twice, with no change to the projects. A slow machine slows main as much; a slower change is slower than main
-      # wherever it runs. Main is the commit `api-measurements` measures as main (`ci:latency-reference`): a pull request's
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --needs-main
+      # Numbers that jumped are judged against main on this same runner (D-443, #1933): main's kept runs were measured on
+      # other machines, and a slow one measured the projects' List at three times them with no change to the projects. A slow
+      # machine slows main as much; a slower change is slower than main wherever it runs. One trial of each is not enough:
+      # the same code measured twice on one runner differed by 30%. The tests that took those numbers, and no others, are run
+      # for main and for the change in turn, and the middle of each is compared (D-497). Main is the commit `api-measurements` measures as main (`ci:latency-reference`): a pull request's
       # base, a queue entry's group base, a push the last commit whose push passed these measurements, so a regression that
-      # reached main is still measured against the code before it. Only a run that regressed twice pays for these steps.
+      # reached main is still measured against the code before it. Only a run whose numbers jumped pays for these steps.
       - name: the last commit whose push passed these measurements
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true' && github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -718,17 +715,9 @@ jobs:
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
-      - name: main's browser measurements, alone on this runner
+      - name: the browser budgets hold against main measured in turn on this runner
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        working-directory: .budget/main-source
-        run: bun run test:e2e -- --workers=1
-        env:
-          PURLAY_E2E_PROJECT: ${{ matrix.project }}
-          PURLAY_E2E_PERFORMANCE: only
-          PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}
-      - name: the browser budgets hold against main measured on this runner
-        if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main .budget/main-source/apps/web/test-results/performance
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source
       # The numbers themselves, when they held: main's push of the commit a queue entry measured takes them from here (D-472).
       # Not those of a machine so slow that main was measured beside it, which no history holds (D-443).
       - name: keep the numbers this leg took
@@ -777,14 +766,14 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
-      # Main's numbers on this runner, beside the report, when the third look failed the leg (D-443). An artifact of its
-      # own: a path outside `apps/web` in the report would move every report's files under `apps/web/`.
-      - name: keep main's measurements on this runner
-        if: failure() && matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
+      # Every trial of main and of the change, whichever way the verdict went: how much one runner swings, and how often an
+      # unchanged number is suspected, is read from these (D-497).
+      - name: keep the trials on this runner
+        if: "!cancelled() && matrix.part == 'measurements' && steps.budget.outputs.main == 'true'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: main-measurements-${{ matrix.project }}-${{ matrix.shard }}
-          path: .budget/main-source/apps/web/test-results/performance
+          name: browser-trials-${{ matrix.project }}-${{ matrix.shard }}
+          path: .budget/browser-trials.json
           include-hidden-files: true
           retention-days: 7
 

@@ -6,10 +6,9 @@
  * (`MEASURING_SHARDS`, `playwright.config.ts`). Each measurement keeps the name it was written under.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
-import { expect, test, type Newcomer } from './fixtures';
+import { expect, type Newcomer } from './fixtures';
 import type { ApiClient } from './support';
 
 export const ITEMS = 5_000;
@@ -76,12 +75,6 @@ export const summary = (values: readonly number[]): { p50: number; p95: number; 
 /** D-49: the line on a person's machine; on a shared runner `budget:browser` judges the number against main's. */
 export const underTheLine = (value: number, line: number, what: string): void => {
   if (process.env['CI'] === undefined) expect(value, what).toBeLessThanOrEqual(line);
-};
-
-const record = (name: string, project: string, numbers: unknown): void => {
-  const folder = join(import.meta.dirname, '..', 'test-results', 'performance');
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}-${project}.json`), JSON.stringify(numbers, null, 2));
 };
 
 /** The large project, in the workspace given, made and held by its one person. */
@@ -436,10 +429,4 @@ export const slowed = async (cdp: CDPSession, rate: number): Promise<void> => {
 export const framesUnderTheLine = (frames: Frames, profile: Profile, what: string): void => {
   underTheLine(frames.frames.p95, profile.frameP95 + JITTER_MS, `${what}: frame p95`);
   underTheLine(frames.longestTask, profile.longTask, `${what}: longest task`);
-};
-
-export const say = (name: string, project: string, numbers: unknown): void => {
-  record(name, project, numbers);
-  test.info().annotations.push({ type: name, description: JSON.stringify(numbers) });
-  process.stdout.write(`${name} ${project} ${JSON.stringify(numbers)}\n`);
 };

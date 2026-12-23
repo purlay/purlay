@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--remeasure] [--needs-main | --main <folder> | --promote]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> | --promote]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -16,26 +16,22 @@
  * **The machine is taken out first** (D-473): most of what a number swings between runs is the machine's speed, which all of a
  * run's numbers share, so it is read from them and divided out of the run and of main's (`budget-browser-machine.ts`).
  *
- * **A regression must happen twice** (D-227): with `--remeasure`, a run that regressed is measured again,
- * alone — the measuring tests by themselves, on one worker — and fails only if that regresses too. A real
- * slowdown shows again on the next measurement; a runner's bad minute does not. Measuring again that
- * fails, or that measures nothing, is a failure, never a pass.
- *
- * **What regressed twice is judged against main on the same runner** (D-443, #1933). A slow machine is not a bad minute:
- * one measured the projects' List at 4× CPU at three times main's kept numbers, twice, with no change to the projects. So
- * a run whose numbers regressed on both looks asks for main's code to be measured on this runner (`--needs-main`), and the
- * verdict (`--main <folder>`) fails a number only if it is also past the limit of main's own number there: a slow machine
- * slows main as much, a slower change is slower than main wherever it runs. Main measured nothing there is a failure, and a
- * run cleared by main is never kept, so the history stays what normal runners measure.
+ * **What jumped is judged against main on the same runner** (D-497, before it D-227 and D-443). A run can be slow for its
+ * machine or for a bad minute, and neither is a change. So a run whose numbers jumped asks for main's code (`--needs-main`),
+ * and the verdict (`--main-source <checkout>`) measures the tests behind those numbers again, main and the change in turn, up
+ * to three times each, and compares the middle of each side (`budget-browser-trials.ts`): a slow machine slows main as much,
+ * a slower change is slower than main wherever it runs. A trial that fails, or a number either side did not measure, is a
+ * failure and never a pass, and a run cleared by main is never kept, so the history stays what normal runners measure.
  *
  * **Main does not measure again a commit the merge queue measured** (D-472): `--promote` takes the queue's numbers into
  * main's history as main's own would be, after whatever main has kept since. It is no verdict, the queue gave that: numbers
  * past the limit of the history by now are left out of it and fail nothing. It says which (`kept`), so that a commit whose
  * numbers were left out does not become the one the next regression on main is measured against.
  */
-import { readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { machineOf, type Machine } from './budget-browser-machine';
+import { jumpedOnOneMachine, machineOf, type Machine } from './budget-browser-machine';
+import { forget, inTurn, judgeTrials, runTests } from './budget-browser-trials';
 import { optionOf } from './budget-latency';
 import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
 import { handOver } from './pipeline-answer';
@@ -345,15 +341,12 @@ export const measured = async (
 export const HISTORY_LENGTH = 5;
 const STEADY_FROM = 3;
 const STEADY_FACTOR = REGRESSION_FACTOR;
-const UNSTEADY_FACTOR = 2;
 /**
- * What a jump must clear besides the factor when no difference between machines is in it (D-473): 10 and 20 ms are that
- * difference's, and hid a keystroke gone from 9 to 18 ms. Without it a number of 10 ms swings by about one.
+ * The factor once the machine is taken out of both sides. Past it nothing has failed yet: main is measured beside the change
+ * and judges (D-497), so this look may be suspicious of more than it could fail by itself.
  */
-const SAME_MACHINE_SPREAD_MS = 5;
-const SAME_MACHINE_FLOOR_MS = 10;
-const jumpedOnOneMachine = (value: number, before: number, factor: number): boolean =>
-  jumped(value, before, factor, SAME_MACHINE_SPREAD_MS, SAME_MACHINE_FLOOR_MS);
+const SUSPICIOUS_FACTOR = 1.2;
+const UNSTEADY_FACTOR = 2;
 /** A run slower than this in all its numbers is not put down to the machine: a change can slow everything. */
 const SLOWEST_MACHINE = 1.5;
 /** So many numbers past the slowest main measured are not put down to it either. */
@@ -412,7 +405,7 @@ const pastTheLine = (
     const value = now[name];
     const past = history.flatMap((run) => run[name] ?? []);
     if (value === undefined || past.length === 0) continue;
-    const factor = past.length >= STEADY_FROM ? STEADY_FACTOR : UNSTEADY_FACTOR;
+    const steady = past.length >= STEADY_FROM;
     const free = machine?.without(name, frames, value) ?? value;
     const before = slowest(
       history.flatMap((run, at) => {
@@ -421,11 +414,13 @@ const pastTheLine = (
       }),
     );
     judged.set(name, {
-      plain: jumped(value, slowest(past), factor),
+      plain: jumped(value, slowest(past), steady ? STEADY_FACTOR : UNSTEADY_FACTOR),
       alone: {
         value: free,
         before,
-        past: machine !== undefined && jumpedOnOneMachine(free, before, factor),
+        past:
+          machine !== undefined &&
+          jumpedOnOneMachine(free, before, steady ? SUSPICIOUS_FACTOR : UNSTEADY_FACTOR),
       },
     });
   }
@@ -442,7 +437,7 @@ const pastTheLine = (
 
 /**
  * The lines to print, and whether the run regressed against the history, if there is one: `pastLimit` names the numbers
- * that jumped, which main measured on the same runner can still clear; `missing`, a number main measured and this run did
+ * that jumped, which main measured on the same runner judges; `missing`, a number main measured and this run did
  * not, which it cannot.
  */
 export const judge = (
@@ -496,89 +491,28 @@ export const judge = (
   return { regressed: missing || pastLimit.length > 0, pastLimit, missing, lines };
 };
 
-/**
- * The third look (D-443): each number that jumped on both looks, against main's own number measured on the same runner,
- * by the steady rule. One machine: no spread between machines to allow for. A number main did not measure there cannot
- * be cleared by it. The numbers that held are printed beside main's, for whoever reads the run, and not judged: this
- * look clears a slow machine, it is not another chance to fail.
- */
-export const againstMain = (
-  now: Measured,
-  onRunner: Measured,
-  pastLimit: readonly string[],
-  shard?: Shard,
-): { readonly regressed: boolean; readonly lines: readonly string[] } => {
-  let regressed = false;
-  const lines: string[] = [];
-  for (const { name, context } of ownedBy(shard)) {
-    const value = now[name];
-    const mainValue = onRunner[name];
-    if (value === undefined || context === true) continue;
-    if (!pastLimit.includes(name)) {
-      if (mainValue !== undefined)
-        lines.push(
-          `${name}: ${value.toFixed(1)} ms, main ${mainValue.toFixed(1)} ms (held, not judged)`,
-        );
-      continue;
-    }
-    if (mainValue === undefined) {
-      regressed = true;
-      lines.push(`${name}: ${value.toFixed(1)} ms, main did not measure it here — REGRESSED`);
-      continue;
-    }
-    const worse = jumpedOnOneMachine(value, mainValue, STEADY_FACTOR);
-    if (worse) regressed = true;
-    lines.push(
-      `${name}: ${value.toFixed(1)} ms, main ${mainValue.toFixed(1)} ms${worse ? ' — REGRESSED' : ''}`,
-    );
-  }
-  return { regressed, lines };
-};
-
-/**
- * The measuring tests again, alone, for one project (D-227): only the files that write a measurement
- * (`PURLAY_E2E_PERFORMANCE=only`, `playwright.config.ts`) on one worker, so nothing else competes for
- * the machine while they measure. Answers the exit code.
- */
-export const measureAlone = async (
-  project: string,
-  shard: Shard | undefined,
-  spawn: (
-    command: string[],
-    options: {
-      env: Record<string, string | undefined>;
-      stdout: 'inherit';
-      stderr: 'inherit';
-    },
-  ) => { readonly exited: Promise<number> } = Bun.spawn,
-): Promise<number> =>
-  await spawn(['bun', '--no-env-file', 'run', 'test:e2e', '--', '--workers=1'], {
-    env: {
-      ...process.env,
-      PURLAY_E2E_PROJECT: project,
-      PURLAY_E2E_PERFORMANCE: 'only',
-      PURLAY_E2E_MEASURING_SHARD: shard === undefined ? undefined : String(shard),
-    },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  }).exited;
-
-/** Removes what the project measured, so what is read after measuring again is never the first run's. */
-const forget = async (folder: string, project: string, shard?: Shard): Promise<void> => {
-  for (const file of new Set(ownedBy(shard).map((measure) => measure.file))) {
-    await rm(join(folder, `${file}-${project}.json`), { force: true });
+/** The test that wrote `file`, by its full title, as the browser tests keep it beside the numbers (`record`, `support.ts`). */
+const testOf = async (folder: string, file: string, project: string): Promise<string> => {
+  const name = `${file}-${project}.test.txt`;
+  try {
+    return (await readFile(join(folder, name), 'utf8')).trim();
+  } catch (error) {
+    throw new Error(`${name} does not say which test measured it`, { cause: error });
   }
 };
 
+/** Every trial of the last look, for whoever reads a run that failed. */
+const TRIALS_FILE = '.budget/browser-trials.json';
+
 /**
- * The command: read, judge against `--keep` if it exists — with `--remeasure`, measure a regression again
- * and judge that — and keep the run judged last only if it passed. A run whose last look regressed on its numbers alone
- * is then judged against main measured on this runner (`--main`); with `--needs-main` the command says only that main must
- * be measured (`main=true` in `outputs`) and passes, so the pipeline can measure main before that verdict.
+ * The command: read, judge against `--keep` if it exists, and keep the run only if it passed. A run whose numbers jumped is
+ * judged against main measured on this runner (`--main-source`); with `--needs-main` the command says only that main's code
+ * is needed (`main=true` in `outputs`) and passes, so the pipeline can fetch it before that verdict.
  */
 export const main = async (
   args: readonly string[],
-  remeasure: (project: string, shard: Shard | undefined) => Promise<number> = measureAlone,
+  measureAgain: typeof runTests = runTests,
+  trialsFile: string = TRIALS_FILE,
 ): Promise<{
   readonly lines: readonly string[];
   readonly code: number;
@@ -595,32 +529,14 @@ export const main = async (
     };
   }
   const folder = optionOf(args, '--from') ?? FROM;
-  let now = await measured(folder, project, shard);
+  const now = await measured(folder, project, shard);
   if (Object.keys(now).length === 0) {
     return { lines: [`budget:browser — nothing was measured for ${project}`], code: 1 };
   }
   const keepFile = optionOf(args, '--keep');
   const kept = keepFile === undefined ? undefined : await readJson(keepFile);
   const history = kept === undefined ? null : historyOf(kept);
-  let last = judge(now, history, shard);
-  let { regressed, lines } = last;
-  if (regressed && args.includes('--remeasure')) {
-    await forget(folder, project, shard);
-    const exit = await remeasure(project, shard);
-    if (exit !== 0) {
-      const failed = `first measurement regressed; measuring again failed (exit ${String(exit)})`;
-      return { lines: [...lines, failed], code: 1 };
-    }
-    now = await measured(folder, project, shard);
-    if (Object.keys(now).length === 0) {
-      const empty = `first measurement regressed; nothing was measured again for ${project}`;
-      return { lines: [...lines, empty], code: 1 };
-    }
-    last = judge(now, history, shard);
-    regressed = last.regressed;
-    lines = [...lines, 'first measurement regressed; measured again alone:', ...last.lines];
-  }
-  const asking = args.includes('--needs-main');
+  const { regressed, missing, pastLimit, lines: judged } = judge(now, history, shard);
   // A regression is not adopted: the next run is judged against the runs that passed. The step that asks for main keeps
   // what held, and the verdict after it is only ever given a run that did not.
   if (keepFile !== undefined && !regressed) {
@@ -631,8 +547,8 @@ export const main = async (
     keepFile !== undefined && history === null
       ? ['no baseline yet: this run is recorded, nothing compared']
       : [];
-  lines = [...said, ...lines];
-  if (args.includes('--promote') && !last.missing) {
+  const lines = [...said, ...judged];
+  if (args.includes('--promote') && !missing) {
     const left =
       'not kept: past the limit of the history, which stays what ordinary runners measured (D-443)';
     return {
@@ -641,26 +557,42 @@ export const main = async (
       outputs: { kept: String(!regressed) },
     };
   }
-  if (!regressed || last.missing) return { lines, code: regressed ? 1 : 0 };
-  if (asking) {
-    const next = 'the numbers regressed: main is measured on this runner next, and judges them';
+  if (!regressed || missing) return { lines, code: regressed ? 1 : 0 };
+  if (args.includes('--needs-main')) {
+    const next = 'the numbers jumped: main is measured beside them on this runner next, and judges';
     return { lines: [...lines, next], code: 0, outputs: { main: 'true' } };
   }
-  const mainFolder = optionOf(args, '--main');
-  if (mainFolder === undefined) return { lines, code: 1 };
-  const onRunner = await measured(mainFolder, project, shard, true);
-  if (Object.keys(onRunner).length === 0) {
-    const none = `main was not measured on this runner: nothing in ${mainFolder}`;
-    return { lines: [...lines, none], code: 1 };
-  }
-  const third = againstMain(now, onRunner, last.pastLimit, shard);
+  const mainSource = optionOf(args, '--main-source');
+  if (mainSource === undefined) return { lines, code: 1 };
+
+  const titles = new Map<string, string>();
+  for (const { name, file } of ownedBy(shard))
+    if (pastLimit.includes(name)) titles.set(name, await testOf(folder, file, project));
+  const files = ownedBy(shard).map(({ file }) => file);
+  let failed: string | undefined;
+  const trials = await inTurn(pastLimit, async (side, names) => {
+    if (failed !== undefined) return {};
+    const [source, written] =
+      side === 'main' ? [mainSource, join(mainSource, FROM)] : ['.', folder];
+    await forget(written, project, files);
+    const asked = new Set(names.flatMap((name) => titles.get(name) ?? []));
+    const exit = await measureAgain(source, { project, shard }, [...asked]);
+    if (exit !== 0) {
+      failed = `measuring ${side} again failed (exit ${String(exit)})`;
+      return {};
+    }
+    return await measured(written, project, shard, side === 'main');
+  });
+  await Bun.write(trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
+  if (failed !== undefined) return { lines: [...lines, failed], code: 1 };
+  const verdict = judgeTrials(trials);
   return {
     lines: [
       ...lines,
-      'the numbers regressed; against main measured on this runner:',
-      ...third.lines,
+      'the numbers jumped; the middle of their trials, main and the change measured in turn on this runner:',
+      ...verdict.lines,
     ],
-    code: third.regressed ? 1 : 0,
+    code: verdict.regressed ? 1 : 0,
   };
 };
 

@@ -13,11 +13,10 @@
  * `test-results/performance/`, as `performance.e2e.ts` writes its own (D-49).
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { messageId } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { apiAs, isNarrow, onEngine, type Persona, type Tenant, wallClock } from './support';
+import { apiAs, isNarrow, onEngine, record, type Persona, type Tenant, wallClock } from './support';
 
 const HISTORY = 10_000;
 const BURST = 30;
@@ -35,12 +34,6 @@ const percentile = (values: readonly number[], p: number): number => {
 
 const underTheLine = (value: number, line: number): void => {
   if (process.env['CI'] === undefined) expect(value).toBeLessThanOrEqual(line);
-};
-
-const record = (name: string, project: string, numbers: unknown): void => {
-  const folder = join(import.meta.dirname, '..', 'test-results', 'performance');
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}-${project}.json`), JSON.stringify(numbers, null, 2));
 };
 
 /**
@@ -248,7 +241,7 @@ test.describe('the chat feed moves, and a burst is drawn still (UX §9, D-366)',
         rose: row.rose,
         createdAt: sent.find((message) => message.id === row.id)?.createdAt ?? null,
       }));
-    record('chat-feed-burst', info.project.name, { ...numbers, arrivals });
+    record('chat-feed-burst', info, { ...numbers, arrivals });
     test.info().annotations.push({ type: 'numbers', description: JSON.stringify(numbers) });
 
     // A burst is drawn still: a burst row rises only as the first of it, or alone after a pause the feed reads as the

@@ -1,7 +1,7 @@
 # The project board's Status, kept in step with the work (bun run queue --apply), and what an open issue
 # still lacks, said in one comment on it (bun run issues:check). Once a day also the versions that are out:
-# what is still open in one goes to the next, and its milestone is closed (bun run release:milestone); and
-# the labels are made those of the set (bun run labels:sync).
+# what is still open in one goes to the next, and its milestone is closed (bun run release:milestone);
+# the labels are made those of the set (bun run labels:sync); and the flaky tests nobody took in their working day are said (bun run flaky:check).
 #
 # Status is derived, not moved by hand: an assignee makes an issue In progress, an open pull request
 # that closes it makes it In review, an open blocker keeps it in the Backlog. A pull request that closes
@@ -160,6 +160,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+      # A flaky test whose fix is open is looked after.
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -178,6 +180,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MOST_REPAIRS: ${{ inputs.most_repairs }}
         run: bun run labels:sync
+      # What this one finds is a warning; only not being able to look is a failure.
+      - name: Say which flaky tests are past their day
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOST_REPAIRS: ${{ inputs.most_repairs }}
+        run: bun run flaky:check -- --comment
 
   # Broken twice in a row, the daily run opens one issue about itself, and closes it when it works again. An issue that is
   # opened or closed looks too: only an event can notice that GitHub no longer starts the daily run.

@@ -224,4 +224,10 @@ describe('board workflow', () => {
     expect(job('milestones')).not.toContain('secrets.');
     expect(job('milestones')).toContain('run: bun run release:milestone\n');
   });
+
+  test('the flaky tests are looked at also when the handover failed (D-46)', () => {
+    expect(job('milestones')).toMatch(
+      /if: \$\{\{ !cancelled\(\) \}\}\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}MOST_REPAIRS: .*\n {8}run: bun run flaky:check -- --comment\n/,
+    );
+  });
 });

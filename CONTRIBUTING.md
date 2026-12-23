@@ -145,6 +145,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run issues:check [<number>]` | The open issues that lack a type, a priority, an effort, a version still to come or one to three known labels, or whose version cannot be kept (it waits on an issue of a later one, or its parent is in an earlier one), and what each needs; fails when there is one. The board workflow runs it with `--comment`, which gives a priority, an effort or a version that never had a value a default a day after the issue was opened, keeps one note on the issue, and is refused anywhere else; `--dry-run` says which would be given (D-474) |
 | `bun run board:authors` | Gives an issue nobody holds to the author of the open pull request that closes it. The board workflow runs it at every event; `--dry-run` only says so (D-474) |
 | `bun run labels:sync` | Makes the labels on GitHub those of `scripts/issue-labels.ts`; one outside the set goes only when it is certain that nothing carries it. The board workflow runs it daily; `--dry-run` only says so (D-474) |
+| `bun run flaky:check` | The known flaky tests (open bugs under #2313) past their working day that nobody holds. The board workflow runs it daily with `--comment`, which warns and says it once on the issue; `queue` lists them first (D-46) |
 | `bun run release:milestone` | Moves what is still open in a released version, its milestone closed or not, to the next one that is no patch, says so on the release's issue, and closes the milestone. The board workflow runs it daily; by hand only `--dry-run`, which says what it would do (D-474) |
 | `bun run check:pr <number>` | What CI checks of a pull request: it names its task, touches only what its issues are about (D-74; its size is no rule), and answers each failure mode of §6.9 (D-178) |
 | `bun run db:up` · `db:down` · `db:logs` | Start, stop and follow the local environment |
@@ -564,6 +565,8 @@ Small enough to review is the line budget's job (D-74); this is about shape.
 
 **Stop the line.** A red `main`, a flaky test or a broken gate is the first task for whoever sees
 it. A flaky test is a defect — in the test or in the product — and is never retried until green.
+Report it as a Bug under #2313: it has one working day to find an owner, and seven days to be fixed or deleted
+before it stops the next release (D-46).
 
 **Out of scope is not out of mind.** A defect found outside the task is an issue with a
 reproduction, opened now. Fixing it inside the task breaks §7.3; ignoring it breaks §6.4.
@@ -682,7 +685,7 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   (`concurrency` in every workflow).
 - **Releasing and deploying** are D-185, not this section: a merge to `main` publishes a tested release (a new version only when the
   version changed); Dockhand pulls it onto the server on its own schedule, and no workflow reaches the server.
-  `bun run release` opens the pull request whose merge is a release — a patch (`0.3.0` → `0.3.1`) unless `minor`, `major` or an `x.y.z` is asked for (D-263); it gathers the entries waiting in `docs/changelog/unreleased/` into the release's notes and deletes them (D-424, `--dry-run` prints the notes); an entry merged after it read main fails `bun run release:leftovers` in `documents` on the release pull request and in the queue, and the release is cut again. It also rewrites `apps/api/src/released-manifests.json`, the module manifests the next release is held to (`module-compat.test.ts`), and clears that file's exceptions. A deliberate break of a manifest is a dated entry under `exceptions` there, which a reviewer sees. There is no
+  `bun run release` opens the pull request whose merge is a release — a patch (`0.3.0` → `0.3.1`) unless `minor`, `major` or an `x.y.z` is asked for (D-263); it gathers the entries waiting in `docs/changelog/unreleased/` into the release's notes and deletes them (D-424, `--dry-run` prints the notes); it is refused while a known flaky test is older than seven days, unless `--despite-flaky "<why>"` says why (D-46); an entry merged after it read main fails `bun run release:leftovers` in `documents` on the release pull request and in the queue, and the release is cut again. It also rewrites `apps/api/src/released-manifests.json`, the module manifests the next release is held to (`module-compat.test.ts`), and clears that file's exceptions. A deliberate break of a manifest is a dated entry under `exceptions` there, which a reviewer sees. There is no
   `develop` branch.
 - **The browser jobs run when a screen can have moved.** Eight jobs (and WebKit's, below) are most of a run; on a pull
   request they run only when it touches the client, the API, a package, the dependencies or

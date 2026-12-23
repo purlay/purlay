@@ -91,6 +91,7 @@ const PROJECTS_TABLES = [
 const CHAT_PERSONAL_TABLES = [
   'hidden_messages',
   'person_blocks',
+  'report_letters',
   'message_reminders',
   'scheduled_messages',
   'saved_messages',
@@ -628,6 +629,21 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
       await tx
         .insertInto('person_blocks')
         .values({ user_id: who.userId, blocked_user_id: (await aUserRow(tx, 'cem')).userId })
+        .execute();
+      await tx
+        .insertInto('content_reports')
+        .values({
+          id: anId(),
+          workspace_id: workspaceId,
+          reporter_id: who.userId,
+          reported_user_id: (await aUserRow(tx, 'cem')).userId,
+          reason: 'spam',
+          created_at: NOW,
+        })
+        .execute();
+      await tx
+        .insertInto('report_letters')
+        .values({ user_id: who.userId, mailed_at: NOW })
         .execute();
       await tx
         .insertInto('hidden_messages')

@@ -263,6 +263,24 @@ export const requireWorkspaceSecurityMembership = inTheCore(workspaceSecurityMem
 const deletion: unique symbol = Symbol('DeletionContext');
 
 /**
+ * Whether the person signed in administers this server: for a module's route that has already read its session (D-479). A
+ * sign-in limited to one company's workspace never does, whoever's it is.
+ */
+export const isServerAdmin = async (
+  executor: Executor,
+  owner: { readonly userId: string; readonly companyWorkspaceId?: string },
+): Promise<boolean> =>
+  owner.companyWorkspaceId === undefined &&
+  (await executor
+    .selectFrom('users')
+    .select('id')
+    .where('id', '=', owner.userId)
+    .where('is_server_admin', '=', true)
+    .where('suspended_at', 'is', null)
+    .where('deleted_at', 'is', null)
+    .executeTakeFirst()) !== undefined;
+
+/**
  * A membership as a workspace's deletion is asked for and taken back under (D-242). Not a
  * `WorkspaceContext`: it is minted for a workspace the guard above refuses, and nothing else can be
  * reached with it.

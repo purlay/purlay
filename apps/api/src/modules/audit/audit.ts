@@ -8,7 +8,7 @@
  * most sensitive data in the product. Append-only (I-9): nothing updates or deletes a row of it,
  * which `append-only.test.ts` holds.
  */
-import type { Executor } from '@purlay/db';
+import { sql, type Executor } from '@purlay/db';
 import {
   PAGE_LIMIT,
   messageId,
@@ -46,6 +46,7 @@ export interface AuditEntry {
     | 'work_item'
     | 'comment'
     | 'project'
+    | 'report'
     | 'workspace';
   readonly targetId: string;
   /** What changed, by name: never content, never a token, never an email address. */
@@ -224,6 +225,13 @@ export const trailPage = async (
   if (unreadable.length > 0) {
     statement = statement.where('audit_log.action', 'not in', [...unreadable]);
   }
+  // A decision on a report about the reader is not theirs to read (D-479): it would say that there was one.
+  statement = statement.where((eb) =>
+    eb.or([
+      eb('audit_log.action', '<>', 'report.resolved'),
+      sql<boolean>`audit_log.metadata ->> 'reportedUserId' is distinct from ${context.userId}`,
+    ]),
+  );
   if (from !== undefined) statement = statement.where('audit_log.id', '>=', messageIdFloor(from));
   if (to !== undefined) statement = statement.where('audit_log.id', '<', messageIdFloor(to));
   if (page.before !== undefined) statement = statement.where('audit_log.id', '<', page.before);

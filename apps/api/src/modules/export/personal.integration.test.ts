@@ -289,6 +289,26 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
       { user_id: qui.userId, blocked_user_id: pat.userId },
     ])
     .execute();
+  // What pat reported is theirs, without the reported words; that ann reported pat is not said to pat (D-479).
+  for (const [reporter, reported, message] of [
+    [pat.userId, ann.userId, annFirst.message.id],
+    [ann.userId, pat.userId, patA.message],
+  ] as const) {
+    await db
+      .insertInto('content_reports')
+      .values({
+        id: messageId(next()),
+        workspace_id: a.workspaceId,
+        reporter_id: reporter,
+        reported_user_id: reported,
+        message_id: message,
+        message_content: 'copied words',
+        reason: 'spam',
+        note: 'a note of the reporter',
+        created_at: NOW,
+      })
+      .execute();
+  }
   const annOwn = await footprint(db, store, a, ann, 'ann in acme', patA.message);
   const quiOwn = await footprint(db, store, b, qui, 'qui in beta', patB.message);
 
@@ -772,6 +792,7 @@ describe('integration: exporting a person’s own data', () => {
         'qui in beta',
         'ann leads it',
         'regretted words',
+        'copied words',
         regretted.message.id,
         ann.userId,
         ann.username,
@@ -939,7 +960,7 @@ describe('integration: a person’s export that fails', () => {
 /**
  * As written when this test was made, before the catalogue moved between modules. A change that is meant says so
  * by changing this, in the same pull request, with the reason. (`person_blocks` is whom a person blocks, D-478;
- * `google_made` is the Google sign-in change's: a column of
+ * `content_reports` is what a person reported, D-479; `google_made` is the Google sign-in change's: a column of
  * `users` it added to a person's own export after this was first frozen; `away_chosen` is away presence's, D-257;
  * `message_attachments` is chat's link of a file to its message and channel, which `attachments` carried as two
  * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286; `work_items` is issues' table as projects
@@ -987,6 +1008,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_level_timers',
     'thread_follows',
     'person_blocks',
+    'content_reports',
     'channel_bookmarks',
   ],
   files: [
@@ -999,6 +1021,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_members.ndjson',
     'channel_read_scopes.ndjson',
     'channels.ndjson',
+    'content_reports.ndjson',
     'idea_followers.ndjson',
     'idea_notes.ndjson',
     'idea_views.ndjson',
@@ -1122,6 +1145,10 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'user_id',
         'workspace_id',
       ],
+    },
+    content_reports: {
+      rows: 1,
+      columns: ['created_at', 'id', 'message_id', 'note', 'reason', 'reporter_id', 'workspace_id'],
     },
     channels: {
       rows: 3,

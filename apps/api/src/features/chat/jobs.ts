@@ -10,6 +10,8 @@ import { purgeRetention } from './messages/retention-purge';
 import { mailMissedMessages } from './notifications/missed-mail';
 import { sweepGitHubDeliveries, sweepLinkPreviews } from './sweeps';
 import { sweepExpiredGuests } from './channels/guest-expiry';
+import { mailReports } from './reports/letters';
+import { sweepReports } from './reports/sweep';
 
 export const chatJobWork: Readonly<Record<string, JobWork>> = {
   'sweep:guest-expiry': async ({ database }) => ({ ...(await sweepExpiredGuests({ database })) }),
@@ -21,6 +23,7 @@ export const chatJobWork: Readonly<Record<string, JobWork>> = {
     await sweepWebhookDeliveries(database, clock),
   'purge:retention': async ({ database, clock, log, storage }) =>
     await purgeRetention({ database, clock, log, storage }),
+  'sweep:reports': async ({ database, clock }) => await sweepReports(database, clock),
   'sweep:link-previews': async ({ database, clock }) =>
     await sweepLinkPreviews({ database, clock }),
   'sweep:github-deliveries': async ({ database, clock }) =>
@@ -29,4 +32,6 @@ export const chatJobWork: Readonly<Record<string, JobWork>> = {
     await withMailer(
       async (send) => await mailMissedMessages({ database, clock, log, send, appUrl }),
     ),
+  'mail:reports': async ({ database, clock, log, appUrl, withMailer }) =>
+    await withMailer(async (send) => await mailReports({ database, clock, log, send, appUrl })),
 };

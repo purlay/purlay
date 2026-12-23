@@ -483,6 +483,8 @@ const ACTIONS: Readonly<Record<string, (world: World, as: SignedInUser) => Promi
       ),
     );
   },
+  'read the reports': async (world, as) =>
+    await call(world, 'GET', `/api/workspaces/${world.workspaceId}/reports`, as),
   'read the audit trail': async (world, as) =>
     await call(world, 'GET', `/api/workspaces/${world.workspaceId}/audit`, as),
   'download the audit trail': async (world, as) =>

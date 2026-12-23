@@ -47,6 +47,10 @@ export const PLAN: readonly Slot[] = [
   // Every quarter hour, at :07, :22, :37 and :52 — clear of every other slot — so a letter about what waited
   // unread leaves within a quarter hour of its delay (D-240).
   { job: 'mail:missed', every: 'quarter-hour', minute: 7 },
+  // Every quarter hour, clear of the letters before it: a person's first letter about a report is soon, the next a day later (D-479).
+  { job: 'mail:reports', every: 'quarter-hour', minute: 11 },
+  // Daily: what was decided long ago, and what nobody decided on (D-479).
+  { job: 'sweep:reports', every: 'day', hour: 4, minute: 55 },
 ];
 
 /** The first instant after `after` at which the slot is due. */

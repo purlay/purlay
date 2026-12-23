@@ -1527,6 +1527,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/channel-settings.integration.test.ts'],
   },
   {
+    id: 'reporter-kept-after-erasure',
+    why: 'an erased person is still named as who reported',
+    file: 'apps/api/src/features/chat/channels/user-hooks.ts',
+    find: "      .set({ reporter_id: null, note: '' })",
+    replace: "      .set({ note: '' })",
+    tests: ['apps/api/src/features/chat/reports/reports.integration.test.ts'],
+  },
+  {
     id: 'responder-change-unlocked',
     why: 'The shared channel mutex prevents concurrent responder additions from exceeding the incident limit.',
     file: 'apps/api/src/features/chat/channels/guard.ts',

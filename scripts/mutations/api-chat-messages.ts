@@ -986,6 +986,22 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: MESSAGES_TESTS,
   },
   {
+    id: 'report-copy-after-erasure',
+    why: 'words an operator erased stay readable in a report',
+    file: 'apps/api/src/features/chat/messages/content-erasure.ts',
+    find: '          .set({ message_content: null })\n',
+    replace: "          .set({ reason: 'other' })\n",
+    tests: ['apps/api/src/features/chat/reports/reports.integration.test.ts'],
+  },
+  {
+    id: 'report-copy-past-retention',
+    why: 'a message past the workspace’s window is still read in a report of it',
+    file: 'apps/api/src/features/chat/messages/retention-purge.ts',
+    find: '    await forgetReports(database, now, workspace.id, cutoff);\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/reports/reports.integration.test.ts'],
+  },
+  {
     id: 'resolve-root-not-locked',
     why: 'two people resolving at once both find the thread open: the later overwrites who resolved it and is told twice',
     file: 'apps/api/src/features/chat/messages/threads.ts',

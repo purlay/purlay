@@ -72,9 +72,8 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     id: 'export-crosses-workspaces',
     why: 'an export carries another workspace’s trail',
     file: 'apps/api/src/modules/export/core-export.ts',
-    find: "      metadata: 'export',\n      created_at: 'export',\n      // A session is a credential's row, not exported: the id would name nothing.\n      session_id: 'omit',\n    },\n    (s) => ({ where: sql`workspace_id = ${s.workspaceId}`, order: 'id' }),\n",
-    replace:
-      "      metadata: 'export',\n      created_at: 'export',\n      // A session is a credential's row, not exported: the id would name nothing.\n      session_id: 'omit',\n    },\n    () => ({ where: sql`true`, order: 'id' }),\n",
+    find: 'where: sql`workspace_id = ${s.workspaceId} ${ownersAreNotTold(s)}`',
+    replace: 'where: sql`true ${ownersAreNotTold(s)}`',
     tests: ['apps/api/src/modules/export/export.integration.test.ts'],
   },
   {
@@ -371,6 +370,14 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     find: 'columns.map((column) => sql`${sql.ref(column)} = ${userId}`),',
     replace: 'columns.map(() => sql`${userId}::text is not null`),',
     tests: ['apps/api/src/modules/export/personal.integration.test.ts'],
+  },
+  {
+    id: 'report-decision-in-the-owners-file',
+    why: 'an owner reads in the export they asked for that a report about them was decided',
+    file: 'apps/api/src/modules/export/core-export.ts',
+    find: "where owner.workspace_id = ${s.workspaceId} and owner.role = 'owner'",
+    replace: "where false and owner.role = 'owner'",
+    tests: ['apps/api/src/modules/export/export.integration.test.ts'],
   },
   {
     id: 'workspace-personal-download-inclusion-set-ignored',

@@ -51,6 +51,7 @@ const CORE_ROUTE_SEGMENTS: readonly string[] = [
   'notifications',
   'push',
   'releases',
+  'reports',
   'server',
   'setup',
   'webhooks',

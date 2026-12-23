@@ -35,7 +35,7 @@ export const clientInfo = (
 ): ClientInfo => {
   const { macos, ios } = clientPolicyOf(config);
   return {
-    // Scheduling, reminders, deleting a message for oneself and blocking a person are chat's: offered where chat runs (D-250).
+    // Scheduling, reminders, deleting a message for oneself, blocking a person and reports are chat's: offered where chat runs (D-250).
     capabilities: {
       personalExportDownload: true,
       notificationTypeFilters: true,
@@ -45,6 +45,7 @@ export const clientInfo = (
       messageReminders: modules.includes('chat'),
       personalMessageDeletion: modules.includes('chat'),
       personBlocking: modules.includes('chat'),
+      contentReports: modules.includes('chat'),
     },
     server: { version: SERVER_VERSION },
     contractVersion: CONTRACT_VERSION,

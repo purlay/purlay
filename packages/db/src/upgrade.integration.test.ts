@@ -393,6 +393,7 @@ describe('integration: upgrading from the previous release', () => {
         'chat/0023_message_record_references',
         'chat/0024_notification_feed_index',
         'chat/0025_person_blocks',
+        'chat/0026_content_reports',
         'projects/0001_projects',
         'projects/0002_projects_search',
         'projects/0003_projects_tables',
@@ -556,6 +557,7 @@ describe('integration: the contract release on a database that has run the expan
         'chat/0023_message_record_references',
         'chat/0024_notification_feed_index',
         'chat/0025_person_blocks',
+        'chat/0026_content_reports',
         'projects/0001_projects',
         'projects/0002_projects_search',
         'projects/0003_projects_tables',
@@ -818,6 +820,7 @@ describe('integration: the matrix of sets around the contract', () => {
         'chat/0023_message_record_references',
         'chat/0024_notification_feed_index',
         'chat/0025_person_blocks',
+        'chat/0026_content_reports',
       ]);
       expect(await linksOf(db)).toEqual([file]);
       expect(await columnsOfAttachments(db)).not.toContain('message_id');
@@ -1116,6 +1119,7 @@ describe('integration: moving development read scopes into chat’s own table', 
           'chat/0023_message_record_references',
           'chat/0024_notification_feed_index',
           'chat/0025_person_blocks',
+          'chat/0026_content_reports',
         ]);
         expect((await sql`select * from channel_read_scopes`.execute(db)).rows).toEqual([
           {

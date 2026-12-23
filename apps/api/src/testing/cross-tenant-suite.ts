@@ -210,14 +210,20 @@ const aTenant = async (
     .values({ channel_id: channelId, user_id: member.userId })
     .execute();
   // A colleague's root gives private catch-up a positive unread control; one's own writes never wait.
+  const colleaguesMessageId = await created(
+    await call(db, 'POST', `/api/channels/${channelId}/messages`, member.cookie, {
+      id: messageId(NOW),
+      content: 'A colleague’s unread handover',
+    }),
+  );
+  // Reported by the owner, who then has a report in their list: one about the owner is never shown to them (D-479).
   expect(
     (
-      await call(db, 'POST', `/api/channels/${channelId}/messages`, member.cookie, {
-        id: messageId(NOW),
-        content: 'A colleague’s unread handover',
+      await call(db, 'POST', `/api/messages/${colleaguesMessageId}/report`, cookie, {
+        reason: 'spam',
       })
     ).status,
-  ).toBe(201);
+  ).toBe(200);
   // A link to revoke.
   const invitation = await call(db, 'POST', `/api/workspaces/${workspaceId}/invitations`, cookie);
   expect(invitation.status).toBe(201);
@@ -624,6 +630,7 @@ const aTenant = async (
     workspaceId,
     channelId,
     messageId: root,
+    colleaguesMessageId,
     replyId,
     attachmentId,
     unsentAttachmentId,
@@ -824,6 +831,8 @@ export const crossTenantPart = (
       // A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap; a merge, the one just captured.
       const aimed = (ids: Ids): Ids => {
         if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
+        if (crossing.colleagues === true && ids.colleaguesMessageId !== undefined)
+          return { ...ids, messageId: ids.colleaguesMessageId };
         if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
           return { ...ids, ideaId: ids.laterIdeaId };
         if (crossing.doIdea === true && ids.doIdeaId !== undefined)

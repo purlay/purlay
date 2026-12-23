@@ -18,6 +18,7 @@ export * from './shared-content';
 export * from './modules';
 export * from './fact-declaration';
 export * from './facts';
+export * from './reports';
 export * from './events';
 export * from './realtime';
 export * from './api';

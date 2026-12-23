@@ -948,6 +948,55 @@ describe('integration: exporting a workspace', () => {
     });
   });
 
+  test('an owner’s file leaves out a decision on a report about an owner, and the operator’s has it (D-479)', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['pat', 'ann']);
+      const [pat, ann] = [room.members['pat']?.userId ?? '', room.members['ann']?.userId ?? ''];
+      await db
+        .updateTable('workspace_members')
+        .set({ role: 'owner' })
+        .where('workspace_id', '=', room.workspaceId)
+        .where('user_id', '=', pat)
+        .execute();
+      for (const reportedUserId of [pat, ann]) {
+        await recordAudit(db, clock, {
+          workspaceId: room.workspaceId,
+          actorUserId: null,
+          action: 'report.resolved',
+          targetType: 'report',
+          targetId: reportedUserId,
+          metadata: { outcome: 'dismissed', reportedUserId },
+        });
+      }
+      const about = async (kind: 'all' | 'visible-to-owner'): Promise<string[]> => {
+        const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
+        const prepared = { chat: { channels: [], filesLinked: true } };
+        await exportWorkspace(
+          {
+            catalogue: exportCatalogue,
+            database: db,
+            clock,
+            log: aRecordingLogger().log,
+            storage: aMemoryStore(),
+          },
+          { id: room.workspaceId, slug: 'acme', name: 'Acme' },
+          kind === 'all'
+            ? { kind, workspaceId: room.workspaceId, prepared }
+            : { kind, workspaceId: room.workspaceId, prepared },
+          target,
+        );
+        const lines = (await readFile(join(target, 'audit_log.ndjson'), 'utf8')).trim().split('\n');
+        return lines
+          .map((line) => JSON.parse(line) as { action: string; target_id: string })
+          .filter((entry) => entry.action === 'report.resolved')
+          .map((entry) => entry.target_id)
+          .sort();
+      };
+      expect(await about('all')).toEqual([pat, ann].sort());
+      expect(await about('visible-to-owner')).toEqual([ann]);
+    });
+  });
+
   describe('the files the attachments name', () => {
     const exported = async (
       db: Transaction,

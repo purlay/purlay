@@ -30,6 +30,7 @@ import { knowledgeRoutes } from './knowledge';
 import { notificationRoutes } from './notifications';
 import { presenceRoutes } from './presence';
 import { reminderRoutes } from './reminders';
+import { reportRoutes } from './reports';
 import { scheduledRoutes } from './scheduled';
 import { starRoutes } from './star';
 import { channelGroupRoutes } from './channel-groups';
@@ -59,6 +60,7 @@ export const chatRoutes = (context: PreviewRouteDependencies): AnyElysia => {
     .use(notificationRoutes(context))
     .use(presenceRoutes(context))
     .use(reminderRoutes(context))
+    .use(reportRoutes(context))
     .use(messageIdeaRoutes(context))
     .use(scheduledRoutes(context))
     .use(starRoutes(context))

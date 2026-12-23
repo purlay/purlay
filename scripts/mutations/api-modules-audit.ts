@@ -77,6 +77,14 @@ export const API_MODULES_AUDIT: readonly Mutation[] = [
     tests: ['apps/api/src/modules/audit/audit.integration.test.ts'],
   },
   {
+    id: 'report-decision-read-by-the-reported',
+    why: 'an owner reads in the trail that a report about them was decided',
+    file: 'apps/api/src/modules/audit/audit.ts',
+    find: "      sql<boolean>`audit_log.metadata ->> 'reportedUserId' is distinct from ${context.userId}`,",
+    replace: '      sql<boolean>`true`,',
+    tests: ['apps/api/src/features/chat/http/reports.integration.test.ts'],
+  },
+  {
     id: 'server-trail-rewritten',
     why: 'the server’s trail is written with a delete first: it is no longer append-only',
     file: 'apps/api/src/modules/audit/server-audit.ts',

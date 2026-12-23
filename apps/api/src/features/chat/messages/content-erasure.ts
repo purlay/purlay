@@ -183,6 +183,21 @@ export const eraseContent = async (
       }
     }
     await atomicallyOn(database)(async (transaction) => {
+      // A report's copy of their words goes too, also of a message deleted before this, and what they wrote in reports (D-479).
+      if (await tableExists(transaction, 'content_reports')) {
+        await transaction
+          .updateTable('content_reports')
+          .set({ message_content: null })
+          .where('workspace_id', '=', workspaceId)
+          .where('reported_user_id', '=', userId)
+          .execute();
+        await transaction
+          .updateTable('content_reports')
+          .set({ note: '' })
+          .where('workspace_id', '=', workspaceId)
+          .where('reporter_id', '=', userId)
+          .execute();
+      }
       await recordAudit(transaction, clock, {
         workspaceId,
         actorUserId: null,

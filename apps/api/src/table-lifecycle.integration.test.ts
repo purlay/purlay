@@ -38,6 +38,7 @@ import { storeUpload } from './modules/attachments/uploads';
 import { recordAudit } from './modules/audit/audit';
 import { addressCounterKey } from './modules/auth/magic-link';
 import { sweepEmailSignIns } from './modules/jobs/jobs';
+import { sweepReports } from './features/chat/reports/sweep';
 import { sweepInbox } from './modules/inbox/sweep';
 import { maintainPushes } from './modules/push/maintenance';
 import { OUTBOX_DEAD_KEPT_DAYS, sweepOutbox } from './platform/outbox-sweep';
@@ -1159,6 +1160,12 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       .values({ channel_id: world.channelId, user_id: world.adaId, reason: 'left' })
       .execute();
   }),
+  report_letters: ofAda('report_letters', async (db, world) => {
+    await db
+      .insertInto('report_letters')
+      .values({ user_id: world.adaId, mailed_at: NOW })
+      .execute();
+  }),
   hidden_messages: ofAda('hidden_messages', async (db, world) => {
     await db
       .insertInto('hidden_messages')
@@ -1516,6 +1523,21 @@ const anEvent = async (
 };
 
 const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
+  // Reported by somebody else: the report about an erased person stays, under the anonymised account (D-479).
+  content_reports: by('content_reports', 'reported_user_id', adas, async (db, world) => {
+    await db
+      .insertInto('content_reports')
+      .values({
+        id: messageId(NOW),
+        workspace_id: world.workspaceId,
+        reporter_id: world.bobId,
+        reported_user_id: world.adaId,
+        reason: 'spam',
+        note: 'a note of somebody else',
+        created_at: NOW,
+      })
+      .execute();
+  }),
   workspace_admission_controls: provisioningProbe('workspace_admission_controls', 'user_id'),
   workspace_access_policies: by(
     'workspace_access_policies',
@@ -2217,6 +2239,9 @@ const SWEEPS = {
     await sweepOutbox({ database: db, clock, deadKeptDays: OUTBOX_DEAD_KEPT_DAYS });
     await sweepLedger({ database: db, clock, keptDays: 30 });
   },
+  'sweep:reports': async (db: Transaction) => {
+    await sweepReports(db, clock);
+  },
   'sweep:sessions': async (db: Transaction) => {
     await purgeDeadSessions(db, NOW, 1_000);
   },
@@ -2313,6 +2338,22 @@ const marked = (
 
 /** Tables decided `window` or `swept`: a row seeded as `EXPIRED` and one as `KEPT`, by the same code. */
 const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
+  content_reports: marked('sweep:reports', 'content_reports', 'note', async (db, world, row) => {
+    await db
+      .insertInto('content_reports')
+      .values({
+        id: row.id,
+        workspace_id: world.workspaceId,
+        reporter_id: world.bobId,
+        reported_user_id: world.adaId,
+        reason: 'spam',
+        note: row.mark,
+        created_at: row.at,
+        closed_at: row.at,
+        outcome: 'dismissed',
+      })
+      .execute();
+  }),
   workspace_access_policy_tests: marked(
     'sweep:email-sign-ins',
     'workspace_access_policy_tests',

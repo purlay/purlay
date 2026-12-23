@@ -5,14 +5,19 @@
  * checks. Nothing in the core names any of it: the composition root (`composition.ts`) reads this object when chat
  * is among the modules a process runs, and leaves it out when it is not.
  */
-import { CHAT_AUDIT_ACTIONS, CHAT_NOTIFICATION_KINDS, type ServerEvent } from '@purlay/types';
+import {
+  CHAT_AUDIT_ACTIONS,
+  CHAT_NOTIFICATION_KINDS,
+  REPORT_NOTIFICATION_KINDS,
+  type ServerEvent,
+} from '@purlay/types';
 import { chatBudget } from './budget';
 import { chatFrameHandlers } from './frames';
 import { chatExport } from './export';
 import { chatPersonalExport } from './personal-export';
 import { startWithTheDefaultChannel } from './channels/workspace-hooks';
 import { forgetWhatChatKeeps } from './channels/user-hooks';
-import { requireAttachmentById } from './channels/guard';
+import { requireReadableAttachment } from './reports/attachments';
 import { chatWorkspaceChannels } from './channels/workspace-channels';
 import { companyFrameProjector } from './channels/company-delivery';
 import { workspaceFrameProjector } from './channels/workspace-delivery';
@@ -56,7 +61,7 @@ export const chatModule = {
     // (its members, invitations, exports, retention window, deletion, uploads) and the account's are the core's, and
     // `routes.test.ts` of the door holds the two lists to the routes the application registers.
     // Only what acts for chat's users.
-    jobs: ['mail:missed', 'deliver:webhooks'],
+    jobs: ['mail:missed', 'mail:reports', 'deliver:webhooks'],
     // What keeps the rows within their retention keeps running whether chat does or not: the rows are there.
     retention: [
       'purge:retention',
@@ -64,6 +69,7 @@ export const chatModule = {
       'sweep:github-deliveries',
       'sweep:guest-expiry',
       'sweep:webhook-deliveries',
+      'sweep:reports',
     ],
     // What a person does in a channel over the socket: watch it, write in it, say they are typing.
     frames: ['SUBSCRIBE', 'UNSUBSCRIBE', 'MESSAGE_SEND', 'TYPING'],
@@ -92,7 +98,8 @@ export const chatModule = {
     ] satisfies readonly ServerEvent[],
     auditActions: [{ read: 'audit.read', actions: CHAT_AUDIT_ACTIONS }],
     // What a message tells a person, and what a search of the workspace reads: both are chat's.
-    notifications: CHAT_NOTIFICATION_KINDS,
+    // A report waiting for whoever runs the workspace is told through the core's inbox (D-479).
+    notifications: [...CHAT_NOTIFICATION_KINDS, ...REPORT_NOTIFICATION_KINDS],
     searchSources: ['messages'],
     routes: [
       '/api/channels/**',
@@ -103,6 +110,8 @@ export const chatModule = {
       '/api/me/blocks/:userId',
       '/api/me/missed-mail',
       '/api/missed-mail/stop',
+      '/api/reports/**',
+      '/api/server/reports',
       '/api/webhooks/**',
       '/api/integrations/**',
       '/api/workspaces/:workspaceId/channels',
@@ -112,10 +121,12 @@ export const chatModule = {
       '/api/workspaces/:workspaceId/conversations',
       '/api/workspaces/:workspaceId/dms',
       '/api/workspaces/:workspaceId/integrations/github',
+      '/api/workspaces/:workspaceId/members/:userId/report',
       '/api/workspaces/:workspaceId/presence',
       '/api/workspaces/:workspaceId/read',
       '/api/workspaces/:workspaceId/record-mentions',
       '/api/workspaces/:workspaceId/reminders',
+      '/api/workspaces/:workspaceId/reports',
       '/api/workspaces/:workspaceId/saved',
       '/api/workspaces/:workspaceId/saved/ids',
       '/api/workspaces/:workspaceId/followed-threads',
@@ -127,8 +138,8 @@ export const chatModule = {
       '/api/workspaces/:workspaceId/unresolved',
     ],
   },
-  // A file attached to a message is chat's: it is read through the channel the message is in.
-  readAttachment: requireAttachmentById,
+  // A file attached to a message is chat's: it is read through the channel the message is in, or an open report of it.
+  readAttachment: requireReadableAttachment,
   // What a message told, for the push sender: the notifications are chat's.
   pushNotices: chatPushNotices,
   workspaceCreated: startWithTheDefaultChannel,

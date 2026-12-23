@@ -57,6 +57,8 @@ const CHAT_PATHS: readonly (readonly [string, string])[] = [
   ['GET', '/api/channels/c1/messages'],
   ['POST', '/api/channels/c1/messages'],
   ['DELETE', '/api/messages/m1'],
+  ['GET', '/api/server/reports'],
+  ['PUT', '/api/reports/r1/decision'],
   ['GET', '/api/notifications'],
   ['GET', '/api/me/missed-mail'],
   ['PUT', '/api/me/missed-mail'],

@@ -64,6 +64,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly workspaceId: string;
   readonly channelId: string;
   readonly messageId: string;
+  /** A message a member who is not the owner wrote: what reporting one acts on, since one’s own is not reported (D-479). */
+  readonly colleaguesMessageId?: string;
   /** An image the message carries. */
   readonly attachmentId: string;
   /** An upload not sent yet: what a discard acts on. */
@@ -273,6 +275,8 @@ export interface CrossTenantCase {
    * control's request names one, scheduled just before it, so the refusals before it had nothing to find.
    */
   readonly scheduled?: true;
+  /** It acts on somebody else's message alone (D-479): the crossing names the colleague's in place of the owner's. */
+  readonly colleagues?: true;
   /** It acts on an idea on Sonra (D-450): the crossing names the workspace's Sonra idea in place of its first one. */
   readonly laterIdea?: true;
   /** It acts on an idea decided Yap (plan PR 5): the crossing names that idea in place of the first one. */
@@ -1475,6 +1479,12 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'MESSAGE_NOT_FOUND',
     visibility: MESSAGE,
   },
+  'POST /api/messages/:messageId/report': {
+    refusal: 'MESSAGE_NOT_FOUND',
+    body: () => ({ reason: 'spam' }),
+    colleagues: true,
+    visibility: MESSAGE,
+  },
   'POST /api/messages/:messageId/link-preview': {
     refusal: 'MESSAGE_NOT_FOUND',
     body: () => ({ url: 'https://docs.example/report' }),
@@ -1654,6 +1664,19 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       kind: 'none',
       reason:
         'the trail as a file (D-222): who did what by id and name, never anything written; a channel only as an id',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/members/:userId/report': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ reason: 'spam' }),
+    visibility: { kind: 'none', reason: 'names a person in the workspace and no channel (D-479)' },
+  },
+  'GET /api/workspaces/:workspaceId/reports': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason:
+        'the one reported message and no channel’s; who may read it is who runs the workspace, by the design of a report (D-479)',
     },
   },
   'PATCH /api/workspaces/:workspaceId/members/:userId': {
@@ -1876,6 +1899,10 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'hands the caller’s own session to their own application and names no workspace; the code is bound to the caller and a secret only the application holds (D-191)',
   'POST /api/native/token':
     'nobody is signed in yet: the code and verifier name the person who authorised, whatever the caller claims (D-191)',
+  'GET /api/server/reports':
+    'the server administrator’s, over every workspace; to anybody else there is no such route (`reports.integration.test.ts`)',
+  'PUT /api/reports/:reportId/decision':
+    'names a report, and no workspace; whoever may not decide on it is answered the same 404 as for one that is not there (`reports.integration.test.ts`)',
   'PUT /api/me/locale': 'sets the caller’s own language and names no workspace (D-126)',
   'PUT /api/me/away':
     'sets the caller’s own away choice and names no workspace; told only to co-members (D-257)',

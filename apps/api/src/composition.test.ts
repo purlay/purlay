@@ -828,10 +828,12 @@ describe('the work of the jobs a module names', () => {
     expect(Object.keys(alone.jobWork).sort()).toEqual([
       'deliver:webhooks',
       'mail:missed',
+      'mail:reports',
       'purge:retention',
       'sweep:github-deliveries',
       'sweep:guest-expiry',
       'sweep:link-previews',
+      'sweep:reports',
       'sweep:webhook-deliveries',
     ]);
     expect(chatModule.manifest.retention).toEqual([
@@ -840,6 +842,7 @@ describe('the work of the jobs a module names', () => {
       'sweep:github-deliveries',
       'sweep:guest-expiry',
       'sweep:webhook-deliveries',
+      'sweep:reports',
     ]);
     expect(
       [
@@ -848,9 +851,11 @@ describe('the work of the jobs a module names', () => {
         'sweep:github-deliveries',
         'sweep:guest-expiry',
         'sweep:webhook-deliveries',
+        'sweep:reports',
       ].map(alone.closedJob),
-    ).toEqual([false, false, false, false, false]);
+    ).toEqual([false, false, false, false, false, false]);
     expect(alone.closedJob('mail:missed')).toBe(true);
+    expect(alone.closedJob('mail:reports')).toBe(true);
     expect(alone.closedJob('deliver:webhooks')).toBe(true);
   });
 });

@@ -31,6 +31,7 @@ their platform does. The word is the same.
 | Two-step verification | Two-step verification | İki adımlı doğrulama | *İki Adımlı Doğrulama* as a title. Never *two-factor* or *iki faktörlü* |
 | Authenticator app | Authenticator | Doğrulayıcı | A workspace's own is *çalışma alanı doğrulayıcısı* |
 | Delete account | Delete account, Delete my account | Hesabı sil, Hesabımı sil | The person's own account. Never *Erase* in the interface |
+| Report (a message or a person) | Report…, Report; Reports | Şikâyet et…, Şikâyet et; Şikâyetler | To those who run the workspace and the server (D-479). Never *bildir* nor *bildirim*, which is a notification |
 | Workspace | Workspace | Çalışma alanı | |
 | Channel | Channel | Kanal | |
 | Channel topic | Topic | Açıklama | *Kanal açıklaması*; never *konu*, which is a thread (product owner, 2026-11-29) |

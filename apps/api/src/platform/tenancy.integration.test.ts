@@ -16,6 +16,7 @@ import { closeIntegrationDatabase, withRollback, sql, type Executor } from '@pur
 import { AppError } from './errors';
 import { withinRequest } from './logging';
 import {
+  isServerAdmin,
   assertMinted,
   assertSecurityMinted,
   requireWorkspaceMembership,
@@ -312,6 +313,30 @@ describe('integration: the workspace membership guard', () => {
       const refusal = await refusalFrom(() => requireWorkspaceMembership(db, userId, workspaceId));
 
       expect(refusal.status).toBe(404);
+    });
+  });
+});
+
+describe('integration: whether somebody administers the server', () => {
+  test('its administrator does; nobody else, an erased or suspended one or a company’s sign-in of theirs among them', async () => {
+    await withRollback(async (db) => {
+      const userId = await addUser(db, 'server-admin');
+      const other = await addUser(db, 'server-nobody');
+      const set = async (values: {
+        is_server_admin?: boolean;
+        deleted_at?: string | null;
+        suspended_at?: string | null;
+      }): Promise<void> => {
+        await db.updateTable('users').set(values).where('id', '=', userId).execute();
+      };
+      await set({ is_server_admin: true });
+      expect(await isServerAdmin(db, { userId })).toBe(true);
+      expect(await isServerAdmin(db, { userId: other })).toBe(false);
+      expect(await isServerAdmin(db, { userId, companyWorkspaceId: other })).toBe(false);
+      await set({ suspended_at: '2026-01-01T00:00:00.000Z' });
+      expect(await isServerAdmin(db, { userId })).toBe(false);
+      await set({ suspended_at: null, deleted_at: '2026-01-01T00:00:00.000Z' });
+      expect(await isServerAdmin(db, { userId })).toBe(false);
     });
   });
 });

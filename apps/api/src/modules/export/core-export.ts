@@ -8,8 +8,8 @@
  *   only for current members — a former member's were set after they left (D-140).
  * - Operational tables — caches, job records, the migrator's — are nobody's record.
  */
-import { sql } from '@purlay/db';
-import { tableExport, type CoreExportContribution } from './catalogue';
+import { sql, type RawBuilder } from '@purlay/db';
+import { tableExport, type CoreExportContribution, type Scope } from './catalogue';
 
 const head = [
   tableExport(
@@ -101,6 +101,16 @@ const head = [
   ),
 ] as const;
 
+/** An owner may ask for the workspace's file, and is not to read in its trail that there was a report about them (D-479). */
+const ownersAreNotTold = (s: Scope): RawBuilder<unknown> =>
+  s.kind === 'all'
+    ? sql``
+    : sql`and (action <> 'report.resolved' or metadata ->> 'reportedUserId' is null
+        or metadata ->> 'reportedUserId' not in (
+          select owner.user_id::text from workspace_members as owner
+          where owner.workspace_id = ${s.workspaceId} and owner.role = 'owner'
+        ))`;
+
 const tail = [
   tableExport(
     'workspace_invitations',
@@ -135,7 +145,10 @@ const tail = [
       // A session is a credential's row, not exported: the id would name nothing.
       session_id: 'omit',
     },
-    (s) => ({ where: sql`workspace_id = ${s.workspaceId}`, order: 'id' }),
+    (s) => ({
+      where: sql`workspace_id = ${s.workspaceId} ${ownersAreNotTold(s)}`,
+      order: 'id',
+    }),
   ),
 ] as const;
 

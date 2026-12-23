@@ -283,6 +283,34 @@ const purgeRoots = async (
   };
 };
 
+/**
+ * A report of a message past the window goes with its copy of the words, where the message's own row stays as a tombstone
+ * holding younger replies (D-479); where the row goes, the report went with it.
+ */
+const forgetReports = async (
+  database: ChatDb,
+  now: Date,
+  workspaceId: string,
+  cutoff: Date,
+): Promise<void> => {
+  if (!(await tableExists(database, 'content_reports'))) return;
+  await database
+    .deleteFrom('content_reports')
+    .where('workspace_id', '=', workspaceId)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('messages as message')
+          .innerJoin('channels', 'channels.id', 'message.channel_id')
+          .select('message.id')
+          .whereRef('message.id', '=', 'content_reports.message_id')
+          .where('message.created_at', '<', cutoff)
+          .where(pastChannelWindow(now)),
+      ),
+    )
+    .execute();
+};
+
 /** What the purge did in one workspace. */
 export interface Purged {
   readonly cleared: number;
@@ -324,6 +352,7 @@ export const purgeWorkspace = async (
         if (batch.last) break;
       }
     }
+    await forgetReports(database, now, workspace.id, cutoff);
   } catch (error) {
     failure = error;
   }

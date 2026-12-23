@@ -14,10 +14,15 @@
  * stand-in knows, the relay's port, and the mailbox — a file of every letter the relay took, whole, as
  * JSON. The API has no GitHub and no SMTP of its own: a zero-env
  * boot (Ruling R38), which is the state the wizard exists for.
+ *
+ * `--tls-cert c.pem --tls-key k.pem` serves it over https: the API listens on the next port, and this process
+ * takes the encryption off in front of it, as a proxy of an installation does.
  */
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:tls';
 import { SQL } from 'bun';
 import { aGitHubAppStub, GITHUB_APP_STUB } from './github-app-stub';
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from './github-stub';
@@ -36,6 +41,13 @@ const flag = (name: string): string | undefined => {
 const databaseName = flag('--db') ?? 'purlay_e2e_fresh';
 const port = Number(flag('--port') ?? 4400);
 const manifestPath = flag('--manifest');
+const certPath = flag('--tls-cert');
+const keyPath = flag('--tls-key');
+const tls =
+  certPath === undefined || keyPath === undefined
+    ? undefined
+    : { cert: readFileSync(certPath), key: readFileSync(keyPath) };
+const apiPort = tls === undefined ? port : port + 1;
 const build = !process.argv.includes('--no-build');
 const root = new URL('../../../..', import.meta.url).pathname.replace(/\/$/, '');
 
@@ -56,7 +68,7 @@ const databaseUrl = ((): string => {
   url.pathname = `/${databaseName}`;
   return url.toString();
 })();
-const origin = `http://localhost:${String(port)}`;
+const origin = `${tls === undefined ? 'http' : 'https'}://localhost:${String(port)}`;
 
 const say = (line: string): void => {
   process.stdout.write(`${line}\n`);
@@ -130,7 +142,7 @@ const api = Bun.spawn(['bun', '--no-env-file', 'run', 'apps/api/src/index.ts'], 
   env: {
     ...process.env,
     NODE_ENV: 'development',
-    PORT: String(port),
+    PORT: String(apiPort),
     LOG_LEVEL: 'info',
     APP_URL: origin,
     DATABASE_URL: databaseUrl,
@@ -172,6 +184,24 @@ const waitFor = async <T>(read: () => T | null): Promise<T> => {
 const code = await waitFor(() => /"setupCode":"([A-Za-z0-9-]+)"/.exec(log)?.[1] ?? null);
 await waitFor(() => (log.includes('listening') || log.includes('ready') ? true : null));
 
+/** Bytes as they are, the encryption taken off: requests and the socket's upgrade alike. */
+const front =
+  tls === undefined
+    ? undefined
+    : createServer(tls, (browser) => {
+        const upstream = connect(apiPort, 'localhost');
+        // Either end going away ends the other; a browser that closes a tab is no failure of this server.
+        browser.on('error', () => upstream.destroy());
+        upstream.on('error', () => browser.destroy());
+        browser.pipe(upstream);
+        upstream.pipe(browser);
+      });
+if (front !== undefined) {
+  await new Promise<void>((listening) => {
+    front.listen(port, 'localhost', listening);
+  });
+}
+
 const manifest = {
   origin,
   database: databaseUrl,
@@ -188,6 +218,7 @@ say(`  setup code: ${code}`);
 
 const stop = (): void => {
   api.kill();
+  front?.close();
   githubServed.stop();
   oidcServed.stop();
   clearInterval(mailboxTimer);

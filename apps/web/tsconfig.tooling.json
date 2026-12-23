@@ -11,6 +11,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "browser-projects.ts",
+    "browser-tls.ts",
     "screenshot-tolerance.ts",
     "screenshot-tolerance.test.ts",
     "package.json"

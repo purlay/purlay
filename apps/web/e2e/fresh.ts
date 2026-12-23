@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TLS_CERT, TLS_KEY } from '../browser-tls';
 
 interface Manifest {
   readonly origin: string;
@@ -44,7 +45,11 @@ export interface FreshServer {
 export const portFor = (offset: number): number =>
   Number(process.env['PURLAY_E2E_PORT'] ?? 4173) + offset;
 
-export const startFresh = async (port: number): Promise<FreshServer> => {
+/**
+ * `secure` serves it over https, for WebKit: a page there sends no `Secure` cookie to `http://localhost`, and every cookie
+ * of a sign-in is one. The context that opens it says `ignoreHTTPSErrors`, as the suite's own does for that engine.
+ */
+export const startFresh = async (port: number, secure = false): Promise<FreshServer> => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-setup-e2e-'));
   const file = join(directory, 'fresh.json');
   const child: ChildProcess = spawn(
@@ -60,6 +65,7 @@ export const startFresh = async (port: number): Promise<FreshServer> => {
       String(port),
       '--manifest',
       file,
+      ...(secure ? ['--tls-cert', TLS_CERT, '--tls-key', TLS_KEY] : []),
     ],
     { cwd: '../..', stdio: 'ignore' },
   );

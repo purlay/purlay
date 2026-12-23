@@ -8,10 +8,10 @@
  *
  * Its own server and scratch database (`fresh.ts`); run once, light and wide.
  */
-import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { codeFor } from './authenticator';
 import { portFor, startFresh, type FreshServer } from './fresh';
-import { wallClock, skipReleaseNotes } from './support';
+import { skipReleaseNotes } from './support';
 
 const PORT = portFor(110);
 const EMAIL = 'ayse@example.test';
@@ -30,22 +30,6 @@ test.beforeAll(async ({}, info) => {
 test.afterAll(() => {
   fresh?.stop();
 });
-
-const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-/** RFC 6238 from the key as the page shows it, as an authenticator app works it out. */
-const codeFor = (shownKey: string): string => {
-  const bits = shownKey
-    .replace(/\s+/g, '')
-    .toUpperCase()
-    .replace(/./g, (letter) => BASE32.indexOf(letter).toString(2).padStart(5, '0'));
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(wallClock().getTime() / 30_000)));
-  const digest = createHmac('sha1', key).update(counter).digest();
-  const offset = (digest[digest.length - 1] ?? 0) & 0x0f;
-  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-};
 
 test('the administrator requires two-step verification, is held back until it is on, then turns passwords off', async ({
   browser,

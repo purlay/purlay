@@ -15,10 +15,9 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 import { BROWSER_PROJECTS as projects, LOOK_ONLY } from './browser-projects';
+import { TLS_CERT, TLS_DIR, TLS_KEY } from './browser-tls';
 import { SUITE } from './screenshot-tolerance';
 
 type Project = NonNullable<PlaywrightTestConfig['projects']>[number];
@@ -173,14 +172,11 @@ const servers = [...chosen.map((definition) => definition.name), ...engines];
 const overTls = (name: string): boolean => name === 'webkit';
 const schemeOf = (name: string): string => (overTls(name) ? 'https' : 'http');
 /**
- * The certificate WebKit's origin is served with, made once for the machine and trusted by name: the
- * test process's own requests (`support.ts` makes rooms through the real API) reach that origin too, and
+ * The certificate WebKit's origin is served with (`browser-tls.ts`), made once for the machine and trusted by
+ * name: the test process's own requests (`support.ts` makes rooms through the real API) reach that origin too, and
  * Node is told to trust this one certificate (`NODE_EXTRA_CA_CERTS`, read by the workers as they start),
  * never to skip validation. The main process makes it before any worker exists; a worker finds it there.
  */
-const TLS_DIR = join(tmpdir(), 'purlay-e2e-tls');
-const TLS_CERT = join(TLS_DIR, 'localhost.crt');
-const TLS_KEY = join(TLS_DIR, 'localhost.key');
 // Made into the temporary directory, which the machine clears; long enough that it never expires under a run.
 const TLS_VALID_DAYS = 3650;
 if (servers.some(overTls)) {

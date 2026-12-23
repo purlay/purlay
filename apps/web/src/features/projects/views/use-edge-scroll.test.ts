@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 'bun:test';
 import { cleanup, renderHook } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { edgePull, useEdgeScroll } from './use-edge-scroll';
+import { edgePull, useEdgeScroll, type Carried } from './use-edge-scroll';
 
 installDom();
 
@@ -44,61 +44,94 @@ describe('useEdgeScroll', () => {
     for (const run of due) run(now);
   };
 
-  /** 400 wide, with `content` wide inside it. */
-  const scroller = (content = 2000): HTMLElement => {
+  /** 400 wide and 100 high, with `content` wide inside it, scrolled to `from`. */
+  function scroller(content = 2000, from = 0): HTMLElement {
     const element = document.createElement('div');
     Object.defineProperties(element, {
       clientWidth: { value: 400 },
       scrollWidth: { value: content },
     });
     element.getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 400, 100);
+    element.scrollLeft = from;
     return element;
+  }
+
+  /** The hook over `element`, carried as `first` and then as each rerender says. */
+  function carry(
+    element: HTMLElement,
+    first: Carried | null,
+  ): {
+    readonly rerender: (props: { carried: Carried | null }) => void;
+    readonly unmount: () => void;
+    readonly told: () => number;
+  } {
+    let told = 0;
+    // One ref across renders, as a component's own is.
+    const ref = { current: element };
+    const view = renderHook(
+      ({ carried }: { carried: Carried | null }) => {
+        useEdgeScroll(ref, carried, () => {
+          told += 1;
+        });
+      },
+      { initialProps: { carried: first } },
+    );
+    return { rerender: view.rerender, unmount: view.unmount, told: () => told };
+  }
+
+  const run = (): void => {
+    frame(0);
+    frame(25);
+    frame(50);
   };
 
   test('goes on while the pointer is held still at an edge, says each move, and stops when nothing is carried', () => {
     const element = scroller();
-    let told = 0;
-    const initialProps: { x: number | null } = { x: 400 };
-    const view = renderHook(
-      ({ x }: typeof initialProps) => {
-        useEdgeScroll({ current: element }, x, () => {
-          told += 1;
-        });
-      },
-      { initialProps },
-    );
-    frame(0);
-    frame(25);
-    frame(50);
+    const view = carry(element, { x: 400, y: 50, fromX: 200 });
+    run();
     expect(element.scrollLeft).toBe(48);
-    expect(told).toBe(2);
-    view.rerender({ x: null });
+    expect(view.told()).toBe(2);
+    view.rerender({ carried: null });
     expect(frames.size).toBe(0);
     frame(75);
     expect(element.scrollLeft).toBe(48);
   });
 
+  test('pulls nothing picked up by an edge until the pointer comes toward that edge', () => {
+    const element = scroller(2000, 500);
+    const view = carry(element, { x: 20, y: 50, fromX: 20 });
+    view.rerender({ carried: { x: 17, y: 90, fromX: 20 } });
+    run();
+    expect(element.scrollLeft).toBe(500);
+    // Away and back: it has now come toward the edge.
+    view.rerender({ carried: { x: 200, y: 50, fromX: 20 } });
+    view.rerender({ carried: { x: 20, y: 50, fromX: 20 } });
+    frame(75);
+    expect(element.scrollLeft).toBeLessThan(500);
+  });
+
+  test.each([
+    ['above', -1],
+    ['below', 101],
+  ])('pulls nothing while the pointer is %s it', (_side, y) => {
+    const element = scroller();
+    carry(element, { x: 400, y, fromX: 200 });
+    run();
+    expect(element.scrollLeft).toBe(0);
+  });
+
   test('pulls nothing whose content fits', () => {
     const element = scroller(400);
-    renderHook(() => {
-      useEdgeScroll({ current: element }, 400, () => {
-        throw new Error('nothing to move');
-      });
-    });
-    frame(0);
-    frame(25);
+    const view = carry(element, { x: 400, y: 50, fromX: 200 });
+    run();
+    expect(view.told()).toBe(0);
     expect(element.scrollLeft).toBe(0);
   });
 
   test('stays where it is while the pointer is in the middle, and asks for no frame once gone', () => {
     const element = scroller();
-    const view = renderHook(() => {
-      useEdgeScroll({ current: element }, 200, () => {
-        throw new Error('nothing moved');
-      });
-    });
-    frame(0);
-    frame(25);
+    const view = carry(element, { x: 200, y: 50, fromX: 100 });
+    run();
     expect(element.scrollLeft).toBe(0);
     view.unmount();
     expect(frames.size).toBe(0);

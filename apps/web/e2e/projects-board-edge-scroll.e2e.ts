@@ -2,9 +2,87 @@
  * A card carried to the Board's edge brings the columns past it into view (#2245), at a desk and at a phone's width, where
  * the columns snap. Only a browser lays the columns out and scrolls them.
  */
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { addItem, makeProject, snapshotOf } from './projects-world';
 import { uniqueName } from './support';
+
+/** Long enough for a board that scrolls by itself to have moved. */
+const framesPass = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let left = 30;
+        const tick = (): void => {
+          left -= 1;
+          if (left === 0) done();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
+for (const size of [
+  { width: 820, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`at ${String(size.width)}px a card picked up by the board’s edge, or carried above the board, scrolls nothing`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Durgun depo'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    const second = made.detail.statuses[1];
+    if (second === undefined) throw new Error('a project has statuses');
+    const item = await addItem(owner, tenant.workspaceId, made.detail.id, 'Yerinde kalan kart', {
+      statusId: second.id,
+    });
+    await signIn();
+    await page.setViewportSize(size);
+    await page.goto(`${made.path}?view=board`);
+    const card = page.locator('[data-board-card]', { hasText: 'Yerinde kalan kart' });
+    const scroller = page.locator('[data-board-row]').locator('..');
+    const scrolled = (): Promise<number> => scroller.evaluate((element) => element.scrollLeft);
+    const board = await scroller.boundingBox();
+    const at = await card.boundingBox();
+    if (board === null || at === null) throw new Error('the board is not drawn');
+    // The card's column is brought to the board's left edge, as after looking along the board.
+    await scroller.evaluate(
+      (element, to) => {
+        element.scrollLeft = to;
+      },
+      at.x - board.x - 16,
+    );
+    await framesPass(page);
+    const before = await scrolled();
+    const from = await card.boundingBox();
+    if (from === null) throw new Error('the card is not drawn');
+    const x = board.x + 40;
+    const y = from.y + from.height / 2;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 70, { steps: 6 });
+    await framesPass(page);
+    expect(await scrolled()).toBe(before);
+    // Above the board, at its side: the top bar is no edge of it.
+    await page.mouse.move(board.x + board.width - 10, 20, { steps: 6 });
+    await framesPass(page);
+    expect(await scrolled()).toBe(before);
+    await page.mouse.move(x, y, { steps: 6 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+    expect(items.find((each) => each.id === item.id)?.statusId).toBe(second.id);
+  });
+}
 
 for (const size of [
   { width: 1440, height: 900 },
@@ -42,6 +120,8 @@ for (const size of [
     await expect
       .poll(async () => await scroller.evaluate((element) => element.scrollLeft))
       .toBeGreaterThanOrEqual(most - 1);
+    // Let go in the board's own padding, past the last column, which the scroll leads to.
+    await page.mouse.move(board.x + board.width - 4, from.y + from.height / 2);
     await page.mouse.up();
 
     const last = made.detail.statuses.at(-1);

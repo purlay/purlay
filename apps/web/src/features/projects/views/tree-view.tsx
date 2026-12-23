@@ -30,8 +30,6 @@ import { placeKey, withShown, type ShownFields } from '../fields/field-values';
 
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
-import { parseDuration } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
@@ -54,7 +52,6 @@ import {
 import { CELL_ATTRIBUTE, cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { useRowChoice } from '../parts/row-choice';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { addContainerWords, isContainer, stageType } from '../project-work';
@@ -69,7 +66,7 @@ import type {
   SaidByView,
 } from './project-views';
 import { conflictWords, NoteLine, type ConflictEnd } from './cell-conflict';
-import { RefusalActions, refusalToastAction } from './row-parts';
+import { RefusalActions } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
@@ -80,7 +77,8 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { GroupCell, groupSpoken } from './group-head';
 import { ListTotalsRow } from './list-totals';
-import { closedAbove, itemBeside, itemRowBeside, rowAfterGone, treeStep } from './list-moves';
+import { rowAfterGone, treeStep } from './list-moves';
+import { useListRefusalToasts } from './list-refusal-toasts';
 import { headingAt, headingsOf } from './sticky-group';
 import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -89,19 +87,20 @@ import { useListColumns, useMeasuredFrame } from './use-list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
-  LOOSE_FOLD,
   carriedLines,
   drawnOrderOf,
   keyOfLine,
   listTotalsOf,
   stageCount,
   type CountedTotals,
-  type GroupLine,
-  type Line,
 } from './tree-lines';
 import { addPlaceOf, useAddLines } from './use-add-lines';
 import { useLineHeights } from './use-line-heights';
+import { useListChoice } from './use-list-choice';
+import { useListFolds } from './use-list-folds';
+import { useListHandles } from './use-list-handles';
 import { useGroupingSaid, useListLines } from './use-list-lines';
+import { useNewRowTint, usePlaceFade, useRowMotion } from './use-row-motion';
 import {
   listDrag,
   placeAfter,
@@ -113,7 +112,6 @@ import {
 import { useListDrag, type ListDragState } from './list-drag';
 import { ColumnHeads } from './column-head';
 import { chainAddress, headSort } from './sort-chain';
-import { useRowHold } from './row-hold';
 import {
   LiftedRow,
   NO_ITEMS,
@@ -152,10 +150,6 @@ const BATCH_EVERY_MS = 1_000;
 
 /** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card and My work's row). */
 const LEFT_BEHIND = cssVar('opacity-carried');
-/** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
-const FLIP_KEPT_MS = 1_000;
-/** How long a new row's tint shows, fading as it goes (addendum Q8, left menu spec §11). */
-const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
@@ -223,7 +217,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const { dayOf } = useWorkspaceDays();
   const adds = useAddLines();
   const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
-  const { tree, filteredProgress, groups, expanded, toggle, fold, treeLines, lines } = list;
+  const { tree, filteredProgress, expanded, toggle, treeLines, lines } = list;
   const lineIndex = list.index;
   // What the List's foot says of the work shown (D-445): counted from the last count on a change, where only the changed rows
   // are weighed again (#1966).
@@ -251,27 +245,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const heights = useLineHeights({ phone, density, notes: work.notes, addingTo: adds.stages });
   const { heightOf, saidFor } = heights;
 
-  // Selection: the chosen items, by id, kept only while they are still shown.
-  const {
-    chosen,
-    choose,
-    extend,
-    chooseOnly,
-    clear: clearChosen,
-  } = useRowChoice(() => shownItemIds());
-  // Read through the tree's map of the shown items, so a change of one item does not set apart five thousand ids again.
-  const selected = useMemo(
-    () => new Set([...chosen].filter((id) => tree.byId.has(id))),
-    [chosen, tree],
-  );
-  // On a phone a held row is chosen, and while any is, a tap chooses another (D-415): the column of boxes costs a title's
-  // room there (D-383), so it is drawn only while rows are chosen (`data-choosing`, `tree-row.tsx`).
-  const choosing = selected.size > 0 && work.rights.edit;
-  // The List holds one hold for all its rows, so a row whose item left under the finger (moved or removed by someone else) is
-  // not chosen half a second later: the tree is asked when the half second ends.
-  const hold = useRowHold(phone && work.rights.edit, (id) => {
-    if (tree.byId.has(id)) choose(id);
-  });
+  const handle = useRef<WindowedRowsHandle>(null);
+  const choice = useListChoice({ list, handle, edit: work.rights.edit, phone });
+  const { selected, choosing, allChosen, choose, chooseOnly, chooseAll, hold } = choice;
+  const motion = useRowMotion(`${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`, reduced);
+  const { inner, rowsNow, measure, measureFrom, innerBox } = motion;
+  useListRefusalToasts(work, actions, inner);
+  const indexOf = useListHandles({ work, actions, list, handle, measure });
+  const { open, toggleGroup, foldFromHeading } = useListFolds(list, motion, handle, actions.say);
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
   /**
@@ -297,234 +278,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       }
       // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
       measure();
-      if (!stepItem(actions.change, work.allItems ?? work.items, item, step))
-        pending.current = null;
+      if (!stepItem(actions.change, work.allItems ?? work.items, item, step)) motion.forget();
     }
     return true;
   };
-  /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
-  const shownItemIds = (): string[] =>
-    lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
-  // Walked only while something is chosen: a status change at five thousand rows does not pay for the head's box.
-  const allChosen = selected.size > 0 && shownItemIds().every((id) => selected.has(id));
-  /** Every row shown chosen (Ctrl or ⌘ A on a row, the head's box). */
-  const chooseAll = (): void => {
-    chooseOnly(shownItemIds());
-  };
-  /** The chosen row the focus was last on: where Clear or Escape on the bar gives it back. */
-  const lastFocused = useRef<string | null>(null);
-  /** Shift+↑ / Shift+↓ on a row: the focus to the next row of an item that way, the range grown to it (`row-choice.ts`). */
-  const extendByKey = (event: React.KeyboardEvent, itemId: string): boolean => {
-    if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
-    const at = lineIndex.get(itemId);
-    if (at === undefined) return false;
-    const next = itemRowBeside(lines, at, event.key === 'ArrowUp' ? -1 : 1);
-    event.preventDefault();
-    event.stopPropagation();
-    if (next === null) return true;
-    extend(itemId, next.itemId);
-    handle.current?.focusRow(next.at);
-    return true;
-  };
 
-  // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
-  // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
-  // say it again. A same-field conflict's line under its drawn row says it alone (`role="alert"`, spec §7.4): a toast says
-  // it, with Use mine, only where the row is not drawn (folded, filtered out, scrolled away), as nothing else would.
-  const toldRefusals = useRef(
-    new Set(
-      [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
-    ),
-  );
-  useEffect(() => {
-    for (const [itemId, note] of work.notes) {
-      if (!note.refused || toldRefusals.current.has(itemId)) continue;
-      const { conflict } = note;
-      toldRefusals.current.add(itemId);
-      // A conflict on a drawn row is said by its line, and counts as told: scrolled away later, it is not said again.
-      if (conflict !== undefined && inner.current.has(itemId)) continue;
-      // Away from its row, a conflict's words name the item they are about.
-      const about =
-        conflict === undefined
-          ? undefined
-          : (work.allItems ?? work.items).find((each) => each.id === itemId);
-      show({
-        tone: 'error',
-        message:
-          about === undefined
-            ? note.words
-            : t('projects.list.conflict.ofItem', {
-                key: itemKeyOf(work.project.key, about.number),
-                words: note.words,
-              }),
-        ...(note.more === undefined ? {} : { detail: note.more }),
-        ...(conflict === undefined
-          ? refusalToastAction(t, note, itemId, actions)
-          : { actionLabel: t('projects.panel.useMine'), onAction: conflict.useMine }),
-      });
-    }
-    for (const itemId of toldRefusals.current)
-      if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
-  }, [work.notes, work.items, work.allItems, work.project.key, show, t, actions]);
-
-  // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
-  // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
-  // Boxes no change followed are let go, never played late.
-  const inner = useRef(new Map<string, HTMLElement>());
-  const pending = useRef<{
-    readonly boxes: Boxes;
-    readonly rows: readonly Line[];
-    readonly at: number;
-  } | null>(null);
-  // The rows the window is given in this render, and those it was given in the last one committed.
-  const rowsNow = useRef<readonly Line[]>([]);
-  const rowsDrawn = useRef<readonly Line[]>([]);
-  const measure = (): void => {
-    pending.current = {
-      boxes: captureBoxes(inner.current.values()),
-      rows: rowsDrawn.current,
-      at: performance.now(),
-    };
-  };
-  /** A heading's, a refusal's or an add line's inner box, by its line's key: it moves with the rows as they part or settle. */
-  const innerBox =
-    (key: string) =>
-    (element: HTMLElement | null): void => {
-      if (element === null) inner.current.delete(key);
-      else inner.current.set(key, element);
-    };
-  /** Measures the rows before a drag moves them; with the copy's box, the carried row settles from there, not from its place. */
-  const measureFrom = (itemId: string, copy: DOMRect | null): void => {
-    measure();
-    const row = inner.current.get(itemId);
-    const measured = pending.current;
-    if (copy === null || row === undefined || measured === null) return;
-    pending.current = { ...measured, boxes: new Map([...measured.boxes, [row, copy]]) };
-  };
-  useLayoutEffect(() => {
-    const now = rowsNow.current;
-    const first = pending.current;
-    rowsDrawn.current = now;
-    if (first === null || first.rows === now) return;
-    pending.current = null;
-    if (performance.now() - first.at > FLIP_KEPT_MS) return;
-    const still = new Map([...first.boxes].filter(([element]) => element.isConnected));
-    playFlip(still, layoutMotion(reduced));
-  });
-  const shownAs = `${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`;
-  const lastShownAs = useRef(shownAs);
-  if (lastShownAs.current !== shownAs) {
-    lastShownAs.current = shownAs;
-    if (pending.current === null) measure();
-  }
-
-  const handle = useRef<WindowedRowsHandle>(null);
-  const scrollWhenDrawn = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (scrollWhenDrawn.current === null) return;
-    const at = lineIndex.get(scrollWhenDrawn.current);
-    if (at !== undefined) {
-      handle.current?.showRow(at);
-      scrollWhenDrawn.current = null;
-    }
-  }, [lineIndex]);
-  const indexOf = useRef<ReadonlyMap<string, number>>(lineIndex);
-  indexOf.current = lineIndex;
-  // The screen's handles to this view, set once it is drawn: focus a row as the panel closes, and unfold down to an item that
-  // moved (G0c CO-P7).
-  useLayoutEffect(() => {
-    actions.focusItem.current = (itemId): void => {
-      const at = indexOf.current.get(itemId);
-      if (at !== undefined) handle.current?.focusRow(at);
-    };
-    if (actions.foldGroups !== undefined) {
-      // Fold every group, or open every one (spec §4.4): the groups of a grouped List; the plan's stages and its loose items.
-      actions.foldGroups.current = (shut): void => {
-        measure();
-        const count =
-          groups?.length ??
-          lines.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-        if (groups !== null) {
-          fold(
-            groups.map((group) => group.line.fold),
-            shut,
-          );
-        } else {
-          for (const root of tree.roots)
-            if (isContainer(work.project, root) && tree.children.has(root.id))
-              toggle(root.id, !shut);
-          fold([LOOSE_FOLD], shut);
-        }
-        actions.say?.(
-          t(shut ? 'projects.list.groupsFolded' : 'projects.list.groupsOpened', { count }),
-        );
-      };
-    }
-    if (actions.stepItem !== undefined) {
-      // J and K in the panel: the next or the previous row drawn, a stage's heading among them.
-      actions.stepItem.current = (itemId, by): string | null => {
-        const at = indexOf.current.get(itemId);
-        return at === undefined ? null : itemBeside(lines, at, by);
-      };
-    }
-    if (actions.showItem !== undefined) {
-      actions.showItem.current = (itemId, parentId): void => {
-        // Its branch opened from the parent it was made under: the item itself may not be drawn yet.
-        const closed = closedAbove(work.allItems ?? work.items, parentId, expanded);
-        if (closed.length > 0) {
-          measure();
-          for (const id of closed) toggle(id, true);
-        }
-        // A folded branch gains its rows on the next render. Keep focus in the add line.
-        const at = indexOf.current.get(itemId);
-        if (at === undefined) scrollWhenDrawn.current = itemId;
-        else handle.current?.showRow(at);
-      };
-    }
-    if (actions.revealItem === undefined) return;
-    // An item moved elsewhere is shown where it went: every branch above it opens.
-    actions.revealItem.current = (itemId): void => {
-      const all = work.allItems ?? work.items;
-      const parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
-      const closed = closedAbove(all, parentId, expanded);
-      if (closed.length === 0) return;
-      measure();
-      for (const id of closed) toggle(id, true);
-    };
-  });
-
-  const open = (line: Line & { kind: 'item' | 'stage' }, to: boolean): void => {
-    if (!line.hasChildren || line.expanded === to) return;
-    measure();
-    toggle(line.item.id, to);
-  };
-  /** A group folded or opened (D-445): kept on this device, its rows moving as a branch's do, and said politely. */
-  const groupLatest = useRef({ fold, measure, say: actions.say, t });
-  groupLatest.current = { fold, measure, say: actions.say, t };
-  const toggleGroup = useCallback((line: GroupLine, to: boolean): void => {
-    if (line.expanded === to) return;
-    const latest = groupLatest.current;
-    latest.measure();
-    latest.fold([line.fold], !to);
-    latest.say?.(
-      latest.t(to ? 'projects.list.groupOpened' : 'projects.list.groupFolded', {
-        title: line.title,
-      }),
-    );
-  }, []);
-  // A press on a heading's chevron or pill leaves the focus where it was (`group-head.tsx`), which may be a row the fold takes
-  // away: the heading takes it, as a press on the rest of its row gives it.
-  const foldFromHeading = useCallback(
-    (line: GroupLine, to: boolean): void => {
-      toggleGroup(line, to);
-      const at = rowsNow.current.findIndex(
-        (drawn) => drawn.kind === 'group' && drawn.fold === line.fold,
-      );
-      if (at >= 0) handle.current?.focusRow(at);
-    },
-    [toggleGroup],
-  );
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -1223,36 +981,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     );
   }
   rowsNow.current = shown;
-  // A row this person just made is tinted once, the tint fading over 1.2 s; under reduced motion it shows as long and goes at
-  // once (addendum Q8). Items read on the first draw, made by others, or shown again as a search or a filter lets go, are not
-  // new: they are counted among every item of the project, not the ones shown.
-  const everyItem = work.allItems ?? work.items;
-  const knownIds = useRef<{
-    readonly from: readonly SnapshotItem[];
-    readonly ids: ReadonlySet<string>;
-  } | null>(null);
-  useLayoutEffect(() => {
-    const known = knownIds.current;
-    if (known?.from === everyItem) return;
-    // As many items as before (a status change, a move): none is new, and five thousand ids are not walked for it.
-    if (known !== null && known.ids.size === everyItem.length) {
-      knownIds.current = { ...known, from: everyItem };
-      return;
-    }
-    knownIds.current = { from: everyItem, ids: new Set(everyItem.map((item) => item.id)) };
-    if (known === null) return;
-    const was = known.ids;
-    for (const item of everyItem) {
-      const row = inner.current.get(item.id);
-      if (was.has(item.id) || item.createdBy !== user.id || typeof row?.animate !== 'function')
-        continue;
-      row.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
-        duration: NEW_ROW_TINT_MS,
-        easing: 'ease-out',
-        pseudoElement: '::after',
-      });
-    }
-  });
+  useNewRowTint(work.allItems ?? work.items, inner, user.id, reduced);
   // The focus a carried row had comes back to it once the drag is over: its place was inert while it was carried.
   const lastDrag = useRef<ListDragState | null>(null);
   useLayoutEffect(() => {
@@ -1262,18 +991,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     const at = indexOf.current.get(was.itemId);
     if (at !== undefined) handle.current?.focusRow(at);
   });
-  // Under reduced motion the rows part at once, and the place arrives by the calm fade where it stands (`duration-calm`).
-  const placeId = carrying?.itemId ?? null;
-  const placeGap = carrying?.gap ?? null;
-  useLayoutEffect(() => {
-    if (!reduced || placeId === null) return;
-    inner.current.get(placeId)?.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: parseDuration(
-        getComputedStyle(document.documentElement).getPropertyValue('--duration-calm'),
-      ),
-      easing: 'ease-out',
-    });
-  }, [reduced, placeId, placeGap]);
+  usePlaceFade(carrying, inner, reduced);
 
   /**
    * The head row (D-429): row 1 of the grid, a column head per column drawn. Each head takes the focus from the keyboard; the
@@ -1423,7 +1141,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
                   aria-label={t('projects.list.selectAll')}
                   onClick={() => {
-                    if (allChosen) clearChosen();
+                    if (allChosen) choice.clear();
                     else chooseAll();
                   }}
                   className={chooseBoxClasses(selected.size > 0)}
@@ -1916,7 +1634,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 onFocus={(event) => {
                   // The list's own: the row with the tab stop.
                   attributes.onFocus(event);
-                  if (ownRowOf(event.target) === event.currentTarget) lastFocused.current = item.id;
+                  if (ownRowOf(event.target) === event.currentTarget) choice.focusedOn(item.id);
                 }}
                 data-item-row=""
                 data-item-id={item.id}
@@ -1993,7 +1711,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     event.currentTarget.contains(event.target)
                   ) {
                     event.preventDefault();
-                    clearChosen();
+                    choice.clear();
                     // The box fades with nothing chosen: the focus goes to its row, where the keyboard goes on.
                     event.currentTarget.focus();
                     return;
@@ -2008,7 +1726,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     return;
                   // The row's keys work the same from any of its cells (D-446); a key on a control in it is the control's.
                   if (ownRowOf(event.target) !== event.currentTarget) return;
-                  if (work.rights.edit && extendByKey(event, item.id)) return;
+                  if (work.rights.edit && choice.extendByKey(event, item.id)) return;
                   if (
                     (event.key === 'Enter' || event.key === 'F2') &&
                     !event.altKey &&
@@ -2054,7 +1772,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   } else if (event.key === 'Escape' && selected.size > 0) {
                     // The chosen rows go first; a second Escape is the page's again.
                     event.preventDefault();
-                    clearChosen();
+                    choice.clear();
                   } else {
                     // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
                     const asked = itemKeyFrom(pressOf(event), 'row', allowed);
@@ -2145,11 +1863,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           above={foot?.height}
           onClear={() => {
             // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.
-            const back =
-              lastFocused.current !== null && selected.has(lastFocused.current)
-                ? lastFocused.current
-                : shownItemIds()[0];
-            clearChosen();
+            const back = choice.backTo();
+            choice.clear();
             if (back !== undefined) actions.focusItem.current?.(back);
           }}
           onDelete={() => {
@@ -2196,7 +1911,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           // With none of them drawn any more, the place the question kept takes the focus (`useKeptPlace`).
           const next = rowAfterGone(lines, selected);
           void deleteMany(selected).then(() => {
-            clearChosen();
+            choice.clear();
             if (next !== undefined) actions.focusItem.current?.(next.item.id);
           });
         }}

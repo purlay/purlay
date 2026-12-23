@@ -258,7 +258,7 @@ export const SettingsTextRow = ({
           aria-invalid={error === undefined ? undefined : true}
           aria-describedby={describedBy === '' ? undefined : describedBy}
           className={cn(
-            'h-control w-full rounded-md border-hairline bg-surface-100 px-3 text-body text-ink placeholder:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal',
+            'h-control w-full rounded-md border-hairline bg-surface-100 px-3 text-body text-ink placeholder:text-ink-placeholder max-narrow:h-touch max-narrow:text-title max-narrow:font-normal',
             error === undefined ? 'border-field-edge border-b-field-edge-bottom' : 'border-danger',
             className,
           )}

@@ -135,7 +135,7 @@ describe('what the screen offers is what the server has connected', () => {
     // Alone, the form is the card's one way in: no rule to hang from, and Sign in is the primary one.
     const form = view.getByRole('form', { name: 'Sign in with a password' });
     expect(form.className).not.toContain('border-t-hairline');
-    expect(view.getByRole('button', { name: 'Sign in' }).className).toContain('bg-accent');
+    expect(view.getByRole('button', { name: 'Sign in' }).className).toContain('bg-primary');
     view.unmount();
   });
 

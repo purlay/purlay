@@ -209,7 +209,7 @@ export const FileAttachment = ({
     >
       <Icon name="file" size="sm" />
       <span className="min-w-0 truncate">{attachment.fileName}</span>{' '}
-      <span className="shrink-0 whitespace-nowrap font-mono text-caption text-ink-muted">
+      <span className="shrink-0 whitespace-nowrap text-caption text-ink-muted tabular-nums">
         {size}
       </span>
     </a>

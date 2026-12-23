@@ -697,7 +697,7 @@ export const AuditPage = (): React.JSX.Element => {
                     </span>
                     <time
                       dateTime={entry.createdAt}
-                      className="shrink-0 font-mono text-caption text-ink-muted"
+                      className="shrink-0 text-caption text-ink-muted tabular-nums"
                     >
                       {format.absolute(entry.createdAt)}
                     </time>

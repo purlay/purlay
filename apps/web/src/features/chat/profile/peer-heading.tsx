@@ -9,6 +9,7 @@ import { useId } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
+import { titleButtonClasses, titleClasses } from '../channel/header-title';
 import { useSidePanel } from '../channel/side-panel';
 import { useMember, useMinute, useTimeAt } from './local-time';
 import { statusLineAt } from '../../../lib/status-line';
@@ -36,7 +37,7 @@ export const PeerHeading = ({
   const hintId = useId();
   return (
     <>
-      <h1 className="min-w-0 truncate text-title text-ink">
+      <h1 className={titleClasses}>
         <button
           type="button"
           data-panel-toggle="profile"
@@ -45,7 +46,7 @@ export const PeerHeading = ({
           aria-describedby={hintId}
           aria-pressed={open}
           aria-controls={open ? PROFILE_PANEL_ID : undefined}
-          className="max-w-full truncate rounded-sm transition-colors duration-hover ease-standard hover:text-accent-text aria-pressed:text-accent-text"
+          className={titleButtonClasses}
           onClick={() => {
             if (open) side.close();
             else side.open('profile');
@@ -59,7 +60,7 @@ export const PeerHeading = ({
         {t('profile.open', { name: nameOf(peer, t('user.erased')) })}
       </VisuallyHidden>
       {time !== null && (
-        <span className="shrink-0 font-mono text-caption text-ink-muted max-narrow:hidden">
+        <span className="shrink-0 text-caption text-ink-muted tabular-nums max-narrow:hidden">
           {t('profile.localTime', { time })}
         </span>
       )}

@@ -1262,8 +1262,8 @@ is 2px, drawn over the hairline from inside (`outline-offset: -2px`), so nothing
 box inside it, as long as focus is anywhere in the card, by the pointer or the keyboard. Under forced colours it is the
 system's `Highlight`.
 
-**Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
-Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
+**How focus is drawn** (owner, 2026-12-01, for Projects; every module since D-476), set once in `apps/web/src/index.css`,
+never by a component:
 
 - **What is pressed** — buttons, links, tabs, segmented switches, checkboxes, chips — shows a crisp solid 2px outline
   sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
@@ -1274,15 +1274,17 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **The shell's lone controls are not rows** (owner, 2026-12-04): every place on the rail (the products' doors, the places,
   the account), everything in the sidebar's head band (the workspace's name and its switch, Hide sidebar or Close
   navigation, New item, chat's Sidebar options) and an icon or a lone button among the column's rows (a section's add,
-  Retry, Show more) draw the ring on themselves, offset 0, as every standalone control does. The rail and the head band are
-  shell chrome Chat shares, so this holds there too; Chat's own lists and screens keep their rings until its redesign.
+  Retry, Show more) draw the ring on themselves, offset 0, as every standalone control does. In Chat, a row of the sidebar's
+  lists and a control in the composer's card are packed and draw it 2px inward; a panel beside the conversation is not a
+  packed column, so its controls draw it on themselves (D-476).
 - The tests hold the exact value per kind, 0 or −2px, never merely "not outside": `left-menu.e2e.ts` classes each stop of the
   rail, the head band and the list, at 1440, 1280 and in the phone drawer, by what it is and not by the rule that draws
   it, and `focus.e2e.ts` holds the rail and head band at 0 in Chat with a channel's row at −2px.
 - **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
   clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
   page, a dialog's body); a box that clips while not scrolled — a sideways row of chips, a line clipped for its ellipsis —
-  gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves).
+  gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves), as the heading of
+  a conversation does for the name in it (`focus.e2e.ts` holds that ring whole).
 - **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
   its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
   shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field
@@ -1297,10 +1299,10 @@ fails when any box that clips cuts a ring.
 A filled control — the primary, a destructive button, a checked checkbox, a status bar's segment, a calendar day — takes
 the outline on it too, with no gap (owner, 2026-12-03: "on the control, no gap, and never spilling onto a neighbour or
 clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
-A checked box and a chosen radio button (`ui/checkbox.tsx`) take `focus-on-fill` in every module: drawn inward over the fill
-in Chat, Settings and the setup, and on the box with no gap in Projects, as in the Overview's export dialog. Chat's Send and
-setup's link to the right address, whose rings are inward too, take it as well and keep their resting fill while it shows
-(D-380). `focus.e2e.ts` holds Send's and a checked box's to 3:1.
+A checked box and a chosen radio button (`ui/checkbox.tsx`) take `focus-on-fill` in every module, on the box with no gap. So
+do Chat's, Settings', the sign-in's and the setup's filled buttons, which keep their resting fill while it shows (D-380,
+D-476); the composer's Send, packed in its card, draws it inward over its fill. `focus.e2e.ts` holds Send's to 3:1 on its fill
+and a checked box's on its fill and on the ground around it.
 
 **Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
 `polish-spec-20261201-1945.md`), in the tokens and nowhere else:
@@ -1621,9 +1623,9 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
 > (D-52, D-97) The numbers quoted in this document are the file's, repeated where a diagram
 > needs them, and a test fails if they drift.
 
-- **Type:** Inter for prose and JetBrains Mono for what is machine text — code, a time, a count, a
-  key, a hash — served from this origin in Latin and Latin Extended (ı ç ö ü are in the first; Inter's
-  Ğ ğ İ Ş ş ₺ are a file of their own, JetBrains Mono's are in the second) with a system stack
+- **Type:** Inter for prose and, with tabular figures, for a time, a date, a size and a count (D-476); JetBrains Mono for what
+  is machine text — code, a key, a hash, an address — served from this origin in Latin and Latin Extended (ı ç ö ü are in the
+  first; Inter's Ğ ğ İ Ş ş ₺ are a file of their own, JetBrains Mono's are in the second) with a system stack
   behind them while they load (D-110). Inter is its variable cut in every module, its optical
   size following the type size (D-471). Base 14px, code 13px, line-height
   24px prose / 20px code, on the 4px grid (D-387).

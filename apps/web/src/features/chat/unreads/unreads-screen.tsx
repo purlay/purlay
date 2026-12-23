@@ -223,7 +223,7 @@ const ChannelUnreads = ({
               <span className="truncate">{title}</span>
             </Link>
           </h2>
-          <span className="shrink-0 text-caption text-ink-muted">
+          <span className="shrink-0 text-caption text-ink-muted tabular-nums">
             {t('unreads.count', { count: unread })}
           </span>
           {newest !== undefined && !failed && (

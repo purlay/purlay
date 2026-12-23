@@ -226,7 +226,7 @@ export const ImageViewer = ({
               <RadixDialog.Description className="truncate text-caption text-nav-ink-muted">
                 {image.sharedBy}
                 <span aria-hidden="true"> · </span>
-                <span className="font-mono">{format.bytes(attachment.sizeBytes)}</span>
+                <span className="tabular-nums">{format.bytes(attachment.sizeBytes)}</span>
                 <span aria-hidden="true"> · </span>
                 <time dateTime={image.sharedAt} className="tabular-nums">
                   {format.absolute(image.sharedAt)}
@@ -263,7 +263,7 @@ export const ImageViewer = ({
             </div>
             {stepper(next, 'next')}
           </div>
-          <footer className="flex h-control shrink-0 items-center justify-center pb-4 font-mono text-caption text-nav-ink-muted">
+          <footer className="flex h-control shrink-0 items-center justify-center pb-4 text-caption text-nav-ink-muted tabular-nums">
             {images.length > 1 && (
               <span className="rounded-pill bg-nav-surface px-3 py-1">
                 {t('viewer.position', { index: index + 1, count: images.length })}

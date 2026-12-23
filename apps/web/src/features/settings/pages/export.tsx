@@ -246,7 +246,7 @@ const ExportsCard = ({ source }: { readonly source: ExportSource }): React.JSX.E
               className="flex items-baseline justify-between gap-6 not-first:border-t-hairline border-border-subtle px-6 py-3 max-narrow:flex-col max-narrow:gap-1 max-narrow:px-4"
             >
               <span className="min-w-0 text-body text-ink">{stateOf(made)}</span>
-              <span className="shrink-0 font-mono text-caption text-ink-muted">
+              <span className="shrink-0 text-caption text-ink-muted tabular-nums">
                 {t('export.asked', { when: format.absolute(made.createdAt) })}
               </span>
             </li>

@@ -2,6 +2,8 @@
 
 *Amended by D-362: layered shadows, times in Inter with tabular figures, unprinted key hints in the composer.*
 
+*Amended by D-476: a time, a date, a size and a count are Inter with tabular figures on every screen; mono is for code, keys, hashes and addresses.*
+
 *Amended by D-206: The workspace is drawn once, at the head of the sidebar; the dark theme is layered greys, not black.*
 
 *Amended by D-471: Inter is its variable cut in every module; the static files are gone.*

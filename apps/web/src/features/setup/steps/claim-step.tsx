@@ -78,7 +78,7 @@ export const ClaimStep = ({
           <div>
             <a
               href={`${appUrl.replace(/\/+$/, '')}/setup`}
-              className="work-on-fill inline-flex h-control items-center rounded-md border-hairline border-accent bg-accent px-3 text-label text-on-accent not-focus-visible:hover:bg-accent-hover max-narrow:h-touch"
+              className="work-on-fill inline-flex h-control items-center rounded-md border-hairline border-transparent bg-primary px-3 text-label text-on-accent shadow-primary not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press max-narrow:h-touch"
             >
               {t('setup.mismatch.action', { address: appUrl })}
             </a>

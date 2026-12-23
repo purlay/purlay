@@ -65,7 +65,7 @@ describe('Button', () => {
       </>,
     );
     for (const button of getAllByRole('button')) {
-      expect(button.className.split(' ').some((name) => name.startsWith('active:'))).toBe(true);
+      expect(button.className.split(' ').some((name) => /(^|:)active:/.test(name))).toBe(true);
     }
   });
 
@@ -93,7 +93,7 @@ describe('Button', () => {
       </div>,
     );
     expect(getByRole('button', { name: 'q' }).className).toContain('bg-danger-subtle');
-    expect(getByRole('button', { name: 'p' }).className).toContain('bg-accent');
+    expect(getByRole('button', { name: 'p' }).className).toContain('bg-primary');
     expect(getByRole('button', { name: 's' }).className).toContain('shadow-card');
     expect(getByRole('button', { name: 'g' }).className).toContain('border-transparent');
     expect(getByRole('button', { name: 'd' }).className).toContain('bg-danger');

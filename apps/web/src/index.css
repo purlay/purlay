@@ -143,26 +143,33 @@
     outline-width: var(--stroke-focus);
     /* Again here: Tailwind's preflight gives Firefox's own focus ring `outline: auto`, which resets the colour and is as specific. */
     outline-color: var(--focus-ring);
-    outline-offset: var(--size-focus-offset);
+    /* On the control itself, no gap: the owner's rule for Projects and the shell (2026-12-01, 2026-12-04), now every module's. */
+    outline-offset: 0;
   }
 
   /*
    * In the navigation columns (the sidebar's lists, the settings' and the console's) and in the composer's card, rows are
    * packed edge to edge: a ring drawn outside one lands on its neighbour. Inside them the ring is drawn inward, over the
-   * row's own edge, so it never spills.
+   * row's own edge, so it never spills. A panel beside the conversation is an `aside` but not a packed column: its controls
+   * take the ring on them, as the page's do.
    */
-  :where(nav, aside, [data-composer-card]) :focus-visible {
+  :where(nav, aside:not([data-side-panel]), [data-composer-card]) :focus-visible {
     outline-offset: calc(var(--stroke-focus) * -1);
   }
 
   /*
-   * A control with a line of its own — an input, a select, a bordered button — takes the ring *in place of*
-   * the line, as the composer's box does: drawn outside it with a gap there would be the line, the gap and
-   * the ring, which reads as two borders. Inset by the ring's own width, the ring covers the line and is the
-   * one edge. (Every `Button` carries the hairline, filled ones too, so theirs is inset as well; only a bare row or glyph, with no line, keeps the gap.)
+   * A place to type shows focus as its own edge: the line drawn over its hairline from inside, as the composer's card draws it
+   * (D-467), so nothing moves and forced colours show it too. An invalid one keeps the error's colour, as thick.
    */
-  .border-hairline:focus-visible {
-    outline-offset: calc(var(--size-focus-offset) * -1);
+  .border-hairline:is(
+      input:not([type='checkbox'], [type='radio']),
+      textarea,
+      select
+    ):focus-visible {
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+  .border-hairline:is(input, textarea, select)[aria-invalid='true'] {
+    --focus-ring: var(--danger);
   }
 
   /*

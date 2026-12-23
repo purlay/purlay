@@ -930,7 +930,7 @@ const Inner = ({
       // The card draws every ring inward (`index.css`), so this one lies on the fill: it takes the ink that shows there, and
       // the fill stays at rest under it, since the hover's tone would leave the ring under 3:1 in the light theme.
       className={cn(
-        'work-on-fill inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-md bg-accent text-label font-medium text-on-accent transition-colors duration-hover ease-standard not-focus-visible:hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-surface-200 aria-disabled:text-ink-muted max-narrow:h-touch',
+        'work-on-fill inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-md bg-primary text-label font-medium text-on-accent transition-colors duration-hover ease-standard not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press aria-disabled:cursor-not-allowed aria-disabled:bg-surface-200 aria-disabled:text-ink-muted max-narrow:h-touch',
         compact ? 'aspect-square' : 'px-3 max-narrow:aspect-square max-narrow:px-0',
       )}
     >

@@ -22,8 +22,9 @@ interface SubmitButtonProps {
 }
 
 const FILL =
-  'border-accent bg-accent text-on-accent shadow-primary hover:border-primary-hover hover:bg-primary-hover active:bg-primary-press';
-const WORKING = 'cursor-progress border-accent bg-accent text-on-accent shadow-primary';
+  'work-on-fill border-transparent bg-primary text-on-accent shadow-primary not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press';
+const WORKING =
+  'work-on-fill cursor-progress border-transparent bg-primary text-on-accent shadow-primary';
 const HELD = 'cursor-not-allowed border-border-subtle bg-surface-200 text-ink-muted';
 
 const Face = ({
@@ -55,7 +56,7 @@ export const SubmitButton = ({
         if (refuses) event.preventDefault();
       }}
       className={cn(
-        'press-submit inline-flex h-input w-full items-center justify-center rounded-control border-hairline px-4 text-body font-medium focus-visible:outline-offset-focus max-phone:h-touch',
+        'press-submit inline-flex h-input w-full items-center justify-center rounded-control border-hairline px-4 text-body font-medium max-phone:h-touch',
         working ? WORKING : held ? HELD : FILL,
       )}
     >

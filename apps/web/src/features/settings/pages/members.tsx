@@ -298,7 +298,7 @@ export const MembersPage = (): React.JSX.Element => {
                   <dt className="truncate text-caption text-ink-muted">
                     {t(`settings.members.count.${kind}`)}
                   </dt>
-                  <dd className="font-mono text-title text-ink">{value}</dd>
+                  <dd className="text-title text-ink tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -325,7 +325,7 @@ export const MembersPage = (): React.JSX.Element => {
                   onChange={(event) => {
                     setQuery(event.target.value);
                   }}
-                  className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 pr-3 pl-8 text-body text-ink placeholder:text-ink-muted max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
+                  className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 pr-3 pl-8 text-body text-ink placeholder:text-ink-placeholder max-narrow:h-touch max-narrow:text-title max-narrow:font-normal"
                 />
               </label>
               <Select

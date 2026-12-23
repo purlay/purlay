@@ -126,7 +126,7 @@ export const InboxRowItem = ({
             )}
             <time
               dateTime={notification.createdAt}
-              className="ml-auto shrink-0 font-mono text-caption"
+              className="ml-auto shrink-0 text-caption tabular-nums"
             >
               {format.time(notification.createdAt, now)}
             </time>

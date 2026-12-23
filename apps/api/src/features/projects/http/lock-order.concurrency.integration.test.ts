@@ -183,33 +183,39 @@ const asOwner = async (
   });
 
 /** How many of this database's connections wait for a lock now. */
-const waitingForALock = async (): Promise<number> => {
+const waitingForALock = async (watcher: ClonedDatabase['db']): Promise<number> => {
   const { rows } = await sql<{ waiting: number }>`
     select count(*)::int as waiting from pg_stat_activity
     where datname = current_database() and wait_event_type = 'Lock'
-  `.execute(cloned.db);
+  `.execute(watcher);
   return rows[0]?.waiting ?? 0;
 };
 
 /** Only a test that is broken gets here: a writer that neither waits nor ends. */
 const GIVE_UP_AFTER_MS = 10_000;
 
-/** True once `count` writers wait for a lock, false when `writer` ended without having had to. */
-const comesToWait = async (count: number, writer: Promise<string>): Promise<boolean> => {
-  const ends = writer.then(() => true);
-  const deadline = performance.now() + GIVE_UP_AFTER_MS;
-  while (performance.now() < deadline) {
-    if ((await waitingForALock()) >= count) return true;
-    if (await Promise.race([ends, Bun.sleep(2).then(() => false)])) return false;
-  }
-  throw new Error(`fewer than ${String(count)} writers wait for a lock, and none ended`);
-};
+/**
+ * True once `count` writers wait for a lock, false when `writer` ended without having had to. Asked on a connection of its
+ * own: three writers and the barrier take the four the pool has, and the question would wait behind them for ever.
+ */
+const comesToWait = async (count: number, writer: Promise<string>): Promise<boolean> =>
+  await cloned.withFreshPool(async (watcher) => {
+    const ends = writer.then(() => true);
+    const deadline = performance.now() + GIVE_UP_AFTER_MS;
+    while (performance.now() < deadline) {
+      if ((await waitingForALock(watcher)) >= count) return true;
+      if (await Promise.race([ends, Bun.sleep(2).then(() => false)])) return false;
+    }
+    throw new Error(`fewer than ${String(count)} writers wait for a lock, and none ended`);
+  });
 
 interface Met {
   /** The second writer had to wait: the two did meet. */
   readonly queued: boolean;
   readonly first: string;
   readonly second: string;
+  /** Said when three writers met. */
+  readonly third?: string;
 }
 
 /** The rows a third transaction holds, as any other write of them would. */
@@ -219,11 +225,12 @@ interface HeldRows {
   readonly value: string;
 }
 
-/** `first` stopped at `rows`, between two of its own; then `second` started and waiting; then `rows` let go. */
+/** `first` stopped at `rows`, between two of its own; then `second`, and `third` after it, started and waiting; then `rows` let go. */
 const queueBehind = async (
   rows: HeldRows,
   first: () => Promise<string>,
   second: () => Promise<string>,
+  third?: () => Promise<string>,
 ): Promise<Met> => {
   const met = await atomicallyOn(cloned.db)(async (transaction) => {
     await transaction
@@ -235,9 +242,13 @@ const queueBehind = async (
     const running = first();
     const stopped = await comesToWait(1, running);
     const arriving = second();
-    return { queued: stopped && (await comesToWait(2, arriving)), running, arriving };
+    const joined = stopped && (await comesToWait(2, arriving));
+    const latest = third?.();
+    const queued = joined && (latest === undefined || (await comesToWait(3, latest)));
+    return { queued, running, arriving, latest };
   });
-  return { queued: met.queued, first: await met.running, second: await met.arriving };
+  const answers = { queued: met.queued, first: await met.running, second: await met.arriving };
+  return met.latest === undefined ? answers : { ...answers, third: await met.latest };
 };
 
 /** Called by a writer once it holds what it takes: comes back when the other one waits for it. */
@@ -383,6 +394,48 @@ describe('integration: writers that hold many items take them in one order', () 
             assignee_id: swept ? null : people.leaverId,
           },
         ]);
+      }
+    });
+  }
+});
+
+describe('integration: three writers that hold many items meet at once', () => {
+  for (const { name, sweep } of [
+    { name: 'the departure sweep', sweep: memberLeftSweep },
+    { name: 'the erasure hook', sweep: erasureHook },
+  ]) {
+    test(`${name}, a project’s delete and a stage’s delete: whoever is first, all three finish`, async () => {
+      const people = await somePeople();
+      const orders: readonly (readonly [Writer, Writer, Writer])[] = [
+        [sweep, projectDelete, stageDelete],
+        [projectDelete, stageDelete, sweep],
+        [stageDelete, sweep, projectDelete],
+      ];
+      for (const childFirst of [false, true]) {
+        for (const [round, [first, second, third]] of orders.entries()) {
+          const rows = await aRound(people, childFirst);
+          const met = await queueBehind(
+            stoppedAt(first, rows),
+            () => first(people, rows),
+            () => second(people, rows),
+            () => third(people, rows),
+          );
+          expect({ childFirst, round, ...met }).toEqual({
+            childFirst,
+            round,
+            queued: true,
+            first: answerOf(first) as string,
+            second: answerOf(second) as string,
+            third: answerOf(third) as string,
+          });
+          expect(
+            await cloned.db
+              .selectFrom('work_items')
+              .select(['id', 'assignee_id'])
+              .where('id', 'in', [rows.stageId, rows.looseId, rows.childId])
+              .execute(),
+          ).toEqual([{ id: rows.looseId, assignee_id: null }]);
+        }
       }
     });
   }

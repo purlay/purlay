@@ -302,6 +302,80 @@ describe('editing', () => {
       view.unmountAll();
     });
 
+    const removed = async (view: ChannelView): Promise<void> => {
+      act(() => {
+        view.world.sockets.deliver({
+          event: 'MESSAGE_REVISED',
+          data: {
+            channelId: mine.channelId,
+            messageId: mine.id,
+            parentId: null,
+            content: '',
+            editedAt: null,
+            deletedAt: '2026-09-09T09:00:00.000Z',
+            mentions: [],
+          },
+          version: 2,
+          ts: 1,
+        });
+      });
+      await settle();
+    };
+
+    test('the message deleted while it is edited: the composer', async () => {
+      const view = await fromMenu();
+      await removed(view);
+      expect(view.queryByRole('textbox', { name: 'Edit your message' })).toBeNull();
+      expectFocusOn(view.getByRole('textbox', { name: /^Message/ }));
+      view.unmountAll();
+    });
+
+    test('left with the mouse, the focused message keeps no bar once the pointer has gone', async () => {
+      const view = await fromMenu();
+      const user = person();
+      await user.click(view.getByRole('button', { name: 'Cancel' }));
+      await user.hover(view.getByRole('textbox', { name: /^Message/ }));
+      const bar = rowOf(view, mine).querySelector(':scope > [data-hover-controls]');
+      expect(bar?.hasAttribute('inert')).toBe(true);
+      view.unmountAll();
+    });
+
+    test('left with Esc, the focused message shows its bar', async () => {
+      const view = await fromMenu();
+      await person().keyboard('{Escape}');
+      const bar = rowOf(view, mine).querySelector(':scope > [data-hover-controls]');
+      expect(bar?.hasAttribute('inert')).toBe(false);
+      view.unmountAll();
+    });
+
+    test('a save refused while the person writes elsewhere does not take their focus', async () => {
+      let refuse = (): void => undefined;
+      const view = await mountChannel({
+        messages: page([mine]),
+        api: {
+          editMessage: () =>
+            new Promise((_resolve, reject) => {
+              refuse = (): void => {
+                reject(new ApiError(500, 'INTERNAL', 'no'));
+              };
+            }),
+        },
+      });
+      open(view);
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      await person().keyboard(' sharp{Enter}');
+      const composer = view.getByRole('textbox', { name: /^Message/ });
+      act(() => {
+        composer.focus();
+        refuse();
+      });
+      await settle();
+      expect(view.getByRole('textbox', { name: 'Edit your message' })).toBeDefined();
+      expectFocusOn(composer);
+      view.unmountAll();
+    });
+
     test('begun with ↑ in the composer: the composer again', async () => {
       const view = await mountChannel({ messages: page([mine]) });
       open(view);

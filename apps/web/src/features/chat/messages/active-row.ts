@@ -22,16 +22,24 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
-const ROW = '[data-message-row]';
+export const ROW = '[data-message-row]';
 
 interface State {
   pointer: string | null;
   focus: string | null;
   held: string | null;
   keyboard: boolean;
+  /** The focused row was given focus back while the pointer was in use (`focusRow`): its bar waits for the keyboard. */
+  quiet: boolean;
 }
 
-const fresh = (): State => ({ pointer: null, focus: null, held: null, keyboard: false });
+const fresh = (): State => ({
+  pointer: null,
+  focus: null,
+  held: null,
+  keyboard: false,
+  quiet: false,
+});
 
 let state = fresh();
 let active: string | null = null;
@@ -45,7 +53,9 @@ const decide = (next: Partial<State>): void => {
   state = { ...state, ...next };
   const now =
     state.held ??
-    (state.keyboard ? (state.focus ?? state.pointer) : (state.pointer ?? state.focus));
+    (state.keyboard
+      ? (state.focus ?? state.pointer)
+      : (state.pointer ?? (state.quiet ? null : state.focus)));
   if (now === active) return;
   active = now;
   for (const listener of listeners) listener();
@@ -76,8 +86,19 @@ const onKeyDown = (event: KeyboardEvent): void => {
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
   decide({ keyboard: true });
 };
+let givingBack = false;
 const onFocus = (event: FocusEvent): void => {
-  decide({ focus: rowOf(event.target) });
+  decide({ focus: rowOf(event.target), quiet: givingBack });
+};
+
+/**
+ * Gives a row focus back after something it held is left: by the keyboard it shows its bar as any focused row does; by the
+ * mouse it does not, or the bar would stay on it once the pointer has gone.
+ */
+export const focusRow = (row: HTMLElement): void => {
+  givingBack = !state.keyboard;
+  row.focus({ preventScroll: true });
+  givingBack = false;
 };
 const onBlur = (event: FocusEvent): void => {
   // Focus moving within the same row is not a blur of the row.

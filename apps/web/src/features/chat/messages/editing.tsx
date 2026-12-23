@@ -35,11 +35,18 @@ import { ComposerPortsContext, isTouchOnly } from '../composer/composer-ports';
 import { duringComposition, useComposition } from '../composer/composition';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { isMine } from '../../../lib/author';
+import { composerKey, focusComposer } from '../composer/quote';
+import { ROW, focusRow } from './active-row';
 
 interface Editing {
   readonly editingId: string | null;
   /** What the editor starts with: the message's words, or a draft an edit that failed left. */
   readonly initial: string | null;
+  /**
+   * What had focus as the edit began: the composer after `↑`, the row after `E`, a menu item after More. Read here, not as
+   * an editor mounts: a thread's root has two, and the second would find the first's text box.
+   */
+  readonly openedFrom: Element | null;
   readonly start: (messageId: string, initial?: string) => void;
   readonly stop: () => void;
 }
@@ -55,23 +62,29 @@ interface EditingStore {
 }
 
 const ignored = (): void => undefined;
-const NOTHING: Editing = { editingId: null, initial: null, start: ignored, stop: ignored };
+const NOTHING: Editing = {
+  editingId: null,
+  initial: null,
+  openedFrom: null,
+  start: ignored,
+  stop: ignored,
+};
 const NOTHING_EDITING: EditingStore = { subscribe: () => ignored, read: () => NOTHING };
 
 const createEditingStore = (): EditingStore => {
   const listeners = new Set<() => void>();
   let current = NOTHING;
-  const change = (editingId: string | null, initial: string | null): void => {
-    current = { ...current, editingId, initial };
+  const change = (next: Pick<Editing, 'editingId' | 'initial' | 'openedFrom'>): void => {
+    current = { ...current, ...next };
     for (const listener of listeners) listener();
   };
   current = {
     ...NOTHING,
     start: (id, initial): void => {
-      change(id, initial ?? null);
+      change({ editingId: id, initial: initial ?? null, openedFrom: document.activeElement });
     },
     stop: (): void => {
-      change(null, null);
+      change({ editingId: null, initial: null, openedFrom: null });
     },
   };
   return {
@@ -136,12 +149,10 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
   const { edit } = useActions();
   const { show } = useToast();
   const describe = useDescribeFailure();
-  const { initial, start, stop } = useEditing();
+  const { initial, openedFrom, start, stop } = useEditing();
   const [draft, setDraft] = useState(initial ?? message.content);
   const placed = useRef(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
-  /** What had focus as the editor opened: the composer after `↑`, the row after `E`, the menu after More. */
-  const openedFrom = useRef<Element | null>(null);
   const composing = useComposition(field);
   const touchOnly = useContext(ComposerPortsContext)?.touchOnly ?? isTouchOnly;
   const [caretAt, setCaretAt] = useState(draft.length);
@@ -171,17 +182,33 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
     ? `${labels.mod}${labels.mod === 'Ctrl' ? '+' : ''}${labels.enter}`
     : 'Enter';
 
+  // An editor taken away under the keyboard (its message deleted) hands focus to the message, or else the composer.
+  useLayoutEffect(() => {
+    const box = field.current;
+    if (box === null) return;
+    return (): void => {
+      if (box.parentElement?.contains(document.activeElement) !== true) return;
+      const row = box.closest<HTMLElement>(ROW);
+      queueMicrotask(() => {
+        // Still drawn: an effect run again, not an editor gone.
+        if (box.isConnected) return;
+        if (row?.isConnected === true) focusRow(row);
+        else focusComposer(composerKey(message.channelId, message.parentId));
+      });
+    };
+  }, [message.channelId, message.parentId]);
+
   /**
-   * Gives focus back before the editor goes, which would leave it on the page's body: to what it was opened from, or to the
+   * Gives focus back before the editor goes, which would leave it on the page's body: to what the edit began from, or to the
    * message where that is gone (a menu, and the bar it hung from).
    */
   const leave = (): void => {
-    const from = openedFrom.current;
     const target =
-      from instanceof HTMLElement && from.isConnected && from !== document.body
-        ? from
-        : field.current?.closest<HTMLElement>('[data-message-row]');
-    target?.focus({ preventScroll: true });
+      openedFrom instanceof HTMLElement && openedFrom.isConnected && openedFrom !== document.body
+        ? openedFrom
+        : field.current?.closest<HTMLElement>(ROW);
+    if (target?.matches(ROW) === true) focusRow(target);
+    else target?.focus({ preventScroll: true });
     stop();
   };
 
@@ -205,8 +232,12 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
           field.current = box;
           if (box === null || placed.current) return;
           placed.current = true;
-          openedFrom.current = document.activeElement;
-          box.focus();
+          // A save refused later opens the editor again (`initial`): somebody writing elsewhere by then keeps their focus.
+          const writing =
+            initial !== null &&
+            document.activeElement !== document.body &&
+            box.closest(ROW)?.contains(document.activeElement) !== true;
+          if (!writing) box.focus();
           box.setSelectionRange(box.value.length, box.value.length);
         }}
         onChange={(event) => {

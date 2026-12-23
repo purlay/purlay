@@ -105,8 +105,7 @@ update cost 12 GraphQL points, 9 of them for the issues, and now costs 5 and 3 R
 the workflow's own, whose hourly allowance on our plan (Enterprise) is 15,000 points and 15,000 requests by GitHub's documentation.
 Only a card that shows the wrong stage is written, and a run waiting behind another is replaced by the next, so a burst of
 events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the workflow's scripts say so
-and end well: what is written is right, and the next run derives the rest. Giving a pull request's author the issue it closes is no
-script yet, and is red then. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
+and end well: what is written is right, and the next run derives the rest. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
 points were left while calls were refused. Any other refusal is red.
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,

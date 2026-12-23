@@ -14,6 +14,8 @@ const row = (number: number, title: string, over: object = {}): string =>
     number,
     title,
     state: 'open',
+    // Opened just now, so it is asked about and given no default.
+    createdAt: new Date().toISOString(),
     updatedAt: '2026-12-23T00:00:00Z',
     type: 'Task',
     milestone: 'v0.20.0',

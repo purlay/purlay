@@ -10,6 +10,7 @@ import {
   fetchJobs,
   fetchOwnOpenIssue,
   ghHere,
+  orLater,
   rewriteIssue,
 } from './board-github';
 import { completeIssue, createIssue, currentVersion, openMilestones } from './file-issue-run';
@@ -31,30 +32,32 @@ Until it works, issues can lack their note and their defaults, and a released ve
 written is wrong, and the next run that works does the rest and closes this issue.
 `;
 
-const before = fetchDailyRunBefore(run);
-const open = fetchOwnOpenIssue(TITLE);
-const action = alarmFor({
-  now: fetchJobs(run),
-  before: before === undefined ? [] : fetchJobs(before),
-  open,
-});
-
-if (action === 'open') {
-  const issue = createIssue(ghHere, {
-    title: TITLE,
-    milestone: currentVersion(openMilestones(ghHere)),
-    labels: ['ci'],
-    body,
+orLater(() => {
+  const before = fetchDailyRunBefore(run);
+  const open = fetchOwnOpenIssue(TITLE);
+  const action = alarmFor({
+    now: fetchJobs(run),
+    before: before === undefined ? [] : fetchJobs(before),
+    open,
   });
-  completeIssue(ghHere, issue, { Priority: 'High', Effort: 'Low' });
-  say(`the daily run broke twice in a row: #${issue} is opened`);
-} else if (action === 'update' && open !== undefined) {
-  rewriteIssue(open, body);
-  say(`the daily run is still broken: #${String(open)} names this run`);
-} else if (action === 'close' && open !== undefined) {
-  addComment(open, `The daily run works again: ${address}`);
-  closeIssue(open);
-  say(`the daily run works again: #${String(open)} is closed`);
-} else {
-  console.log('nothing to say of the daily run');
-}
+
+  if (action === 'open') {
+    const issue = createIssue(ghHere, {
+      title: TITLE,
+      milestone: currentVersion(openMilestones(ghHere)),
+      labels: ['ci'],
+      body,
+    });
+    completeIssue(ghHere, issue, { Priority: 'High', Effort: 'Low' });
+    say(`the daily run broke twice in a row: #${issue} is opened`);
+  } else if (action === 'update' && open !== undefined) {
+    rewriteIssue(open, body);
+    say(`the daily run is still broken: #${String(open)} names this run`);
+  } else if (action === 'close' && open !== undefined) {
+    addComment(open, `The daily run works again: ${address}`);
+    closeIssue(open);
+    say(`the daily run works again: #${String(open)} is closed`);
+  } else {
+    console.log('nothing to say of the daily run');
+  }
+});

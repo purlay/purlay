@@ -1,5 +1,8 @@
 /** The board's daily run says when it is broken itself: one issue after two broken runs in a row (D-474). */
 import { describe, expect, test } from 'bun:test';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { alarmFor, type Job } from './board-alarm-run';
 
 const job = (conclusion: string | null, steps = 5): Job => ({ conclusion, steps });
@@ -34,4 +37,27 @@ describe('alarmFor', () => {
     expect(alarmFor({ now: GAVE_WAY, before: BROKEN, open: 12 })).toBe('none');
     expect(alarmFor({ now: BROKEN, before: GAVE_WAY, open: undefined })).toBe('none');
   });
+});
+
+test('an allowance that is used up ends the alarm well, and any other refusal does not', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'board-alarm-'));
+  try {
+    writeFileSync(join(folder, 'gh'), '#!/bin/sh\necho "gh: $REFUSAL" >&2\nexit 1\n');
+    chmodSync(join(folder, 'gh'), 0o755);
+    const look = (REFUSAL: string): number =>
+      Bun.spawnSync(['bun', '--no-env-file', join(import.meta.dir, 'board-alarm.ts')], {
+        stdout: 'ignore',
+        stderr: 'ignore',
+        env: {
+          PATH: `${folder}:${process.env['PATH'] ?? ''}`,
+          GITHUB_ACTIONS: 'true',
+          GITHUB_RUN_ID: '1',
+          REFUSAL,
+        },
+      }).exitCode;
+    expect(look('API rate limit already exceeded')).toBe(0);
+    expect(look('Resource not accessible by integration')).not.toBe(0);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

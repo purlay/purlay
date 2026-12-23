@@ -3,12 +3,15 @@
  *
  * A release's notes are categories of one-line bullets — Featured, Added, Changed, Deprecated, Removed,
  * Fixed, Security — so that a person can scan what a version did in two minutes, not read a transcript. The
- * shape lives here so that the command that cuts a release (`scripts/release.ts`) and the test that
- * holds the files (`scripts/changelog.test.ts`) judge the same thing.
+ * shape lives here so that the command that cuts a release (`scripts/release.ts`), the test that holds the
+ * files (`scripts/changelog.test.ts`) and `check:docs`, which runs this file, judge the same thing.
  *
  * An entry waits for its release as a file of its own in `UNRELEASED`, one per bullet, named for the branch
  * that wrote it (D-424): two pull requests add two files, so neither edits a line the other edits.
  */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { numbersOf, RECORD } from './decisions';
 
 /** The categories, in the order a release lists them. */
 export const CATEGORIES = [
@@ -248,3 +251,35 @@ export const gather = (fragments: readonly Fragment[]): string => {
 
 /** The release notes' first line: `# Purlay v0.1.0 — 2026-10-26`. */
 export const NOTES_HEADING = /^# Purlay v(\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$/;
+
+/**
+ * What is wrong with the entries waiting in the checkout at `root`: each one's shape, the decisions they name, and, once
+ * each is right alone, the notes they make together. None waiting is right: a release has just gathered them.
+ */
+export const waitingProblems = (root: string): readonly string[] => {
+  const directory = join(root, UNRELEASED);
+  if (!existsSync(directory)) return [];
+  const fragments = readdirSync(directory)
+    .sort()
+    .map((name) => ({ name, text: readFileSync(join(directory, name), 'utf8') }));
+  const recorded = new Set(
+    numbersOf(readdirSync(join(root, RECORD), { recursive: true }).map(String)),
+  );
+  const alone = [...fragments.flatMap(fragmentProblems), ...unrecorded(fragments, recorded)];
+  return alone.length > 0 ? alone : problemsIn(gather(fragments));
+};
+
+/** `bun run scripts/changelog.ts`, the part of `check:docs` that reads the entries waiting. */
+export const main = (root: string): number => {
+  const problems = waitingProblems(root);
+  if (problems.length === 0) {
+    console.log('changelog entries: in the standard shape');
+    return 0;
+  }
+  console.error(
+    `${UNRELEASED} (the shape is in docs/changelog/changes.md):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+  );
+  return 1;
+};
+
+if (import.meta.main) process.exitCode = main(join(import.meta.dir, '..'));

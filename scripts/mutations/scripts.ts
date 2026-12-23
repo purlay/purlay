@@ -323,6 +323,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/changelog.test.ts'],
   },
   {
+    id: 'changelog-check-reads-no-entry-alone',
+    why: 'check:docs passes an entry that names no decision, and CI refuses it after the push',
+    file: 'scripts/changelog.ts',
+    find: '[...fragments.flatMap(fragmentProblems), ...unrecorded(fragments, recorded)]',
+    replace: '[...unrecorded(fragments, recorded)]',
+    tests: ['scripts/changelog.test.ts'],
+  },
+  {
     id: 'changelog-gathers-entries-in-the-order-they-are-listed',
     why: "the notes' order within a category depends on how a directory was read, and differs between machines",
     file: 'scripts/changelog.ts',

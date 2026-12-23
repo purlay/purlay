@@ -18,7 +18,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import type { Channel, SavedItem, SavedPage, SavedState } from '@purlay/types';
-import { Icon, type GlyphName } from '../../../components/icon';
+import type { GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -31,17 +31,15 @@ import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
-import { ChannelName, HeaderTile } from '../channel/channel-header';
+import { ChannelName } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
-import { NavToggle } from '../../shell/nav';
+import { ListPage } from '../../shell/list-page';
 import {
   ListCard,
-  ListColumn,
   ListFilter,
   ListSkeleton,
   listButtonClasses,
   listRowClasses,
-  ListHeader,
 } from '../../../ui/list-column';
 import { useWorkspace } from '../../shell/workspace';
 import { useReminders, useRemindersAvailable } from '../reminders/use-reminders';
@@ -325,30 +323,17 @@ export const SavedScreen = (): React.JSX.Element => {
   ];
 
   return (
-    <>
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <HeaderTile>
-            <Icon name="saved" size="lg" />
-          </HeaderTile>
-          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-            {t('saved.title')}
-          </h1>
-        </div>
-      </ListHeader>
-      <ListColumn>
-        {/* Over the rows it chooses, as the inbox's is (D-158); a phone gives it the column's width. */}
-        <ListFilter
-          label={t('saved.tabs')}
-          value={tab}
-          choices={choices}
-          onChange={(next) => {
-            navigate(`${href('saved', { slug: workspace.slug })}?state=${next}`);
-          }}
-        />
-        {tab === 'reminders' ? <RemindersTab /> : <SavedList state={tab} />}
-      </ListColumn>
-    </>
+    <ListPage title={t('saved.title')}>
+      {/* Over the rows it chooses, as the inbox's is (D-158); a phone gives it the column's width. */}
+      <ListFilter
+        label={t('saved.tabs')}
+        value={tab}
+        choices={choices}
+        onChange={(next) => {
+          navigate(`${href('saved', { slug: workspace.slug })}?state=${next}`);
+        }}
+      />
+      {tab === 'reminders' ? <RemindersTab /> : <SavedList state={tab} />}
+    </ListPage>
   );
 };

@@ -1,5 +1,7 @@
 # D-404. One radius ladder with a role for each floating kind, one page title, text that starts on the same x, an angle family and the Timeline's own tray row — amends D-387
 
+*Amended by D-487: Chat's list pages take the 24px page title and the 32px inset; a channel keeps its 56px bar and its 24px inset.*
+
 **Decided (the owner, 2026-12-12, polish round 2 and #1694: "design wins over the scale"; the values are the builder's, measured,
 recorded here).** D-387 put every size on a scale and left the values that were not yet on it in `scale-debt.json`. Step 8 (radius)
 and step 10 (type) were left, and the gate had forced five designs off their intent (polish round 2 §9). This record folds the

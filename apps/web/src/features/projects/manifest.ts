@@ -24,7 +24,6 @@ export type ProjectsScreens = ModuleScreens<typeof routes>;
 export const projects = defineModule({
   id: 'projects',
   load: () => import('./no-project-screen'),
-  waiting: 'plain',
   routes,
   // The door, and its places under the rail's hairline while a Projects screen is open, in place of chat's (D-437, D-438):
   // the workspace's pages, and Search, which is the command palette ("Search ⌘K") and finds projects, work and messages. A

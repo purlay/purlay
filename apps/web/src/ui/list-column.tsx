@@ -1,33 +1,12 @@
 /**
- * The shape the list screens share (D-158): the inbox, the open questions, search and saved. One
- * column the screen's full width, from its left edge as the feed is (D-177), on a ground a step below its cards, and the lists as cards
- * of rows divided by hairlines — so the four read alike and none drifts into a layout of its own.
+ * The shape the list screens' lists share (D-158): cards of rows divided by hairlines, the filter over them and the wait
+ * for them, so the inbox, the open questions, search and saved read alike and none drifts into a layout of its own. The
+ * page they stand on is `shell/list-page`.
  */
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { LoadingStatus, Skeleton } from './skeleton';
 import { SlideTrack } from './slide-track';
-
-/** The scrolling column under a screen's header. */
-export const ListColumn = ({
-  children,
-  ground = 'page',
-}: {
-  readonly children: React.ReactNode;
-  /** The ground under the cards: the page's, or the projects product's (`table-page`), cooler so its panels stand off it. */
-  readonly ground?: 'page' | 'work';
-}): React.JSX.Element => (
-  <div
-    className={cn(
-      'min-h-0 flex-1 overflow-y-auto',
-      ground === 'work' ? 'bg-table-page' : 'bg-surface-000',
-    )}
-  >
-    <div className="flex w-full flex-col gap-6 px-6 pt-6 pb-10 max-narrow:px-4 max-narrow:pt-4">
-      {children}
-    </div>
-  </div>
-);
 
 interface ListCardProps {
   /** Above the card: what the rows are — a day, a channel. */
@@ -115,28 +94,6 @@ interface ListFilterProps<V extends string> {
   readonly choices: readonly ListFilterChoice<V>[];
   readonly onChange: (value: V) => void;
 }
-
-/**
- * The bar over a list screen (Saved, Inbox, Drafts, Unreads, Followed, Questions, Shared, Search, No project): a
- * header's height, one hairline under it, the column's gutter. Each screen drew its own copy of these classes, so
- * a change to the bar was nine edits and the nine drifted.
- */
-export const ListHeader = ({
-  gap = 'md',
-  children,
-}: {
-  readonly gap?: 'sm' | 'md';
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <header
-    className={cn(
-      'flex h-header shrink-0 items-center border-b-hairline border-border-subtle pr-4 pl-6 max-narrow:pl-4',
-      gap === 'sm' ? 'gap-2' : 'gap-3',
-    )}
-  >
-    {children}
-  </header>
-);
 
 /**
  * Which part of the list is shown — Unread, Archived — at the top of the column, over the rows it

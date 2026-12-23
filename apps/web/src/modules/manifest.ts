@@ -195,9 +195,9 @@ export interface ModuleManifest {
   readonly load: () => Promise<ModuleChunk>;
   /** Ask for the chunk in the first commit of one of its routes, beside the request for the session. */
   readonly preload?: true;
-  /** What stands in for a screen while its chunk loads: the shell's bar with a skeleton, or the skeleton alone. */
-  readonly waiting: 'bar' | 'plain';
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
+  /** The routes whose screen has a conversation's header: what stands in for one has its bar, any other's has a page's. */
+  readonly conversations?: readonly string[];
   readonly rail: ModuleRail;
   /** What only the module's data knows for its rail places (My work's open items): loaded once its places are open. */
   readonly railCounts?: () => Promise<{ readonly default: RailCountSource }>;

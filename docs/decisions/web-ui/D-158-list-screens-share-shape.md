@@ -1,5 +1,7 @@
 # D-158. The list screens share one shape
 
+*Amended by D-487: the ground is Projects' `table-page`, and the head over the lists is the one every page has.*
+
 **Context.** The inbox, the open questions, search and saved each drew their list their own way — hung
 from the left at the feed's width with half the window empty, rows as floating rounded hovers, saved
 items with two or three buttons under every row. After the inbox became cards (D-153), the other three

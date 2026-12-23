@@ -33,21 +33,13 @@ import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useFeedPorts } from '../channel/feed-ports';
 import {
   activeSegmentClasses,
-  HeaderTile,
   segmentClasses,
   segmentTrackClasses,
   useChannelLabel,
   useChannelTitle,
 } from '../channel/channel-header';
-import { NavToggle } from '../../shell/nav';
-import {
-  ListCard,
-  ListColumn,
-  ListSkeleton,
-  listButtonClasses,
-  listRowClasses,
-  ListHeader,
-} from '../../../ui/list-column';
+import { ListPage } from '../../shell/list-page';
+import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../../ui/list-column';
 import { SlideTrack } from '../../../ui/slide-track';
 import { useWorkspace } from '../../shell/workspace';
 import { lastChannel } from '../../../data/last-channel';
@@ -80,7 +72,14 @@ export const groupByChannel = (questions: readonly Message[]): Group[] => {
     });
 };
 
-const Header = ({ narrowed }: { readonly narrowed: string | null }): React.JSX.Element => {
+/** The page and its head: the name with what it lists, and the views it is one of. */
+const QuestionsPage = ({
+  narrowed,
+  children,
+}: {
+  readonly narrowed: string | null;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => {
   const { t, format } = useI18n();
   const { workspace } = useWorkspace();
   const channels = useChannels(workspace.id);
@@ -111,62 +110,50 @@ const Header = ({ narrowed }: { readonly narrowed: string | null }): React.JSX.E
   );
 
   return (
-    <ListHeader>
-      <div data-header-title="" className="flex min-w-0 flex-1 basis-0 items-center gap-2">
-        <NavToggle />
-        <HeaderTile>
-          <Icon name="open-question" size="lg" />
-        </HeaderTile>
-        <div className="flex min-w-0 items-baseline gap-3">
-          <div className="flex items-center gap-2">
-            <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-              {t('questions.title')}
-            </h1>
-            {count !== null && <span className="hidden max-narrow:inline-flex">{count}</span>}
-          </div>
-          <span className="truncate text-meta text-ink-muted max-narrow:hidden">
-            {t('questions.lede')}
-          </span>
-        </div>
-      </div>
-      <SlideTrack
-        as="nav"
-        memory="views"
-        aria-label={t('header.views')}
-        className={segmentTrackClasses}
-      >
-        {back === undefined ? (
-          <Link
-            to="workspace"
-            params={{ slug: workspace.slug }}
-            aria-label={t('header.feed')}
-            className={cn(segmentClasses, 'text-ink-muted')}
-          >
-            {feed}
-          </Link>
-        ) : (
-          <Link
-            to="channel"
-            params={{ slug: workspace.slug, channelId: back.id }}
-            aria-label={t('header.feed')}
-            className={cn(segmentClasses, 'text-ink-muted')}
-          >
-            {feed}
-          </Link>
-        )}
-        <Link
-          to="questions"
-          params={{ slug: workspace.slug }}
-          aria-current="page"
-          className={cn(segmentClasses, activeSegmentClasses)}
+    <ListPage
+      title={t('questions.title')}
+      lede={t('questions.lede')}
+      count={count}
+      views={
+        <SlideTrack
+          as="nav"
+          memory="views"
+          aria-label={t('header.views')}
+          className={segmentTrackClasses}
         >
-          {t('header.questions')}
-          {count}
-        </Link>
-      </SlideTrack>
-      {/* The room the channel's controls take there, so the views sit where they sit in a channel. */}
-      <div aria-hidden="true" className="flex-1 basis-0 max-narrow:hidden" />
-    </ListHeader>
+          {back === undefined ? (
+            <Link
+              to="workspace"
+              params={{ slug: workspace.slug }}
+              aria-label={t('header.feed')}
+              className={cn(segmentClasses, 'text-ink-muted')}
+            >
+              {feed}
+            </Link>
+          ) : (
+            <Link
+              to="channel"
+              params={{ slug: workspace.slug, channelId: back.id }}
+              aria-label={t('header.feed')}
+              className={cn(segmentClasses, 'text-ink-muted')}
+            >
+              {feed}
+            </Link>
+          )}
+          <Link
+            to="questions"
+            params={{ slug: workspace.slug }}
+            aria-current="page"
+            className={cn(segmentClasses, activeSegmentClasses)}
+          >
+            {t('header.questions')}
+            {count}
+          </Link>
+        </SlideTrack>
+      }
+    >
+      {children}
+    </ListPage>
   );
 };
 
@@ -429,39 +416,36 @@ export const QuestionsScreen = (): React.JSX.Element => {
   }
 
   return (
-    <>
-      <Header narrowed={narrowed} />
-      <ListColumn>
-        <div className="flex flex-wrap items-end gap-3">
-          <label htmlFor={filterId} className="flex flex-col gap-1 text-label text-ink">
-            {t('questions.filter')}
-            <Select
-              id={filterId}
-              value={only}
-              onChange={(event) => {
-                changeFilter('show', event.target.value);
-              }}
-            >
-              <option value="all">{t('questions.all')}</option>
-              <option value="unanswered">{t('knowledge.unanswered')}</option>
-              <option value="mine">{t('questions.mine')}</option>
-            </Select>
-          </label>
-          <label className="flex flex-col gap-1 text-label text-ink">
-            {t('questions.sort')}
-            <Select
-              value={oldest ? 'oldest' : 'newest'}
-              onChange={(event) => {
-                changeFilter('order', event.target.value);
-              }}
-            >
-              <option value="newest">{t('questions.newest')}</option>
-              <option value="oldest">{t('questions.oldest')}</option>
-            </Select>
-          </label>
-        </div>
-        {body}
-      </ListColumn>
-    </>
+    <QuestionsPage narrowed={narrowed}>
+      <div className="flex flex-wrap items-end gap-3">
+        <label htmlFor={filterId} className="flex flex-col gap-1 text-label text-ink">
+          {t('questions.filter')}
+          <Select
+            id={filterId}
+            value={only}
+            onChange={(event) => {
+              changeFilter('show', event.target.value);
+            }}
+          >
+            <option value="all">{t('questions.all')}</option>
+            <option value="unanswered">{t('knowledge.unanswered')}</option>
+            <option value="mine">{t('questions.mine')}</option>
+          </Select>
+        </label>
+        <label className="flex flex-col gap-1 text-label text-ink">
+          {t('questions.sort')}
+          <Select
+            value={oldest ? 'oldest' : 'newest'}
+            onChange={(event) => {
+              changeFilter('order', event.target.value);
+            }}
+          >
+            <option value="newest">{t('questions.newest')}</option>
+            <option value="oldest">{t('questions.oldest')}</option>
+          </Select>
+        </label>
+      </div>
+      {body}
+    </QuestionsPage>
   );
 };

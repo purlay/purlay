@@ -1,5 +1,7 @@
 # D-177. The main column is the window's width, from its left edge
 
+*Amended by D-487: a list screen and its head take Projects' 32px inset; the feed, the composer and the channel's header keep 24.*
+
 **Context.** D-175 widened the centred column to 1040px and rejected a fluid feed. Judging it live on a
 1600px window, the owner still found it cramped and narrow: the feed, the composer, the inbox, the
 open questions, search, saved and every Settings page sat in the middle of the main area with an empty

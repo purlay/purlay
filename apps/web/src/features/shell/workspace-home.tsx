@@ -103,7 +103,7 @@ const DoorWorkspaceHome = ({ door }: { readonly door: RailPlaceEntry }): React.J
   }, [door.route, navigate, workspace.slug]);
   return (
     <>
-      <ScreenBar />
+      <ScreenBar of="page" />
       <LoadingStatus label={t('common.loading')} className="flex flex-col gap-3 p-4">
         <Skeleton />
       </LoadingStatus>

@@ -38,8 +38,8 @@ export const WEB_FEATURES_FOLLOWED: readonly Mutation[] = [
     id: 'followed-older-page-retry-starts-over',
     why: 'Retrying a failed later page restarts the list instead of recovering the exact waiting cursor. (D-290)',
     file: 'apps/web/src/features/chat/followed/followed-screen.tsx',
-    find: '              if (query.isFetchNextPageError) void query.fetchNextPage();\n              else void query.refetch();',
-    replace: '              void query.refetch();',
+    find: '            if (query.isFetchNextPageError) void query.fetchNextPage();\n            else void query.refetch();',
+    replace: '            void query.refetch();',
     tests: ['apps/web/src/features/chat/followed/followed-screen.test.tsx'],
   },
   {

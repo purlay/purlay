@@ -5,6 +5,7 @@
  */
 import { forwardRef, memo } from 'react';
 import { cn } from '../../../ui/cn';
+import { narrowBarClasses } from '../../../ui/page-head';
 import { NavToggle } from '../../shell/nav';
 import { BAND_PRESS } from './work-button';
 import { WorkToaster } from './work-toast';
@@ -19,9 +20,12 @@ const NarrowBar = memo(function NarrowBar({
   readonly title: string;
 }): React.JSX.Element {
   return (
-    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-nav-border bg-nav-surface pr-4 pl-2 max-narrow:flex print:hidden">
+    <div className={cn('hidden shrink-0 max-narrow:flex print:hidden', narrowBarClasses)}>
       <NavToggle />
-      <span className="min-w-0 truncate text-empty-title">{title}</span>
+      {/* A screen reader has the name from the page: its heading, or the trail over it. */}
+      <span aria-hidden="true" className="min-w-0 truncate text-empty-title">
+        {title}
+      </span>
     </div>
   );
 });
@@ -73,7 +77,3 @@ export const crumbLinkClasses = cn(
   BAND_PRESS,
   'rounded-sm transition-colors duration-hover ease-standard after:-inset-x-0-5 hover:text-ink',
 );
-
-/** The page's title: 24/32 semibold, 20/28 on a phone. */
-export const pageTitleClasses =
-  'm-0 text-page-title text-balance text-ink outline-none max-phone:text-page-title-narrow';

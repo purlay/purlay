@@ -25,6 +25,7 @@ import { PhoneCreateHeadButton } from '../../shell/phone-create';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { IconButton } from '../../../ui/icon-button';
+import { viewsLineClasses, viewsSideClasses } from '../../../ui/page-head';
 import { SlideTrack } from '../../../ui/slide-track';
 import { titleButtonClasses, titleClasses } from './header-title';
 import { NotificationLevelMenu } from './notification-level-menu';
@@ -63,11 +64,7 @@ const compactQuestionsClasses =
   'inline-flex h-control items-center gap-1 whitespace-nowrap rounded-md px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-narrow:h-touch';
 
 /** The glyph at the head of a header: what this screen is, quiet beside its name (D-110). */
-export const HeaderTile = ({
-  children,
-}: {
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
+const HeaderTile = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
   <span aria-hidden="true" className="inline-flex shrink-0 text-ink-subtle max-narrow:hidden">
     {children}
   </span>
@@ -135,8 +132,10 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
   const beside = panel !== null || openId !== null;
 
   return (
-    <header className="flex h-header shrink-0 items-center gap-3 border-b-hairline max-narrow:gap-1 border-border-subtle pr-4 pl-6 max-narrow:pl-4">
-      <div data-header-title="" className="flex min-w-0 flex-1 basis-0 items-center gap-2">
+    <header
+      className={cn(viewsLineClasses, 'border-border-subtle max-narrow:gap-1 max-narrow:pl-4')}
+    >
+      <div data-header-title="" className={cn(viewsSideClasses, 'flex min-w-0 items-center gap-2')}>
         <NavToggle />
         {direct && channel.peer !== null ? (
           <Avatar
@@ -288,7 +287,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
       <div
         className={cn(
           'flex items-center justify-end gap-1 max-narrow:gap-0 max-narrow:*:focus-visible:-outline-offset-focus',
-          views && !beside ? 'flex-1 basis-0 max-narrow:flex-none' : 'shrink-0',
+          views && !beside ? cn(viewsSideClasses, 'max-narrow:flex-none') : 'shrink-0',
         )}
       >
         <PanelControls direct={direct} channel={channel} />

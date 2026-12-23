@@ -49,7 +49,8 @@ import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
-import { WorkPage, pageTitleClasses } from '../parts/work-page';
+import { PageHead } from '../../../ui/page-head';
+import { WorkPage } from '../parts/work-page';
 import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { tokenPixels } from '../views/row-parts';
@@ -245,19 +246,18 @@ const MyWorkScreen = (): React.JSX.Element => {
   const newItem = useNewItem();
 
   const head = (
-    <div className="flex items-start gap-4">
-      <div className="min-w-0 flex-1">
-        <h1 tabIndex={-1} className={pageTitleClasses}>
-          {t('projects.mine.title')}
-        </h1>
-        <Lede items={data?.items} waiting={read.isPending} today={today} />
-      </div>
-      {canEdit && data !== undefined && data.items.length > 0 ? (
-        <WorkButton tier="primary" height="primary" glyph="plus" press="grown" onClick={newItem}>
-          {t('projects.toolbar.newItem')}
-        </WorkButton>
-      ) : null}
-    </div>
+    <PageHead
+      title={t('projects.mine.title')}
+      actions={
+        canEdit && data !== undefined && data.items.length > 0 ? (
+          <WorkButton tier="primary" height="primary" glyph="plus" press="grown" onClick={newItem}>
+            {t('projects.toolbar.newItem')}
+          </WorkButton>
+        ) : null
+      }
+    >
+      <Lede items={data?.items} waiting={read.isPending} today={today} />
+    </PageHead>
   );
 
   let body: React.ReactNode;

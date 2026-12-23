@@ -8,7 +8,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { Link } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { WorkGlyph } from './parts/work-glyph';
-import { crumbLinkClasses, pageTitleClasses } from './parts/work-page';
+import { PageTitle } from '../../ui/page-head';
+import { crumbLinkClasses } from './parts/work-page';
 
 export const NoProjectHead = ({
   items,
@@ -31,9 +32,7 @@ export const NoProjectHead = ({
         <WorkGlyph name="chevron-right" size="xs" />
         <span>{t('projects.none.title')}</span>
       </nav>
-      <h1 tabIndex={-1} className={pageTitleClasses}>
-        {t('projects.none.title')}
-      </h1>
+      <PageTitle>{t('projects.none.title')}</PageTitle>
       <p className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary">
         <span className="tabular-nums">{t('projects.none.items', { count: items.length })}</span>
         <span className="tabular-nums">{t('projects.none.open', { count: open })}</span>

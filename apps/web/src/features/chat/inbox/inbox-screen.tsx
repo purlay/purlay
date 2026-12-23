@@ -22,16 +22,9 @@ import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
-import { HeaderTile } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
-import { NavToggle } from '../../shell/nav';
-import {
-  ListCard,
-  ListColumn,
-  ListFilter,
-  ListSkeleton,
-  ListHeader,
-} from '../../../ui/list-column';
+import { ListPage } from '../../shell/list-page';
+import { ListCard, ListFilter, ListSkeleton } from '../../../ui/list-column';
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
 import { hasNotices, mentionKindsOf } from '../../../modules/registry';
@@ -221,82 +214,72 @@ export const InboxScreen = (): React.JSX.Element => {
   }
 
   return (
-    <>
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          {/* The rail's mark for the inbox, and its All tab's: the bell is Followed conversations'. */}
-          <HeaderTile>
-            <Icon name="inbox" size="lg" />
-          </HeaderTile>
-          <div className="flex min-w-0 items-baseline gap-3">
-            <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-              {t('inbox.title')}
-            </h1>
-            <span className="truncate text-meta text-ink-muted max-narrow:hidden">
-              {t('inbox.lede')}
-            </span>
-          </div>
-        </div>
-        {category === 'updates' && <LazyUpdatesReadAll />}
-        {category !== 'updates' && newest !== undefined && anyUnread && (
-          <Button
-            variant="ghost"
-            glyph="confirm"
-            onClick={() => {
-              // "Up to the newest" is the whole inbox's; in a category it would also read what the
-              // other categories hold, unseen. There, what is read is what is shown.
-              if (category === 'all') reads.readAll(newest.id, new Set(all.map((n) => n.id)));
-              else reads.readIds(all.filter((n) => n.readAt === null).map((n) => n.id));
-            }}
-          >
-            {t('inbox.readAll')}
-          </Button>
-        )}
-      </ListHeader>
-      <ListColumn>
-        <div className="flex flex-wrap items-center gap-2">
-          <ListFilter
-            label={t('inbox.category.label')}
-            value={category}
-            choices={categoriesOffered(updates).map((choice) => ({
-              value: choice,
-              label: t(`inbox.category.${choice}`),
-              glyph: TAB_GLYPH[choice],
-            }))}
-            onChange={showCategory}
-          />
-          {category !== 'updates' && (
-            // What kind of thing (left) and whether it is read (right) are two questions: apart, so the
-            // second "All" is not read as a sixth kind.
-            // On a phone each takes the column's width, as one filter alone does.
-            <div className="ml-auto max-narrow:ml-0 max-narrow:w-full">
-              <ListFilter
-                label={t('inbox.show')}
-                value={filter}
-                choices={(['all', 'unread'] as const).map((choice) => ({
-                  value: choice,
-                  label: t(`inbox.filter.${choice}`),
-                }))}
-                onChange={setFilter}
-              />
-            </div>
+    <ListPage
+      title={t('inbox.title')}
+      lede={t('inbox.lede')}
+      actions={
+        <>
+          {category === 'updates' && <LazyUpdatesReadAll />}
+          {category !== 'updates' && newest !== undefined && anyUnread && (
+            <Button
+              variant="ghost"
+              glyph="confirm"
+              // On a phone's bar its words end where the page's do: its own padding took the name's room.
+              className="max-narrow:-mr-4"
+              onClick={() => {
+                // "Up to the newest" is the whole inbox's; in a category it would also read what the
+                // other categories hold, unseen. There, what is read is what is shown.
+                if (category === 'all') reads.readAll(newest.id, new Set(all.map((n) => n.id)));
+                else reads.readIds(all.filter((n) => n.readAt === null).map((n) => n.id));
+              }}
+            >
+              {t('inbox.readAll')}
+            </Button>
           )}
-        </div>
-        {category === 'all' && updatesWaiting > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              showCategory('updates');
-            }}
-            className="inline-flex items-center gap-2 self-start rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
-          >
-            <Icon name={TAB_GLYPH.updates} size="sm" />
-            {t('inbox.updatesWaiting', { count: updatesWaiting })}
-          </button>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <ListFilter
+          label={t('inbox.category.label')}
+          value={category}
+          choices={categoriesOffered(updates).map((choice) => ({
+            value: choice,
+            label: t(`inbox.category.${choice}`),
+            glyph: TAB_GLYPH[choice],
+          }))}
+          onChange={showCategory}
+        />
+        {category !== 'updates' && (
+          // What kind of thing (left) and whether it is read (right) are two questions: apart, so the
+          // second "All" is not read as a sixth kind.
+          // On a phone each takes the column's width, as one filter alone does.
+          <div className="ml-auto max-narrow:ml-0 max-narrow:w-full">
+            <ListFilter
+              label={t('inbox.show')}
+              value={filter}
+              choices={(['all', 'unread'] as const).map((choice) => ({
+                value: choice,
+                label: t(`inbox.filter.${choice}`),
+              }))}
+              onChange={setFilter}
+            />
+          </div>
         )}
-        {body}
-      </ListColumn>
-    </>
+      </div>
+      {category === 'all' && updatesWaiting > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            showCategory('updates');
+          }}
+          className="inline-flex items-center gap-2 self-start rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
+        >
+          <Icon name={TAB_GLYPH.updates} size="sm" />
+          {t('inbox.updatesWaiting', { count: updatesWaiting })}
+        </button>
+      )}
+      {body}
+    </ListPage>
   );
 };

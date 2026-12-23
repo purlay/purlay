@@ -89,15 +89,10 @@ describe('a route’s screen out of its module’s chunk', () => {
 });
 
 describe('what stands in for a screen while its chunk comes', () => {
-  test('a `bar` module’s keeps the shell’s bar, which holds the navigation toggle a narrow cold load is measured to', async () => {
-    const view = await renderApp(<Waiting kind="bar" />);
+  // The bar holds the navigation toggle a narrow cold load is measured to; its place is the browser's test to measure.
+  test.each(['page', 'conversation'] as const)('a %s’s keeps the shell’s bar', async (under) => {
+    const view = await renderApp(<Waiting under={under} />);
     expect(view.container.querySelector('header')).not.toBeNull();
-    expect(view.getByRole('status')).toBeDefined();
-  });
-
-  test('a `plain` module’s is the skeleton alone', async () => {
-    const view = await renderApp(<Waiting kind="plain" />);
-    expect(view.container.querySelector('header')).toBeNull();
     expect(view.getByRole('status')).toBeDefined();
   });
 });

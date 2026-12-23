@@ -23,22 +23,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  WORK_ITEM_DEPTH_MAX,
-  buildTree,
-  fieldOfRef,
-  itemKeyOf,
-  type ItemTree,
-  type SnapshotItem,
-  type SortContext,
-  type SortKey,
-  type User,
-  isFieldRef,
-  updateTree,
-} from '@purlay/types';
+import { itemKeyOf, type SnapshotItem, type SortKey, type User, isFieldRef } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
 import { knownPeople } from '../projects-api';
-import { type FieldColumns } from '../fields/field-cell';
 import { placeKey, withShown, type ShownFields } from '../fields/field-values';
 
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -57,8 +44,6 @@ import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { FieldHeads } from '../fields/field-heads';
 import { AddFieldHead } from '../fields/field-menus';
-import { fieldColumnOf, fieldColumnWidth } from '../fields/field-text';
-import { useFieldManagement } from '../fields/field-management';
 import { useFieldTotals } from '../fields/use-field-totals';
 import {
   WindowedRows,
@@ -72,16 +57,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { useRowChoice } from '../parts/row-choice';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import {
-  addContainerWords,
-  noContainerWords,
-  isContainer,
-  stageProgress,
-  stageType,
-  useExpanded,
-  useFolds,
-} from '../project-work';
-import { rowChangesBetween } from '../project-store';
+import { addContainerWords, isContainer, stageType } from '../project-work';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import type {
@@ -93,14 +69,14 @@ import type {
   SaidByView,
 } from './project-views';
 import { conflictWords, NoteLine, type ConflictEnd } from './cell-conflict';
-import { RefusalActions, refusalToastAction, textLinePixels, tokenPixels } from './row-parts';
+import { RefusalActions, refusalToastAction } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import { chosenSubject, type ChosenSubject } from './chosen-menu';
 import { ListContextMenu } from './list-context-menu';
 import { useProjectViewActions } from '../palette-places';
-import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
+import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { GroupCell, groupSpoken } from './group-head';
 import { ListTotalsRow } from './list-totals';
@@ -108,47 +84,24 @@ import { closedAbove, itemBeside, itemRowBeside, rowAfterGone, treeStep } from '
 import { headingAt, headingsOf } from './sticky-group';
 import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
-import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import {
-  ADD_FIELD,
-  ADD_FIELD_TRACK,
-  cellColumnsOf,
-  columnOrder,
-  columnTemplate,
-  drawnColumns,
-  ITEM_COLUMN,
-  LABELS_COLUMN,
-  labelChipsFit,
-  widthOf,
-  NO_WIDTHS,
-  PERSON_COLUMNS,
-  type ListColumnsState,
-  type OwnWidths,
-} from './list-columns';
+import { ADD_FIELD, ITEM_COLUMN } from './list-columns';
+import { useListColumns, useMeasuredFrame } from './use-list-columns';
 import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
   LOOSE_FOLD,
   carriedLines,
   drawnOrderOf,
-  goneNoteKeys,
-  groupedLines,
-  groupsOf,
-  inPlanOrder,
-  isNoteLineKey,
   keyOfLine,
-  linesOf,
   listTotalsOf,
-  notedLines,
-  patchedLines,
   stageCount,
-  withAddUnder,
   type CountedTotals,
-  type Drawn,
   type GroupLine,
-  type GroupWords,
   type Line,
 } from './tree-lines';
+import { addPlaceOf, useAddLines } from './use-add-lines';
+import { useLineHeights } from './use-line-heights';
+import { useGroupingSaid, useListLines } from './use-list-lines';
 import {
   listDrag,
   placeAfter,
@@ -160,9 +113,7 @@ import {
 import { useListDrag, type ListDragState } from './list-drag';
 import { ColumnHeads } from './column-head';
 import { chainAddress, headSort } from './sort-chain';
-import { useSortContext } from './sort-context';
 import { useRowHold } from './row-hold';
-import { useRevealed } from './revealed';
 import {
   LiftedRow,
   NO_ITEMS,
@@ -199,8 +150,6 @@ const NO_PEOPLE: readonly User[] = [];
 const WRITES_PER_BATCH = 10;
 const BATCH_EVERY_MS = 1_000;
 
-/** At most this many items, a project never opened here starts with its top level open. */
-const OPEN_AT_FIRST_UP_TO = 300;
 /** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card and My work's row). */
 const LEFT_BEHIND = cssVar('opacity-carried');
 /** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
@@ -232,9 +181,6 @@ const EDGE_CUE_UNDER =
   'pointer-events-none absolute inset-y-0 z-raised w-8 overflow-clip opacity-0 transition-opacity duration-hover ease-standard [[data-scrolled-x]~&]:opacity-100';
 const EDGE_CUE_UNDER_LINE = 'absolute inset-y-0 right-full w-6 shadow-float';
 
-/** The width at or under which a person's column draws the face alone (spec §3.2). */
-const FACES_ONLY_WIDTH = 64;
-
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
@@ -252,195 +198,33 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     narrowed: work.allItems !== undefined && work.items !== work.allItems,
     edit: work.rights.edit && work.noProject === undefined,
   });
-  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-  // What the sort reads besides the items: names in the screen's language, the statuses' order (D-432).
-  const sortContext = useSortContext(collator, work.project.statuses, work.members, work.fields);
-  // The columns the view hides (notion-gap #1) and the order it draws the rest in (D-433): the head and every row leave the
-  // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
-  // every column at its width and scrolls sideways, Item pinned (spec §3.4).
-  const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
-  // The project's own fields, each a column after the List's, in the project's order (D-457); the view hides any it names (F6).
-  const fieldColumns = useMemo(
-    (): FieldColumns =>
-      new Map(work.fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
-    [work.fields],
-  );
+  const {
+    hidden,
+    fieldColumns,
+    shownFields,
+    columns,
+    cellColumns,
+    headColumns,
+    facesOnly,
+    labelsFit,
+    frame,
+    setFrame,
+    addsField,
+    tracks,
+    ownWidths,
+    layout,
+  } = useListColumns(view, work.fields, phone);
   // Everyone a person's field may name: the members, and the people the project tells a guest of.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? NO_PEOPLE,
     [work.members, work.project.people],
   );
-  // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column. Its card
-  // shows no field; the panel does.
-  const shownFields = useMemo(
-    () => work.fields.filter((field) => !hidden.has(fieldColumnOf(field))),
-    [work.fields, hidden],
-  );
-  const columns = useMemo(
-    () =>
-      phone
-        ? null
-        : [...drawnColumns(columnOrder(view.order), hidden), ...shownFields.map(fieldColumnOf)],
-    [phone, hidden, view.order, shownFields],
-  );
-  // The columns whose cells the keys walk in an item's row (D-446); none on a phone.
-  const cellColumns = useMemo(() => (columns === null ? null : cellColumnsOf(columns)), [columns]);
-  const widths = view.widths ?? NO_WIDTHS;
-  // The columns as the heads change them (D-440): the same object while the view says the same.
-  const headColumns = useMemo(
-    (): ListColumnsState => ({
-      hidden: [...hidden].toSorted(),
-      order: columnOrder(view.order),
-      widths,
-    }),
-    [hidden, view.order, widths],
-  );
-  // A person's column narrowed to 64 px or less shows faces alone (spec §3.2): known from the view's widths, not measured.
-  const facesOnly = useMemo(
-    (): ReadonlySet<string> =>
-      new Set(PERSON_COLUMNS.filter((column) => widthOf(widths, column) <= FACES_ONLY_WIDTH)),
-    [widths],
-  );
-  // How many label chips a row's Labels cell draws before "+n": known from the column's width, as the faces are.
-  const labelsFit = labelChipsFit(widthOf(widths, LABELS_COLUMN));
-  // The List's frame, as wide as it is drawn: the columns are pinned and capped against it (`columnTemplate`).
-  const [frame, setFrame] = useState(0);
-  // The "+" that adds a field is a track after the last column, for who may add one (D-457); the columns are counted with it.
-  const addsField = useFieldManagement()?.canManage === true;
-  // The tracks the grid draws: the columns, and the "+" after them; a field's width is its own, by its kind and name.
-  const tracks = useMemo(
-    () => (columns === null ? null : addsField ? [...columns, ADD_FIELD] : columns),
-    [columns, addsField],
-  );
-  const ownWidths = useMemo(
-    (): OwnWidths =>
-      new Map([
-        ...[...fieldColumns].map(([key, { field }]) => [key, fieldColumnWidth(field)] as const),
-        [ADD_FIELD, ADD_FIELD_TRACK],
-      ]),
-    [fieldColumns],
-  );
-  const layout = useMemo(
-    () => (tracks === null ? null : columnTemplate(tracks, widths, frame, ownWidths)),
-    [tracks, widths, frame, ownWidths],
-  );
   // The workspace's days, for Last edited: read here once, not in every drawn row.
   const { dayOf } = useWorkspaceDays();
-  // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
-  // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
-  const built = useRef<{
-    readonly items: readonly SnapshotItem[];
-    readonly sort: typeof view.sort;
-    readonly context: SortContext;
-    readonly tree: ItemTree;
-  } | null>(null);
-  const tree = useMemo(() => {
-    const was = built.current;
-    const next =
-      was !== null && was.sort === view.sort && was.context === sortContext
-        ? updateTree(
-            was,
-            work.items,
-            view.sort,
-            sortContext,
-            rowChangesBetween(was.items, work.items),
-          )
-        : buildTree(work.items, view.sort, sortContext);
-    built.current = { items: work.items, sort: view.sort, context: sortContext, tree: next };
-    // Under manual order the stages are where people put them (design §6.28); under any other sort, in the plan's order.
-    return view.sort.length === 0
-      ? next
-      : inPlanOrder(next, (item) => isContainer(work.project, item));
-  }, [work.items, view.sort, sortContext, work.project]);
-  // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
-  // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
-  const filteredProgress = useMemo(
-    () =>
-      work.allItems === undefined || work.items === work.allItems
-        ? null
-        : stageProgress(work.project, work.allItems),
-    [work.items, work.allItems, work.project],
-  );
-  const stored = useExpanded(work.project.id, () =>
-    work.items.length > OPEN_AT_FIRST_UP_TO
-      ? []
-      : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
-  );
-  // While a search or a filter narrows the List, what it found is shown inside folded branches too; hiding the finished alone
-  // keeps the person's folds.
-  const { expanded, toggle } = useRevealed(
-    stored,
-    tree,
-    work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
-  );
-  // The groups folded on this device, per person, project and grouping (D-445); the plan's are its heading of loose items.
-  const { folded, fold } = useFolds(user.id, work.project.id, view.grouping ?? 'plan');
-  // What a group's heading is titled with, in the screen's language: made once a language.
-  const groupWords = useMemo(
-    (): GroupWords => ({
-      nobody: t('projects.items.nobody'),
-      noStage: noContainerWords(t, locale, stageType(work.project)),
-      noPriority: t('projects.priority.none'),
-      noDue: t('projects.list.due.none'),
-      noLabel: t('projects.work.group.noLabel'),
-      empty: t('projects.fields.value.none'),
-      yes: t('projects.fields.value.yes'),
-      no: t('projects.fields.value.no'),
-      former: t('projects.picker.former'),
-      priority: {
-        urgent: t('projects.priority.urgent'),
-        high: t('projects.priority.high'),
-        medium: t('projects.priority.medium'),
-        low: t('projects.priority.low'),
-      },
-      due: {
-        overdue: t('projects.list.due.overdue'),
-        today: t('projects.list.due.today'),
-        this_week: t('projects.list.due.thisWeek'),
-        next_week: t('projects.list.due.nextWeek'),
-        later: t('projects.list.due.later'),
-        earlier: t('projects.list.due.earlier'),
-      },
-    }),
-    [t, locale, work.project],
-  );
-  // A grouped List's groups before any is folded: grouped and sorted again only when the items, the grouping or the sort
-  // change, so a fold at 5 000 items draws the lines again from them and sorts nothing (D-445).
-  const groups = useMemo(
-    () =>
-      view.grouping === null
-        ? null
-        : groupsOf(
-            {
-              project: work.project,
-              items: work.items,
-              members: work.members,
-              today: work.today,
-              labels: work.labels,
-              fields: work.fields,
-            },
-            view.grouping,
-            view.sort,
-            tree,
-            sortContext,
-            groupWords,
-            user.id,
-          ),
-    [
-      view.grouping,
-      view.sort,
-      work.project,
-      work.items,
-      work.members,
-      work.today,
-      work.labels,
-      work.fields,
-      tree,
-      sortContext,
-      groupWords,
-      user.id,
-    ],
-  );
+  const adds = useAddLines();
+  const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
+  const { tree, filteredProgress, groups, expanded, toggle, fold, treeLines, lines } = list;
+  const lineIndex = list.index;
   // What the List's foot says of the work shown (D-445): counted from the last count on a change, where only the changed rows
   // are weighed again (#1966).
   const totalsKept = useRef<CountedTotals | null>(null);
@@ -454,120 +238,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   }, [work.project, work.items, work.today]);
   // What it says under each of the project's fields (F8), counted on the same way.
   const fieldTotals = useFieldTotals(work, fieldColumns, view.calcs, actions.calcsBy);
-  // The rows, drawn again only from what they are drawn from: an item opened in the panel leaves them as they were, a change of
-  // a few items that moves nothing swaps those rows in (`patchedLines`), and a note puts its line in under its row alone
-  // (`notedLines`, D-458) — 5 000 rows are not walked again for one status or one conflict (D-369).
-  const drawn = useRef<Drawn | null>(null);
-  const { lines: treeLines, index: treeIndex } = useMemo(() => {
-    const shape = [
-      view.grouping,
-      view.sort,
-      work.project,
-      work.members,
-      work.rights,
-      work.today,
-      actions.addContainer === undefined,
-      sortContext,
-      t,
-      user.id,
-      folded,
-      groups,
-    ];
-    const was = drawn.current;
-    const sameShape =
-      was !== null &&
-      was.expanded === expanded &&
-      was.shape.length === shape.length &&
-      was.shape.every((each, at) => each === shape[at]);
-    if (sameShape && was.tree === tree && was.notes === work.notes) return was;
-    const patched = !sameShape
-      ? null
-      : was.tree === tree
-        ? was.lines
-        : patchedLines(was, tree, work.items, work, view, rowChangesBetween(was.items, work.items));
-    if (patched !== null && was !== null) {
-      const noted = notedLines(patched, was.index, was.notes, work.notes);
-      drawn.current = { tree, items: work.items, expanded, shape, notes: work.notes, ...noted };
-      return drawn.current;
-    }
-    const next =
-      groups === null
-        ? linesOf(
-            work,
-            {
-              grouping: view.grouping,
-              sort: view.sort,
-              addStage: actions.addContainer !== undefined,
-            },
-            tree,
-            expanded,
-            sortContext,
-            groupWords,
-            work.rights.edit,
-            user.id,
-            folded,
-          )
-        : groupedLines(groups, folded, work);
-    const index = new Map(
-      next.flatMap((line, at) =>
-        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
-      ),
-    );
-    drawn.current = {
-      tree,
-      items: work.items,
-      expanded,
-      shape,
-      notes: work.notes,
-      lines: next,
-      index,
-    };
-    return drawn.current;
-  }, [work, view, actions, tree, expanded, sortContext, t, user.id, folded, groups, groupWords]);
-  // The items a row's quick add opened an add line under (owner, after v0.10.0), each drawn after its branch. `from` is the row
-  // whose quick add opened it, where Escape gives the focus back. A line closes itself (D-383): opening another never takes
-  // away one whose title is still on its way, so a refused title always has its line to come back to.
-  const [addingUnder, setAddingUnder] = useState<
-    readonly { readonly parentId: string; readonly from: string }[]
-  >([]);
-  const { lines, index: lineIndex } = useMemo(
-    () =>
-      addingUnder.reduce<{
-        readonly lines: readonly Line[];
-        readonly index: ReadonlyMap<string, number>;
-      }>((drawnSoFar, under) => withAddUnder(drawnSoFar.lines, drawnSoFar.index, under.parentId), {
-        lines: treeLines,
-        index: treeIndex,
-      }),
-    [treeLines, treeIndex, addingUnder],
-  );
-  // A new grouping is said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said
-  // on the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
-  // Read when it is said, not counted on every render.
-  const grouped = useRef({ groups, lines: treeLines, say: actions.say, t, fields: work.fields });
-  grouped.current = { groups, lines: treeLines, say: actions.say, t, fields: work.fields };
-  const groupedAs = useRef(view.grouping);
-  useEffect(() => {
-    if (groupedAs.current === view.grouping) return;
-    groupedAs.current = view.grouping;
-    const grouping = view.grouping;
-    const frame = requestAnimationFrame(() => {
-      const { groups: made, lines: drawn, say, t: words, fields } = grouped.current;
-      const count =
-        made?.length ??
-        drawn.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-      const name =
-        grouping === null
-          ? words('projects.toolbar.groupStage')
-          : isFieldRef(grouping)
-            ? (fieldOfRef(fields, grouping)?.name ?? words('projects.work.field.fields'))
-            : words(`projects.work.group.${grouping}`);
-      say?.(words('projects.list.grouped', { grouping: name, count }));
-    });
-    return (): void => {
-      cancelAnimationFrame(frame);
-    };
-  }, [view.grouping]);
+  useGroupingSaid(view.grouping, list, work.fields, actions.say);
   // Whether a phone's List holds a row that opens: only then do its rows keep a chevron's room, so a flat List's cards start
   // on one edge (D-458). Not read at a desk, whose rows always keep it.
   const nested = useMemo(
@@ -577,126 +248,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The List's first line, by key: its heading sits closer to the head row (a string, so the window's heights are not reworked on
   // every change of the lines).
   const firstKey = lines[0] === undefined ? null : keyOfLine(lines[0]);
-  // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
-  const sizes = useMemo(
-    () => ({
-      row: tokenPixels('--size-row-comfortable'),
-      medium: tokenPixels('--size-row-medium'),
-      // The head row of column heads (`h-9`), sticky over the rows inside the scroller.
-      head: tokenPixels('--space-9'),
-      compact: tokenPixels('--size-row-compact'),
-      // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
-      phoneRow: tokenPixels('--size-row-phone'),
-      // At a desk every heading is a white row 48 tall at every density, a step over the standard row (D-445, D-458).
-      heading: tokenPixels('--size-row-comfortable'),
-      // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
-      stagePhone: tokenPixels('--size-stage-head-phone'),
-      groupPhone:
-        tokenPixels('--size-stage-head') -
-        tokenPixels('--size-control') +
-        tokenPixels('--size-group-pill') -
-        tokenPixels('--space-1'),
-      // The chosen rows' bar over the List's foot.
-      bulkBar: barRoomPixels(),
-      refusal: tokenPixels('--size-refusal'),
-      // A note line at a desk with one line of words (D-458, `cell-conflict.tsx`): its 28 buttons, the card's 8 above and
-      // below them inside its two hairlines, the line's 8 under the card and its own hairline. As drawn, so its first
-      // measure sets nothing and the List is drawn once.
-      deskNote:
-        3 * tokenPixels('--stroke-hairline') +
-        3 * tokenPixels('--space-2') +
-        tokenPixels('--size-small'),
-      // One more line of the refusal's note (`text-note`): its second sentence wraps once at a phone's width.
-      phoneRefusalMore: textLinePixels('note'),
-      // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
-      phoneBlockedMore:
-        3 * textLinePixels('note') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
-    }),
-    [],
-  );
-  // A row's height is the view's density's: 32, 40 or 48 (spec §3.3); a phone's is its own at every density.
-  const deskRow = { compact: sizes.compact, comfortable: sizes.medium, spacious: sizes.row }[
-    density
-  ];
-  const rowHeight = phone ? sizes.phoneRow : deskRow;
-  // The stages whose add line is open, and how tall the reason under each open line is, by its key (G0a B2); a note line's
-  // height as drawn, by its key, too (D-458).
-  const [addingTo, setAddingTo] = useState<ReadonlySet<string>>(new Set());
-  const [addReason, setAddReason] = useState<ReadonlyMap<string, number>>(new Map());
-  // A note line's height until it is measured; on a phone its words and buttons wrap, so a refusal's (D-458).
-  const noteGuess = phone ? sizes.refusal : sizes.deskNote;
-  const noteGuessNow = useRef(noteGuess);
-  noteGuessNow.current = noteGuess;
-  // One stable callback per line, so a line's reason is measured again only when it changes. A height the window already
-  // places the line by (the one last said, else the guess) sets nothing: even an update that ends in the same state has React
-  // draw the whole List again before the frame to find so, which a note line's first measure did (D-458).
-  const saidCallbacks = useRef(new Map<string, (height: number) => void>());
-  const saidHeights = useRef(new Map<string, number>());
-  const saidFor = useCallback((key: string): ((height: number) => void) => {
-    const known = saidCallbacks.current.get(key);
-    if (known !== undefined) return known;
-    const made = (height: number): void => {
-      const placedBy =
-        saidHeights.current.get(key) ?? (isNoteLineKey(key) ? noteGuessNow.current : 0);
-      if (placedBy === height) return;
-      if (height === 0) saidHeights.current.delete(key);
-      else saidHeights.current.set(key, height);
-      setAddReason((was) => {
-        const next = new Map(was);
-        if (height === 0) next.delete(key);
-        else next.set(key, height);
-        return next;
-      });
-    };
-    saidCallbacks.current.set(key, made);
-    return made;
-  }, []);
-  // A note line reports no height as it goes (a row scrolled out of the window goes too, and keeps its height): its height and
-  // its callback are let go with its note instead (D-458).
-  useEffect(() => {
-    const gone = goneNoteKeys(saidCallbacks.current.keys(), work.notes);
-    if (gone.length === 0) return;
-    for (const key of gone) {
-      saidCallbacks.current.delete(key);
-      saidHeights.current.delete(key);
-    }
-    setAddReason((was) => {
-      const next = new Map(was);
-      for (const key of gone) next.delete(key);
-      return next.size === was.size ? was : next;
-    });
-  }, [work.notes]);
-  const openStageLine = (stageId: string): void => {
-    setAddingTo((was) => (was.has(stageId) ? was : new Set(was).add(stageId)));
-  };
-  const closeStageLine = (stageId: string): void => {
-    setAddingTo((was) => {
-      if (!was.has(stageId)) return was;
-      const next = new Set(was);
-      next.delete(stageId);
-      return next;
-    });
-  };
-  const heightOf = useCallback(
-    (drawn: Line): number => {
-      // A carried row's place is as tall as the row it stands for.
-      const line = drawn.kind === 'place' ? drawn.line : drawn;
-      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.heading;
-      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.heading;
-      // A refusal is two lines; on a phone its second wraps once more.
-      if (line.kind === 'refusal')
-        return phone
-          ? sizes.refusal +
-              (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
-          : sizes.refusal;
-      // A note's words wrap as the window narrows: it is as tall as it was drawn, its guess until it is (D-458).
-      if (line.kind === 'note') return addReason.get(line.key) ?? noteGuess;
-      if (line.kind === 'add' || line.kind === 'add-stage')
-        return deskRow + (line.kind === 'add' ? (addReason.get(line.key) ?? 0) : 0);
-      return rowHeight;
-    },
-    [rowHeight, deskRow, phone, sizes, noteGuess, addingTo, addReason],
-  );
+  const heights = useLineHeights({ phone, density, notes: work.notes, addingTo: adds.stages });
+  const { heightOf, saidFor } = heights;
 
   // Selection: the chosen items, by id, kept only while they are still shown.
   const {
@@ -1127,32 +680,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
     inner.current.get(itemId),
   );
-  /**
-   * A row's quick add: an add line under the item, its branch opened to show where the new item lands; at the deepest level,
-   * where nothing can go under it, the line goes under its parent, beside it. One line at a time: a stage's closes.
-   */
-  const addTarget = (item: SnapshotItem): SnapshotItem | undefined => {
-    // One who may not add sees no quick add, and asking for one adds nothing (the server decides all the same).
-    if (!work.rights.edit) return undefined;
-    // No project's List has no project to make an item in from here; its own add line does that.
-    if (work.noProject !== undefined) return undefined;
-    const now = tree.byId.get(item.id) ?? item;
-    const parent =
-      now.depth < WORK_ITEM_DEPTH_MAX
-        ? now
-        : now.parentId === null
-          ? undefined
-          : tree.byId.get(now.parentId);
-    // A closed stage takes nothing new until it is reopened (G0 M1), nor anything under it.
-    for (
-      let at = parent;
-      at !== undefined;
-      at = at.parentId === null ? undefined : tree.byId.get(at.parentId)
-    ) {
-      if (isContainer(work.project, at) && at.state === 'done') return undefined;
-    }
-    return parent;
-  };
+  const addTarget = (item: SnapshotItem): SnapshotItem | undefined => addPlaceOf(item, work, tree);
+  /** A row's quick add: an add line under where the new item goes, its branch opened to show it land. */
   const addUnder = (item: SnapshotItem): void => {
     const parent = addTarget(item);
     if (parent === undefined) return;
@@ -1160,10 +689,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       measure();
       toggle(parent.id, true);
     }
-    setAddingUnder((was) => [
-      ...was.filter((under) => under.parentId !== parent.id),
-      { parentId: parent.id, from: item.id },
-    ]);
+    adds.openUnder(parent.id, item.id);
   };
   // The cell edited in place (D-448): one at a time, by its item and column; its row draws the editor.
   const [editing, setEditing] = useState<{
@@ -1473,8 +999,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     }),
     [],
   );
-  const stageLatest = useRef({ open, reopen, measure, toggle, openStageLine });
-  stageLatest.current = { open, reopen, measure, toggle, openStageLine };
+  const stageLatest = useRef({ open, reopen, measure, toggle, openStageLine: adds.openStage });
+  stageLatest.current = { open, reopen, measure, toggle, openStageLine: adds.openStage };
   const stageActions = useMemo(
     (): StageActions => ({
       toggle: (line, to): void => {
@@ -1632,32 +1158,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     },
   });
 
-  // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
-  // Measured on a resize alone, never on a scroll; the rows read the result from CSS, so none is drawn again for it (D-369).
-  useLayoutEffect((): (() => void) | undefined => {
-    const box = listBox.current;
-    if (box === null || phone) return;
-    const grid = box.querySelector('[role="treegrid"]');
-    const measure = (): void => {
-      setFrame(Math.round(box.clientWidth));
-      // The room the grid's scrollbars take (none where they overlay): the right-edge cue stops short of them.
-      if (grid instanceof HTMLElement) {
-        box.style.setProperty('--list-bar-x', `${String(grid.offsetWidth - grid.clientWidth)}px`);
-        box.style.setProperty('--list-bar-y', `${String(grid.offsetHeight - grid.clientHeight)}px`);
-      }
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    // A scrollbar coming or going changes the grid's content box, not its own.
-    if (grid !== null) observer.observe(grid);
-    return () => {
-      observer.disconnect();
-    };
-  }, [phone]);
+  useMeasuredFrame(listBox, phone, setFrame);
   const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
     work.blockedBy.get(itemId);
+  // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const draggable = order === 'ready' && !phone;
   const drag = useListDrag({
     enabled: draggable,
@@ -1794,7 +1298,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       columns === null || cellColumns === null
         ? undefined
         : {
-            height: sizes.head,
+            height: heights.head,
             columns: cellColumns,
             landing: ITEM_COLUMN,
             render: (
@@ -1810,7 +1314,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               />
             ),
           },
-    [columns, cellColumns, sizes.head, totals, fieldTotals],
+    [columns, cellColumns, heights.head, totals, fieldTotals],
   );
   // The held heading's chevron folds its group or stage, and brings its heading back into sight, where the fold leaves it.
   const showHeading = useCallback((key: string): void => {
@@ -1885,7 +1389,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
   const listHead = (shown: readonly string[]): WindowedHead => ({
-    height: sizes.head,
+    height: heights.head,
     landing: 'title',
     columns: [
       ...(boxDrawn ? shown : shown.filter((column) => column !== 'check')),
@@ -2006,19 +1510,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           pinnedWidth={layout?.pinned === true ? layout.pinnedWidth : undefined}
           {...(columns === null ? {} : { head: listHead(columns) })}
           // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
-          insetBottom={choosing && !phone ? sizes.bulkBar : 0}
+          insetBottom={choosing && !phone ? heights.bulkBar : 0}
           foot={foot}
           stuck={
             columns === null
               ? undefined
               : {
-                  height: sizes.heading,
+                  height: heights.heading,
                   headOf: (index) => headingAt(headings, index),
                   render: heldHeading,
                 }
           }
           rows={shown}
-          rowHeight={rowHeight}
+          rowHeight={heights.rowHeight}
           heightOf={heightOf}
           flowWhenShort={phone}
           fit
@@ -2269,9 +1773,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       onSaid={saidFor(line.key)}
                       onClose={(how) => {
                         const from =
-                          addingUnder.find((under) => under.parentId === parentId)?.from ??
-                          parentId;
-                        setAddingUnder((was) => was.filter((under) => under.parentId !== parentId));
+                          adds.under.find((under) => under.parentId === parentId)?.from ?? parentId;
+                        adds.closeUnder(parentId);
                         // Cancelled from the keyboard: back to the row whose quick add opened it. Left: the focus is where
                         // it went.
                         const at = lineIndex.get(from);
@@ -2283,7 +1786,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
               );
             }
             if (line.kind === 'add') {
-              const editing = addingTo.has(line.stage.id);
+              const editing = adds.stages.has(line.stage.id);
               return (
                 <div
                   {...attributes}
@@ -2291,7 +1794,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget || event.key !== 'Enter') return;
                     event.preventDefault();
-                    openStageLine(line.stage.id);
+                    adds.openStage(line.stage.id);
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
@@ -2309,7 +1812,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         glyph={false}
                         onSaid={saidFor(line.key)}
                         onClose={(how) => {
-                          closeStageLine(line.stage.id);
+                          adds.closeStage(line.stage.id);
                           // Cancelled from the keyboard: back to the line it was opened from, so the keyboard carries on
                           // from where it was. Left for somewhere else: the focus stays where the person put it.
                           const at = shown.indexOf(line);
@@ -2321,7 +1824,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         type="button"
                         tabIndex={-1}
                         onClick={() => {
-                          openStageLine(line.stage.id);
+                          adds.openStage(line.stage.id);
                         }}
                         className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
                       >

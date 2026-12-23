@@ -996,6 +996,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/theme/theme.test.ts'],
   },
   {
+    id: 'toast-bar-scrolled-keeps-its-old-place',
+    why: 'a bar moved by a scroll of the screen keeps its old place, and the toast lies over its buttons (#1875, D-492)',
+    file: 'apps/web/src/ui/window-foot.ts',
+    find: "      document.addEventListener('scroll', place, { capture: true, passive: true });\n",
+    replace: '      void 0;\n',
+    tests: ['apps/web/src/features/projects/parts/selection-bar.test.tsx'],
+  },
+  {
     id: 'toast-replacement-restarts-a-reading-timer',
     why: 'An updated message dismisses its card while the person reads or uses it.',
     file: 'apps/web/src/ui/toast.tsx',

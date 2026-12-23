@@ -350,6 +350,8 @@
   --container-progress-sm: var(--size-progress-sm);
   --height-template: var(--size-template);
   --height-board-min: var(--size-board-min);
+  --height-view-floor: var(--size-view-floor);
+  --height-view-floor-phone: var(--size-view-floor-phone);
   --container-col-health: var(--size-col-health);
   --container-col-due: var(--size-col-due);
   --container-col-lead: var(--size-col-lead);

@@ -1437,7 +1437,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
               : 'var(--size-timeline-outline)',
           } as React.CSSProperties
         }
-        className="relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain contain-strict"
+        className="relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-x-contain contain-strict"
       >
         <div
           className="relative"

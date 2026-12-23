@@ -178,6 +178,9 @@ export const useListDrag = ({
         before: all[was - 1]?.id ?? null,
       };
       dragged.current = true;
+      // Where the screen scrolls, the List may stand partly past the window's foot, where no pointer reaches its edge: the
+      // whole List is brought up. The copy stays under the pointer, its place taken above.
+      scroller()?.scrollIntoView({ block: 'nearest' });
       // Its branch folds as it is lifted: the rows under it close up, by the List's FLIP.
       latest.current.beforeShift(null);
       hold({

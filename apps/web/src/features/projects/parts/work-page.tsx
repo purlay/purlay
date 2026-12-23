@@ -31,6 +31,27 @@ const NarrowBar = memo(function NarrowBar({
 });
 const Toasts = memo(WorkToaster);
 
+/**
+ * The keys reach into a list that may stand partly under the window's foot, on a page that scrolls (`floored`): the list
+ * scrolls what has the focus into itself alone, so the whole list is brought into the page first. A pointer's focus moves
+ * nothing under the pointer.
+ */
+export const showFocusedScroller = ({
+  target,
+  currentTarget,
+}: {
+  readonly target: Element;
+  readonly currentTarget: Element;
+}): void => {
+  if (!target.matches(':focus-visible')) return;
+  for (let at = target.parentElement; at !== null && at !== currentTarget; at = at.parentElement) {
+    if (at.scrollHeight <= at.clientHeight) continue;
+    if (!['auto', 'scroll'].includes(getComputedStyle(at).overflowY)) continue;
+    at.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+};
+
 export const WorkPage = forwardRef<
   HTMLDivElement,
   {
@@ -42,21 +63,28 @@ export const WorkPage = forwardRef<
     readonly className?: string;
     /**
      * The page holds a view that scrolls itself (a project's List and Board, drawn in windows): the page does not scroll,
-     * and its content fills the height left under the head.
+     * and its content fills the height left under the head. `floored`, the view keeps a height of its own
+     * (`viewRoomClasses`), and the page scrolls where the window has not that much left.
      */
-    readonly fill?: boolean;
+    readonly fill?: boolean | 'floored';
   }
 >(({ title, children, overlays, className, fill = false }, scroller) => (
   <div className="work-type work-surface relative flex min-h-0 min-w-0 flex-1 flex-col bg-table-page text-ink">
     <NarrowBar title={title} />
     <div
       ref={scroller}
-      className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-auto')}
+      onFocus={fill === 'floored' ? showFocusedScroller : undefined}
+      className={cn(
+        'min-h-0 flex-1',
+        fill === false && 'overflow-auto',
+        fill === true && 'flex flex-col overflow-hidden',
+        fill === 'floored' && 'flex flex-col overflow-x-hidden overflow-y-auto',
+      )}
     >
       <div
         className={cn(
           'px-8 pt-7 max-narrow:px-4 max-narrow:pt-5',
-          fill ? 'flex min-h-0 flex-1 flex-col' : 'pb-12 max-narrow:pb-10',
+          fill === false ? 'pb-12 max-narrow:pb-10' : 'flex min-h-0 flex-1 flex-col',
           className,
         )}
       >
@@ -77,3 +105,6 @@ export const crumbLinkClasses = cn(
   BAND_PRESS,
   'rounded-sm transition-colors duration-hover ease-standard after:-inset-x-0-5 hover:text-ink',
 );
+
+/** A view's room under the head, on a page that fills `floored` (#1875). */
+export const viewRoomClasses = 'relative mt-4 flex min-h-view-room flex-1 flex-col';

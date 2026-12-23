@@ -111,6 +111,20 @@ describe('the chosen rows’ bar', () => {
     expect(toasts.style.getPropertyValue('--toasts-foot')).toBe('calc(var(--space-2) + 600px)');
   });
 
+  test('the toasts follow the bar as something over it is scrolled (#1875)', async () => {
+    layOut(false);
+    setWindowHeight(900);
+    const { toasts, view } = await mount();
+    const box = view.container.querySelector('[data-list-box]');
+    if (box === null) throw new Error('no list box');
+    // Scrolled 100 up the window: the bar stands 100 higher above the foot. A scroll does not bubble.
+    barTopInBox = 200;
+    act(() => {
+      box.dispatchEvent(new Event('scroll'));
+    });
+    expect(toasts.style.getPropertyValue('--toasts-foot')).toBe('calc(var(--space-2) + 600px)');
+  });
+
   test('the toasts follow the bar down as its list grows under the same window', async () => {
     const real = globalThis.ResizeObserver;
     const reports: (() => void)[] = [];
@@ -156,6 +170,29 @@ describe('the chosen rows’ bar', () => {
       );
     } finally {
       fixed.remove();
+    }
+  });
+
+  test('on a project’s screen it is scrolled into the window; a page that clips is left where it is', async () => {
+    const real = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const shown: string[] = [];
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element): void {
+        shown.push(this.getAttribute('role') ?? '');
+      },
+    });
+    try {
+      layOut(false);
+      (await mount()).view.unmount();
+      expect(shown).toEqual([]);
+      document.body.setAttribute('data-screen', 'project');
+      await mount();
+      expect(shown).toEqual(['toolbar']);
+    } finally {
+      document.body.removeAttribute('data-screen');
+      if (real === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', real);
     }
   });
 

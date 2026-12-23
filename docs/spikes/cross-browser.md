@@ -137,5 +137,14 @@ returned headers. A matching `responding` receipt shows that the handler produce
 the browser trace shows whether those headers reached WebKit. If there is no `received` receipt in
 the matching time window, the request did not reach the front's HTTP handler.
 
+In the six failures of 16 to 23 December 2026 whose reports were read, the front had received the request and passed a whole
+200 answer to its server within 3 ms, on a connection new to that page, and the trace shows no answer. So on Linux the first
+document followed by nothing for ten seconds also leaves one `unanswered` receipt a run: `bodyBytes`, the size of the page
+without headers or TLS, and both ends of its connection as `ss` counts them. Read it so:
+
+- `front.counters.bytes_sent` below `bodyBytes`: the answer never left the front, so the fault is in its server (Bun).
+- `browser.unread` above 0: the bytes arrived and WebKit's network process has not read them.
+- All sent and acknowledged, and `browser.unread` 0: WebKit read the answer and did not go on.
+
 To capture the same log locally, set `PURLAY_E2E_NAVIGATION_LOG` to an output path when running the
 WebKit project. Each front startup starts a fresh log.

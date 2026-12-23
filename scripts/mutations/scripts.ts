@@ -387,6 +387,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-scope.test.ts'],
   },
   {
+    id: 'ci-scope-main-promotes-a-job-list-cut-short',
+    why: 'a job GitHub did not list is one nobody asks about, and main leaves out what it stood for (D-472)',
+    file: 'scripts/ci-scope.ts',
+    find: 'if (!allListed(repository, run, jobs, spawn)) {',
+    replace: 'if (false) {',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
     id: 'ci-scope-main-promotes-a-lost-measurement',
     why: 'a leg cleared by main on a slow machine kept no numbers, and main neither measures nor has them (D-472)',
     file: 'scripts/ci-scope.ts',
@@ -411,6 +419,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-scope.test.ts'],
   },
   {
+    id: 'ci-scope-main-promotes-a-silent-leg',
+    why: 'a leg whose steps GitHub did not give is taken as one that had nothing to measure, and main does not measure it (D-472)',
+    file: 'scripts/ci-scope.ts',
+    find: 'if (silent !== undefined) {',
+    replace: 'if (false) {',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
     id: 'ci-scope-main-promotes-an-artifact-list-cut-short',
     why: 'a list of artifacts GitHub cut short is taken as whole (D-472)',
     file: 'scripts/ci-scope.ts',
@@ -424,6 +440,14 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/ci-scope.ts',
     find: "expired === 'false' ? [name] : []",
     replace: '[name]',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
+    id: 'ci-scope-main-promotes-no-leg-at-all',
+    why: 'a queue run with no measuring leg in GitHub’s list is taken as one with nothing to promote, and nobody measured (D-472)',
+    file: 'scripts/ci-scope.ts',
+    find: 'if (measuring.length === 0) return',
+    replace: 'if (false) return',
     tests: ['scripts/ci-scope.test.ts'],
   },
   {
@@ -452,7 +476,7 @@ export const SCRIPTS: readonly Mutation[] = [
   },
   {
     id: 'ci-scope-main-waits-for-the-whole-queue-run',
-    why: 'the queue’s run is not found while WebKit still runs in it, so main measures what the queue just measured (D-472)',
+    why: 'the queue’s run is not found until every job of it ended, one `verify` does not wait for included, so main measures what the queue just measured (D-472)',
     file: 'scripts/ci-scope.ts',
     find: "event === 'pull_request' ? ' | select",
     replace: "true ? ' | select",
@@ -494,7 +518,7 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'ci-scope-queue-believes-a-list-cut-short',
     why: 'a leg GitHub did not list, which may be the red one, is taken as passed (D-469)',
     file: 'scripts/ci-scope.ts',
-    find: 'if (count !== String(jobs.size))',
+    find: 'if (!allListed(repository, attempt, jobs, spawn))',
     replace: 'if (false)',
     tests: ['scripts/ci-scope.test.ts'],
   },

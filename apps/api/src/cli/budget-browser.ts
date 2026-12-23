@@ -27,7 +27,8 @@
  *
  * **Main does not measure again a commit the merge queue measured** (D-472): `--promote` takes the queue's numbers into
  * main's history as main's own would be, after whatever main has kept since. It is no verdict, the queue gave that: numbers
- * past the limit of the history by now are left out of it and fail nothing.
+ * past the limit of the history by now are left out of it and fail nothing. It says which (`kept`), so that a commit whose
+ * numbers were left out does not become the one the next regression on main is measured against.
  */
 import { appendFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
@@ -537,12 +538,16 @@ export const main = async (
       ? ['no baseline yet: this run is recorded, nothing compared']
       : [];
   lines = [...said, ...lines];
-  if (!regressed || last.missing) return { lines, code: regressed ? 1 : 0 };
-  if (args.includes('--promote')) {
+  if (args.includes('--promote') && !last.missing) {
     const left =
       'not kept: past the limit of the history, which stays what ordinary runners measured (D-443)';
-    return { lines: [...lines, left], code: 0 };
+    return {
+      lines: regressed ? [...lines, left] : lines,
+      code: 0,
+      outputs: { kept: String(!regressed) },
+    };
   }
+  if (!regressed || last.missing) return { lines, code: regressed ? 1 : 0 };
   if (asking) {
     const next = 'the numbers regressed: main is measured on this runner next, and judges them';
     return { lines: [...lines, next], code: 0, outputs: { main: 'true' } };
@@ -566,9 +571,9 @@ export const main = async (
 };
 
 /**
- * Writes what the command answers the pipeline (`GITHUB_OUTPUT`) and says the exit code. A run that passed only because
- * main is measured next fails when there is nowhere to say so: the step that measures main would never run, and the
- * regression would pass unjudged.
+ * Writes what the command answers the pipeline (`GITHUB_OUTPUT`) and says the exit code. An answer with nowhere to go is a
+ * failure: a run that passed only because main is measured next would never have main measured, and its regression would
+ * pass unjudged; a promotion would not say whether the numbers were kept.
  */
 export const handOver = (
   outputs: Readonly<Record<string, string>> | undefined,
@@ -580,7 +585,9 @@ export const handOver = (
   if (file === undefined || file === '')
     return {
       code: 1,
-      lines: ['GITHUB_OUTPUT is unset: nowhere to ask for main, so the regression fails here'],
+      lines: [
+        `GITHUB_OUTPUT is unset: nowhere to say ${Object.keys(outputs).join(', ')}, so this fails here`,
+      ],
     };
   for (const [key, value] of Object.entries(outputs)) write(file, `${key}=${value}\n`);
   return { code, lines: [] };

@@ -88,7 +88,7 @@ describe('main’s push of the commit the queue measured', () => {
     expect(browser.needs).toBe('scope');
     // An empty list of legs is a matrix GitHub refuses, so the job is left out for it.
     expect(browser.if).toBe(
-      "needs.scope.outputs.promote != '' && needs.scope.outputs.legs != '[]'",
+      "github.run_attempt == 1 && needs.scope.outputs.promote != '' && needs.scope.outputs.legs != '[]'",
     );
     expect(browser.strategy?.['fail-fast']).toBe(false);
     expect(browser.strategy?.matrix).toEqual({
@@ -113,7 +113,6 @@ describe('main’s push of the commit the queue measured', () => {
         Object.entries(promoted.with ?? {}).map(([key, value]) => [key, forLeg(value)]),
       );
       expect(said, title).toEqual({ ...own.with });
-      expect(promoted.if, title).toBeUndefined();
     }
     const judged = step('browser', "the browser budgets hold against main's last measurement");
     const taken = step(
@@ -123,9 +122,28 @@ describe('main’s push of the commit the queue measured', () => {
     expect(forLeg(taken.run)).toBe(judged.run?.replace('--remeasure --needs-main', '--promote'));
   });
 
+  test('writes nothing for a leg whose numbers main’s history did not take: the next slow change is not cleared by it', () => {
+    const { steps } = browser;
+    const taken = steps.findIndex((one) => one.id === 'promote');
+    expect(steps[taken]?.run).toEndWith(' --promote');
+    const after = steps.slice(taken + 1);
+    expect(after.map((one) => one.name)).toEqual([
+      "keep this measurement as main's baseline",
+      'write this commit as the last whose push passed these measurements',
+      PASSED,
+    ]);
+    for (const one of after) expect(one.if, one.name).toBe("steps.promote.outputs.kept == 'true'");
+  });
+
+  test('promotes on the run’s first attempt alone: a later one could put main’s newest entry back to an older commit', () => {
+    for (const name of ['promote-browser', 'promote-latency']) {
+      expect(job(name).if, name).toStartWith('github.run_attempt == 1 && ');
+    }
+  });
+
   test('keeps the commit as the last that passed, for the API’s latency and each leg, as a push that measured does', () => {
     expect(latency.needs).toBe('scope');
-    expect(latency.if).toBe("needs.scope.outputs.promote != ''");
+    expect(latency.if).toBe("github.run_attempt == 1 && needs.scope.outputs.promote != ''");
     for (const title of [
       "write this commit as main's reference",
       "keep this commit as main's reference",

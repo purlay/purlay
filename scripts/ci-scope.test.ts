@@ -475,7 +475,7 @@ describe('the merge queue’s commit (D-410)', () => {
 describe('the push of the commit the merge queue measured (D-472)', () => {
   const push = { EVENT: 'push', BRANCH: 'main', REPOSITORY: 'o/r', COMMIT: 'Q' };
   const base = 'b'.repeat(40);
-  const MEASURED = 'success\tfalse\ttrue';
+  const MEASURED = 'success\tfalse\tsuccess\ttrue';
   const JOBS = [
     'static\tsuccess',
     'schema\tsuccess',
@@ -505,6 +505,7 @@ describe('the push of the commit the merge queue measured (D-472)', () => {
     over: { jobs?: string[]; artifacts?: string[]; answers?: Record<string, string> } = {},
   ): Record<string, string> => ({
     'head_sha=Q&event=merge_group': '88',
+    'runs/88/jobs?per_page=1': String((over.jobs ?? JOBS).length),
     'runs/88/jobs': (over.jobs ?? JOBS).join('\n'),
     'runs/88/artifacts': [
       String((over.artifacts ?? ARTIFACTS).length),
@@ -526,11 +527,32 @@ describe('the push of the commit the merge queue measured (D-472)', () => {
   });
 
   test('promotes only the legs that measured: one whose base had its very inputs has nothing to promote', () => {
-    const jobs = withJob('browser (chromium-dark, measurements, 2)', 'success\tfalse\tfalse');
+    const jobs = withJob(
+      'browser (chromium-dark, measurements, 2)',
+      'success\tfalse\tskipped\ttrue',
+    );
     const artifacts = ARTIFACTS.slice(0, 2);
     expect(verdict(queued({ jobs, artifacts }))).toBe(
       PROMOTED.replace(LEGS, '[{"project":"chromium-dark","shard":1}]'),
     );
+  });
+
+  test('measures when a leg does not show that it had nothing to measure: its steps are not there, or do not say it', () => {
+    const leg = 'browser (chromium-dark, measurements, 2)';
+    for (const steps of ['', '\tfalse\t\tfalse', '\tfalse\tskipped\tfalse', '\tfalse\t\ttrue']) {
+      const jobs = withJob(leg, `success${steps}`);
+      const artifacts = ARTIFACTS.slice(0, 2);
+      expect(verdict(queued({ jobs, artifacts })), JSON.stringify(steps)).toBe(saying(true));
+    }
+    const none = JOBS.map((line) => line.replace(`\t${MEASURED}`, '\tsuccess'));
+    expect(verdict(queued({ jobs: none }))).toBe(saying(true));
+  });
+
+  test('measures when a job of the queue’s run is not listed, or none of its legs is a measuring one', () => {
+    const short = { 'runs/88/jobs?per_page=1': String(JOBS.length + 1) };
+    expect(verdict(queued({ answers: short }))).toBe(saying(false));
+    const jobs = JOBS.filter((line) => !line.includes('measurements, '));
+    expect(verdict(queued({ jobs }))).toBe(saying(true));
   });
 
   test('measures when the numbers a leg took are not there: cleared by main on a slow machine, expired or not listed', () => {

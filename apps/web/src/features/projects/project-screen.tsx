@@ -116,6 +116,7 @@ import {
 } from './projects-api';
 import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
+import { useItemMove } from './moves-under-way';
 import { fallbackOrder, kindGlyph, newItemContext, newItemKindOptions } from './new-item-kinds';
 import { useRememberedChoice } from './parts/remembered-choice';
 import { FieldError } from './parts/work-field';
@@ -625,8 +626,13 @@ const WorkScreen = ({
     readonly refusal: BlockedRefusal;
   } | null>(null);
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
-  // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when.
-  const [ask, setAsk] = useState<{ readonly what: PanelAsk; readonly at: number } | null>(null);
+  // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when: that item's
+  // alone, so Back to another after it was moved away opens nothing there.
+  const [ask, setAsk] = useState<{
+    readonly itemId: string;
+    readonly what: PanelAsk;
+    readonly at: number;
+  } | null>(null);
   const asks = useRef(0);
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
@@ -1162,7 +1168,7 @@ const WorkScreen = ({
     () => ({
       open: (itemId, what): void => {
         asks.current += 1;
-        setAsk(what === undefined ? null : { what, at: asks.current });
+        setAsk(what === undefined ? null : { itemId, what, at: asks.current });
         latestActions.current.go({ [ITEM_PARAM]: itemId });
       },
       change: (item, shownFields, request, then, unsent, seen): void => {
@@ -1263,15 +1269,20 @@ const WorkScreen = ({
     if (newItemType !== undefined) setAdding(newItemType.id);
   }, [asked, shape, newItemType, go]);
 
+  // An item on its way to another project is not absent, though the items were read again without it: its panel holds it.
+  const move = useItemMove(projectId, openId);
   // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
   // rather than opening nothing and showing the List as if it had been asked for.
   const absent =
-    openId !== null && allItems !== undefined && !allItems.some((each) => each.id === openId);
+    openId !== null &&
+    allItems !== undefined &&
+    move?.state !== 'moving' &&
+    !allItems.some((each) => each.id === openId);
   // A notice's link to an item lands on the items in no project whatever the item (`itemPath`): one that is in a project
-  // opens there; only one nowhere to be found is missing.
-  const askable = itemInSearch(search) !== null;
-  const elsewhere = useElsewhere(noProject && absent && askable ? openId : null);
-  const missing = absent && (!noProject || !askable || elsewhere === 'gone');
+  // opens there, as one moved from here does; only one nowhere to be found is missing.
+  const askable = noProject ? itemInSearch(search) !== null : move?.state === 'moved';
+  const elsewhere = useElsewhere(absent && askable ? openId : null);
+  const missing = absent && (!askable || elsewhere === 'gone');
   useEffect(() => {
     if (!missing) return;
     show({ tone: 'error', message: t('projects.work.itemMissing') });
@@ -1639,7 +1650,7 @@ const WorkScreen = ({
                   actions={actions}
                   onClose={closePanel}
                   order={order}
-                  ask={ask}
+                  ask={ask?.itemId === openId ? ask : null}
                 />
               </Suspense>
             )}

@@ -4,7 +4,7 @@
  * the screen that closes a panel whose item is not in the project.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { SnapshotItem, WorkItem } from '@purlay/types';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -47,11 +47,13 @@ const LANDED_ROW: SnapshotItem = { ...leaseRow(), parentId: null, depth: 1, numb
 const LANDED: WorkItem = { ...recordOf(LANDED_ROW), projectId: OTHER_PROJECT_ID };
 
 const panelOf = (): HTMLElement | null => document.querySelector('[data-item-panel]');
+/** Asked as yes or no: a wait that expects no element prints the whole page each time one is still there. */
+const isOpen = (): boolean => panelOf() !== null;
 
-/** The project with the lease's panel open, and another project to move it to. */
-const openLease = async (over: Partial<Api> = {}): Promise<World> => {
-  const world = await open({
-    path: `?item=${LEASE}`,
+/** The project, at `path`, with another project to move its items to. */
+const openProject = (path: string, over: Partial<Api> = {}): Promise<World> =>
+  open({
+    path,
     over: {
       projectOverview: () =>
         Promise.resolve({
@@ -63,32 +65,92 @@ const openLease = async (over: Partial<Api> = {}): Promise<World> => {
       ...over,
     },
   });
+
+/** The project with the lease's panel open, as an address opens it. */
+const openLease = async (over: Partial<Api> = {}): Promise<World> => {
+  const world = await openProject(`?item=${LEASE}`, over);
   await waitFor(() => {
-    expect(panelOf()).not.toBeNull();
+    expect(isOpen()).toBe(true);
   });
   return world;
 };
 
-const moveAway = async (world: World): Promise<void> => {
+/** The lease opened from its row, so the history holds the List it was opened from. */
+const openFromRow = async (world: World): Promise<void> => {
+  await person().click(within(rowOf(world, 'Kira sözleşmesi')).getByText('Kira sözleşmesi'));
+  await waitFor(() => {
+    expect(isOpen()).toBe(true);
+  });
+};
+
+const drawnPanel = (): HTMLElement => {
   const panel = panelOf();
   if (panel === null) throw new Error('no panel');
-  await person().click(within(panel).getByRole('button', { name: 'More' }));
+  return panel;
+};
+
+const closePanel = async (): Promise<void> => {
+  await person().click(within(drawnPanel()).getByRole('button', { name: 'Close' }));
+  const panel = panelOf();
+  if (panel !== null) fireEvent.animationEnd(panel);
+  await settle();
+  expect(isOpen()).toBe(false);
+};
+
+const moveAway = async (world: World): Promise<void> => {
+  await person().click(within(drawnPanel()).getByRole('button', { name: 'More' }));
   await person().click(world.view.getByRole('menuitem', { name: 'Move to project…' }));
   await person().click(world.view.getByRole('menuitem', { name: OTHER.name }));
-  await settle();
+};
+
+/**
+ * A move the server has made, and whose answer comes only when `arrive` is called. What follows is waited for, never settled:
+ * inside `act` a frame passes with nothing drawn, and the focus, given two frames to land on a row, goes past it.
+ */
+const heldMove = (): {
+  readonly over: Partial<Api>;
+  readonly arrive: () => void;
+  readonly sent: () => number;
+} => {
+  const answers: (() => void)[] = [];
+  return {
+    over: {
+      updateWorkItem: () =>
+        new Promise((resolve) => {
+          answers.push(() => {
+            resolve({ ...LANDED, previousUpdatedBy: null });
+          });
+        }),
+      workItem: () => Promise.resolve(LANDED),
+    },
+    arrive: (): void => {
+      for (const answer of answers) answer();
+    },
+    sent: () => answers.length,
+  };
+};
+
+const withoutLease = (items: readonly SnapshotItem[]): readonly SnapshotItem[] =>
+  items.filter((each) => each.id !== LEASE);
+
+const MOVED = 'Moved to Depo taşınması, as Task in Done.';
+
+/** The move said once and nothing else, the panel closed, and the focus on the row after the item's. */
+const expectLeft = async (world: World): Promise<void> => {
+  expect(await world.view.findAllByText(MOVED)).toHaveLength(1);
+  expect(world.view.queryByText(MISSING)).toBeNull();
+  expect(isOpen()).toBe(false);
+  expect(world.here()).not.toContain('item=');
+  await waitFor(() => {
+    expect(rowOf(world, 'Tadilat firması seçimi').contains(document.activeElement)).toBe(true);
+  });
 };
 
 describe('an item moved to another project from its panel', () => {
   test('is said as moved, with its type and status there, and never as missing; the panel closes and the row after it takes the focus', async () => {
     const world = await openLease();
     await moveAway(world);
-    expect(await world.view.findByText('Moved to Depo taşınması, as Task in Done.')).toBeDefined();
-    expect(world.view.queryByText(MISSING)).toBeNull();
-    expect(panelOf()).toBeNull();
-    expect(world.here()).not.toContain('item=');
-    await waitFor(() => {
-      expect(rowOf(world, 'Tadilat firması seçimi').contains(document.activeElement)).toBe(true);
-    });
+    await expectLeft(world);
     await leave(world);
   });
 
@@ -109,7 +171,7 @@ describe('an item moved to another project from its panel', () => {
     await settle();
     world.view.world.history.back();
     await waitFor(() => {
-      expect(panelOf()).not.toBeNull();
+      expect(isOpen()).toBe(true);
     });
     await moveAway(world);
     const toasts = document.querySelector<HTMLElement>('[data-work-toasts]');
@@ -140,24 +202,126 @@ describe('an item moved to another project from its panel', () => {
   });
 
   test('leaves the panel on the item the person went on to while the move was on its way', async () => {
-    let arrive: () => void = () => undefined;
-    const world = await openLease({
-      updateWorkItem: () =>
-        new Promise((resolve) => {
-          arrive = (): void => {
-            resolve({ ...LANDED, previousUpdatedBy: null });
-          };
-        }),
-    });
+    const move = heldMove();
+    const world = await openLease(move.over);
     await moveAway(world);
     await person().keyboard('j');
     await waitFor(() => {
       expect(world.here()).toContain(`item=${id(4)}`);
     });
-    arrive();
-    expect(await world.view.findByText('Moved to Depo taşınması, as Task in Done.')).toBeDefined();
-    expect(panelOf()).not.toBeNull();
+    move.arrive();
+    expect(await world.view.findByText(MOVED)).toBeDefined();
+    expect(isOpen()).toBe(true);
     expect(world.here()).toContain(`item=${id(4)}`);
+    await leave(world);
+  });
+
+  test('leaves no address behind it that names it here: Back goes to where the person was before', async () => {
+    const world = await openProject('');
+    const { history } = world.view.world;
+    await openFromRow(world);
+    const depth = history.stack.length;
+    await moveAway(world);
+    await expectLeft(world);
+    expect(history.stack).toHaveLength(depth);
+    history.back();
+    await settle();
+    expect(world.here()).not.toContain('item=');
+    expect(isOpen()).toBe(false);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    await leave(world);
+  });
+
+  test('stays in its panel while the move is on its way, though the project is read again without it', async () => {
+    const move = heldMove();
+    const world = await openLease(move.over);
+    await moveAway(world);
+    await world.elsewhere(withoutLease);
+    expect(() => rowOf(world, 'Kira sözleşmesi')).toThrow('no row');
+    expect(within(drawnPanel()).getByDisplayValue('Kira sözleşmesi')).toBeDefined();
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    move.arrive();
+    await expectLeft(world);
+    await leave(world);
+  });
+
+  test('closes the panel opened again while the move was on its way, and is moved once', async () => {
+    const move = heldMove();
+    const world = await openProject('', move.over);
+    await openFromRow(world);
+    await moveAway(world);
+    await closePanel();
+    await openFromRow(world);
+    await moveAway(world);
+    expect(move.sent()).toBe(1);
+    move.arrive();
+    await expectLeft(world);
+    await leave(world);
+  });
+
+  test('takes itself alone out of an address that changed while the move was on its way', async () => {
+    const move = heldMove();
+    const world = await openLease(move.over);
+    await moveAway(world);
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    await person().click(world.view.getByRole('menuitemradio', { name: 'Due' }));
+    expect(world.here()).toContain('sort=due');
+    move.arrive();
+    expect(await world.view.findByText(MOVED)).toBeDefined();
+    expect(world.here()).toContain('sort=due');
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+  });
+
+  test('is followed to its new project from an address left in the history that names it here', async () => {
+    const move = heldMove();
+    let here: readonly SnapshotItem[] = ITEMS;
+    const world = await openProject('', {
+      ...move.over,
+      projectSnapshot: (_workspace, projectId) =>
+        Promise.resolve({
+          projectId,
+          items: projectId === OTHER_PROJECT_ID ? [LANDED_ROW] : [...here],
+          links: [],
+          linkedItems: [],
+        }),
+    });
+    await openFromRow(world);
+    await moveAway(world);
+    await closePanel();
+    here = withoutLease(ITEMS);
+    move.arrive();
+    expect(await world.view.findByText(MOVED)).toBeDefined();
+    world.view.world.history.back();
+    await waitFor(() => {
+      expect(world.here()).toContain(OTHER_PROJECT_ID);
+    });
+    await waitFor(() => {
+      expect(isOpen()).toBe(true);
+    });
+    expect(world.here()).toContain(`item=${LEASE}`);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    await leave(world);
+  });
+
+  test('can be asked again after a refusal', async () => {
+    let asked = 0;
+    const world = await openLease({
+      updateWorkItem: () => {
+        asked += 1;
+        return asked === 1
+          ? Promise.reject(new ApiError(500, 'INTERNAL', 'broken'))
+          : Promise.resolve({ ...LANDED, previousUpdatedBy: null });
+      },
+    });
+    await moveAway(world);
+    expect(await world.view.findByText(/The change was not saved/)).toBeDefined();
+    expect(isOpen()).toBe(true);
+    await moveAway(world);
+    await waitFor(() => {
+      expect(asked).toBe(2);
+    });
+    await expectLeft(world);
     await leave(world);
   });
 });

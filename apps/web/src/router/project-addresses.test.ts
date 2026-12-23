@@ -3,8 +3,12 @@ import {
   commentInSearch,
   itemHref,
   itemIdOfAddress,
+  projectHref,
+  projectInSearch,
   projectItemHref,
+  projectPath,
   withoutComment,
+  withoutItem,
 } from './project-addresses';
 
 const ITEM = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
@@ -50,5 +54,20 @@ describe('an item’s address that points at a comment (D-395)', () => {
     expect(commentInSearch('?comment=not-an-id')).toBeNull();
     expect(withoutComment(`?item=${ITEM}&comment=${COMMENT}`)).toBe(`?item=${ITEM}`);
     expect(withoutComment(`?comment=${COMMENT}`)).toBe('');
+  });
+});
+
+describe('a project’s addresses', () => {
+  test('are its own screen, and the Overview with it marked, which reads it back', () => {
+    expect(projectHref('acme', PROJECT)).toBe(`/w/acme/projects/p/${PROJECT}`);
+    expect(projectPath(PROJECT)).toBe(`projects?project=${PROJECT}`);
+    expect(projectInSearch(`?${projectPath(PROJECT).split('?')[1] ?? ''}`)).toBe(PROJECT);
+  });
+});
+
+describe('an address whose item has left', () => {
+  test('keeps everything but the item', () => {
+    expect(withoutItem(`?view=board&item=${ITEM}&sort=due`)).toBe('?view=board&sort=due');
+    expect(withoutItem(`?item=${ITEM}`)).toBe('');
   });
 });

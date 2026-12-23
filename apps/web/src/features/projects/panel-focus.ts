@@ -7,10 +7,6 @@ import type { WorkActions } from './views/project-views';
 const VIEW_TAB_STOP =
   '[data-screen="project"] [role="row"][tabindex="0"], [data-screen="project"] [data-board-column] [tabindex="0"]';
 
-/** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
-const focusLost = (): boolean =>
-  focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
-
 /**
  * The focus is where the List is being typed in: a cell's editor (`cell-editor.tsx`) or its add line (`tree-add-item.tsx`, whose
  * form is marked `data-draft-row`). Both save what they hold when the focus leaves them.
@@ -31,12 +27,16 @@ const frame = (): Promise<void> =>
 /**
  * Makes sure focus is somewhere once the panel is closed: the screen gives it to the item's row; when that row is not on
  * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
- * stop.
+ * stop. Called as the panel closes, while it is still drawn: one opened since (Back) keeps the focus it took.
  */
 export const focusAfterClosing = async (
   focusItem: WorkActions['focusItem'],
   candidates: readonly string[],
 ): Promise<void> => {
+  const closing = document.querySelector('[data-item-panel]');
+  /** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
+  const focusLost = (): boolean =>
+    focusFell() || closing?.contains(document.activeElement) === true;
   await frame();
   for (const candidate of candidates) {
     if (!focusLost()) return;

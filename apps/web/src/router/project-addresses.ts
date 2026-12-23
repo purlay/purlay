@@ -71,13 +71,18 @@ export const itemInSearch = (search: string): string | null => idIn(search, ITEM
 /** The comment an address asks the open item's panel to scroll to, or null. */
 export const commentInSearch = (search: string): string | null => idIn(search, COMMENT_PARAM);
 
-/** The same address without its comment: what the address becomes once the comment is shown. */
-export const withoutComment = (search: string): string => {
+const without = (search: string, param: string): string => {
   const params = new URLSearchParams(search);
-  params.delete(COMMENT_PARAM);
+  params.delete(param);
   const rest = params.toString();
   return rest === '' ? '' : `?${rest}`;
 };
+
+/** The same address without its comment: what the address becomes once the comment is shown. */
+export const withoutComment = (search: string): string => without(search, COMMENT_PARAM);
+
+/** The same address without its item: what the address becomes once the item has left the project. */
+export const withoutItem = (search: string): string => without(search, ITEM_PARAM);
 
 /** The project an address opens, or null. */
 export const projectInSearch = (search: string): string | null => idIn(search, PROJECT_PARAM);

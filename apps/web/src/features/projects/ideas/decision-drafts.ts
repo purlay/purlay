@@ -4,6 +4,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import type { RevisitIn } from '@purlay/types';
+import { keys } from '../../../data/keys';
 
 export interface DecisionDraft {
   readonly reason: string;
@@ -11,8 +12,6 @@ export interface DecisionDraft {
   /** The decision it was written over, as a request names it: `null` for an idea that had none. */
   readonly basedOn: string | null;
 }
-
-const DRAFTS = ['idea-decision-draft'] as const;
 
 export const decisionDraftsOf = (
   client: QueryClient,
@@ -23,12 +22,12 @@ export const decisionDraftsOf = (
   readonly keep: (draft: DecisionDraft) => void;
   readonly drop: () => void;
 } => {
-  const queryKey = [...DRAFTS, userId, ideaId];
+  const queryKey = keys.ideaDecisionDraft(userId, ideaId);
   return {
     read: () => client.getQueryData<DecisionDraft>(queryKey),
     keep: (draft): void => {
       // Nothing observes it: without this it would be swept away in minutes.
-      client.setQueryDefaults(DRAFTS, { gcTime: Number.POSITIVE_INFINITY });
+      client.setQueryDefaults(queryKey, { gcTime: Number.POSITIVE_INFINITY });
       client.setQueryData(queryKey, draft);
     },
     drop: (): void => {

@@ -41,6 +41,9 @@ export const MainFocus = createContext<MainFocusState>({
  */
 export const keepFocusFor: { current: string | null } = { current: null };
 
+/** On a heading a page focuses as what it opened: `takeFocus` leaves the focus there. */
+export const KEEPS_FOCUS = 'data-keeps-focus';
+
 /**
  * Moves focus to `<main>` — unless the new page has already put it on a field of its own inside
  * it and that is to be kept, as a channel's composer on a wide window: that field is where a
@@ -54,7 +57,10 @@ export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void =
   if (main === null) return;
   if (kept !== null && kept === window.location.pathname) return;
   const current = document.activeElement;
-  if (keepsField && current !== null && current !== main && main.contains(current)) return;
+  if (current !== null && current !== main && main.contains(current)) {
+    // A heading the new page put focus on says what was opened, and opens no keyboard: it keeps it in any window (#2367).
+    if (keepsField || current.hasAttribute(KEEPS_FOCUS)) return;
+  }
   main.focus();
 };
 

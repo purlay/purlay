@@ -20,6 +20,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
+import { KEEPS_FOCUS } from '../../../ui/main';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { ItemReference } from '../../content/references/item-reference';
@@ -323,6 +324,7 @@ const IdeaBody = ({
         ref={heading}
         id={headingId}
         tabIndex={-1}
+        {...{ [KEEPS_FOCUS]: true }}
         className="m-0 text-panel-title text-ink outline-none wrap-anywhere"
       >
         {idea.title}

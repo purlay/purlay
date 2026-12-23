@@ -243,6 +243,10 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
             onPointerLeave={(event) => {
               if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
             }}
+            // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
             onFocus={(event) => {
               const from = event.relatedTarget;
               if (from instanceof HTMLElement && !event.currentTarget.parentElement?.contains(from))

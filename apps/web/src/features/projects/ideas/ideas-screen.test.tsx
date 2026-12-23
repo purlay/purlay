@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import { ideaKey, type Idea, type IdeaChange } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { holdingAnimations } from '../../../testing/moments';
@@ -419,10 +420,13 @@ describe('Fikirler, when the server answers otherwise', () => {
 
     test('says nothing once nobody is signed in', async () => {
       const { view, answer } = await sentThenAt('/w/acme/elsewhere');
-      // What a sign-out does to the cache, before the answer comes.
+      // What a sign-out does to the cache, before the answer comes: the words sent go with it.
+      const draft = keys.ideaDecisionDraft(meAs('owner').user.id, idea.id);
+      expect(view.world.client.getQueryData(draft)).toBeDefined();
       act(() => {
         view.world.client.clear();
       });
+      expect(view.world.client.getQueryData(draft)).toBeUndefined();
       answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
       await settle();
       expect(view.queryByText(/^The decision was not saved/)).toBeNull();

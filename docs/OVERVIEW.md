@@ -105,7 +105,7 @@ looking for the error codes to a file that does not have them.
 | How the database is restored to a moment, and what the archive is | `docker/postgres-start.sh` (the switch), `docker/wal-archive.sh` (the archive command), `scripts/restore-pitr.sh`, `scripts/prune-wal.sh` (retention), `scripts/check-backup.sh` (the monitoring hook), rehearsed by `scripts/restore-rehearsal.sh`, held by `scripts/point-in-time-recovery.test.ts` (D-202); the stated RPO and RTO are `docs/CONFIG.md`'s, "Point-in-time recovery" |
 | What is reported to an error tracker, and when | `apps/api/src/platform/error-tracking.ts` — the logger's `error` lines, only with `ERROR_TRACKING_DSN` set (D-96) |
 | Which rules the build enforces | `eslint.config.mjs`, demonstrated by `scripts/verify-enforcement.ts` |
-| How large a source file or function may be, and what is over it | `scripts/size-ceilings.json`, held by lint (`scripts/size-ceilings.mjs`) and by `bun run size:ratchet` (D-475) |
+| How large a source file or function may be, which tests wait on the clock, and what is over either | `scripts/size-ceilings.json`, held by lint (`scripts/size-ceilings.mjs`, `scripts/clock-waits.mjs`) and by `bun run size:ratchet` (D-475, D-498) |
 
 **How a fact stays owned.** Where a second copy is genuinely useful — the compose file *does* the
 thing and `CONFIG.md` *explains* it — the two are bound by a test rather than trusted. Where it is

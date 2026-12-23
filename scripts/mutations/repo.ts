@@ -92,6 +92,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
+    id: 'browser-budget-never-asks-if-the-numbers-were-kept',
+    why: 'a commit whose numbers main’s history did not take is written as the last that passed, and the next change just as slow is cleared by it (D-472, D-443)',
+    file: '.github/workflows/ci.yml',
+    find: "last whose push passed these measurements\n        if: steps.promote.outputs.kept == 'true'\n        env:\n",
+    replace: 'last whose push passed these measurements\n        env:\n',
+    tests: ['scripts/ci-promote.test.ts'],
+  },
+  {
     id: 'browser-budget-never-measures-again',
     why: 'the pipeline judges one measurement, and a runner’s bad minute fails a change that cannot have moved a screen (D-227)',
     file: '.github/workflows/ci.yml',
@@ -219,6 +227,14 @@ export const REPO: readonly Mutation[] = [
     find: 'cell: ${{ fromJSON(needs.changes.outputs.cells) }}',
     replace: "cell: ['none', 'chat', 'projects']",
     tests: ['apps/api/src/testing/module-suites.test.ts'],
+  },
+  {
+    id: 'ci-promotes-on-a-later-attempt',
+    why: 'an old run started again writes main’s newest cache entry from its older commit, and the next change is judged by that (D-472)',
+    file: '.github/workflows/ci.yml',
+    find: "if: github.run_attempt == 1 && needs.scope.outputs.promote != '' && needs.scope.outputs.legs",
+    replace: "if: needs.scope.outputs.promote != '' && needs.scope.outputs.legs",
+    tests: ['scripts/ci-promote.test.ts'],
   },
   {
     id: 'client-image-omits-vite-helpers',

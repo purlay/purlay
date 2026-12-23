@@ -278,14 +278,15 @@ describe('the queue’s numbers taken into main’s history (D-472)', () => {
   test('are added as main’s own would be, after whatever main has kept since the queue read it', async () => {
     const keep = await keptWith([140, 150, 145]);
     const result = await promoted(160, keep);
-    expect(result.code).toBe(0);
+    expect(result).toMatchObject({ code: 0, outputs: { kept: 'true' } });
     expect(await switchesIn(keep)).toEqual([140, 150, 145, 160]);
   });
 
   test('from a machine too slow for the history are left out of it, and fail nothing: the queue judged them', async () => {
     const keep = await keptWith([140, 150, 145]);
     const result = await promoted(300, keep);
-    expect(result.code).toBe(0);
+    // The commit is not the last that passed either: a later change just as slow would be cleared by it (D-443).
+    expect(result).toMatchObject({ code: 0, outputs: { kept: 'false' } });
     expect(result.lines.at(-1)).toBe(
       'not kept: past the limit of the history, which stays what ordinary runners measured (D-443)',
     );

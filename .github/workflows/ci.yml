@@ -1223,10 +1223,12 @@ jobs:
   # Main's push of a commit the merge queue measured: a commit is measured once, and the queue's numbers become main's
   # (D-472). A job a leg, for GitHub writes one cache a step; each does what the leg's own steps would have after measuring.
   # `scope` has seen that every leg kept its numbers. Not in `verify`'s `needs`, which holds no push: a promotion that fails
-  # reddens the run, so main did not pass this commit, and the next push measures for itself.
+  # reddens the run, so main did not pass this commit, and the next push measures for itself. On the run's first attempt
+  # alone: main's pushes take turns, so those come in order, while a run started again later would write main's newest cache
+  # entry from an older commit. Left out there, the numbers are only missing from the history.
   promote-browser:
     needs: scope
-    if: needs.scope.outputs.promote != '' && needs.scope.outputs.legs != '[]'
+    if: github.run_attempt == 1 && needs.scope.outputs.promote != '' && needs.scope.outputs.legs != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -1263,18 +1265,24 @@ jobs:
             budget-browser-${{ matrix.leg.project }}-
             budget-browser-s2-${{ matrix.leg.project }}-
       - name: the numbers join main’s history if they hold against it
+        id: promote
         run: bun run budget:browser -- --project ${{ matrix.leg.project }} --shard ${{ matrix.leg.shard }} --keep .budget/browser-${{ matrix.leg.project }}.json --promote
+      # Numbers left out leave nothing behind: were their commit the last that passed, a change just as slow would be measured
+      # against it on main and cleared (D-443).
       - name: keep this measurement as main's baseline
+        if: steps.promote.outputs.kept == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-${{ matrix.leg.project }}.json
           key: budget-browser-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-${{ github.sha }}
       - name: write this commit as the last whose push passed these measurements
+        if: steps.promote.outputs.kept == 'true'
         env:
           COMMIT: ${{ github.sha }}
           PASSED_FILE: .budget/browser-passed
         run: bun run ci:latency-reference -- --passed
       - name: keep this commit as the last whose push passed these measurements
+        if: steps.promote.outputs.kept == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/browser-passed
@@ -1284,7 +1292,7 @@ jobs:
   # passed, which is what the next push that measures compares with.
   promote-latency:
     needs: scope
-    if: needs.scope.outputs.promote != ''
+    if: github.run_attempt == 1 && needs.scope.outputs.promote != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

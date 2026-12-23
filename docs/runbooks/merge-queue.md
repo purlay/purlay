@@ -88,7 +88,9 @@ queue**; the workflows need no other change.
   `scope` prints `main measures:` and why. The common reasons are a base whose own push run had not passed yet (merges
   close together), and an entry its pull request's run proved (D-469), which the queue did not measure; there main reuses
   that pull request's run for the heavy jobs, and runs everything if GitHub has not linked the commit to it yet.
-  A promotion that failed leaves main's run red and the next push measuring; run the failed job again. `deploy` waits for the run.
+  A promotion that failed leaves main's run red and the next push measuring. Running the job again does not promote: it is
+  skipped on every attempt but the first, so that an older commit never replaces what a newer push wrote. The run turns green
+  and the commit's numbers are only missing from the history. `deploy` waits for the run.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
 - The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first

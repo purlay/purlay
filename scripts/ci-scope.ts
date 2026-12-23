@@ -41,6 +41,9 @@ export const HEAVY = ['static', 'schema', 'browser', 'module-suites'] as const;
 /** The step of a browser measuring leg that takes its numbers: one it skipped had its base's very inputs (D-399). */
 export const MEASURING_STEP = 'the browser measurements, alone';
 
+/** The step before it, which asks whether the leg has anything to measure: `MEASURING_STEP` is skipped only by its answer. */
+export const UNCHANGED_STEP = 'whether this change can move what is measured';
+
 /** The artifact a measuring leg keeps its numbers in when they held, and only then (`ci.yml`). */
 export const measurementsOf = (leg: MeasuringLeg): string =>
   `browser-measurements-${leg.project}-${String(leg.shard)}`;
@@ -184,13 +187,15 @@ const treeOfCommit = (repository: string, commit: string, spawn: Run): string =>
   ask(spawn, [`repos/${repository}/git/commits/${commit}`, '--jq', '.tree.sha']);
 
 /**
- * A job of a run as GitHub reports it: how it ended, whether it only reused a proof (`REUSED_STEP` succeeded), and
- * whether it took browser measurements (`MEASURING_STEP` succeeded).
+ * A job of a run as GitHub reports it: how it ended, whether it only reused a proof (`REUSED_STEP` succeeded), how its
+ * `MEASURING_STEP` ended ('' when GitHub lists no such step), and whether it asked if it had anything to measure
+ * (`UNCHANGED_STEP` succeeded).
  */
 interface Job {
   readonly conclusion: string;
   readonly reused: boolean;
-  readonly measured: boolean;
+  readonly measuring: string;
+  readonly asked: boolean;
 }
 
 /**
@@ -208,8 +213,8 @@ const wasLight = (jobs: ReadonlyMap<string, Job>): boolean =>
 
 /**
  * The newest `ci` run of `event` on `head`, or '' when there is none. A pull request's must be finished. The queue's need
- * not be: the queue moves main when `verify` passes, while a job `verify` does not wait for (WebKit) still runs, and who
- * reads the run asks whether `verify` succeeded, which is after every job it judges ended.
+ * not be: the queue moves main when `verify` passes, whatever job outside it still runs, and who reads the run asks whether
+ * `verify` succeeded, which is after every job it judges ended.
  */
 const newestRun = (
   repository: string,
@@ -225,26 +230,37 @@ const newestRun = (
 
 /** The jobs of a run, or of one attempt of it (`<run>/attempts/<n>`), by name. */
 const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> => {
-  const succeeded = (step: string): string =>
-    `\\([.steps[]? | select(.name == ${JSON.stringify(step)} and .conclusion == "success")] | length > 0)`;
+  const ended = (step: string): string =>
+    `[.steps[]? | select(.name == ${JSON.stringify(step)}) | .conclusion]`;
+  const succeeded = (step: string): string => `\\(${ended(step)} | any(. == "success"))`;
   return new Map(
     ask(spawn, [
       `repos/${repository}/actions/runs/${id}/jobs`,
       '--paginate',
       '--jq',
-      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t${succeeded(MEASURING_STEP)}"`,
+      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t\\(${ended(MEASURING_STEP)} | first // "")\\t${succeeded(UNCHANGED_STEP)}"`,
     ])
       .split('\n')
       .filter(Boolean)
       .map((line) => {
-        const [name = '', conclusion = '', reused = '', measured = ''] = line.split('\t');
+        const [name = '', conclusion = '', reused, measuring = '', asked] = line.split('\t');
         return [
           name,
-          { conclusion, reused: reused === 'true', measured: measured === 'true' },
+          { conclusion, reused: reused === 'true', measuring, asked: asked === 'true' },
         ] as const;
       }),
   );
 };
+
+/** Whether GitHub listed every job it says the run, or the attempt, has: one it left out may be the one that failed. */
+const allListed = (
+  repository: string,
+  id: string,
+  jobs: ReadonlyMap<string, Job>,
+  spawn: Run,
+): boolean =>
+  ask(spawn, [`repos/${repository}/actions/runs/${id}/jobs?per_page=1`, '--jq', '.total_count']) ===
+  String(jobs.size);
 
 /**
  * Whether the merge queue's own run of exactly `commit` passed with every heavy job: the queue moves main to the commit
@@ -530,13 +546,9 @@ export const pullRequestProof = (
 
     const attempt = `${run}/attempts/1`;
     const jobs = jobsOf(repository, attempt, spawn);
-    const count = ask(spawn, [
-      `repos/${repository}/actions/runs/${attempt}/jobs?per_page=1`,
-      '--jq',
-      '.total_count',
-    ]);
-    if (count !== String(jobs.size))
+    if (!allListed(repository, attempt, jobs, spawn)) {
       return refused(`the jobs of its run ${run} are not all listed`);
+    }
     if ([...jobs.values()].some((job) => job.reused)) {
       return refused(`a job of its run ${run} only reused a proof`);
     }
@@ -607,6 +619,9 @@ export const queueMeasurements = (
     if (jobs.get('verify')?.conclusion !== 'success') {
       return refused(`the queue's run ${run} did not pass`);
     }
+    if (!allListed(repository, run, jobs, spawn)) {
+      return refused(`the jobs of the queue's run ${run} are not all listed`);
+    }
     settled = ran(jobs, 'modules') && ran(jobs, 'mutations-changed');
     const branch = ask(spawn, [`repos/${repository}/actions/runs/${run}`, '--jq', '.head_branch']);
     const base = QUEUE_BRANCH.exec(branch)?.[2];
@@ -621,9 +636,18 @@ export const queueMeasurements = (
     if (missing !== undefined) {
       return refused(`${missing} did not run and pass in the queue's run ${run}`);
     }
-    const legs = [...jobs].flatMap(([name, job]) => {
-      const [, project, shard] = MEASURING_LEG.exec(name) ?? [];
-      return project !== undefined && job.measured ? [{ project, shard: Number(shard) }] : [];
+    const measuring = [...jobs].filter(([name]) => MEASURING_LEG.test(name));
+    if (measuring.length === 0) return refused(`the queue's run ${run} has no measuring leg`);
+    // A leg measured, or it says that it had nothing to: steps GitHub did not give say neither.
+    const silent = measuring.find(
+      ([, job]) => job.measuring !== 'success' && !(job.measuring === 'skipped' && job.asked),
+    );
+    if (silent !== undefined) {
+      return refused(`${silent[0]} of the queue's run ${run} does not say whether it measured`);
+    }
+    const legs = measuring.flatMap(([name, job]) => {
+      const [, project = '', shard] = MEASURING_LEG.exec(name) ?? [];
+      return job.measuring === 'success' ? [{ project, shard: Number(shard) }] : [];
     });
     const kept = artifactsOf(repository, run, spawn);
     const lost = legs.find((leg) => !kept.has(measurementsOf(leg)));

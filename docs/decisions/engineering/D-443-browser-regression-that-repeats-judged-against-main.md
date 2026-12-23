@@ -40,7 +40,9 @@ same minute on another runner, measured 53.5 ms; #1934 (the chat feed's motion) 
 - Main is the commit `api-measurements` measures as main (`ci:latency-reference`, D-49 as amended 2026-12-12): a pull
   request's base, a queue entry's group base, the weekly run the commit before main's head, and a push the last commit
   whose push passed these measurements, kept a leg each (`budget-browser-passed-s<shard>-<project>-`). A regression that
-  reached main is so measured against the code before it and is not cleared by itself.
+  reached main is so measured against the code before it and is not cleared by itself. Amended by D-472: a push whose numbers
+  are the queue's, promoted, is such a commit only for the legs whose numbers the history took; for the others the one before
+  it stays.
 - A run cleared by main is never kept: the history stays what ordinary runners measured. Adding a slow runner's numbers
   would make the slowest of five a slow machine's, and the first look blind for the next five pushes.
 - The measuring legs have 40 minutes (the suite keeps 20). Amended 2026-12-23 (#2246): they had 25, from a leg that

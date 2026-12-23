@@ -79,6 +79,14 @@ export const API_CLI: readonly Mutation[] = [
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
   {
+    id: 'browser-promotes-left-out-numbers-as-kept',
+    why: 'a commit whose numbers were left out becomes the last that passed, and the next change just as slow is cleared by it (D-472, D-443)',
+    file: 'apps/api/src/cli/budget-browser.ts',
+    find: 'outputs: { kept: String(!regressed) },',
+    replace: "outputs: { kept: 'true' },",
+    tests: ['apps/api/src/cli/budget-browser.test.ts'],
+  },
+  {
     id: 'browser-promotes-past-the-limit',
     why: 'numbers of a slow machine join main’s history when they are promoted, and loosen the line for the next changes (D-472, D-443)',
     file: 'apps/api/src/cli/budget-browser.ts',
@@ -90,8 +98,8 @@ export const API_CLI: readonly Mutation[] = [
     id: 'browser-promotes-with-a-number-missing',
     why: 'a number the queue did not take leaves main’s history without anyone being told (D-472)',
     file: 'apps/api/src/cli/budget-browser.ts',
-    find: 'if (!regressed || last.missing) return',
-    replace: "if (!regressed || (last.missing && !args.includes('--promote'))) return",
+    find: "if (args.includes('--promote') && !last.missing) {",
+    replace: "if (args.includes('--promote')) {",
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
   {

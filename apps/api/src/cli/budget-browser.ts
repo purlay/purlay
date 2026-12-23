@@ -33,11 +33,12 @@
  * past the limit of the history by now are left out of it and fail nothing. It says which (`kept`), so that a commit whose
  * numbers were left out does not become the one the next regression on main is measured against.
  */
-import { appendFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { machineOf, type Machine } from './budget-browser-machine';
-import { jumped, optionOf, REGRESSION_FACTOR } from './budget-latency';
+import { optionOf } from './budget-latency';
+import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
+import { handOver } from './pipeline-answer';
 
 /**
  * The measuring files run on up to three runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
@@ -661,29 +662,6 @@ export const main = async (
     ],
     code: third.regressed ? 1 : 0,
   };
-};
-
-/**
- * Writes what the command answers the pipeline (`GITHUB_OUTPUT`) and says the exit code. An answer with nowhere to go is a
- * failure: a run that passed only because main is measured next would never have main measured, and its regression would
- * pass unjudged; a promotion would not say whether the numbers were kept.
- */
-export const handOver = (
-  outputs: Readonly<Record<string, string>> | undefined,
-  code: number,
-  file: string | undefined,
-  write: (file: string, text: string) => void = appendFileSync,
-): { readonly code: number; readonly lines: readonly string[] } => {
-  if (outputs === undefined) return { code, lines: [] };
-  if (file === undefined || file === '')
-    return {
-      code: 1,
-      lines: [
-        `GITHUB_OUTPUT is unset: nowhere to say ${Object.keys(outputs).join(', ')}, so this fails here`,
-      ],
-    };
-  for (const [key, value] of Object.entries(outputs)) write(file, `${key}=${value}\n`);
-  return { code, lines: [] };
 };
 
 if (import.meta.main) {

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   againstMain,
-  handOver,
   HISTORY_LENGTH,
   historyOf,
   judge,
@@ -14,6 +13,7 @@ import {
   measureAlone,
   measured,
 } from './budget-browser';
+import { handOver } from './pipeline-answer';
 
 const folderWith = (files: Record<string, unknown>): string => {
   const folder = mkdtempSync(join(tmpdir(), 'purlay-budget-browser-'));

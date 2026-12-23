@@ -6,7 +6,13 @@
  *   bun run budget:latency -- --record <file>       … and keep the result for the next run
  *   bun run budget:latency -- --baseline <file>     … and fail if either p95 jumped past the last one
  *   bun run budget:latency -- --keep <file>         both, against the file if there is one, and keep
- *                                                   the run only if it passed (what CI does)
+ *                                                   the run only if it passed
+ *   bun run budget:latency -- --baseline <file> --record <file> --needs-main
+ *                                                   … and, if a number regressed on both looks, ask the pipeline for
+ *                                                   main to be measured again (`main=true`) instead of failing
+ *   bun run budget:latency -- --against-main <file> --record <file>
+ *                                                   measure nothing: judge the numbers that run asked about against
+ *                                                   main's second measurement (what CI does, D-477)
  *
  * A real API process, started as the image starts it, against a clone of the integration database
  * that is dropped afterwards; two people signed in on two real sockets in one channel; one sends at a
@@ -31,8 +37,11 @@
  * chat's share of the pool, and is judged as the quiet trials are: the lowest of three trials against the number recorded for it
  * in the baseline file, by `limitOf`.
  *
- * **A regression must happen twice** (D-227): a run that regressed is measured again, three more trials,
- * once, and fails only if that regresses too. `--record` keeps the run judged last; both are printed.
+ * **The same number must regress twice, and then against main measured again** (D-227, D-477): the modules whose numbers
+ * regressed are measured again, three more trials, once, and only a number over on both looks is a regression; with some
+ * twelve numbers, one stalling on the first look and another on the second was failing identical code. Both looks still stand on one
+ * measurement of main, which may itself have been out of the ordinary, so in CI main is measured again on the same runner and
+ * the number must be past the limit of that too. `--record` keeps each number as judged last; every look is printed.
  *
  * **It blocks on a regression, never on the line** (D-49): a p95 on a shared machine moves by tens of
  * percent between identical runs, and a gate people learn to re-run has stopped being a gate. So with a
@@ -48,26 +57,19 @@ import { systemClock } from '../platform/clock';
 import { SESSION_COOKIE } from '../platform/cookies';
 import { issueSession } from '../modules/auth/sessions';
 import { deriveAuthSecret } from '../modules/auth/better-auth';
-
-export const BUDGETS = { ackMs: 120, fanOutMs: 200 } as const;
-/** A jump: this many times the recorded p95. */
-export const REGRESSION_FACTOR = 1.5;
-/** Below this a jump is noise: a p95 of 4 ms becoming 7 ms is not a regression anyone feels. */
-const NOISE_FLOOR_MS = 20;
-/**
- * How far one runner's lowest trial lies from another's with identical code (D-267). Measured: the lowest ACK p95
- * of three trials in 80 `schema` jobs on identical code ran from 9.8 to 17.0 ms, a spread of 7.2 ms, while a single
- * trial ran from 10 to 70 ms; so a stall is not what a jump of the lowest trial has to be told from, a different
- * machine is. A jump must clear that spread with room, or one runner being quicker than the last one is a regression.
- */
-export const FLOOR_SPREAD_MS = 10;
-/**
- * The same allowance for a hot path timed with the others busy (D-333). Measured: the lowest of three trials of
- * issues' list (projects' since D-364) with chat busy, in the 36 measurements CI's `api-latency` artifacts still kept (2026-11-20 to
- * 2026-11-24, main's and each candidate's), ran from 15.1 to 35.8 ms, a spread of 20.7 ms, against 7.2 ms for chat's ACK.
- * Judged with `FLOOR_SPREAD_MS`, identical code failed 15.2% of the ordered pairs of those 36; with this, 0.2%.
- */
-export const LOADED_FLOOR_SPREAD_MS = 20;
+import {
+  againstMain,
+  judge,
+  judgeEach,
+  readLatency,
+  READS_PER_TRIAL,
+  type Latency,
+  type Loaded,
+  type LoadedPath,
+  type SendTiming,
+  type Tally,
+} from './budget-latency-verdict';
+import { handOver } from './pipeline-answer';
 
 /**
  * Starvation, not slowness: with projects busy chat's p95 may be this many times the quiet p95 of the same run before
@@ -79,23 +81,6 @@ export const LOADED_FLOOR_SPREAD_MS = 20;
  * The noise floor of `jumped` still applies, so a quiet p95 of a few milliseconds does not make the ratio meaningless.
  */
 export const STARVATION_FACTOR = 8;
-
-/** What a number may be, given the one recorded before it: the most of the factor, the spread of the floor and the noise floor. */
-export const limitOf = (
-  before: number,
-  factor: number = REGRESSION_FACTOR,
-  spread: number = FLOOR_SPREAD_MS,
-  floor: number = NOISE_FLOOR_MS,
-): number => Math.max(before * factor, before + spread, floor);
-
-/** D-49's one rule for a noisy number: it regressed when it is past what `limitOf` allows. */
-export const jumped = (
-  value: number,
-  before: number | undefined,
-  factor: number = REGRESSION_FACTOR,
-  spread: number = FLOOR_SPREAD_MS,
-  floor: number = NOISE_FLOOR_MS,
-): boolean => before !== undefined && value > limitOf(before, factor, spread, floor);
 
 /**
  * What is measured with a module busy is connections held, not requests served: the people are closed-loop clients
@@ -120,7 +105,6 @@ const BUSY_TRIALS = 2;
 
 /** The list of projects' hot path: a workspace of this many items, read this many times a trial, this far apart. */
 const ITEMS_LISTED = 50;
-const READS_PER_TRIAL = 60;
 const READ_PACE_MS = 50;
 /**
  * The overview is read at both depths one read in this many (`timeWorkItemsList`): twice a trial. Over the graph's fifty thousand
@@ -134,28 +118,6 @@ const PACE_MS = 125;
 const READY_WITHIN_MS = 60_000;
 /** How many ports the API is started on before the start is given up: each port another process holds costs one. */
 export const START_ATTEMPTS = 5;
-
-export interface Latency {
-  readonly ackP95Ms: number;
-  readonly fanOutP95Ms: number;
-  readonly messages: number;
-  /** What the people reading projects were answered while the messages were timed; only when they were there. */
-  readonly projects?: Tally;
-  /** In a run's summary only: each other module's hot path with the others busy, by `<module>/<metric>` (`HOT_PATHS`). */
-  readonly loaded?: Loaded;
-  /** Diagnostic only. The floor and the regression verdict use the existing round trips. */
-  readonly sendTiming?: SendTiming;
-}
-
-interface SendTiming {
-  /** Longest wake-up overrun for an existing send pacing sleep in this trial. */
-  readonly maxPaceOverrunMs: number;
-  readonly fanOutP95?: {
-    readonly sendToInsertMs: number;
-    readonly insertToPublishMs: number;
-    readonly publishToReceiveMs: number;
-  };
-}
 
 interface FanOutTiming {
   readonly sent: number;
@@ -198,19 +160,6 @@ export const describeSendTiming = (
   };
 };
 
-/** What a request of a busy module was told: an answer, or its share's own refusal. */
-export interface Tally {
-  answered: number;
-  refused: number;
-}
-
-/** One hot path's p95 while the others were busy: the lowest trial is what is judged, every trial is kept. */
-interface LoadedPath {
-  readonly p95Ms: number;
-  readonly trials: readonly number[];
-}
-type Loaded = Readonly<Record<string, LoadedPath>>;
-
 const LATENCY_TRIALS = 3;
 const MESSAGES_PER_TRIAL = 60;
 
@@ -248,40 +197,6 @@ export const p95 = (samples: readonly number[]): number => {
   if (samples.length === 0) throw new Error('no samples: nothing was measured');
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? Number.NaN;
-};
-
-/** The lines to print, and whether the run regressed against the baseline, if there is one. */
-export const judge = (
-  now: Latency,
-  baseline: Latency | null,
-  factor: number = REGRESSION_FACTOR,
-): { readonly regressed: boolean; readonly lines: readonly string[] } => {
-  const rows = [
-    ['ACK round-trip', now.ackP95Ms, baseline?.ackP95Ms, BUDGETS.ackMs],
-    ['fan-out', now.fanOutP95Ms, baseline?.fanOutP95Ms, BUDGETS.fanOutMs],
-  ] as const;
-  let regressed = false;
-  const chat = rows.map(([name, value, before, budget]) => {
-    const worse = jumped(value, before, factor);
-    if (worse) regressed = true;
-    const against =
-      before === undefined
-        ? ''
-        : `, was ${before.toFixed(1)} ms, limit ${limitOf(before, factor).toFixed(1)} ms`;
-    const verdict = worse ? ' — REGRESSED' : value < budget ? '' : ' — over the budget';
-    return `${name} p95: ${value.toFixed(1)} ms of ${String(budget)} ms (${String(now.messages)} messages${against})${verdict}`;
-  });
-  const loaded = Object.entries(now.loaded ?? {}).map(([name, path]) => {
-    const before = baseline?.loaded?.[name]?.p95Ms;
-    const worse = jumped(path.p95Ms, before, factor, LOADED_FLOOR_SPREAD_MS);
-    if (worse) regressed = true;
-    const against =
-      before === undefined
-        ? ', no number recorded yet'
-        : `, was ${before.toFixed(1)} ms, limit ${limitOf(before, factor, LOADED_FLOOR_SPREAD_MS).toFixed(1)} ms`;
-    return `${name} with the others busy p95: ${path.p95Ms.toFixed(1)} ms (${String(READS_PER_TRIAL)} reads${against})${worse ? ' — REGRESSED' : ''}`;
-  });
-  return { regressed, lines: [...chat, ...loaded] };
 };
 
 /** A port nothing listens on now, asked of the system on every address, as the API listens (`app.listen`). */
@@ -1157,48 +1072,19 @@ export const optionOf = (args: readonly string[], name: string): string | undefi
   return value;
 };
 
-/** A kept measurement, read back; anything else is refused rather than compared with nothing. */
-const readLatency = async (file: string): Promise<Latency> => {
-  const read: unknown = await Bun.file(file).json();
-  const field = (name: keyof Latency): number | null => {
-    const value: unknown =
-      typeof read === 'object' && read !== null ? Reflect.get(read, name) : null;
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-  };
-  const ackP95Ms = field('ackP95Ms');
-  const fanOutP95Ms = field('fanOutP95Ms');
-  const messages = field('messages');
-  if (ackP95Ms === null || fanOutP95Ms === null || messages === null) {
-    throw new Error(`${file} is not a latency measurement`);
-  }
-  const loaded: unknown =
-    typeof read === 'object' && read !== null ? Reflect.get(read, 'loaded') : null;
-  return { ackP95Ms, fanOutP95Ms, messages, ...(isLoaded(loaded) ? { loaded } : {}) };
-};
-
-/** A recorded `loaded`; one that is not in this shape (a baseline from before it existed) is not compared. */
-const isLoaded = (value: unknown): value is Loaded =>
-  typeof value === 'object' &&
-  value !== null &&
-  Object.values(value).every(
-    (path: unknown) =>
-      typeof path === 'object' &&
-      path !== null &&
-      typeof Reflect.get(path, 'p95Ms') === 'number' &&
-      Number.isFinite(Reflect.get(path, 'p95Ms')),
-  );
-
 /**
  * Every module's hot path judged on the baseline, with the others busy: three trials each, the lowest kept beside every
  * trial (D-267). What is not a finite positive number is an error, as for the quiet trials.
  */
 const measureLoadedPaths = async (
   measure: LoadedMeasure,
+  modules: readonly ModuleId[],
 ): Promise<{ readonly loaded: Loaded; readonly told: readonly string[] }> => {
   const loaded: Record<string, LoadedPath> = {};
   const told: string[] = [];
   for (const [id, path] of Object.entries(HOT_PATHS)) {
     if ('none' in path || path.judged !== 'baseline') continue;
+    if (!modules.includes(id as ModuleId)) continue;
     const trials: Readonly<Record<string, number>>[] = [];
     for (let trial = 0; trial < LATENCY_TRIALS; trial += 1) {
       const { p95: measured, busy } = await measure(id as ModuleId, READS_PER_TRIAL);
@@ -1234,41 +1120,53 @@ export const main = async (
   readonly code: number;
   /** What the quiet trials came to, for the trials with projects busy to be judged against. */
   readonly quiet: Latency;
+  /** What the pipeline is asked, with `--needs-main`. */
+  readonly outputs?: Readonly<Record<string, string>>;
 }> => {
   const keepFile = optionOf(args, '--keep');
   const firstKept = keepFile !== undefined && !(await Bun.file(keepFile).exists());
   const baselineFile = firstKept ? undefined : (keepFile ?? optionOf(args, '--baseline'));
   const recordFile = optionOf(args, '--record');
+  const asking = args.includes('--needs-main');
+  if (asking && recordFile === undefined) throw new Error('--needs-main needs --record');
   const baseline = baselineFile === undefined ? null : await readLatency(baselineFile);
-  const measured = async (): Promise<{
+  /** Three trials of these modules' numbers; the others stay as `before` measured them, and are not judged again. */
+  const measured = async (
+    modules: readonly ModuleId[],
+    before?: RepeatedLatency,
+  ): Promise<{
     readonly now: RepeatedLatency;
-    readonly regressed: boolean;
+    readonly over: readonly string[];
     readonly lines: readonly string[];
   }> => {
     const trials: Latency[] = [];
-    for (let trial = 0; trial < LATENCY_TRIALS; trial += 1) {
+    const quietly = before === undefined || modules.includes('chat');
+    for (let trial = 0; quietly && trial < LATENCY_TRIALS; trial += 1) {
       trials.push(await measure(MESSAGES_PER_TRIAL));
     }
     const { loaded, told } =
       measureLoadedPath === undefined
         ? { loaded: {}, told: [] }
-        : await measureLoadedPaths(measureLoadedPath);
+        : await measureLoadedPaths(measureLoadedPath, modules);
+    const every = { ...before?.loaded, ...loaded };
     const now: RepeatedLatency = {
-      ...summarizeTrials(trials),
-      ...(Object.keys(loaded).length === 0 ? {} : { loaded }),
+      ...(quietly ? summarizeTrials(trials) : before),
+      ...(Object.keys(every).length === 0 ? {} : { loaded: every }),
     };
-    const verdict = judge(now, baseline);
+    const verdict = judgeEach(now, baseline).filter(({ name }) =>
+      modules.some((id) => name.startsWith(`${id}/`)),
+    );
     const detail = trials.map(
       (trial, index) =>
         `trial ${String(index + 1)}/${String(LATENCY_TRIALS)}: ACK p95 ${trial.ackP95Ms.toFixed(1)} ms, fan-out p95 ${trial.fanOutP95Ms.toFixed(1)} ms (${String(trial.messages)} messages)${sendTimingLine(trial)}`,
     );
     return {
       now,
-      regressed: verdict.regressed,
+      over: verdict.filter(({ worse }) => worse).map(({ name }) => name),
       lines: [
-        ...verdict.lines,
+        ...verdict.map(({ line }) => line),
         'verdict: lowest of three independent p95 measurements',
-        spreadOf(trials),
+        ...(quietly ? [spreadOf(trials)] : []),
         ...Object.entries(loaded).map(
           ([name, path]) =>
             `noise across ${String(path.trials.length)} trials: ${name} p95 ${range(path.trials)}`,
@@ -1278,23 +1176,40 @@ export const main = async (
       ],
     };
   };
-  let { now, regressed, lines } = await measured();
-  // A regression must happen twice (D-227): a sustained slowdown shows again in three more trials, a
+  let { now, over, lines } = await measured(MODULE_IDS);
+  let regressedTwice: readonly string[] = [];
+  // The same number must regress twice (D-227, D-477): a sustained slowdown shows again in three more trials, a
   // runner's bad minute does not. Once, never until a pass; an interrupted trial is still an error.
-  if (regressed) {
-    const again = await measured();
-    ({ now, regressed } = again);
-    lines = [...lines, 'first measurement regressed; measured again:', ...again.lines];
+  if (over.length > 0) {
+    const first = over;
+    const slower = MODULE_IDS.filter((id) => first.some((name) => name.startsWith(`${id}/`)));
+    const again = await measured(slower, now);
+    ({ now, over } = again);
+    regressedTwice = first.filter((name) => again.over.includes(name));
+    lines = [
+      ...lines,
+      'first measurement regressed; measured again:',
+      ...again.lines,
+      `regressed on both looks: ${regressedTwice.length === 0 ? 'no number' : regressedTwice.join(', ')}`,
+    ];
   }
-  // What is recorded is what was judged last, so the record and the verdict are the same run.
-  const write = async (file: string): Promise<void> => {
-    await Bun.write(file, `${JSON.stringify(now, null, 2)}\n`);
+  // What is recorded is each number as it was judged last, so the record and the verdict are the same measurement.
+  const write = async (file: string, record: object): Promise<void> => {
+    await Bun.write(file, `${JSON.stringify(record, null, 2)}\n`);
   };
-  if (recordFile !== undefined) await write(recordFile);
-  // A regression is not adopted: the next run is judged against the last one that passed.
-  if (keepFile !== undefined && !regressed) await write(keepFile);
+  const regressed = regressedTwice.length > 0;
+  if (recordFile !== undefined) {
+    await write(recordFile, asking && regressed ? { ...now, regressedTwice } : now);
+  }
+  // A number past its limit is not adopted, whether or not the run fails: the next is judged against one that held.
+  if (keepFile !== undefined && over.length === 0) await write(keepFile, now);
   const said = firstKept ? ['no baseline yet: this run is recorded, nothing compared'] : [];
-  return { lines: [...said, ...lines], code: regressed ? 1 : 0, quiet: now };
+  return {
+    lines: [...said, ...lines],
+    code: regressed && !asking ? 1 : 0,
+    quiet: now,
+    ...(asking && regressed ? { outputs: { main: 'true' } } : {}),
+  };
 };
 
 /** The lowest p95 of each metric across the trials: what the code does when it is not a stall that slows it. */
@@ -1360,17 +1275,29 @@ export const gate = async (
   args: readonly string[],
   measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
   measureLoadedPath: LoadedMeasure = measureLoaded,
-): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
+): Promise<{
+  readonly lines: readonly string[];
+  readonly code: number;
+  readonly outputs?: Readonly<Record<string, string>>;
+}> => {
+  const mainFile = optionOf(args, '--against-main');
+  if (mainFile !== undefined) {
+    const recordFile = optionOf(args, '--record');
+    if (recordFile === undefined) throw new Error('--against-main needs --record');
+    return await againstMain(recordFile, mainFile);
+  }
   const quiet = await main(args, (count) => measure(count, false), measureLoadedPath);
   const busy = await withProjectsBusy(quiet.quiet, measure);
   return {
     lines: [...quiet.lines, ...busy.lines],
     code: quiet.code === 0 && !busy.regressed ? 0 : 1,
+    ...(quiet.outputs === undefined ? {} : { outputs: quiet.outputs }),
   };
 };
 
 if (import.meta.main) {
-  const { lines, code } = await gate(process.argv.slice(2));
-  for (const line of lines) console.log(line);
-  process.exit(code);
+  const { lines, code, outputs } = await gate(process.argv.slice(2));
+  const handed = handOver(outputs, code, process.env['GITHUB_OUTPUT']);
+  for (const line of [...lines, ...handed.lines]) console.log(line);
+  process.exit(handed.code);
 }

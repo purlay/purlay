@@ -1,6 +1,6 @@
 /**
- * Change password (D-179 §4), on Sessions & account — only for an account that has one (`hasPassword`:
- * the setup's administrator). The new password is read against the policy as it is typed (`passwordProblem`,
+ * Change password (D-179 §4), on Sessions & account — only for an account that has one (`hasPassword`); one that has
+ * none may set its first (`set-password-card.tsx`). The new password is read against the policy as it is typed (`passwordProblem`,
  * `@purlay/types`, the same function the server runs); the server says it again, by rule name. A success
  * ends every other session of the person — the page says so — and keeps this one. A wrong current
  * password is one sentence; a wait is told in minutes.
@@ -16,6 +16,7 @@ import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import {
+  isPasswordProblem,
   PASSWORD_FIELD_MAX,
   PASSWORD_PROBLEMS,
   PasswordRules,
@@ -34,9 +35,6 @@ const LENGTH_CODES: Readonly<Record<string, PasswordProblem>> = {
   PASSWORD_TOO_LONG: 'too-long',
 };
 
-const isProblem = (word: string | null): word is PasswordProblem =>
-  word !== null && Object.hasOwn(PASSWORD_PROBLEMS, word);
-
 const refusalOf = (caught: unknown): Said => {
   if (!isLibraryFailure(caught)) return { field: 'form', key: 'settings.account.password.failed' };
   if (caught.status === 429) {
@@ -50,7 +48,7 @@ const refusalOf = (caught: unknown): Said => {
   }
   const length = LENGTH_CODES[caught.code];
   if (length !== undefined) return { field: 'next', key: PASSWORD_PROBLEMS[length] };
-  if (caught.code === 'PASSWORD_TOO_WEAK' && isProblem(caught.reason)) {
+  if (caught.code === 'PASSWORD_TOO_WEAK' && isPasswordProblem(caught.reason)) {
     return { field: 'next', key: PASSWORD_PROBLEMS[caught.reason] };
   }
   if (caught.code === 'NETWORK') {

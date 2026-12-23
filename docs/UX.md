@@ -604,11 +604,17 @@ it. On a narrow window the navigation opens as the sidebar does.
   link sent to it signs in, and, only when GitHub is linked, a GitHub row with the login — read only,
   nothing to press. There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
-  Next, **Password** — only for an account that has one (`hasPassword`: the administrator the setup made):
+  Next, **Password** — only for an account that has one (`hasPassword`):
   *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
   the new one is typed (the same `passwordProblem` the server runs, §11), and **Change password**. A
   success says *Your other sessions were signed out.* and keeps this one — the page stays on Settings, the session is the same row; if signing the others out failed after the password changed, it says so and points to *Sign out everywhere*; a wrong current password is one
   sentence, a refused new one is named by rule, and a wait is told in minutes.
+  In its place, for an account that has none and may choose one (`canSetPassword`, D-481), **Set a password**: what it
+  gives — this address and the password sign in too, beside a link — and what follows: the other sessions are signed
+  out, an email tells, and where the server requires a second step it is turned on next. One field, *New password*, with
+  the same rules, and **Set password**. A session signed in too long ago is told so with *Sign out to sign in again*, as
+  deleting the account is; set, a toast says so and the two cards of an account with a password take its place. Not drawn
+  where it may not be, with nothing said: the way in of those accounts is GitHub's, Google's or the organisation's.
   Then **Two-step verification** (D-236), for an account with a password only — other ways in say their
   provider keeps them: off, *Turn on* asks for the password, then shows the key as a QR code, as text and as
   an `otpauth://` link, and is on only after a right code from the app; the ten backup codes are shown once,
@@ -1603,6 +1609,7 @@ missing specified behaviour and does not merge.
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
 | Your data (Sessions & account) | "You have not exported your data yet." | Skeleton in the card; one being made says so, and the list is read again until it is not | Retry in the card; one already being made is said, and the list read again; past the day's limit, how many a day; any other refusal beside the button. An account suspended or erased before it was made is said as such; the rest as an owner's export (D-241) |
 | How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; the GitHub row is there only when GitHub is linked, and is not offered otherwise | Skeleton in the card | Retry in the card (D-176, D-179) |
+| Set a password (Sessions & account) | n/a — drawn only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile, the page reads again and shows **Password** (D-481) |
 | Where you are signed in (Sessions & account) | "You are not signed in anywhere else." under this device's row | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
 | Archived channels (General) | "No channel is archived." | Skeleton in the card | Retry in the card; a restore refused because the name is taken says to rename the other channel first (D-232) |
 | Quiet hours (Notifications) | Off, with the profile's zone named; without a zone, a link to Profile | Skeleton in the card | A save refused or failed is said beside Save, and what was set stays (D-234) |

@@ -284,6 +284,7 @@ const uploadRefusal = (
     case 'EMAIL_SIGN_IN_UNAVAILABLE':
     case 'PASSWORD_RESET_UNAVAILABLE':
     case 'PASSWORD_REJECTED':
+    case 'PASSWORD_NOT_OFFERED':
     case 'EXPORT_IN_PROGRESS':
     case 'EXPORT_NOT_FOUND':
     case 'GITHUB_FEED_EXISTS':

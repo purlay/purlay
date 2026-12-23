@@ -1,7 +1,8 @@
 /**
  * Sessions & account (D-146): how the person signs in, leaving, and ending the account.
  *
- * *Two-step verification* (D-236) sits under the password it guards, for an account that has one.
+ * *Two-step verification* (D-236) sits under the password it guards, for an account that has one; an account that has
+ * none is offered *Set a password* there, where it may (D-481).
  *
  * *How you sign in* (D-176, D-179 §5) names the address and the GitHub account linked to it, and only
  * names them: GitHub is linked by signing in with it on an address that is verified, so there is
@@ -41,6 +42,7 @@ import { ChangePasswordCard } from './change-password-card';
 import { DevicesCard } from './devices-card';
 import { MyDataCard } from './export';
 import { GitHubWriteCard } from './github-issues';
+import { SetPasswordCard } from './set-password-card';
 import { TwoFactorCard } from './two-factor-card';
 import { useRuns, useSession } from '../../session/session';
 import { CompanyIdentitiesCard } from './company-identities';
@@ -135,11 +137,12 @@ const SignInCard = (): React.JSX.Element => {
 };
 
 /**
- * Only an account that has a password has one to change, or to guard with a second step (D-236); neither card
- * is drawn for the others, whose provider guards their way in.
+ * Only an account that has a password has one to change, or to guard with a second step (D-236). One that has none may set
+ * its first where the server says so (D-481); nothing is drawn for the others, whose provider guards their way in.
  */
 const PasswordSection = (): React.JSX.Element | null => {
   const signIn = useMySignIn();
+  if (signIn.data?.canSetPassword === true) return <SetPasswordCard email={signIn.data.email} />;
   return signIn.data?.hasPassword === true ? (
     <>
       <ChangePasswordCard email={signIn.data.email} />

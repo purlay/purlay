@@ -699,7 +699,7 @@ describe('My work', () => {
       expect(lifted.style.transform).toMatch(/^translate\([\d.-]+px, [\d.-]+px\)$/);
       expect(lifted.textContent).toContain('Do later');
       expect(from.style.opacity).toBe(cssVar('opacity-carried'));
-      fireEvent.pointerUp(window);
+      fireEvent.pointerUp(window, { clientX: 320, clientY: target + 40 });
       await settle();
       expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);
       // Again, and Escape: nothing is sent.
@@ -719,12 +719,59 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('a row let go before its last move is drawn lands under the pointer (#1952)', async () => {
+    const { view, sent } = await visit();
+    const { lines, restore } = layOut(view);
+    try {
+      const later = must(lines().find((line) => line.textContent.includes('Kişisel not')));
+      const over = lines().indexOf(later) * 48 + 40;
+      const press = { button: 0, pointerType: 'mouse', clientX: 300, clientY: 70 };
+      fireEvent.pointerDown(rowOf(view, 'Sözleşme'), press);
+      act(() => {
+        for (const [type, y] of [
+          ['pointermove', 90],
+          ['pointermove', over],
+          ['pointerup', over],
+        ] as const)
+          window.dispatchEvent(new MouseEvent(type, { clientX: 320, clientY: y }));
+      });
+      await settle();
+      expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);
+      expect(document.querySelectorAll('[data-lifted]').length).toBe(0);
+    } finally {
+      restore();
+    }
+    view.unmount();
+  });
+
+  test('a row let go past its last move lands where it was let go; a finger carries none (#1952)', async () => {
+    const { view, sent } = await visit();
+    const { lines, restore } = layOut(view);
+    try {
+      const later = must(lines().find((line) => line.textContent.includes('Kişisel not')));
+      const over = lines().indexOf(later) * 48 + 40;
+      for (const pointerType of ['touch', 'mouse']) {
+        const press = { button: 0, pointerType, clientX: 300, clientY: 70 };
+        fireEvent.pointerDown(rowOf(view, 'Sözleşme'), press);
+        fireEvent.pointerMove(window, { pointerType, clientX: 320, clientY: 90 });
+        await settle();
+        expect(sent.placed).toEqual([]);
+        fireEvent.pointerUp(window, { pointerType, clientX: 320, clientY: over });
+        await settle();
+      }
+      expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);
+    } finally {
+      restore();
+    }
+    view.unmount();
+  });
+
   test('a press that does not travel is a click: it opens the item', async () => {
     const { view, sent } = await visit();
     const row = rowOf(view, 'release notes');
     fireEvent.pointerDown(row, { button: 0, pointerType: 'mouse', clientX: 300, clientY: 70 });
     fireEvent.pointerMove(window, { clientX: 302, clientY: 71 });
-    fireEvent.pointerUp(window);
+    fireEvent.pointerUp(window, { clientX: 302, clientY: 71 });
     fireEvent.click(row);
     await settle();
     expect(sent.placed).toEqual([]);
@@ -1862,7 +1909,7 @@ describe('Done lately (D-413)', () => {
       expect(must(document.querySelector<HTMLElement>('[data-lifted]')).textContent).toContain(
         'Do later',
       );
-      fireEvent.pointerUp(window);
+      fireEvent.pointerUp(window, { clientX: 320, clientY: over });
       await settle();
       expect(sent.placed).toEqual([{ itemId: id(1), request: { section: 'later', after: id(4) } }]);
     } finally {

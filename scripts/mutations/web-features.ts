@@ -1274,7 +1274,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-board-carry-moves-one-card',
     why: 'a drag of a chosen card moves only that card, so the other chosen cards stay behind and the person has to carry each (D-416)',
     file: 'apps/web/src/features/projects/views/board-view.tsx',
-    find: '      if (drag.carried !== null) {',
+    find: '      if (held.carried !== null) {',
     replace: '      if (false) {',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
@@ -1361,6 +1361,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
+    id: 'projects-board-drop-at-the-last-move',
+    why: 'a card let go past the last move the page was told of lands in the column it had passed (#1952)',
+    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    find: '      onMove(event);\n      press.current = null;',
+    replace: '      press.current = null;',
+    tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
+  },
+  {
     id: 'projects-board-focus-lost-when-cards-above-leave',
     why: 'a card is drawn anew when the cards above it in its column leave, so the focus on it after a bulk delete falls to the page (D-416)',
     file: 'apps/web/src/features/projects/views/board-view.tsx',
@@ -1425,6 +1433,19 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: [
       'apps/web/src/features/projects/no-project-screen.test.tsx',
       'apps/web/src/features/projects/parts/item-menu.test.tsx',
+    ],
+  },
+  {
+    id: 'projects-drag-held-only-as-drawn',
+    why: 'the release reads the drag as last drawn: a card or a row let go before that lands where it was, or stays lifted (#1952)',
+    file: 'apps/web/src/features/projects/use-held-drag.ts',
+    find: '  const held = useRef<T | null>(null);\n  const hold = useCallback((next: T | null): void => {\n    held.current = next;',
+    replace:
+      '  const held = useRef<T | null>(null);\n  held.current = drawn;\n  const hold = useCallback((next: T | null): void => {',
+    tests: [
+      'apps/web/src/features/projects/views/board-choose.test.tsx',
+      'apps/web/src/features/projects/views/list-drag.test.tsx',
+      'apps/web/src/features/projects/my-work/my-work-screen.test.tsx',
     ],
   },
   {
@@ -1583,6 +1604,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-state.test.ts'],
   },
   {
+    id: 'projects-list-drop-at-the-last-move',
+    why: 'a row let go past the last move the page was told of lands at the gap it had passed (#1952)',
+    file: 'apps/web/src/features/projects/views/list-drag.ts',
+    find: '      onMove(event);\n      if (carried.current === null) {',
+    replace: '      if (carried.current === null) {',
+    tests: ['apps/web/src/features/projects/views/list-drag.test.tsx'],
+  },
+  {
     id: 'projects-list-legacy-view-shows-new-columns',
     why: 'a List view saved before the column model (no `columns`) shows Start and Estimate it never had, so an old view gains columns unasked; a rename, share or copy is no excuse (D-433)',
     file: 'apps/web/src/features/projects/views/view-state.ts',
@@ -1703,6 +1732,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/my-work/my-work-context-menu.tsx',
     find: 'chosen: chosen.size > 1 && chosen.has(itemId) ? [...chosen] : [],',
     replace: 'chosen: [],',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
+    id: 'projects-my-work-drop-at-the-last-move',
+    why: 'a row of My work let go past the last move the page was told of lands in the slot it had passed (#1952)',
+    file: 'apps/web/src/features/projects/my-work/my-work-drag.ts',
+    find: '      onMove(event);\n      const carried = press.current;',
+    replace: '      const carried = press.current;',
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {

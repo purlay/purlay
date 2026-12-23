@@ -35,7 +35,7 @@ import {
   unrecorded,
 } from './changelog';
 import { numbersOf, RECORD } from './decisions';
-import { createIssue, openMilestones, weighIssue, type Gh } from './file-issue-run';
+import { completeIssue, createIssue, openMilestones, type Gh } from './file-issue-run';
 
 /** Where `bun run manifests:snapshot` writes; staged with the release. */
 const MANIFEST_SNAPSHOT = 'apps/api/src/released-manifests.json';
@@ -223,7 +223,7 @@ export const prepare = (options: PrepareOptions): Prepared => {
       labels: ['infra'],
       body: `Cut v${version}: the version in package.json and the notes in docs/changelog/v${version}.md. Done when the pull request that carries them is merged, the server runs that commit, and the GitHub Release is published.`,
     });
-    weighIssue(gh, issue, { Priority: 'High', Effort: 'Low' });
+    completeIssue(gh, issue, { Priority: 'High', Effort: 'Low' });
     const body = [
       `Releases v${version}: the version, and the entries waiting in docs/changelog/unreleased/ gathered into docs/changelog/v${version}.md.`,
       '',

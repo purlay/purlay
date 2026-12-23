@@ -83,7 +83,8 @@ again right before the write, a list shorter than GitHub's own count writes noth
 is what is looked at. A workflow that does not start at all is not seen by this: GitHub starts it, or nothing does.
 
 **An issue a script opens is complete** (`scripts/file-issue-run.ts`): the release's own, and the weekly mutation run's, which goes to the
-version under way. `gh issue create` has no flag for the organization's fields, so they are set right after. The workflow's token is
+version under way. `gh issue create` has no flag for the organization's fields, so they are set right after, and the type
+with them: asked for a type, it can make the issue, fail and not say which one it made (cli/cli#14703). The workflow's token is
 refused the organization's list of fields, and may read them through the repository and set them (measured on a runner, 2026-12-23).
 `bun run release` also makes the version's milestone when nobody planned it, as with a patch.
 

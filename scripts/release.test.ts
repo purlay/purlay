@@ -172,12 +172,14 @@ const SHOWN: Record<string, Partial<ExecResult>> = {
 /** An entry merged to main after the release read it: on disk in the checkout, and not in the listing. */
 const LATER = `${WAITING}/fix-later.md`;
 
+const TYPE = 'gh api -X PATCH repos/{owner}/{repo}/issues/12 -f type=Task';
 const FIELDS = 'gh api graphql -F owner={owner} -F name={repo} -F number=12 ';
 const WEIGH = 'gh api graphql -f query=mutation{setIssueFieldValue';
 
 /** What `gh issue create` says: every release gets an issue of its own, for the pull request to close. */
 const ISSUE: Record<string, Partial<ExecResult>> = {
   'gh issue create': { stdout: 'https://github.com/acme/purlay/issues/12\n' },
+  [TYPE]: { stdout: 'Task\n' },
   [FIELDS]: { stdout: fieldsAnswer() },
 };
 
@@ -342,8 +344,9 @@ describe('preparing a release', () => {
     const place = checkout({ ...PR, [MILESTONES]: { stdout: 'v0.2.0\nv0.1.0\n' } });
     prepare(options(place));
     const issue = place.calls.find((call) => call.startsWith('gh issue create')) ?? '';
-    expect(issue).toContain('--type Task');
     expect(issue).toContain('--milestone v0.1.0');
+    expect(at(place, TYPE)).toBeGreaterThan(at(place, 'gh issue create'));
+    expect(at(place, TYPE)).toBeLessThan(at(place, 'gh pr create'));
     expect(at(place, NEW_MILESTONE)).toBe(-1);
   });
 
@@ -357,8 +360,11 @@ describe('preparing a release', () => {
     expect(at(place, WEIGH)).toBeLessThan(at(place, 'gh pr create'));
   });
 
-  test('fields that cannot be set stop the release, and its issue is closed', () => {
-    const place = checkout({ ...PR, [WEIGH]: { code: 1, stderr: 'forbidden' } });
+  test.each([
+    ['a type', TYPE],
+    ['fields', WEIGH],
+  ])('%s that cannot be set stops the release, and its issue is closed', (_, step) => {
+    const place = checkout({ ...PR, [step]: { code: 1, stderr: 'forbidden' } });
     expect(() => prepare(options(place))).toThrow('forbidden');
     expect(at(place, 'gh pr create')).toBe(-1);
     expect(at(place, 'gh issue close 12')).toBeGreaterThan(-1);

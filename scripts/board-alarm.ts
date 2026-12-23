@@ -12,7 +12,7 @@ import {
   ghHere,
   rewriteIssue,
 } from './board-github';
-import { createIssue, currentVersion, openMilestones, weighIssue } from './file-issue-run';
+import { completeIssue, createIssue, currentVersion, openMilestones } from './file-issue-run';
 import { say } from './repairs';
 
 const run = process.env['GITHUB_RUN_ID'];
@@ -46,7 +46,7 @@ if (action === 'open') {
     labels: ['ci'],
     body,
   });
-  weighIssue(ghHere, issue, { Priority: 'High', Effort: 'Low' });
+  completeIssue(ghHere, issue, { Priority: 'High', Effort: 'Low' });
   say(`the daily run broke twice in a row: #${issue} is opened`);
 } else if (action === 'update' && open !== undefined) {
   rewriteIssue(open, body);

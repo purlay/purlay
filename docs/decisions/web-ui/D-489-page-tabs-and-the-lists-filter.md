@@ -14,7 +14,7 @@ phone the inbox's last kinds were cut off with nothing to say there were more.
    under the line, and on a narrow window it always does.
 3. **No name is cut short.** On a phone the tabs slide, and so does any filter wider than the column. The chosen one is brought
    into view, from the address on, and an edge with more past it fades over the last name in view (40px, wider than the room
-   between two names). A tab is pressed 44 high and at least 44 wide; its glyph is not drawn there. The sliding is one hook with
+   between two names). What a key reaches is slid clear of that fade, sideways only. A tab is pressed 44 high and at least 44 wide; its glyph is not drawn there. The sliding is one hook with
    Projects' views bar (`ui/sliding-strip`).
 4. **Open questions' Show and Order are the filter** too (D-247's native select stays for a form's field), and an empty list says
    what was asked for.

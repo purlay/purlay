@@ -1360,52 +1360,40 @@
 /*
  * A project's views bar on a phone (views spec §2): a strip that scrolls sideways with no bar of its own, as an app's tabs do,
  * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way). A tab
- * the focus scrolls in stops the fade's width short of the edge, so the fade never dims its ring.
+ * the focus scrolls in stops the fade's width short of the edge, so the fade never dims its ring: `--strip-fade` is both.
  */
-/**
+@utility view-strip {
+  --strip-fade: var(--space-5);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--strip-fade);
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &[data-more-end] {
+    mask-image: linear-gradient(to left, transparent 0, var(--ink) var(--strip-fade));
+  }
+  &[data-more-start] {
+    mask-image: linear-gradient(to right, transparent 0, var(--ink) var(--strip-fade));
+  }
+  &[data-more-start][data-more-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      var(--ink) var(--strip-fade),
+      var(--ink) calc(100% - var(--strip-fade)),
+      transparent
+    );
+  }
+}
+
+/*
  * The strip of a page's tabs and of a list's filter: `view-strip` with a fade wider than the room between two names, so that at any
  * width it lies over the last name in view, and never over the gap alone, which would say nothing of what waits past the edge.
  */
 @utility page-strip {
   @apply view-strip;
-  &[data-more-end] {
-    mask-image: linear-gradient(to left, transparent 0, var(--ink) var(--space-10));
-  }
-  &[data-more-start] {
-    mask-image: linear-gradient(to right, transparent 0, var(--ink) var(--space-10));
-  }
-  &[data-more-start][data-more-end] {
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      var(--ink) var(--space-10),
-      var(--ink) calc(100% - var(--space-10)),
-      transparent
-    );
-  }
-}
-@utility view-strip {
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--space-5);
-  &::-webkit-scrollbar {
-    display: none;
-  }
-  &[data-more-end] {
-    mask-image: linear-gradient(to left, transparent 0, var(--ink) var(--space-5));
-  }
-  &[data-more-start] {
-    mask-image: linear-gradient(to right, transparent 0, var(--ink) var(--space-5));
-  }
-  &[data-more-start][data-more-end] {
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      var(--ink) var(--space-5),
-      var(--ink) calc(100% - var(--space-5)),
-      transparent
-    );
-  }
+  --strip-fade: var(--space-10);
 }
 
 /* A view tab: its top corners round, its foot square on the bar's line (views spec §2). */

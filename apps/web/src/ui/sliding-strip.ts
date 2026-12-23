@@ -43,3 +43,24 @@ export const useSlidingStrip = (
   }, [strip, chosen, edges, tabs]);
   return edges;
 };
+
+/**
+ * For the `onFocus` of a page's tabs and of a list's filter: what a key reaches is slid clear of the fade at the strip's edges
+ * (its `scroll-padding`), as browsers leave a part that is half in view where it is. Sideways only, so the page stays. A press
+ * moves nothing: the strip would slide from under the finger before it lifts.
+ */
+export const slideFocusIntoView = ({
+  currentTarget: strip,
+  target,
+}: React.FocusEvent<HTMLElement>): void => {
+  if (!target.matches(':focus-visible')) return;
+  // A strip with no fade has no scroll-padding but `auto`.
+  const fade = Number.parseFloat(getComputedStyle(strip).scrollPaddingInlineStart) || 0;
+  const room = strip.getBoundingClientRect();
+  const part = target.getBoundingClientRect();
+  const pastStart = part.left - (room.left + fade);
+  const pastEnd = part.right - (room.right - fade);
+  if (pastStart < 0) strip.scrollLeft += pastStart;
+  // One wider than the room shows its start.
+  else if (pastEnd > 0) strip.scrollLeft += Math.min(pastEnd, pastStart);
+};

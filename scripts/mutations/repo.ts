@@ -109,10 +109,10 @@ export const REPO: readonly Mutation[] = [
   },
   {
     id: 'browser-budget-never-asks-for-main',
-    why: 'a change measured slower twice on a slow runner fails without main being measured on that runner, as an unchanged one did on #1929 and #1934 (D-443)',
+    why: 'a change measured slower on a slow runner fails without main being measured on that runner, as an unchanged one did on #1929 and #1934 (D-443)',
     file: '.github/workflows/ci.yml',
-    find: ' --remeasure --needs-main',
-    replace: ' --remeasure',
+    find: '--keep .budget/browser-${{ matrix.project }}.json --needs-main',
+    replace: '--keep .budget/browser-${{ matrix.project }}.json',
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
@@ -125,9 +125,9 @@ export const REPO: readonly Mutation[] = [
   },
   {
     id: 'browser-budget-never-measures-again',
-    why: 'the pipeline judges one measurement, and a runner’s bad minute fails a change that cannot have moved a screen (D-227)',
+    why: 'the pipeline judges one measurement, and a runner’s bad minute fails a change that cannot have moved a screen (D-497)',
     file: '.github/workflows/ci.yml',
-    find: '.json --remeasure',
+    find: '.json --main-source .budget/main-source',
     replace: '.json',
     tests: ['scripts/browser-measurement.test.ts'],
   },
@@ -221,10 +221,18 @@ export const REPO: readonly Mutation[] = [
   },
   {
     id: 'browser-main-measured-another-shard',
-    why: 'main is measured on the runner with every measuring file rather than the shard the change was, and the leg runs out of time judging nothing it owns (D-443)',
+    why: 'the numbers that jumped are judged against every shard’s history, and those this leg never took read as missing (D-497)',
     file: '.github/workflows/ci.yml',
-    find: '          PURLAY_E2E_MEASURING_SHARD: ${{ matrix.shard }}\n      - name: the browser budgets hold against main measured',
-    replace: '      - name: the browser budgets hold against main measured',
+    find: ' --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source',
+    replace: ' --keep .budget/browser-${{ matrix.project }}.json --main-source',
+    tests: ['scripts/browser-measurement.test.ts'],
+  },
+  {
+    id: 'browser-measured-in-both-themes',
+    why: 'the light theme’s legs measure what the dark ones do, three more runners each time and twice the chances for noise to fail a change (D-497)',
+    file: '.github/workflows/ci.yml',
+    find: '          - project: chromium-light\n            part: measurements\n',
+    replace: '',
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {

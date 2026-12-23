@@ -1,18 +1,19 @@
 /** The browser budgets' gate: what the browser tests measured, judged against main's last (D-49). */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  againstMain,
   HISTORY_LENGTH,
   historyOf,
   judge,
   main,
   MEASURES as SHARDED_MEASURES,
-  measureAlone,
   measured,
+  type Measured,
 } from './budget-browser';
+import { machineOf } from './budget-browser-machine';
+import { judgeTrials } from './budget-browser-trials';
 import { handOver } from './pipeline-answer';
 
 const folderWith = (files: Record<string, unknown>): string => {
@@ -22,9 +23,6 @@ const folderWith = (files: Record<string, unknown>): string => {
   }
   return folder;
 };
-
-/** What a run on a machine like main's says first. */
-const MACHINE = 'this machine: 1.00 times as slow as main’s, by 4 numbers (D-473)';
 
 const wide = (project: string): Record<string, unknown> => ({
   [`cold-load-${project}.json`]: { elapsed: 400 },
@@ -253,10 +251,12 @@ describe('the judgement, with the machine taken out', () => {
   });
 
   test('takes two numbers past the slowest main ever measured for a change, whatever the machine seems to be', () => {
-    // Twice as slow on a fast machine reads as one machine 1.4 times as slow, which is ordinary; the frames tell.
+    // Twice as slow on a fast machine reads as one machine 1.4 times as slow, which is ordinary; the frames tell. With that
+    // machine taken out neither of them is past the line by itself.
     const every = Object.fromEntries(Object.keys(world).map((name) => [name, 2]));
-    expect(past(on(0.7, every))).toEqual([BOARD, DRAG]);
-    expect(past(on(0.7, { ...every, [DRAG]: 1 }))).toEqual([]);
+    const frames = { ...every, [BOARD]: 1.65, [DRAG]: 1.65 };
+    expect(past(on(0.7, frames))).toEqual([BOARD, DRAG]);
+    expect(past(on(0.7, { ...frames, [DRAG]: 1 }))).toEqual([]);
   });
 
   test('catches a keystroke twice as slow, which is under the 20 ms a machine’s own swing asks for', () => {
@@ -442,359 +442,296 @@ describe('the queue’s numbers taken into main’s history (D-472)', () => {
   });
 });
 
-describe('a regression, measured again alone (D-227)', () => {
-  const keptWith = async (channelSwitch: number): Promise<string> => {
-    const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
-    const run = {
-      'cold load, median of five': 400,
-      'keystroke to the document, median': 6,
-      'keystroke to the next frame, median': 18,
-      'channel switch, median': channelSwitch,
-    };
-    await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
-    return keep;
+/**
+ * The measuring legs that failed from 2026-12-16 to 12-23, as they were recorded, and the two that passed on the commit that
+ * was slower: each number of the first look and of main's kept runs at that hour, in the order of `names` (D-497). Of #2478
+ * only the slowest of main's runs is known, so its history is that, three times.
+ */
+describe('the week’s failures, through the first look as it is now (D-497)', () => {
+  type Values = readonly (number | null)[];
+  const week = JSON.parse(
+    readFileSync(join(import.meta.dir, 'budget-browser-week.json'), 'utf8'),
+  ) as {
+    readonly names: readonly string[];
+    readonly legs: readonly {
+      readonly leg: string;
+      readonly commit: string;
+      readonly real: boolean;
+      readonly look: Values;
+      readonly history: readonly Values[];
+    }[];
   };
-  const slowerBy = (p50: number): Record<string, unknown> => ({
-    ...wide('chromium-dark'),
-    'channel-switch-chromium-dark.json': { p50 },
-  });
-  /** What the browser tests write when they are run again: these files, into the folder read. */
-  const measuringAgain =
-    (folder: string, files: Record<string, unknown> | null, code = 0) =>
-    (project: string): Promise<number> => {
-      expect(project).toBe('chromium-dark');
-      for (const [name, content] of Object.entries(files ?? {})) {
-        writeFileSync(join(folder, name), JSON.stringify(content));
-      }
-      return Promise.resolve(code);
-    };
-  const historyIn = async (keep: string): Promise<Record<string, number>[]> =>
-    (JSON.parse(await Bun.file(keep).text()) as { history: Record<string, number>[] }).history;
-
-  test('passes when the measurement taken again holds, and keeps that one rather than the first', async () => {
-    const keep = await keptWith(140);
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, '--remeasure'],
-      measuringAgain(folder, slowerBy(150)),
+  const MONTH = 'projects Calendar month changed at 4× CPU, to the frame, median';
+  const runOf = (values: Values): Measured =>
+    Object.fromEntries(
+      week.names.flatMap((name, at) => {
+        const value = values[at] ?? null;
+        return value === null ? [] : [[name, value]];
+      }),
     );
-    expect(result.code).toBe(0);
-    expect(result.lines).toEqual([
-      MACHINE,
-      'cold load, median of five: 400.0 ms, was 400.0 ms',
-      'keystroke to the document, median: 6.0 ms, was 6.0 ms',
-      'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
-      'channel switch, median: 300.0 ms, was 140.0 ms — REGRESSED',
-      'first measurement regressed; measured again alone:',
-      MACHINE,
-      'cold load, median of five: 400.0 ms, was 400.0 ms',
-      'keystroke to the document, median: 6.0 ms, was 6.0 ms',
-      'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
-      'channel switch, median: 150.0 ms, was 140.0 ms',
+  const legs = week.legs.map((one) => ({
+    ...one,
+    look: runOf(one.look),
+    history: one.history.map(runOf),
+  }));
+
+  test('are nine legs, four of them of the commit that was slower', () => {
+    expect(legs).toHaveLength(9);
+    expect(legs.filter(({ real }) => real).map(({ commit }) => commit)).toEqual(
+      Array.from({ length: 4 }, () => 'dfb6b95ca'),
+    );
+  });
+
+  test.each(legs.filter(({ real }) => real))(
+    'suspects the slowdown there was: $leg',
+    ({ look, history }) => {
+      expect(judge(look, history).pastLimit).toContain(MONTH);
+      // What the trials would compare: the number and main's, with the machines the other numbers tell taken out of both.
+      const numbers = week.names.map((name) => ({ name, frames: name.includes('frame mean') }));
+      const alone = (run: Measured): number =>
+        machineOf(run, history, numbers)?.without(MONTH, false, run[MONTH] ?? 0) ?? 0;
+      const trials = { main: history.map(alone), change: [alone(look)] };
+      expect(judgeTrials(new Map([[MONTH, trials]])).regressed).toBe(true);
+    },
+  );
+
+  test('found it by the machine alone in the two that passed: as measured, main had been slower', () => {
+    const passed = legs.filter(({ real, leg }) => real && leg.includes('07:09'));
+    expect(passed).toHaveLength(2);
+    for (const { look, history } of passed) expect(judge(look, history).pastLimit).toEqual([MONTH]);
+    const slowest = passed.map(({ look, history }) => [
+      look[MONTH],
+      Math.max(...history.map((run) => run[MONTH] ?? 0)),
     ]);
-    const history = await historyIn(keep);
-    expect(history).toHaveLength(4);
-    expect(history.at(-1)).toMatchObject({ 'channel switch, median': 150 });
+    expect(slowest).toEqual([
+      [146, 113.8],
+      [106.2, 117.5],
+    ]);
   });
 
-  test('fails a regression that repeats, and keeps nothing', async () => {
-    const keep = await keptWith(140);
-    const before = await Bun.file(keep).text();
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, '--remeasure'],
-      measuringAgain(folder, slowerBy(290)),
-    );
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toBe('channel switch, median: 290.0 ms, was 140.0 ms — REGRESSED');
-    expect(await Bun.file(keep).text()).toBe(before);
-  });
-
-  test('fails when measuring again fails, rather than passing on the measurement it did not take', async () => {
-    const keep = await keptWith(140);
-    const before = await Bun.file(keep).text();
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, '--remeasure'],
-      measuringAgain(folder, slowerBy(150), 1),
-    );
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toContain('measuring again failed (exit 1)');
-    expect(await Bun.file(keep).text()).toBe(before);
-  });
-
-  test('fails when measuring again wrote nothing, and does not read the first measurement twice', async () => {
-    const keep = await keptWith(140);
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, '--remeasure'],
-      measuringAgain(folder, null),
-    );
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toContain('nothing was measured again');
-  });
-
-  test('fails a number that measuring again did not take, as the first judgement would', async () => {
-    const keep = await keptWith(140);
-    const folder = folderWith(slowerBy(300));
-    const withoutTheSwitch = Object.fromEntries(
-      Object.entries(slowerBy(150)).filter(([name]) => !name.startsWith('channel-switch')),
-    );
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, '--remeasure'],
-      measuringAgain(folder, withoutTheSwitch),
-    );
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toBe(
-      'channel switch, median: not measured, was 140.0 ms — MISSING',
-    );
-  });
-
-  test('without --remeasure fails on the first regression, as before, and measures nothing again', async () => {
-    const keep = await keptWith(140);
-    const folder = folderWith(slowerBy(300));
-    let measuredAgain = false;
-    const result = await main(
-      ['--project', 'chromium-dark', '--from', folder, '--keep', keep],
-      () => {
-        measuredAgain = true;
-        return Promise.resolve(0);
-      },
-    );
-    expect(result.code).toBe(1);
-    expect(measuredAgain).toBe(false);
-    expect(result.lines.at(-1)).toBe('channel switch, median: 300.0 ms, was 140.0 ms — REGRESSED');
-  });
-
-  test('does not measure again a run that passed', async () => {
-    const keep = await keptWith(140);
-    let measuredAgain = false;
-    const result = await main(
-      [
-        '--project',
-        'chromium-dark',
-        '--from',
-        folderWith(slowerBy(150)),
-        '--keep',
-        keep,
-        '--remeasure',
-      ],
-      () => {
-        measuredAgain = true;
-        return Promise.resolve(0);
-      },
-    );
-    expect(result.code).toBe(0);
-    expect(measuredAgain).toBe(false);
-  });
+  // The runner's five are suspected too, for a first look cannot tell: main measured in turn beside them has to.
+  test.each(legs.filter(({ real }) => !real))(
+    'suspects the List’s scroll and not the Calendar where it was the runner: $leg',
+    ({ look, history }) => {
+      const { pastLimit } = judge(look, history);
+      expect(pastLimit).toContain('projects List scroll at 4× CPU, frame mean');
+      expect(pastLimit).not.toContain(MONTH);
+    },
+  );
 });
 
-describe('a regression measured twice, judged against main on the same runner (D-443)', () => {
-  const channelSwitch = 'channel switch, median';
+describe('numbers that jumped, judged against main measured in turn on this runner (D-497)', () => {
+  const SWITCH = 'channel switch, median';
+  const FOLDER = 'apps/web/test-results/performance';
+  const TITLE = 'performance.e2e.ts interaction latency switching channels (cached)';
   const keptWith = async (value: number): Promise<string> => {
     const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
     const run = {
       'cold load, median of five': 400,
       'keystroke to the document, median': 6,
       'keystroke to the next frame, median': 18,
-      [channelSwitch]: value,
+      [SWITCH]: value,
     };
     await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
     return keep;
   };
-  const slowerBy = (p50: number, coldLoad = 400): Record<string, unknown> => ({
-    ...wide('chromium-dark'),
-    'cold-load-chromium-dark.json': { elapsed: coldLoad },
-    'channel-switch-chromium-dark.json': { p50 },
-  });
-  const judged = (folder: string, keep: string, ...more: string[]): ReturnType<typeof main> =>
-    main(['--project', 'chromium-dark', '--from', folder, '--keep', keep, ...more]);
-
-  // #1933: a slow runner measured the change slower twice, and main's code as slowly.
-  test('passes numbers that main measured on the same runner as slowly, and keeps nothing', async () => {
-    const keep = await keptWith(140);
+  const measuredWith = (p50: number): string => {
+    const folder = folderWith({
+      ...wide('chromium-dark'),
+      'channel-switch-chromium-dark.json': { p50 },
+    });
+    writeFileSync(join(folder, 'channel-switch-chromium-dark.test.txt'), TITLE);
+    return folder;
+  };
+  interface Asked {
+    readonly source: string;
+    readonly titles: readonly string[];
+  }
+  /** The verdict on 300 ms, main keeping 140: every trial's number by its side, in turn, and what was run for it. */
+  const verdict = async (
+    trials: {
+      readonly main: readonly (number | null)[];
+      readonly change: readonly (number | null)[];
+    },
+    exit = 0,
+  ): Promise<{
+    readonly result: Awaited<ReturnType<typeof main>>;
+    readonly asked: readonly Asked[];
+    readonly kept: boolean;
+    readonly recorded: unknown;
+  }> => {
+    const [folder, keep] = [measuredWith(300), await keptWith(140)];
+    const mainSource = mkdtempSync(join(tmpdir(), 'purlay-budget-main-'));
+    mkdirSync(join(mainSource, FOLDER), { recursive: true });
+    const trialsFile = join(mainSource, 'trials.json');
     const before = await Bun.file(keep).text();
-    const result = await judged(
-      folderWith(slowerBy(300)),
-      keep,
-      '--main',
-      folderWith(slowerBy(260, 390)),
-    );
+    const asked: Asked[] = [];
+    const left = { main: [...trials.main], change: [...trials.change] };
+    try {
+      const result = await main(
+        [
+          '--project',
+          'chromium-dark',
+          '--from',
+          folder,
+          '--keep',
+          keep,
+          '--main-source',
+          mainSource,
+        ],
+        (source, run, titles) => {
+          expect(run).toEqual({ project: 'chromium-dark', shard: undefined });
+          asked.push({ source: source === mainSource ? 'main' : source, titles });
+          const [side, into] =
+            source === mainSource
+              ? (['main', join(mainSource, FOLDER)] as const)
+              : (['change', folder] as const);
+          const p50 = left[side].shift();
+          if (typeof p50 === 'number')
+            writeFileSync(join(into, 'channel-switch-chromium-dark.json'), JSON.stringify({ p50 }));
+          return Promise.resolve(exit);
+        },
+        trialsFile,
+      );
+      const recorded = Bun.file(trialsFile);
+      return {
+        result,
+        asked,
+        kept: (await Bun.file(keep).text()) !== before,
+        recorded: (await recorded.exists()) ? await recorded.json() : undefined,
+      };
+    } finally {
+      rmSync(mainSource, { recursive: true, force: true });
+    }
+  };
+
+  test('pass when main is as slow here, by the middle of both, with only the test that wrote the number run', async () => {
+    // #2478: one trial of unchanged code at 195.1 ms against one of main's at 128.6 was a failure.
+    const { result, asked, kept, recorded } = await verdict({
+      main: [128.6, 150, 160],
+      change: [195.1, 150, 155],
+    });
     expect(result.code).toBe(0);
-    expect(result.lines).toEqual([
-      MACHINE,
-      'cold load, median of five: 400.0 ms, was 400.0 ms',
-      'keystroke to the document, median: 6.0 ms, was 6.0 ms',
-      'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
-      'channel switch, median: 300.0 ms, was 140.0 ms — REGRESSED',
-      'the numbers regressed; against main measured on this runner:',
-      'cold load, median of five: 400.0 ms, main 390.0 ms (held, not judged)',
-      'keystroke to the document, median: 6.0 ms, main 6.0 ms (held, not judged)',
-      'keystroke to the next frame, median: 18.0 ms, main 18.0 ms (held, not judged)',
-      'channel switch, median: 300.0 ms, main 260.0 ms',
+    expect(result.lines.slice(-2)).toEqual([
+      'the numbers jumped; the middle of their trials, main and the change measured in turn on this runner:',
+      `${SWITCH}: 155.0 ms (195.1, 150.0, 155.0), main 150.0 ms (128.6, 150.0, 160.0)`,
     ]);
-    // A slow runner's numbers are not adopted: the history stays what normal runners measured.
-    expect(await Bun.file(keep).text()).toBe(before);
+    expect(asked.map(({ source }) => source)).toEqual(['main', '.', 'main', '.', 'main', '.']);
+    for (const { titles } of asked) expect(titles).toEqual([TITLE]);
+    expect(recorded).toEqual({ [SWITCH]: { main: [128.6, 150, 160], change: [195.1, 150, 155] } });
+    // A slow runner's numbers are not adopted: the history stays what ordinary runners measured.
+    expect(kept).toBe(false);
   });
 
-  test('fails numbers past the limit of main on the same runner too, and keeps nothing', async () => {
-    const keep = await keptWith(140);
-    const before = await Bun.file(keep).text();
-    const result = await judged(
-      folderWith(slowerBy(300)),
-      keep,
-      '--main',
-      folderWith(slowerBy(150)),
-    );
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toBe('channel switch, median: 300.0 ms, main 150.0 ms — REGRESSED');
-    expect(await Bun.file(keep).text()).toBe(before);
-  });
-
-  test('judges against main by the steady factor and the floor of a jump', () => {
-    const verdict = (value: number, mainValue: number): boolean =>
-      againstMain({ [channelSwitch]: value }, { [channelSwitch]: mainValue }, [channelSwitch], 1)
-        .regressed;
-    expect(verdict(150, 100)).toBe(false);
-    expect(verdict(151, 100)).toBe(true);
-    // Under the floor a jump is noise, however many times main's number it is; one machine needs less of it (D-473).
-    expect(verdict(10, 4)).toBe(false);
-    expect(verdict(18, 9)).toBe(true);
-  });
-
-  test('does not clear a number that main did not measure on the runner', () => {
-    const result = againstMain(
-      { [channelSwitch]: 300 },
-      { 'cold load, median of five': 400 },
-      [channelSwitch],
-      1,
-    );
-    expect(result.regressed).toBe(true);
-    expect(result.lines.at(-1)).toBe(
-      'channel switch, median: 300.0 ms, main did not measure it here — REGRESSED',
-    );
-  });
-
-  test('does not judge a number that held, however it compares with main', () => {
-    const result = againstMain(
-      { 'cold load, median of five': 400, [channelSwitch]: 150 },
-      { 'cold load, median of five': 100, [channelSwitch]: 140 },
-      [channelSwitch],
-      1,
-    );
-    expect(result.regressed).toBe(false);
-  });
-
-  test('fails when main measured nothing on the runner, rather than passing on a look it did not take', async () => {
-    const keep = await keptWith(140);
-    const result = await judged(folderWith(slowerBy(300)), keep, '--main', folderWith({}));
-    expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toContain('main was not measured on this runner');
-  });
-
-  test('fails a number this run did not measure: main on the runner cannot explain a measurement that stopped', async () => {
-    const keep = await keptWith(140);
-    const withoutTheSwitch = Object.fromEntries(
-      Object.entries(slowerBy(150)).filter(([name]) => !name.startsWith('channel-switch')),
-    );
-    const result = await judged(
-      folderWith(withoutTheSwitch),
-      keep,
-      '--main',
-      folderWith(slowerBy(150)),
-    );
+  test('fail when the change is slower than main here too, and keep nothing', async () => {
+    const { result, kept } = await verdict({ main: [150, 160], change: [300, 290] });
     expect(result.code).toBe(1);
     expect(result.lines.at(-1)).toBe(
-      'channel switch, median: not measured, was 140.0 ms — MISSING',
+      `${SWITCH}: 295.0 ms (300.0, 290.0), main 155.0 ms (150.0, 160.0) — REGRESSED`,
     );
+    expect(kept).toBe(false);
   });
 
-  test('--needs-main asks for main when the numbers regressed on both looks, passes, and keeps nothing', async () => {
-    const keep = await keptWith(140);
-    const before = await Bun.file(keep).text();
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
+  test('fail when a side did not measure the number: nothing it wrote before is read as a trial', async () => {
+    const change = await verdict({ main: [150], change: [null] });
+    expect(change.result.code).toBe(1);
+    expect(change.result.lines.at(-1)).toContain('not measured again in every trial — REGRESSED');
+    const main_ = await verdict({ main: [null], change: [150] });
+    expect(main_.result.code).toBe(1);
+    expect(main_.result.lines.at(-1)).toContain('main did not measure it here — REGRESSED');
+  });
+
+  test('fail when a trial fails, and still say what jumped', async () => {
+    const { result, asked } = await verdict({ main: [150], change: [150] }, 3);
+    expect(result.code).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(result.lines).toContain(`${SWITCH}: 300.0 ms, was 140.0 ms — REGRESSED`);
+    expect(result.lines.at(-1)).toBe('measuring main again failed (exit 3)');
+  });
+
+  test('are a failure when nothing says which test wrote them', async () => {
+    const folder = folderWith({
+      ...wide('chromium-dark'),
+      'channel-switch-chromium-dark.json': { p50: 300 },
+    });
+    const refused = await main(
       [
         '--project',
         'chromium-dark',
         '--from',
         folder,
         '--keep',
-        keep,
-        '--remeasure',
-        '--needs-main',
+        await keptWith(140),
+        '--main-source',
+        folder,
       ],
-      () => {
-        // The second look's numbers, written into the folder read, regress too.
-        for (const [name, content] of Object.entries(slowerBy(290)))
-          writeFileSync(join(folder, name), JSON.stringify(content));
-        return Promise.resolve(0);
-      },
+      () => Promise.resolve(0),
+    ).then(
+      () => null,
+      (error: unknown) => error,
     );
-    expect(result.lines.at(-2)).toBe('channel switch, median: 290.0 ms, was 140.0 ms — REGRESSED');
-    expect(result.code).toBe(0);
-    expect(result.outputs).toEqual({ main: 'true' });
+    expect(String(refused)).toContain('channel-switch-chromium-dark.test.txt does not say');
+  });
+
+  /** The first look alone, with these arguments: nothing may be measured. */
+  const looked = async (folder: string, keep: string, ...more: string[]): ReturnType<typeof main> =>
+    await main(['--project', 'chromium-dark', '--from', folder, '--keep', keep, ...more], () => {
+      throw new Error('measured');
+    });
+
+  test('ask for main with --needs-main, pass, and keep nothing', async () => {
+    const keep = await keptWith(140);
+    const before = await Bun.file(keep).text();
+    const result = await looked(measuredWith(300), keep, '--needs-main');
+    expect(result).toMatchObject({ code: 0, outputs: { main: 'true' } });
     expect(await Bun.file(keep).text()).toBe(before);
   });
 
-  test('--needs-main does not ask for main when the second look held, and keeps that one', async () => {
+  test('are a failure when nobody will measure main', async () => {
+    expect((await looked(measuredWith(300), await keptWith(140))).code).toBe(1);
+  });
+
+  test('that held are kept, and ask for nothing', async () => {
     const keep = await keptWith(140);
-    const folder = folderWith(slowerBy(300));
-    const result = await main(
-      [
-        '--project',
-        'chromium-dark',
-        '--from',
-        folder,
-        '--keep',
-        keep,
-        '--remeasure',
-        '--needs-main',
-      ],
-      () => {
-        writeFileSync(
-          join(folder, 'channel-switch-chromium-dark.json'),
-          JSON.stringify({ p50: 150 }),
-        );
-        writeFileSync(
-          join(folder, 'cold-load-chromium-dark.json'),
-          JSON.stringify({ elapsed: 400 }),
-        );
-        writeFileSync(
-          join(folder, 'keystroke-to-paint-chromium-dark.json'),
-          JSON.stringify({ toDocument: { p50: 6 }, toNextFrame: { p50: 18 } }),
-        );
-        return Promise.resolve(0);
-      },
-    );
+    const result = await looked(measuredWith(150), keep, '--needs-main');
     expect(result.code).toBe(0);
     expect(result.outputs).toBeUndefined();
-    const history = (
-      JSON.parse(await Bun.file(keep).text()) as { history: Record<string, number>[] }
-    ).history;
+    const { history } = (await Bun.file(keep).json()) as { history: Record<string, number>[] };
     expect(history).toHaveLength(4);
-    expect(history.at(-1)).toMatchObject({ [channelSwitch]: 150 });
+    expect(history.at(-1)).toMatchObject({ [SWITCH]: 150 });
   });
 
-  test('--needs-main still fails a number that stopped: there is nothing for main to clear', async () => {
-    const keep = await keptWith(140);
-    const withoutTheSwitch = Object.fromEntries(
-      Object.entries(slowerBy(150)).filter(([name]) => !name.startsWith('channel-switch')),
-    );
-    const result = await judged(folderWith(withoutTheSwitch), keep, '--needs-main');
-    expect(result.code).toBe(1);
-    expect(result.outputs).toBeUndefined();
+  test('do not hide one that stopped: main on this runner cannot explain it', async () => {
+    const folder = measuredWith(300);
+    rmSync(join(folder, 'cold-load-chromium-dark.json'));
+    for (const more of [['--needs-main'], ['--main-source', folder]]) {
+      const result = await looked(folder, await keptWith(140), ...more);
+      expect(result.code).toBe(1);
+      expect(result.outputs).toBeUndefined();
+      expect(result.lines).toContain(
+        'cold load, median of five: not measured, was 400.0 ms — MISSING',
+      );
+    }
   });
 
-  test('hands the ask for main to the pipeline, and fails rather than pass a regression nobody will judge', () => {
+  test('are suspected from a fifth above main’s: this look only asks', async () => {
+    const asks = async (p50: number): Promise<unknown> =>
+      (await looked(measuredWith(p50), await keptWith(140), '--needs-main')).outputs;
+    expect(await asks(165)).toBeUndefined();
+    expect(await asks(175)).toEqual({
+      main: 'true',
+    });
+  });
+
+  test('hand the ask for main to the pipeline, or fail rather than pass a regression nobody will judge', () => {
     const written: string[] = [];
-    const write = (file: string, text: string): void => {
-      written.push(`${file}: ${text}`);
+    const write = (path: string, line: string): void => {
+      written.push(`${path}: ${line}`);
     };
     expect(handOver({ main: 'true' }, 0, '/out', write)).toEqual({ code: 0, lines: [] });
     expect(written).toEqual(['/out: main=true\n']);
-    for (const file of [undefined, '']) {
-      const lost = handOver({ main: 'true' }, 0, file, write);
+    for (const path of [undefined, '']) {
+      const lost = handOver({ main: 'true' }, 0, path, write);
       expect(lost.code).toBe(1);
       expect(lost.lines.join('\n')).toContain('GITHUB_OUTPUT is unset');
     }
@@ -841,37 +778,6 @@ test("main's files, from a build before a statistic was added to them, lack it w
     (error: unknown) => error,
   );
   expect(wrong).toBeInstanceOf(Error);
-});
-
-describe('measuring again alone (D-227)', () => {
-  test('runs only the measuring tests of that project, on one worker, and answers their exit code', async () => {
-    const asked: { command: string[]; env: Record<string, string | undefined> }[] = [];
-    const code = await measureAlone('chromium-light', undefined, (command, options) => {
-      asked.push({ command, env: options.env });
-      return { exited: Promise.resolve(3) };
-    });
-    expect(code).toBe(3);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]?.command).toEqual([
-      'bun',
-      '--no-env-file',
-      'run',
-      'test:e2e',
-      '--',
-      '--workers=1',
-    ]);
-    expect(asked[0]?.env['PURLAY_E2E_PROJECT']).toBe('chromium-light');
-    expect(asked[0]?.env['PURLAY_E2E_PERFORMANCE']).toBe('only');
-  });
-
-  test('runs only its shard’s files when it is told a shard, so a remeasure costs one shard, not all of them', async () => {
-    const asked: Record<string, string | undefined>[] = [];
-    await measureAlone('chromium-light', 2, (_command, options) => {
-      asked.push(options.env);
-      return { exited: Promise.resolve(0) };
-    });
-    expect(asked[0]?.['PURLAY_E2E_MEASURING_SHARD']).toBe('2');
-  });
 });
 
 describe('scroll and zoom smoothness is judged by the mean frame time, not the median (#1770)', () => {
@@ -1040,74 +946,6 @@ describe('the measurements in shards (#1713)', () => {
     expect(second.regressed).toBe(true);
     expect(second.lines.join('\n')).toContain('List scroll at 4× CPU, frame mean: not measured');
     expect(second.lines.join('\n')).not.toContain('cold load');
-  });
-
-  test('measures a regression again for its own shard, and forgets only that shard’s files', async () => {
-    const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
-    const run = { 'projects List scroll at 4× CPU, frame mean': 16.7 };
-    await Bun.write(keep, JSON.stringify({ history: [run, run, run] }));
-    const folder = folderWith({
-      ...chatFiles,
-      'projects-list-cpu4-chromium-light.json': {
-        scroll: { frames: { p50: 90, mean: 90 } },
-        branch: { toFrame: { p50: 55 } },
-        status: { toFrame: { p50: 48 } },
-        sort: { toFrame: { p50: 70 } },
-        grouping: { toFrame: { p50: 90 } },
-        fold: { toFrame: { p50: 40 } },
-        groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
-        panel: { toFrame: { p50: 60 } },
-        rowStep: { toFrame: { p50: 14 } },
-        cellStep: { toFrame: { p50: 18 } },
-        editorOpen: { toFrame: { p50: 40 } },
-        cellSaved: { toDocument: { p50: 8 } },
-        menuOpen: { toFrame: { p50: 36 } },
-        choicePainted: { toDocument: { p50: 7 } },
-        conflictOpen: { toFrame: { p50: 38 } },
-      },
-    });
-    const asked: (1 | 2 | 3 | undefined)[] = [];
-    const result = await main(
-      [
-        '--project',
-        'chromium-light',
-        '--shard',
-        '2',
-        '--from',
-        folder,
-        '--keep',
-        keep,
-        '--remeasure',
-      ],
-      (_project, shard) => {
-        asked.push(shard);
-        writeFileSync(
-          join(folder, 'projects-list-cpu4-chromium-light.json'),
-          JSON.stringify({
-            scroll: { frames: { p50: 16.7, mean: 16.7 } },
-            branch: { toFrame: { p50: 55 } },
-            status: { toFrame: { p50: 48 } },
-            sort: { toFrame: { p50: 70 } },
-            grouping: { toFrame: { p50: 90 } },
-            fold: { toFrame: { p50: 40 } },
-            groupedScroll: { frames: { p50: 16.7, mean: 16.9 } },
-            panel: { toFrame: { p50: 60 } },
-            rowStep: { toFrame: { p50: 14 } },
-            cellStep: { toFrame: { p50: 18 } },
-            editorOpen: { toFrame: { p50: 40 } },
-            cellSaved: { toDocument: { p50: 8 } },
-            menuOpen: { toFrame: { p50: 36 } },
-            choicePainted: { toDocument: { p50: 7 } },
-            conflictOpen: { toFrame: { p50: 38 } },
-          }),
-        );
-        return Promise.resolve(0);
-      },
-    );
-    expect(result.code).toBe(0);
-    expect(asked).toEqual([2]);
-    // The first shard's file was not this run's to remove.
-    expect(await Bun.file(join(folder, 'cold-load-chromium-light.json')).exists()).toBe(true);
   });
 
   test('refuses a shard that does not exist, rather than judging nothing', async () => {

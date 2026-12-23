@@ -178,7 +178,7 @@ const isLoaded = (value: unknown): value is Loaded =>
   Object.values(value).every((path: unknown) => isNumber(fieldOf(path, 'p95Ms')));
 
 /** The middle of the values, halfway between the two in the middle when their number is even. */
-const middleOf = (values: readonly number[]): number => {
+export const middleOf = (values: readonly number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const half = sorted.length / 2;
   const [low, high] = [sorted[Math.ceil(half) - 1], sorted[Math.floor(half)]];

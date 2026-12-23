@@ -142,6 +142,7 @@ describe('the fingerprint of what a job reads', () => {
       ),
       file('apps/api/src/cli/budget-browser.ts'),
       file('apps/api/src/cli/budget-browser-machine.ts'),
+      file('apps/api/src/cli/budget-browser-trials.ts'),
       file('README.md'),
     ];
     const changedIn = (path: string): TrackedFile[] =>
@@ -233,7 +234,7 @@ describe('what each family leaves out', () => {
     'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}':
       /packages\/tokens|@purlay\/tokens/,
     'apps/api/src/testing/module-new/templates/**': /module-new\/templates|['"`]templates['"`]/,
-    'apps/api/src/cli/budget-browser{,-machine}.ts': /budget-browser/,
+    'apps/api/src/cli/budget-browser{,-machine,-trials}.ts': /budget-browser/,
     'scripts/**/*.test.ts': /from ['"][^'"]*\.test(\.ts)?['"]/,
     '**/*.integration.test.ts': /from ['"][^'"]*integration\.test/,
   };

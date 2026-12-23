@@ -78,6 +78,8 @@ export type FailureKey =
   | 'failure.conversationUnavailable'
   | 'failure.channelGroupName'
   | 'failure.channelGroupLimit'
+  | 'failure.forbiddenWord'
+  | 'failure.forbiddenWordsLimit'
   | 'failure.workspaceAccess'
   | 'failure.workspaceSecurityChanged'
   | 'failure.workspaceSecurityNotReady'
@@ -342,6 +344,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.channelGroupName';
     case 'CHANNEL_GROUP_LIMIT':
       return 'failure.channelGroupLimit';
+    case 'FORBIDDEN_WORD':
+      return 'failure.forbiddenWord';
+    case 'FORBIDDEN_WORDS_LIMIT':
+      return 'failure.forbiddenWordsLimit';
     case 'DATABASE_UNAVAILABLE':
     case 'FACT_BACKLOG_FULL':
     case 'REQUEST_TIMEOUT':
@@ -410,6 +416,8 @@ export const useDescribeFailure = (): ((error: unknown) => string) => {
       if (code === 'UNAUTHENTICATED' || code === 'TWO_FACTOR_REQUIRED') refreshSession(client);
       if (isApiError(error) && error.blockingLead !== null)
         return t(blockingLeadKey(error.blockingLead));
+      if (isApiError(error) && error.forbiddenWord !== null)
+        return t('failure.forbiddenWordNamed', { word: error.forbiddenWord });
       return t(failureKey(code));
     },
     [t, client],

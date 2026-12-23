@@ -332,6 +332,8 @@ export const AuditPage = (): React.JSX.Element => {
         return t('audit.action.identity.linked', { actor });
       case 'identity.unlinked':
         return t('audit.action.identity.unlinked', { actor });
+      case 'workspace.forbidden_words_changed':
+        return t('audit.action.workspace.forbidden_words_changed', { actor });
       case 'workspace.renamed':
         return t('audit.action.workspace.renamed', {
           actor,

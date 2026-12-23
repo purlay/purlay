@@ -495,6 +495,15 @@ describe('delivery', () => {
     await expectNoAxeViolations(view.container);
   });
 
+  test('failed for a word the workspace does not allow says which (D-480)', async () => {
+    const view = await mount(
+      props({ delivery: 'failed', failure: 'FORBIDDEN_WORD', forbiddenWord: 'darn' }),
+    );
+    expect(
+      view.getByText('“darn” is not allowed in this workspace. Change it and try again.'),
+    ).toBeDefined();
+  });
+
   // The engine sends these again on the reconnect, unasked: the row says so rather than asking the
   // person to (#685). A timeout is theirs to retry, and keeps its sentence.
   test('failed for want of a server says it goes on its own when the connection is back', async () => {

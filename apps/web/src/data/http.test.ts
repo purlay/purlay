@@ -324,6 +324,13 @@ describe('an upload', () => {
     expect(await done).toMatchObject({ code: 'WIP_LIMIT_REACHED', wipLimit: details });
   });
 
+  test('a refusal for a forbidden word carries the word (D-480)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    const details = { field: 'content', word: 'darn' };
+    current().answer(400, { error: { code: 'FORBIDDEN_WORD', message: 'no', details } });
+    expect(await done).toMatchObject({ code: 'FORBIDDEN_WORD', forbiddenWord: 'darn' });
+  });
+
   test('a block’s refusal carries which change it refused and whether only an owner or an admin may (D-378)', async () => {
     const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
     current().answer(403, {

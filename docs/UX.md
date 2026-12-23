@@ -551,6 +551,10 @@ it. On a narrow window the navigation opens as the sidebar does.
   **Report…** is in the menu of a message somebody else wrote and on a profile: a reason, a note if wished, and a sentence saying who
   reads it and that the person is not told.
 - **Workspace General** — an owner or admin can set whether members may send new Urgent messages (D-337). The switch starts on. A failed save restores the saved choice.
+  Below it, **Forbidden words** (D-480): the list as chips, each with the way off it; a field that takes several at once, parted by
+  commas; and, while the list is empty, **Add the starter list**. A message refused for one comes back into the box it was sent from
+  with *“word” is not allowed in this workspace*; where something else is written by then, or it carried files, it stays in the
+  feed as a failed message that says the same.
 - **About** (D-248), for everyone — two cards. **Version**: *This server runs* the version it says it runs, and
   *Newest release*, with its number, the day it was published and **View release on GitHub** (another tab), or
   *Unknown* where the server could not learn it; below, one sentence in a status line — *You are up to date.*

@@ -45,6 +45,7 @@ type ReasonKey =
   | 'scheduled.reason.parent'
   | 'scheduled.reason.file'
   | 'scheduled.reason.access'
+  | 'scheduled.reason.word'
   | 'scheduled.reason.other';
 
 const reasonKey = (code: string | null): ReasonKey => {
@@ -63,6 +64,8 @@ const reasonKey = (code: string | null): ReasonKey => {
       return 'scheduled.reason.parent';
     case 'ATTACHMENT_NOT_FOUND':
       return 'scheduled.reason.file';
+    case 'FORBIDDEN_WORD':
+      return 'scheduled.reason.word';
     case 'FORBIDDEN':
     case 'WORKSPACE_ACCESS_REQUIRED':
     case 'WORKSPACE_NOT_FOUND':

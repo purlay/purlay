@@ -238,6 +238,7 @@ describe('the list', () => {
     ['MESSAGE_NOT_FOUND', 'the message you replied to is gone'],
     ['ATTACHMENT_NOT_FOUND', 'a file is no longer available'],
     ['FORBIDDEN', 'you no longer have access'],
+    ['FORBIDDEN_WORD', 'it holds a word this workspace does not allow'],
     ['SOMETHING_NEW', 'it could not be delivered'],
     [null, 'it could not be delivered'],
   ])('a failed one says why (%s)', async (code, reason) => {

@@ -1254,6 +1254,7 @@ export const tr = {
   'audit.action.identity.linked': '{actor} şirket hesabını bağladı',
   'audit.kind.identity.unlinked': 'Şirket hesabının bağlantısı kaldırıldı',
   'audit.action.identity.unlinked': '{actor} şirket hesabının bağlantısını kaldırdı',
+  'audit.kind.workspace.forbidden_words_changed': 'Yasaklı sözcükler değişti',
   'audit.kind.workspace.renamed': 'Çalışma alanının adı değişti',
   'audit.kind.workspace.urgent_messages_changed': 'Acil mesaj teslimi değişti',
   'audit.kind.workspace.time_zone_changed': 'Çalışma alanı saat dilimi değişti',
@@ -1395,6 +1396,8 @@ export const tr = {
   'audit.action.invitation.created': '{actor} bir davet bağlantısı oluşturdu',
   'audit.action.invitation.revoked': '{actor} bir davet bağlantısını iptal etti',
   'audit.action.message.removed_by_moderator': '{actor}, {author} kişisinin bir mesajını sildi',
+  'audit.action.workspace.forbidden_words_changed':
+    '{actor} yasaklı sözcükler listesini değiştirdi',
   'audit.action.workspace.renamed': '{actor} çalışma alanının adını {from} yerine {to} yaptı',
   'audit.action.workspace.urgent_messages_changed': '{actor} acil mesaj teslimini değiştirdi',
   'audit.action.workspace.urgent_messages_enabled': '{actor} acil mesajlara izin verdi',
@@ -4308,6 +4311,7 @@ export const tr = {
   'scheduled.failed': 'Gönderilemedi: {reason}',
   'scheduled.reason.channel': 'kanal artık yok ya da göremiyorsunuz',
   'scheduled.reason.member': 'artık kanalda değilsiniz',
+  'scheduled.reason.word': 'bu çalışma alanında izin verilmeyen bir sözcük içeriyor',
   'scheduled.reason.admins': 'bu kanala artık yalnızca yöneticiler yazabiliyor',
   'scheduled.reason.blocked': 'bu kişiyi engellediniz',
   'scheduled.reason.closed': 'bu konuşma kullanılamıyor',
@@ -4369,6 +4373,11 @@ export const tr = {
   // ── Hatalar: her neden için bir cümle, bütün ekranlarda ortak ──────────
   'failure.network': 'Bağlantınızı kontrol edip tekrar deneyin.',
   'failure.session': 'Oturumunuz sona erdi. Devam etmek için tekrar oturum açın.',
+  'failure.forbiddenWord':
+    'Bu çalışma alanında izin verilmeyen bir sözcük içeriyor. Değiştirip yeniden deneyin.',
+  'failure.forbiddenWordNamed':
+    '“{word}” sözcüğüne bu çalışma alanında izin verilmiyor. Değiştirip yeniden deneyin.',
+  'failure.forbiddenWordsLimit': 'Liste bu kadar sözcük alıyor. Önce birkaçını çıkarın.',
   'failure.twoFactor': 'Bu sunucu önce iki adımlı doğrulamayı açmanızı istiyor.',
   'failure.reauthenticate':
     'Oturumu kapatıp yeniden oturum açın, sonra tekrar deneyin: bu işlem yeniden oturum açılmasını ister.',
@@ -4698,6 +4707,25 @@ export const tr = {
   'settings.timeZone.save': 'Saat dilimini kaydet',
   'settings.timeZone.invalid': 'Bu saat dilimini tanımıyoruz.',
   'settings.timeZone.failed': 'Saat dilimi değiştirilemedi.',
+  'settings.forbiddenWords.title': 'Yasaklı sözcükler',
+  'settings.forbiddenWords.description':
+    'Bunlardan birini içeren bir mesaj, kanal adı ya da kanal konusu kabul edilmez; yazana hangisi olduğu söylenir. Yalnızca tam sözcükler aranır; büyük-küçük harf ve yaygın gizleme yolları fark etmez. Daha önce yazılanlar kalır.',
+  'settings.forbiddenWords.add': 'Eklenecek sözcükler',
+  'settings.forbiddenWords.hint':
+    'Virgülle ayırın. Bir girdi birkaç sözcük olabilir; liste en çok {max} girdi alır.',
+  'settings.forbiddenWords.full': 'Liste {max} sözcük alır ve dolu.',
+  'settings.forbiddenWords.submit': 'Ekle',
+  'settings.forbiddenWords.none': 'Yasaklı sözcük yok.',
+  'settings.forbiddenWords.starter': 'Hazır listeyi ekle',
+  'settings.forbiddenWords.starterAdded': {
+    other: 'Listede artık {count} sözcük var. İstemediklerinizi çıkarın.',
+  },
+  'settings.forbiddenWords.list': 'Yasaklı sözcükler',
+  'settings.forbiddenWords.remove': '“{word}” sözcüğüne izin ver',
+  'settings.forbiddenWords.added': 'Kaydedildi.',
+  'settings.forbiddenWords.removed': '“{word}” sözcüğüne yeniden izin veriliyor.',
+  'settings.forbiddenWords.invalid': 'Her girdi en az iki harf, en çok {max} karakter olmalı.',
+  'settings.forbiddenWords.failed': 'Liste değiştirilmedi.',
   'settings.general.urgentMessages.title': 'Mesaj teslimi',
   'settings.general.urgentMessages.allow': 'Acil mesajlara izin ver',
   'settings.general.urgentMessages.hint':

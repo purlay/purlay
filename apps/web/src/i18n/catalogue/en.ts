@@ -1247,6 +1247,7 @@ export const en = {
   'audit.action.identity.linked': '{actor} linked their company identity',
   'audit.kind.identity.unlinked': 'Company identity unlinked',
   'audit.action.identity.unlinked': '{actor} unlinked their company identity',
+  'audit.kind.workspace.forbidden_words_changed': 'Forbidden words changed',
   'audit.kind.workspace.renamed': 'Workspace renamed',
   'audit.kind.workspace.urgent_messages_changed': 'Urgent message delivery changed',
   'audit.kind.workspace.time_zone_changed': 'Workspace time zone changed',
@@ -1380,6 +1381,7 @@ export const en = {
   'audit.action.invitation.created': '{actor} made an invitation link',
   'audit.action.invitation.revoked': '{actor} revoked an invitation link',
   'audit.action.message.removed_by_moderator': '{actor} deleted a message by {author}',
+  'audit.action.workspace.forbidden_words_changed': '{actor} changed the list of forbidden words',
   'audit.action.workspace.renamed': '{actor} renamed the workspace from {from} to {to}',
   'audit.action.workspace.urgent_messages_changed': '{actor} changed urgent message delivery',
   'audit.action.workspace.urgent_messages_enabled': '{actor} allowed urgent messages',
@@ -4404,6 +4406,7 @@ export const en = {
   'scheduled.failed': 'Failed: {reason}',
   'scheduled.reason.channel': 'the channel is gone or you can no longer see it',
   'scheduled.reason.member': 'you are no longer in the channel',
+  'scheduled.reason.word': 'it holds a word this workspace does not allow',
   'scheduled.reason.admins': 'only admins can post in this channel now',
   'scheduled.reason.blocked': 'you blocked this person',
   'scheduled.reason.closed': 'this conversation is not available',
@@ -4467,6 +4470,11 @@ export const en = {
   // ── Failures: one sentence per cause, shared by every screen ────────────
   'failure.network': 'Check your connection and try again.',
   'failure.session': 'Your session ended. Sign in again to carry on.',
+  'failure.forbiddenWord':
+    'This holds a word this workspace does not allow. Change it and try again.',
+  'failure.forbiddenWordNamed':
+    '“{word}” is not allowed in this workspace. Change it and try again.',
+  'failure.forbiddenWordsLimit': 'That is as many words as the list holds. Take some off first.',
   'failure.twoFactor': 'This server asks you to turn on two-step verification first.',
   'failure.reauthenticate':
     'Sign out and sign in again, then try once more: this needs a fresh sign-in.',
@@ -4796,6 +4804,27 @@ export const en = {
   'settings.timeZone.save': 'Save time zone',
   'settings.timeZone.invalid': 'That is not a time zone we know.',
   'settings.timeZone.failed': 'Could not change the time zone.',
+  'settings.forbiddenWords.title': 'Forbidden words',
+  'settings.forbiddenWords.description':
+    'A message, or the name or topic of a channel, that holds one of these is refused, and its writer is told which. Whole words only, in any case and through common disguises. What was written before stays.',
+  'settings.forbiddenWords.add': 'Words to add',
+  'settings.forbiddenWords.hint':
+    'Separate them with commas. An entry can be a phrase, up to {max} in all.',
+  'settings.forbiddenWords.full': 'The list holds {max} words, and is full.',
+  'settings.forbiddenWords.submit': 'Add',
+  'settings.forbiddenWords.none': 'No word is forbidden.',
+  'settings.forbiddenWords.starter': 'Add the starter list',
+  'settings.forbiddenWords.starterAdded': {
+    one: 'The list now holds {count} word. Take off what you do not want.',
+    other: 'The list now holds {count} words. Take off what you do not want.',
+  },
+  'settings.forbiddenWords.list': 'Forbidden words',
+  'settings.forbiddenWords.remove': 'Allow “{word}”',
+  'settings.forbiddenWords.added': 'Saved.',
+  'settings.forbiddenWords.removed': '“{word}” is allowed again.',
+  'settings.forbiddenWords.invalid':
+    'Each entry needs two letters or more, and {max} characters at most.',
+  'settings.forbiddenWords.failed': 'The list was not changed.',
   'settings.general.urgentMessages.title': 'Message delivery',
   'settings.general.urgentMessages.allow': 'Allow urgent messages',
   'settings.general.urgentMessages.hint':

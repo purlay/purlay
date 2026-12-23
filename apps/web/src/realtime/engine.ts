@@ -107,6 +107,8 @@ export interface PendingMessage {
   readonly delivery: Delivery;
   /** Why it failed, as a code a screen turns into words (`data/failure.ts`); null while it has not. */
   readonly reason: FailureCode | null;
+  /** The word of the workspace's list the server refused it for (`FORBIDDEN_WORD`, D-480); absent otherwise. */
+  readonly forbiddenWord?: string;
   /** The uploads it carries, drawn on its row before the server has it (D-109 §7). */
   readonly attachments: readonly Attachment[];
   /** Asked for beyond the usual (#1381); absent is normal. */
@@ -402,7 +404,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const dropUnsent = (channelIds: readonly string[]): void => {
     drop(store.getState().pending.filter((p) => channelIds.includes(p.channelId)));
   };
-  const fail = (id: string, reason: FailureCode): void => {
+  const fail = (id: string, reason: FailureCode, forbiddenWord?: string): void => {
     // The channel is gone: no retry can send it, and no screen shows it (#521).
     const failing = find(id);
     if (reason === 'CHANNEL_NOT_FOUND' && failing !== undefined) {
@@ -411,7 +413,12 @@ export const createEngine = (options: EngineOptions): Engine => {
     }
     timers.get(id)?.();
     timers.delete(id);
-    if (find(id) !== undefined) update(id, { delivery: 'failed', reason });
+    if (find(id) !== undefined)
+      update(id, {
+        delivery: 'failed',
+        reason,
+        ...(forbiddenWord === undefined ? {} : { forbiddenWord }),
+      });
   };
 
   // Ids made by `remint`: a second refusal of one of these is a failure for the person, never another try.
@@ -486,7 +493,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (!current()) return;
       const code = codeOf(error);
       if (!UNREACHED.has(code)) {
-        fail(pending.id, code);
+        fail(pending.id, code, (isApiError(error) ? error.forbiddenWord : null) ?? undefined);
         return;
       }
       // Wanting a server is not yet a failure: the send stays `sending` until its three seconds are
@@ -748,7 +755,11 @@ export const createEngine = (options: EngineOptions): Engine => {
           // costs the room a hint and nothing else; the channel itself is told by its own frames.
         } else if (refId !== undefined && find(refId) !== undefined) {
           if (frame.data.code === 'INVALID_MESSAGE_ID' && remint(refId)) return;
-          fail(refId, frame.data.code);
+          fail(
+            refId,
+            frame.data.code,
+            frame.data.code === 'FORBIDDEN_WORD' ? frame.data.details.word : undefined,
+          );
         } else if (refId !== undefined && reported.delete(refId)) {
           // A refused subscription the connection already told us about.
         } else if (

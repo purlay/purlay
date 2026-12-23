@@ -179,6 +179,7 @@ const failureOf = (
     body.code === 'LINK_CYCLE' ? body.details.path : null,
     body.code === 'LINK_EXISTS' ? body.details.link : null,
     body.code === 'WIP_LIMIT_REACHED' ? body.details : null,
+    body.code === 'FORBIDDEN_WORD' ? body.details.word : null,
   );
 };
 

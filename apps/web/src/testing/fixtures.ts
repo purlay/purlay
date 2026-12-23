@@ -150,6 +150,8 @@ export const aSignedInApi = (overrides: Partial<Api> = {}): Api =>
     missedMail: () => Promise.resolve({ on: false, available: false }),
     // And whom they block, which a profile shows (D-478): nobody, unless a test says.
     blockedPeople: () => Promise.resolve([]),
+    // And the words the workspace does not allow (D-480), on its General page: none, unless a test says.
+    forbiddenWords: () => Promise.resolve({ words: [] }),
     // A server without a GitHub App: nothing of issues is offered (D-246).
     githubApp: () => Promise.resolve({ available: false, installation: null, authorization: null }),
     ...overrides,

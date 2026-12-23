@@ -321,7 +321,7 @@ export const API_CLI: readonly Mutation[] = [
   },
   {
     id: 'latency-another-number-counts-as-a-repeat',
-    why: 'a number that stalls on the second look fails a run whose first look flagged another: identical code failed so in 7 jobs of 403 (D-477)',
+    why: 'a number that stalls on the second look fails a run whose first look flagged another: identical code failed so in 6 jobs of 403 (D-477)',
     file: 'apps/api/src/cli/budget-latency.ts',
     find: 'regressedTwice = first.filter((name) => again.over.includes(name));',
     replace: 'regressedTwice = again.over;',

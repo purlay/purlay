@@ -7,11 +7,13 @@ change on one runner, and measures a regression again (D-227). It kept failing c
 merge queue's entries of #2047, #2206 and #2363 among them.
 
 **What was measured.** The log of every `api-measurements` job that measured, from 2026-12-16 to 12-23: 403 of them.
+GitHub lists 420, 65 of them over on the first look: running a workflow's failed jobs again lists its other jobs a second time under
+new ids, and those 17 copies, 3 of them over, are counted once here.
 
-- 62 (15.4%) regressed on the first look and 20 (5.0%) on the second too, and failed. **None of the 20 is known to be a
-  slowdown**: 11 passed on another run of the identical commit, 6 on a later commit of their branch, and the other three are
+- 62 (15.4%) regressed on the first look and 19 (4.7%) on the second too: 18 failed, and one was cancelled with the regression
+  already printed. **None of the 19 is known to be a slowdown**: 11 passed on another run of the identical commit, 5 on a later commit of their branch, and the other three are
   those entries, which merged when they were queued again.
-- In 7 of the 20 **the second look flagged another number than the first**. About twelve are judged, any one over was a
+- In 6 of the 19 **the second look flagged another number than the first**. About twelve are judged, any one over was a
   regression, and so one stall on each look failed the run.
 - In the other 13 the same number was over twice, while the job's other numbers stood where main's did (0.9 to 1.1 times): it is one
   number's noise and not a slow machine. **Both looks stand on one measurement of main.** In six of the 13 that was among
@@ -27,15 +29,15 @@ merge queue's entries of #2047, #2206 and #2363 among them.
 - The limits are untouched: 1.5 times, 10 or 20 ms of spread, the 20 ms floor (D-267, D-333). On a developer's machine, with no main
   to ask, a number over on both looks fails.
 - Main failing to be measured, main lacking the number, or a record that names none, is a failure and never a pass.
-- Starvation (`MODULES.md` §7) is judged as it was: none of the 20 came from it.
+- Starvation (`MODULES.md` §7) is judged as it was: none of the 19 came from it.
 
 **The replay.** The logs hold no second measurement of main, so what it clears is modelled: jobs drawn from main's own trials in 286
 kept artifacts, one real phase at a time, so that a stall that lasted a phase still does. The two ends of each range are the
-trials as recorded and with a fifth more scatter; they stand on either side of the 15.4% and 5.0% the real jobs had.
+trials as recorded and with a fifth more scatter; they stand on either side of the 15.4% and 4.7% the real jobs had.
 
-| | Real jobs failed | Drawn, identical code | One number, 1.5 times | 2 times | 3 times | Every number, 1.5 times | 2 times |
+| | Real jobs over | Drawn, identical code | One number, 1.5 times | 2 times | 3 times | Every number, 1.5 times | 2 times |
 |---|---|---|---|---|---|---|---|
-| Any number on the second look (before) | 20 of 403 | 3.4–6.6% | 29–30% | 80–83% | 95–97% | 99% | 100% |
+| Any number on the second look (before) | 19 of 403 | 3.4–6.6% | 29–30% | 80–83% | 95–97% | 99% | 100% |
 | The same number twice | 13 of 403 | 3.0–5.4% | 28% | 79–82% | 94–97% | 94% | 100% |
 | The same, the machine taken out (D-473) | — | 2.3–4.2% | 21% | 77–81% | 94–96% | **4–7%** | **49–56%** |
 | **The same, then main again (chosen)** | — | **0.15–0.5%** | 17% | 76–80% | 93–96% | 83–84% | 100% |
@@ -46,8 +48,13 @@ is now caught one in six, and a slowdown of a half in every number falls from 99
 four points for one number and nothing for all.
 
 **The model flatters the third look**, for it knows no number that stays high for a whole job. Put to the 13 real jobs, with main's
-second value taken from what main measured in the others, two to six of them would still fail: **0.6 to 1.5% of jobs, from 5.0%**.
+second value taken from what main measured in the others, two to six of them would still fail: **0.6 to 1.5% of jobs, from 4.7%**.
 That is the figure to expect.
+
+**What it does not see** is a slowdown that builds up in small steps, for each change is compared with the commit before it. A step of
+20% in one number was caught 3.1% of the time and is now caught 0.6%; five of them, 2.5 times as slow in all, were caught about 15% of
+the time and now about 3%. No limit on one step can see that. #2415 (v0.21.0, not built yet) is to measure main against the last release every
+week.
 
 The only jobs that did measure main twice are #1908's: six of identical code and three with 60 ms added to a link's write. With one
 runner's four phases given their roles in every order, the identical ones failed 6 of 144 times before, 2 by the same number

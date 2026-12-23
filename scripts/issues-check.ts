@@ -25,7 +25,7 @@ import {
 } from './board-github';
 import { misplannedIn, missingFrom, type BoardIssue } from './board-rules';
 import { defaultRepairs, noteRepairs, type DefaultPorts } from './issues-check-run';
-import { applyRepairs, mostRepairs, say } from './repairs';
+import { applyRepairs, areTooMany, mostRepairs, say } from './repairs';
 
 const [asked, ...rest] = process.argv.slice(2);
 const comment = asked === '--comment';
@@ -106,7 +106,7 @@ orLater(() => {
   try {
     applyRepairs(notes, {
       dryRun,
-      most: defaults.length > most ? most : most - defaults.length,
+      most: areTooMany(defaults.length, most) ? most : Math.max(0, most - defaults.length),
       say,
       leaveRest: true,
     });

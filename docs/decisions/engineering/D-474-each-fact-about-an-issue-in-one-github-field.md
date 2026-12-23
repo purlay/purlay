@@ -79,7 +79,7 @@ be done by hand, and nothing is done wrongly by itself). Beside the stages and t
 
 What holds them all (`scripts/repairs.ts`): one step makes 20 repairs at most, a comment on an issue being one. More defaults or
 labels than that are a sign that something was read wrong: none is made, the job fails and lists them, and if they are right the
-workflow is started by hand with a higher limit, 100 at most. Comments and authors past the limit wait for the next run, which finds
+workflow is started by hand with a higher limit, 100 at most; a longer list is done a hundred a run, by as many runs with 100. Comments and authors past the limit wait for the next run, which finds
 them again. One repair that fails keeps no other waiting, and the job is red at the end. The handover has GitHub's own count as its limit instead. What a repair writes over is read
 again right before the write, a list shorter than GitHub's own count writes nothing, each repair is a line on the run's page, and
 `--dry-run` takes the same path. Writing the stages is no repair: they are derived whole at every run and nobody sets them.
@@ -89,7 +89,8 @@ is refused for the hourly allowance did not work, so it ends red. The alarm's ow
 all the same. GitHub calls a job that ran out of time
 `cancelled`, as it does one that gave way to a newer run (measured on a runner, 2026-12-23); only the second has no steps, so that
 is what is looked at. A daily run that GitHub no longer starts cannot say so itself, so the alarm also looks when an issue is opened
-or closed: no scheduled run of the last 48 hours that is not broken is an alarm too. With the whole workflow disabled, or no such event, nothing looks.
+or closed: no run of the last 50 hours that is not broken is an alarm too (two days, and two hours for a late start). A run
+by hand counts when it did all the work, so what it closed stays closed; one that did not says nothing. With the whole workflow disabled, or no such event, nothing looks.
 
 **An issue a script opens is complete** (`scripts/file-issue-run.ts`): the release's own, and the weekly mutation run's, which goes to the
 version under way. `gh issue create` has no flag for the organization's fields, so they are set right after, and the type

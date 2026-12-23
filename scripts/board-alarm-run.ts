@@ -8,8 +8,10 @@ export interface Job {
   readonly steps: number;
 }
 
-/** A daily run: when it was made, and its jobs. */
+/** A run of the daily work: when it was made, and its jobs. */
 export interface DailyRun {
+  /** Started by a person and not by GitHub: it counts only when it did all the work. */
+  readonly byHand: boolean;
   readonly at: string;
   readonly jobs: readonly Job[];
 }
@@ -34,10 +36,11 @@ const isBroken = ({ jobs }: DailyRun): boolean =>
 const isDone = ({ jobs }: DailyRun): boolean =>
   DAILY_JOBS.every((name) => jobs.some((job) => job.name === name && job.conclusion === 'success'));
 
-const LATE_MS = 48 * 3_600_000;
+/** Two days, and two hours for GitHub to start a run late: one broken day is no alarm the day after. */
+const LATE_MS = 50 * 3_600_000;
 
 export interface Look {
-  /** The runs GitHub started by itself, the newest first, and this one before them when it does the daily work. */
+  /** The runs of the daily work, the newest first, with this one before them when it is one. */
   readonly runs: readonly DailyRun[];
   readonly now: Date;
   /** The number of the alarm's open issue. */
@@ -49,7 +52,8 @@ export interface Look {
  * not broken, which is how it shows that GitHub starts none any more. A run that did all its work ends the alarm; one that
  * gave way is no proof that it works.
  */
-export const alarmFor = ({ runs, now, open }: Look): 'open' | 'update' | 'close' | 'none' => {
+export const alarmFor = ({ runs: all, now, open }: Look): 'open' | 'update' | 'close' | 'none' => {
+  const runs = all.filter((run) => !run.byHand || isDone(run));
   const [last, before] = runs;
   const late = !runs.some((run) => now.getTime() - Date.parse(run.at) <= LATE_MS && !isBroken(run));
   const twice = last !== undefined && before !== undefined && isBroken(last) && isBroken(before);

@@ -135,6 +135,26 @@ describe('integration: the list of blocked people', () => {
     });
   });
 
+  test('read by a session limited to one company’s workspace: those of that workspace, and nobody else', async () => {
+    await withRollback(async (tx) => {
+      const room = await aRoom(tx, ['alice', 'bob']);
+      const elsewhere = await aRoom(tx, ['mallory']);
+      const [alice, bob] = [member(room, 'alice'), member(room, 'bob')];
+      const mallory = member(elsewhere, 'mallory');
+      await tx
+        .insertInto('workspace_members')
+        .values({ workspace_id: mallory.context.workspaceId, user_id: bob.userId, role: 'member' })
+        .execute();
+      await blockPerson(tx, clock, bob.userId, alice.userId);
+      await blockPerson(tx, clock, bob.userId, mallory.userId);
+      const seenFrom = async (companyWorkspaceId?: string): Promise<string[]> =>
+        (await blockedPeople(tx, bob.userId, { companyWorkspaceId })).map(({ user }) => user.id);
+      expect((await seenFrom()).sort()).toEqual([alice.userId, mallory.userId].sort());
+      expect(await seenFrom(alice.context.workspaceId)).toEqual([alice.userId]);
+      expect(await seenFrom(mallory.context.workspaceId)).toEqual([mallory.userId]);
+    });
+  });
+
   test('holds at most its bound, and somebody on it can still be asked for', async () => {
     await withRollback(async (tx) => {
       const room = await aRoom(tx, ['alice', 'bob', 'carol']);

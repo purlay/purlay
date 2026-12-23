@@ -147,6 +147,14 @@ describe('integration: company socket authority', () => {
     expect(await project(identity, pong, signal)).toEqual(pong);
     const ended: ServerFrame = { event: 'SESSION_ENDED', data: { reason: 'signed-out' }, ts: 2 };
     expect(await project(identity, ended, signal)).toEqual(ended);
+    // A block is told to every session of the person; one limited to a company hears only of its own workspace's people.
+    const block = (userId: string): ServerFrame => ({
+      event: 'BLOCKS_UPDATED',
+      data: { userId, blocked: true },
+      ts: 2,
+    });
+    expect(await project(identity, block(identity.userId), signal)).toEqual(block(identity.userId));
+    expect(await project(identity, block(crypto.randomUUID()), signal)).toBeUndefined();
     const ownRow = await clone.db
       .selectFrom('channels')
       .select('id')

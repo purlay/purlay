@@ -5,6 +5,7 @@ import {
   cloneIntegrationDatabase,
   DROP_HOOK_MS,
   type ClonedDatabase,
+  sql,
 } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
 import { NO_SESSION_LIFETIME } from '../../../modules/auth/session-lifetime';
@@ -14,6 +15,7 @@ import { aRoom } from '../../../testing/rooms';
 import { aSession } from '../../../testing/signed-in';
 import { blockPerson, unblockPerson } from '../blocks/blocks';
 import { sendMessage } from '../messages/messages';
+import { wordsWithheld, withoutWords } from './withheld-frames';
 import { workspaceFrameProjector } from './workspace-delivery';
 
 let cloned: ClonedDatabase;
@@ -157,5 +159,32 @@ describe('integration: a live frame about somebody the recipient blocks', () => 
 
     await atomicallyOn(db)(async (tx) => await unblockPerson(tx, bob.userId, alice.userId));
     for (const frame of every) expect(await heard(frame)).toEqual([frame, frame, frame]);
+  });
+
+  test('a frame that carries nobody’s words is withheld from nobody', async () => {
+    const frames: ServerFrame[] = [
+      { event: 'ACK', data: { channels: [] }, ts },
+      { event: 'ERROR', data: { code: 'RATE_LIMITED', message: 'Slow down.' }, ts },
+      { event: 'PONG', data: {}, ts },
+      { event: 'SESSION_ENDED', data: { reason: 'signed-out' }, ts },
+      { event: 'BLOCKS_UPDATED', data: { userId: crypto.randomUUID(), blocked: true }, ts },
+    ];
+    const channelId = crypto.randomUUID();
+    frames.push({
+      event: 'CHANNEL_STATE',
+      data: {
+        channelId,
+        state: { lastReadMessageId: null, unreadCount: 0, unreadMentionCount: 0 },
+      },
+      version: 1,
+      ts,
+    });
+    for (const frame of frames) {
+      const asked = await sql<{ withheld: boolean }>`
+        select ${wordsWithheld(frame, sql`${crypto.randomUUID()}::uuid`)} as withheld
+      `.execute(cloned.db);
+      expect(asked.rows).toEqual([{ withheld: false }]);
+      expect(withoutWords(frame)).toBeUndefined();
+    }
   });
 });

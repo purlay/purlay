@@ -79,6 +79,12 @@ const MUTATIONS: Rule = {
   why: 'the mutation list is applied by `mutations-changed` and the weekly run; nothing else imports it',
 };
 
+/** The list alone: `scripts/size-ceilings.mjs`, which reads it, stays an input like every other script. */
+const SIZE_CEILINGS: Rule = {
+  glob: 'scripts/size-ceilings.json',
+  why: 'the size ceilings are read by lint, `size:ratchet`, `size:lower` and `verify:enforcement`: `static` and the `scripts` tests run those, no proven job does',
+};
+
 /** The client built, the API and its seed started, Playwright's `*.e2e.ts` run: what none of that reads. */
 const BROWSER_TESTS: readonly Rule[] = [
   {
@@ -92,6 +98,7 @@ const BROWSER_TESTS: readonly Rule[] = [
   DECISIONS,
   ...WORKING_DOCUMENTS,
   MUTATIONS,
+  SIZE_CEILINGS,
 ];
 
 /**
@@ -129,6 +136,7 @@ export const FAMILIES = {
     },
     ...WORKING_DOCUMENTS,
     MUTATIONS,
+    SIZE_CEILINGS,
   ],
   // The API's latency against the base measured on the same runner: a real API and database, no client, no test file,
   // nothing the processes it starts do not import (D-442; `ci-proof.test.ts` walks their imports).
@@ -164,6 +172,7 @@ export const FAMILIES = {
       why: 'the browser measurement’s budget, run by the browser legs; nothing the latency job starts imports it',
     },
     MUTATIONS,
+    SIZE_CEILINGS,
   ],
   // The `web` area of the suite: `apps/web`'s `bun test` files, which load the client and the packages.
   'schema-web': [
@@ -186,6 +195,7 @@ export const FAMILIES = {
     DECISIONS,
     ...WORKING_DOCUMENTS,
     MUTATIONS,
+    SIZE_CEILINGS,
   ],
 } as const satisfies Record<string, readonly Rule[]>;
 

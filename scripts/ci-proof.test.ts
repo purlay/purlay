@@ -163,6 +163,19 @@ describe('the fingerprint of what a job reads', () => {
     expect(excludes('api-measurements', 'apps/api/src/testing/module-new.ts')).toBe(false);
   });
 
+  test('no proven job runs again for a lowered size ceiling, and each does for the script that reads the list', () => {
+    const tree = [...TREE, file('scripts/size-ceilings.json'), file('scripts/size-ceilings.mjs')];
+    const changedIn = (path: string): TrackedFile[] =>
+      tree.map((entry) => (entry.path === path ? { ...entry, blob: '0'.repeat(40) } : entry));
+    for (const family of Object.keys(FAMILIES) as Family[]) {
+      const before = fingerprintOf(tree, family);
+      expect(fingerprintOf(changedIn('scripts/size-ceilings.json'), family), family).toBe(before);
+      expect(fingerprintOf(changedIn('scripts/size-ceilings.mjs'), family), family).not.toBe(
+        before,
+      );
+    }
+  });
+
   test('changes for a document a family does read', () => {
     expect(fingerprintOf(changed('docs/MODULES.md'))).not.toBe(fingerprintOf(TREE));
     expect(fingerprintOf(changed('apps/web/e2e/login.e2e.ts'))).not.toBe(fingerprintOf(TREE));
@@ -222,6 +235,7 @@ describe('what each family leaves out', () => {
     'docs/spikes/**': /docs\/spikes/,
     'docs/runbooks/**': /docs\/runbooks/,
     'scripts/mutations/**': /scripts\/mutations\/|['"`]\.\/mutations\//,
+    'scripts/size-ceilings.json': /size-ceilings\.json/,
     'apps/web/e2e/**': /apps\/web\/e2e|['"`]\.\.?\/e2e['"`/]/,
     'apps/api/**': /apps\/api\/|@purlay\/api\b/,
     'apps/web/**': /apps\/web\/|@purlay\/web\b/,
@@ -272,6 +286,12 @@ describe('what each family leaves out', () => {
         'scripts/{check-docs.py,check-docs-copy.ts,decisions.ts,verify-enforcement.ts,restore-rehearsal.sh,mutation-selection.ts}',
       named: '*',
       why: 'the documents check and the copy its tests plant defects in, the decision commands, the enforcement check, the rehearsal and the mutation selection: `static`, `documents` and their own jobs run them, not this family',
+    },
+    {
+      family: 'browser',
+      files: 'scripts/{size-ceilings.mjs,size-ratchet.ts}',
+      named: 'scripts/size-ceilings.json',
+      why: 'the reader lint imports and the ratchet’s command: `static` runs both, no browser leg does',
     },
     {
       family: 'module-suites',

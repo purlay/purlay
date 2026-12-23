@@ -58,7 +58,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
       aria-label={t('sidebar.label')}
       data-shell="sidebar"
       className={cn(
-        // The work face (the variable cut) down the whole column, as on the rail and Projects' sidebar (QC m3e minor 21).
+        // Projects' focus rules down the whole column (`work-type`), as on the rail and Projects' sidebar.
         // One navigation family in every module (D-437): chat's ground, hover and edge, Projects' column too.
         'work-type flex w-sidebar shrink-0 flex-col bg-nav-surface',
         overlay ? 'h-full' : 'border-r-hairline border-nav-border',

@@ -111,8 +111,7 @@
     background-color: var(--surface-100);
     color: var(--ink);
     font-family: var(--font-sans);
-    /* Inter's variable cut with its single-storey a (cv11), its optical size following the size: one cut in every module. */
-    font-feature-settings: 'cv11';
+    /* Inter's variable cut, its optical size following the size: one cut in every module (D-471). */
     font-optical-sizing: auto;
     font-kerning: normal;
     -webkit-font-smoothing: antialiased;

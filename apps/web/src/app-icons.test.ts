@@ -1,10 +1,10 @@
 /**
  * The installable application (D-230): the manifest, its pictures and the shell's links to them.
  *
- * Like the favicon, none of these can read a token — a launcher reads them outside the document — so
- * each colour is a literal bound here to the token it copies, and each picture is checked against the
- * mark it is drawn from (`scripts/app-icons.ts`, D-339): a changed mark or tile fails here until they are
- * drawn again.
+ * Like the favicon, none of these can read a token — a launcher reads them outside the document — so the
+ * manifest's colours are bound here to the tokens they copy, and each picture is checked against the mark and
+ * the ground it is drawn from (`scripts/app-icons.ts`, D-485): a changed one fails here until they are drawn
+ * again.
  */
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -138,10 +138,6 @@ describe('the manifest', () => {
 
   test('each icon is in public/, at the size it says', () => {
     for (const icon of manifest.icons) {
-      if (icon.type === 'image/svg+xml') {
-        expect(icon.src).toBe('/favicon.svg');
-        continue;
-      }
       const drawn = picture(icon.src);
       expect(`${String(drawn.width)}x${String(drawn.height)}`).toBe(icon.sizes);
     }
@@ -157,10 +153,6 @@ describe('the manifest', () => {
 
 /** The brand file's gradient for the stem, to say what colour the mark has at a point of it. */
 const brand = readFileSync(new URL('purlay-mark.svg', PUBLIC), 'utf8');
-/** How far the favicon draws the mark up from the brand file: `scale(…)` in the picture itself. */
-const MARK_SCALE = Number(
-  /scale\(([\d.]+)\)/.exec(readFileSync(new URL('favicon.svg', PUBLIC), 'utf8'))?.[1],
-);
 const stem = ((): { readonly at: (y: number) => number[] } => {
   const gradient =
     /<linearGradient id="stem"[^>]*y1="([\d.]+)"[^>]*y2="([\d.]+)"[^>]*>([\s\S]*?)<\/linearGradient>/.exec(
@@ -187,13 +179,32 @@ const channelsOf = (colour: string): number[] =>
 
 const ALL = ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png'];
 
-describe('the pictures are the mark on its tile, drawn again', () => {
-  const tile = tokenIn('on-accent', 'dark');
+/** What the revised logo's own pictures have (D-485): their ground from top to bottom, the mark's place and its size. */
+const GROUND = { top: '#ffffff', bottom: '#eef4fc' } as const;
+const NUDGE = 16;
+const MASKABLE_SCALE = 0.8;
 
+/** The ground's colour at a share of the picture's height, as the three channels. */
+const groundAt = (share: number): number[] => {
+  const bottom = channelsOf(GROUND.bottom);
+  return channelsOf(GROUND.top).map((top, index) => top + ((bottom[index] ?? 0) - top) * share);
+};
+
+const expectClose = (colour: string, want: readonly number[], tolerance: number): void => {
+  const got = channelsOf(colour);
+  for (const [index, value] of want.entries())
+    expect(Math.abs((got[index] ?? 0) - value)).toBeLessThanOrEqual(tolerance);
+};
+
+describe('the pictures are the mark on its ground, drawn again', () => {
   test.each(['/icon-192.png', '/icon-512.png'])('%s keeps its rounded corners', (src) => {
     const drawn = picture(src);
     expect(drawn.at(0, 0)).toBe('transparent');
-    expect(drawn.at(Math.floor(drawn.width / 10), Math.floor(drawn.height / 2))).toBe(tile);
+    expectClose(
+      drawn.at(Math.floor(drawn.width / 10), Math.floor(drawn.height / 2)),
+      groundAt(0.5),
+      2,
+    );
   });
 
   test.each(['/icon-maskable-512.png', '/apple-touch-icon.png'])(
@@ -201,42 +212,37 @@ describe('the pictures are the mark on its tile, drawn again', () => {
     (src) => {
       const drawn = picture(src);
       expect(drawn.opaque).toBe(true);
-      expect(drawn.at(0, 0)).toBe(tile);
-      expect(drawn.at(drawn.width - 1, drawn.height - 1)).toBe(tile);
+      expectClose(drawn.at(0, 0), groundAt(0), 2);
+      expectClose(drawn.at(drawn.width - 1, drawn.height - 1), groundAt(1), 2);
     },
   );
 
-  test.each(ALL)(
-    "%s draws the mark, in the brand file's colours, at the favicon's place",
-    (src) => {
-      const drawn = picture(src);
-      // A point inside the stem of the P, low in it, where nothing else is drawn over the stem.
-      const at = (source: number): number =>
-        Math.round((drawn.width * (512 + (source - 512) * MARK_SCALE)) / 1024);
-      const colour = drawn.at(at(333), at(790));
-      expect(colour).not.toBe(tile);
-      const got = channelsOf(colour);
-      const want = stem.at(790);
-      for (const [index, value] of want.entries())
-        expect(Math.abs((got[index] ?? 0) - value)).toBeLessThanOrEqual(4);
-    },
-  );
+  test.each(ALL)("%s draws the mark, in the brand file's colours, at its place", (src) => {
+    const drawn = picture(src);
+    const scale = src.includes('maskable') ? MASKABLE_SCALE : 1;
+    // A point inside the stem of the P, low in it, where nothing else is drawn over the stem.
+    const at = (source: number, nudge = 0): number =>
+      Math.round((drawn.width * (512 + nudge + (source - 512) * scale)) / 1024);
+    expectClose(drawn.at(at(320, NUDGE), at(780)), stem.at(780), 4);
+  });
 
-  test.each(['/icon-maskable-512.png', '/apple-touch-icon.png'])(
-    '%s keeps the whole mark inside the maskable safe zone, a circle of 80 percent',
-    (src) => {
-      const drawn = picture(src);
-      const centre = (drawn.width - 1) / 2;
-      const reach = 0.4 * drawn.width;
-      let outside = 0;
-      for (let y = 0; y < drawn.height; y += 1) {
-        for (let x = 0; x < drawn.width; x += 1) {
-          if (drawn.at(x, y) !== tile && Math.hypot(x - centre, y - centre) > reach) outside += 1;
-        }
+  test('the maskable picture keeps the whole mark inside its safe zone, a circle of 80 percent', () => {
+    const drawn = picture('/icon-maskable-512.png');
+    const centre = (drawn.width - 1) / 2;
+    const reach = 0.4 * drawn.width;
+    let marked = 0;
+    let outside = 0;
+    for (let y = 0; y < drawn.height; y += 1) {
+      for (let x = 0; x < drawn.width; x += 1) {
+        // The ground is never less red than its bottom edge; every colour of the mark is.
+        if ((channelsOf(drawn.at(x, y))[0] ?? 0) >= 230) continue;
+        marked += 1;
+        if (Math.hypot(x - centre, y - centre) > reach) outside += 1;
       }
-      expect(outside).toBe(0);
-    },
-  );
+    }
+    expect(marked).toBeGreaterThan(0);
+    expect(outside).toBe(0);
+  });
 });
 
 describe('the shell', () => {

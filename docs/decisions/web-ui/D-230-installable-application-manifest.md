@@ -1,5 +1,7 @@
 # D-230. Purlay installs as an application: a manifest, pictures drawn from the favicon, and no offline copy — builds on D-51, D-126, D-148; closes #89
 
+*Amended by D-485: the pictures stand on the revised logo's ground, and the manifest lists the PNGs alone.*
+
 **Decided (the owner gave the decision to the maintainer, 2026-10-31).** D-51 made mobile an installable web
 application, and iOS delivers Web Push only to a site added to the Home Screen (16.4+). Purlay had no manifest, so
 an iPhone could not install it and with Purlay closed heard nothing, whatever the person turned on.

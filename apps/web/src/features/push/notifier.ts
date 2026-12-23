@@ -36,7 +36,7 @@ export interface Notifier {
 }
 
 /** Where the picture beside a notice comes from: the product's own mark. */
-const ICON = '/favicon.svg';
+const ICON = '/icon-192.png';
 
 /** The browser's, or `null` where it has no notifications. */
 export const browserNotifier = (): Notifier | null => {

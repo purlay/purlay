@@ -2392,6 +2392,15 @@
   @media (width < 720px) {
     font-size: var(--text-lg);
   }
+  & [data-ground='light'] {
+    display: none;
+  }
+  :root[data-theme='light'] & [data-ground='light'] {
+    display: block;
+  }
+  :root[data-theme='light'] & [data-ground='dark'] {
+    display: none;
+  }
 }
 
 @utility sign-in-lede {

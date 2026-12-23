@@ -4,8 +4,8 @@
  * moment: a copy of the card fades on a ground of the sign-in page's own colours, which clears once the mark has joined, so the
  * workspace is drawn and reading under it the whole time. A press or a key clears it at once (`ui/moment.ts`).
  *
- * The parts are the mark's own paths, read from the one file the page and the app icons draw (`public/purlay-mark.svg`), their
- * gradients renamed so they cannot meet another drawing's. Its stages are shares of `duration-moment-sign-in`
+ * The parts are the mark's own paths, read from the files the page draws (`public/purlay-mark.svg`, and `purlay-mark-dark.svg`
+ * where the theme is dark, D-485), their gradients renamed so they cannot meet another drawing's. Its stages are shares of `duration-moment-sign-in`
  * (`SIGN_IN_SHARES`), every move eased at both ends:
  *
  *   0       the card fades on the ground; the button narrows to its height, its words gone first
@@ -14,7 +14,8 @@
  *   .70     joined; the mark rests
  *   .76     the mark grows a little and fades as the ground clears onto the page, the two as one
  */
-import markSource from '../../../public/purlay-mark.svg?raw';
+import lightMark from '../../../public/purlay-mark.svg?raw';
+import darkMark from '../../../public/purlay-mark-dark.svg?raw';
 import {
   centreOf,
   movedBy,
@@ -37,6 +38,8 @@ const PARTS = [
   { x: -1200, y: -300, turn: 12 },
   { x: 1000, y: -1000, turn: 18 },
 ] as const;
+/** How many of the mark's paths draw each part, back to front: the ribbon's end is a path of its own and flies with it. */
+const PATHS_OF_PARTS = [1, 1, 2] as const;
 /** The stages, as shares of the moment: long enough for the joining to be read. */
 export const SIGN_IN_SHARES = {
   /** The card's fade, and the button's words'. */
@@ -68,18 +71,21 @@ const LEAVING_SCALE = 1.12;
 
 interface MarkParts {
   readonly defs: Element;
-  readonly paths: readonly Element[];
+  /** A group for each of `PARTS`, holding its paths. */
+  readonly groups: readonly Element[];
 }
 
-/** The mark's parts and gradients, read once and copied for each moment. */
-let markParts: MarkParts | null = null;
+/** The mark's parts and gradients, by the file they are from, read once and copied for each moment. */
+const markParts = new Map<string, MarkParts>();
 
 const partsOfMark = (): MarkParts => {
-  if (markParts !== null) return markParts;
-  const mark = new DOMParser().parseFromString(markSource, 'image/svg+xml');
+  const source = document.documentElement.dataset['theme'] === 'light' ? lightMark : darkMark;
+  const read = markParts.get(source);
+  if (read !== undefined) return read;
+  const mark = new DOMParser().parseFromString(source, 'image/svg+xml');
   const defs = mark.querySelector('defs');
   const paths = [...mark.querySelectorAll('g > path')];
-  if (defs === null || paths.length !== PARTS.length)
+  if (defs === null || paths.length !== PATHS_OF_PARTS.reduce((sum, count) => sum + count, 0))
     throw new Error('purlay-mark.svg is drawn in three parts with their gradients');
   // Renamed, so the layer's gradients are never another drawing's of the same name.
   for (const gradient of defs.querySelectorAll('[id]')) gradient.id = `moment-${gradient.id}`;
@@ -87,8 +93,16 @@ const partsOfMark = (): MarkParts => {
     const fill = path.getAttribute('fill') ?? '';
     path.setAttribute('fill', fill.replace('url(#', 'url(#moment-'));
   }
-  markParts = { defs, paths };
-  return markParts;
+  let next = 0;
+  const groups = PATHS_OF_PARTS.map((count) => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.append(...paths.slice(next, next + count));
+    next += count;
+    return group;
+  });
+  const parts = { defs, groups };
+  markParts.set(source, parts);
+  return parts;
 };
 
 const fadeGround = (stage: MomentStage, ground: Element): Animation => {
@@ -173,7 +187,7 @@ const shrinkToPoint = (stage: MomentStage, fill: string, box: DOMRect): Animatio
 };
 
 const joinMark = (stage: MomentStage, box: DOMRect): Animation[] => {
-  const { defs, paths } = partsOfMark();
+  const { defs, groups } = partsOfMark();
   const middle = centreOf(box);
   const mark = document.createElement('div');
   Object.assign(mark.style, {
@@ -185,8 +199,8 @@ const joinMark = (stage: MomentStage, box: DOMRect): Animation[] => {
   const { partsStart, partsApart, flight, leave } = SIGN_IN_SHARES;
   const scale = MARK_SIDE / MARK_BOX;
   const flights = PARTS.map((from, index) => {
-    const part = paths[index]?.cloneNode(true);
-    if (!(part instanceof SVGPathElement)) throw new Error('the mark is drawn in paths');
+    const part = groups[index]?.cloneNode(true);
+    if (!(part instanceof SVGGElement)) throw new Error('the mark is drawn in groups of paths');
     const sheet = stage.sheet(middle, MARK_SIDE, MARK_BOX, mark);
     // The gradients once: every part's fill finds them by name.
     if (index === 0) sheet.append(defs.cloneNode(true));

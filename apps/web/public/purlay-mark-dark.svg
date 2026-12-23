@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="stem" gradientUnits="userSpaceOnUse" x1="320" y1="610" x2="320" y2="832">
+      <stop offset="0" stop-color="#0B72EC"/><stop offset="1" stop-color="#0F96F2"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="248" y1="0" x2="510" y2="0">
+      <stop offset="0" stop-color="#1F7DEE"/><stop offset="1" stop-color="#1973E9"/>
+    </linearGradient>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="330" y1="744" x2="470" y2="192">
+      <stop offset="0" stop-color="#4BA6EC"/><stop offset="0.35" stop-color="#6BB7F2"/><stop offset="0.76" stop-color="#90CAF7"/>
+    </linearGradient>
+    <linearGradient id="tip" gradientUnits="userSpaceOnUse" x1="560" y1="0" x2="248" y2="0">
+      <stop offset="0" stop-color="#90CAF7"/><stop offset="1" stop-color="#BFE1FB"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <path fill="url(#stem)" d="M248 690 L392 560 V760 C392 799.76 359.76 832 320 832 C280.24 832 248 799.76 248 760 Z"/>
+    <path fill="url(#fold)" d="M248 588 C248 528.35 296.35 480 356 480 H510 V540 L392 560 L248 690 Z"/>
+    <path fill="url(#ribbon)" d="M520 192 H560 C679.29 192 776 288.71 776 408 C776 527.29 679.29 624 560 624 H436 C356 624 288 672 248 744 V636 C300 543 396 480 510 480 H560 C599.76 480 632 447.76 632 408 C632 368.24 599.76 336 560 336 H520 Z"/>
+    <path fill="url(#tip)" d="M320 192 H560 V336 H320 C280.24 336 248 303.76 248 264 C248 224.24 280.24 192 320 192 Z"/>
+  </g>
+</svg>

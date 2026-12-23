@@ -1,31 +1,38 @@
 /**
- * The web application's pictures, all drawn from the owner's mark (`public/purlay-mark.svg`, D-339):
- * the tab icon, its waiting variant (D-148) and the installed application's pictures (D-230), which
- * a home screen cannot take as SVG. Run `bun run icons` after the mark or `scripts/app-icon-art.ts`
- * changes; `src/favicon.test.ts` and `src/app-icons.test.ts` fail until it is run.
+ * The web application's pictures, all drawn from the owner's mark by `app-icon-art.ts` (D-485): the tab icon,
+ * its waiting variant (D-148) and the installed application's pictures (D-230), which a home screen cannot take
+ * as SVG. Run `bun run icons` after the mark or `app-icon-art.ts` changes; `app-icon-art.test.ts` and
+ * `src/app-icons.test.ts` fail until it is run.
  *
- * - `favicon.svg`, `favicon-waiting.svg`: the mark on its tile, and with the dot over it.
- * - `icon-192.png`, `icon-512.png`: the favicon as it is, rounded, for launchers that draw no shape.
- * - `icon-maskable-512.png`, `apple-touch-icon.png`: the favicon without its rounding, full-bleed and
- *   opaque — the launcher or iOS cuts its own shape, and the mark lies inside the maskable safe zone.
+ * - `favicon.svg`, `favicon-waiting.svg`: the small mark, and with the dot at its corner.
+ * - `icon-192.png`, `icon-512.png`: the mark on its ground, rounded, for launchers that draw no shape.
+ * - `icon-maskable-512.png`, `apple-touch-icon.png`: full-bleed and opaque — the launcher or iOS cuts its own
+ *   shape; the maskable one is drawn smaller, inside the safe zone.
  */
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { favicon, fullBleed, readMark, waitingFavicon } from './app-icon-art';
+import { favicon, installedIcon, MASKABLE_SCALE, readMark, waitingFavicon } from './app-icon-art';
 
 const PUBLIC = new URL('../public/', import.meta.url);
-const brand = readFileSync(new URL('../public/purlay-mark.svg', import.meta.url), 'utf8');
-const mark = readMark(brand);
+const mark = readMark(readFileSync(new URL('purlay-mark.svg', PUBLIC), 'utf8'));
 
-const tab = favicon(mark);
-writeFileSync(new URL('favicon.svg', PUBLIC), tab);
-writeFileSync(new URL('favicon-waiting.svg', PUBLIC), waitingFavicon(mark));
+writeFileSync(new URL('favicon.svg', PUBLIC), favicon());
+writeFileSync(new URL('favicon-waiting.svg', PUBLIC), waitingFavicon());
 
+const rounded = installedIcon(mark, { rounded: true, scale: 1 });
 const ICONS = [
-  { file: 'icon-192.png', size: 192, svg: tab },
-  { file: 'icon-512.png', size: 512, svg: tab },
-  { file: 'icon-maskable-512.png', size: 512, svg: fullBleed(tab) },
-  { file: 'apple-touch-icon.png', size: 180, svg: fullBleed(tab) },
+  { file: 'icon-192.png', size: 192, svg: rounded },
+  { file: 'icon-512.png', size: 512, svg: rounded },
+  {
+    file: 'icon-maskable-512.png',
+    size: 512,
+    svg: installedIcon(mark, { rounded: false, scale: MASKABLE_SCALE }),
+  },
+  {
+    file: 'apple-touch-icon.png',
+    size: 180,
+    svg: installedIcon(mark, { rounded: false, scale: 1 }),
+  },
 ] as const;
 
 const browser = await chromium.launch();

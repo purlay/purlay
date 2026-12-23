@@ -1,18 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="stem" gradientUnits="userSpaceOnUse" x1="330" y1="550" x2="330" y2="876">
-      <stop stop-color="#0759EB"/><stop offset="1" stop-color="#0EA5EE"/>
+    <linearGradient id="stem" gradientUnits="userSpaceOnUse" x1="320" y1="610" x2="320" y2="832">
+      <stop offset="0" stop-color="#0750DC"/><stop offset="1" stop-color="#0A78EE"/>
     </linearGradient>
-    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="250" y1="500" x2="610" y2="500">
-      <stop stop-color="#15B8EE"/><stop offset=".52" stop-color="#0869DF"/><stop offset="1" stop-color="#09358F"/>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="248" y1="0" x2="510" y2="0">
+      <stop offset="0" stop-color="#0A4FC4"/><stop offset="1" stop-color="#09358F"/>
     </linearGradient>
-    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="270" y1="730" x2="690" y2="210">
-      <stop stop-color="#249FEC"/><stop offset=".52" stop-color="#78BDF2"/><stop offset="1" stop-color="#A8D4F7"/>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="330" y1="744" x2="470" y2="192">
+      <stop offset="0" stop-color="#0A7EE0"/><stop offset="0.35" stop-color="#1D93EC"/><stop offset="0.76" stop-color="#47ABF3"/>
+    </linearGradient>
+    <linearGradient id="tip" gradientUnits="userSpaceOnUse" x1="560" y1="0" x2="248" y2="0">
+      <stop offset="0" stop-color="#47ABF3"/><stop offset="1" stop-color="#7CC4F8"/>
     </linearGradient>
   </defs>
   <g>
-    <path fill="url(#stem)" d="M248 544 C248 487 294 441 351 441 H420 V745 C420 793 381 832 333 832 C286 832 248 794 248 746 Z"/>
-    <path fill="url(#fold)" d="M248 544 C248 487 294 441 351 441 H585 C600 441 612 453 612 468 V522 H510 C398 522 301 583 248 667 Z"/>
-    <path fill="url(#ribbon)" d="M324 192 H574 C686 192 776 283 776 395 C776 507 686 598 574 598 H438 C361 598 290 648 248 723 V613 C301 536 399 464 510 464 H574 C612 464 644 433 644 395 C644 357 612 326 574 326 H324 C282 326 248 296 248 259 C248 222 282 192 324 192 Z"/>
+    <path fill="url(#stem)" d="M248 690 L392 560 V760 C392 799.76 359.76 832 320 832 C280.24 832 248 799.76 248 760 Z"/>
+    <path fill="url(#fold)" d="M248 588 C248 528.35 296.35 480 356 480 H510 V540 L392 560 L248 690 Z"/>
+    <path fill="url(#ribbon)" d="M520 192 H560 C679.29 192 776 288.71 776 408 C776 527.29 679.29 624 560 624 H436 C356 624 288 672 248 744 V636 C300 543 396 480 510 480 H560 C599.76 480 632 447.76 632 408 C632 368.24 599.76 336 560 336 H520 Z"/>
+    <path fill="url(#tip)" d="M320 192 H560 V336 H320 C280.24 336 248 303.76 248 264 C248 224.24 280.24 192 320 192 Z"/>
   </g>
 </svg>

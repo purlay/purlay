@@ -1,5 +1,7 @@
 # D-148. An open tab in the background tells its person: a notice, a dot on its icon
 
+*Amended by D-485: the waiting icon's dot is set off by a gap in the mark, not by a white ring.*
+
 **Context.** With Purlay open in a tab that is not in front — another tab, another window — the only
 sign that something needed the person was `(N)` in the title (D-106, #491), which a pinned tab does not
 show and anybody can miss. Web Push (D-126) reaches a closed tab, but D-143 holds a push while the

@@ -48,6 +48,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/blocks/blocks.concurrency.integration.test.ts'],
   },
   {
+    id: 'block-seen-through-another-workspace',
+    why: 'whom a sign-in limited to one company’s workspace can see is decided by a workspace it does not reach',
+    file: 'apps/api/src/features/chat/blocks/blocks.ts',
+    find: "      query.where('workspaces.id', '=', companyWorkspaceId ?? ''),\n",
+    replace: '      query,\n',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
     id: 'block-theirs-stays-open',
     why: 'a person writes on to somebody who blocked them, who is never shown it',
     file: 'apps/api/src/features/chat/blocks/conversation.ts',

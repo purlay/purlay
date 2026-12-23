@@ -24,7 +24,7 @@ import {
 } from '../../../testing/rooms';
 import { openConversation } from '../channels/direct-messages';
 import { sendMessage } from '../messages/messages';
-import { blockPerson, unblockPerson } from './blocks';
+import { blockPerson, unblockPerson } from './blocks.testing';
 
 let cloned: ClonedDatabase;
 beforeAll(async () => {

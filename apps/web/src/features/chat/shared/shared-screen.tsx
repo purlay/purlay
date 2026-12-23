@@ -152,7 +152,13 @@ const SharedView = ({
         ]}
         onChange={(view) => {
           const { type, ...rest } = filters;
-          change({ ...rest, view, ...(view === 'files' && type !== undefined ? { type } : {}) });
+          const next = {
+            ...rest,
+            view,
+            ...(view === 'files' && type !== undefined ? { type } : {}),
+          };
+          // A tab is no step to go back over, as the inbox's are not.
+          navigate(sharedHref(workspace.slug, { ...next, q: draft.trim() }), { replace: true });
         }}
       >
         <form

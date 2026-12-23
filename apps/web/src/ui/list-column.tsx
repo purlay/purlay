@@ -3,10 +3,12 @@
  * for them, so the inbox, the open questions, search and saved read alike and none drifts into a layout of its own. The
  * page they stand on is `shell/list-page`.
  */
+import { useRef } from 'react';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { LoadingStatus, Skeleton } from './skeleton';
 import { SlideTrack } from './slide-track';
+import { useSlidingStrip } from './sliding-strip';
 
 interface ListCardProps {
   /** Above the card: what the rows are — a day, a channel. */
@@ -100,9 +102,9 @@ export interface ListFilterProps<V extends string> {
  * filters, in every list screen alike: the chosen one raised on a sunk track, the raised mark sliding to a
  * new choice as the header's Feed | Open questions does (D-247). On a phone it is the column's width, each
  * choice a finger tall, and the chosen one carries its own fill, as the sliding mark is not drawn there.
- * There the choices say only their words, each as wide as its word needs and the rest of the width shared out; a word is
- * cut short only where the words together are wider than the column (the whole word is still the button's name). A page's own
- * parts, which may be many, are `PageTabs`, a strip that slides.
+ * There the choices say only their words, each as wide as its word needs and the rest of the width shared out; where the words
+ * together are wider than the column the track slides, as `PageTabs` does, and no word is cut short. A page's own parts are
+ * `PageTabs`.
  *
  * The segments' corner and the track's add up: a `rounded-md` segment, 4px in on a `rounded-xl` track,
  * is the track's corner drawn again — as the sliding mark is, here and in the header's views.
@@ -112,35 +114,45 @@ export const ListFilter = <V extends string>({
   value,
   choices,
   onChange,
-}: ListFilterProps<V>): React.JSX.Element => (
-  <SlideTrack
-    memory={`list-filter:${label}`}
-    role="group"
-    aria-label={label}
-    className="flex max-w-full self-start overflow-x-auto rounded-xl bg-surface-200 p-1 scrollbar-thin max-narrow:w-full max-narrow:self-stretch"
-  >
-    {choices.map((choice) => (
-      <button
-        key={choice.value}
-        type="button"
-        aria-pressed={value === choice.value}
-        onClick={() => {
-          onChange(choice.value);
-        }}
-        className={cn(
-          'relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:flex-auto max-narrow:px-2',
-          value === choice.value
-            ? 'text-ink max-narrow:min-w-fit max-narrow:border-border-default max-narrow:bg-surface-100 max-narrow:shadow-card'
-            : 'text-ink-muted hover:text-ink max-narrow:min-w-0',
-        )}
-      >
-        {choice.glyph !== undefined && (
-          <span className="inline-flex max-narrow:hidden">
-            <Icon name={choice.glyph} />
-          </span>
-        )}
-        <span className="min-w-0 truncate">{choice.label}</span>
-      </button>
-    ))}
-  </SlideTrack>
-);
+}: ListFilterProps<V>): React.JSX.Element => {
+  const track = useRef<HTMLDivElement>(null);
+  const edges = useSlidingStrip(
+    track,
+    '[aria-pressed="true"]',
+    `${value} ${choices.map((choice) => choice.label).join()}`,
+  );
+  return (
+    <SlideTrack
+      memory={`list-filter:${label}`}
+      trackRef={track}
+      onScroll={edges}
+      role="group"
+      aria-label={label}
+      className="flex max-w-full self-start overflow-x-auto rounded-xl bg-surface-200 p-1 scrollbar-thin max-narrow:page-strip max-narrow:w-full max-narrow:self-stretch"
+    >
+      {choices.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          aria-pressed={value === choice.value}
+          onClick={() => {
+            onChange(choice.value);
+          }}
+          className={cn(
+            'relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:shrink-0 max-narrow:grow max-narrow:px-2',
+            value === choice.value
+              ? 'text-ink max-narrow:border-border-default max-narrow:bg-surface-100 max-narrow:shadow-card'
+              : 'text-ink-muted hover:text-ink',
+          )}
+        >
+          {choice.glyph !== undefined && (
+            <span className="inline-flex max-narrow:hidden">
+              <Icon name={choice.glyph} />
+            </span>
+          )}
+          {choice.label}
+        </button>
+      ))}
+    </SlideTrack>
+  );
+};

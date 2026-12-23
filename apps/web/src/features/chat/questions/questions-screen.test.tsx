@@ -151,7 +151,7 @@ describe('the list', () => {
     await choose('Show', 'Unanswered');
     await settle();
     expect(asked.at(-1)?.unanswered).toBe('yes');
-    expect(main.getByText('No questions match these filters')).toBeDefined();
+    expect(main.getByText('No unanswered questions')).toBeDefined();
     await choose('Show', 'Assigned to me');
     await settle();
     expect(asked.at(-1)?.assigneeId).toBe(ME.id);

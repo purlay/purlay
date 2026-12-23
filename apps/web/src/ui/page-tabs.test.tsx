@@ -65,4 +65,14 @@ describe('a page’s tabs', () => {
       expectFocusOn(view.getByRole('tab', { name: 'links', selected: true }));
     },
   );
+
+  test('a page left with the focus on its tabs takes none when it is opened again', async () => {
+    const left = render(<Page />);
+    await person().tab();
+    expectFocusOn(left.getByRole('tab', { name: 'files' }));
+    left.unmount();
+    await Promise.resolve();
+    render(<Page />);
+    expectFocusOn(document.body);
+  });
 });

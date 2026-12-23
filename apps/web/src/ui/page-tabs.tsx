@@ -10,14 +10,15 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/icon';
 import { cn } from './cn';
 import type { ListFilterProps } from './list-column';
+import { KEEPS_FOCUS } from './main';
 import { SlideTrack } from './slide-track';
 import { useSlidingStrip } from './sliding-strip';
 
 /**
- * The tab chosen last, until it is drawn as the chosen one and takes the focus. Kept outside: a page whose address changes with
- * its tab may be drawn anew (Shared), and the focus went with the old tabs.
+ * The tabs that had the focus when their choice changed (a key, a press, Back), until the chosen one is drawn and takes it. Kept
+ * outside: a page whose address changes with its tab may be drawn anew (Shared), and the focus went with the old tabs.
  */
-let awaited: string | null = null;
+let held: string | null = null;
 
 /** Where a key on the tab at `at` leads, of `count`; null for a key that is not the tabs'. */
 const tabReached = (key: string, at: number, count: number): number | null => {
@@ -56,15 +57,25 @@ export const PageTabs = <V extends string>({
   );
   const choose = (next: V): void => {
     if (next === value) return;
-    awaited = `${label} ${next}`;
+    held = label;
     onChange(next);
   };
   useLayoutEffect(() => {
-    if (awaited !== `${label} ${value}`) return;
-    awaited = null;
-    strip.current
-      ?.querySelector<HTMLElement>('[aria-selected="true"]')
-      ?.focus({ preventScroll: true });
+    const tabs = strip.current;
+    // Focus that went elsewhere since is not taken back.
+    const nowhere =
+      document.activeElement === document.body || document.activeElement?.isConnected !== true;
+    if (tabs?.contains(document.activeElement) === true || (held === label && nowhere))
+      tabs?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    held = null;
+    return (): void => {
+      if (held !== null || tabs?.contains(document.activeElement) !== true) return;
+      // For the tabs drawn in this one's place at once, never for a page opened later.
+      held = label;
+      queueMicrotask(() => {
+        held = null;
+      });
+    };
   }, [label, value]);
   return (
     <>
@@ -85,7 +96,7 @@ export const PageTabs = <V extends string>({
             }}
             role="tablist"
             aria-label={label}
-            className="-mb-hair flex gap-5 max-phone:overflow-x-auto max-phone:view-strip max-phone:px-4"
+            className="-mb-hair flex gap-5 max-phone:overflow-x-auto max-phone:page-strip max-phone:px-4"
           >
             {choices.map((choice) => {
               const chosen = choice.value === value;
@@ -94,6 +105,7 @@ export const PageTabs = <V extends string>({
                   key={choice.value}
                   type="button"
                   role="tab"
+                  {...{ [KEEPS_FOCUS]: '' }}
                   id={`${base}-${choice.value}`}
                   aria-selected={chosen}
                   aria-controls={`${base}-part`}

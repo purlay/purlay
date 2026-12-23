@@ -18,7 +18,7 @@ describe('a list filter', () => {
         label="Show"
         value="all"
         choices={[
-          { value: 'all', label: 'All' },
+          { value: 'all', label: 'All', glyph: 'inbox' },
           { value: 'unread', label: 'Unread' },
         ]}
         onChange={(value) => {

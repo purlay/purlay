@@ -154,7 +154,7 @@ describe('the List’s hover well (D-458)', () => {
 describe('the coarse-pointer variant (D-440)', () => {
   // A comma in the one-line form of `@custom-variant` splits it: the second query was written out as a selector, which the
   // build drops, so a pointer that is coarse and can hover got none of the `coarse:` styles (#2245).
-  test('holds for a pointer that cannot hover and for a coarse one', async () => {
+  const built = async (classes: string[]): Promise<readonly (string | null)[]> => {
     const entry = join(root, 'index.css');
     const design = await __unstable__loadDesignSystem(readFileSync(entry, 'utf8'), {
       base: root,
@@ -163,9 +163,29 @@ describe('the coarse-pointer variant (D-440)', () => {
         return Promise.resolve({ path, base: dirname(path), content: readFileSync(path, 'utf8') });
       },
     });
-    const [built] = design.candidatesToCss(['coarse:opacity-100']);
-    expect(built).toContain('@media (hover: none), (pointer: coarse)');
-    expect(built).not.toMatch(/^\s*\(pointer: coarse\)\s*\{/m);
+    return design.candidatesToCss(classes);
+  };
+
+  test('holds for a pointer that cannot hover and for a coarse one', async () => {
+    const [css] = await built(['coarse:opacity-100']);
+    expect(css).toContain('@media (hover: none), (pointer: coarse)');
+    expect(css).not.toMatch(/^\s*\(pointer: coarse\)\s*\{/m);
+  });
+
+  // A hover's or a focus's selector weighs more than the variant's, which is a media query alone: where a coarse pointer can
+  // hover, their narrower padding would put an end-aligned head's words under its chevron. No browser CI runs has such a
+  // pointer, so what is built is read: the coarse room is important, and Width…'s, wider, is important and weighs more.
+  test('keeps an end-aligned column head’s room for its chevron over a hover’s and a focus’s', async () => {
+    const source = readFileSync(join(root, 'features/projects/views/column-head.tsx'), 'utf8');
+    const classes = /const YIELDS =[\s\S]*?'(hover:[^'\n]+)';/.exec(source)?.[1]?.split(' ') ?? [];
+    const css = await built(classes);
+    const important = classes.filter((_, index) => css[index]?.includes('!important') === true);
+    expect(important.toSorted()).toEqual([
+      'coarse:pl-10!',
+      'data-[width-mode]:pl-12!',
+      'group-data-[width-mode]/head:pl-12!',
+    ]);
+    expect(css[classes.indexOf('data-[width-mode]:pl-12!')]).toContain('[data-width-mode] {');
   });
 });
 

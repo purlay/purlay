@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../testing/dom';
-import { openerOf } from './dialog';
+import { focusHome, openerOf } from './dialog';
 
 installDom();
 
@@ -34,5 +34,33 @@ describe('openerOf', () => {
   test('is nothing for the page itself', () => {
     expect(openerOf(document.body)).toBeNull();
     expect(openerOf(null)).toBeNull();
+  });
+});
+
+describe('focusHome', () => {
+  const page = `
+    <button id="button"></button>
+    <div role="menu" aria-labelledby="button" id="menu"><div role="menuitem" id="item"></div></div>`;
+
+  test('is the item itself while its menu is still open, so the arrow keys go on in it', () => {
+    document.body.innerHTML = page;
+    expect(focusHome(byId('item'))()).toBe(byId('item'));
+  });
+
+  test('is the menu’s button once the menu has gone, or is on its way out', () => {
+    document.body.innerHTML = page;
+    const home = focusHome(byId('item'));
+    byId('menu').dataset['state'] = 'closed';
+    expect(home()).toBe(byId('button'));
+    byId('menu').remove();
+    expect(home()).toBe(byId('button'));
+  });
+
+  test('is nothing where nothing had the focus, or all of it has gone', () => {
+    document.body.innerHTML = page;
+    expect(focusHome(document.body)()).toBeNull();
+    const home = focusHome(byId('button'));
+    byId('button').remove();
+    expect(home()).toBeNull();
   });
 });

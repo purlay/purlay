@@ -16,6 +16,7 @@ import { createContext, use, useContext, useEffect, useId, useRef, useState } fr
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
+import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { Tooltip } from '../../../ui/tooltip';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -30,9 +31,6 @@ const MENU_CARD =
 
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
 export const workMenuContentClasses = cn('z-popover', MENU_CARD);
-
-/** The page's layer for what a toast must not cover: while it is on the page the toasts stand under it (`toasts-layer`, index.css). */
-export const OVER_TOASTS = 'over-toasts';
 
 /** Whether what is opened here opens where the toasts stand: from the bar for chosen rows, just under them (D-502). */
 export const WhereToastsStand = createContext(false);

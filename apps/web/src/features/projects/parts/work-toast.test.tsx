@@ -6,6 +6,7 @@ import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { ToastProvider, Toaster } from '../../../ui/toast';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
@@ -279,6 +280,7 @@ describe('the Projects toast', () => {
   describe('with its own time', () => {
     afterEach(() => {
       jest.useRealTimers();
+      document.querySelector(`.${OVER_TOASTS}`)?.remove();
     });
     const shownNow = (container: HTMLElement, words: string): boolean =>
       stack(container).some(
@@ -302,6 +304,28 @@ describe('the Projects toast', () => {
       expect(shownNow(container, 'Said')).toBe(false);
       expect(shownNow(container, 'MovedUndo')).toBe(true);
       await tick(8_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
+
+    test('under a menu that covers it a toast waits, and has its full time once the menu has gone (#2520)', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+      });
+      await tick(11_000);
+      const menu = document.createElement('div');
+      menu.className = OVER_TOASTS;
+      document.body.append(menu);
+      // What watches the page hears of it a moment after, before any time has passed.
+      await tick(1);
+      await tick(60_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      menu.remove();
+      await tick(1);
+      await tick(11_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(1_500);
       expect(shownNow(container, 'MovedUndo')).toBe(false);
     });
 

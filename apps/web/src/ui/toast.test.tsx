@@ -61,6 +61,28 @@ describe('a toast', () => {
     expect(clock.pending()).toBe(0);
   });
 
+  test('held, every clock stands still, a new toast’s too; let go, each runs again from its full time', () => {
+    const clock = fakeSchedule();
+    const store = createToastStore(clock.schedule);
+    const words = (): string[] => store.getState().toasts.map((toast) => toast.message);
+    store.getState().show({ message: 'Before' });
+    const read = store.getState().show({ message: 'Read' });
+    store.getState().pause(read);
+    clock.advance(TOAST_DURATION_MS - 1);
+    store.getState().hold(true);
+    store.getState().show({ message: 'During', tone: 'error' });
+    clock.advance(10 * TOAST_DURATION_MS);
+    expect(words()).toEqual(['Before', 'Read', 'During']);
+    store.getState().hold(false);
+    clock.advance(TOAST_DURATION_MS - 1);
+    // Told again what it knows, it starts no clock over.
+    store.getState().hold(false);
+    expect(words()).toEqual(['Before', 'Read', 'During']);
+    clock.advance(1);
+    // The one being read is held by its reader still.
+    expect(words()).toEqual(['Read']);
+  });
+
   test('a press on its button moves no focus, so what is being written in keeps it', async () => {
     const { getByRole } = await renderApp(<Page onUndo={mock()} />);
     await person().click(getByRole('button', { name: 'paste' }));

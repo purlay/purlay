@@ -78,6 +78,47 @@ test.describe('the command palette', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('over a menu that stays open, Esc gives the focus back to the menu’s item, and the arrows go on', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    test.skip(isNarrow(page), 'a narrow window has no palette key to press');
+    const target = await room({
+      members: ['dogancan', 'alice'],
+      messages: [{ by: 'alice', text: 'a message with a menu' }],
+    });
+    await signIn();
+    await page.goto(target.path);
+    await ready(page);
+    const dialog = page.getByRole('dialog', { name: 'Command palette' });
+    const row = page.locator('[data-message-id]').filter({ hasText: 'a message with a menu' });
+    await row.hover();
+    for (const opener of [
+      row.getByRole('button', { name: 'More' }),
+      page.getByRole('button', { name: /^Account: / }),
+    ]) {
+      await opener.click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      const items = menu.getByRole('menuitem');
+      // The focus follows an arrow a moment later, so each step is waited for.
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(0)).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press(`${modifier}+K`);
+      await expect(dialog.getByRole('combobox')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(2)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
+  });
+
   // Keyboard first: where the palette takes a person, they can write at once (#697). An empty channel
   // is a rule of its own — "No messages yet" with the composer focused (`UX.md` §8). On a narrow
   // window focus goes to the page instead: a field there opens the on-screen keyboard.

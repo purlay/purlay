@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
+import { useHeldWhileCovered } from '../../../ui/over-toasts';
 import { createToastStore, type Toast, type ToastState } from '../../../ui/toast';
 import { TOASTS, useToastStack } from '../../../ui/toast-round';
 import {
@@ -192,7 +193,7 @@ export const WorkToaster = ({
     ['bar', 'composer', 'sheet', 'toasts'],
     'var(--space-6)',
   );
-  const { dismiss, pause, resume, release, fit } = workStore.getState();
+  const { dismiss, pause, resume, release, hold, fit } = workStore.getState();
   useEffect(() => {
     drawnStacks += 1;
     return (): void => {
@@ -200,6 +201,7 @@ export const WorkToaster = ({
       release();
     };
   }, [release]);
+  useHeldWhileCovered(hold);
   const { ref: stack, act } = useToastStack(dismiss);
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());

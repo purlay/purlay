@@ -16,6 +16,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { lengthPx } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { barAtFoot } from '../../../ui/window-foot';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
@@ -32,7 +33,7 @@ import {
 import { ALL_SHOWN, fitSelection, sameFit, type SelectionFit } from './selection-fit';
 import { showInPage } from './show-in-page';
 import { WorkButton, workButtonClasses, WorkIconButton } from './work-button';
-import { OVER_TOASTS, WhereToastsStand } from './work-menu';
+import { WhereToastsStand } from './work-menu';
 
 /**
  * How tall the bar is as a phone's sheet: two lines of 44 with 8 above, between and below. A list under it keeps this much

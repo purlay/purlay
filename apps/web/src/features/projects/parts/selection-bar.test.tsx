@@ -380,6 +380,25 @@ describe('the bar fits its list (#2520)', () => {
     expectFocusOn(view.getByRole('button', { name: 'Priority' }));
   });
 
+  test('a submenu of “⋯” whose action goes back on the bar closes “⋯” with it, though “⋯” stays', async () => {
+    room = barRoom(120);
+    const { view } = await mount({ actions: threeActions().actions });
+    view.getByRole('button', { name: 'More' }).focus();
+    await person().keyboard('{Enter}');
+    const menu = await view.findByRole('menu', { name: 'More' });
+    act(() => {
+      within(menu).getByRole('menuitem', { name: 'Priority' }).focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    await view.findByRole('menu', { name: 'Priority' });
+    room.resize(ROOM_FOR_ALL - 1);
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull();
+    });
+    expect(names(view)).toEqual(['Status', 'Priority', 'More', 'Clear selection']);
+    expect(view.getByRole('toolbar').contains(document.activeElement)).toBe(true);
+  });
+
   test('while a change runs its actions say so and neither a menu nor “⋯” opens', async () => {
     room = barRoom(ROOM_FOR_ALL - 1);
     const { view } = await mount({ actions: threeActions().actions, waiting: true });

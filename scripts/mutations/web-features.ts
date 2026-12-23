@@ -873,7 +873,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'palette-actions-focus-not-given-back-after-close',
     why: 'an item action run once the palette has gone leaves the focus nowhere, not on the row or card it came from (D-420)',
     file: 'apps/web/src/features/palette/command-palette.tsx',
-    find: "            if (next?.after !== 'close' && returnTo.current?.isConnected === true)\n              returnTo.current.focus();\n",
+    find: "            if (next?.after !== 'close') returnTo.current?.()?.focus();\n",
     replace: '',
     tests: ['apps/web/src/features/palette/command-palette-actions.test.tsx'],
   },

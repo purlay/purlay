@@ -10,15 +10,22 @@ and Clear on the other, and could not be pressed.
 1. **It is measured, with no width of the window written down.** A ruler out of sight holds every part of the bar in the language
    on screen, and the parts are fitted into the list's frame less 8 px at each side, again as the frame is resized or the words
    change. The views bar measures itself the same way; both take the first step that fits (`parts/measured-fit.ts`).
-2. **Its actions leave from the end into "⋯"**: Delete first, then Move, Due date and Priority. Status and Assignee stay on the List
-   and the Board, Mark done on My work: what rows are chosen for most. Clear never leaves.
+2. **Its actions leave from the end into "⋯"**: Delete first, then Move and Due date. Status and Assignee stay on the List and the
+   Board, Mark done on My work: what rows are chosen for most. Clear never leaves. Priority is next to leave and rarely does: with
+   a mouse and two rows chosen it is on the bar at every width from 721 to 1440 (475 px in the narrowest list's 484). It leaves
+   that list, at 900 with the sidebar open, for a finger, whose "⋯" and Clear are 24 px wider, and for a count of three digits.
 3. **What an action opens is the same in "⋯"**: a menu is a submenu with its keys, a picker opens beside "⋯" and gives the focus back
    to it, Delete keeps its red and its question.
 4. **Where what could not be changed has no room beside the count, it takes the count's place**, as on a phone: the rows still
    chosen are those, and any chosen since. A screen reader is told the count either way.
-5. **What the bar opens stands over the toasts.** The toasts stand just above the bar (D-449), where its menus open, and lay over
-   them for as long as they were shown, up to 12 s after every change.
-6. **A finger has 44 on every button of the bar** at a desk's widths too: the area pressed grows, "⋯" and Clear are drawn 44 wide, and
+5. **The toasts go under what the bar opens.** They stand just above the bar (D-449), where its menus open, and lay over them for as
+   long as they were shown, up to 12 s after every change. The menu keeps the page's layer, under every dialog and the command
+   palette, and the toasts come down to it while it is open; raised over the toasts it would be over the palette too.
+6. **A dialog opened by its key over a Projects menu closes the menu**, the command palette (⌘K) and the shortcuts (⌘/), and gives
+   the focus back to the menu's button as it closes.
+7. **The focus stays on the bar as the window is resized**, also from a menu or a picker the bar opened: it closes if its button
+   moves, and the focus goes to that action, on the bar or in "⋯".
+8. **A finger has 44 on every button of the bar** at a desk's widths too: the area pressed grows, "⋯" and Clear are drawn 44 wide, and
    the bar stays 48 tall.
 
 Below 721 the bar is the phone's sheet, unchanged.

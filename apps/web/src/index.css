@@ -1908,6 +1908,19 @@
   animation: fade-in var(--duration-step) var(--easing-enter) var(--duration-morph-delay) both;
 }
 /*
+ * The toasts' layer: over everything, but under a menu or a picker opened where they stand (`OVER_TOASTS`, D-502), which they
+ * would cover until they went. It keeps the page's own layer, under every dialog and the palette, and comes after them.
+ */
+@utility over-toasts {
+  z-index: var(--z-popover);
+}
+@utility toasts-layer {
+  z-index: var(--z-toast);
+}
+body:has(.over-toasts) .toasts-layer {
+  z-index: var(--z-popover);
+}
+/*
  * A moment's layer (`ui/moment.ts`, D-468): over everything, taking no pointer, gone when it has played. Named for view
  * transitions, so a view changing under it does not freeze it into the picture of the old one. It is never on the page under
  * reduced motion.

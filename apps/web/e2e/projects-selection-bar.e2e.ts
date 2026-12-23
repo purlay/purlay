@@ -87,11 +87,14 @@ const unreachable = async (
   actions: readonly string[],
 ): Promise<string[]> => {
   const bar = barOf(page, words);
-  const onBar = async (name: string): Promise<boolean> =>
-    (await bar.getByRole('button', { name, exact: true }).count()) > 0;
-  const missing: string[] = [];
-  for (const name of actions) if (!(await onBar(name))) missing.push(name);
-  if (missing.length === 0 || !(await onBar(words.more))) return missing;
+  // Read in one look: button by button, the bar could be measured again between two of them.
+  const onBar = await bar
+    .getByRole('button')
+    .evaluateAll((all) =>
+      all.map((button) => button.getAttribute('aria-label') ?? button.textContent.trim()),
+    );
+  const missing = actions.filter((name) => !onBar.includes(name));
+  if (missing.length === 0 || !onBar.includes(words.more)) return missing;
   await bar.getByRole('button', { name: words.more, exact: true }).click();
   const menu = page.getByRole('menu', { name: words.more, exact: true });
   await expect(menu).toBeVisible();
@@ -101,6 +104,21 @@ const unreachable = async (
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   return left;
+};
+
+/** The page drawn at a new width, its bar measured for it: a list's new size is told within the frame that draws it. */
+const drawnAt = async (page: Page, width: number): Promise<void> => {
+  await page.waitForFunction((wanted) => window.innerWidth === wanted, width);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
 };
 
 /** At each width: the bar whole, its Clear on it, and every action on it or in "⋯". */
@@ -113,6 +131,7 @@ const fitsAt = async (
   const bar = barOf(page, words);
   for (const width of widths) {
     await page.setViewportSize({ width, height: HEIGHT });
+    await drawnAt(page, width);
     await expect.poll(() => notWhole(bar), `past the frame at ${String(width)}`).toEqual([]);
     await expect(bar.getByRole('button', { name: words.clear, exact: true })).toBeVisible();
     expect(await unreachable(page, words, actions), `out of reach at ${String(width)}`).toEqual([]);
@@ -274,6 +293,16 @@ test.describe('the bar for chosen rows fits its list', () => {
         await page.setViewportSize({ width: 900, height: HEIGHT });
         await bar.getByRole('button', { name: words.more, exact: true }).click();
         const moveTo = words.mine[2] ?? '';
+        const entry = page.getByRole('menuitem', { name: moveTo, exact: true });
+        await expect(entry).toBeVisible();
+        // The toast about the refused change stands where the menu opens: under it, or the entry could not be pressed.
+        expect(
+          await entry.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+            return element.contains(document.elementFromPoint(x, y));
+          }),
+        ).toBe(true);
         await page.getByRole('menuitem', { name: moveTo, exact: true }).click();
         const sections = page.getByRole('menu', { name: moveTo, exact: true });
         // Another section each time: the items are in the first one already when the second language comes.
@@ -422,7 +451,127 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
       await expect(entries).not.toHaveCount(0);
       for (const entry of await entries.all())
         expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(TOUCH_PX);
+
+      // A finger's wider "⋯" and Clear leave Priority no room at 900: it is a submenu here.
+      await entries.filter({ hasText: 'Priority' }).tap();
+      await page
+        .getByRole('menu', { name: 'Priority', exact: true })
+        .getByRole('menuitemradio', { name: /High/ })
+        .tap();
+      await expect
+        .poll(async () => (await made.held()).filter((item) => item.priority === 'high').length)
+        .toBe(1);
     });
+  });
+
+  test('the command palette and the shortcuts close what the bar opened, and give the focus back to the bar', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const bar = barOf(page, ENGLISH);
+    for (const [opener, opened] of [
+      ['Assignee', page.getByRole('menu', { name: 'Assignee', exact: true })],
+      ['More', page.getByRole('menu', { name: 'More', exact: true })],
+    ] as const)
+      for (const keys of ['ControlOrMeta+k', 'ControlOrMeta+/']) {
+        const button = bar.getByRole('button', { name: opener, exact: true });
+        await button.click();
+        await expect(opened).toBeVisible();
+        await page.keyboard.press(keys);
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect(page.locator('[role="menu"]'), `${opener}, ${keys}`).toHaveCount(0);
+        await expect(dialog.locator(':focus')).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(button).toBeFocused();
+      }
+
+    // A picker opened from "⋯" closes too.
+    const days = page.getByRole('dialog', { name: 'Due date', exact: true });
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Due date', exact: true }).click();
+    await expect(days).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(days).toHaveCount(0);
+  });
+
+  test('the toasts are under what the bar opens only while it is open @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const layers = (selector: string): Promise<number[]> =>
+      page
+        .locator(selector)
+        .evaluateAll((all) => all.map((element) => Number(getComputedStyle(element).zIndex)));
+    // With rows chosen and nothing open they are over everything, a dialog too.
+    const usual = await layers('.toasts-layer');
+    expect(usual.length).toBeGreaterThan(0);
+    await expect(page.locator('.over-toasts')).toHaveCount(0);
+    await barOf(page, ENGLISH).getByRole('button', { name: 'More', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'More', exact: true });
+    await expect(menu).toBeVisible();
+    const [raised = 0] = await layers('.over-toasts');
+    for (const layer of await layers('.toasts-layer')) expect(layer).toBeLessThanOrEqual(raised);
+    for (const layer of usual) expect(layer).toBeGreaterThan(raised);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    expect(await layers('.toasts-layer')).toEqual(usual);
+  });
+
+  test('with a menu or a picker open, a window made narrower or wider leaves the focus on the bar', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const bar = barOf(page, ENGLISH);
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const due = bar.getByRole('button', { name: 'Due date', exact: true });
+    const days = page.getByRole('dialog', { name: 'Due date', exact: true });
+    const fromMore = async (name: string): Promise<void> => {
+      await page.setViewportSize({ width: 900, height: HEIGHT });
+      await more.click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    };
+
+    await more.click();
+    await expect(page.getByRole('menu', { name: 'More', exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await expect(more).toHaveCount(0);
+    await expect(bar.locator('button:focus')).toHaveCount(1);
+
+    await fromMore('Due date');
+    await expect(days.locator('[data-day]:focus')).toHaveCount(1);
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await expect(due).toBeFocused();
+
+    await fromMore('Move');
+    await expect(page.getByRole('combobox', { name: 'Move', exact: true })).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await expect(bar.getByRole('button', { name: 'Move', exact: true })).toBeFocused();
+
+    await due.click();
+    await expect(days.locator('[data-day]:focus')).toHaveCount(1);
+    await page.setViewportSize({ width: 900, height: HEIGHT });
+    await expect(more).toBeFocused();
   });
 
   test('the focus stays on the bar as a window made narrower or wider moves its button', async ({

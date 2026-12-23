@@ -31,7 +31,8 @@ import {
 } from './selection-actions';
 import { ALL_SHOWN, fitSelection, sameFit, type SelectionFit } from './selection-fit';
 import { showInPage } from './show-in-page';
-import { InWorkDialog, WorkButton, workButtonClasses, WorkIconButton } from './work-button';
+import { WorkButton, workButtonClasses, WorkIconButton } from './work-button';
+import { OVER_TOASTS, WhereToastsStand } from './work-menu';
 
 /**
  * How tall the bar is as a phone's sheet: two lines of 44 with 8 above, between and below. A list under it keeps this much
@@ -98,6 +99,25 @@ const readFit = (bar: HTMLElement, ruler: HTMLElement): SelectionFit | null => {
 };
 
 /**
+ * The action the focus is on: its button's, or that of the menu or the picker it opened, which goes with its button. "⋯" stands
+ * for the first action it holds, or for the one whose picker it opened. `null` with the focus elsewhere.
+ */
+const focusedAction = (bar: HTMLElement, fit: SelectionFit): string | null => {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return null;
+  const more = bar.querySelector<HTMLElement>('[data-bar-more]');
+  const firstFolded = [...fit.folded].at(-1) ?? null;
+  if (bar.contains(active))
+    return active === more ? firstFolded : (active.dataset['barAction'] ?? null);
+  if (active.closest(`.${OVER_TOASTS}`) === null) return null;
+  const opener = bar.querySelector<HTMLElement>('[data-bar-action][data-state="open"]');
+  if (opener !== null) return opener.dataset['barAction'] ?? null;
+  return more?.dataset['state'] === 'open'
+    ? firstFolded
+    : (more?.dataset['picking'] ?? firstFolded);
+};
+
+/**
  * What of the bar its list has room for, read again as `drawn` (the words on it) changes and as the list is resized. The focus
  * goes with a button that leaves the bar to "⋯", and back from a "⋯" that is no longer needed to the first action it held.
  */
@@ -116,12 +136,7 @@ const useSelectionFit = (
     const next = phone ? ALL_SHOWN : readFit(bar.current, ruler.current);
     const was = taken.current;
     if (next === null || sameFit(was, next)) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && bar.current.contains(active))
-      focused.current =
-        active.dataset['barMore'] === undefined
-          ? (active.dataset['barAction'] ?? null)
-          : ([...was.folded].at(-1) ?? null);
+    focused.current = focusedAction(bar.current, was);
     taken.current = next;
     setFit(next);
   }, [bar, ruler, phone]);
@@ -214,15 +229,14 @@ export const SelectionBar = ({
         {counted}
       </span>
       <div className="flex items-center gap-1 max-phone:order-last max-phone:w-full max-phone:gap-2">
-        {/* What the bar opens rises where the toasts stand, just over it: under one, it could not be pressed until that went. */}
-        <InWorkDialog.Provider value>
+        <WhereToastsStand.Provider value>
           {actions.map((action) =>
             fit.folded.has(action.id) ? null : (
               <OnBar key={action.id} action={action} waiting={waiting} />
             ),
           )}
           {folded.length === 0 ? null : <BarMore actions={folded} waiting={waiting} />}
-        </InWorkDialog.Provider>
+        </WhereToastsStand.Provider>
       </div>
       {failed === null ? null : (
         <span className={FAILURE}>

@@ -42,6 +42,7 @@ import { GroupFace } from '../../ui/group-face';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
+import { openerOf } from '../../ui/dialog';
 import { Kbd, keyHintsClasses } from '../../ui/kbd';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
@@ -149,12 +150,12 @@ const sectionsOf = (
 const QUOTED_QUERY_LENGTH = 32;
 
 /**
- * Where the focus goes back when the palette closes: what had it, or, for a List cell's editor (which the palette's focus
- * closes, its words saved), the cell it edited, which stays (D-448).
+ * Where the focus goes back when the palette closes: what had it; for a menu, which the palette may close, its button; or, for a
+ * List cell's editor (which the palette's focus closes, its words saved), the cell it edited, which stays (D-448).
  */
 const focusHomeOf = (active: Element | null): HTMLElement | null => {
   if (!(active instanceof HTMLElement)) return null;
-  if (active.closest(`[${CELL_EDITOR}]`) === null) return active;
+  if (active.closest(`[${CELL_EDITOR}]`) === null) return openerOf(active) ?? active;
   const cell = document.querySelector('[data-editing]');
   return cell instanceof HTMLElement ? cell : active;
 };

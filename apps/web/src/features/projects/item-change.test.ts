@@ -113,7 +113,7 @@ const aWorld = (
     client,
     workspaceId: WORKSPACE,
     projectId: PROJECT,
-    send: server.send,
+    api: { updateWorkItem: (_workspace, itemId, request) => server.send(itemId, request) },
     read,
     onMoveBack: (itemId) => movedBack.push(itemId),
   });
@@ -657,12 +657,12 @@ describe('a guarded write shown by nothing before its answer (#1992)', () => {
   const T0 = '2026-11-30T09:00:00.000Z';
   const T1 = '2026-11-30T10:00:00.000Z';
   const T2 = '2026-11-30T11:00:00.000Z';
-  const body = (at: string): UpdateWorkItemRequest => ({ body: 'not', expectedUpdatedAt: at });
+  const note = { body: 'not' };
 
   test('waits for a change in flight, goes against its answer, and keeps a later change shown', async () => {
     const { server, changes, rowOf } = aWorld();
     const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, 'now');
-    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const written = changes.write(ITEM, T0, note);
     const last = changes.change(ITEM, { assigneeId: AYSE }, { assigneeId: AYSE }, 'now');
     expect(server.asked).toHaveLength(1);
     server.answer(answerOf(row(ITEM, { title: 'Bir' }), { updatedAt: T1 }));
@@ -681,7 +681,7 @@ describe('a guarded write shown by nothing before its answer (#1992)', () => {
   test('refused, it rejects as the server said, records nothing and lets the next go', async () => {
     const { server, changes } = aWorld();
     const stale = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
-    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const written = changes.write(ITEM, T0, note);
     const next = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, 'now');
     server.refuse(stale);
     expect(await written.catch((failure: unknown) => failure)).toBe(stale);
@@ -693,11 +693,11 @@ describe('a guarded write shown by nothing before its answer (#1992)', () => {
 
   test('of an item in no project it leaves every snapshot as it is, and is still carried on', async () => {
     const { server, changes, rowOf } = aWorld();
-    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const written = changes.write(ITEM, T0, note);
     server.answer(answerOf(row(ITEM), { projectId: null, updatedAt: T1 }));
     await written;
     expect(rowOf(ITEM)).toEqual(row(ITEM));
-    const again = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const again = changes.write(ITEM, T0, note);
     expect(server.asked[1]?.request.expectedUpdatedAt).toBe(T1);
     server.answer(answerOf(row(ITEM), { projectId: null, updatedAt: T2 }));
     await again;

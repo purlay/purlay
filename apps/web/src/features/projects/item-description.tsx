@@ -125,14 +125,14 @@ export const Description = ({
       for (let attempt = 0; attempt < STALE_RETRIES; attempt += 1) {
         try {
           // In its turn among the person's other writes of the item, and one of them (#1992).
-          const answer = await changes.write(item.id, expected, (at) => {
-            expected = at;
-            return api.updateWorkItem(workspace.id, item.id, {
-              body: written.text,
-              bodyFormat: written.format,
-              expectedUpdatedAt: at,
-            });
-          });
+          const answer = await changes.write(
+            item.id,
+            expected,
+            { body: written.text, bodyFormat: written.format },
+            (at) => {
+              expected = at;
+            },
+          );
           unsavedDescriptions.delete(item.id);
           // What the next save is against: the item as this one left it, the person's own write.
           against.current = answer.updatedAt;

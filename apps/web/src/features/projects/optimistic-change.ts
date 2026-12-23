@@ -12,6 +12,7 @@ import type {
   UpdateWorkItemRequest,
 } from '@purlay/types';
 import { isApiError, isUnconfirmedMutation } from '../../data/errors';
+import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import {
@@ -31,7 +32,7 @@ import {
   type ValueField,
   type ValuesPatch,
 } from './fields/field-values';
-import { itemTurns } from './item-turns';
+import { itemTurns, type ItemTurns, type UnguardedRequest } from './item-turns';
 import { useProjectsApi } from './projects-api';
 import { sameValue } from './same-value';
 
@@ -140,13 +141,14 @@ export interface OptimisticChanges {
   ) => Promise<ChangeOutcome>;
   /**
    * A guarded write of the item that nothing is shown of before its answer (the description's save, #1992), in its turn among
-   * the changes above and the person's own as they are: `send` gets the `updatedAt` to send it against, `seen` carried on by
-   * their earlier writes, and its answer is carried on for their later ones. A failure is the caller's, as it came.
+   * the changes above and the person's own as they are: it is sent against `seen` carried on by their earlier writes, which
+   * `sending` is told, and its answer is carried on for their later ones. A failure is the caller's, as it came.
    */
   readonly write: (
     itemId: string,
     seen: string,
-    send: (expectedUpdatedAt: string) => Promise<ChangedWorkItem>,
+    request: UnguardedRequest,
+    sending?: (expectedUpdatedAt: string) => void,
   ) => Promise<ChangedWorkItem>;
 }
 
@@ -179,6 +181,24 @@ const changesInFlight = (): {
   };
 };
 
+/** How a list's server takes a change, and how the list draws its answer. */
+interface ListServer {
+  readonly api: Pick<ProjectsApi, 'updateWorkItem'>;
+  readonly workspaceId: string;
+  readonly shape: (change: UnguardedRequest) => UnguardedRequest;
+  readonly draw: (item: ChangedWorkItem) => ChangedWorkItem;
+}
+
+/** The items' turns over a list's server. */
+const listTurns = ({ api, workspaceId, shape, draw }: ListServer): ItemTurns => {
+  const turns = itemTurns((itemId, request) => api.updateWorkItem(workspaceId, itemId, request));
+  return {
+    ...turns,
+    send: async (itemId, request, against) =>
+      draw(await turns.send(itemId, shape(request), against)),
+  };
+};
+
 /**
  * The one way an item's change is shown at once (D-366, design §6.25): the row in the project's snapshot changes before the
  * request leaves, so it moves in the frame of the click; the server's answer replaces it, being the authority; a refusal or a
@@ -191,20 +211,26 @@ export const optimisticChanges = ({
   client,
   workspaceId,
   projectId,
-  send,
+  api,
+  shape = (change: UnguardedRequest): UnguardedRequest => change,
+  draw = (item: ChangedWorkItem): ChangedWorkItem => item,
   read,
   onMoveBack,
 }: {
   readonly client: QueryClient;
   readonly workspaceId: string;
   readonly projectId: string;
-  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
+  readonly api: Pick<ProjectsApi, 'updateWorkItem'>;
+  /** A change as this list's server takes it, before its guard is put on. */
+  readonly shape?: (change: UnguardedRequest) => UnguardedRequest;
+  /** An answer as this list draws it. */
+  readonly draw?: (item: ChangedWorkItem) => ChangedWorkItem;
   /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
   readonly read: (itemId: string) => Promise<AnsweredItem>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const { add, settle, withPending } = changesInFlight();
-  const { inTurn, expectedAt, wrote } = itemTurns();
+  const { inTurn, expectedAt, send } = listTurns({ api, workspaceId, shape, draw });
   const rowOf = (itemId: string): SnapshotItem | undefined => {
     const items = client.getQueryData<ProjectSnapshot>(
       projectSnapshotKey(workspaceId, projectId),
@@ -257,12 +283,8 @@ export const optimisticChanges = ({
             };
           }
         }
-        const item = await send(
-          itemId,
-          against === undefined ? request : { ...request, expectedUpdatedAt: against },
-        );
+        const item = await send(itemId, request, against);
         settle(itemId, pending);
-        if (against !== undefined) wrote(itemId, against, item.updatedAt);
         const { row: answered, unknownRefs } = answeredRowOf(
           client,
           workspaceId,
@@ -320,11 +342,11 @@ export const optimisticChanges = ({
     return inTurn(itemId, run);
   };
 
-  const write: OptimisticChanges['write'] = (itemId, seen, send) =>
+  const write: OptimisticChanges['write'] = (itemId, seen, request, sending) =>
     inTurn(itemId, async () => {
       const against = expectedAt(itemId, seen);
-      const item = await send(against);
-      wrote(itemId, against, item.updatedAt);
+      sending?.(against);
+      const item = await send(itemId, request, against);
       // The row's time follows, under any change still in flight.
       if (item.projectId !== null) {
         const { row, unknownRefs } = answeredRowOf(client, workspaceId, item.projectId, item);
@@ -396,7 +418,7 @@ export const useOptimisticChanges = (
         client,
         workspaceId: workspace.id,
         projectId,
-        send: (itemId, request) => api.updateWorkItem(workspace.id, itemId, request),
+        api,
         read: (itemId) => api.workItem(workspace.id, itemId),
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);

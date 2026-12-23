@@ -8,7 +8,8 @@
  *   is shown at once and settled by the same code a project's is (`optimistic-change.ts`).
  * - **A status is sent as the state it stands for**, and the answer is drawn as the row it is here; an item moved into a project
  *   leaves this list as it leaves a project's.
- * - **Last write wins**, as it did on this screen before: an item here is sent without the `updatedAt` it was read at.
+ * - **A change is guarded as a project's is**: by the `updatedAt` the person saw, so a write they did not see is not written
+ *   over.
  */
 import { useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -17,13 +18,13 @@ import {
   type ProjectDetail,
   type ProjectSnapshot,
   type SnapshotItem,
-  type UpdateWorkItemRequest,
   type WorkItem,
 } from '@purlay/types';
 import type { Translate } from '../../i18n/types';
 import { NO_PROJECT_ID } from '../../router/project-addresses';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
+import type { UnguardedRequest } from './item-turns';
 import { optimisticChanges, type OptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey, useRefetchOnWindowFocus } from './project-store';
 import { useProjectsApi } from './projects-api';
@@ -74,15 +75,9 @@ const asHere = <Item extends WorkItem>(item: Item): Item =>
         rank: 'V',
       };
 
-/** A change as the server takes it for an item in no project: a status is its state, and no `updatedAt` guards it. */
-const noProjectRequest = (request: UpdateWorkItemRequest): UpdateWorkItemRequest => {
-  const rest: UpdateWorkItemRequest = { ...request };
-  delete rest.status;
-  delete rest.expectedUpdatedAt;
-  return request.status === undefined
-    ? rest
-    : { ...rest, state: request.status === NO_PROJECT_DONE ? 'done' : 'open' };
-};
+/** A change as the server takes it for an item in no project: a status is its state. */
+const noProjectRequest = ({ status, ...rest }: UnguardedRequest): UnguardedRequest =>
+  status === undefined ? rest : { ...rest, state: status === NO_PROJECT_DONE ? 'done' : 'open' };
 
 /** The project these items are drawn as: named "No project", one task type, To do and Done, nobody's to lead. */
 export const noProjectDetail = (
@@ -186,8 +181,9 @@ export const useNoProjectChanges = (onMoveBack: (itemId: string) => void): Optim
         client,
         workspaceId: workspace.id,
         projectId: NO_PROJECT_ID,
-        send: async (itemId, request) =>
-          asHere(await api.updateWorkItem(workspace.id, itemId, noProjectRequest(request))),
+        api,
+        shape: noProjectRequest,
+        draw: asHere,
         read: async (itemId) => asHere(await api.workItem(workspace.id, itemId)),
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);

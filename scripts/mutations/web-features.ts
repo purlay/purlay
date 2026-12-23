@@ -1439,8 +1439,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-description-save-outside-the-chain',
     why: 'a description’s answer is not one of the person’s own writes, so their next choice is refused as stale by their own save (#1992)',
     file: 'apps/web/src/features/projects/optimistic-change.ts',
-    find: "      wrote(itemId, against, item.updatedAt);\n      // The row's time follows",
-    replace: "      // The row's time follows",
+    find: '      const item = await send(itemId, request, against);\n      // The row',
+    replace: '      const item = await send(itemId, request, undefined);\n      // The row',
     tests: [
       'apps/web/src/features/projects/item-change.test.ts',
       'apps/web/src/features/projects/item-panel.test.tsx',

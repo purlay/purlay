@@ -10,6 +10,7 @@ import type { Api } from '../../data/api';
 import { installDom } from '../../testing/dom';
 import { anApi } from '../../testing/fake-api';
 import { aSession, someMembers } from '../../testing/fixtures';
+import { readModuleCode } from '../../testing/module-code';
 import { renderApp } from '../../testing/render';
 
 installDom();
@@ -75,10 +76,13 @@ describe('the frame with no module', () => {
 
 describe('the frame with projects alone', () => {
   test('opens on the Overview, with projects’ sidebar, and asks for nothing of chat', async () => {
+    // The front door leads there, so its own address names no module to read first.
+    await readModuleCode('/w/acme/projects');
     const { api, asked } = coreOnlyApi(['projects']);
     const view = await renderApp(<Outlet />, { path: '/w/acme', api });
     await settle();
     expect(view.world.history.stack).toEqual(['/w/acme/projects']);
+    expect(view.getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();
     expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
     // Projects' column reads the one navigation family, chat's (D-437).
     const column = view.getByRole('complementary', { name: 'Workspace' }).className;

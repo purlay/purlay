@@ -2290,7 +2290,7 @@ option (Empty's clears it), said with Undo; an option's column has no Add (a new
 Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. At a desk it fits its list at every width (D-502): what has no room goes into its ⋯ from the
 end (Delete, Move, Due date; on My work Move to, Due date; Priority only in the narrowest list, for a finger or with a hundred
-rows chosen), Status, Assignee, Mark done and Clear never, and the toasts go under what it opens. The command palette or the
+rows chosen), Status, Assignee, Mark done and Clear never, and the toasts go under what it opens, their time standing still until it closes. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the

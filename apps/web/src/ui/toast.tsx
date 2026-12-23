@@ -30,6 +30,7 @@ import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
+import { useHeldWhileCovered } from './over-toasts';
 import { TOASTS, useToastStack } from './toast-round';
 import { aToast, TOASTS_MAX, toastsAtFoot, useToastsPlace } from './window-foot';
 
@@ -138,6 +139,8 @@ export interface ToastState {
   readonly resume: (id: number) => void;
   /** Resumes every toast held: their stack left the page, and a held one would keep the next waiting for good. */
   readonly release: () => void;
+  /** Stops every clock while the whole stack is covered (`over-toasts.ts`), and starts each again from its full duration. */
+  readonly hold: (held: boolean) => void;
 }
 
 export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
@@ -146,6 +149,7 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
   const timers = new Map<number, () => void>();
   const paused = new Set<number>();
   let room = Infinity;
+  let allHeld = false;
 
   const store = createStore<ToastState>()((set, get) => {
     const stop = (id: number): void => {
@@ -154,6 +158,7 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
     };
     const start = (id: number): void => {
       stop(id);
+      if (allHeld) return;
       const toast = get().toasts.find((candidate) => candidate.id === id);
       if (toast === undefined || paused.has(id)) return;
       timers.set(
@@ -237,6 +242,11 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
       },
       release: (): void => {
         for (const id of [...paused]) get().resume(id);
+      },
+      hold: (held): void => {
+        if (held === allHeld) return;
+        allHeld = held;
+        for (const { id } of get().toasts) (held ? stop : start)(id);
       },
     };
   });
@@ -350,7 +360,8 @@ interface ToasterProps {
 export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const store = useToastStore();
   const toasts = useStore(store, (state) => state.toasts);
-  const { dismiss, pause, resume, fit } = store.getState();
+  const { dismiss, pause, resume, hold, fit } = store.getState();
+  useHeldWhileCovered(hold);
   const { ref: stack, leave, act } = useToastStack(dismiss);
   // On a narrow window, with no sidebar for the corner to be over, these stand above what is at its foot (#2433, #2474).
   const { foot, fits } = useToastsPlace(['bar', 'composer', 'sheet'], 'var(--space-4)');

@@ -155,7 +155,10 @@ export const BarMore = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const button = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const held = actions.map((action) => action.id).join(' ');
+  // Open with the actions it held then: as one of them goes back on the bar or comes from it, the menu closes.
+  const [openWith, setOpenWith] = useState<string | null>(null);
+  if (openWith !== null && openWith !== held) setOpenWith(null);
   const [picking, setPicking] = useState<{
     readonly id: string;
     readonly n: number;
@@ -183,7 +186,7 @@ export const BarMore = ({
           onKeyDown={(event) => {
             if (action.onKey?.(event.key) !== true) return;
             event.preventDefault();
-            setOpen(false);
+            setOpenWith(null);
           }}
         >
           {action.entries}
@@ -224,9 +227,9 @@ export const BarMore = ({
         label={label}
         side="top"
         modal
-        open={open}
+        open={openWith !== null}
         onOpenChange={(next) => {
-          setOpen(next && !waiting);
+          setOpenWith(next && !waiting ? held : null);
         }}
         className={FINGER_ENTRIES}
         trigger={

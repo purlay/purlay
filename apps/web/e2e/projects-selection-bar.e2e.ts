@@ -532,6 +532,35 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
     expect(await layers('.toasts-layer')).toEqual(usual);
   });
 
+  test('a toast under a menu waits: its Undo is there with its full time once the menu closes', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    // The toast's 12 seconds are the page's clock, run forward, never waited for.
+    await page.clock.install();
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const bar = barOf(page, ENGLISH);
+    await bar.getByRole('button', { name: 'Priority', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: /^High/ }).click();
+    const undo = page.locator('[data-work-toasts]').getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    await bar.getByRole('button', { name: 'Assignee', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'Assignee', exact: true });
+    await expect(menu).toBeVisible();
+    await page.clock.runFor(30_000);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await page.clock.runFor(10_000);
+    await expect(undo).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(undo).toHaveCount(0);
+  });
+
   test('with a menu or a picker open, a window made narrower or wider leaves the focus on the bar', async ({
     page,
     signIn,

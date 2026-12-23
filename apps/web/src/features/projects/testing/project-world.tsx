@@ -156,6 +156,16 @@ export const PROJECT: ProjectDetail = {
   itemCounts: { total: 5, open: 4, done: 1, finishedAt: null },
 };
 
+/** Another project of the workspace, holding nothing: where a test that leaves the project goes. */
+export const OTHER_PROJECT_ID = id(710);
+const OTHER_PROJECT: ProjectDetail = {
+  ...PROJECT,
+  id: OTHER_PROJECT_ID,
+  name: 'Depo taşınması',
+  key: 'DEP',
+  itemCounts: { total: 0, open: 0, done: 0, finishedAt: null },
+};
+
 export const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   id: id(n),
   rank: 'V',
@@ -384,14 +394,19 @@ export const open = async ({
       api: aSignedInApi({
         me: () => Promise.resolve(me),
         members: () => Promise.resolve([...MEMBERS]),
-        project: () => Promise.resolve(project),
-        projectSnapshot: () =>
-          Promise.resolve({
-            projectId: PROJECT_ID,
-            items: [...snapshot],
-            links: [...links],
-            linkedItems: [...linkedItems],
-          }),
+        project: (_workspace, projectId) =>
+          Promise.resolve(projectId === OTHER_PROJECT_ID ? OTHER_PROJECT : project),
+        projectSnapshot: (_workspace, projectId) =>
+          Promise.resolve(
+            projectId === OTHER_PROJECT_ID
+              ? { projectId, items: [], links: [], linkedItems: [] }
+              : {
+                  projectId: PROJECT_ID,
+                  items: [...snapshot],
+                  links: [...links],
+                  linkedItems: [...linkedItems],
+                },
+          ),
         // No saved view and no default unless a test says: the project opens on List.
         projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
         projectOverview: () =>

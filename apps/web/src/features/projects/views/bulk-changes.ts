@@ -3,7 +3,9 @@
  * helper, sent ten at a time and a batch a second at most (the server's ten writes a second, `WRITE_BUDGET`), so twelve items are
  * twelve requests and never one refused for the pace; a move's go one after another, which keeps their order. What the server or the rules refuse is listed with its reason where it is
  * known; the rest are kept. One toast says what was done, with one Undo, which puts back what each kept item had before: each
- * as far as it can, one refused never stopping the rest, and what it could not put back named (r4 F4).
+ * as far as it can, one refused never stopping the rest, and what it could not put back named (r4 F4). What every item would
+ * meet stops the run instead: a connection lost, or the place they go to deleted. The rest is not tried, and the toast says
+ * what is left and why, with no alert for each item (#2411).
  *
  * A run longer than one batch says how far it is in that toast's place ("Changing 20 of 48 items…"), and while any run is still
  * sending, leaving or reloading the page is warned against (r3 M9): a run belongs to the module, not to the bar or the List, so
@@ -12,17 +14,19 @@
  *
  * No endpoint changes many items: each is its own `PATCH`, and so its own lock path (workspace → project → items).
  */
-import { useRef } from 'react';
 import {
   itemKeyOf,
   type ProjectStatus,
   type SnapshotItem,
   type WorkItemPriority,
 } from '@purlay/types';
+import { isApiError } from '../../../data/errors';
+import { codeOf, failureKey } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { withShown } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
-import { placeAfter, siblingBefore } from './manual-order';
+import { useHeldItems, type HeldItems } from '../project-store';
+import { placeAfter, siblingsBefore } from './manual-order';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
 
 /** How many changes go at once, and how often a batch may start: the server's ten writes a second. */
@@ -48,12 +52,10 @@ interface Changing {
   readonly shown: Shown;
   readonly request: Request;
   /**
-   * Worked out at Undo, from the items then and the ids this Undo has put back so far (one after another, in order); `null` for
-   * an item somebody has changed since, which is left as they put it.
+   * Worked out at Undo, from the items then, those this Undo has put back so far among them (one after another, in order);
+   * `null` for an item somebody has changed since, which is left as they put it.
    */
-  readonly back:
-    | BulkBack
-    | ((itemsNow: readonly SnapshotItem[], putBack: ReadonlySet<string>) => BulkBack | null);
+  readonly back: BulkBack | ((itemsNow: readonly SnapshotItem[]) => BulkBack | null);
 }
 
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
@@ -115,23 +117,24 @@ export const moveStep = (
   parentId: string | null,
 ): Changing => {
   const was = item.parentId;
-  const before = siblingBefore(all, item);
+  const before = siblingsBefore(all, item);
   return {
     kind: 'change',
     shown: { parentId },
     request: { parentId },
-    // Back after the sibling it followed. One moved with it is put back first, as Undo goes in this order, and is followed at
-    // once (the items shown may not have it back yet); one that could not be put back is not asked for, which the server would
-    // refuse, and the place is worked out from the items as they are.
-    back: (itemsNow, putBack): BulkBack | null => {
+    // Back after the nearest sibling it followed that is there again: one moved with it is put back first, as Undo goes in this
+    // order. Where none is, it goes first, as every item left there stood after it. A parent gone since takes nothing back.
+    back: (itemsNow): BulkBack | null => {
       if (itemsNow.find((each) => each.id === item.id)?.parentId !== parentId) return null;
-      const place =
-        before !== null && putBack.has(before)
-          ? { after: before, rank: null }
-          : placeAfter(itemsNow, item.id, was, before);
+      if (was !== null && !itemsNow.some((each) => each.id === was)) return null;
+      const there = new Set(
+        itemsNow.filter((each) => each.parentId === was).map((each) => each.id),
+      );
+      const after = before.find((each) => there.has(each)) ?? null;
+      const { rank } = placeAfter(itemsNow, item.id, was, after);
       return {
-        shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
-        request: { parentId: was, ...(place.after === undefined ? {} : { after: place.after }) },
+        shown: { parentId: was, ...(rank === null ? {} : { rank }) },
+        request: { parentId: was, after },
       };
     },
   };
@@ -151,14 +154,17 @@ const runEnds = (): void => {
   if (sending === 0) window.removeEventListener('beforeunload', askBeforeLeaving);
 };
 
+/** Whether the server took an item's change; `stop` where it did not and the rest would fare no better: they are not sent. */
+type SendEnd = boolean | 'stop';
+
 /**
- * Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken. `inOrder` sends one
- * after another within a batch, where each depends on the one before (a place after the item put back just before). `onBatch`
- * hears how many are done after each batch but the last.
+ * Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken, one never sent not.
+ * `inOrder` sends one after another within a batch, where each depends on the one before (a place after the item put back just
+ * before). `onBatch` hears how many are done after each batch but the last.
  */
 const paced = async <T>(
   items: readonly T[],
-  send: (item: T) => Promise<boolean>,
+  send: (item: T) => Promise<SendEnd>,
   {
     inOrder = false,
     onBatch,
@@ -168,23 +174,28 @@ const paced = async <T>(
     new Promise((resolve) => {
       window.setTimeout(resolve, ms);
     });
-  const taken: boolean[] = [];
+  const ends: SendEnd[] = [];
   runStarts();
   try {
     for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
       const turn = wait(BATCH_EVERY_MS);
       const batch = items.slice(at, at + WRITES_PER_BATCH);
-      if (inOrder) for (const each of batch) taken.push(await send(each));
-      else taken.push(...(await Promise.all(batch.map(send))));
+      if (inOrder)
+        for (const each of batch) {
+          ends.push(await send(each));
+          if (ends.at(-1) === 'stop') break;
+        }
+      else ends.push(...(await Promise.all(batch.map(send))));
+      if (ends.includes('stop')) break;
       if (at + WRITES_PER_BATCH < items.length) {
-        onBatch?.(taken.length);
+        onBatch?.(ends.length);
         await turn;
       }
     }
   } finally {
     runEnds();
   }
-  return taken;
+  return items.map((_, at) => ends[at] === true);
 };
 
 /** A run's own toast tag: its progress, then what it did, in one place. */
@@ -197,7 +208,7 @@ let runs = 0;
  */
 export const usePacedRun = (): (<T>(
   items: readonly T[],
-  send: (item: T) => Promise<boolean>,
+  send: (item: T) => Promise<SendEnd>,
   options?: {
     readonly inOrder?: boolean;
     readonly tag?: string;
@@ -236,7 +247,8 @@ export const usePacedRun = (): (<T>(
 
 /** How a run ended, for a caller that says it with what comes next (`saidWithNext`), in the run's own toast (`tag`). */
 export interface BulkEnd {
-  readonly refused: number;
+  /** How many were refused, or left when the run stopped. */
+  readonly notChanged: number;
   readonly tag: string;
   /** What was kept, in words; null where nothing was. */
   readonly words: string | null;
@@ -245,6 +257,118 @@ export interface BulkEnd {
   /** Puts back what was kept. */
   readonly undo: () => Promise<void>;
 }
+
+/** An item a run sends, with what it is to become. */
+interface Sent {
+  readonly item: SnapshotItem;
+  readonly step: Changing;
+}
+
+/** How the sending of a run went: each item in one of the three, in the run's order. */
+interface SentEnd {
+  readonly kept: readonly Sent[];
+  /** Not taken by the server, or not asked for at all. */
+  readonly refused: readonly Sent[];
+  /** The one a stopped run stopped at, whose change may have been made if its answer was lost, and those never sent. */
+  readonly left: readonly Sent[];
+  /** Why the run stopped, in words; null for one that went to its end. */
+  readonly stopped: string | null;
+}
+
+/** A change the server never answered: the connection's failure, which the next item's would meet too. */
+const neverReached = (failure: unknown): boolean =>
+  failureKey(codeOf(failure)) === 'failure.network';
+
+/** A move refused for the place it names: gone, or not one the item can go to. */
+const placeRefused = (failure: unknown): boolean =>
+  isApiError(failure) && failure.code === 'VALIDATION_FAILED' && 'parentId' in failure.fields;
+
+/** The refusals a run's own toast says, so no item is given an alert of its own for them. */
+const saidByRun = {
+  refusal: (failure: unknown): boolean => neverReached(failure) || placeRefused(failure),
+};
+
+/**
+ * Sends the change of each item of a run, or of its Undo (`changeOf`; null where there is none to ask for), and sorts them by how
+ * they ended. A refusal the rest would meet too stops it.
+ */
+const useSendAll = (
+  actions: WorkActions,
+  held: HeldItems,
+): ((
+  items: readonly Sent[],
+  changeOf: (each: Sent) => { readonly from: SnapshotItem; readonly to: BulkBack } | null,
+  options: {
+    /** Every item goes to one place, so its being gone stops the run. */
+    readonly onePlace: boolean;
+    readonly inOrder: boolean;
+    readonly tag?: string;
+  },
+) => Promise<SentEnd>) => {
+  const { t } = useI18n();
+  const run = usePacedRun();
+  /** Null once taken; else why not. */
+  const refusalOf = (
+    item: SnapshotItem,
+    { shown, request }: BulkBack,
+  ): Promise<{ readonly failure: unknown } | null> =>
+    new Promise((resolve) => {
+      actions.change(
+        item,
+        shown,
+        request,
+        (end, failure) => {
+          resolve(end === 'accepted' ? null : { failure });
+        },
+        saidByRun,
+      );
+    });
+  /**
+   * Why a refusal stops the run, in words, or null where the next item may fare better: the server is out of reach, or the
+   * place they all go to (`onePlace`) is gone. The server says the same of a place one item alone cannot take, so the items are
+   * read again to tell.
+   */
+  const stopWords = async (
+    failure: unknown,
+    { parentId }: Request,
+    onePlace: boolean,
+  ): Promise<string | null> => {
+    if (neverReached(failure)) return t('failure.network');
+    if (!placeRefused(failure)) return null;
+    await held.readAgain('always');
+    const gone = !held.now().some((each) => each.id === parentId);
+    return gone && onePlace ? t('projects.bulk.placeGone') : null;
+  };
+  return async (items, changeOf, { onePlace, ...options }) => {
+    const refused = new Set<Sent>();
+    const stops: string[] = [];
+    const taken = await run(
+      items,
+      async (each) => {
+        const change = changeOf(each);
+        const refusal = change === null ? null : await refusalOf(change.from, change.to);
+        if (change !== null && refusal === null) return true;
+        const stop =
+          change === null || refusal === null
+            ? null
+            : await stopWords(refusal.failure, change.to.request, onePlace);
+        if (stop === null) {
+          refused.add(each);
+          return false;
+        }
+        stops.push(stop);
+        return 'stop';
+      },
+      options,
+    );
+    return {
+      kept: items.filter((_, at) => taken[at] === true),
+      refused: items.filter((each) => refused.has(each)),
+      left: items.filter((each, at) => taken[at] !== true && !refused.has(each)),
+      stopped: stops[0] ?? null,
+    };
+  };
+};
 
 /**
  * The bar's way of changing the chosen items, said once with one Undo. `inOrder` sends them, and puts them back, one after
@@ -262,16 +386,8 @@ export const useBulkChange = (
 ) => Promise<BulkEnd>) => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
-  const run = usePacedRun();
-  // The project as it is when Undo is pressed, which may be long after the change.
-  const latest = useRef(work);
-  latest.current = work;
-  const changed = (item: SnapshotItem, shown: Shown, request: Request): Promise<boolean> =>
-    new Promise((resolve) => {
-      actions.change(item, shown, request, (end) => {
-        resolve(end === 'accepted');
-      });
-    });
+  const held = useHeldItems(work.project.id);
+  const sendAll = useSendAll(actions, held);
   const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
   const listed = (keys: readonly string[]): string =>
     new Intl.ListFormat(locale, { type: 'conjunction' }).format(
@@ -279,73 +395,84 @@ export const useBulkChange = (
         ? [...keys.slice(0, NAMED_MAX), t('projects.bulk.more', { count: keys.length - NAMED_MAX })]
         : keys,
     );
+  /** The toast's second line: what was refused (`refused`, already in words), then what a stopped run left, with why. */
+  const detailOf = (
+    refused: string | null,
+    { left, stopped }: SentEnd,
+  ): { readonly detail?: string } => {
+    const rest =
+      stopped === null
+        ? null
+        : t('projects.bulk.left', {
+            items: listed(left.map((each) => keyOf(each.item))),
+            reason: stopped,
+          });
+    const lines = [refused, rest].filter((line) => line !== null);
+    return lines.length === 0 ? {} : { detail: lines.join('. ') };
+  };
   /**
-   * Puts back what a run kept, each as far as it can: one refused does not stop the rest, and where the item before one was not
-   * put back, that one's place is worked out from the items as they are. What could not be put back is said by its key.
+   * Puts back what a run kept, each as far as it can: one refused does not stop the rest, and each place is worked out from the
+   * items as they are then. What could not be put back is said by its key.
    */
-  const undo = async (
-    kept: readonly { readonly item: SnapshotItem; readonly step: Changing }[],
-    tag: string,
-    itemsNow: () => readonly SnapshotItem[],
-    inOrder: boolean,
-  ): Promise<void> => {
-    const putBack = new Set<string>();
-    const taken = await run(
+  const undo = async (kept: readonly Sent[], tag: string, inOrder: boolean): Promise<void> => {
+    // Somebody may have moved one since; with no screen on the project, nothing has read that.
+    if (kept.some((each) => typeof each.step.back === 'function'))
+      await held.readAgain('unwatched');
+    const end = await sendAll(
       kept,
-      async (each) => {
-        const now = itemsNow();
-        const back =
-          typeof each.step.back === 'function' ? each.step.back(now, putBack) : each.step.back;
-        if (back === null) return false;
-        const done = await changed(
-          // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
-          withShown(now.find((one) => one.id === each.item.id) ?? each.item, each.step.shown),
-          back.shown,
-          back.request,
-        );
-        if (done) putBack.add(each.item.id);
-        return done;
+      ({ item, step }) => {
+        const now = held.now();
+        const back = typeof step.back === 'function' ? step.back(now) : step.back;
+        // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
+        const from = withShown(now.find((one) => one.id === item.id) ?? item, step.shown);
+        return back === null ? null : { from, to: back };
       },
-      { inOrder },
+      { inOrder, onePlace: false },
     );
-    const notBack = kept.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item));
-    if (notBack.length === 0) return;
-    const back = kept.length - notBack.length;
+    if (end.kept.length === kept.length) return;
     show({
       tag,
       tone: 'error',
       message:
-        back === 0 ? t('projects.bulk.noneUndone') : t('projects.bulk.undone', { count: back }),
-      detail: t('projects.bulk.notUndone', { items: listed(notBack) }),
+        end.kept.length === 0
+          ? t('projects.bulk.noneUndone')
+          : t('projects.bulk.undone', { count: end.kept.length }),
+      ...detailOf(
+        end.refused.length === 0
+          ? null
+          : t('projects.bulk.notUndone', {
+              items: listed(end.refused.map((each) => keyOf(each.item))),
+            }),
+        end,
+      ),
     });
   };
   return async (items, step, said, { inOrder = false, saidWithNext = false } = {}) => {
     runs += 1;
     const tag = `bulk:${String(runs)}`;
     const planned = items.map((item) => ({ item, step: step(item) }));
-    const sent = planned.flatMap((each) =>
-      each.step.kind === 'change' ? [{ item: each.item, step: each.step }] : [],
+    const end = await sendAll(
+      planned.flatMap((each) =>
+        each.step.kind === 'change' ? [{ item: each.item, step: each.step }] : [],
+      ),
+      (each) => ({ from: each.item, to: each.step }),
+      { tag, inOrder, onePlace: true },
     );
-    const taken = await run(
-      sent,
-      (each) => changed(each.item, each.step.shown, each.step.request),
-      { tag, inOrder },
-    );
-    const kept = sent.filter((_, at) => taken[at] === true);
+    const { kept } = end;
     const refused = [
       ...planned.flatMap((each) =>
         each.step.kind === 'refuse'
           ? [t('projects.bulk.refusedOne', { key: keyOf(each.item), reason: each.step.reason })]
           : [],
       ),
-      ...sent.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item)),
+      ...end.refused.map((each) => keyOf(each.item)),
     ];
-    const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
+    const notChanged = refused.length + end.left.length;
     const words = kept.length === 0 ? null : said(kept.length);
-    const putBack = (): Promise<void> => undo(kept, tag, itemsNow, inOrder);
+    const putBack = (): Promise<void> => undo(kept, tag, inOrder);
     const say = (): void => {
       // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
-      if (words === null && refused.length === 0) {
+      if (words === null && notChanged === 0) {
         show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
         return;
       }
@@ -353,9 +480,10 @@ export const useBulkChange = (
         tag,
         ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
         message: words ?? t('projects.bulk.noneChanged'),
-        ...(refused.length === 0
-          ? {}
-          : { detail: t('projects.bulk.refused', { items: listed(refused) }) }),
+        ...detailOf(
+          refused.length === 0 ? null : t('projects.bulk.refused', { items: listed(refused) }),
+          end,
+        ),
         ...(words === null
           ? {}
           : {
@@ -366,8 +494,8 @@ export const useBulkChange = (
             }),
       });
     };
-    if (!saidWithNext || refused.length > 0) say();
-    return { refused: refused.length, tag, words, say, undo: putBack };
+    if (!saidWithNext || notChanged > 0) say();
+    return { notChanged, tag, words, say, undo: putBack };
   };
 };
 

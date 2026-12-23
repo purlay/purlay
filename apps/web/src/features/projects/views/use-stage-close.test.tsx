@@ -4,11 +4,13 @@
  * else's move.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { act, within } from '@testing-library/react';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
   DONE,
+  OTHER_PROJECT_ID,
   PROJECT_ID,
   STAGE,
   clearToasts,
@@ -54,6 +56,14 @@ const FIVE = [
     statusId: DONE,
   }),
 ];
+
+/** The first stage and the items under it as they stood, with the next stage. */
+const PLAN_AS_IT_STOOD = ['Plan', 'Sıra 1', 'Sıra 2', 'Sıra 3', 'Sıra 4', 'Sıra 5', 'Hazırlık'];
+
+/** What the server answers a move under an item it does not have, or will not have the moved one under. */
+const PARENT_GONE = new ApiError(400, 'VALIDATION_FAILED', 'Refused.', {
+  parentId: 'Choose an item of the same project.',
+});
 
 /** The first item's change is long on its way: sent beside the others, it would reach the server after them. */
 const firstIsLate = async (itemId: string): Promise<void> => {
@@ -194,6 +204,178 @@ describe('a stage closed with its rest moved to the next', () => {
       'Sıra 9',
       'Açılış',
     ]);
+    await leave(world);
+  });
+
+  /** Leaves the List while the second item is on its way, then lets the run end. */
+  const leftMidRun = async (go: (world: World) => Promise<void>): Promise<World> => {
+    let arrive: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const world = await open({
+      items: FIVE,
+      arrives: (itemId) => (itemId === id(21) ? held : Promise.resolve()),
+    });
+    await moveRestAndClose(world);
+    expect(world.updated).toHaveLength(2);
+    await go(world);
+    arrive();
+    await settle();
+    expect(statusesOf(world, PLAN)).toEqual([DONE]);
+    return world;
+  };
+
+  const toBoard = async (world: World): Promise<void> => {
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
+    await settle();
+  };
+
+  const toProject = async (world: World, projectId: string): Promise<void> => {
+    const { history } = world.view.world;
+    history.push(`/w/acme/projects/p/${projectId}`);
+    // The address is told as the browser tells it, by going back to it.
+    history.push('/w/acme/projects');
+    act(() => {
+      history.back();
+    });
+    await settle();
+  };
+
+  const toAnotherProject = (world: World): Promise<void> => toProject(world, OTHER_PROJECT_ID);
+
+  test('Undo puts every item back in its place though the List was left for the Board mid-run', async () => {
+    const world = await leftMidRun(toBoard);
+    await undo(world);
+    expect(world.view.queryAllByText(/^Not put back/)).toHaveLength(0);
+    await person().click(within(world.main()).getByRole('link', { name: 'List' }));
+    await settle();
+    expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
+    await leave(world);
+  });
+
+  test('Undo puts every item back in its place though the project was left for another mid-run', async () => {
+    const world = await leftMidRun(toAnotherProject);
+    expect(world.view.queryAllByText('Sıra 9')).toHaveLength(0);
+    await undo(world);
+    expect(world.view.queryAllByText(/^Not put back/)).toHaveLength(0);
+    await toProject(world, PROJECT_ID);
+    expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
+    await leave(world);
+  });
+
+  test('Undo from another project leaves an item somebody moved on meanwhile where they put it, and says so', async () => {
+    const world = await leftMidRun(toAnotherProject);
+    await world.elsewhere((items) =>
+      items.map((each) => (each.id === id(21) ? { ...each, parentId: LATER } : each)),
+    );
+    const sentBefore = world.updated.length;
+    await undo(world);
+    expect(world.updated.slice(sentBefore).map((each) => each.itemId)).toEqual([
+      PLAN,
+      id(20),
+      id(23),
+      id(24),
+    ]);
+    expect(world.view.getByText('Not put back: IZM-21')).toBeDefined();
+    await leave(world);
+  });
+
+  test('Undo puts an item first where nothing it followed is there any more', async () => {
+    const world = await open({ items: FIVE });
+    await moveRestAndClose(world);
+    // The first item, moved on by somebody since, stays with them; the second followed it alone.
+    await world.elsewhere((items) =>
+      items.map((each) => (each.id === id(20) ? { ...each, parentId: LATER } : each)),
+    );
+    await undo(world);
+    const rows = drawn(world);
+    expect(rows.slice(0, rows.indexOf('Hazırlık'))).toEqual([
+      'Plan',
+      'Sıra 2',
+      'Sıra 3',
+      'Sıra 4',
+      'Sıra 5',
+    ]);
+    await leave(world);
+  });
+
+  test('a lost connection stops the run: the rest is not tried, and is said once with the reason', async () => {
+    const world = await open({
+      items: FIVE,
+      refuse: (itemId) => itemId !== id(20) && new ApiError(0, 'NETWORK', 'No answer.'),
+    });
+    await moveRestAndClose(world);
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(20), id(21)]);
+    expect(world.view.getByText('Moved 1 item to Hazırlık')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-21, IZM-23, and IZM-24. Check your connection and try again.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('Undo is stopped by a lost connection too, and says what is left', async () => {
+    let lost = false;
+    const world = await open({
+      items: FIVE,
+      refuse: (itemId) =>
+        lost && itemId !== PLAN ? new ApiError(0, 'NETWORK', 'No answer.') : false,
+    });
+    await moveRestAndClose(world);
+    lost = true;
+    const sentBefore = world.updated.length;
+    await undo(world);
+    expect(world.updated.slice(sentBefore).map((each) => each.itemId)).toEqual([PLAN, id(20)]);
+    expect(world.view.getByText('Nothing was put back')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-20, IZM-21, IZM-23, and 1 more. Check your connection and try again.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryAllByRole('alert')).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('a next stage deleted meanwhile stops the run, said once', async () => {
+    // Deleted once the project is on the screen: the next read of it has no such stage.
+    let deleted = false;
+    const world = await open({
+      items: FIVE,
+      refuse: (_itemId, request) => request.parentId === NEXT && PARENT_GONE,
+      over: {
+        projectSnapshot: () =>
+          Promise.resolve({
+            projectId: PROJECT_ID,
+            items: deleted ? FIVE.filter((each) => each.id !== NEXT) : FIVE,
+            links: [],
+            linkedItems: [],
+          }),
+      },
+    });
+    deleted = true;
+    await moveRestAndClose(world);
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(20)]);
+    expect(world.view.getByText('Nothing was changed')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-20, IZM-21, IZM-23, and 1 more. That place is no longer there.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryAllByRole('alert')).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('an item the next stage refuses does not stop the others while the stage is there', async () => {
+    const world = await open({
+      items: FIVE,
+      refuse: (itemId) => itemId === id(21) && PARENT_GONE,
+    });
+    await moveRestAndClose(world);
+    expect(world.view.getByText('Moved 3 items to Hazırlık')).toBeDefined();
+    expect(world.view.getByText('Not changed: IZM-21')).toBeDefined();
     await leave(world);
   });
 

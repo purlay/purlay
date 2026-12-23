@@ -3083,6 +3083,8 @@ export const tr = {
   'projects.bulk.failedLeft': { other: '{count} iş değiştirilemedi' },
   'projects.bulk.noneUndone': 'Hiçbiri geri alınamadı',
   'projects.bulk.notUndone': 'Geri alınamayanlar: {items}',
+  'projects.bulk.left': 'Kalanlar: {items}. {reason}',
+  'projects.bulk.placeGone': 'O yer artık yok.',
   'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',
   'projects.bulk.progressDelete': '{total} işten {done} tanesi silindi…',
   'projects.bulk.startsAfter': 'o günden sonra başlıyor',

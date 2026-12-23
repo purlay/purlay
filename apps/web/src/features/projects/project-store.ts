@@ -315,6 +315,33 @@ export const reloadSnapshot = (
 ): Promise<void> =>
   client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
 
+/** A project's items as the cache holds them, whether or not its screen is still drawn. */
+export interface HeldItems {
+  /** The items now, every answer already in them; none once the cache has let the project go. */
+  readonly now: () => readonly SnapshotItem[];
+  /** Reads them again from the server; `unwatched` only while no screen does, whose items nobody keeps up to date. */
+  readonly readAgain: (which: 'always' | 'unwatched') => Promise<void>;
+}
+
+/**
+ * A project's held items, for what outlives the screen that asked for it: a run of many changes and its Undo (#2411), which go on
+ * when the person leaves the List, and would read the items as they were on leaving from the screen's own copy.
+ */
+export const useHeldItems = (projectId: string): HeldItems => {
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const queryKey = projectSnapshotKey(workspace.id, projectId);
+  return {
+    now: () => client.getQueryData<ProjectSnapshot>(queryKey)?.items ?? [],
+    readAgain: (which) =>
+      client.refetchQueries({
+        queryKey,
+        exact: true,
+        type: which === 'always' ? 'all' : 'inactive',
+      }),
+  };
+};
+
 /** A row a patch replaced in place: what it was, and what it is now. */
 export interface RowChange {
   readonly was: SnapshotItem;

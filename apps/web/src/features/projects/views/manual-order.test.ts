@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import type { KeyPress } from '../keys';
-import { listDrag, placeAfter, reorderKeyFrom, stepRefusal, stepTarget } from './manual-order';
+import {
+  inListOrder,
+  listDrag,
+  placeAfter,
+  reorderKeyFrom,
+  stepRefusal,
+  stepTarget,
+} from './manual-order';
 
 const item = (id: string, rank: string, parentId: string | null = 'stage'): SnapshotItem => ({
   id,
@@ -111,6 +118,33 @@ describe('dragging a List row (addendum A4)', () => {
     const between = placeAfter(ITEMS, C.id, 'stage', 'a');
     expect(between.after).toBe('a');
     expect(between.rank !== null && between.rank > 'G' && between.rank < 'V').toBe(true);
+  });
+});
+
+describe('items of many parents in the order the List draws them (#2411)', () => {
+  test('stages by their number, the items under each by rank, sub-items after the item that holds them', () => {
+    const isStage = (each: SnapshotItem): boolean => each.typeId === 'stage';
+    const stage = (id: string, number: number, rank: string): SnapshotItem => ({
+      ...item(id, rank, null),
+      typeId: 'stage',
+      number,
+    });
+    const all = [
+      // Sorted by its id or its rank, the second stage would come first.
+      stage('a-second', 2, 'B'),
+      stage('z-first', 1, 'K'),
+      item('late', 'k', 'z-first'),
+      item('early', 'G', 'z-first'),
+      item('other', 'B', 'a-second'),
+      item('sub', 'B', 'early'),
+    ];
+    const chosen = all.filter((each) => !isStage(each));
+    expect(inListOrder(all, chosen, isStage).map((each) => each.id)).toEqual([
+      'early',
+      'sub',
+      'late',
+      'other',
+    ]);
   });
 });
 

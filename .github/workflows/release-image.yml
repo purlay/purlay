@@ -6,11 +6,13 @@
 name: release-image
 
 on:
-  # After hosted publication; retries of an existing release leave its image unchanged.
-  workflow_run:
-    workflows: [deploy]
-    types: [completed]
-    branches: [main]
+  # By `deploy`, when the commit it ran for is a release (D-486). A push that releases nothing starts nothing.
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release just published'
+        required: true
+        type: string
   # For a release already out, by its tag; only the latest one is accepted.
   workflow_dispatch:
     inputs:
@@ -28,58 +30,36 @@ permissions:
 
 jobs:
   tag:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_repository.full_name == github.repository))
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       packages: write
     steps:
-      # workflow_run.head_sha belongs to the parent workflow's main tip, which can be newer
-      # than the commit it actually released. Resolve the published tag rather than that tip.
+      # The release's own tag and never main's tip, which can be newer than the commit released.
       - name: select the published release
         id: release
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: |
-          if [ -z "$TAG" ]; then
-            if latest="$(gh release view --repo "$REPOSITORY" --json tagName --jq .tagName 2>&1)"; then
-              TAG="$latest"
-            elif grep -qi 'release not found' <<<"$latest"; then
-              echo "no published release; nothing to promote"
-              exit 0
-            else
-              echo "cannot resolve the latest release" >&2
-              exit 1
-            fi
-          fi
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "invalid release tag" >&2; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - if: steps.release.outputs.tag != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.release.outputs.tag }}
           # The tags, to tell whether this commit is a release and which commit a tag is.
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - if: steps.release.outputs.tag != ''
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: steps.release.outputs.tag != ''
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: name the release's image
-        if: steps.release.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}

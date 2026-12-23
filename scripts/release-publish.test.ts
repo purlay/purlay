@@ -124,6 +124,9 @@ exec /usr/bin/tar "$@"
 set -u
 echo "gh $*" >> "$STUB_LOG"
 case "$1 $2" in
+  "api repos/acme/purlay/commits/v0.1.0")
+    [ -n "\${TAG_AT:-}" ] || { echo "HTTP 502" >&2; exit 1; }
+    echo "$TAG_AT"; exit 0 ;;
   "release view")
     case "\${RELEASE_VIEW:-missing}" in
       exists) echo "title: Purlay"; exit 0 ;;
@@ -151,6 +154,8 @@ interface Outcome {
   readonly stdout: string;
   readonly stderr: string;
   readonly calls: readonly string[];
+  /** What the step tells the jobs after it. */
+  readonly output: string;
 }
 
 const publish = (
@@ -169,6 +174,9 @@ const publish = (
       STUB_LOG: place.log,
       GH_TOKEN: 'token',
       GITHUB_REPOSITORY: 'acme/purlay',
+      GITHUB_OUTPUT: join(place.root, 'output'),
+      // The commit the version's tag is at, when there is one: an earlier one than this.
+      TAG_AT: 'b'.repeat(40),
       ...env,
     },
   });
@@ -176,6 +184,9 @@ const publish = (
     code: run.exitCode,
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
+    output: existsSync(join(place.root, 'output'))
+      ? readFileSync(join(place.root, 'output'), 'utf8')
+      : '',
     calls: existsSync(place.log) ? readFileSync(place.log, 'utf8').trim().split('\n') : [],
   };
 };
@@ -265,6 +276,35 @@ describe('a release', () => {
     expect(create).toContain('--latest');
     expect(create).toContain('--title Purlay v0.1.0');
     expect(outcome.stdout).toContain('published v0.1.0');
+  });
+
+  test('says which release it published, so that its image is named once (D-486)', () => {
+    expect(publish(sandbox()).output).toBe('published=v0.1.0\n');
+    expect(publish(sandbox(), { GITHUB_OUTPUT: '' })).toMatchObject({ code: 0, output: '' });
+  });
+
+  test('says nothing when this commit is no release: the version is out at an earlier one, there is none yet, or GitHub refused', () => {
+    expect(publish(sandbox(), { RELEASE_VIEW: 'exists' }).output).toBe('');
+    expect(publish(sandbox({ version: '0.0.0', notes: false })).output).toBe('');
+    expect(publish(sandbox(), { CREATE_EXIT: '1' }).output).toBe('');
+  });
+
+  test('that is out already at this very commit is said again: the run that made it may have ended before it said so', () => {
+    const place = sandbox();
+    // GitHub made the release and answered with an error, or the job was cut off there.
+    const cutOff = publish(place, { CREATE_EXIT: '1' });
+    expect(cutOff.code).not.toBe(0);
+    expect(cutOff.output).toBe('');
+    const again = publish(place, { RELEASE_VIEW: 'exists', TAG_AT: place.sha });
+    expect(again).toMatchObject({ code: 0, output: 'published=v0.1.0\n' });
+    expect(again.calls.filter((call) => call.startsWith('gh release create'))).toHaveLength(1);
+  });
+
+  test('that is out, at a commit GitHub does not say, is a failure: silence would leave its image unnamed', () => {
+    const outcome = publish(sandbox(), { RELEASE_VIEW: 'exists', TAG_AT: '' });
+    expect(outcome.code).not.toBe(0);
+    expect(outcome.stderr).toContain('cannot tell which commit v0.1.0 is at');
+    expect(outcome.output).toBe('');
   });
 
   test('puts the release notes under a link to the file, without their title', () => {

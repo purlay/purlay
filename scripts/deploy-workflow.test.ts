@@ -104,7 +104,11 @@ describe('what release publication is allowed', () => {
     expect(job(text, 'release')).toContain('runs-on: ubuntu-latest');
     expect(job(text, 'release')).toContain('ref: ${{ needs.gate.outputs.commit }}');
     expect(job(text, 'release')).toMatch(/permissions:\s*\n(\s+#.*\n)*\s+contents: write/);
-    expect(text).not.toMatch(/(packages|actions|id-token|pull-requests|issues): write/);
+    expect(text).not.toMatch(/(actions|id-token|pull-requests|issues): write/);
+    // Naming the image writes packages, in a job of its own: no job that runs this repository's code to publish may.
+    for (const name of ['gate', 'release']) {
+      expect(job(text, name)).not.toContain('packages:');
+    }
     expect(text).not.toContain('scripts/deploy.sh');
   });
 
@@ -296,73 +300,54 @@ describe('release image promotion', () => {
 
   test('checks out the published release, independently of a later main tip', () => {
     expect(text).toContain('ref: ${{ steps.release.outputs.tag }}');
-    expect(text).not.toContain('ref: ${{ github.event.workflow_run.head_sha');
-    expect(text).toContain("if: steps.release.outputs.tag != ''");
+    expect(text).not.toContain('github.sha');
+    expect(text).not.toContain('workflow_run');
   });
 
-  const select = (
-    answer: string,
-    code = 0,
-    tag = '',
-  ): { code: number; output: string; asked: string } => {
+  test('is started by the run that published the release, with its tag, and by no other (D-486)', () => {
+    const deploy = read('deploy.yml');
+    expect(job(deploy, 'release')).toContain('published: ${{ steps.publish.outputs.published }}');
+    expect(job(deploy, 'release')).toContain('id: publish\n');
+    const image = job(deploy, 'image');
+    expect(image).toContain('needs: release\n');
+    expect(image).toContain("if: needs.release.outputs.published != ''");
+    expect(image).toContain('uses: ./.github/workflows/release-image.yml');
+    expect(image).toContain('tag: ${{ needs.release.outputs.published }}');
+  });
+
+  const select = (tag: string): { code: number; output: string } => {
     const dir = mkdtempSync(join(tmpdir(), 'release-select-'));
     try {
-      writeFileSync(
-        join(dir, 'gh'),
-        '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$ASKED"\nprintf "%s\\n" "$ANSWER"\nexit "$CODE"\n',
-      );
-      chmodSync(join(dir, 'gh'), 0o755);
-      writeFileSync(
-        join(dir, 'step.sh'),
-        `set -euo pipefail\n${stepRun(text, 'select the published release')}\n`,
-      );
       writeFileSync(join(dir, 'output'), '');
-      writeFileSync(join(dir, 'asked'), '');
-      const result = Bun.spawnSync(['bash', join(dir, 'step.sh')], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-        env: {
-          PATH: `${dir}:${process.env['PATH'] ?? ''}`,
-          ANSWER: answer,
-          CODE: String(code),
-          TAG: tag,
-          REPOSITORY: 'acme/purlay',
-          GITHUB_OUTPUT: join(dir, 'output'),
-          ASKED: join(dir, 'asked'),
+      const result = Bun.spawnSync(
+        ['bash', '-e', '-c', stepRun(text, 'select the published release')],
+        {
+          stdout: 'pipe',
+          stderr: 'pipe',
+          env: {
+            PATH: process.env['PATH'] ?? '',
+            TAG: tag,
+            GITHUB_OUTPUT: join(dir, 'output'),
+          },
         },
-      });
+      );
       return {
         code: result.exitCode,
         output: readFileSync(join(dir, 'output'), 'utf8').trim(),
-        asked: readFileSync(join(dir, 'asked'), 'utf8'),
       };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   };
 
-  test('an automatic run selects the latest published release even when main has advanced', () => {
-    const result = select('v0.5.0');
-    expect(result).toMatchObject({ code: 0, output: 'tag=v0.5.0' });
-    expect(result.asked).toContain('release view --repo acme/purlay');
-  });
-
-  test('before the first release it does nothing', () => {
-    expect(select('release not found', 1)).toMatchObject({ code: 0, output: '' });
-  });
-
-  test('an unavailable GitHub refuses promotion', () => {
-    expect(select('HTTP 503', 1)).toMatchObject({ code: 1, output: '' });
+  test('takes the tag it is given, which the script then holds to the latest release', () => {
+    expect(select('v0.5.0')).toEqual({ code: 0, output: 'tag=v0.5.0' });
   });
 
   test.each(['main', 'v1.2.3;echo', 'v1.2.3-rc.1', ''])(
     'refuses an invalid published tag %p',
-    (answer) => {
-      expect(select(answer)).toMatchObject({ code: 1, output: '' });
+    (tag) => {
+      expect(select(tag)).toEqual({ code: 1, output: '' });
     },
   );
-
-  test('a manual retry keeps the chosen tag for the script to validate against latest', () => {
-    expect(select('unused', 0, 'v0.5.0')).toEqual({ code: 0, output: 'tag=v0.5.0', asked: '' });
-  });
 });

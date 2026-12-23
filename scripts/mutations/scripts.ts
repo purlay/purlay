@@ -347,6 +347,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-changes.test.ts'],
   },
   {
+    id: 'ci-cost-counts-a-part-as-the-whole',
+    why: 'a period GitHub gave only a part of reads as cheaper than it was (D-486)',
+    file: 'scripts/ci-cost.ts',
+    find: '  if (list.nodes.length !== list.totalCount) {',
+    replace: '  if (list.nodes.length > list.totalCount) {',
+    tests: ['scripts/ci-cost.test.ts'],
+  },
+  {
     id: 'ci-gate-accepts-a-skipped-modules-job-whatever-changed',
     why: 'the required check passes with the module matrix skipped for a change that can move what a process answers (D-250)',
     file: 'scripts/ci-gate.ts',
@@ -1494,12 +1502,28 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release.test.ts'],
   },
   {
+    id: 'release-publishes-and-does-not-say-so',
+    why: 'the release is out and its image is never named, so no server that follows release updates, and every job is green (D-486)',
+    file: 'scripts/release-publish.sh',
+    find: 'then echo "published=$TAG" >> "$GITHUB_OUTPUT"; fi',
+    replace: 'then :; fi',
+    tests: ['scripts/release-publish.test.ts'],
+  },
+  {
     id: 'release-pushes-after-a-failed-smoke-test',
     why: 'an image that does not start is published, and its digest printed for production',
     file: 'scripts/release-image.sh',
     find: 'scripts/image-smoke.sh "$TAG"\n',
     replace: 'scripts/image-smoke.sh "$TAG" || true\n',
     tests: ['scripts/release-image.test.ts'],
+  },
+  {
+    id: 'release-says-an-earlier-commits-release-is-its-own',
+    why: 'every push after a release names its image again, and one behind a newer release fails (D-486)',
+    file: 'scripts/release-publish.sh',
+    find: '  if [ "$AT" = "$SHA" ]; then say_published; fi',
+    replace: '  say_published',
+    tests: ['scripts/release-publish.test.ts'],
   },
   {
     id: 'release-trusts-the-registry-tag',

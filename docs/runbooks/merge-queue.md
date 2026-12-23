@@ -52,7 +52,7 @@ request's run and the weekly run are its signal. A workflow that is not listed (
   `api-measurements` compares with the base commit on the same runner, as a pull request does.
 - A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
   each has a ref of its own, and `cancel-in-progress` is for pull requests only.
-- `deploy` and `release-image` react only to a `push` run on `main`; a queue run is not one.
+- `deploy` reacts only to a `push` run on `main`; a queue run is not one. `release-image` is started by `deploy` when it published a release.
 
 ## Turning it on (owner)
 
@@ -97,8 +97,10 @@ queue**; the workflows need no other change.
   measurements in place of the red ones, promotes nothing (it is not the first attempt), and the run is green with nothing measured.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
-- The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first
-  queue run for a refusal of results on a `gh-readonly-queue/...` ref.
+- **`analyze` in the queue judges and uploads nothing** (D-486): the queue's branch can be gone before the upload. Main's push
+  publishes the queue's file for the same commit in seconds. When it cannot, the step before says `no analysis of the queue's to
+  take`, and main analyses the commit itself, about eight minutes.
+- **A job added to the queue or to main's push** is listed in `scripts/ci-jobs.test.ts` with what keeps it from repeating.
 - A required check named in the rule that no queue run reports (a renamed or removed job) blocks the queue until the
   rule is edited. Renaming any job in the table is a protection change.
 - A failed entry removes itself and the entries behind it are rebuilt; rerun a flaky job from the queue run's page.
@@ -114,4 +116,4 @@ queue**; the workflows need no other change.
   `bun run release` again, which gathers it.
 - **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
   `CI_PROOF_REUSE` to `off`; delete it to reuse again. It also stops a pull request's run standing for its queue entry
-  (D-469), and main taking the queue's measurements (D-472). Proofs expire with the ISO week in their key.
+  (D-469), and main taking the queue's measurements (D-472) and its code scan (D-486). Proofs expire with the ISO week in their key.

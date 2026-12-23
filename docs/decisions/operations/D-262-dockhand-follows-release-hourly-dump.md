@@ -1,5 +1,7 @@
 # D-262. A Dockhand server follows `:release`, with a database dump every hour — builds on D-185, D-258; amends D-258 §5
 
+*Amended by D-486: `deploy` starts the promotion with the tag it has just published, once a release.*
+
 **Context.** The owner's Dockhand server (D-258) should run each release as it comes out, without anyone
 setting a digest. GitHub cannot reach it: it is on a private address, and exposing Dockhand's webhook would
 put the panel that runs the server on the internet. Dockhand's auto-update can poll an image tag instead,
@@ -9,12 +11,11 @@ the switch is not taken.
 
 **Decision.**
 1. **`:release` names the latest release's image, and only that.** `release-image` (its own workflow, since it
-   writes packages and the release publication job never may) runs after hosted release publication. It resolves
-   the latest published release tag, checks out that tag, and gives its tested image (`:sha-<commit>`) the names
+   writes packages and the release publication job never may) runs after hosted release publication, called
+   by it with the tag it published (D-486). It checks out that tag, and gives its tested image (`:sha-<commit>`) the names
    `vX.Y.Z` and `release`. The parent workflow's main tip can be newer than the released commit and is not used.
    Nothing is built. Run by hand with a tag, it names a release already out — and refuses one that is not the
-   latest, so `release` never moves back. Before the first release the workflow changes nothing; retrying
-   an existing release is idempotent.
+   latest, so `release` never moves back. Retrying an existing release is idempotent.
 2. **Polling, not a webhook.** The stack's `PURLAY_IMAGE` is `…-api:release`, and Dockhand's auto-update checks
    it every fifteen minutes; it compares digests, so it pulls only when a release is out.
 3. **A dump every hour, in the stack.** `docker-compose.dockhand.yml` gains a `backup` service on the database's

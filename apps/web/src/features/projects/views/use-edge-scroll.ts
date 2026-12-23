@@ -12,6 +12,8 @@ import { lengthPx } from '@purlay/tokens';
 const EDGE_PX = lengthPx['space-12'];
 /** How far the pointer must have come toward an edge for it to pull: more than a hand's waver on the way down. */
 const TOWARD_PX = lengthPx['space-2'];
+/** The same for a thing picked up within that edge's zone, where a hand drifts while it only means to carry it down. */
+const TOWARD_FROM_WITHIN_PX = lengthPx['space-6'];
 const PX_PER_SECOND = 960;
 /** The most one frame stands for: a tab left and returned to does not jump. */
 const FRAME_MS_MAX = 50;
@@ -63,7 +65,8 @@ export const useEdgeScroll = (
       if (at.y < box.top || at.y > box.bottom) return 0;
       const pull = edgePull(at.x, box.left, box.right);
       const came = pull > 0 ? at.x - far.low : far.high - at.x;
-      return came >= TOWARD_PX ? pull : 0;
+      const within = pull > 0 ? at.fromX > box.right - EDGE_PX : at.fromX < box.left + EDGE_PX;
+      return came >= (within ? TOWARD_FROM_WITHIN_PX : TOWARD_PX) ? pull : 0;
     };
     const step = (now: number): void => {
       const element = scroller.current;

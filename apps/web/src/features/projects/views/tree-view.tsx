@@ -14,31 +14,20 @@
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { itemKeyOf, type SnapshotItem, type SortKey, type User, isFieldRef } from '@purlay/types';
+import { startTransition, useCallback, useMemo, useRef, useState } from 'react';
+import { itemKeyOf, type SnapshotItem, type SortKey, type User } from '@purlay/types';
 import { cssVar } from '@purlay/tokens';
 import { knownPeople } from '../projects-api';
-import { placeKey, withShown, type ShownFields } from '../fields/field-values';
 
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useStatusMove } from '../status-moves';
 import { isMenuKey } from '../../../ui/menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
-import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { FieldHeads } from '../fields/field-heads';
 import { AddFieldHead } from '../fields/field-menus';
@@ -51,21 +40,13 @@ import {
 } from '../../../ui/windowed-rows';
 import { CELL_ATTRIBUTE, cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { useSession } from '../../session/session';
-import { useWorkspace } from '../../shell/workspace';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { addContainerWords, isContainer, stageType } from '../project-work';
+import { addContainerWords, stageType } from '../project-work';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
-import type {
-  ChangeEnd,
-  ConflictSaid,
-  ItemChange,
-  ProjectViewProps,
-  ProjectWork,
-  SaidByView,
-} from './project-views';
-import { conflictWords, NoteLine, type ConflictEnd } from './cell-conflict';
+import type { ProjectViewProps, ProjectWork } from './project-views';
+import { NoteLine } from './cell-conflict';
 import { RefusalActions } from './row-parts';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -74,7 +55,7 @@ import { chosenSubject, type ChosenSubject } from './chosen-menu';
 import { ListContextMenu } from './list-context-menu';
 import { useProjectViewActions } from '../palette-places';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
-import { StageCell, type StageActions } from './stage-cell';
+import { StageCell } from './stage-cell';
 import { GroupCell, groupSpoken } from './group-head';
 import { ListTotalsRow } from './list-totals';
 import { rowAfterGone, treeStep } from './list-moves';
@@ -84,32 +65,28 @@ import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { ADD_FIELD, ITEM_COLUMN } from './list-columns';
 import { useListColumns, useMeasuredFrame } from './use-list-columns';
-import { useWorkspaceDays } from '../workspace-days';
 import { AddItem } from './tree-add-item';
 import {
-  carriedLines,
   drawnOrderOf,
   keyOfLine,
   listTotalsOf,
   stageCount,
   type CountedTotals,
 } from './tree-lines';
-import { addPlaceOf, useAddLines } from './use-add-lines';
+import { useAddLines } from './use-add-lines';
+import { useCellEditing } from './use-cell-editing';
+import { useFocusBack } from './use-focus-back';
 import { useLineHeights } from './use-line-heights';
 import { useListChoice } from './use-list-choice';
 import { useListFolds } from './use-list-folds';
 import { useListHandles } from './use-list-handles';
 import { useGroupingSaid, useListLines } from './use-list-lines';
-import { useNewRowTint, usePlaceFade, useRowMotion } from './use-row-motion';
-import {
-  listDrag,
-  placeAfter,
-  reorderKeyFrom,
-  siblingBefore,
-  stepItem,
-  stepRefusal,
-} from './manual-order';
-import { useListDrag, type ListDragState } from './list-drag';
+import { useListCarry, useReorderByKey } from './use-list-reorder';
+import { useRowContext } from './use-row-context';
+import { useNewRowTint, useRowMotion } from './use-row-motion';
+import { useStageClose } from './use-stage-close';
+import { listDrag } from './manual-order';
+import type { ListDragState } from './list-drag';
 import { ColumnHeads } from './column-head';
 import { chainAddress, headSort } from './sort-chain';
 import {
@@ -120,33 +97,13 @@ import {
   ROW_GRID,
   SPANNING,
   chooseBoxClasses,
-  type CellEdits,
-  type RowContext,
 } from './tree-row';
 import { usePhone } from '../../shell/narrow';
-import { codeOf, failureKey } from '../../../data/failure';
-import {
-  editableColumnsOf,
-  editsOnClick,
-  isChosenColumn,
-  isEditableColumn,
-  itemLineFrom,
-  tabStep,
-  type CellSave,
-  type EditableColumn,
-  type EditEnd,
-} from './cell-edit';
-import { inCellEditor, isOnCell } from './cell-editor';
-import { fieldSave, isValueSave, valueSave } from './cell-saves';
-import { fadeSaved } from './saved-fade';
-import { useAssigneeMove } from './assignee-move';
+import { editsOnClick, isEditableColumn } from './cell-edit';
+import { inCellEditor } from './cell-editor';
 
 /** Nobody a person's field may name: one list, so a List without members draws no row again for a new empty one. */
 const NO_PEOPLE: readonly User[] = [];
-
-/** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
-const WRITES_PER_BATCH = 10;
-const BATCH_EVERY_MS = 1_000;
 
 /** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card and My work's row). */
 const LEFT_BEHIND = cssVar('opacity-carried');
@@ -177,11 +134,9 @@ const EDGE_CUE_UNDER_LINE = 'absolute inset-y-0 right-full w-6 shadow-float';
 
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
-  const { workspace } = useWorkspace();
   const { user } = useSession();
   const { show } = useWorkToast();
   const { allowed } = useSingleKeys();
-  const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
   const density = view.density ?? DEFAULT_DENSITY;
   const phone = usePhone();
@@ -192,32 +147,29 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     narrowed: work.allItems !== undefined && work.items !== work.allItems,
     edit: work.rights.edit && work.noProject === undefined,
   });
+  const listColumns = useListColumns(view, work.fields, phone);
   const {
-    hidden,
     fieldColumns,
     shownFields,
     columns,
     cellColumns,
     headColumns,
     facesOnly,
-    labelsFit,
     frame,
     setFrame,
     addsField,
     tracks,
     ownWidths,
     layout,
-  } = useListColumns(view, work.fields, phone);
+  } = listColumns;
   // Everyone a person's field may name: the members, and the people the project tells a guest of.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? NO_PEOPLE,
     [work.members, work.project.people],
   );
-  // The workspace's days, for Last edited: read here once, not in every drawn row.
-  const { dayOf } = useWorkspaceDays();
   const adds = useAddLines();
   const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
-  const { tree, filteredProgress, expanded, toggle, treeLines, lines } = list;
+  const { tree, filteredProgress, treeLines, lines } = list;
   const lineIndex = list.index;
   // What the List's foot says of the work shown (D-445): counted from the last count on a change, where only the changed rows
   // are weighed again (#1966).
@@ -247,631 +199,82 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   const handle = useRef<WindowedRowsHandle>(null);
   const choice = useListChoice({ list, handle, edit: work.rights.edit, phone });
-  const { selected, choosing, allChosen, choose, chooseOnly, chooseAll, hold } = choice;
+  const { selected, choosing, allChosen, choose, chooseAll, hold } = choice;
   const motion = useRowMotion(`${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`, reduced);
-  const { inner, rowsNow, measure, measureFrom, innerBox } = motion;
+  const { inner, measure, innerBox } = motion;
   useListRefusalToasts(work, actions, inner);
   const indexOf = useListHandles({ work, actions, list, handle, measure });
   const { open, toggleGroup, foldFromHeading } = useListFolds(list, motion, handle, actions.say);
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
-  /**
-   * Alt+↑ / Alt+↓ on a focused row (Option on macOS): its place among its siblings (design §6.28), the row keeping the focus.
-   * Taken here, by the row, and kept from the page: the same chord elsewhere is chat's next unread conversation.
-   */
-  const reorderByKey = (
-    event: React.KeyboardEvent,
-    item: SnapshotItem,
-    governs: boolean,
-  ): boolean => {
-    const step = reorderKeyFrom(pressOf(event), 'row');
-    if (step === null) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    if (work.rights.edit && governs && work.noProject === undefined) {
-      // Sorted, grouped or narrowed, the step would change an order nobody sees: nothing is sent, and the reason is said.
-      const refusal = stepRefusal(order);
-      if (refusal !== null) {
-        // One toast however long the chord is held: each repeat replaces it.
-        show({ message: t(refusal), tag: 'step-refused' });
-        return true;
-      }
-      // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
-      measure();
-      if (!stepItem(actions.change, work.allItems ?? work.items, item, step)) motion.forget();
-    }
-    return true;
-  };
-
-  const doneStatus = work.project.statuses.find((status) => status.category === 'done');
-  // A stage reopened starts again at the first open status, as a new item does.
-  const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
-  const [closing, setClosing] = useState<{
-    readonly stage: SnapshotItem;
-    readonly open: number;
-  } | null>(null);
-  // A project's second way of being done (its "Not needed"), the last of its done statuses after the first: what the rest of
-  // a stage can be marked with before it closes (G0c). The same rule the refusal's words follow (`refusalOf`).
-  const doneStatuses = work.project.statuses.filter((status) => status.category === 'done');
-  const restStatus = doneStatuses.length > 1 ? doneStatuses.at(-1) : undefined;
-  /**
-   * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
-   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed.
-   */
-  const setStage = (stage: SnapshotItem, to: 'done' | 'open'): void => {
-    const status = to === 'done' ? doneStatus : reopenStatus;
-    const back = to === 'done' ? reopenStatus : doneStatus;
-    if (status === undefined) return;
-    actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
-      if (end !== 'accepted') return;
-      show({
-        glyph: to === 'done' ? 'check' : 'refresh',
-        message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
-          stage: stage.title,
-        }),
-        ...(back === undefined
-          ? {}
-          : {
-              actionLabel: t('projects.board.undo'),
-              onAction: (): void => {
-                const now = (latest.current.work.allItems ?? latest.current.work.items).find(
-                  (each) => each.id === stage.id,
-                );
-                actions.change(
-                  now ?? { ...stage, statusId: status.id, state: to },
-                  { statusId: back.id, state: back.category },
-                  { status: back.id },
-                );
-              },
-            }),
-      });
-    });
-  };
-  const reopen = (stage: SnapshotItem): void => {
-    setStage(stage, 'open');
-  };
-  /** The stage after this one in the plan's order that is still open: where its open items can go. */
-  const nextStageOf = (stage: SnapshotItem): SnapshotItem | undefined => {
-    const stages = tree.roots.filter((root) => isContainer(work.project, root));
-    return stages.slice(stages.indexOf(stage) + 1).find((each) => each.state === 'open');
-  };
-  /** A change, as a promise of whether the server took it. */
-  const changed = (
-    item: SnapshotItem,
-    shown: Parameters<ItemChange>[1],
-    request: Parameters<ItemChange>[2],
-  ): Promise<boolean> =>
-    new Promise((resolve) => {
-      actions.change(item, shown, request, (end) => {
-        resolve(end === 'accepted');
-      });
-    });
-  /** Every open item under the stage, at any depth, in the project as it is now (a filter hides none of them). */
-  const openUnderStage = (stage: SnapshotItem): SnapshotItem[] => {
-    const all = work.allItems ?? work.items;
-    const under = new Set([stage.id]);
-    const found: SnapshotItem[] = [];
-    // Parents come before their children in no order the snapshot promises: walked until nothing more is found.
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const item of all) {
-        if (item.parentId === null || under.has(item.id) || !under.has(item.parentId)) continue;
-        under.add(item.id);
-        grew = true;
-        if (item.state === 'open') found.push(item);
-      }
-    }
-    return found;
-  };
-  /**
-   * Changes sent ten at a time, a batch a second at most: the server takes ten writes a second from a person after a burst
-   * (`WRITE_BUDGET`), and a stage of fifty open items sent at once was refused past the burst, half marked. Whether every one
-   * was taken; the first batch with a refusal stops it.
-   */
-  const pacedChanges = async (
-    items: readonly SnapshotItem[],
-    send: (item: SnapshotItem) => Promise<boolean>,
-  ): Promise<boolean> => {
-    for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
-      // The next batch's turn, counted from this one's start.
-      const turn = new Promise((resolve) => window.setTimeout(resolve, BATCH_EVERY_MS));
-      const taken = await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send));
-      if (taken.includes(false)) return false;
-      if (at + WRITES_PER_BATCH < items.length) await turn;
-    }
-    return true;
-  };
-  /**
-   * The rest marked with the project's second done status, deepest first (a task cannot be done while a sub-task under it is
-   * open), each level once the one below it is taken; then the stage closes. A refusal stops it, said beside its row.
-   */
-  const markRestAndClose = async (stage: SnapshotItem): Promise<void> => {
-    if (restStatus === undefined) return;
-    const open = openUnderStage(stage);
-    const depths = [...new Set(open.map((item) => item.depth))].toSorted((a, b) => b - a);
-    for (const depth of depths) {
-      const taken = await pacedChanges(
-        open.filter((item) => item.depth === depth),
-        (item) =>
-          changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
-      );
-      if (!taken) return;
-    }
-    setStage(stage, 'done');
-  };
-  /** Its open items one level under it moved to the next stage, with what is under them; then the stage closes. */
-  const moveRestAndClose = async (stage: SnapshotItem, next: SnapshotItem): Promise<void> => {
-    const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
-    const taken = await pacedChanges(open, (item) =>
-      changed(item, { parentId: next.id }, { parentId: next.id }),
-    );
-    if (!taken) return;
-    setStage(stage, 'done');
-  };
-  /** The stage opened down to every open item in it, the first of them in view. */
-  const showOpen = (stage: SnapshotItem): void => {
-    const open = openUnderStage(stage);
-    measure();
-    for (const id of new Set([stage.id, ...open.map((item) => item.parentId ?? stage.id)]))
-      toggle(id, true);
-    const first = open[0];
-    if (first !== undefined) {
-      window.requestAnimationFrame(() => {
-        actions.focusItem.current?.(first.id);
-      });
-    }
-  };
+  const reorderByKey = useReorderByKey(work, actions, order, motion);
+  // The project's items as they are when it is asked: a toast's Undo runs long after the drawing that offered it.
+  const workNow = useRef(work);
+  workNow.current = work;
+  const itemsNow = useCallback(
+    (): readonly SnapshotItem[] => workNow.current.allItems ?? workNow.current.items,
+    [],
+  );
+  const stages = useStageClose({
+    work,
+    actions,
+    itemsNow,
+    list,
+    open,
+    measure,
+    openStageLine: adds.openStage,
+  });
+  const { stageActions } = stages;
   const container = stageType(work.project);
   const addStageLabel = container === undefined ? '' : addContainerWords(t, locale, container);
-  // An epic's or a milestone's heading says Close epic, not Close stage (G0c PM-10); null for the shipped stage's own words.
-  const containerNoun =
-    container === undefined || container.glyph === 'stage'
-      ? null
-      : locale.startsWith('en')
-        ? container.name.toLocaleLowerCase('en')
-        : container.name;
-
-  // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
-  // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
-  // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
-  const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
     inner.current.get(itemId),
   );
-  const addTarget = (item: SnapshotItem): SnapshotItem | undefined => addPlaceOf(item, work, tree);
-  /** A row's quick add: an add line under where the new item goes, its branch opened to show it land. */
-  const addUnder = (item: SnapshotItem): void => {
-    const parent = addTarget(item);
-    if (parent === undefined) return;
-    if (!expanded.has(parent.id)) {
-      measure();
-      toggle(parent.id, true);
-    }
-    adds.openUnder(parent.id, item.id);
-  };
-  // The cell edited in place (D-448): one at a time, by its item and column; its row draws the editor.
-  const [editing, setEditing] = useState<{
-    readonly itemId: string;
-    readonly column: EditableColumn;
-  } | null>(null);
-  const editable = useMemo(
-    () => editableColumnsOf(columns, work.rights.edit),
-    [columns, work.rights.edit],
-  );
-  // An edit whose row or column left what is drawn (a filter, a hidden column, rights taken away) is over: its editor, taken
-  // away with it, saved or said what it held; it does not come back with the row.
-  const editGone =
-    editing !== null && (!lineIndex.has(editing.itemId) || !editable.includes(editing.column));
-  useEffect(() => {
-    if (editGone) setEditing(null);
-  }, [editGone]);
-  /** Opens a cell's editor where this person edits that column in place. */
-  const startEdit = (itemId: string, column: EditableColumn): void => {
-    if (!editable.includes(column)) return;
-    // A tick has no editor: its cell is ticked, or its tick taken off, where it is (D-457).
-    if (toggleTick(itemId, column)) return;
-    setEditing({ itemId, column });
-  };
-  /** Ticks a checkbox field's cell, or takes its tick off; false for a column that is no checkbox field. */
-  const toggleTick = (itemId: string, column: string): boolean => {
-    const own = fieldColumns.get(column);
-    if (own?.field.kind !== 'checkbox' || !isFieldRef(column) || !editable.includes(column))
-      return false;
-    const item = itemNow(itemId);
-    if (item === undefined) return true;
-    const ticked = item.values?.[placeKey(own.place)] === true;
-    saveCell(item, { column, value: !ticked }, item);
-    return true;
-  };
-  /** The item as the project holds it now, for a toast's action that runs later. */
-  const itemNow = (itemId: string): SnapshotItem | undefined =>
-    (latest.current.work.allItems ?? latest.current.work.items).find((each) => each.id === itemId);
-  const moveAssignee = useAssigneeMove(work, actions);
   // The List's own box: its rows, measured and dragged, and the tab stop a gone conflict hands the focus to.
   const listBox = useRef<HTMLDivElement>(null);
-  // The same-field conflict whose note line asks as a dialog (spec §7.4, D-458): the person was on its cell when it came. One
-  // at a time, the latest in place of an earlier one; its words and its Use mine are the item's note.
-  const [asking, setAsking] = useState<{
-    readonly itemId: string;
-    readonly column: EditableColumn;
-  } | null>(null);
-  const askingNow = asking !== null && work.notes.get(asking.itemId)?.conflict !== undefined;
-  // Its note answered (or the row changed again) or its row no longer drawn (deleted, filtered out): it asks no longer. With
-  // the focus left on the page's body as its line went, the focus goes to the List's row with the tab stop.
-  const askingGone = asking !== null && (!askingNow || !lineIndex.has(asking.itemId));
-  useEffect(() => {
-    if (!askingGone) return;
-    setAsking(null);
-    if (document.activeElement === document.body)
-      listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
-  }, [askingGone]);
-  /** Once the server takes a cell's save, the cell fades from the accent's soft fill (spec §7), where its row is drawn. */
-  const fadeWhenTaken = useCallback(
-    (itemId: string, column: EditableColumn) =>
-      (end: ChangeEnd): void => {
-        if (end === 'accepted')
-          fadeSaved(inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`));
-      },
-    [],
-  );
-  /** A conflict's note answered from its line: the focus goes back to its cell when it asked and was answered by a key. */
-  const answerNote = (itemId: string, how: ConflictEnd, answer: () => void): void => {
-    const asked = asking?.itemId === itemId ? asking : null;
-    setAsking(null);
-    if (asked !== null && how === 'key')
-      afterEdit.current = { itemId, column: asked.column, then: 'focus' };
-    else if (asked === null) afterEdit.current = { itemId, then: 'row' };
-    answer();
-  };
-  /**
-   * What the List says itself of a cell's save (D-448, spec §7): a same-field conflict on the note line under its row (D-458),
-   * which asks as a dialog, taking the focus, where the person is still on the cell; else it is said there and takes nothing.
-   * `shown` is what the save shows, the person's value.
-   */
-  const saidHere = (
-    itemId: string,
-    column: EditableColumn,
-    shown: ShownFields,
-    more: Pick<SaidByView, 'unsent' | 'reread'> = {},
-  ): SaidByView => ({
-    ...more,
-    conflict: (asked): ConflictSaid => {
-      const { work: now, t: words, locale: language } = latest.current;
-      const said = conflictWords(
-        words,
-        language,
-        now,
-        column,
-        asked.by,
-        asked.current,
-        withShown(asked.current, shown),
-      );
-      const cell = inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`);
-      // On the cell or its pill: one whose editor is open again is being typed in, and is not taken from.
-      const onCell = cell !== undefined && cell !== null && isOnCell(cell, column);
-      if (onCell) setAsking({ itemId, column });
-      else setAsking((was) => (was?.itemId === itemId ? null : was));
-      return { words: said };
-    },
+  const focusBack = useFocusBack(lineIndex, handle);
+  const edits = useCellEditing({
+    work,
+    actions,
+    list,
+    columns,
+    fieldColumns,
+    people,
+    inner,
+    listBox,
+    itemsNow,
+    focusBack,
   });
-  /**
-   * Saves an edit, shown at once and sent guarded by the item as the editor saw it when it opened (`expectedUpdatedAt`, D-366,
-   * #1980: a write that landed while the person typed or chose refuses it, and is theirs). An assignee goes as every assignment
-   * does (`assignee-move.ts`; a status, as every move does, from its pill's menu: `status-moves.ts`); any other field
-   * taken is said with its Undo, one that never reached the server puts the cell back and is said with Try again (spec §7), and
-   * any other refusal is said beside the row. Another person's write of the same field is asked under the cell (spec §7.4).
-   * `retry` is Try again's: the item is read first, so a save whose answer was lost and that was taken is said as saved, once
-   * (spec §7.8); measured against the item the editor saw, as the snapshot read again since may hold the value already.
-   */
-  const saveCell = (
-    item: SnapshotItem,
-    save: CellSave,
-    seen: SnapshotItem,
-    retry = false,
-  ): void => {
-    const now = rowNow(item);
-    if (save.column === 'assignee') {
-      if (save.assigneeId === now.assigneeId) return;
-      const name =
-        save.assigneeId === null
-          ? t('projects.items.nobody')
-          : (work.members.find((member) => member.user.id === save.assigneeId)?.user.displayName ??
-            t('projects.work.former'));
-      moveAssignee(
-        now,
-        { assigneeId: save.assigneeId, name },
-        fadeWhenTaken(now.id, 'assignee'),
-        seen,
-        saidHere(now.id, 'assignee', { assigneeId: save.assigneeId }),
-      );
-      return;
-    }
-    const against = retry ? seen : now;
-    const field = isValueSave(save)
-      ? valueSave(t, locale, against, save, work.fields, people)
-      : fieldSave(t, locale, against, save, work.labels);
-    if (field === null) return;
-    const key = itemKeyOf(work.project.key, now.number);
-    actions.change(
-      now,
-      field.shown,
-      field.sent,
-      (end, failure) => {
-        if (end === 'accepted') {
-          fadeWhenTaken(now.id, save.column)(end);
-          show({
-            glyph: 'check',
-            message: field.said(key),
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              const moved = itemNow(now.id);
-              if (moved !== undefined) actions.change(moved, field.back, field.sentBack);
-            },
-          });
-          return;
-        }
-        if (failureKey(codeOf(failure)) !== 'failure.network') return;
-        show({
-          tone: 'error',
-          message: field.unsent(key),
-          actionLabel: t('projects.action.retry'),
-          onAction: (): void => {
-            const again = itemNow(now.id);
-            if (again !== undefined) latest.current.saveCell(again, save, seen, true);
-          },
-        });
-      },
-      saidHere(now.id, save.column, field.shown, { unsent: true, reread: retry }),
-      seen,
-    );
-  };
-  // Where an edit's end sends the focus, settled once the save is drawn: the item's row as it stands now. A row's refusal line
-  // answered from its own buttons sends it to the row itself, the line it was on being gone.
-  const afterEdit = useRef<
-    | {
-        readonly itemId: string;
-        readonly column: EditableColumn;
-        readonly then: 'focus' | 'show';
-      }
-    | { readonly itemId: string; readonly then: 'row' }
-    | null
-  >(null);
-  useLayoutEffect(() => {
-    const pending = afterEdit.current;
-    if (pending === null) return;
-    afterEdit.current = null;
-    const at = lineIndex.get(pending.itemId);
-    if (at === undefined) return;
-    if (pending.then === 'row') handle.current?.focusRow(at);
-    else if (pending.then === 'focus') handle.current?.focusCell(at, pending.column);
-    else handle.current?.showRow(at);
-  });
+  const { editable, editing, startEdit, toggleTick } = edits;
   /** A row's refusal line answered from one of its buttons: the focus goes to the item's row, never the page's body. */
   const answerLine =
     (itemId: string, answer: () => void): (() => void) =>
     (): void => {
-      afterEdit.current = { itemId, then: 'row' };
+      focusBack({ itemId, then: 'row' });
       answer();
     };
-  /**
-   * An editor closed: by Enter or Escape the focus goes back to its cell; Tab and Shift+Tab save and open the next or the
-   * previous cell this person edits, on the next or the previous item's row past the row's ends; leaving it moves nothing.
-   */
-  const endEdit = (item: SnapshotItem, column: EditableColumn, how: EditEnd): void => {
-    setEditing((was) => (was?.itemId === item.id && was.column === column ? null : was));
-    const at = lineIndex.get(item.id);
-    if (how === 'away' || at === undefined) return;
-    const step =
-      how === 'tab' || how === 'shift-tab' ? tabStep(editable, column, how === 'shift-tab') : null;
-    // The next cell is the one the person saw beside this one; where it lands is read after the save is drawn, by its item,
-    // since a List sorted by the column edited moves the rows (D-448).
-    const to =
-      step === null
-        ? null
-        : step.row === 'same'
-          ? at
-          : itemLineFrom(lines, at, step.row === 'previous');
-    const line = to === null ? undefined : lines[to];
-    if (step === null || line?.kind !== 'item') {
-      afterEdit.current = { itemId: item.id, column, then: 'focus' };
-      return;
-    }
-    // A cell chosen from takes the focus, and Enter opens it there (spec §5): a menu is never opened by passing it.
-    if (isChosenColumn(step.column)) {
-      afterEdit.current = { itemId: line.item.id, column: step.column, then: 'focus' };
-      return;
-    }
-    setEditing({ itemId: line.item.id, column: step.column });
-    afterEdit.current = { itemId: line.item.id, column: step.column, then: 'show' };
-  };
-  /** An editor taken away with an edit the server would refuse (only a typed one may be): said, as nothing was saved. */
-  const droppedCell = (item: SnapshotItem, column: EditableColumn): void => {
-    const own = fieldColumns.get(column);
-    if (own !== undefined) {
-      show({
-        tone: 'error',
-        message: t('projects.fields.save.dropped', {
-          key: itemKeyOf(work.project.key, item.number),
-          field: own.field.name,
-        }),
-      });
-      return;
-    }
-    if (column !== 'title' && column !== 'estimate') return;
-    show({
-      tone: 'error',
-      message: t(
-        column === 'title'
-          ? 'projects.list.edit.titleDropped'
-          : 'projects.list.edit.estimateDropped',
-        { key: itemKeyOf(work.project.key, item.number) },
-      ),
-    });
-  };
-  const latest = useRef({
-    choose,
-    open,
-    measure,
-    copyLink,
-    work,
-    moveUnder,
-    moveStatus,
-    addUnder,
-    addTarget,
-    saveCell,
-    endEdit,
-    droppedCell,
-    saidHere,
-    t,
-    locale,
-  });
-  latest.current = {
-    choose,
-    open,
-    measure,
-    copyLink,
-    work,
-    moveUnder,
-    moveStatus,
-    addUnder,
-    addTarget,
-    saveCell,
-    endEdit,
-    droppedCell,
-    saidHere,
-    t,
-    locale,
-  };
-  // The List's side of a cell's editor: one object, so a row redraws only when its own edit changes (D-448).
-  const cellEdit = useMemo(
-    (): CellEdits => ({
-      save: (item, save, seen): void => {
-        latest.current.saveCell(item, save, seen);
-      },
-      end: (item, column, how): void => {
-        latest.current.endEdit(item, column, how);
-      },
-      dropped: (item, column): void => {
-        latest.current.droppedCell(item, column);
-      },
-    }),
-    [],
-  );
-  const stageLatest = useRef({ open, reopen, measure, toggle, openStageLine: adds.openStage });
-  stageLatest.current = { open, reopen, measure, toggle, openStageLine: adds.openStage };
-  const stageActions = useMemo(
-    (): StageActions => ({
-      toggle: (line, to): void => {
-        stageLatest.current.open(line, to);
-      },
-      reopen: (stage): void => {
-        stageLatest.current.reopen(stage);
-      },
-      close: (stage, open): void => {
-        setClosing({ stage, open });
-      },
-      add: (line): void => {
-        // An empty stage has nothing to open, but its add line is drawn only while it is open.
-        if (!line.expanded) {
-          stageLatest.current.measure();
-          stageLatest.current.toggle(line.item.id, true);
-        }
-        stageLatest.current.openStageLine(line.item.id);
-      },
-    }),
-    [],
-  );
-  // What a row reads of the work, and nothing else, draws the rows again: its labels' names and tones among it (D-439).
-  const rowWork = useMemo(
-    (): ProjectWork => latest.current.work,
-    [work.project, work.members, work.today, work.rights, work.labels, work.fields],
-  );
-  // The longest key's figures, from every item of the project (a filtered row's number counts), so a filter leaves the column as it was.
-  const keyDigits = useMemo(
-    () =>
-      String(
-        (work.allItems ?? work.items).reduce((highest, item) => Math.max(highest, item.number), 0),
-      ).length,
-    [work.allItems, work.items],
-  );
-  const rowContext = useMemo(
-    (): RowContext => ({
-      work: rowWork,
-      actions,
-      grouping: view.grouping,
-      workspaceId: workspace.id,
-      reduced,
-      me: user.id,
-      inner: inner,
-      choose: (id, range): void => {
-        latest.current.choose(id, range);
-      },
-      open: (line, to): void => {
-        latest.current.open(line, to);
-      },
-      measure: (): void => {
-        latest.current.measure();
-      },
-      copyLink: (item): void => {
-        latest.current.copyLink(item.id);
-      },
-      keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
-      keyDigits,
-      askDelete: (id): void => {
-        chooseOnly([id]);
-        setDeleting(true);
-      },
-      moveUnder: (item, parent): void => {
-        latest.current.moveUnder(item, parent);
-      },
-      moveStatus: (item, to, seen): void => {
-        latest.current.moveStatus(
-          item,
-          to,
-          fadeWhenTaken(item.id, 'status'),
-          seen,
-          latest.current.saidHere(item.id, 'status', { statusId: to.id, state: to.category }),
-        );
-      },
-      addUnder: (item): void => {
-        latest.current.addUnder(item);
-      },
-      canAddUnder: (item) => latest.current.addTarget(item) !== undefined,
-      itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
-      order,
-      hidden,
-      columns,
-      facesOnly,
-      labelsFit,
-      dayOf,
-      editable,
-      cellEdit,
-      fieldColumns,
-      people,
-    }),
-    [
-      rowWork,
-      actions,
-      view.grouping,
-      workspace.id,
-      reduced,
-      user.id,
-      order,
-      hidden,
-      columns,
-      facesOnly,
-      labelsFit,
-      keyDigits,
-      dayOf,
-      editable,
-      cellEdit,
-      fadeWhenTaken,
-      fieldColumns,
-      people,
-    ],
-  );
-
   const [deleting, setDeleting] = useState(false);
+  const rowContext = useRowContext({
+    work,
+    actions,
+    itemsNow,
+    grouping: view.grouping,
+    me: user.id,
+    reduced,
+    order,
+    people,
+    list,
+    columns: listColumns,
+    adds,
+    choice,
+    motion,
+    open,
+    moveStatus,
+    edits,
+    askDelete: () => {
+      setDeleting(true);
+    },
+  });
   const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
@@ -919,79 +322,22 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   useMeasuredFrame(listBox, phone, setFrame);
   const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
     work.blockedBy.get(itemId);
-  // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
-  const draggable = order === 'ready' && !phone;
-  const drag = useListDrag({
-    enabled: draggable,
-    box: listBox,
+  useNewRowTint(work.allItems ?? work.items, inner, user.id, reduced);
+  const { drag, carrying, shown } = useListCarry({
+    work,
+    actions,
+    itemsNow,
     lines,
     heightOf,
-    allItems: work.allItems ?? work.items,
-    isContainer: (item) => isContainer(work.project, item),
-    beforeShift: (copy) => {
-      const carrying = drag.state?.itemId;
-      if (carrying === undefined) measure();
-      else measureFrom(carrying, copy);
-    },
-    onDrop: (item, after) => {
-      const all = latest.current.work.allItems ?? latest.current.work.items;
-      // Where it was, for its Undo: after the sibling it followed.
-      const before = siblingBefore(all, item);
-      const place = placeAfter(all, item.id, item.parentId, after);
-      actions.change(item, place.rank === null ? {} : { rank: place.rank }, { after }, (end) => {
-        if (end !== 'accepted') return;
-        show({
-          glyph: 'check',
-          message: t('projects.list.reordered', { key: itemKeyOf(work.project.key, item.number) }),
-          actionLabel: t('projects.board.undo'),
-          onAction: (): void => {
-            const now = latest.current.work.allItems ?? latest.current.work.items;
-            const moved = now.find((each) => each.id === item.id);
-            if (moved === undefined) return;
-            const back = placeAfter(now, item.id, item.parentId, before);
-            // The sibling it followed has left: there is no place to put it back to, and "first" would be a new move.
-            if (back.after === undefined) return;
-            measure();
-            actions.change(moved, back.rank === null ? {} : { rank: back.rank }, {
-              after: back.after,
-            });
-          },
-        });
-      });
-      // With a key known the row is shown in its new place at once; without one the server places it and the rows go back.
-      return place.rank === null ? 'asked' : 'at-once';
-    },
+    enabled: order === 'ready' && !phone,
+    listBox,
+    handle,
+    indexOf,
+    motion,
+    reduced,
   });
-  // While a row is carried the List draws its place among the rows, its block taken out (`carriedLines`); once the List's own
-  // lines change (a drop shown, a read of the items) they are drawn again, the rows measured first so they move from where
-  // they were drawn, and a dropped row from its copy.
-  const carrying = drag.state !== null && drag.state.lines === lines ? drag.state : null;
-  const shown = useMemo(
-    () => (carrying === null ? lines : carriedLines(lines, carrying.block, carrying.gap)),
-    [lines, carrying],
-  );
   // The heading each line sits under: ← from an item under a group goes to it, and the held heading is read from it.
   const headings = useMemo(() => headingsOf(shown), [shown]);
-  const settled = useRef<ListDragState | null>(null);
-  if (drag.state !== null && carrying === null && settled.current !== drag.state) {
-    settled.current = drag.state;
-    measureFrom(
-      drag.state.itemId,
-      drag.state.dropped ? (drag.lifted.current?.getBoundingClientRect() ?? null) : null,
-    );
-  }
-  rowsNow.current = shown;
-  useNewRowTint(work.allItems ?? work.items, inner, user.id, reduced);
-  // The focus a carried row had comes back to it once the drag is over: its place was inert while it was carried.
-  const lastDrag = useRef<ListDragState | null>(null);
-  useLayoutEffect(() => {
-    const was = lastDrag.current;
-    lastDrag.current = drag.state;
-    if (was === null || drag.state !== null || !was.focused) return;
-    const at = indexOf.current.get(was.itemId);
-    if (at !== undefined) handle.current?.focusRow(at);
-  });
-  usePlaceFade(carrying, inner, reduced);
 
   /**
    * The head row (D-429): row 1 of the grid, a column head per column drawn. Each head takes the focus from the keyboard; the
@@ -1323,7 +669,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             if (line.kind === 'note') {
               const itemId = line.item.id;
               const { conflict: asked } = line;
-              const asks = asked !== undefined && asking?.itemId === itemId && askingNow;
+              const asks = asked !== undefined && edits.conflict.asks === itemId;
               return (
                 <div
                   {...attributes}
@@ -1372,12 +718,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         asking={asks}
                         onHeight={saidFor(line.key)}
                         onKeep={(how) => {
-                          answerNote(itemId, how, () => {
+                          edits.conflict.answer(itemId, how, () => {
                             actions.dismissNote(itemId);
                           });
                         }}
                         onUseMine={() => {
-                          answerNote(itemId, 'key', asked.useMine);
+                          edits.conflict.answer(itemId, 'key', asked.useMine);
                         }}
                       />
                     )}
@@ -1599,9 +945,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     today={work.today}
                     edit={work.rights.edit}
                     containers={work.rights.containers}
-                    canClose={doneStatus !== undefined}
-                    canReopen={reopenStatus !== undefined}
-                    noun={containerNoun}
+                    canClose={stages.canClose}
+                    canReopen={stages.canReopen}
+                    noun={stages.noun}
                     stop={attributes.tabIndex}
                     span={columns?.length}
                     actions={stageActions}
@@ -1872,36 +1218,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           }}
         />
       )}
-      {closing === null ? null : (
-        <CloseStageDialog
-          choice={{
-            stage: closing.stage.title,
-            open: closing.open,
-            rest: restStatus?.name ?? null,
-            next: nextStageOf(closing.stage)?.title ?? null,
-          }}
-          onCancel={() => {
-            setClosing(null);
-          }}
-          onClose={() => {
-            setClosing(null);
-            setStage(closing.stage, 'done');
-          }}
-          onShow={() => {
-            setClosing(null);
-            showOpen(closing.stage);
-          }}
-          onMarkRest={() => {
-            setClosing(null);
-            void markRestAndClose(closing.stage);
-          }}
-          onMoveToNext={() => {
-            const next = nextStageOf(closing.stage);
-            setClosing(null);
-            if (next !== undefined) void moveRestAndClose(closing.stage, next);
-          }}
-        />
-      )}
+      {stages.dialog === null ? null : <CloseStageDialog {...stages.dialog} />}
       <BulkDeleteDialog
         work={work}
         chosen={selected}

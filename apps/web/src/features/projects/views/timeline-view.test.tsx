@@ -183,7 +183,10 @@ const draw = async (
     rights: { edit: true, containers: true },
     notes: new Map(),
     movingBack: new Set(),
-    changes: { change: () => new Promise(() => undefined) },
+    changes: {
+      change: () => new Promise(() => undefined),
+      write: () => new Promise(() => undefined),
+    },
     blockedBy: new Map(),
     links: [],
     linkedItems: [],

@@ -551,6 +551,44 @@ describe('somebody else’s change', () => {
     await clearToasts();
   });
 
+  // The same for the day, the person and the estimate fields (#1992): opened, their write lands, the person then chooses.
+  type Drawn = Awaited<ReturnType<typeof draw>>['view'];
+  const typedDay = (view: Drawn, name: string, day: string): Promise<void> =>
+    person().type(view.getByRole('textbox', { name }), `${day}{Enter}`);
+  for (const [field, open, choose] of [
+    ['the due date', /^Due:/, (view: Drawn): Promise<void> => typedDay(view, 'Due', '2026-12-15')],
+    [
+      'the start',
+      'Start: —',
+      (view: Drawn): Promise<void> => typedDay(view, 'Start', '2026-12-01'),
+    ],
+    ['the assignee', /Zeynep Kaya/, (): Promise<void> => person().keyboard('ayş{Enter}')],
+    ['the estimate', 'Estimate: —', (): Promise<void> => person().keyboard('2h{Enter}')],
+  ] as const) {
+    test(`${field} opened before their write landed is sent against the item as it was opened`, async () => {
+      let calls = 0;
+      const { view, asked } = await draw({
+        current: recordOf(
+          { ...ROW, priority: 'low' },
+          { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+        ),
+        update: () => {
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(STALE)
+            : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+        },
+      });
+      await person().click(within(panelOf(view)).getByRole('button', { name: open }));
+      await settle();
+      landLive(view, { priority: 'low' });
+      await choose(view);
+      await settle();
+      expect(asked[0]?.expectedUpdatedAt).toBe(SEEN_AT);
+      await clearToasts();
+    });
+  }
+
   test('a title being typed when their write to it landed: sent against the item as the field took focus, theirs kept', async () => {
     const theirs = recordOf(
       { ...ROW, dueOn: '2026-12-20' },
@@ -1540,6 +1578,69 @@ describe('the description while a save is on its way (audit F3)', () => {
     expect((await descriptionOf(view)).value).toBe(' bir iki');
     expect(panel.getByRole('button', { name: 'Save' })).toBeDefined();
     expect(view.queryByText(/changed the description/)).toBeNull();
+  });
+});
+
+describe('a description’s save is one of the person’s own writes (#1992)', () => {
+  const SAVED_AT = '2026-11-30T10:00:00.000Z';
+  const written = { body: ' bir', bodyFormat: 'markdown' } as const;
+
+  /** The description saved by leaving it for the priority menu, its answer held until the test gives it. */
+  const leftForTheMenu = async (): Promise<{
+    view: Awaited<ReturnType<typeof renderApp>>;
+    asked: UpdateWorkItemRequest[];
+    answer: () => Promise<void>;
+    priority: () => HTMLElement;
+  }> => {
+    let give: ((value: ChangedWorkItem) => void) | undefined;
+    const { view, asked } = await draw({
+      update: (request) =>
+        request.body === undefined
+          ? Promise.resolve(answerOf({ ...ROW, priority: 'high' }, '2026-11-30T10:01:00.000Z'))
+          : new Promise<ChangedWorkItem>((resolve) => {
+              give = resolve;
+            }),
+    });
+    const panel = within(panelOf(view));
+    await person().type(await descriptionOf(view), ' bir');
+    await person().click(panel.getByRole('button', { name: /No priority/ }));
+    await settle();
+    return {
+      view,
+      asked,
+      answer: async (): Promise<void> => {
+        give?.({ ...answerOf(ROW, SAVED_AT), body: ' bir' });
+        await settle();
+      },
+      priority: (): HTMLElement => panel.getByRole('button', { name: /priority|High/i }),
+    };
+  };
+
+  test('chosen before the description’s answer: sent after it, against it, and shown all along', async () => {
+    const { view, asked, answer, priority } = await leftForTheMenu();
+    await person().click(view.getByRole('menuitemradio', { name: 'High' }));
+    await settle();
+    expect(asked).toEqual([{ ...written, expectedUpdatedAt: SEEN_AT }]);
+    expect(priority().textContent).toContain('High');
+    await answer();
+    // The answer's row, written before the choice, is laid under it.
+    expect(priority().textContent).toContain('High');
+    expect(asked).toEqual([
+      { ...written, expectedUpdatedAt: SEEN_AT },
+      { priority: 'high', expectedUpdatedAt: SAVED_AT },
+    ]);
+    expect(view.queryByText(/while you were editing/)).toBeNull();
+  });
+
+  test('chosen from a menu opened before the answer came: sent against it, the menu left open by it', async () => {
+    const { view, asked, answer } = await leftForTheMenu();
+    await answer();
+    await person().click(view.getByRole('menuitemradio', { name: 'High' }));
+    await settle();
+    expect(asked).toEqual([
+      { ...written, expectedUpdatedAt: SEEN_AT },
+      { priority: 'high', expectedUpdatedAt: SAVED_AT },
+    ]);
   });
 });
 

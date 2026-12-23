@@ -396,10 +396,10 @@ export const DecisionBar = ({
             value={reason}
             aria-required={needsReason || undefined}
             aria-invalid={problem !== null || undefined}
-            aria-describedby={cn(
-              unsent !== '' && `${fieldId}-unsent`,
+            aria-describedby={[
+              ...(unsent === '' ? [] : [`${fieldId}-unsent`]),
               problem === null ? `${fieldId}-note` : `${fieldId}-error`,
-            )}
+            ].join(' ')}
             placeholder={t(`projects.ideas.decision.placeholder.${choosing}`)}
             onChange={(event) => {
               setReason(event.target.value);

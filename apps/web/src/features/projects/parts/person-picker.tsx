@@ -134,7 +134,7 @@ export const PersonPicker = ({
     return [{ kind: 'nobody' }, ...(holder === null ? [] : [holder]), ...listed];
   }, [open, members, meId, typed, value, people]);
   const optionId = (at: number): string => `${listId}-${String(at)}`;
-  const { active, activeId, setActive, walk } = useActiveOption({
+  const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
     drawn: open,
@@ -204,6 +204,7 @@ export const PersonPicker = ({
               })}
         >
           <input
+            ref={watchField}
             type="text"
             role="combobox"
             aria-label={label}

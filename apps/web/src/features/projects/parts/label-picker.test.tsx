@@ -132,7 +132,10 @@ describe('finding and ticking', () => {
   test('an Enter that ends a composition ticks nothing', async () => {
     await open({ worn: [] });
     const field = within(document.body).getByRole('combobox');
-    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    // In Safari's order: the Enter comes after the composition says it ended.
+    fireEvent.compositionStart(field);
+    fireEvent.compositionEnd(field);
+    fireEvent.keyDown(field, { key: 'Enter' });
     expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual([
       'false',
       'false',

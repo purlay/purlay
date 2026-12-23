@@ -78,7 +78,7 @@ export const PlacePicker = ({
     ];
   }, [places, typed, outLabel, projectKey]);
   const optionId = (at: number): string => `${listId}-${String(at)}`;
-  const { active, activeId, setActive, walk } = useActiveOption({
+  const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
     drawn: open,
@@ -134,6 +134,7 @@ export const PlacePicker = ({
           }}
         >
           <input
+            ref={watchField}
             type="text"
             role="combobox"
             aria-label={label}

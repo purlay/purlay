@@ -14,7 +14,7 @@ formatted by its type, and the borders to stop disagreeing.
    line, since a phone's keyboard has no Shift+Enter and the composer had no way to write a second line there; Send is
    the button, and Ctrl/Meta+Enter still sends from an attached keyboard. While the caret is inside an open fence the hint under the box names the key that sends
    (`Ctrl+Enter` / `⌘↵`) rather than saying Enter does, and so does the editor's, which names the key that saves; the
-   composition (IME) rule is one hook, `composition.ts`, for both boxes — the editor had none, and an IME's confirming
+   composition (IME) rule is one file, `ui/ime-composition.ts`, for both boxes (and the fields of Projects' pickers) — the editor had none, and an IME's confirming
    Enter saved a half-composed edit.
 2. **A code block has a key**: Ctrl/Meta+Alt+Shift+C, read by the key's position (Alt turns C into `ç` on a Mac), shown
    in the tooltip of the button. Plain Ctrl+Shift+C is the browser's inspector and a page cannot have it. **A backtick

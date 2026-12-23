@@ -5,7 +5,11 @@
  *
  * Not the lists that open at a caret (a comment's people, Chat's suggestions): there Home and End belong to the words.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { duringComposition, useCompositionOfMounted } from '../../../ui/ime-composition';
+
+const modified = (event: React.KeyboardEvent): boolean =>
+  event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
 
 export interface ActiveOption {
   /** Which choice is active; 0 while there is none. */
@@ -13,6 +17,8 @@ export interface ActiveOption {
   /** Its element's id, for the field's `aria-activedescendant`; none while there is no choice. */
   readonly activeId: string | undefined;
   readonly setActive: (at: number) => void;
+  /** The field's ref: how a composition in it is known to `walk` (D-188). */
+  readonly watchField: (element: HTMLInputElement | null) => (() => void) | undefined;
   /** Takes a key of the field that walks the list, or one a composition holds; `false` leaves it to the picker. */
   readonly walk: (event: React.KeyboardEvent) => boolean;
 }
@@ -28,17 +34,23 @@ export const useActiveOption = ({
   /** Whether the list is on the page now, for a picker that outlives it. */
   readonly drawn?: boolean;
 }): ActiveOption => {
-  const [asked, setActive] = useState(0);
+  const { composing, watch: watchField } = useCompositionOfMounted();
+  // A new object at each ask: the same place asked for again (the first, at every letter typed) is scrolled back to, wherever
+  // the wheel has taken the list.
+  const [asked, setAsked] = useState({ at: 0 });
+  const setActive = useCallback((at: number): void => {
+    setAsked({ at });
+  }, []);
   const last = count - 1;
   // The list may have grown shorter since the place was asked for.
-  const active = Math.max(Math.min(asked, last), 0);
+  const active = Math.max(Math.min(asked.at, last), 0);
   const activeId = count === 0 ? undefined : idOf(active);
   useEffect(() => {
     if (!drawn || activeId === undefined) return;
     const option = document.getElementById(activeId);
     // jsdom draws no layout, so it may lack the call.
     if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
-  }, [drawn, activeId]);
+  }, [drawn, activeId, asked]);
 
   const placeAfter = (key: string): number | null => {
     if (key === 'ArrowDown') return active >= last ? 0 : active + 1;
@@ -49,7 +61,9 @@ export const useActiveOption = ({
   };
   const walk = (event: React.KeyboardEvent): boolean => {
     // An IME's own keys: its arrows choose among its candidates, and its Enter ends the word, not the pick.
-    if (event.nativeEvent.isComposing) return true;
+    if (duringComposition(event, composing)) return true;
+    // Held with a modifier, Home and End select or move in the words typed.
+    if ((event.key === 'Home' || event.key === 'End') && modified(event)) return false;
     const next = placeAfter(event.key);
     if (next === null) return false;
     event.preventDefault();
@@ -57,5 +71,5 @@ export const useActiveOption = ({
     setActive(Math.max(next, 0));
     return true;
   };
-  return { active, activeId, setActive, walk };
+  return { active, activeId, setActive, watchField, walk };
 };

@@ -11,7 +11,7 @@
  *   anyway puts the link back and says the same.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   itemKeyOf,
@@ -605,10 +605,17 @@ const AddLink = ({
 
   const pickable = results.filter((each) => each.why === null);
   const resultId = (id: string): string => `${listId}-${id}`;
-  const { active, activeId, setActive, walk } = useActiveOption({
+  const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: pickable.length,
     idOf: (at) => resultId(pickable[at]?.id ?? ''),
   });
+  const takeField = useCallback(
+    (element: HTMLInputElement | null) => {
+      field.current = element;
+      return watchField(element);
+    },
+    [watchField],
+  );
   const chosen = pickable[active];
 
   const close = (): void => {
@@ -759,7 +766,7 @@ const AddLink = ({
             ))}
           </div>
           <input
-            ref={field}
+            ref={takeField}
             type="text"
             role="combobox"
             aria-label={t('projects.links.find')}

@@ -32,7 +32,7 @@ import {
   type Selection,
 } from '../composer/composer-text';
 import { ComposerPortsContext, isTouchOnly } from '../composer/composer-ports';
-import { duringComposition, useComposition } from '../composer/composition';
+import { duringComposition, useComposition } from '../../../ui/ime-composition';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { isMine } from '../../../lib/author';
 import { composerKey, focusComposer } from '../composer/quote';

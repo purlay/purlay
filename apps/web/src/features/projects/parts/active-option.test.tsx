@@ -20,7 +20,7 @@ const List = ({
   readonly drawn?: boolean;
   readonly onLeft?: (key: string) => void;
 }): React.JSX.Element => {
-  const { activeId, walk } = useActiveOption({
+  const { activeId, setActive, watchField, walk } = useActiveOption({
     count: names.length,
     idOf: (at) => `option-${String(at)}`,
     ...(drawn === undefined ? {} : { drawn }),
@@ -28,11 +28,15 @@ const List = ({
   return (
     <>
       <input
+        ref={watchField}
         role="combobox"
         aria-label="Pick"
         aria-expanded="true"
         aria-controls="list"
         aria-activedescendant={activeId}
+        onChange={() => {
+          setActive(0);
+        }}
         onKeyDown={(event) => {
           if (!walk(event)) onLeft?.(event.key);
         }}
@@ -120,6 +124,46 @@ describe('the walk of a picker’s choices', () => {
     view.rerender(<List names={CITIES} drawn={false} />);
     press('Home');
     expect(scrolled).toEqual(['Adana', 'Çorum']);
+  });
+
+  test('a letter typed after the list was scrolled by hand brings its first choice back in sight', () => {
+    render(<List names={CITIES} />);
+    scrolled.length = 0;
+    fireEvent.change(field(), { target: { value: 'a' } });
+    expect(scrolled).toEqual(['Adana']);
+  });
+
+  test.each(['shiftKey', 'ctrlKey', 'altKey', 'metaKey'])(
+    'Home and End with %s are the field’s own, to select or move in its words',
+    (modifier) => {
+      render(<List names={CITIES} />);
+      press('ArrowDown');
+      for (const key of ['Home', 'End']) {
+        const down = createEvent.keyDown(field(), { key, [modifier]: true });
+        fireEvent(field(), down);
+        expect(down.defaultPrevented).toBe(false);
+        expect(active()).toBe('Bursa');
+      }
+    },
+  );
+
+  test('the key an engine reports as the input method’s is not given to the picker', () => {
+    const left: string[] = [];
+    render(<List names={CITIES} onLeft={(key) => left.push(key)} />);
+    press('Process');
+    expect(left).toEqual([]);
+  });
+
+  test('Safari’s Enter, pressed after the composition says it ended, is not given to the picker; the next one is', async () => {
+    const left: string[] = [];
+    render(<List names={CITIES} onLeft={(key) => left.push(key)} />);
+    fireEvent.compositionStart(field());
+    fireEvent.compositionEnd(field());
+    press('Enter');
+    expect(left).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    press('Enter');
+    expect(left).toEqual(['Enter']);
   });
 
   test('neither moves for a composition’s keys nor gives them to the picker', () => {

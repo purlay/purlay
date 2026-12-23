@@ -1,6 +1,6 @@
 /**
  * The List's columns (D-433, spec §3.2): which exist, their keys, the order and widths they stand in by default, and how a view's
- * kept order and widths are read. Pure: the codec (`view-state.ts`), the List (`tree-view.tsx`) and Fields read it alike.
+ * kept order and widths are read. Pure: the codec (`view-state.ts`), the List (`use-list-columns.ts`) and Fields read it alike.
  *
  * - **Item is first and locked**: it is never hidden or moved, so no order names it; its width may change, and it takes the slack.
  * - **Keys come from outside** (an address, a saved view a later build wrote), and `constructor`, `toString` and `valueOf` match

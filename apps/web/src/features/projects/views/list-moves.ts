@@ -1,7 +1,7 @@
 /**
  * Where the List's keys and handles go among its lines (`tree-lines.ts`): the row beside one, the heading above one, the row
  * that takes the focus once others are gone. Pure: each reads the lines as they are drawn and answers with a place in them; the
- * List (`tree-view.tsx`) moves the focus and folds what is to be folded.
+ * List (`list-grid.tsx`, `use-list-handles.ts`) moves the focus and folds what is to be folded.
  */
 import type { SnapshotItem } from '@purlay/types';
 import { headingAt } from './sticky-group';

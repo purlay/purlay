@@ -1,4 +1,4 @@
-/** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
+/** An item's row of the List (`list-item-row.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import {
   WORK_ITEM_DEPTH_MAX,

@@ -1,4 +1,4 @@
-/** A stage's heading in the List (`tree-view.tsx`). */
+/** A stage's heading in the List (`list-heading-rows.tsx`). */
 import { memo } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';

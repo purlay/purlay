@@ -33,6 +33,7 @@ their platform does. The word is the same.
 | Delete account | Delete account, Delete my account | Hesabı sil, Hesabımı sil | The person's own account. Never *Erase* in the interface |
 | Report (a message or a person) | Report…, Report; Reports | Şikâyet et…, Şikâyet et; Şikâyetler | To those who run the workspace and the server (D-479). Never *bildir* nor *bildirim*, which is a notification |
 | Workspace | Workspace | Çalışma alanı | |
+| Forbidden word | Forbidden words | Yasaklı sözcükler | What a workspace does not allow in what is written in it (D-480). Of one word: *is not allowed*, *izin verilmiyor* |
 | Channel | Channel | Kanal | |
 | Channel topic | Topic | Açıklama | *Kanal açıklaması*; never *konu*, which is a thread (product owner, 2026-11-29) |
 | Block (a person) | Block, Unblock; Blocked people | Engelle, Engeli kaldır; Engellenen kişiler | For the whole server, seen by nobody else (D-478). In the place of a message: *A message from somebody you blocked.*, *Engellediğiniz birinin mesajı.* Never *mute* nor *sessize al* |

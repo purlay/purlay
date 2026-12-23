@@ -11,6 +11,8 @@ import type { ChatDb } from '../schema';
 import type { Message } from '@purlay/types';
 import type { Engine, Reading } from '@purlay/markdown';
 import { AppError } from '../../../platform/errors';
+import { refuseForbiddenWords } from '../../../platform/forbidden-words';
+import { forbiddenWordsOf } from '../channels/forbidden-words';
 import {
   messageNotFound,
   requireChannelMember,
@@ -89,7 +91,14 @@ export const reviseMessage = async (
 
   const row = await executor
     .selectFrom('messages')
-    .select(['sender_id', 'content', 'deleted_at', 'created_at', 'state_version'])
+    .select([
+      'sender_id',
+      'content',
+      'deleted_at',
+      'created_at',
+      'state_version',
+      forbiddenWordsOf('messages').as('forbidden_words'),
+    ])
     .where('id', '=', messageId)
     // NO KEY UPDATE: what the UPDATE below takes anyway. Edits, deletes and resolutions of this row
     // take turns on it, and a row that only points here (a reply, a reaction, a read position) is
@@ -123,6 +132,7 @@ export const reviseMessage = async (
     };
   }
 
+  refuseForbiddenWords(row.forbidden_words, { content });
   // The reading a send does, or its refusal (D-12, D-101).
   const { names, reading, metadata } = readBody(content, engine);
   // What the new words refer to: an item the message did not refer to is asked as a send's is (D-391).

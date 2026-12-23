@@ -57,6 +57,7 @@ describe('GET /api/client', () => {
           personalMessageDeletion: true,
           personBlocking: true,
           contentReports: true,
+          forbiddenWords: true,
         },
         contractVersion: CONTRACT_VERSION,
       });

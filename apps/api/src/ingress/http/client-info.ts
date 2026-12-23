@@ -46,6 +46,7 @@ export const clientInfo = (
       personalMessageDeletion: modules.includes('chat'),
       personBlocking: modules.includes('chat'),
       contentReports: modules.includes('chat'),
+      forbiddenWords: modules.includes('chat'),
     },
     server: { version: SERVER_VERSION },
     contractVersion: CONTRACT_VERSION,

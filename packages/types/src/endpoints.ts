@@ -120,6 +120,7 @@ import {
   WorkspaceMemberList,
 } from './api';
 import { FindQuery, FindResponse } from './find';
+import { ChangeForbiddenWordsRequest, ForbiddenWords } from './forbidden-words';
 import { InboxPage, InboxQuery, MarkInboxReadRequest } from './inbox';
 import {
   ChangedWorkItem,
@@ -361,6 +362,21 @@ export const ENDPOINTS = [
     auth: 'session',
     body: SetUrgentMessagesRequest,
     responses: { 200: UrgentMessagesSetting },
+  }),
+  read({
+    id: 'getForbiddenWords',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/forbidden-words',
+    auth: 'session',
+    responses: { 200: ForbiddenWords },
+  }),
+  read({
+    id: 'changeForbiddenWords',
+    method: 'PATCH',
+    path: '/api/workspaces/:workspaceId/forbidden-words',
+    auth: 'session',
+    body: ChangeForbiddenWordsRequest,
+    responses: { 200: ForbiddenWords },
   }),
   read({
     id: 'setWorkspaceTimeZone',

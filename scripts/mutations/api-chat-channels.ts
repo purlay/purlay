@@ -498,6 +498,22 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'forbidden-word-holds-up-a-rename',
+    why: 'a topic written before its word was forbidden stops every rename (D-480 §3)',
+    file: 'apps/api/src/features/chat/channels/settings.ts',
+    find: '    topic: topic === current.topic ? null : topic,\n',
+    replace: '    topic,\n',
+    tests: ['apps/api/src/features/chat/messages/forbidden-words.integration.test.ts'],
+  },
+  {
+    id: 'forbidden-word-in-a-new-name',
+    why: 'a channel is made with a forbidden word for its name (D-480 §3)',
+    file: 'apps/api/src/features/chat/channels/channels.ts',
+    find: '    name: input.name,\n    topic: input.topic,\n  });',
+    replace: '    topic: input.topic,\n  });',
+    tests: ['apps/api/src/features/chat/messages/forbidden-words.integration.test.ts'],
+  },
+  {
     id: 'group-filled-in-again',
     why: 'somebody removed and let back in returns to a group, and reads what was written while out',
     file: 'apps/api/src/features/chat/channels/direct-messages.ts',

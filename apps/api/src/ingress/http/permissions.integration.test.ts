@@ -432,6 +432,12 @@ const ACTIONS: Readonly<Record<string, (world: World, as: SignedInUser) => Promi
     await call(world, 'PATCH', `/api/workspaces/${world.workspaceId}`, as, {
       name: `renamed by ${as.username}`,
     }),
+  'read the forbidden words': async (world, as) =>
+    await call(world, 'GET', `/api/workspaces/${world.workspaceId}/forbidden-words`, as),
+  'change the forbidden words': async (world, as) =>
+    await call(world, 'PATCH', `/api/workspaces/${world.workspaceId}/forbidden-words`, as, {
+      add: ['permission'],
+    }),
   'change whether urgent messages are allowed': async (world, as) =>
     await call(world, 'PUT', `/api/workspaces/${world.workspaceId}/urgent-messages`, as, {
       enabled: false,

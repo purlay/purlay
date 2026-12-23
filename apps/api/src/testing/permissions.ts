@@ -141,6 +141,14 @@ export const PERMISSIONS: Readonly<Record<string, PermissionCase>> = {
     endpoint: 'PATCH /api/workspaces/:workspaceId',
     allowed: { owner: true, admin: true, member: false },
   },
+  'read the forbidden words': {
+    endpoint: 'GET /api/workspaces/:workspaceId/forbidden-words',
+    allowed: { owner: true, admin: true, member: false },
+  },
+  'change the forbidden words': {
+    endpoint: 'PATCH /api/workspaces/:workspaceId/forbidden-words',
+    allowed: { owner: true, admin: true, member: false },
+  },
   'change whether urgent messages are allowed': {
     endpoint: 'PUT /api/workspaces/:workspaceId/urgent-messages',
     allowed: { owner: true, admin: true, member: false },

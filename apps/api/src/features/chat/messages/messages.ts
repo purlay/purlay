@@ -32,6 +32,8 @@ import {
   type ThreadSummary,
 } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
+import { refuseForbiddenWords } from '../../../platform/forbidden-words';
+import { forbiddenWordsOf } from '../channels/forbidden-words';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { requireLiveSession } from '../../../modules/auth/sessions';
 import type { Clock } from '../../../platform/clock';
@@ -377,7 +379,7 @@ export const sendMessage = async (
       created_at: clock.now(),
     })
     .onConflict((conflict) => conflict.column('id').doNothing())
-    .returning('id')
+    .returning(['id', forbiddenWordsOf('messages').as('forbidden_words')])
     .executeTakeFirst();
 
   if (inserted === undefined) {
@@ -395,6 +397,9 @@ export const sendMessage = async (
     }
     return await again(existing);
   }
+
+  // Asked of a message written now, so that a retry of one sent before the word was forbidden is still answered (D-480).
+  refuseForbiddenWords(inserted.forbidden_words, { content: input.content });
 
   if (input.priority === 'urgent') {
     // The insert's workspace FK already holds KEY SHARE against the setting writer's FOR UPDATE.

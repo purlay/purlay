@@ -265,9 +265,9 @@ const QuestionRow = ({
           <span className="block truncate text-body text-ink max-narrow:line-clamp-2 max-narrow:whitespace-normal">
             {textOf(question)}
           </span>
-          {/* How far it got, on one line: the warning's colour is kept for a question nobody has answered. What a phone has no
-              room to draw (when the last reply came, a long name's end) a screen reader still says. */}
-          <span className="mt-1 block truncate text-caption text-ink-muted tabular-nums">
+          {/* How far it got: the warning's colour is kept for a question nobody has answered. One line, and on a phone two where
+              the owner's name needs them; when the last reply came is not drawn there, and a screen reader still says it. */}
+          <span className="mt-1 block truncate text-caption text-ink-muted tabular-nums max-narrow:line-clamp-2 max-narrow:whitespace-normal">
             {replyCount === 0 ? (
               <span className="font-medium text-warning-text">{t('knowledge.unanswered')}</span>
             ) : (
@@ -326,6 +326,12 @@ const SHOWN_LABEL = {
   unanswered: 'knowledge.unanswered',
   mine: 'questions.mine',
 } as const satisfies Record<(typeof SHOWN)[number], string>;
+/** What an empty list says, of what was asked for. */
+const EMPTY = {
+  all: { title: 'state.questions.empty.title', body: 'state.questions.empty.body' },
+  unanswered: { title: 'questions.empty.unanswered', body: 'questions.empty.unansweredHint' },
+  mine: { title: 'questions.empty.mine', body: 'questions.filteredHint' },
+} as const satisfies Record<(typeof SHOWN)[number], { title: string; body: string }>;
 
 export const QuestionsScreen = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -333,11 +339,11 @@ export const QuestionsScreen = (): React.JSX.Element => {
   const { search, navigate } = useRoute();
   const { user } = useSession();
   const params = new URLSearchParams(search);
-  const only = params.get('show') ?? 'all';
+  const shown = SHOWN.find((choice) => choice === params.get('show')) ?? 'all';
   const oldest = params.get('order') === 'oldest';
   const filters: QuestionFilters = {
-    ...(only === 'unanswered' ? { unanswered: 'yes' as const } : {}),
-    ...(only === 'mine' ? { assigneeId: user.id } : {}),
+    ...(shown === 'unanswered' ? { unanswered: 'yes' as const } : {}),
+    ...(shown === 'mine' ? { assigneeId: user.id } : {}),
     ...(oldest ? { order: 'oldest' as const } : {}),
   };
   const changeFilter = (key: string, value: string): void => {
@@ -386,8 +392,8 @@ export const QuestionsScreen = (): React.JSX.Element => {
         <GlyphEmptyState
           glyph="resolved"
           tone="success"
-          title={t(only === 'all' ? 'state.questions.empty.title' : 'questions.filteredEmpty')}
-          body={t(only === 'all' ? 'state.questions.empty.body' : 'questions.filteredHint')}
+          title={t(EMPTY[shown].title)}
+          body={t(EMPTY[shown].body)}
         />
         {narrowed !== null && (
           <div className="flex justify-center pb-6">
@@ -444,7 +450,7 @@ export const QuestionsScreen = (): React.JSX.Element => {
       <div className="flex flex-wrap items-center gap-2">
         <ListFilter
           label={t('questions.filter')}
-          value={SHOWN.find((choice) => choice === only) ?? 'all'}
+          value={shown}
           choices={SHOWN.map((choice) => ({ value: choice, label: t(SHOWN_LABEL[choice]) }))}
           onChange={(choice) => {
             changeFilter('show', choice);

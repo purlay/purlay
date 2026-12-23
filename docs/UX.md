@@ -233,8 +233,9 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   page does not repeat it: Chat's head is that bar, with its actions in it; a Projects page's heading stays for a screen
   reader alone. A page has one `h1`, drawn once and read once (`page-head.e2e.ts`).
 - **A list page's parts** (`ui/page-tabs`, D-489) — underlined tabs on one line under the head, as a project's views; what narrows
-  a part is the filter at the line's right end. One stop of Tab, ← → Home End. On a phone the line slides, fades at the edge a
-  name is cut by, and brings the chosen tab into view (`page-tabs.e2e.ts`).
+  a part is the filter at the line's right end. One stop of Tab, ← → Home End; a choice adds no step to go
+  back over. On a phone the tabs, and a filter wider than the column, slide: no name is cut short, an edge with more past it
+  fades over the last name in view, and the chosen one is brought into view (`page-tabs.e2e.ts`).
 - **Member list** — collapsed by default. Presence is decoration, not information.
 - **Thread panel (440px)** — on the right of the channel, only while a thread is open (§4, D-122).
   The feed keeps the rest of the width. Restricted guests can continue post-join replies beneath an earlier
@@ -926,8 +927,9 @@ parent message. Reopening is the same control, inverted.
 
 Reached from the palette (`Cmd+K` → "Open questions") or the workspace header. It lists
 unresolved root messages that have at least one reply, workspace-wide, newest first, grouped by
-channel — backed by `idx_messages_unresolved`. **Show** and **Order** are the lists' filter. A question's quiet line is one
-line: its replies or *Unanswered*, the last reply (heard, not drawn, on a phone), how long it has waited, its owner (D-489).
+channel — backed by `idx_messages_unresolved`. **Show** and **Order** are the lists' filter. A question's quiet line
+says its replies or *Unanswered*, the last reply (heard, not drawn, on a phone), how long it has waited and its owner, on a
+phone in two lines where the owner's name needs them (D-489). An empty list says what was asked for.
 
 Opened from a channel's header it is **narrowed to that channel** (`?in=`): only its questions, its
 count on the tab, Feed back to it, and *Show every channel* to widen it again.

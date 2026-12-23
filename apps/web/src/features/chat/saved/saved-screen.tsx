@@ -325,7 +325,9 @@ export const SavedScreen = (): React.JSX.Element => {
         value={tab}
         choices={choices}
         onChange={(next) => {
-          navigate(`${href('saved', { slug: workspace.slug })}?state=${next}`);
+          navigate(`${href('saved', { slug: workspace.slug })}?state=${next}`, {
+            replace: true,
+          });
         }}
       >
         {tab === 'reminders' ? <RemindersTab /> : <SavedList state={tab} />}

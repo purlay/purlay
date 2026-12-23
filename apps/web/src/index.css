@@ -1362,6 +1362,28 @@
  * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way). A tab
  * the focus scrolls in stops the fade's width short of the edge, so the fade never dims its ring.
  */
+/**
+ * The strip of a page's tabs and of a list's filter: `view-strip` with a fade wider than the room between two names, so that at any
+ * width it lies over the last name in view, and never over the gap alone, which would say nothing of what waits past the edge.
+ */
+@utility page-strip {
+  @apply view-strip;
+  &[data-more-end] {
+    mask-image: linear-gradient(to left, transparent 0, var(--ink) var(--space-10));
+  }
+  &[data-more-start] {
+    mask-image: linear-gradient(to right, transparent 0, var(--ink) var(--space-10));
+  }
+  &[data-more-start][data-more-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      var(--ink) var(--space-10),
+      var(--ink) calc(100% - var(--space-10)),
+      transparent
+    );
+  }
+}
 @utility view-strip {
   scrollbar-width: none;
   overscroll-behavior-x: contain;

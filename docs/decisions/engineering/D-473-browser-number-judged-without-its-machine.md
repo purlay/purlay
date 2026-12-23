@@ -1,5 +1,7 @@
 # D-473. A browser number is judged with its machine taken out of it — amends D-49, D-443
 
+*Amended by D-497: with the machine taken out the line is 1.2 times the slowest of main's, not 1.5, and past it main's trials judge.*
+
 **Decided under the owner's standing instruction to decide and proceed** (#2252). The browser budgets compare a run with main's
 last five, each measured on whatever machine CI gave it, and the line is 1.5 times the slowest of them (D-49). The same code
 reads 58 ms on one machine and 150 on another, so the line sat far above the numbers, and a slowdown of two times was past it in

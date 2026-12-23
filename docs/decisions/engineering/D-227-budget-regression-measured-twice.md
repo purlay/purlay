@@ -6,6 +6,8 @@
 
 *Amended by D-477: a latency number fails only if it is over on both looks, and then past main measured again on the same runner.*
 
+*Amended by D-497: a browser number that jumped is not measured again by itself, but in turn with main on the same runner.*
+
 **Decided (the owner, 2026-10-31).** Since D-226 the browser jobs are part of the required verdict, so a noisy
 budget now blocks a merge, and both noisy budgets were failing on noise. On main, identical code measured the
 browser's cold load anywhere from 86 to 178 ms across runs, and a re-run of a failed job on the same commit gave

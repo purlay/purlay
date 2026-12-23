@@ -19,11 +19,9 @@
  * same rule as `performance.e2e.ts` (D-49). On a shared runner `bun run budget:browser` judges them against
  * main's last runs.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { messageId, PAGE_LIMIT } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { apiAs, isNarrow, onEngine, type Persona, type Tenant, wallClock } from './support';
+import { apiAs, isNarrow, onEngine, record, type Persona, type Tenant, wallClock } from './support';
 
 /** A 2×2 PNG: a real image the API decodes and re-encodes. */
 const PNG = Buffer.from(
@@ -167,12 +165,6 @@ const seed = async (tenant: Tenant, channelId: string): Promise<void> => {
       }),
     );
   }
-};
-
-const record = (name: string, project: string, numbers: unknown): void => {
-  const folder = join(import.meta.dirname, '..', 'test-results', 'performance');
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}-${project}.json`), JSON.stringify(numbers, null, 2));
 };
 
 test.describe('a long, heavy channel (O-5, D-199)', () => {
@@ -414,7 +406,7 @@ test.describe('a long, heavy channel (O-5, D-199)', () => {
       await measure(`loaded-${String(stage)}`);
     }
     numbers['pagination'] = paginations;
-    record('feed-scale', info.project.name, numbers);
+    record('feed-scale', info, numbers);
 
     // The lines, on a person's machine (D-49). The way back to the channel after two thousand messages were
     // read holds the switch's 100 ms; a keystroke with five hundred loaded holds two frames. With two

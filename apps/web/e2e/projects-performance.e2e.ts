@@ -58,7 +58,6 @@ import {
   PROFILES,
   refreshInterval,
   runName,
-  say,
   SCROLL_PX_PER_SECOND,
   SCROLL_SECONDS_EACH_WAY,
   slowed,
@@ -70,7 +69,7 @@ import {
   watchInputs,
 } from './projects-measuring';
 import { chooseView, makeProject, populate, saveViews, snapshotOf } from './projects-world';
-import { isNarrow, onEngine, wallClock } from './support';
+import { isNarrow, onEngine, say, wallClock } from './support';
 
 /** The blocks links the second run of the List and the Board is given, between leaf tasks: link chips on the rows and cards. */
 const LINKS = 2_000;
@@ -643,7 +642,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toFrame: summary(again.map((one) => one.toFrame)),
         },
       };
-      say(runName('list', links, profile), info.project.name, numbers);
+      say(runName('list', links, profile), info, numbers);
 
       framesUnderTheLine(numbers.scroll, profile, 'List scroll');
       framesUnderTheLine(numbers.groupedScroll, profile, 'List scroll, grouped');
@@ -737,7 +736,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           changes: order.length,
           viewChange: framesOf(changed.frames, changed.long),
         };
-        say(`projects-view-change-cpu${String(profile.cpu)}`, info.project.name, numbers);
+        say(`projects-view-change-cpu${String(profile.cpu)}`, info, numbers);
         framesUnderTheLine(numbers.viewChange, profile, 'view change');
       });
     }
@@ -828,7 +827,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           cachedToFrame: summary(switches.cached.map((one) => one.toFrame)),
         },
       };
-      say(runName('board', links, profile), info.project.name, numbers);
+      say(runName('board', links, profile), info, numbers);
 
       framesUnderTheLine(numbers.columnScroll, profile, 'Board column scroll');
       framesUnderTheLine(numbers.drag, profile, 'card drag');
@@ -994,8 +993,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
             toFrame: summary(fieldSaved.map((one) => one.toFrame)),
           },
         };
-        say(runName('list-fields', 0, profile), info.project.name, numbers);
-        say(`projects-field-saved-cpu${String(profile.cpu)}`, info.project.name, saved);
+        say(runName('list-fields', 0, profile), info, numbers);
+        say(`projects-field-saved-cpu${String(profile.cpu)}`, info, saved);
 
         framesUnderTheLine(numbers.scroll, profile, 'List scroll, eight fields');
         if (profile.cpu === 1) return;
@@ -1116,7 +1115,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
             dropToFrame: summary(settles.map((one) => one.toFrame)),
           },
         };
-        say(runName('board-fields', 0, profile), info.project.name, numbers);
+        say(runName('board-fields', 0, profile), info, numbers);
 
         expect(
           valuesPerCard,

@@ -115,6 +115,25 @@ describe('the tests a Playwright configuration names', () => {
   test('missing from it are an error, never a shorter answer', () => {
     expect(() => files('export {};\n')).toThrow('names no test');
   });
+
+  // #2489's review: a pattern beside the named tests ran tests nobody followed.
+  test('by a pattern beside them are every test it takes', () => {
+    for (const pattern of ['**/oth*.e2e.ts', '**/{other,gone}.e2e.ts', 'e2e/other.e2e.ts'])
+      expect(files(CONFIG.replace("['", `['${pattern}', '`)), pattern).toContain(
+        'apps/web/e2e/other.e2e.ts',
+      );
+  });
+
+  test('are not those of the whole suite’s own pattern, unless it is there twice', () => {
+    const suite = `${CONFIG}export default { testMatch: M.length > 0 ? M : '**/*.e2e.ts' };\n`;
+    expect(files(suite)).not.toContain('apps/web/e2e/other.e2e.ts');
+    expect(files(suite.replace("['", "['**/*.e2e.ts', '"))).toContain('apps/web/e2e/other.e2e.ts');
+  });
+
+  test('in a way that is not read are an error', () => {
+    for (const how of ['/slow.*\\.e2e\\.ts/', '`**/${name}.e2e.ts`'])
+      expect(() => files(`${CONFIG}const more = ${how};\n`), how).toThrow('cannot be followed');
+  });
 });
 
 describe('a script a measurement gains', () => {
@@ -177,6 +196,9 @@ describe('a script a measurement gains', () => {
     ],
     ['spawned as a command', "Bun.spawn(['bun', '--no-env-file', 'run', 'helper']);\n"],
     ['run in Bun’s shell', 'await $`bun run helper`;\n'],
+    ['named by the pieces of a path', "Bun.spawn(['bun', join(root, 'scripts', 'helper.ts')]);\n"],
+    ['named in a template', 'Bun.spawn(["bun", `scripts/hel${rest}.ts`]);\n'],
+    ['named after a folder worked out', 'Bun.spawn(["bun", `${folder}/helper.ts`]);\n'],
   ])('is found when it is %s', (_how, source) => {
     expect(found({ 'scripts/measure.ts': source })).toEqual([
       'scripts/helper.ts',
@@ -196,6 +218,64 @@ describe('a script a measurement gains', () => {
         'apps/api/src/index.ts': "import '../../../scripts/helper';\n",
       }),
     ).toEqual(['scripts/helper.ts', 'scripts/measure.ts']);
+  });
+
+  // #2489's review: each of these ran a script and the walk said nothing.
+  test('is found by the pieces of its path from another folder, one with a file of that name too', () => {
+    const started = {
+      'scripts/measure.ts': "Bun.spawn(['bun', '--no-env-file', 'apps/api/src/index.ts']);\n",
+      'apps/api/src/index.ts': "Bun.spawn(['bun', join(root, 'scripts', 'helper.ts')]);\n",
+    };
+    const both = ['scripts/helper.ts', 'scripts/measure.ts'];
+    expect(found(started)).toEqual(both);
+    expect(found({ ...started, 'apps/api/src/helper.ts': 'export {};\n' })).toEqual(both);
+    // One that is no input by its folder is followed all the same: it can start one that is.
+    expect(
+      found({
+        'scripts/measure.ts': "Bun.spawn(['bun', join(root, 'apps/api/src', 'index.ts')]);\n",
+        'apps/api/src/index.ts': "import '../../../scripts/helper';\n",
+      }),
+    ).toEqual(both);
+  });
+
+  test('is every script a name with a hole in it could be', () => {
+    expect(found({ 'scripts/measure.ts': 'Bun.spawn(["bun", `scripts/${name}.ts`]);\n' })).toEqual([
+      'scripts/demo.ts',
+      'scripts/helper.ts',
+      'scripts/measure.ts',
+    ]);
+    expect(
+      found({
+        '.github/workflows/ci.yml':
+          'jobs:\n  measured:\n    steps:\n      - run: bun scripts/${WHAT}.ts\n',
+      }),
+    ).toEqual(['scripts/demo.ts', 'scripts/helper.ts', 'scripts/measure.ts']);
+  });
+
+  test('is found in an action of the repository, in one that uses another, and beside the action', () => {
+    const uses = (path: string): string =>
+      `jobs:\n  measured:\n    steps:\n      - run: bun run measure\n      - uses: ${path}\n`;
+    const composite = (step: string): string =>
+      `runs:\n  using: composite\n  steps:\n    - ${step}\n`;
+    const both = ['scripts/helper.ts', 'scripts/measure.ts'];
+    const workflow = { '.github/workflows/ci.yml': uses('./.github/actions/one') };
+    expect(
+      found({ ...workflow, '.github/actions/one/action.yml': composite('run: bun run helper') }),
+    ).toEqual(both);
+    expect(
+      found({
+        ...workflow,
+        '.github/actions/one/action.yaml': composite('uses: ./.github/actions/two'),
+        '.github/actions/two/action.yml': composite('run: bun scripts/helper.ts'),
+      }),
+    ).toEqual(both);
+    expect(
+      found({
+        ...workflow,
+        '.github/actions/one/action.yml': composite('run: $GITHUB_ACTION_PATH/go.sh'),
+        '.github/actions/one/go.sh': 'bun run helper\n',
+      }),
+    ).toEqual(both);
   });
 
   test('is not one a comment names', () => {
@@ -226,6 +306,23 @@ describe('what cannot be followed is an error, never a shorter answer', () => {
     ['a workflow that is not one', { '.github/workflows/ci.yml': '' }, 'the workflow'],
     ['a job without steps', { '.github/workflows/ci.yml': 'jobs:\n  measured: {}\n' }, 'no steps'],
     ['an import of nothing', { 'scripts/measure.ts': "import './gone';\n" }, 'gone'],
+    [
+      'an action that is not there',
+      {
+        '.github/workflows/ci.yml':
+          'jobs:\n  measured:\n    steps:\n      - uses: ./.github/actions/gone\n',
+      },
+      'the action',
+    ],
+    [
+      'an action that is not made of steps',
+      {
+        '.github/workflows/ci.yml':
+          'jobs:\n  measured:\n    steps:\n      - uses: ./.github/actions/node\n',
+        '.github/actions/node/action.yml': 'runs:\n  using: node24\n  main: index.js\n',
+      },
+      'cannot be followed',
+    ],
     ['a computed import', { 'scripts/measure.ts': 'await import(name);\n' }, 'works out'],
     ['a template’s import', { 'scripts/measure.ts': 'await import(`./${name}`);\n' }, 'works out'],
     [

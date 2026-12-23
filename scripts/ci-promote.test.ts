@@ -119,7 +119,7 @@ describe('main’s push of the commit the queue measured', () => {
       'promote-browser',
       'the numbers join main’s history if they hold against it',
     );
-    expect(forLeg(taken.run)).toBe(judged.run?.replace('--remeasure --needs-main', '--promote'));
+    expect(forLeg(taken.run)).toBe(judged.run?.replace('--needs-main', '--promote'));
   });
 
   test('writes nothing for a leg whose numbers main’s history did not take: the next slow change is not cleared by it', () => {

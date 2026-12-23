@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql, type Kysely, type QueryExecutorProvider } from 'kysely';
 import pg from 'pg';
-import type { DatabasePool } from './client';
 import manifest from '../../../package.json' with { type: 'json' };
 import {
   ModulesSettingError,
@@ -468,8 +467,8 @@ export interface MigrateOptions {
 }
 
 /** Idempotent: applying an already-applied migration is a no-op. */
-export const migrateToLatest = async (
-  db: DatabasePool,
+export const migrateToLatest = async <T>(
+  db: Kysely<T>,
   directory = MIGRATIONS_DIRECTORY,
   options: MigrateOptions = {},
 ): Promise<MigrationResultSet> => {

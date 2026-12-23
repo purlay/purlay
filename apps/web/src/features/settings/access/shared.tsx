@@ -4,6 +4,8 @@ import {
   useInfiniteQuery,
   useQueryClient,
   onlineManager,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type {
@@ -38,14 +40,8 @@ export const useAccessList = <T,>(
     query: WorkspaceAccessListQuery,
     signal: AbortSignal,
   ) => Promise<{ data: T[]; nextCursor: string | null }>,
-): ReturnType<
-  typeof useInfiniteQuery<
-    { data: T[]; nextCursor: string | null },
-    Error,
-    { pages: { data: T[]; nextCursor: string | null }[]; pageParams: (string | undefined)[] },
-    readonly string[],
-    string | undefined
-  >
+): UseInfiniteQueryResult<
+  InfiniteData<{ data: T[]; nextCursor: string | null }, string | undefined>
 > => {
   const { queryKey } = useAccessScope();
   return useInfiniteQuery({

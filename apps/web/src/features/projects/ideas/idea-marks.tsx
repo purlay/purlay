@@ -157,10 +157,11 @@ export const TraceBar = ({
               <span
                 title={name}
                 className={cn(
-                  'mt-1-5 block text-fine',
+                  // Room after every name, so a long one never reads as one with the next (#2245).
+                  'mt-1-5 block pr-2 text-fine',
                   // On a phone a sixth of the width holds no name: the current step's alone, over the next ones' room.
                   mark === 'current'
-                    ? 'whitespace-nowrap pr-2 font-medium text-ink max-phone:overflow-visible'
+                    ? 'whitespace-nowrap font-medium text-ink max-phone:overflow-visible'
                     : 'truncate text-ink-tertiary max-phone:invisible',
                 )}
               >

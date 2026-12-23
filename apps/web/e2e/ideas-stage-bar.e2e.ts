@@ -8,7 +8,8 @@ import { isNarrow, uniqueName, wallClock } from './support';
 
 test.use({ locale: 'tr-TR' });
 
-for (const width of [1440, 820]) {
+// 720 is the narrowest window that names every step; below it only the current one is named.
+for (const width of [1440, 820, 720]) {
   test(`at ${String(width)}px every step of the stage bar says its whole name`, async ({
     page,
     signIn,
@@ -37,6 +38,18 @@ for (const width of [1440, 820]) {
         .map((name) => name.title),
     );
     expect(cut).toEqual([]);
+    // No name runs into the next one: at least 8 px of nothing after each.
+    const close = await bar.evaluate((list) =>
+      [...list.querySelectorAll<HTMLElement>('span[title]')].flatMap((name, index, names) => {
+        const next = names[index + 1];
+        if (next === undefined) return [];
+        const words = document.createRange();
+        words.selectNodeContents(name);
+        const gap = next.getBoundingClientRect().left - words.getBoundingClientRect().right;
+        return gap < 7.5 ? [name.title] : [];
+      }),
+    );
+    expect(close).toEqual([]);
     expect(await bar.evaluate((list) => list.scrollWidth - list.clientWidth)).toBeLessThanOrEqual(
       0,
     );

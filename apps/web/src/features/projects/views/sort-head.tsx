@@ -32,6 +32,32 @@ export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX
   <WorkGlyph name={name} size="head" className="mr-0-5 text-ink-tertiary" />
 );
 
+/** A sorted column's arrow, and its place in a chain of two or more; said by the head's name, so hidden from a reader. */
+export const SortMark = ({
+  chain,
+  sortKey,
+  className,
+}: {
+  readonly chain: TreeSort;
+  readonly sortKey: SortKey;
+  readonly className?: string;
+}): React.JSX.Element | null => {
+  const at = placeInChain(chain, sortKey);
+  if (at === null) return null;
+  return (
+    <span
+      aria-hidden="true"
+      data-sort-mark=""
+      className={cn('inline-flex shrink-0 items-center text-ink', className)}
+    >
+      <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
+      {chain.length > 1 ? (
+        <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
+      ) : null}
+    </span>
+  );
+};
+
 export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'onClick'> {
   readonly label: string;
   /** The column's type before its words (D-458): hidden from a screen reader, which hears the label alone. */
@@ -65,7 +91,6 @@ export const SortHead = ({
 }: SortHeadProps): React.JSX.Element => {
   const { t } = useI18n();
   const at = placeInChain(chain, sortKey);
-  const many = chain.length > 1;
   return (
     <div
       {...rest}
@@ -98,14 +123,7 @@ export const SortHead = ({
       <div data-sort-zone="" className={cn(SORT_ZONE, zoneClassName)}>
         <HeadGlyph name={glyph} />
         <span className={cn('truncate', labelClassName)}>{label}</span>
-        {at === null ? null : (
-          <span aria-hidden="true" className="inline-flex shrink-0 items-center text-ink">
-            <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
-            {many ? (
-              <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
-            ) : null}
-          </span>
-        )}
+        <SortMark chain={chain} sortKey={sortKey} />
       </div>
       {children}
     </div>

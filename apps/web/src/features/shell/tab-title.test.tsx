@@ -172,7 +172,17 @@ describe('the title of the tab', () => {
   test('Updates where no running module writes notices is the not-found page, and its tab says so', async () => {
     const view = await renderApp(<Outlet />, {
       path: '/w/acme/updates',
-      api: aSignedInApi({ me: () => Promise.resolve({ ...aSession(), modules: ['chat'] }) }),
+      // A member: a workspace's owner has one place for them wherever chat runs, for its reports (D-479).
+      api: aSignedInApi({
+        me: () => {
+          const session = aSession();
+          return Promise.resolve({
+            ...session,
+            modules: ['chat'],
+            memberships: session.memberships.map((m) => ({ ...m, role: 'member' as const })),
+          });
+        },
+      }),
     });
     await settle();
     expect(document.title).toBe('Nothing here · acme-eng · Purlay');

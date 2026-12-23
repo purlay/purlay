@@ -131,8 +131,38 @@ export const chat = defineModule({
       for: 'admins',
       after: 'invitations',
     },
+    {
+      id: 'reports',
+      load: async (): Promise<{ readonly default: React.ComponentType }> => ({
+        default: (await import('./settings/reports')).ReportsPage,
+      }),
+      group: 'workspace',
+      glyph: 'warning',
+      for: 'admins',
+      after: 'members',
+    },
   ],
+  administration: {
+    id: 'reports',
+    label: 'admin.reports',
+    body: 'admin.reports.body',
+    glyph: 'warning',
+    load: async (): Promise<{ readonly default: React.ComponentType }> => ({
+      default: (await import('./settings/server-reports')).ServerReports,
+    }),
+  },
   auditActions: CHAT_AUDIT_ACTIONS,
-  // Chat's notifications are its own list in the inbox, bound to a message (D-250 §1); it writes none to the core's.
-  notices: {},
+  // Chat's notifications are its own list in the inbox, bound to a message (D-250 §1). What it writes to the core's is that a
+  // report waits (D-479): about no conversation of the reader's, and only for those who run the workspace.
+  notices: {
+    content_reported: {
+      words: 'reports.notice.message',
+      byParam: {
+        param: 'about',
+        values: { person: { words: 'reports.notice.person' } },
+      },
+      path: () => 'settings/reports',
+      for: 'admins',
+    },
+  },
 });

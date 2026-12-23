@@ -22,6 +22,8 @@ export const keys = {
   serverOverview: ['server', 'overview'] as const,
   serverOperations: ['server', 'operations'] as const,
   serverBackups: ['server', 'backups'] as const,
+  /** The reports of one workspace, or of the whole `server`, open or decided on (D-479). */
+  reports: (whose: string, status: 'open' | 'closed') => ['reports', whose, status] as const,
   serverAudit: ['server', 'audit'] as const,
   serverMailTest: ['server', 'mail-test'] as const,
   serverModules: ['server', 'modules'] as const,
@@ -257,6 +259,7 @@ export const keys = {
 /** The families, for the code that addresses one of them whole. */
 export const families = {
   shared: ['shared'] as const,
+  reports: ['reports'] as const,
   webLinkPreviews: ['web-link-preview'] as const,
   followedThreads: ['followed-threads'] as const,
   unreads: ['unreads'] as const,

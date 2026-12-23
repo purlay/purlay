@@ -87,6 +87,9 @@ export type FailureKey =
   | 'failure.workspaceMfaMissing'
   | 'failure.workspaceMfaInvalid'
   | 'failure.workspaceMfaLocked'
+  | 'failure.reportsLimit'
+  | 'failure.reportDecided'
+  | 'failure.reportActionNotDone'
   | 'failure.generic';
 // A personal heading's name and cap can be corrected in its form.
 
@@ -132,6 +135,13 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'WORKSPACE_MFA_LOCKED':
       return 'failure.workspaceMfaLocked';
 
+    case 'REPORTS_LIMIT':
+      return 'failure.reportsLimit';
+    case 'REPORT_DECIDED':
+      return 'failure.reportDecided';
+    case 'REPORT_ACTION_NOT_DONE':
+      return 'failure.reportActionNotDone';
+
     case 'NETWORK':
     case 'TIMEOUT':
       return 'failure.network';
@@ -157,6 +167,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'ROUTE_NOT_FOUND':
     case 'WORKSPACE_NOT_FOUND':
     case 'CHANNEL_NOT_FOUND':
+    case 'REPORT_NOT_FOUND':
     case 'SCHEDULED_MESSAGE_NOT_FOUND':
     case 'MESSAGE_NOT_FOUND':
     case 'BOOKMARK_NOT_FOUND':

@@ -571,6 +571,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     readAgain(client, families.members);
     readAgain(client, families.notifications);
     readAgain(client, families.inbox);
+    readAgain(client, families.reports);
     readAgain(client, families.saved);
     readAgain(client, keys.blocks);
     readAgain(client, families.reminders);
@@ -875,6 +876,8 @@ export const createEngine = (options: EngineOptions): Engine => {
       case 'INBOX_UPDATED':
         // Something told or read in the core's inbox (D-286): an open Updates list reads it again, in this workspace only.
         readAgain(client, keys.inbox(frame.data.workspaceId));
+        // One of its notices is that a report came (D-479): an open list of them has it.
+        readAgain(client, families.reports);
         return;
       case 'WORKSPACE_UPDATED':
         if (frame.data.accessChanged === true) {

@@ -3,10 +3,11 @@
  * palette, the shortcuts and the settings read. A module is here when its manifest is; the server's own list of
  * what it runs (`MODULES` in the session) then decides which of them are drawn.
  */
-import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction } from '@purlay/types';
+import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction, type UserRole } from '@purlay/types';
 import { chat } from '../features/chat/manifest';
 import { projects } from '../features/projects/manifest';
 import type {
+  ModuleAdministration,
   ModuleManifest,
   ModuleMessageAction,
   ModuleNotice,
@@ -59,6 +60,16 @@ export const noticesOf = (modules: readonly string[]): Readonly<Record<string, M
   Object.assign({}, ...running(modules).map((module) => module.notices)) as Readonly<
     Record<string, ModuleNotice>
   >;
+
+/** Whether anything running writes this person notices, and so whether they are offered the place that lists them. */
+export const hasNotices = (modules: readonly string[], role: UserRole): boolean =>
+  Object.values(noticesOf(modules)).some(
+    (notice) => notice.for !== 'admins' || role === 'owner' || role === 'admin',
+  );
+
+/** The sections the modules run here add to the server's administration, in the registry's order. */
+export const administrationOf = (modules: readonly string[]): readonly ModuleAdministration[] =>
+  running(modules).flatMap((module: ModuleManifest) => module.administration ?? []);
 
 /** A module's item in a chat message's menu, by the module's id. */
 export interface MessageActionOf {

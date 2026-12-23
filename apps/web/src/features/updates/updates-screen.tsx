@@ -5,16 +5,18 @@
  */
 import { useI18n } from '../../i18n/i18n-provider';
 import { Icon } from '../../components/icon';
-import { noticesOf } from '../../modules/registry';
+import { hasNotices } from '../../modules/registry';
 import { ListColumn, ListHeader } from '../../ui/list-column';
 import { useModules } from '../session/session';
 import { NavToggle } from '../shell/nav';
 import { NotFound } from '../shell/not-found';
+import { useWorkspace } from '../shell/workspace';
 import { Updates, UpdatesReadAll } from './updates';
 
 export const UpdatesScreen = (): React.JSX.Element => {
   const { t } = useI18n();
-  const written = Object.keys(noticesOf(useModules())).length > 0;
+  const { role } = useWorkspace();
+  const written = hasNotices(useModules(), role);
   if (!written) return <NotFound />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">

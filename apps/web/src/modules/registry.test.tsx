@@ -21,11 +21,17 @@ import type {
   ModuleSettingsPage,
   ModuleShortcut,
 } from './manifest';
-import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
+import {
+  AUDIT_ACTIONS,
+  CORE_AUDIT_ACTIONS,
+  PROJECTS_NOTIFICATION_KINDS,
+  REPORT_NOTIFICATION_KINDS,
+} from '@purlay/types';
 import {
   MODULES,
   auditActionsOf,
   messageActionsOf,
+  hasNotices,
   noticesOf,
   phoneCreateOf,
   running,
@@ -339,9 +345,14 @@ describe('every module’s notices (D-286)', () => {
       for (const [kind, notice] of Object.entries(notices)) {
         const routes: readonly string[] = Object.values(module.routes);
         const place = notice.path('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
-        // A route of the module's own, which may name the subject in its query.
-        expect(routes, `${kind} opens ${place}`).toContain(`/w/:slug/${place.split('?')[0] ?? ''}`);
-        expect(place, kind).toContain('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
+        // A route of the module's own, which may name the subject in its query, or a page of its own in Settings.
+        const pages = module.settings.map((page) => `/w/:slug/settings/${page.id}`);
+        expect([...routes, ...pages], `${kind} opens ${place}`).toContain(
+          `/w/:slug/${place.split('?')[0] ?? ''}`,
+        );
+        // Its subject is named, but for a report's, whose list is one page of Settings (D-479).
+        if (kind !== 'content_reported')
+          expect(place, kind).toContain('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
         expect(en[notice.words], kind).toContain('{name}');
         if (notice.titled !== undefined) {
           expect(en[notice.titled], kind).toContain('{title}');
@@ -356,8 +367,11 @@ describe('every module’s notices (D-286)', () => {
     expect(Object.keys(projects?.notices ?? {})).toEqual(
       PROJECTS_NOTIFICATION_KINDS.map((kind) => kind.type),
     );
-    expect(Object.keys(noticesOf(['chat']))).toEqual([]);
+    expect(Object.keys(noticesOf(['chat']))).toEqual(
+      REPORT_NOTIFICATION_KINDS.map((kind) => kind.type),
+    );
     expect(Object.keys(noticesOf(['chat', 'projects']))).toEqual([
+      'content_reported',
       'work_item_assigned',
       'work_item_mentioned',
       'work_item_commented',
@@ -369,6 +383,13 @@ describe('every module’s notices (D-286)', () => {
       'idea_shipped',
     ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
+  });
+
+  test('offer their place to whom they are written to: a report’s only to those who run the workspace (D-479)', () => {
+    for (const role of ['owner', 'admin'] as const) expect(hasNotices(['chat'], role)).toBe(true);
+    expect(hasNotices(['chat'], 'member')).toBe(false);
+    expect(hasNotices(['chat', 'projects'], 'member')).toBe(true);
+    expect(hasNotices([], 'owner')).toBe(false);
   });
 });
 

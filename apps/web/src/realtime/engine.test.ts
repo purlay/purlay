@@ -3662,6 +3662,7 @@ describe('every family of cached reads is read again after the gap a frame can f
     incident: { where: 'both', key: keys.incident(CH) },
     messageVersions: { where: 'answer', key: keys.messageVersions('message') },
     members: { where: 'open', key: keys.members(WS) },
+    reports: { where: 'open', key: keys.reports(WS, 'open') },
   };
   const names = Object.keys(DECIDED) as (keyof typeof families)[];
 

@@ -91,13 +91,15 @@ const open = async (
 const json = (data: unknown, status = 200): Response => Response.json(data, { status });
 
 describe('server administration outside a workspace', () => {
-  test('an administrator with no memberships sees actual overview and all ten sections', async () => {
+  test('an administrator with no memberships sees actual overview, all ten sections and the running modules’ own', async () => {
     const view = await open('overview', () => json(overview));
     const main = within(await view.findByRole('main'));
     expect(await main.findByText('Database and application readiness checks passed')).toBeDefined();
     expect(main.getByText('0.3.0')).toBeDefined();
     const nav = within(view.getByRole('navigation', { name: 'Administration sections' }));
-    expect(nav.getAllByRole('link')).toHaveLength(11);
+    expect(nav.getAllByRole('link')).toHaveLength(12);
+    // Chat's, after the workspaces (D-479).
+    expect(nav.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/server/reports');
     expect(nav.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
     expect(main.getAllByText('Not configured')).toHaveLength(2);
     await expectNoAxeViolations(view.container);

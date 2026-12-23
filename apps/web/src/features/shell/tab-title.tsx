@@ -24,7 +24,7 @@ import {
   useWorkspaceCapabilities,
   useWorkspaceChannelCapabilities,
 } from '../settings/role';
-import { noticesOf } from '../../modules/registry';
+import { hasNotices } from '../../modules/registry';
 import { FIRST_SECTION, sectionFor } from '../settings/sections';
 import { useDeepWork } from './deep-work';
 import { useQuietHoursNow } from './quiet-hours';
@@ -127,7 +127,7 @@ export const TabTitle = (): null => {
   else if (match.name === 'updates')
     // Not found where no running module writes notices, as the screen says.
     place =
-      Object.keys(noticesOf(modules)).length > 0
+      role !== undefined && hasNotices(modules, role)
         ? t('inbox.category.updates')
         : t('app.notFound.title');
   else if (match.name === 'settings' || match.name === 'settingsHome') {

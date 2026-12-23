@@ -140,6 +140,18 @@ export interface ModuleSettingsPage {
   readonly after?: string;
 }
 
+/**
+ * A module's section of the server's administration (D-479), drawn after the core's own Workspaces, for the server's
+ * administrator alone and where the server runs the module.
+ */
+export interface ModuleAdministration {
+  readonly id: string;
+  readonly label: PlainKey;
+  readonly body: PlainKey;
+  readonly glyph: GlyphName;
+  readonly load: () => Promise<{ readonly default: React.ComponentType }>;
+}
+
 /** What a module's chunk exports: `screens`, one per route, by the route's name. */
 export interface ModuleChunk {
   readonly screens: Readonly<Record<string, (props: never) => React.ReactNode>>;
@@ -154,6 +166,8 @@ export interface ModuleNotice {
   readonly words: NamedKey;
   readonly titled?: TitledKey;
   readonly path: (subjectId: string) => string;
+  /** Written only to those who run the workspace, so nobody else is offered a place for it (D-479). */
+  readonly for?: 'admins';
   /** The person was named in it: the inbox's Mentions lists it beside the conversations' mentions (G0 M5, D-372). */
   readonly mention?: true;
   /**
@@ -209,6 +223,7 @@ export interface ModuleManifest {
   readonly paletteSource?: { readonly load: () => Promise<{ readonly default: PaletteSource }> };
   readonly shortcuts: readonly ModuleShortcut[];
   readonly settings: readonly ModuleSettingsPage[];
+  readonly administration?: ModuleAdministration;
   /**
    * The audit actions the module records (D-265), which the audit page offers to filter by only where the server runs the
    * module. The API manifest lists the same ones; both read the module's list in `@purlay/types`.

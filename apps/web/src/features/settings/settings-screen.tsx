@@ -108,7 +108,8 @@ const PAGES: Record<CoreSettingsSectionId, () => React.JSX.Element> = {
 
 type Loader = NonNullable<ModuleSettingsPage['load']>;
 const LOADED_PAGES = new WeakMap<Loader, LazyExoticComponent<ComponentType>>();
-const loadedPage = (load: Loader): LazyExoticComponent<ComponentType> => {
+/** A module's page behind `lazy`, the same component each time it is asked for. */
+export const loadedPage = (load: Loader): LazyExoticComponent<ComponentType> => {
   const previous = LOADED_PAGES.get(load);
   if (previous !== undefined) return previous;
   const page = lazy(load);

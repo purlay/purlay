@@ -220,11 +220,22 @@ const MoreMenu = ({
     mine || message.sender?.id === meId || message.incomingWebhook !== undefined
       ? null
       : message.sender;
-  const deferred = useDeferred([forwarding, setForwarding], [reminding, setReminding]);
+  const [reporting, setReporting] = useState(false);
+  const deferred = useDeferred(
+    [forwarding, setForwarding],
+    [reminding, setReminding],
+    [reporting, setReporting],
+  );
+  // Somebody else with an account: a hook's or an event's words are answered for by nobody (D-479).
+  const reportable =
+    mine || scope === null || message.deletedAt !== null || message.incomingWebhook !== undefined
+      ? null
+      : message.sender;
   // A dialog that was never asked for is not drawn: every row carries three, and a closed one draws
   // nothing but still re-renders with its row (Forward reads the channel list on every message).
   const forwardDrawn = useDrawnOnceOpened(forwarding);
   const reminderDrawn = useDrawnOnceOpened(reminding);
+  const reportDrawn = useDrawnOnceOpened(reporting);
   const confirmDrawn = useDrawnOnceOpened(asking);
   const blockDrawn = useDrawnOnceOpened(blocking);
 
@@ -341,7 +352,17 @@ const MoreMenu = ({
         {message.deletedAt === null && (
           <ModuleMessageItems actions={moduleActions} message={message} />
         )}
-        {(mine || moderating || author !== null) && <MenuSeparator />}
+        {(mine || moderating || author !== null || reportable !== null) && <MenuSeparator />}
+        {reportable !== null && (
+          <MenuItem
+            glyph="warning"
+            onSelect={() => {
+              setReporting(true);
+            }}
+          >
+            {t('report.menu')}
+          </MenuItem>
+        )}
         {author !== null && (
           <MenuItem
             glyph="unavailable"
@@ -389,6 +410,13 @@ const MoreMenu = ({
           onConfirm={() => {
             block(author);
           }}
+        />
+      )}
+      {reportable !== null && deferred !== null && reportDrawn && (
+        <deferred.ReportDialog
+          subject={{ person: reportable, message }}
+          open={reporting}
+          onOpenChange={setReporting}
         />
       )}
       {confirmDrawn && (

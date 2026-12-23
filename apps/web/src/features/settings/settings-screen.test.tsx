@@ -48,6 +48,7 @@ const WORKSPACE = [
   'Roles',
   'Access groups',
   'Members',
+  'Reports',
   'Invitations',
   'Integrations',
   'Audit log',

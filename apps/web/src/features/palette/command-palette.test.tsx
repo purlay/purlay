@@ -181,6 +181,7 @@ describe('what is on offer before anything is typed', () => {
       'Roles',
       'Access groups',
       'Members',
+      'Reports',
       'Invitations',
       'Integrations',
       'Audit log',

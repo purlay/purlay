@@ -45,6 +45,12 @@ const session = (modules: MeResponse['modules'] = ['chat', 'projects']): MeRespo
   modules,
 });
 
+/** A member of a workspace with chat alone: the one report notices are not written to (D-479). */
+const chatMember = (): MeResponse => {
+  const { memberships, ...rest } = session(['chat']);
+  return { ...rest, memberships: memberships.map((m) => ({ ...m, role: 'member' })) };
+};
+
 const visit = async (
   api: Partial<Api>,
   path = `/w/acme/c/${IDS.api}`,
@@ -88,7 +94,7 @@ describe('the Updates section', () => {
       asked += 1;
       return Promise.resolve(page([]));
     };
-    const alone = await visit({ inbox }, `/w/acme/c/${IDS.api}`, ['chat']);
+    const alone = await visit({ inbox, me: () => Promise.resolve(chatMember()) });
     await person().click(inboxButton(alone));
     await settle();
     const categories = within(await alone.findByRole('group', { name: 'Category' }));
@@ -373,7 +379,7 @@ describe('Updates in the core (design §8.1)', () => {
   });
 
   test('where no running module writes them, there is no place and the address is not found', async () => {
-    const view = await visit({}, '/w/acme/updates', ['chat']);
+    const view = await visit({ me: () => Promise.resolve(chatMember()) }, '/w/acme/updates');
     expect(updatesPlace(view)).toBeNull();
     expect(await view.findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
   });

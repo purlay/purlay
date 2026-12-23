@@ -2,3 +2,4 @@
 export { ImageViewer } from './image-viewer';
 export { ForwardDialog } from './forward-dialog';
 export { ReminderDialog } from '../reminders/reminder-dialog';
+export { ReportDialog } from '../reports/report-dialog';

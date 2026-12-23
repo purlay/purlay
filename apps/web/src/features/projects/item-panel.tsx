@@ -142,18 +142,10 @@ const ItemPanel = ({
   }, [itemId]);
 
   const ancestors = row === undefined ? [] : ancestorsOf(work.items, row);
-  const closeTo = (candidates: readonly string[]): void => {
-    onClose();
-    void focusAfterClosing(actions.focusItem, candidates);
-  };
-  /** Its ancestors, nearest first: where focus goes when its own row is folded away. */
-  const upward = (): readonly string[] => ancestors.map((each) => each.id).reverse();
   const finish = (): void => {
-    closeTo(upward());
-  };
-  /** The item was deleted: focus goes to the row that takes its place, else to its parent's. */
-  const closeAsDeleted = (siblings: readonly string[]): void => {
-    closeTo([...siblings, ...upward()]);
+    onClose();
+    // Its ancestors, nearest first: where focus goes when its own row is folded away.
+    void focusAfterClosing(actions.focusItem, ancestors.map((each) => each.id).reverse());
   };
   const close = (): void => {
     if (reduced) finish();
@@ -364,7 +356,7 @@ const ItemPanel = ({
           item={row}
           open={asking}
           onOpenChange={setAsking}
-          onDeleted={closeAsDeleted}
+          focusItem={actions.focusItem}
         />
       </>
     );

@@ -325,3 +325,57 @@ describe('an item moved to another project from its panel', () => {
     await leave(world);
   });
 });
+
+describe('an item deleted from its panel', () => {
+  const deleteIt = async (world: World): Promise<void> => {
+    await person().click(within(drawnPanel()).getByRole('button', { name: 'More' }));
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete' }));
+    const asked = world.view.getByRole('dialog', { name: 'Delete this item?' });
+    await person().click(within(asked).getByRole('button', { name: 'Delete' }));
+  };
+
+  test('gives the focus to the row after it, and leaves no address that names it: Back goes to where the person was before', async () => {
+    const world = await openProject('');
+    const { history } = world.view.world;
+    await openFromRow(world);
+    const depth = history.stack.length;
+    await deleteIt(world);
+    await waitFor(() => {
+      expect(rowOf(world, 'Tadilat firması seçimi').contains(document.activeElement)).toBe(true);
+    });
+    expect(isOpen()).toBe(false);
+    expect(history.stack).toHaveLength(depth);
+    history.back();
+    await settle();
+    expect(world.here()).not.toContain('item=');
+    expect(isOpen()).toBe(false);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    await leave(world);
+  });
+
+  test('leaves the panel on the item the person went on to before the delete was answered', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    const world = await openLease({ deleteWorkItem: () => answer.promise });
+    await deleteIt(world);
+    await waitFor(() => {
+      expect(world.view.queryByRole('dialog', { name: 'Delete this item?' }) === null).toBe(true);
+    });
+    await person().keyboard('j');
+    await waitFor(() => {
+      expect(world.here()).toContain(`item=${id(4)}`);
+    });
+    const isListed = (): boolean =>
+      [...world.main().querySelectorAll('[data-item-row]')].some((row) =>
+        row.textContent.includes('Kira sözleşmesi'),
+      );
+    expect(isListed()).toBe(true);
+    answer.resolve(undefined);
+    await waitFor(() => {
+      expect(isListed()).toBe(false);
+    });
+    await settle();
+    expect(isOpen()).toBe(true);
+    expect(world.here()).toContain(`item=${id(4)}`);
+    await leave(world);
+  });
+});

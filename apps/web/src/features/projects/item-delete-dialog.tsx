@@ -4,28 +4,28 @@ import type { SnapshotItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
-import { takingItsPlace } from './panel-focus';
+import { useLeaveItem } from './item-leaving';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { removeFromSnapshot } from './project-store';
 import { branchOf, deleteRefusalWords, linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
-import type { ProjectWork } from './views/project-views';
+import type { ProjectWork, WorkActions } from './views/project-views';
 
 export const ItemDeleteDialog = ({
   work,
   item,
   open,
   onOpenChange,
-  onDeleted,
+  focusItem,
 }: {
   readonly work: ProjectWork;
   readonly item: SnapshotItem;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** Deleted: the siblings that may take the focus, the one that takes its place first. */
-  readonly onDeleted: (siblings: readonly string[]) => void;
+  readonly focusItem: WorkActions['focusItem'];
 }): React.JSX.Element => {
+  const leave = useLeaveItem(work, focusItem);
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -47,12 +47,11 @@ export const ItemDeleteDialog = ({
       confirmGlyph="trash"
       onConfirm={() => {
         const ids = [...branchOf(work.items, item.id)];
-        const after = takingItsPlace(work.items, item);
         void api
           .deleteWorkItem(workspace.id, item.id)
           .then(async () => {
             for (const id of ids) removeFromSnapshot(client, workspace.id, work.project.id, id);
-            onDeleted(after);
+            leave(item);
             await client.invalidateQueries({
               queryKey: [...keys.workItems(workspace.id), 'overview'],
             });

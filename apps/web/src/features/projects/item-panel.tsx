@@ -312,6 +312,7 @@ const ItemPanel = ({
             // rather than making it again, which dropped what was typed while a save was out (audit F3).
             key={full.data.id}
             item={full.data}
+            changes={work.changes}
             people={people}
             readOnly={!canEdit}
             onEscape={close}

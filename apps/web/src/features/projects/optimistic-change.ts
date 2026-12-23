@@ -31,6 +31,7 @@ import {
   type ValueField,
   type ValuesPatch,
 } from './fields/field-values';
+import { itemTurns } from './item-turns';
 import { useProjectsApi } from './projects-api';
 import { sameValue } from './same-value';
 
@@ -137,11 +138,46 @@ export interface OptimisticChanges {
     guard?: ChangeGuard,
     options?: { readonly reread?: boolean },
   ) => Promise<ChangeOutcome>;
+  /**
+   * A guarded write of the item that nothing is shown of before its answer (the description's save, #1992), in its turn among
+   * the changes above and the person's own as they are: `send` gets the `updatedAt` to send it against, `seen` carried on by
+   * their earlier writes, and its answer is carried on for their later ones. A failure is the caller's, as it came.
+   */
+  readonly write: (
+    itemId: string,
+    seen: string,
+    send: (expectedUpdatedAt: string) => Promise<ChangedWorkItem>,
+  ) => Promise<ChangedWorkItem>;
 }
 
 interface Pending {
   readonly fields: OptimisticFields;
 }
+
+/** The changes shown and not yet answered, by item, in the order they were made. */
+const changesInFlight = (): {
+  readonly add: (itemId: string, pending: Pending) => void;
+  readonly settle: (itemId: string, pending: Pending) => void;
+  /** A row with the changes still in flight laid over it. */
+  readonly withPending: (base: SnapshotItem, itemId: string) => SnapshotItem;
+} => {
+  const inFlight = new Map<string, Pending[]>();
+  return {
+    add: (itemId: string, pending: Pending): void => {
+      inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
+    },
+    settle: (itemId: string, pending: Pending): void => {
+      const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
+      if (left.length === 0) inFlight.delete(itemId);
+      else inFlight.set(itemId, left);
+    },
+    withPending: (base, itemId) =>
+      (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(
+        (row, pending) => withShown(row, pending.fields),
+        base,
+      ),
+  };
+};
 
 /**
  * The one way an item's change is shown at once (D-366, design §6.25): the row in the project's snapshot changes before the
@@ -167,37 +203,17 @@ export const optimisticChanges = ({
   readonly read: (itemId: string) => Promise<AnsweredItem>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
-  const queues = new Map<string, Promise<unknown>>();
-  const inFlight = new Map<string, Pending[]>();
-  // Per item, the `updatedAt` each of this person's own guarded writes turned the one it was sent against into: a change
-  // queued behind another of theirs is sent against that answer, not refused as stale by their own write.
-  const ownWrites = new Map<string, Map<string, string>>();
-  const expectedAt = (itemId: string, seen: string): string => {
-    const writes = ownWrites.get(itemId);
-    let at = seen;
-    for (let next = writes?.get(at); next !== undefined; next = writes?.get(at)) at = next;
-    return at;
-  };
+  const { add, settle, withPending } = changesInFlight();
+  const { inTurn, expectedAt, wrote } = itemTurns();
   const rowOf = (itemId: string): SnapshotItem | undefined => {
     const items = client.getQueryData<ProjectSnapshot>(
       projectSnapshotKey(workspaceId, projectId),
     )?.items;
     return items === undefined ? undefined : snapshotRowOf(items, itemId);
   };
-  /** A row with the changes still in flight laid over it, in the order they were made. */
-  const withPending = (base: SnapshotItem, itemId: string): SnapshotItem =>
-    (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(
-      (row, pending) => withShown(row, pending.fields),
-      base,
-    );
   /** Reads the snapshot again: an answer wore a label made since it was read, which its `labels` do not hold yet. */
   const relearn = (): void => {
     void client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
-  };
-  const settle = (itemId: string, pending: Pending): void => {
-    const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
-    if (left.length === 0) inFlight.delete(itemId);
-    else inFlight.set(itemId, left);
   };
 
   const change: OptimisticChanges['change'] = (
@@ -212,7 +228,7 @@ export const optimisticChanges = ({
     const seenRow = typeof guard === 'object' ? guard.seen : guard === 'now' ? before : undefined;
     const seen = seenRow?.updatedAt;
     const pending: Pending = { fields: optimistic };
-    inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
+    add(itemId, pending);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
     void client.cancelQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
     if (before !== undefined)
@@ -246,12 +262,7 @@ export const optimisticChanges = ({
           against === undefined ? request : { ...request, expectedUpdatedAt: against },
         );
         settle(itemId, pending);
-        // A save that changed nothing keeps its time: it is no step to follow.
-        if (against !== undefined && against !== item.updatedAt) {
-          const writes = ownWrites.get(itemId) ?? new Map<string, string>();
-          writes.set(against, item.updatedAt);
-          ownWrites.set(itemId, writes);
-        }
+        if (against !== undefined) wrote(itemId, against, item.updatedAt);
         const { row: answered, unknownRefs } = answeredRowOf(
           client,
           workspaceId,
@@ -306,16 +317,28 @@ export const optimisticChanges = ({
         return { kind: 'refused', failure, restored: restored ?? before ?? emptyRow(itemId) };
       }
     };
-    // Sent at once when nothing of the item's is in flight, so the request leaves in the turn of the click; else after it.
-    const previous = queues.get(itemId);
-    const queued = previous === undefined ? run() : previous.then(run, run);
-    queues.set(itemId, queued);
-    void queued.then(() => {
-      if (queues.get(itemId) === queued) queues.delete(itemId);
-    });
-    return queued;
+    return inTurn(itemId, run);
   };
-  return { change };
+
+  const write: OptimisticChanges['write'] = (itemId, seen, send) =>
+    inTurn(itemId, async () => {
+      const against = expectedAt(itemId, seen);
+      const item = await send(against);
+      wrote(itemId, against, item.updatedAt);
+      // The row's time follows, under any change still in flight.
+      if (item.projectId !== null) {
+        const { row, unknownRefs } = answeredRowOf(client, workspaceId, item.projectId, item);
+        if (row !== null)
+          patchSnapshot(client, workspaceId, item.projectId, withPending(row, itemId));
+        // A label, a field or an option made since the snapshot was read is learnt by reading it again.
+        if (unknownRefs)
+          void client.invalidateQueries({
+            queryKey: projectSnapshotKey(workspaceId, item.projectId),
+          });
+      }
+      return item;
+    });
+  return { change, write };
 };
 
 /**

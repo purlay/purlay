@@ -652,3 +652,54 @@ describe('the values a row holds in its project’s fields (D-457)', () => {
     expect(rowOf(ITEM)?.values).toEqual({ '0': 0, '1': 96_000 });
   });
 });
+
+describe('a guarded write shown by nothing before its answer (#1992)', () => {
+  const T0 = '2026-11-30T09:00:00.000Z';
+  const T1 = '2026-11-30T10:00:00.000Z';
+  const T2 = '2026-11-30T11:00:00.000Z';
+  const body = (at: string): UpdateWorkItemRequest => ({ body: 'not', expectedUpdatedAt: at });
+
+  test('waits for a change in flight, goes against its answer, and keeps a later change shown', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, 'now');
+    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const last = changes.change(ITEM, { assigneeId: AYSE }, { assigneeId: AYSE }, 'now');
+    expect(server.asked).toHaveLength(1);
+    server.answer(answerOf(row(ITEM, { title: 'Bir' }), { updatedAt: T1 }));
+    await flush();
+    expect(server.asked[1]?.request.expectedUpdatedAt).toBe(T1);
+    server.answer(answerOf(row(ITEM, { title: 'Bir' }), { updatedAt: T2 }));
+    expect((await written).updatedAt).toBe(T2);
+    // The write's answer is laid under the change still in flight, which then goes against it.
+    expect(rowOf(ITEM)).toMatchObject({ assigneeId: AYSE, updatedAt: T2 });
+    await flush();
+    expect(server.asked[2]?.request.expectedUpdatedAt).toBe(T2);
+    server.answer(answerOf(row(ITEM, { title: 'Bir', assigneeId: AYSE })));
+    await Promise.all([first, last]);
+  });
+
+  test('refused, it rejects as the server said, records nothing and lets the next go', async () => {
+    const { server, changes } = aWorld();
+    const stale = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
+    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    const next = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, 'now');
+    server.refuse(stale);
+    expect(await written.catch((failure: unknown) => failure)).toBe(stale);
+    await flush();
+    expect(server.asked[1]?.request.expectedUpdatedAt).toBe(T0);
+    server.answer(answerOf(row(ITEM, { title: 'Bir' })));
+    await next;
+  });
+
+  test('of an item in no project it leaves every snapshot as it is, and is still carried on', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const written = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    server.answer(answerOf(row(ITEM), { projectId: null, updatedAt: T1 }));
+    await written;
+    expect(rowOf(ITEM)).toEqual(row(ITEM));
+    const again = changes.write(ITEM, T0, (at) => server.send(ITEM, body(at)));
+    expect(server.asked[1]?.request.expectedUpdatedAt).toBe(T1);
+    server.answer(answerOf(row(ITEM), { projectId: null, updatedAt: T2 }));
+    await again;
+  });
+});

@@ -1436,6 +1436,17 @@ export const WEB_FEATURES: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-description-save-outside-the-chain',
+    why: 'a description’s answer is not one of the person’s own writes, so their next choice is refused as stale by their own save (#1992)',
+    file: 'apps/web/src/features/projects/optimistic-change.ts',
+    find: "      wrote(itemId, against, item.updatedAt);\n      // The row's time follows",
+    replace: "      // The row's time follows",
+    tests: [
+      'apps/web/src/features/projects/item-change.test.ts',
+      'apps/web/src/features/projects/item-panel.test.tsx',
+    ],
+  },
+  {
     id: 'projects-drag-held-only-as-drawn',
     why: 'the release reads the drag as last drawn: a card or a row let go before that lands where it was, or stays lifted (#1952)',
     file: 'apps/web/src/features/projects/use-held-drag.ts',

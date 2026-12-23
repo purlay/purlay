@@ -21,7 +21,10 @@ const WORK: ProjectWork = {
   today: '2026-12-03',
   notes: new Map(),
   movingBack: new Set(),
-  changes: { change: () => new Promise(() => undefined) },
+  changes: {
+    change: () => new Promise(() => undefined),
+    write: () => new Promise(() => undefined),
+  },
   blockedBy: new Map(),
   blocks: new Map(),
   links: [],

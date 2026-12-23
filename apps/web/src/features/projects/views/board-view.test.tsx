@@ -201,7 +201,10 @@ const draw = async (
     notes: new Map(),
     movingBack: new Set(),
     // The Board changes items through the screen's `actions.change`, never through these directly.
-    changes: { change: () => new Promise(() => undefined) },
+    changes: {
+      change: () => new Promise(() => undefined),
+      write: () => new Promise(() => undefined),
+    },
     blockedBy: new Map(),
     links: [],
     linkedItems: [],

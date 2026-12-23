@@ -660,8 +660,8 @@
       "complexity": [23]
     },
     "apps/web/src/features/projects/item-description.tsx": {
-      "functions": [240],
-      "depth": [5, 5, 4, 4, 4, 4]
+      "functions": [230],
+      "depth": [4, 4, 4]
     },
     "apps/web/src/features/projects/item-links.tsx": {
       "lines": [850],
@@ -714,8 +714,7 @@
       "complexity": [43]
     },
     "apps/web/src/features/projects/optimistic-change.ts": {
-      "functions": [155],
-      "complexity": [34],
+      "complexity": [32],
       "depth": [4, 4]
     },
     "apps/web/src/features/projects/overview-screen.tsx": {

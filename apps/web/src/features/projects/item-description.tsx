@@ -10,7 +10,7 @@ import { DescriptionEditor, type DescriptionText } from './description-editor';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { WorkButton } from './parts/work-button';
-import { answeredRowOf, patchSnapshot, projectSnapshotKey } from './project-store';
+import type { OptimisticChanges } from './optimistic-change';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { bodyProblem, characters } from './work-item-text';
 
@@ -58,7 +58,10 @@ export const Description = ({
   people,
   readOnly,
   onEscape,
+  changes,
 }: {
+  /** The screen's one way of writing an item, which the save goes through. */
+  readonly changes: OptimisticChanges;
   readonly item: WorkItem;
   readonly people: readonly User[];
   readonly readOnly: boolean;
@@ -121,30 +124,19 @@ export const Description = ({
       // conflict for it: the save goes again against the item as it is, a few times at most.
       for (let attempt = 0; attempt < STALE_RETRIES; attempt += 1) {
         try {
-          const answer = await api.updateWorkItem(workspace.id, item.id, {
-            body: written.text,
-            bodyFormat: written.format,
-            expectedUpdatedAt: expected,
+          // In its turn among the person's other writes of the item, and one of them (#1992).
+          const answer = await changes.write(item.id, expected, (at) => {
+            expected = at;
+            return api.updateWorkItem(workspace.id, item.id, {
+              body: written.text,
+              bodyFormat: written.format,
+              expectedUpdatedAt: at,
+            });
           });
           unsavedDescriptions.delete(item.id);
           // What the next save is against: the item as this one left it, the person's own write.
           against.current = answer.updatedAt;
           base.current = written.text;
-          // The row's time follows, so the panel's next change is not taken for somebody else's.
-          if (answer.projectId !== null) {
-            const { row, unknownRefs } = answeredRowOf(
-              client,
-              workspace.id,
-              answer.projectId,
-              answer,
-            );
-            if (row !== null) patchSnapshot(client, workspace.id, answer.projectId, row);
-            // A label, a field or an option made since the snapshot was read is learnt by reading it again.
-            if (unknownRefs)
-              void client.invalidateQueries({
-                queryKey: projectSnapshotKey(workspace.id, answer.projectId),
-              });
-          }
           await reread();
           return;
         } catch (failure) {

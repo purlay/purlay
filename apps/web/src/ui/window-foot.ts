@@ -3,8 +3,9 @@
  * panel's foot), a phone's sheet, and the shell's toasts. A toast stands above them, so it never lies over their controls.
  *
  * An element says it stands there with its `ref` (`ref={barAtFoot}`) for as long as it is drawn. How far its top is above the
- * foot is measured here, and measured again as it, the box it is placed in or the window changes: a bar is not always at the
- * foot (over a long List's totals, D-445; higher in a short List, D-449), and it grows as a form opens in it.
+ * foot is measured here, and measured again as it, the box it is placed in or the window changes, and for a bar as anything is
+ * scrolled: a bar is not always at the foot (over a long List's totals, D-445; higher in a short List, D-449; further down a
+ * screen that scrolls, D-492), and it grows as a form opens in it.
  */
 import { lengthPx } from '@purlay/tokens';
 import { useStore } from 'zustand';
@@ -190,6 +191,9 @@ const standsAtFoot =
     observer?.observe(element);
     read();
     window.addEventListener('resize', read);
+    // A bar stands in a box that a scroll of anything over it moves (#1875): a scroll does not bubble, so it is caught on its way.
+    if (layer === 'bar')
+      document.addEventListener('scroll', place, { capture: true, passive: true });
     if (layer === 'sheet') {
       const buttons = buttonsOf(element);
       if (buttons !== null) observer?.observe(buttons);
@@ -198,6 +202,7 @@ const standsAtFoot =
       element.addEventListener('focusin', onFocus);
     }
     return (): void => {
+      document.removeEventListener('scroll', place, { capture: true });
       element.removeEventListener('scroll', place);
       element.removeEventListener('focusin', onFocus);
       observer?.disconnect();

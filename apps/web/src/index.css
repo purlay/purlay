@@ -444,6 +444,26 @@
 }
 
 /*
+ * A screen's view keeps a height of its own, about the head, six rows and the totals, or the whole of the scrolled area where
+ * that is shorter; the screen scrolls where the window has not that much left under its head (#1875, D-492). A phone's is
+ * lower: under its taller head a 390 × 844 window has 321 px left, and stays still.
+ *
+ * The scrolled area is the page's flex box and the page's top padding: a share of the box, not a size container, which in the
+ * older browsers served (D-113) also holds `fixed` descendants (a carried row, a phone's chosen rows' sheet) to itself.
+ */
+@utility min-h-view-room {
+  --view-floor: var(--size-view-floor);
+  --view-page-top: var(--space-7);
+  min-height: min(var(--view-floor), calc(100% + var(--view-page-top)));
+  @variant max-narrow {
+    --view-page-top: var(--space-5);
+  }
+  @variant max-phone {
+    --view-floor: var(--size-view-floor-phone);
+  }
+}
+
+/*
  * An empty field cell's hint, drawn from its own `data-hint` (D-458): the cell stays one node at rest, its words shown under the
  * pointer and on the keyboard's focus only, where the person may fill it.
  */

@@ -1552,6 +1552,9 @@ lies on a plate of its own and its ring is drawn on the plate.
   List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
   or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the
   chosen rows' bar floats in a room of its own between the rows and the totals.
+- In a short window a project's view, whichever it is, keeps a height of its own, or the whole of the scrolled area where that
+  is shorter, and the screen scrolls to it (D-492): a wheel or a finger past a view's end goes on to the screen, and what the
+  keys, a row's drag or a choice reaches is scrolled into the window. With room under the head the screen stays still.
 - **The List's head is a row of the grid** (D-429): its column names sit inside the scroller, sticky at its top, a shadow under
   them once rows run beneath; each is a column header, and the one the sort follows says it (`aria-sort`). Each draws its
   column's type before its name (D-458), 14 px in the tertiary ink and hidden from a screen reader, so a head's name stays

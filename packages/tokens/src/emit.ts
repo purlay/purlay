@@ -137,6 +137,8 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-picker-row': '--height-picker-row',
   'size-template': '--height-template',
   'size-board-min': '--height-board-min',
+  'size-view-floor': '--height-view-floor',
+  'size-view-floor-phone': '--height-view-floor-phone',
   'size-face-xs': '--size-face-xs',
   'size-face-sm': '--size-face-sm',
   'size-face': '--size-face',

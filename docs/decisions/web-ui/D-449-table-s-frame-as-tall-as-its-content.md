@@ -1,5 +1,7 @@
 # D-449. A table's frame is as tall as its content, and scrolls inside only past the room it has — amends D-429
 
+*Amended by D-492: in a short window the List keeps a height of its own, more than the room under the toolbar, and the screen scrolls.*
+
 **Decided (the owner, 2026-12-19: "data table'da saçmalık var, boş bile olsa sayfanın sonuna kadar iniyor").**
 The List's frame, and My work's, ran to the foot of the page whatever they held: three rows, or a project's stages grouped by
 priority with no task to show, sat at the top of a white box 563 px tall at 1440 × 900 (its rows and totals took 192 and 72 px).

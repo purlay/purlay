@@ -38,6 +38,16 @@ export const SHEET_HEIGHT = 'calc(2 * var(--size-touch) + 3 * var(--space-2))';
 export const barRoomPixels = (): number =>
   2 * tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control');
 
+/**
+ * The bar's `ref`. It floats at its list's foot, which in a short window stands past the window's: a project's screen, the
+ * one that scrolls, is scrolled to it (#1875), and then it says where it stands. Elsewhere nothing moves: a page that clips
+ * has no way back.
+ */
+const standInWindow = (bar: HTMLElement | null): (() => void) | undefined => {
+  if (bar?.closest('[data-screen="project"]') != null) bar.scrollIntoView({ block: 'nearest' });
+  return barAtFoot(bar);
+};
+
 /** What the last change left undone: how many, and the same change again for them. */
 export interface BarFailure {
   readonly count: number;
@@ -71,7 +81,7 @@ export const SelectionBar = ({
   const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
   return (
     <div
-      ref={barAtFoot}
+      ref={standInWindow}
       role="toolbar"
       aria-label={label}
       data-selection-bar=""

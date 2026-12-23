@@ -1035,6 +1035,8 @@
   --size-progress-sm: 64px;
   --size-template: 132px;
   --size-board-min: 480px;
+  --size-view-floor: 340px;
+  --size-view-floor-phone: 280px;
   --size-col-health: 184px;
   --size-col-due: 96px;
   --size-col-lead: 156px;

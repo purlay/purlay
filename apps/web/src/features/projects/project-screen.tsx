@@ -62,7 +62,7 @@ import {
   WorkMenuSeparator,
 } from './parts/work-menu';
 import { PageTitle, pageTitleClasses } from '../../ui/page-head';
-import { WorkPage } from './parts/work-page';
+import { WorkPage, viewRoomClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { hueOfTone } from './parts/pill';
 import { SkeletonBoard } from './views/board-skeleton';
@@ -1581,14 +1581,14 @@ const WorkScreen = ({
     return (
       <WorkPage
         title={shape?.name ?? t('projects.title')}
-        fill
+        fill="floored"
         overlays={panelArrived ? <PanelWaiting onClose={closePanel} /> : null}
       >
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
           <ProjectHeadWaiting health={!noProject} projectId={projectId} />
           {viewsTop}
           {noProject ? null : <SummaryStripWaiting board={view.id === 'board'} />}
-          <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          <div className={viewRoomClasses}>
             <ProjectSkeleton {...boardSkeleton} />
           </div>
         </div>
@@ -1626,7 +1626,7 @@ const WorkScreen = ({
         // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
         // nothing is said twice (views spec §2).
         title={t('projects.title')}
-        fill
+        fill="floored"
         overlays={
           <>
             {openId !== null && work !== null && !absent && (
@@ -1726,7 +1726,7 @@ const WorkScreen = ({
               onMade={madeHere}
             />
           )}
-          <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          <div className={viewRoomClasses}>
             {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
             <div
               ref={motion.layer}

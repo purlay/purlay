@@ -1859,6 +1859,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-short-window-pointer-moves-screen',
+    why: 'a click on a row half under the window’s foot scrolls the screen, so the row moves from under the pointer (D-492)',
+    file: 'apps/web/src/features/projects/parts/work-page.tsx',
+    find: "  if (!target.matches(':focus-visible')) return;\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/parts/work-page.test.tsx'],
+  },
+  {
     id: 'projects-small-button-off-scale',
     why: 'a small Projects button keeps the 10px half step either side, off the scale’s role table, where a 28px control’s side is 8 (D-387, #1711)',
     file: 'apps/web/src/features/projects/parts/work-button.tsx',

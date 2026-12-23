@@ -599,7 +599,9 @@ describe('the workspace-wide find (D-285)', () => {
       }),
       '/w/acme',
     );
-    await person().type(input(), `overview ${'ş'.repeat(200)}`);
+    // Pasted whole, one event: text left at the limit while a key is waited for could be asked, on a slow machine.
+    await person().click(input());
+    await person().paste(`overview ${'ş'.repeat(200)}`);
     await settle();
     expect(asked).toBe(0);
     expect(await view.findByText(/The find takes at most 200 characters/)).toBeDefined();

@@ -149,8 +149,9 @@ describe('an add row is committed by leaving it', () => {
   test('a title that cannot be sent stays open with its reason when left', async () => {
     const world = await open();
     const field = await openStageLine(world);
-    // Typed into the line, which opened focused: one character too many.
-    await person().type(field, 'x'.repeat(WORK_ITEM_TITLE_MAX + 1), { skipClick: true });
+    // Into the line, which opened focused: the limit by a paste, one event, and one character too many by a key.
+    await person().paste('x'.repeat(WORK_ITEM_TITLE_MAX));
+    await person().keyboard('x');
     expect(field.value).toHaveLength(WORK_ITEM_TITLE_MAX + 1);
     await clickElsewhere(world);
     expect(addLineOpen(world)).toBe(true);

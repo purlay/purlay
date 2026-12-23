@@ -21,8 +21,9 @@ edited that function, and so conflicted there with every other, until #2401 divi
    so a file has less than 5% of room, and a function too: 25 lines at 500, 50 at 1,000, 5 for a function of 151. A
    complexity and a nesting are held at their number. The room is for the small fix, and it does not refill: what grows
    into it stops at the step, and the next step is never given. The lint rule `purlay/size-ceiling` refuses a size over
-   its ceiling, one more size than the list has, and a ceiling a step or more above what the file has now. The last is what
-   makes a shrink stay: `bun run size:lower` writes the new ceilings, and the list changes only when a step is passed. Every
+   its ceiling and one more size than the list has. A shrink stays because the change that made it lowers the ceiling:
+   `bun run size:lower` writes the new ones, the list changes only when a step is passed, and `size:ratchet` (item 3)
+   refuses a pull request that touches a file and leaves its ceiling a step or more too high. Every
    size is listed rather than the largest, or a file with one function of 952 lines could grow all its others up to that.
    A function is not named in the list, so renaming one or moving it within its file changes nothing.
 3. **A ceiling is not raised.** Lint reads one tree and cannot see that a change raised the ceiling along with the file.
@@ -79,8 +80,13 @@ ESLint's own four rules do the counting, inside the one rule; the numbers are th
 
 **Two changes at once.** Each file's entry is on lines of its own, so changes to different files merge, neighbours in the
 list included. Two that lower one file to different steps conflict in the list, and the second rebases and runs
-`size:lower`. Two that lower it to the same step write the same line and merge; if the file is then a step under its
-ceiling, the queue's lint sends the second back. Two that each fit in a file's room and together do not are refused
+`size:lower`. Two that lower it to the same step write the same line and merge, and the file may then be a step under its
+ceiling. So may a file one change made smaller while this list, or an entry of it, was on its way in. Every such change was
+right by itself, so in the queue a ceiling left high is a warning, and a pull request is asked only for the files it
+touches. The next change to that file lowers it, or anyone's `size:lower`. The price is a ceiling that is loose until then,
+by what the two took out together. It was a refusal in lint first, everywhere: on 23 December two pull requests
+waiting in the queue (#2468, #2471) made listed files smaller, and would have turned this very list red behind them.
+Growth has no such leave. Two that each fit in a file's room and together do not are refused
 there, and so are two that each keep an unlisted file under a limit and together pass it: the queue lints the tree both
 are in, and a run is reused only for the very same tree (D-469).
 
@@ -109,8 +115,8 @@ does not grow, and a reviewer sees both.
 - *Pairing a moved file by git's rename detection*: it is a guess from how alike two files are, and a file moved and
   divided in one change stops looking alike. The sizes are what matters.
 - *Freezing the catalogues like any file*: every text a feature shows needs a line in them.
-- *A job or a script that measures by itself*: it would parse the tree a second time. Inside lint, the rule reads the tree
-  the linter has already built.
+- *A job or a script that measures the whole tree by itself*: it would parse every file a second time. Inside lint, the rule
+  reads what the linter has already built. `size:ratchet` measures only the listed files a change touches.
 
 **Cost of reversing.** Small: the rule's block in `eslint.config.mjs`, `scripts/size-ceilings.*`, `scripts/size-ratchet.ts`
 and one CI step. The code it kept small stays as it is.

@@ -18,6 +18,10 @@ import {
 } from './size-ceilings.mjs';
 import { lowered, main, raised, sizesIn } from './size-ratchet';
 
+// The configuration takes a second to load, more on a busy machine: before the tests, so that it counts against none of them.
+const eslint = new ESLint();
+await eslint.calculateConfigForFile('eslint.config.mjs');
+
 const LIMITS = { lines: 12, functions: 5, complexity: 3, depth: 1 } as const;
 const list = (
   ceilings: SizeList['ceilings'] = {},
@@ -105,13 +109,9 @@ describe('a file the list names', () => {
     expect(said(fn('a', 8) + fn('b', 8), list(at)).join()).toContain('is at its ceiling');
   });
 
-  test('is refused when it shrank and its ceiling did not, and told the command', () => {
-    expect(said(lines(19), list({ [FILE]: { lines: [20] } })).join()).toContain(
-      'Run `bun run size:lower`',
-    );
-    expect(said(lines(3), list({ [FILE]: { lines: [20] } })).join()).toContain(
-      'none over the limit',
-    );
+  test('passes under its ceiling: whose shrink that was, lint cannot know, and `size:ratchet` does', () => {
+    expect(said(lines(19), list({ [FILE]: { lines: [20] } }))).toEqual([]);
+    expect(said(lines(3), list({ [FILE]: { lines: [20] } }))).toEqual([]);
   });
 });
 
@@ -147,7 +147,6 @@ describe('a ceiling is a step above the size, so a small fix fits', () => {
   });
 
   test('is lowered once the file is a whole step under it, and not before', () => {
-    expect(said(lines(200), at).join()).toContain('Run `bun run size:lower`');
     const writes = (count: number): SizeList['ceilings'] =>
       lowered(at, () => ({ lines: [count] })).ceilings;
     expect(writes(201)).toEqual(at.ceilings);
@@ -163,7 +162,8 @@ describe('a file exempt from the limit on lines', () => {
     expect(said(lines(400) + fn('a', 6), exempt)).toHaveLength(1);
   });
   test('loses the exemption once it is within the limit', () => {
-    expect(said(lines(12), exempt).join()).toContain('size:lower');
+    expect(lowered(exempt, () => ({}))).toEqual(list());
+    expect(lowered(exempt, () => ({ lines: [13] }))).toEqual(exempt);
   });
 });
 
@@ -349,6 +349,59 @@ describe('the commands, run in a repository they may change', () => {
     expect(await main(['check', 'main'], root, gitOf(root))).toBe(0);
   });
 
+  describe('a file a step or more under its ceiling', () => {
+    test('is refused in the change that shrank it, on its author’s machine and on the pull request', async () => {
+      const root = repository();
+      write(root, 'src/a.ts', numbered(1, 28));
+      commit(root);
+      expect(await main(['check', 'main'], root, gitOf(root))).toBe(1);
+      expect(await main(['check'], root, gitOf(root), 'pull_request')).toBe(1);
+      expect(await main(['lower'], root)).toBe(0);
+      expect(await main(['check', 'main'], root, gitOf(root))).toBe(0);
+    });
+
+    test('is refused when it came within every limit, and when nothing is committed yet', async () => {
+      const root = repository();
+      write(root, 'src/a.ts', lines(3));
+      expect(await main(['check', 'main'], root, gitOf(root))).toBe(1);
+    });
+
+    test('passes the merge queue with a warning, where a file over its ceiling is refused by lint', async () => {
+      const root = repository();
+      write(root, 'src/a.ts', numbered(1, 28));
+      commit(root);
+      expect(await main(['check'], root, gitOf(root), 'merge_group')).toBe(0);
+      expect(said(numbered(1, 31), frozen, 'src/a.ts').join()).toContain('is at its ceiling');
+    });
+
+    test('does not stop a change that did not touch it', async () => {
+      const root = repository();
+      run(root, 'switch', '-q', 'main');
+      write(root, 'src/a.ts', numbered(1, 28));
+      commit(root);
+      run(root, 'switch', '-q', '-C', 'change');
+      write(root, 'src/b.ts', `// a word\n${lines(20)}`);
+      commit(root);
+      expect(await main(['check'], root, gitOf(root), 'pull_request')).toBe(0);
+      write(root, 'src/a.ts', `// a word\n${numbered(1, 28)}`);
+      commit(root);
+      expect(await main(['check'], root, gitOf(root), 'pull_request')).toBe(1);
+    });
+
+    test('is a refusal when what the change touches cannot be read', async () => {
+      const root = repository();
+      const cut: Git = (args) => (args[0] === 'diff' ? undefined : gitOf(root)(args));
+      expect(await main(['check', 'main'], root, cut)).toBe(1);
+    });
+  });
+
+  test('the queue still refuses a raised ceiling', async () => {
+    const root = repository();
+    write(root, LIST, text(list({ ...frozen.ceilings, 'src/a.ts': { lines: [31] } })));
+    commit(root);
+    expect(await main(['check'], root, gitOf(root), 'merge_group')).toBe(1);
+  });
+
   test('the change that brings the list passes; a base that cannot be read does not', async () => {
     const root = repository(null);
     run(root, 'rm', '-q', 'src/b.ts', 'src/c.ts');
@@ -496,20 +549,20 @@ describe('the commands, run in a repository they may change', () => {
     expect(conflict).toBe(LIST);
   });
 
-  test('two that lower one file by as much merge, and lint sends the second back to lower it again', async () => {
+  test('two that lower one file by as much merge, and the queue lets the second through with room left over', async () => {
     const { root, conflict } = await queued(
       { 'src/a.ts': numbered(3, 30) },
       { 'src/a.ts': numbered(1, 28) },
     );
     expect(conflict).toBe('');
     expect(ceilingsOf(root)['src/a.ts']).toEqual({ lines: [28] });
-    const merged = readFileSync(join(root, 'src/a.ts'), 'utf8');
-    expect(said(merged, list(ceilingsOf(root)), 'src/a.ts').join()).toContain('size:lower');
+    expect(await main(['check'], root, gitOf(root), 'merge_group')).toBe(0);
+    expect(await main(['lower'], root)).toBe(0);
+    expect(ceilingsOf(root)['src/a.ts']).toEqual({ lines: [26] });
   });
 });
 
 describe('the repository’s own list and wiring', () => {
-  const eslint = new ESLint();
   const ruleOn = async (path: string): Promise<unknown> => {
     const config = (await eslint.calculateConfigForFile(path)) as {
       rules: Record<string, unknown>;

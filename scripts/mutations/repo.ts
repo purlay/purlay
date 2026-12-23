@@ -269,6 +269,22 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/dockerfile.test.ts'],
   },
   {
+    id: 'code-scan-runs-again-on-main',
+    why: 'main analyses the commit the queue analysed a minute before, eight minutes a push (D-486)',
+    file: '.github/workflows/codeql.yml',
+    find: "      - if: steps.published.outcome != 'success'\n        uses: github/codeql-action/analyze@",
+    replace: '      - uses: github/codeql-action/analyze@',
+    tests: ['scripts/ci-jobs.test.ts', 'scripts/codeql-workflow.test.ts'],
+  },
+  {
+    id: 'code-scan-takes-half-a-file-from-the-queue',
+    why: 'a download that failed partway is published as the analysis of main (D-486)',
+    file: '.github/workflows/codeql.yml',
+    find: '--name codeql-sarif --dir sarif-results; then',
+    replace: '--name codeql-sarif --dir sarif-results || true; then',
+    tests: ['scripts/codeql-workflow.test.ts'],
+  },
+  {
     id: 'compose-requires-the-github-app-again',
     why: 'the production stack refuses to start without a GitHub app, and a fresh server cannot reach its own setup',
     file: 'docker-compose.production.yml',
@@ -383,6 +399,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['apps/api/src/outbox-alert-rules.test.ts'],
   },
   {
+    id: 'release-image-is-named-on-every-push',
+    why: 'every push to main starts the promotion again, for a release that already has its image (D-486)',
+    file: '.github/workflows/deploy.yml',
+    find: "    if: needs.release.outputs.published != ''",
+    replace: '    if: always()',
+    tests: ['scripts/ci-jobs.test.ts', 'scripts/deploy-workflow.test.ts'],
+  },
+  {
     id: 'release-image-selection-allows-a-nonversion-tag',
     why: 'an invalid published tag reaches checkout and image promotion',
     file: '.github/workflows/release-image.yml',
@@ -391,19 +415,11 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/deploy-workflow.test.ts'],
   },
   {
-    id: 'release-image-selection-takes-an-outage-for-no-release',
-    why: 'an unavailable GitHub silently suppresses release image promotion',
-    file: '.github/workflows/release-image.yml',
-    find: '            elif grep -qi \'release not found\' <<<"$latest"; then',
-    replace: '            elif true; then',
-    tests: ['scripts/deploy-workflow.test.ts'],
-  },
-  {
     id: 'release-image-selects-a-later-main-tip',
     why: 'the parent workflow may have a newer main tip than the release it published, so automatic promotion silently misses it',
     file: '.github/workflows/release-image.yml',
     find: '          ref: ${{ steps.release.outputs.tag }}',
-    replace: '          ref: ${{ github.event.workflow_run.head_sha || github.sha }}',
+    replace: '          ref: ${{ github.sha }}',
     tests: ['scripts/deploy-workflow.test.ts'],
   },
   {

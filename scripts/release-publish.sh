@@ -13,6 +13,10 @@
 # its digest: what a client that is not the browser's own is generated from, at exactly this version. It is built
 # before the release exists, so a bundle that cannot be built leaves no release without one.
 #
+# In Actions it says which release this commit is (`published=<tag>`, to its output), and nothing when it is none:
+# `deploy` names the release's image only then (D-486). A release that is out already at this very commit is said again,
+# for the run that made it may have ended before it said so.
+#
 # The GitHub Release's body is the release's notes (without their title) under a link to the file at the
 # tag. A body is limited to 125,000 characters; notes that would not fit are replaced by the link alone.
 set -euo pipefail
@@ -21,6 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
+say_published() { if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "published=$TAG" >> "$GITHUB_OUTPUT"; fi; }
 
 CHECKED_OUT="$(git rev-parse HEAD)"
 SHA="${1:-}"
@@ -41,7 +46,9 @@ TAG="v$VERSION"
 # Not found is the one answer that means "release it"; anything else is a GitHub that could not
 # be asked, which must not be read as "no".
 if VIEW="$(gh release view "$TAG" 2>&1)"; then
-  echo "$TAG is already released; nothing to publish"
+  AT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" || fail "cannot tell which commit $TAG is at"
+  echo "$TAG is already released at $AT; nothing to publish"
+  if [ "$AT" = "$SHA" ]; then say_published; fi
   exit 0
 elif ! grep -qi 'release not found' <<<"$VIEW"; then
   fail "cannot tell whether $TAG is released: $VIEW"
@@ -78,3 +85,4 @@ gh release create "$TAG" "$WORK/$BUNDLE.tar.gz" "$WORK/$BUNDLE.tar.gz.sha256" \
   --target "$SHA" --title "Purlay $TAG" --notes-file "$BODY" --latest \
   || fail "GitHub did not create the release $TAG"
 echo "published $TAG at $SHA"
+say_published

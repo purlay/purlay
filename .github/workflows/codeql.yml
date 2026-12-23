@@ -19,6 +19,10 @@
 #
 # The default setup for code scanning must stay off while this workflow exists:
 # the two would analyse the same code twice and report as one.
+#
+# **One commit is analysed once (D-486).** The merge queue moves main to the very commit it analysed, so main's
+# push publishes the queue's result as its own and analyses nothing. The queue publishes none: its branch may be
+# gone before the upload, which failed entries that had passed. Whatever is not certain is analysed again.
 name: codeql
 
 on:
@@ -53,18 +57,50 @@ jobs:
           # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      # A run of the queue on this very commit that succeeded found nothing, and kept the file that says so.
+      # No answer, or no such run or file, is not a failure: the analysis below runs.
+      - name: the queue's analysis of this very commit
+        id: queue
+        if: github.event_name == 'push' && vars.CI_PROOF_REUSE != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          run="$(gh api "repos/$REPOSITORY/actions/workflows/codeql.yml/runs?head_sha=$COMMIT&event=merge_group&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')" || run=''
+          if [ -n "$run" ] && gh run download "$run" --repo "$REPOSITORY" --name codeql-sarif --dir sarif-results; then
+            echo "the queue's run $run analysed this commit: its result is published for main"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf sarif-results
+            echo "no analysis of the queue's to take: main analyses this commit itself"
+          fi
+
+      # In this job and with this category, so that GitHub files it where main's own analysis goes.
+      - name: publish the queue's analysis for main
+        id: published
+        if: steps.queue.outputs.found == 'true'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif-results
+          category: /language:javascript-typescript
+
+      - if: steps.published.outcome != 'success'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: javascript-typescript
           # Interpreted languages need no build.
           build-mode: none
           queries: security-and-quality
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - if: steps.published.outcome != 'success'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:javascript-typescript
           output: sarif-results
-          upload: ${{ (github.event.repository.private == false || vars.CODEQL_UPLOAD == 'true') && 'always' || 'never' }}
+          upload: ${{ github.event_name != 'merge_group' && (github.event.repository.private == false || vars.CODEQL_UPLOAD == 'true') && 'always' || 'never' }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

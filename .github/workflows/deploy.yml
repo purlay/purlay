@@ -94,6 +94,9 @@ jobs:
     permissions:
       # Create the tag and the GitHub Release.
       contents: write
+    outputs:
+      # The tag, when this commit is the release: empty on every push that released nothing.
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,7 +110,20 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: tag and publish the version, if it is a new one
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: scripts/release-publish.sh "$(git rev-parse HEAD)"
+
+  # For a release and not for every push (D-486). If it fails, run it again: naming an image twice changes nothing.
+  image:
+    needs: release
+    if: needs.release.outputs.published != ''
+    permissions:
+      contents: read
+      # Only here: the job that publishes the release may not write packages (D-262).
+      packages: write
+    uses: ./.github/workflows/release-image.yml
+    with:
+      tag: ${{ needs.release.outputs.published }}

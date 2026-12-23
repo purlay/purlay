@@ -67,7 +67,9 @@ For each push to `main`:
    the commit belongs to `main`. Failed, cancelled or missing runs refuse publication.
 3. Its hosted release job checks out that exact commit and publishes a GitHub Release when the
    version is new. A merge that leaves the version alone publishes no new release.
-4. `release-image` gives the release's tested image its version tag and `:release`. Dockhand's
+4. The same run then starts `release-image`, which gives the release's tested image its version tag and
+   `:release` (D-486). If that job fails, run `deploy` again for the release's commit, or start `release-image` by hand
+   with the tag. Dockhand's
    configured polling applies it. A successful Actions run proves publication, **not** a running
    production revision; check the container's revision label and readiness on the actual host.
 

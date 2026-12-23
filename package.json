@@ -28,6 +28,7 @@
     "build:web:mapped": "PURLAY_SOURCEMAP=1 bun run build:web",
     "check:branch": "./scripts/check-branch.sh",
     "ci:changes": "bun run scripts/ci-changes.ts",
+    "ci:cost": "bun run scripts/ci-cost.ts",
     "ci:latency-reference": "bun run scripts/ci-latency-reference.ts",
     "ci:scope": "bun run scripts/ci-scope.ts",
     "ci:proof": "bun run scripts/ci-proof.ts",

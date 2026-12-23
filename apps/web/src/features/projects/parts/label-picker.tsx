@@ -28,6 +28,7 @@ import { Kbd } from '../../../ui/kbd';
 import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
+import { useSaidCount } from '../fields/use-said-count';
 import { useActiveOption } from './active-option';
 import { LabelDot } from './label-chip';
 import { hueOfTone } from './pill';
@@ -67,6 +68,8 @@ interface LabelPickerProps {
   readonly choices?: {
     readonly find: string;
     readonly none: string;
+    /** What is said where the words find none. */
+    readonly noMatch: string;
     readonly most: number;
   };
 }
@@ -101,7 +104,11 @@ export const LabelPicker = ({
   const alertId = useId();
   const [open, setOpen] = useState(true);
   const [typed, setTyped] = useState('');
-  const [chosen, setChosen] = useState<readonly string[]>(worn);
+  const [held, setChosen] = useState<readonly string[]>(worn);
+  // A field's option can be deleted while its picker is open (#2179): its tick goes with it. A label made here is ticked before
+  // the list holds it, so the labels' own picker keeps what was ticked.
+  const chosen =
+    picks === undefined ? held : held.filter((id) => labels.some((each) => each.id === id));
   const [making, setMaking] = useState<string | null>(null);
   const [said, setSaid] = useState<{ readonly words: string; readonly alert: boolean } | null>(
     null,
@@ -145,7 +152,13 @@ export const LabelPicker = ({
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
+    keyOf: (at) => {
+      const choice = choices[at];
+      return choice?.kind === 'label' ? choice.label.id : 'create';
+    },
   });
+  // A field's options say how many the words leave, as the searched select does (#2179).
+  useSaidCount(picks === undefined ? '' : typed.trim(), choices.length);
 
   const full = chosen.length >= most;
   /** Why a choice is off, or null where it may be taken. */
@@ -347,7 +360,7 @@ export const LabelPicker = ({
             <p className="m-0 px-3 py-2 text-control text-ink-tertiary">
               {labels.length === 0
                 ? (picks?.none ?? t('projects.labels.none'))
-                : t('projects.picker.none')}
+                : (picks?.noMatch ?? t('projects.picker.none'))}
             </p>
           ) : null}
           {/*

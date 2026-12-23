@@ -757,6 +757,37 @@ describe('the find in Add link', () => {
     await leave(world);
   });
 
+  test('a key searched again, its answer already held, has its first result chosen as it did the first time', async () => {
+    const found: WorkItem = {
+      ...recordOf(item(12, { title: 'Nakliye planı' })),
+      projectId: id(701),
+    };
+    const { world, popover } = await openFind({
+      itemLinks: () => Promise.resolve(NO_LINKS),
+      projects: () => Promise.resolve({ data: [TED_PROJECT], nextCursor: null }),
+      workItems: (_workspace, query) =>
+        Promise.resolve({
+          data: query !== undefined && 'key' in query ? [found] : [...NEWEST],
+          nextCursor: null,
+        }),
+    });
+    const find = within(popover).getByRole('combobox', { name: /Find an item/ });
+    const chosen = (): string =>
+      document.getElementById(find.getAttribute('aria-activedescendant') ?? '')?.textContent ?? '';
+    const searchByKey = async (): Promise<void> => {
+      await person().type(find, 'ted-12');
+      await within(popover).findByRole('option', { name: /Nakliye planı/ });
+      await waitFor(() => {
+        expect(chosen()).toContain('Nakliye planı');
+      });
+    };
+    await searchByKey();
+    await person().clear(find);
+    await within(popover).findByRole('option', { name: /Tedarikçi onayı/ });
+    await searchByKey();
+    await leave(world);
+  });
+
   test('says it could not search, and searches again on Retry', async () => {
     let asked = 0;
     const { world, popover } = await openFind({

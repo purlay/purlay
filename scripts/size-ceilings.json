@@ -935,7 +935,7 @@
     },
     "apps/web/src/features/projects/fields/field-editors.tsx": {
       "lines": [600],
-      "functions": [180, 170]
+      "functions": [180, 165]
     },
     "apps/web/src/features/projects/fields/field-management.tsx": {
       "functions": [220]
@@ -991,7 +991,7 @@
       "complexity": [26]
     },
     "apps/web/src/features/projects/item-panel.tsx": {
-      "functions": [340],
+      "functions": [330],
       "complexity": [35]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
@@ -1116,7 +1116,7 @@
       "complexity": [22, 22]
     },
     "apps/web/src/features/projects/views/field-filter-sections.tsx": {
-      "functions": [195, 165]
+      "functions": [195, 170]
     },
     "apps/web/src/features/projects/views/fields-popover.tsx": {
       "functions": [330]

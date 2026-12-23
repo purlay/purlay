@@ -11,7 +11,6 @@ import { startTransition, useId, useMemo, useRef, useState } from 'react';
 import {
   FIELD_OPTIONS_MAX,
   FIELD_TEXT_MAX,
-  savedViewNameKey,
   type FieldValueInput,
   type ProjectField,
   type SnapshotFieldValue,
@@ -57,6 +56,9 @@ import { characters } from '../work-item-text';
 import { useFieldManagement } from './field-management';
 import { inputOf } from './field-values';
 import { atEnd, optionsOf, problemWords, readTyped, typedNumber } from './field-text';
+import { useOfferedField } from './use-offered-field';
+import { optionRows, rowKey, type OptionRow } from './option-rows';
+import { useSaidCount } from './use-said-count';
 
 export interface FieldEditorProps {
   readonly field: ProjectField;
@@ -188,12 +190,6 @@ const SelectEditor = ({
 /** Past this many options a select's editor is found by typing (the approved plan), as a person or a label is. */
 const SEARCHED_PAST = 10;
 
-/** One row of a searched select: an option by its place, the choice that clears the field, or its options' dialog. */
-type OptionRow =
-  | { readonly kind: 'option'; readonly place: number }
-  | { readonly kind: 'clear' }
-  | { readonly kind: 'manage' };
-
 /**
  * A select of many options (more than `SEARCHED_PAST`): a field to type in over the options, as the person picker's, which
  * finds an option by the one folding of a project's names (`savedViewNameKey`: `ist` finds "İstanbul"). The arrows walk the
@@ -216,22 +212,17 @@ const SearchedSelectEditor = ({
   const manages = management?.canManage === true;
   const ended = useRef<EditEnd>('away');
   const over = useRef(false);
-  const rows = useMemo((): readonly OptionRow[] => {
-    const key = savedViewNameKey(typed.trim());
-    const found = field.options.flatMap((option, place): OptionRow[] =>
-      key === '' || savedViewNameKey(option.name).includes(key) ? [{ kind: 'option', place }] : [],
-    );
-    if (key !== '') return found;
-    return [
-      ...found,
-      ...(value === undefined ? [] : [{ kind: 'clear' } as const]),
-      ...(manages ? [{ kind: 'manage' } as const] : []),
-    ];
-  }, [field.options, typed, value, manages]);
+  const rows = useMemo(
+    () => optionRows(field.options, typed, value !== undefined, manages),
+    [field.options, typed, value, manages],
+  );
+  // With words typed the rows are the options they leave, and nothing else.
+  useSaidCount(typed.trim(), rows.length);
   const rowId = (at: number): string => `${listId}-${String(at)}`;
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: rows.length,
     idOf: rowId,
+    keyOf: (at) => rowKey(field.options, rows[at]),
   });
   // The List's end of it in a transition, as the menu's (D-369): the value chosen is drawn first.
   const end = (): void => {
@@ -362,8 +353,8 @@ const SearchedSelectEditor = ({
             })}
           </ul>
           {rows.length === 0 ? (
-            <p role="status" className="m-0 px-3 py-2 text-control text-ink-tertiary">
-              {t('projects.picker.none')}
+            <p className="m-0 px-3 py-2 text-control text-ink-tertiary">
+              {t('projects.fields.editor.noMatch')}
             </p>
           ) : null}
         </Popover.Content>
@@ -558,14 +549,16 @@ const TypedEditor = ({
 /** The editor a field's kind opens over its cell; none for a tick, which is ticked where it is. */
 export const FieldEditor = (props: FieldEditorProps): React.JSX.Element | null => {
   const { t } = useI18n();
-  const { field, value, label, onChoose, onEnd } = props;
+  const { label, onChoose, onEnd } = props;
+  const { opened, field, value } = useOfferedField(props.field, props.value);
+  const offered = { ...props, field, value };
   const editor = ((): React.JSX.Element | null => {
     switch (field.kind) {
       case 'select':
-        return field.options.length > SEARCHED_PAST ? (
-          <SearchedSelectEditor {...props} field={field} />
+        return 'options' in opened && opened.options.length > SEARCHED_PAST ? (
+          <SearchedSelectEditor {...offered} field={field} />
         ) : (
-          <SelectEditor {...props} field={field} />
+          <SelectEditor {...offered} field={field} />
         );
       case 'multi_select': {
         const worn = optionsOf(field, value).map((option) => option.id);
@@ -577,6 +570,7 @@ export const FieldEditor = (props: FieldEditorProps): React.JSX.Element | null =
             choices={{
               find: t('projects.fields.editor.find'),
               none: t('projects.fields.editor.none'),
+              noMatch: t('projects.fields.editor.noMatch'),
               most: FIELD_OPTIONS_MAX,
             }}
             onEnd={(chosen, how) => {
@@ -623,7 +617,7 @@ export const FieldEditor = (props: FieldEditorProps): React.JSX.Element | null =
       case 'text':
       case 'url':
       case 'email':
-        return <TypedEditor {...props} />;
+        return <TypedEditor {...offered} />;
     }
   })();
   return editor === null ? null : <EditorScope>{editor}</EditorScope>;

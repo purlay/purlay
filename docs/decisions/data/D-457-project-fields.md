@@ -84,7 +84,9 @@ after it.
    (D-439): a field is its project's, and the database would refuse the move otherwise. The same change may give the
    destination's values.
 9. **A field or an option deleted** takes its values off every item by the key, and cannot be undone; the items' times stay
-   (the field went, nobody changed the item). The trail records it.
+   (the field went, nobody changed the item). The trail records it. *Amended (#2179):* no change of a field is broadcast, so an
+   open editor may still offer a deleted option. A choice the server refuses for that is said in one sentence and the choice
+   opened again over what is left; a multi-select's other ticks are saved.
 10. **A person's value** names the person, not the work: it stays when they leave the workspace and after their erasure, naming
     the anonymised account (D-256), as `createdBy` does. Only an assignment means "who does it" to the product (My work,
     notices); a field's meaning is the team's. *Amended (#2179):* a field's cell and the item panel name one who left, faded

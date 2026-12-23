@@ -8,7 +8,9 @@ import { codeOf, failureKey } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { CELL_ATTRIBUTE } from '../../../ui/grid-focus';
 import type { FieldColumns } from '../fields/field-cell';
+import { fieldColumnOf } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
+import { claimsGoneOption, stayedAt, useRecoverGoneOption } from '../fields/gone-option';
 import { useWorkToast } from '../parts/work-toast';
 import { useAssigneeMove } from './assignee-move';
 import {
@@ -92,7 +94,10 @@ const useCellSave = ({
   itemsNow,
   fadeWhenTaken,
   saidHere,
+  reopen,
 }: {
+  /** Opens a cell's editor, unless another is open by now. */
+  readonly reopen: (cell: EditedCell) => void;
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly list: ListLines;
@@ -104,6 +109,7 @@ const useCellSave = ({
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
   const moveAssignee = useAssigneeMove(work, actions);
+  const recoverGone = useRecoverGoneOption(work.project.id, work.fields);
   /** The item as the project holds it now, for a toast's action that runs later. */
   const itemNow = (itemId: string): SnapshotItem | undefined =>
     itemsNow().find((each) => each.id === itemId);
@@ -133,6 +139,12 @@ const useCellSave = ({
       : fieldSave(t, locale, against, save, work.labels);
     if (field === null) return;
     const key = itemKeyOf(work.project.key, now.number);
+    // A choice of a project's field, which the server refuses where its option was deleted unseen (#2179).
+    const choice = isValueSave(save)
+      ? { ...save, field: work.fields.find((each) => fieldColumnOf(each) === save.column) }
+      : null;
+    const optionGone = (failure: unknown): boolean =>
+      choice !== null && claimsGoneOption(choice.field, choice.value, failure);
     actions.change(
       now,
       field.shown,
@@ -151,6 +163,20 @@ const useCellSave = ({
           });
           return;
         }
+        if (choice?.field !== undefined && optionGone(failure)) {
+          const { column } = choice;
+          void recoverGone(choice.field, choice.value, failure, {
+            // Guarded as the refused write was, so what another person wrote meanwhile is asked about.
+            resend: (value): void => {
+              const again = itemNow(now.id);
+              if (again !== undefined) latest.current(again, { column, value }, seen);
+            },
+            reopen: (): void => {
+              reopen({ itemId: now.id, column });
+            },
+          });
+          return;
+        }
         if (failureKey(codeOf(failure)) !== 'failure.network') return;
         show({
           tone: 'error',
@@ -162,7 +188,10 @@ const useCellSave = ({
           },
         });
       },
-      saidHere(now.id, save.column, field.shown, { unsent: true, reread: retry }),
+      {
+        ...saidHere(now.id, save.column, field.shown, { unsent: true, reread: retry }),
+        refusal: optionGone,
+      },
       seen,
     );
   };
@@ -293,6 +322,12 @@ export const useCellEditing = ({
     itemsNow,
     fadeWhenTaken,
     saidHere,
+    reopen: (cell) => {
+      const drawn = inner.current
+        .get(cell.itemId)
+        ?.querySelector(`[${CELL_ATTRIBUTE}="${cell.column}"]`);
+      if (stayedAt(drawn)) setEditing((was) => was ?? cell);
+    },
   });
   const ends = useEditEnds({ work, list, editable, fieldColumns, setEditing, focusBack });
   const toggleTick = (itemId: string, column: string): boolean => {

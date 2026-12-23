@@ -29,7 +29,6 @@ import { Skeleton } from '../../ui/skeleton';
 import { useSession } from '../session/session';
 import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
-import { fieldColumnOf } from './fields/field-text';
 import { placeKey, valueField } from './fields/field-values';
 import { ItemFieldsInvite, ItemFieldsSection } from './fields/item-fields-section';
 import { useDeleteItem } from './use-delete-item';
@@ -76,7 +75,7 @@ import { useStatusMove } from './status-moves';
 import { useItemEdits } from './use-item-edits';
 import { useItemPlaces } from './use-item-places';
 import { usePanelRefusal } from './use-panel-refusal';
-import { valueSave } from './views/cell-saves';
+import { usePanelValueSave } from './fields/use-panel-value-save';
 import { STATUS_PILL } from './views/done-moment';
 import type { ListDrag } from './views/manual-order';
 import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
@@ -105,7 +104,7 @@ const ItemPanel = ({
   /** Slides in as it opens; `false` for one that came with the address, its waiting shape already in its place. */
   readonly slideIn?: boolean;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { workspace, access } = useWorkspace();
   const api = useProjectsApi();
   const describe = useDescribeWorkFailure();
@@ -133,6 +132,7 @@ const ItemPanel = ({
     [work.members, work.project.people],
   );
   const edits = useItemEdits({ itemId, row, work, people, unlink, refusal });
+  const saveValue = usePanelValueSave({ row, work, people, edits });
   useEffect(() => {
     // A List field holds it when the panel's code came after the person went on to type there: a cell's field a double-click's
     // second press opened (#2014), or the add line opened right after the click (#2039). Taken, the field would save the words
@@ -168,15 +168,17 @@ const ItemPanel = ({
     work,
     actions,
     (item, shown, request, then) => {
-      edits.change(item, shown, request, () => {
-        then?.('accepted');
+      edits.change(item, shown, request, {
+        accepted: () => {
+          then?.('accepted');
+        },
       });
     },
     () => panel.current?.querySelector<HTMLElement>(STATUS_PILL),
   );
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
   const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
-    edits.change(item, shown, request, accepted);
+    edits.change(item, shown, request, { accepted });
   });
   const copyLink = useCopyItemLink(work.project.id);
   const link = (): void => {
@@ -293,17 +295,7 @@ const ItemPanel = ({
           onEnd={(_field, place) => {
             edits.end(valueField(placeKey(place)));
           }}
-          onChange={(field, value) => {
-            const save = valueSave(
-              t,
-              locale,
-              row,
-              { column: fieldColumnOf(field), value },
-              work.fields,
-              people,
-            );
-            if (save !== null) edits.change(row, save.shown, save.sent);
-          }}
+          onChange={saveValue}
           after={(_field, place) => edits.changedBy(valueField(placeKey(place)))}
         />
         {full.data !== undefined ? (

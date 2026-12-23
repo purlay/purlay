@@ -81,6 +81,10 @@ export const PlacePicker = ({
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
+    keyOf: (at) => {
+      const choice = choices[at];
+      return choice?.kind === 'place' ? choice.place.item.id : 'out';
+    },
     drawn: open,
   });
 

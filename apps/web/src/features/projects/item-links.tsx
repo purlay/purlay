@@ -545,13 +545,10 @@ const AddLink = ({
     queryFn: ({ signal }): Promise<ProjectPage> => api.projects(workspace.id, {}, signal),
     enabled: open,
   });
+  // What is asked of the server: a key, or the newest page whatever words filter it here.
+  const search = KEY_PATTERN.test(asked) ? asked.toUpperCase() : 'newest';
   const remote = useQuery({
-    // Keyed on what is asked of the server: a key, or the newest page whatever words filter it here.
-    queryKey: [
-      ...keys.workItems(workspace.id),
-      'link-find',
-      KEY_PATTERN.test(asked) ? asked.toUpperCase() : 'newest',
-    ],
+    queryKey: [...keys.workItems(workspace.id), 'link-find', search],
     queryFn: ({ signal }) =>
       api.workItems(
         workspace.id,
@@ -644,6 +641,8 @@ const AddLink = ({
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: pickable.length,
     idOf: (at) => resultId(pickable[at]?.id ?? ''),
+    keyOf: (at) => pickable[at]?.id ?? '',
+    search,
   });
   const takeField = useCallback(
     (element: HTMLInputElement | null) => {

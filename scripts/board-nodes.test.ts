@@ -19,6 +19,12 @@ describe('waitsOnOf', () => {
       ),
     ).toEqual(['#5', `${APPLE}#5`]);
   });
+
+  test('a blocker GitHub does not show keeps the issue waiting, and stops nothing', () => {
+    expect(
+      waitsOnOf([null, { number: 5, state: 'OPEN', repository: { nameWithOwner: OWN } }], OWN),
+    ).toEqual(['a blocker that cannot be read', '#5']);
+  });
 });
 
 describe('closersOf', () => {

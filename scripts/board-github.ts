@@ -94,7 +94,7 @@ interface IssueNode {
   readonly milestone: { readonly title: string } | null;
   readonly labels: { readonly nodes: readonly { readonly name: string }[] };
   readonly assignees: { readonly nodes: readonly { readonly login: string }[] };
-  readonly blockedBy: { readonly nodes: readonly BlockerNode[] };
+  readonly blockedBy: { readonly nodes: readonly (BlockerNode | null)[] };
   /** A value of a field that is not a single choice comes back as an empty object. */
   readonly issueFieldValues: {
     readonly nodes: readonly {
@@ -110,16 +110,17 @@ const ISSUE_FIELDS = `number title state updatedAt issueType{name} milestone{tit
   blockedBy(first:50){nodes{number state repository{nameWithOwner}}}
   issueFieldValues(first:20){nodes{... on IssueFieldSingleSelectValue{name field{... on IssueFieldSingleSelect{name}}}}}`;
 
-/** By the field's name: Effort has a High, a Medium and a Low as well. */
-const priorityOf = (node: IssueNode): string | null =>
-  node.issueFieldValues?.nodes.find((value) => value.field?.name === 'Priority')?.name ?? null;
+/** By the field's name: Priority and Effort both have a High, a Medium and a Low. */
+const fieldOf = (node: IssueNode, field: 'Priority' | 'Effort'): string | null =>
+  node.issueFieldValues?.nodes.find((value) => value.field?.name === field)?.name ?? null;
 
 const toBoardIssue = (node: IssueNode, closing: readonly number[]): BoardIssue => ({
   number: node.number,
   title: node.title,
   state: node.state,
   type: node.issueType?.name ?? null,
-  priority: priorityOf(node),
+  priority: fieldOf(node, 'Priority'),
+  effort: fieldOf(node, 'Effort'),
   milestone: node.milestone?.title ?? null,
   labels: node.labels.nodes.map((l) => l.name),
   assignees: node.assignees.nodes.map((a) => a.login),

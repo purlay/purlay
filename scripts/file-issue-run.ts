@@ -1,0 +1,109 @@
+/**
+ * How a script opens an issue: with everything every issue has (D-474), so nobody has to fill it in later.
+ * `release-prepare.ts` and `file-issue.ts` use it, and hand it their `gh`.
+ */
+import { lowestVersion } from './board-rules';
+
+/** Runs `gh` and returns what it wrote, or throws. */
+export type Gh = (...args: readonly string[]) => string;
+
+/** The organization's fields, by their names there. */
+type Weight = Readonly<Record<'Priority' | 'Effort', string>>;
+
+export interface NewIssue {
+  readonly title: string;
+  readonly milestone: string;
+  readonly labels: readonly string[];
+  readonly body: string;
+}
+
+/** Opens the issue, a task, and returns its number. `weighIssue` is the other half: `gh` has no flag for the fields. */
+export const createIssue = (gh: Gh, { title, milestone, labels, body }: NewIssue): string => {
+  const said = gh(
+    'issue',
+    'create',
+    '--title',
+    title,
+    '--type',
+    'Task',
+    '--milestone',
+    milestone,
+    ...labels.flatMap((label) => ['--label', label]),
+    '--body',
+    body,
+  );
+  const number = /\/issues\/(\d+)\s*$/.exec(said.trim())?.[1];
+  if (number === undefined) throw new Error('gh issue create did not say which issue it made');
+  return number;
+};
+
+interface Choice {
+  readonly id: string;
+  readonly name: string;
+}
+
+interface FieldsAnswer {
+  readonly data: {
+    readonly repository: {
+      readonly issue: { readonly id: string };
+      /** A field that is no single choice comes back as an empty object. */
+      readonly issueFields: {
+        readonly nodes: readonly (Partial<Choice> & { readonly options?: readonly Choice[] })[];
+      };
+    };
+  };
+}
+
+/**
+ * Sets the issue's priority and effort. The fields are read through the repository: a workflow's own token is
+ * refused the organization's list of them, and may read them there and set them (measured 2026-12-23).
+ */
+export const weighIssue = (gh: Gh, issue: string, weight: Weight): void => {
+  const { data } = JSON.parse(
+    gh(
+      'api',
+      'graphql',
+      '-F',
+      'owner={owner}',
+      '-F',
+      'name={repo}',
+      '-F',
+      `number=${issue}`,
+      '-f',
+      'query=query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){id} issueFields(first:50){nodes{... on IssueFieldSingleSelect{id name options{id name}}}}}}',
+    ),
+  ) as FieldsAnswer;
+  const { issue: node, issueFields } = data.repository;
+  const choices = Object.entries(weight).map(([name, value]) => {
+    const field = issueFields.nodes.find((candidate) => candidate.name === name);
+    const option = field?.options?.find((candidate) => candidate.name === value);
+    if (field?.id === undefined || option === undefined)
+      throw new Error(`there is no issue field ${name} with the value ${value}`);
+    return `{fieldId:"${field.id}",singleSelectOptionId:"${option.id}"}`;
+  });
+  gh(
+    'api',
+    'graphql',
+    '-f',
+    `query=mutation{setIssueFieldValue(input:{issueId:"${node.id}",issueFields:[${choices.join(',')}]}){issue{number}}}`,
+  );
+};
+
+/** The titles of the open milestones. */
+export const openMilestones = (gh: Gh): string[] =>
+  gh(
+    'api',
+    'repos/{owner}/{repo}/milestones?state=open&per_page=100',
+    '--paginate',
+    '--jq',
+    '.[].title',
+  )
+    .split('\n')
+    .filter((title) => title !== '');
+
+/** The version under way: the lowest one whose milestone is open. */
+export const currentVersion = (milestones: readonly string[]): string => {
+  const lowest = lowestVersion(milestones);
+  if (lowest === undefined) throw new Error('no version has an open milestone');
+  return lowest;
+};

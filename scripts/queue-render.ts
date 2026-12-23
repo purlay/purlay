@@ -3,10 +3,15 @@
  *
  * Pure: `queue.ts` fetches, prints this and applies it.
  */
-import { byPriority, idleDays, isEpic, stageOf, type BoardIssue, type Stage } from './board-rules';
-
-/** Milestones are versions (D-32), written as their release's tag is. */
-const isVersion = (milestone: string): boolean => /^v\d+\.\d+\.\d+$/.test(milestone);
+import {
+  byPriority,
+  idleDays,
+  isEpic,
+  lowestVersion,
+  stageOf,
+  type BoardIssue,
+  type Stage,
+} from './board-rules';
 
 /** A claim nobody has touched for this long is flagged: it may be abandoned, not just slow. */
 const IDLE_FLAG_DAYS = 14;
@@ -20,19 +25,16 @@ export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage | nu
     issues.filter((i) => i.state === 'OPEN').map((i) => [i.number, isEpic(i) ? null : stageOf(i)]),
   );
 
-/** The lowest version that still has open work. A milestone that is not a version ("v0.x later") is no turn's. */
-const currentMilestone = (issues: readonly BoardIssue[]): string => {
-  const versions = [
-    ...new Set(open(issues).flatMap((i) => (i.milestone === null ? [] : [i.milestone]))),
-  ].filter(isVersion);
-  versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-  return versions[0] ?? '';
-};
+/** The lowest version that still has open work. A milestone that is not a version is no turn's. */
+const currentMilestone = (issues: readonly BoardIssue[]): string =>
+  lowestVersion(open(issues).map((i) => i.milestone)) ?? '';
 
 const head = (i: BoardIssue): string => `  #${String(i.number).padEnd(4)} ${i.title}`;
 const labelsOf = (i: BoardIssue): string => i.labels.join(' ');
-const priorityAndLabels = (i: BoardIssue): string =>
-  [i.priority ?? '', labelsOf(i)].filter((part) => part !== '').join(' · ');
+const weightAndLabels = (i: BoardIssue): string =>
+  [i.priority ?? '', i.effort === null ? '' : `${i.effort} effort`, labelsOf(i)]
+    .filter((part) => part !== '')
+    .join(' · ');
 
 const section = (title: string, rows: readonly string[]): string[] =>
   rows.length === 0 ? [] : ['', `${title} (${String(rows.length / 2)})`, ...rows];
@@ -60,7 +62,7 @@ export const render = (issues: readonly BoardIssue[], now: Date): string => {
       title,
       stage('Ready', keep)
         .sort(byPriority)
-        .flatMap((i) => [head(i), `        ${priorityAndLabels(i)}`]),
+        .flatMap((i) => [head(i), `        ${weightAndLabels(i)}`]),
     );
   const blocked = (title: string, keep: (i: BoardIssue) => boolean): string[] =>
     section(

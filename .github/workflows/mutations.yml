@@ -94,6 +94,13 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TITLE: 'Weekly mutation run: a mutation survived, is stale or did not run'
     steps:
+      # For `file-issue.ts`, which imports nothing that has to be installed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mutations-report-*
@@ -126,7 +133,7 @@ jobs:
           if [ -n "$number" ]; then
             gh issue edit "$number" --repo "${GITHUB_REPOSITORY}" --body-file body.md
           else
-            gh issue create --repo "${GITHUB_REPOSITORY}" --title "$TITLE" --type Task --label testing --label infra --body-file body.md
+            bun run scripts/file-issue.ts "$TITLE" body.md Medium Low testing infra
           fi
           echo "the run is red: $RESULT" >&2
           exit 1

@@ -8,7 +8,7 @@ import {
   stageOf,
   type BoardIssue,
 } from './board-rules';
-import { boardIssue as issue } from './testing/board-issue';
+import { boardIssue as issue, weighedIssue } from './testing/board-issue';
 
 const world = (...issues: BoardIssue[]): ReadonlyMap<number, BoardIssue> =>
   new Map(issues.map((i) => [i.number, i]));
@@ -53,7 +53,25 @@ describe('byPriority', () => {
       ),
     ).toEqual([5, 4, 3, 2, 1]);
   });
-  test('issues of one priority keep the order they were opened in', () => {
+  test('of one priority the smallest comes first, and an effort nobody set last', () => {
+    expect(
+      order(
+        issue({ number: 1, priority: 'High' }),
+        issue({ number: 2, priority: 'High', effort: 'High' }),
+        issue({ number: 3, priority: 'High', effort: 'Medium' }),
+        issue({ number: 4, priority: 'High', effort: 'Low' }),
+      ),
+    ).toEqual([4, 3, 2, 1]);
+  });
+  test('a small issue does not pass a more urgent one', () => {
+    expect(
+      order(
+        issue({ number: 1, priority: 'Low', effort: 'Low' }),
+        issue({ number: 2, priority: 'Urgent', effort: 'High' }),
+      ),
+    ).toEqual([2, 1]);
+  });
+  test('issues of one priority and one effort keep the order they were opened in', () => {
     expect(
       order(
         issue({ number: 12, priority: 'High' }),
@@ -72,8 +90,20 @@ describe('byPriority', () => {
 
 describe('claimRefusal', () => {
   test('a free issue may be claimed', () => {
-    const i = issue({ number: 1, labels: ['api'] });
+    const i = weighedIssue({ number: 1, labels: ['api'] });
     expect(claimRefusal(i, world(i), 'me')).toBeNull();
+  });
+  test.each([
+    [{ priority: null }, 'a priority (Urgent, High, Medium or Low)'],
+    [{ effort: null }, 'an effort (Low, Medium or High)'],
+    [
+      { priority: null, effort: null },
+      'a priority (Urgent, High, Medium or Low) and an effort (Low, Medium or High)',
+    ],
+    [{ effort: 'Huge' }, 'an effort (Low, Medium or High)'],
+  ])('an issue nobody weighed is refused, and what it lacks is named: %o', (over, lacks) => {
+    const i = weighedIssue({ number: 1, ...over });
+    expect(claimRefusal(i, world(i), 'me')?.reason).toBe(`#1 still needs ${lacks}`);
   });
   test('an issue already held by me is accepted again', () => {
     const i = issue({ number: 1, assignees: ['me'] });
@@ -101,17 +131,17 @@ describe('claimRefusal', () => {
   });
   test('a second database issue is refused while one is in progress', () => {
     const running = issue({ number: 2, labels: ['database'], assignees: ['gorke'] });
-    const i = issue({ number: 1, labels: ['database', 'api'] });
+    const i = weighedIssue({ number: 1, labels: ['database', 'api'] });
     expect(claimRefusal(i, world(i, running), 'me')?.reason).toContain('#2');
   });
   test('a database issue is free while another database issue is only Ready', () => {
     const waiting = issue({ number: 2, labels: ['database'] });
-    const i = issue({ number: 1, labels: ['database'] });
+    const i = weighedIssue({ number: 1, labels: ['database'] });
     expect(claimRefusal(i, world(i, waiting), 'me')).toBeNull();
   });
   test('work under way in the same area stops nobody unless it is the database', () => {
     const running = issue({ number: 2, labels: ['web'], assignees: ['gorke'] });
-    const i = issue({ number: 1, labels: ['web'] });
+    const i = weighedIssue({ number: 1, labels: ['web'] });
     expect(claimRefusal(i, world(i, running), 'me')).toBeNull();
   });
 });

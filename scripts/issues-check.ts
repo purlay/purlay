@@ -1,5 +1,5 @@
 /**
- * Open issues that lack a type, a milestone, or one to three labels of the set.
+ * Open issues that lack a type, a priority, an effort, a version, or one to three labels of the set.
  *
  *   bun run issues:check               list them; fails when there is one
  *   bun run issues:check <number>      only that issue
@@ -15,7 +15,8 @@ import {
   rewriteComment,
   workflowComments,
 } from './board-github';
-import { keepNote, missingFrom } from './issues-check-run';
+import { missingFrom } from './board-rules';
+import { keepNote } from './issues-check-run';
 
 const args = process.argv.slice(2);
 const comment = args.includes('--comment');

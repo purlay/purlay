@@ -23,6 +23,7 @@ import {
   setVersion,
   spawnIn,
 } from './release-prepare';
+import { fieldsAnswer } from './testing/issue-fields';
 
 const PACKAGE = '{\n  "name": "purlay",\n  "version": "0.0.0",\n  "private": true\n}\n';
 
@@ -171,9 +172,13 @@ const SHOWN: Record<string, Partial<ExecResult>> = {
 /** An entry merged to main after the release read it: on disk in the checkout, and not in the listing. */
 const LATER = `${WAITING}/fix-later.md`;
 
+const FIELDS = 'gh api graphql -F owner={owner} -F name={repo} -F number=12 ';
+const WEIGH = 'gh api graphql -f query=mutation{setIssueFieldValue';
+
 /** What `gh issue create` says: every release gets an issue of its own, for the pull request to close. */
 const ISSUE: Record<string, Partial<ExecResult>> = {
   'gh issue create': { stdout: 'https://github.com/acme/purlay/issues/12\n' },
+  [FIELDS]: { stdout: fieldsAnswer() },
 };
 
 /** A checkout holding the two files, and an `exec` that records and answers as the case says. */
@@ -340,6 +345,23 @@ describe('preparing a release', () => {
     expect(issue).toContain('--type Task');
     expect(issue).toContain('--milestone v0.1.0');
     expect(at(place, NEW_MILESTONE)).toBe(-1);
+  });
+
+  test("the release's issue gets its priority and its effort before the pull request (D-474)", () => {
+    const place = checkout(PR);
+    prepare(options(place));
+    const weigh = place.calls.find((call) => call.startsWith(WEIGH)) ?? '';
+    expect(weigh).toContain('{fieldId:"Priority",singleSelectOptionId:"Priority High"}');
+    expect(weigh).toContain('{fieldId:"Effort",singleSelectOptionId:"Effort Low"}');
+    expect(at(place, WEIGH)).toBeGreaterThan(at(place, 'gh issue create'));
+    expect(at(place, WEIGH)).toBeLessThan(at(place, 'gh pr create'));
+  });
+
+  test('fields that cannot be set stop the release, and its issue is closed', () => {
+    const place = checkout({ ...PR, [WEIGH]: { code: 1, stderr: 'forbidden' } });
+    expect(() => prepare(options(place))).toThrow('forbidden');
+    expect(at(place, 'gh pr create')).toBe(-1);
+    expect(at(place, 'gh issue close 12')).toBeGreaterThan(-1);
   });
 
   test('a version nobody planned, as a patch is, gets its milestone first', () => {

@@ -62,6 +62,10 @@ code are measured again, which is the only time it costs or saves.
 **What is left.** The List's scroll keeps half of its swing, and a slowdown of two times in it is caught more often than by one
 look before and less often than by two. So are changes that slow many numbers by half at once.
 
+Measured again independently in review: the first look catches a slowdown of two times in 93.7% of the numbers, 77.2% with the old
+rule. One number lost by it: a card picked up from a full column, 86% before and 75% now. The List's scrolls are the weakest
+group, 56 to 76%.
+
 **Rejected.** *A factor of 1.4:* it catches the List's scroll as often as two looks did (72.0%), and with the narrower room it
 sent more legs of the first week to a second look than the old rule did. *A workload of our own measured beside the numbers:*
 time on every leg, nothing to try it on in the kept runs, and the leg's own numbers already tell the machine. It is what to try

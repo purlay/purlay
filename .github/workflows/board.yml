@@ -51,7 +51,8 @@ jobs:
       (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     # One at a time over the whole board. A run waiting its turn gives way to a newer one, which reads
-    # the same board later.
+    # the same board later. The stages lose nothing by it; a pull request's run that gives way does not
+    # assign its author (#2368).
     concurrency:
       group: board
       cancel-in-progress: false

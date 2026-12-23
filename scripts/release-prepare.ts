@@ -35,6 +35,7 @@ import {
   unrecorded,
 } from './changelog';
 import { numbersOf, RECORD } from './decisions';
+import { createIssue, openMilestones, weighIssue, type Gh } from './file-issue-run';
 
 /** Where `bun run manifests:snapshot` writes; staged with the release. */
 const MANIFEST_SNAPSHOT = 'apps/api/src/released-manifests.json';
@@ -212,34 +213,17 @@ export const prepare = (options: PrepareOptions): Prepared => {
     // Every pull request names the issue it serves (`check:pr`), and a release is no exception: it
     // gets one of its own, labelled `infra`, which is not held to an area of the code. A patch is
     // planned by nobody, so its version may have no milestone yet (`issues:check`, D-474).
-    const milestones = run(
-      'gh',
-      'api',
-      'repos/{owner}/{repo}/milestones?state=open&per_page=100',
-      '--paginate',
-      '--jq',
-      '.[].title',
-    );
-    if (!milestones.split('\n').includes(`v${version}`)) {
-      run('gh', 'api', 'repos/{owner}/{repo}/milestones', '-f', `title=v${version}`);
+    const gh: Gh = (...args) => run('gh', ...args);
+    if (!openMilestones(gh).includes(`v${version}`)) {
+      gh('api', 'repos/{owner}/{repo}/milestones', '-f', `title=v${version}`);
     }
-    const filed = run(
-      'gh',
-      'issue',
-      'create',
-      '--title',
-      `Release v${version}`,
-      '--type',
-      'Task',
-      '--milestone',
-      `v${version}`,
-      '--label',
-      'infra',
-      '--body',
-      `Cut v${version}: the version in package.json and the notes in docs/changelog/v${version}.md. Done when the pull request that carries them is merged, the server runs that commit, and the GitHub Release is published.`,
-    );
-    issue = /\/issues\/(\d+)\s*$/.exec(filed.trim())?.[1];
-    if (issue === undefined) throw new Error('gh issue create did not say which issue it made');
+    issue = createIssue(gh, {
+      title: `Release v${version}`,
+      milestone: `v${version}`,
+      labels: ['infra'],
+      body: `Cut v${version}: the version in package.json and the notes in docs/changelog/v${version}.md. Done when the pull request that carries them is merged, the server runs that commit, and the GitHub Release is published.`,
+    });
+    weighIssue(gh, issue, { Priority: 'High', Effort: 'Low' });
     const body = [
       `Releases v${version}: the version, and the entries waiting in docs/changelog/unreleased/ gathered into docs/changelog/v${version}.md.`,
       '',

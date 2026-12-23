@@ -125,6 +125,22 @@ describe('what the browser tests measured', () => {
     }
     expect(String(refused)).toContain('cold-load-chromium-dark.json');
   });
+
+  test.each([0, -1])(
+    'refuses %d ms, of main as well: it would be kept, and spoil the machine every later run is judged by',
+    async (elapsed) => {
+      const folder = folderWith({ 'cold-load-chromium-dark.json': { elapsed } });
+      for (const olderBuild of [false, true]) {
+        const refused = await measured(folder, 'chromium-dark', undefined, olderBuild).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(String(refused)).toContain(
+          `cold-load-chromium-dark.json has ${String(elapsed)} for elapsed`,
+        );
+      }
+    },
+  );
 });
 
 describe('the judgement', () => {

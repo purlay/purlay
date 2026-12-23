@@ -515,6 +515,22 @@ describe('the audit log', () => {
     expect(said[2]).toBe(`${ME.displayName} asked for the workspace to be deleted after `);
   });
 
+  test('says that the forbidden words changed, and not which (D-480)', async () => {
+    const view = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(1, {
+              action: 'workspace.forbidden_words_changed',
+              targetType: 'workspace',
+              metadata: { added: '2', removed: '0' },
+            }),
+          ]),
+        ),
+    });
+    expect(lines(view)[0]).toBe(`${ME.displayName} changed the list of forbidden words`);
+  });
+
   test('says each action in words, with the people and the channel named', async () => {
     const view = await openPage({
       audit: () =>

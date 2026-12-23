@@ -147,6 +147,7 @@ export const FeedList = ({
               message={item.message}
               delivery={item.delivery}
               failure={item.failure}
+              {...(item.forbiddenWord === undefined ? {} : { forbiddenWord: item.forbiddenWord })}
               grouped={item.grouped}
               meId={meId}
               nowMinute={rowStamp(item.message.createdAt, nowMinute)}

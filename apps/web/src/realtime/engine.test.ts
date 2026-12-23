@@ -350,6 +350,43 @@ describe('a send over an open socket', () => {
     expect(w.pending()[0]).toMatchObject({ delivery: 'failed', reason: 'RATE_LIMITED' });
   });
 
+  test('a message refused for a word keeps the word, by the socket and by HTTP (D-480)', async () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    const id = w.engine.send({ channelId: CH, content: 'hello' });
+    w.deliver(
+      frame({
+        event: 'ERROR',
+        data: {
+          code: 'FORBIDDEN_WORD',
+          message: 'no',
+          details: { field: 'content', word: 'hello' },
+        },
+        refId: id,
+        ts: T0,
+      }),
+    );
+    expect(w.pending()[0]).toMatchObject({
+      delivery: 'failed',
+      reason: 'FORBIDDEN_WORD',
+      forbiddenWord: 'hello',
+    });
+    const closed = world({
+      send: () =>
+        Promise.reject(
+          Object.assign(new ApiError(400, 'FORBIDDEN_WORD', 'no'), { forbiddenWord: 'hello' }),
+        ),
+    });
+    closed.engine.send({ channelId: CH, content: 'hello' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(closed.pending()[0]).toMatchObject({
+      reason: 'FORBIDDEN_WORD',
+      forbiddenWord: 'hello',
+    });
+  });
+
   test('only a failed message can be retried or discarded', () => {
     const w = world();
     w.engine.start();

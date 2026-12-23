@@ -59,6 +59,8 @@ export interface MessageRowProps {
   readonly delivery?: Delivery;
   /** Why a failed send failed, in the server's words when it said any. */
   readonly failure?: FailureCode | null;
+  /** The word of the workspace's list it was refused for (D-480), said with the reason. */
+  readonly forbiddenWord?: string;
   /** The same author as the row above, within five minutes: no name, the time on hover. */
   readonly grouped?: boolean;
   readonly meId: string;
@@ -98,6 +100,7 @@ const MessageRowView = ({
   message,
   delivery = 'sent',
   failure = null,
+  forbiddenWord,
   grouped = false,
   meId,
   nowMinute,
@@ -312,7 +315,11 @@ const MessageRowView = ({
             <span>{t('delivery.failed')}</span>
             {failure !== null && (
               <span className="text-caption text-ink-muted">
-                {UNREACHED.has(failure) ? t('delivery.unreached') : t(failureKey(failure))}
+                {UNREACHED.has(failure)
+                  ? t('delivery.unreached')
+                  : forbiddenWord === undefined
+                    ? t(failureKey(failure))
+                    : t('failure.forbiddenWordNamed', { word: forbiddenWord })}
               </span>
             )}
             <span aria-hidden="true">·</span>

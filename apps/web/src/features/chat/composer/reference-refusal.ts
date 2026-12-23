@@ -4,6 +4,8 @@
  * come back into the composer they were sent from, if that is still empty, and the composer says why under it: the keys that
  * can no longer be referred to, or, for a busy item, Send again. With other words written meanwhile, the failed message stays
  * in the feed with its own Retry, and nothing written is replaced.
+ *
+ * A message with a word the workspace does not allow (`400 FORBIDDEN_WORD`, D-480) comes back the same way, the word named.
  */
 import { itemReferencesOf, parseMarkdown, plainItemReferences } from '@purlay/markdown';
 import { useEffect, useRef } from 'react';
@@ -57,6 +59,20 @@ export const useReferenceRefusals = ({
       }
       if (message.delivery !== 'failed') continue;
       watched.current.delete(id);
+      if (message.reason === 'FORBIDDEN_WORD') {
+        // With files it stays the feed's: the words alone would come back, and the files go with the discarded message.
+        if (!latest.current.isEmpty() || message.attachments.length > 0) continue;
+        engine.discard(id);
+        latest.current.restore(content);
+        latest.current.onRefused({
+          message:
+            message.forbiddenWord === undefined
+              ? t('failure.forbiddenWord')
+              : t('failure.forbiddenWordNamed', { word: message.forbiddenWord }),
+          again: false,
+        });
+        continue;
+      }
       if (message.reason === null || !REFUSED_FOR_REFERENCES.has(message.reason)) continue;
       if (!latest.current.isEmpty()) continue;
       if (message.reason === 'REFERENCED_ITEM_BUSY') {
@@ -66,6 +82,7 @@ export const useReferenceRefusals = ({
         continue;
       }
       const ids = itemReferencesOf(parseMarkdown(content));
+      if (ids.length === 0) continue;
       // The labels as written, where a label has no Markdown character escaped in it.
       const labels = new Map(plainItemReferences(content).map((each) => [each.id, each.label]));
       // The refusal carries no more than the field it names (`content`), which other rules of the words share: it is the
@@ -101,7 +118,7 @@ export const useReferenceRefusals = ({
 
   return {
     watch: (id, content): void => {
-      if (itemReferencesOf(parseMarkdown(content)).length > 0) watched.current.set(id, content);
+      watched.current.set(id, content);
     },
   };
 };

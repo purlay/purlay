@@ -4139,6 +4139,46 @@ describe('the item picker (D-393)', () => {
   });
 });
 
+describe('a message with a word the workspace does not allow (D-480)', () => {
+  const refuse = (view: Mounted['view']): void => {
+    act(() => {
+      view.world.sockets.deliver({
+        event: 'ERROR',
+        data: {
+          code: 'FORBIDDEN_WORD',
+          message: 'refused',
+          details: { field: 'content', word: 'darn' },
+        },
+        refId: view.world.sockets.sent('MESSAGE_SEND')[0]?.id ?? '',
+        ts: new Date(WHEN).getTime(),
+      });
+    });
+  };
+
+  test('comes back into the empty box, the word named, for its writer to change', async () => {
+    const { view, box, user } = await mount();
+    await user.type(box(), 'oh d4rn it{Enter}');
+    expect(box().value).toBe('');
+    refuse(view);
+    await settle();
+    expect(box().value).toBe('oh d4rn it');
+    expect(view.getByRole('alert').textContent).toContain(
+      '“darn” is not allowed in this workspace. Change it and try again.',
+    );
+    expect(view.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
+
+  test('stays the feed’s where something else is written by then', async () => {
+    const { view, box, user } = await mount();
+    await user.type(box(), 'oh darn it{Enter}');
+    await user.type(box(), 'and more');
+    refuse(view);
+    await settle();
+    expect(box().value).toBe('and more');
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('a message refused for the items it refers to (D-393)', () => {
   const WEB12 = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
   const words = `see [WEB-12](purlay:item/${WEB12})`;

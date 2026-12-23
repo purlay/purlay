@@ -2,6 +2,7 @@
 import {
   AuditPage,
   canonicalTimeZone,
+  ForbiddenWords,
   DeepWorkResponse,
   Membership,
   PresenceSnapshot,
@@ -17,6 +18,7 @@ import {
   type UpdateGuestAccessRequest,
   type ConvertGuestRequest,
   type AuditFilter,
+  type ChangeForbiddenWordsRequest,
   type CreateWorkspaceRequest,
   type SetDeepWorkRequest,
   type UserRole,
@@ -43,6 +45,12 @@ export interface WorkspacesApi {
     workspaceId: string,
     enabled: boolean,
   ) => Promise<UrgentMessagesSetting>;
+  /** The words the workspace does not allow (D-480), an owner's or an admin's to read and to change. */
+  readonly forbiddenWords: (workspaceId: string, signal?: AbortSignal) => Promise<ForbiddenWords>;
+  readonly changeForbiddenWords: (
+    workspaceId: string,
+    change: ChangeForbiddenWordsRequest,
+  ) => Promise<ForbiddenWords>;
   /** The zone the workspace's days are read in (D-375), an owner's or an admin's; `null` clears it. */
   readonly setWorkspaceTimeZone: (
     workspaceId: string,
@@ -116,6 +124,20 @@ export const createWorkspacesApi = (http: Http): WorkspacesApi => ({
       `/api/workspaces/${at(workspaceId)}/urgent-messages`,
       UrgentMessagesSetting,
       options({ body: { enabled } }),
+    ),
+  forbiddenWords: (workspaceId, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/forbidden-words`,
+      ForbiddenWords,
+      options({}, signal),
+    ),
+  changeForbiddenWords: (workspaceId, change) =>
+    http.request(
+      'PATCH',
+      `/api/workspaces/${at(workspaceId)}/forbidden-words`,
+      ForbiddenWords,
+      options({ body: change }),
     ),
   setWorkspaceTimeZone: (workspaceId, timeZone) =>
     http.request(

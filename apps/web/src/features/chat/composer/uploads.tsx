@@ -277,6 +277,8 @@ const uploadRefusal = (
     case 'CHANNEL_GROUP_NOT_FOUND':
     case 'CHANNEL_GROUP_NAME_TAKEN':
     case 'CHANNEL_GROUP_LIMIT':
+    case 'FORBIDDEN_WORD':
+    case 'FORBIDDEN_WORDS_LIMIT':
     case 'CHANNEL_NOT_FOUND':
     case 'CLIENT_TOO_OLD':
     case 'EMAIL_SIGN_IN_UNAVAILABLE':

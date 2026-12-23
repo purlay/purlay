@@ -53,6 +53,8 @@ export const keys = {
   me: ['me'] as const,
   quietHours: ['me', 'quiet-hours'] as const,
   /** Whether the caller is emailed about what they missed (D-240). */
+  /** The words a workspace does not allow (D-480), read by its owners and admins alone. */
+  forbiddenWords: (workspaceId: string) => ['forbidden-words', workspaceId] as const,
   missedMail: ['me', 'missed-mail'] as const,
   /** The people the caller blocks, for the whole server (D-478). */
   blocks: ['me', 'blocks'] as const,

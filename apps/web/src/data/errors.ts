@@ -56,6 +56,8 @@ export class ApiError extends Error {
   readonly existingLink: LinkExistsDetails['link'] | null;
   /** The status a refused write would have filled past its hard limit, the limit and its count (`WIP_LIMIT_REACHED`, D-396); else null. */
   readonly wipLimit: WipLimitReachedDetails | null;
+  /** The word of the workspace's list that a refused write held (`FORBIDDEN_WORD`, D-480); else null. */
+  readonly forbiddenWord: string | null;
 
   constructor(
     status: number,
@@ -75,6 +77,7 @@ export class ApiError extends Error {
     cycle: LinkCycleDetails['path'] | null = null,
     existingLink: LinkExistsDetails['link'] | null = null,
     wipLimit: WipLimitReachedDetails | null = null,
+    forbiddenWord: string | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -93,6 +96,7 @@ export class ApiError extends Error {
     this.cycle = cycle;
     this.existingLink = existingLink;
     this.wipLimit = wipLimit;
+    this.forbiddenWord = forbiddenWord;
   }
 }
 

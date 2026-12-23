@@ -294,6 +294,17 @@ describe('the endpoints', () => {
     ).toBe('MALFORMED');
   });
 
+  test('reads the forbidden words and sends what to add and take off (D-480)', async () => {
+    const path = `/api/workspaces/${ID}/forbidden-words`;
+    const read = harness({ words: ['darn'] });
+    expect(await read.api.forbiddenWords(ID)).toEqual({ words: ['darn'] });
+    expect(read.calls[0]).toMatchObject({ method: 'GET', url: path });
+    const changed = harness({ words: ['heck'] });
+    const change = { add: ['heck'], remove: ['darn'] };
+    expect(await changed.api.changeForbiddenWords(ID, change)).toEqual({ words: ['heck'] });
+    expect(changed.calls).toEqual([{ method: 'PATCH', url: path, body: change }]);
+  });
+
   test('sets or clears the workspace time zone and validates the saved result', async () => {
     for (const timeZone of ['Europe/Istanbul', null]) {
       const answer = { timeZone, effectiveTimeZone: timeZone ?? 'UTC' };

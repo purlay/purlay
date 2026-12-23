@@ -1,6 +1,6 @@
 /**
  * General (D-124, D-146), an owner's or an admin's: the workspace's name, its address, its time zone
- * (D-375), its archived channels (D-232), the way to another workspace, and — an owner's alone —
+ * (D-375), the words it does not allow (D-480), its archived channels (D-232), the way to another workspace, and — an owner's alone —
  * deleting it (D-242).
  *
  * The address — the slug in every link already pasted — is shown, copied in one press, and does not
@@ -25,6 +25,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { SaveOutcome, SettingsCard, SettingsPage, SettingsRow, SettingsTextRow } from '../page';
 import { ArchivedChannelsCard } from './archived-channels';
 import { DeleteWorkspaceCard } from './delete-workspace';
+import { ForbiddenWordsCard } from './forbidden-words-card';
 import { TimeZoneCard } from './time-zone-card';
 import { UrgentMessagesCard } from './urgent-messages-card';
 
@@ -156,6 +157,7 @@ export const GeneralPage = (): React.JSX.Element => {
               enabled={urgentMessagesEnabled}
             />
           )}
+          <ForbiddenWordsCard key={workspace.id} workspaceId={workspace.id} />
           <ArchivedChannelsCard />
         </>
       )}

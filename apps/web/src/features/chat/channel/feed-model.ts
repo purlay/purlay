@@ -25,6 +25,8 @@ export type FeedItem =
       readonly message: Message;
       readonly delivery: 'sent' | 'sending' | 'failed';
       readonly failure: FailureCode | null;
+      /** The word a failed message was refused for (D-480). */
+      readonly forbiddenWord?: string;
       readonly grouped: boolean;
     }
   | { readonly kind: 'day'; readonly key: string; readonly label: string }
@@ -67,6 +69,7 @@ interface Entry {
   readonly message: Message;
   readonly delivery: 'sent' | 'sending' | 'failed';
   readonly failure: FailureCode | null;
+  readonly forbiddenWord?: string;
 }
 
 export const buildFeed = ({
@@ -88,6 +91,7 @@ export const buildFeed = ({
         delivery:
           p.delivery === 'failed' ? 'failed' : p.delivery === 'sending' ? 'sending' : 'sent',
         failure: p.reason,
+        ...(p.forbiddenWord === undefined ? {} : { forbiddenWord: p.forbiddenWord }),
       })),
   ].sort((a, b) => (a.message.id < b.message.id ? -1 : a.message.id > b.message.id ? 1 : 0));
 
@@ -134,6 +138,7 @@ export const buildFeed = ({
       message,
       delivery: entry.delivery,
       failure: entry.failure,
+      ...(entry.forbiddenWord === undefined ? {} : { forbiddenWord: entry.forbiddenWord }),
       grouped,
     });
     previous = entry;

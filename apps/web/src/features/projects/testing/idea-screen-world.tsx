@@ -16,6 +16,7 @@ import { StrictMode } from 'react';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
+import { Toaster } from '../../../ui/toast';
 import { renderApp } from '../../../testing/render';
 import { aDecision, anIdea, resolving } from './idea-world';
 import { must, settle } from './project-world';
@@ -65,14 +66,14 @@ export const openIdeas = async (
   const captured: Idea[] = [];
   const byId = (ideaId: string): Idea =>
     must([...ideas, ...captured].find((each) => each.id === ideaId));
-  const screen =
-    options.strict === true ? (
-      <StrictMode>
-        <Outlet />
-      </StrictMode>
-    ) : (
+  // The shell's toaster stands beside the screen, as in the app: a notice said after the screen is left is drawn there.
+  const frame = (
+    <>
       <Outlet />
-    );
+      <Toaster dismissLabel="Dismiss" />
+    </>
+  );
+  const screen = options.strict === true ? <StrictMode>{frame}</StrictMode> : frame;
   const view = await renderApp(screen, {
     path: `/w/acme/projects/ideas${path}`,
     api: aSignedInApi({

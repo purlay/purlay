@@ -468,14 +468,19 @@ const IdeasPlace = (): React.JSX.Element => {
             onClose={closePanel}
             onDecided={(idea: Idea) => {
               // Decided from Bekleyen, it leaves the tab: the focus goes on to the next idea; in Kararlar it stays.
-              // Answered late, it moves nobody who has left Ideas or opened another idea (#2248).
+              // Answered late, it moves nobody who is no longer at this idea: gone from Ideas, on another idea, back on the
+              // list, in a review or writing a new one (#2248, #2270).
               const now = addressNow.current;
-              if (now?.tab !== 'awaiting') return;
+              if (now?.tab !== 'awaiting' || now.review || now.capture) return;
               if (now.ideaId !== null && now.ideaId !== idea.id) return;
-              const next = neighbourOf(order, idea.id);
+              // Back on the list, only a focus on the row that leaves, or nowhere at all, goes on to the next one.
+              const focus = document.activeElement;
+              const free =
+                focus === document.body || focus?.getAttribute('data-idea-row') === idea.id;
+              if (now.ideaId === null && !free) return;
               setAskedStep(null);
-              go({ ...now, ideaId: null });
-              focusAfter(next, idea.id);
+              if (now.ideaId !== null) go({ ...now, ideaId: null });
+              focusAfter(neighbourOf(order, idea.id), idea.id);
             }}
             onUndone={(idea: Idea) => {
               setFocusNext(idea.id);

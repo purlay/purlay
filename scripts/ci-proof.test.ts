@@ -240,7 +240,12 @@ describe('what each family leaves out', () => {
       named: 'docs',
       why: 'reads the top-level documents it lists, which are inputs',
     },
-    { family: '*', files: 'scripts/claim-run.ts', named: 'docs', why: 'a label called docs' },
+    {
+      family: '*',
+      files: 'scripts/{claim-run,issue-labels}.ts',
+      named: 'docs',
+      why: 'a label called docs',
+    },
     {
       family: '*',
       files: 'apps/api/src/table-lifecycle.integration.test.ts',

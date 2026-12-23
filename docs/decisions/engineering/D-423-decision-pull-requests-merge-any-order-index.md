@@ -27,7 +27,9 @@ that each add a decision through `bun run decision:new`:
 3. **What the gap check used to catch is held directly.**
    - *A citation of a missing number* is refused by the identifier check in documents and in source, as before.
    - *Two files of one number*, as two pull requests that each took the next number make once both land, are
-     refused as before. The merge queue refuses whichever lands second.
+     refused as before. The merge queue refuses whichever lands second. (Amended 2026-12-23: it happened with three
+     numbers in one day, found after a whole run each time. `decision:new` now also counts the numbers of main and of the
+     open pull requests, and `check:pr` refuses the later of two open ones that hold one number.)
    - *A decision renumbered or deleted* is held against the commit the change's tree was built on: HEAD's first
      parent, which is the base GitHub merged a pull request into, or what a queue entry was built on. It is not held
      against the branch as it is when the check runs, since a decision landing on main after the merge commit was

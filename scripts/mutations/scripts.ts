@@ -796,6 +796,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/decisions.test.ts'],
   },
   {
+    id: 'decisions-new-forgets-the-open-pull-requests',
+    why: 'two pull requests open at once take one number, and the merge queue finds it after a whole run (D-423)',
+    file: 'scripts/decisions.ts',
+    find: 'return [...here, ...numbersOnMain(spawn), ...[...openClaims(spawn).values()].flat()];',
+    replace: 'return [...here, ...numbersOnMain(spawn)];',
+    tests: ['scripts/decisions.test.ts'],
+  },
+  {
+    id: 'decisions-number-clash-stops-both-pull-requests',
+    why: 'both pull requests are told to renumber, and both take the next one (D-423)',
+    file: 'scripts/decisions.ts',
+    find: 'other < pull && theirs.includes(number)',
+    replace: 'other !== pull && theirs.includes(number)',
+    tests: ['scripts/decisions.test.ts'],
+  },
+  {
     id: 'deploy-builds-on-a-cut-off-deploy',
     why: 'a deploy cut off after its switch is taken for the previous release, and the next rollback restores a state nobody judged',
     file: 'scripts/deploy.sh',

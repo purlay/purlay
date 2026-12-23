@@ -387,6 +387,7 @@ const TypedEditor = ({
   const fieldId = useId();
   const labelId = useId();
   const hintId = useId();
+  const countId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [original] = useState(() =>
     value === undefined
@@ -440,6 +441,7 @@ const TypedEditor = ({
           ? field.number.currency
           : null;
   const end = atEnd(field);
+  const counted = field.kind === 'text' && reason === null;
   return (
     <Popover.Root open>
       <Popover.Anchor className="pointer-events-none absolute inset-0" />
@@ -485,9 +487,18 @@ const TypedEditor = ({
           }}
           className={cn(workMenuContentClasses, 'flex w-tip flex-col gap-1-5 p-2')}
         >
-          <label id={labelId} htmlFor={fieldId} className="px-0-5 text-meta text-ink-tertiary">
-            {label}
-          </label>
+          {/* The count stands beside the name, not among the key hints: in Turkish they leave it no room (#2245). */}
+          <span className="flex items-end gap-3 px-0-5 text-meta text-ink-tertiary">
+            <label id={labelId} htmlFor={fieldId} className="min-w-0 wrap-break-word">
+              {label}
+            </label>
+            {counted ? (
+              <span
+                id={countId}
+                className="ml-auto tabular-nums"
+              >{`${String(characters(typed.trim()))}/${String(FIELD_TEXT_MAX)}`}</span>
+            ) : null}
+          </span>
           <span className="relative flex items-center">
             <input
               ref={input}
@@ -507,7 +518,7 @@ const TypedEditor = ({
               placeholder={
                 field.kind === 'url' ? 'https://' : field.kind === 'number' ? '0' : undefined
               }
-              aria-describedby={hintId}
+              aria-describedby={counted ? `${hintId} ${countId}` : hintId}
               aria-invalid={reason === null ? undefined : true}
               onChange={(event) => {
                 setTyped(event.target.value);
@@ -536,9 +547,6 @@ const TypedEditor = ({
             >
               <KeyHint shortcut="Enter" words={t('projects.fields.editor.save')} />
               <KeyHint shortcut="Esc" words={t('projects.fields.editor.cancel')} />
-              {field.kind === 'text' ? (
-                <span className="ml-auto tabular-nums">{`${String(characters(typed.trim()))}/${String(FIELD_TEXT_MAX)}`}</span>
-              ) : null}
             </span>
           ) : (
             <Reason id={hintId}>{reason}</Reason>

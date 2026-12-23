@@ -17,15 +17,16 @@ export interface NewIssue {
   readonly body: string;
 }
 
-/** Opens the issue, a task, and returns its number. `weighIssue` is the other half: `gh` has no flag for the fields. */
+/**
+ * Opens the issue and returns its number. `completeIssue` is the other half, and a step of its own: asked for a type here,
+ * `gh` makes the issue first and can then fail without saying which one it made (cli/cli#14703).
+ */
 export const createIssue = (gh: Gh, { title, milestone, labels, body }: NewIssue): string => {
   const said = gh(
     'issue',
     'create',
     '--title',
     title,
-    '--type',
-    'Task',
     '--milestone',
     milestone,
     ...labels.flatMap((label) => ['--label', label]),
@@ -87,6 +88,23 @@ export const weighIssue = (gh: Gh, issue: string, weight: Weight): void => {
     '-f',
     `query=mutation{setIssueFieldValue(input:{issueId:"${node.id}",issueFields:[${choices.join(',')}]}){issue{number}}}`,
   );
+};
+
+/** Makes the issue a task with its priority and its effort. */
+export const completeIssue = (gh: Gh, issue: string, weight: Required<Weight>): void => {
+  // GitHub leaves out a type the caller may not set and reports success, so the answer is read.
+  const type = gh(
+    'api',
+    '-X',
+    'PATCH',
+    `repos/{owner}/{repo}/issues/${issue}`,
+    '-f',
+    'type=Task',
+    '--jq',
+    '.type.name',
+  ).trim();
+  if (type !== 'Task') throw new Error(`#${issue} is open, and did not become a Task`);
+  weighIssue(gh, issue, weight);
 };
 
 /** The titles of the open milestones. */

@@ -7,7 +7,13 @@
  * It imports nothing but this folder's scripts and Bun, so a workflow needs no install to run it.
  */
 import { readFileSync } from 'node:fs';
-import { createIssue, currentVersion, openMilestones, weighIssue, type Gh } from './file-issue-run';
+import {
+  completeIssue,
+  createIssue,
+  currentVersion,
+  openMilestones,
+  type Gh,
+} from './file-issue-run';
 
 const gh: Gh = (...args) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(['gh', ...args], {
@@ -38,5 +44,5 @@ const number = createIssue(gh, {
   labels,
   body: readFileSync(bodyFile, 'utf8'),
 });
-weighIssue(gh, number, { Priority, Effort });
+completeIssue(gh, number, { Priority, Effort });
 console.log(`opened #${number}`);

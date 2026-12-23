@@ -1519,9 +1519,9 @@ export const SCRIPTS: readonly Mutation[] = [
   },
   {
     id: 'release-opens-an-issue-nobody-weighed',
-    why: "the release's own issue has no priority and no effort, and the daily check asks a maintainer for them (D-474)",
+    why: "the release's own issue has no type, no priority and no effort, and the daily check asks a maintainer for them (D-474)",
     file: 'scripts/release-prepare.ts',
-    find: "    weighIssue(gh, issue, { Priority: 'High', Effort: 'Low' });\n",
+    find: "    completeIssue(gh, issue, { Priority: 'High', Effort: 'Low' });\n",
     replace: '',
     tests: ['scripts/release.test.ts'],
   },

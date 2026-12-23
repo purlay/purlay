@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createIssue, currentVersion, weighIssue, type Gh } from './file-issue-run';
+import { completeIssue, createIssue, currentVersion, weighIssue, type Gh } from './file-issue-run';
 import { fieldsAnswer } from './testing/issue-fields';
 
 const recorder = (answer: string): { readonly gh: Gh; readonly calls: string[][] } => {
@@ -19,16 +19,43 @@ const recorder = (answer: string): { readonly gh: Gh; readonly calls: string[][]
 describe('createIssue', () => {
   const issue = { title: 'A title', milestone: 'v0.20.0', labels: ['testing', 'infra'], body: 'B' };
 
-  test('opens a task in its version with every label, and says its number', () => {
+  // With `--type`, gh can make the issue, fail on the type and not say which issue it made (cli/cli#14703).
+  test('opens it in its version with every label and no type yet, and says its number', () => {
     const { gh, calls } = recorder('https://github.com/acme/purlay/issues/12\n');
     expect(createIssue(gh, issue)).toBe('12');
     expect(calls.map((args) => args.join(' '))).toEqual([
-      'issue create --title A title --type Task --milestone v0.20.0 --label testing --label infra --body B',
+      'issue create --title A title --milestone v0.20.0 --label testing --label infra --body B',
     ]);
   });
 
   test('an answer with no number in it is an error', () => {
     expect(() => createIssue(recorder('created\n').gh, issue)).toThrow('did not say which issue');
+  });
+});
+
+describe('completeIssue', () => {
+  const answering = (type: string): { readonly gh: Gh; readonly calls: string[] } => {
+    const calls: string[] = [];
+    return {
+      calls,
+      gh: (...args): string => {
+        calls.push(args.join(' '));
+        return args.includes('PATCH') ? type : fieldsAnswer();
+      },
+    };
+  };
+
+  test('makes the issue a task and sets its fields', () => {
+    const { gh, calls } = answering('Task\n');
+    completeIssue(gh, '12', { Priority: 'High', Effort: 'Low' });
+    expect(calls[0]).toStartWith('api -X PATCH repos/{owner}/{repo}/issues/12 -f type=Task');
+    expect(calls.at(-1)).toContain('setIssueFieldValue');
+  });
+
+  test('a type GitHub leaves out without an error is an error that names the issue', () => {
+    expect(() => {
+      completeIssue(answering('\n').gh, '12', { Priority: 'High', Effort: 'Low' });
+    }).toThrow('#12 is open, and did not become a Task');
   });
 });
 

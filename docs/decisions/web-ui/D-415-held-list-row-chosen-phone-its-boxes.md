@@ -53,6 +53,6 @@ status pill. A box column at rest (36px) would leave about 40px, so a title such
 - **Select in a row sheet, as My work has.** The List has no row sheet. A tap opens the item panel, and a sheet for this alone
   would add a step to every tap.
 
-**Cost of reversing.** Remove the hold (`useRowHold` and its four handlers on the row) and the phone tap rule in
-`tree-view.tsx`. Put the cell back to `max-phone:hidden` in `tree-row.tsx`. Then a phone chooses rows only from a keyboard
-again. The decision is local to the List, so nothing stored or sent changes.
+**Cost of reversing.** Remove the hold (`useRowHold` in `use-list-choice.ts` and its four handlers on the row) and the phone
+tap rule in `list-item-row.tsx`. Put the cell back to `max-phone:hidden` in `list-cells.tsx`. Then a phone chooses rows only
+from a keyboard again. The decision is local to the List, so nothing stored or sent changes.

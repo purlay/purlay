@@ -176,14 +176,14 @@ for (const reduced of [false, true])
     await toDecision(page, tenant.slug, idea);
     const panel = page.locator('[data-idea-panel]');
     await panel.getByRole('button', { name: 'Save decision' }).click();
+    // The whole window closes, as the decision takes it out of Awaiting: not the form alone. It closes on
+    // the server's answer; the button alone is no sign of one, being renamed while the save is on its way.
+    await expect(panel).toHaveCount(0);
     if (reduced) {
-      await expect(panel.getByRole('button', { name: 'Save decision' })).toHaveCount(0);
       expect(await drawnMoments(page)).toEqual([]);
     } else {
       await playedOnce(page, []);
-      // The whole window closes, as the decision takes it out of Awaiting: not the form alone.
       expect(await standIns(page)).toEqual([expect.stringContaining(idea.title)]);
-      await expect(panel).toHaveCount(0);
     }
     const { idea: now } = await api('dogancan').get<IdeaDetailAnswer>(
       `/api/workspaces/${tenant.workspaceId}/ideas/${idea.id}`,
@@ -243,10 +243,14 @@ test.describe('work made done', () => {
       await page.locator(`[data-item-id="${item.id}"]`).focus();
       await page.keyboard.press(key);
       await playedOnce(page, marks);
-      const now = await api('dogancan').get<WorkItem>(
-        `/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`,
-      );
-      expect(now.state).toBe('done');
+      // The mark is drawn at the press, ahead of the server's answer.
+      const stateNow = async (): Promise<WorkItem['state']> => {
+        const now = await api('dogancan').get<WorkItem>(
+          `/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`,
+        );
+        return now.state;
+      };
+      await expect.poll(stateNow).toBe('done');
     });
 
   test('in the panel is marked on its pill alone', async ({ page, signIn, api, tenant }) => {

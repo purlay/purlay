@@ -12,7 +12,7 @@ import { cn } from './cn';
 import type { ListFilterProps } from './list-column';
 import { KEEPS_FOCUS } from './main';
 import { SlideTrack } from './slide-track';
-import { useSlidingStrip } from './sliding-strip';
+import { slideFocusIntoView, useSlidingStrip } from './sliding-strip';
 
 /**
  * The tabs that had the focus when their choice changed (a key, a press, Back), until the chosen one is drawn and takes it. Kept
@@ -87,6 +87,7 @@ export const PageTabs = <V extends string>({
             mark="underline"
             trackRef={strip}
             onScroll={edges}
+            onFocus={slideFocusIntoView}
             onKeyDown={(event) => {
               const at = choices.findIndex((choice) => choice.value === value);
               const next = choices[tabReached(event.key, at, choices.length) ?? -1];

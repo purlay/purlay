@@ -8,7 +8,7 @@ import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { LoadingStatus, Skeleton } from './skeleton';
 import { SlideTrack } from './slide-track';
-import { useSlidingStrip } from './sliding-strip';
+import { slideFocusIntoView, useSlidingStrip } from './sliding-strip';
 
 interface ListCardProps {
   /** Above the card: what the rows are — a day, a channel. */
@@ -126,6 +126,7 @@ export const ListFilter = <V extends string>({
       memory={`list-filter:${label}`}
       trackRef={track}
       onScroll={edges}
+      onFocus={slideFocusIntoView}
       role="group"
       aria-label={label}
       className="flex max-w-full self-start overflow-x-auto rounded-xl bg-surface-200 p-1 scrollbar-thin max-narrow:page-strip max-narrow:w-full max-narrow:self-stretch"

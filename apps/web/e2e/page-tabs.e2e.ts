@@ -136,6 +136,57 @@ test.describe('a list page’s tabs', () => {
       expect(slid).toBeGreaterThanOrEqual(2);
     });
 
+  for (const locale of ['tr', 'en'] as const)
+    test(`a filter a key reaches at 320 is slid clear of the fade, both ways, and the page stays (${locale})`, async ({
+      page,
+      signIn,
+      tenant,
+      browserName,
+    }) => {
+      // Safari on a Mac steps to a button only with Option held; its engine elsewhere, and the others, with Tab alone.
+      const step = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+      if (locale === 'tr') await inTurkish(page);
+      await page.setViewportSize({ width: 320, height: 844 });
+      await signIn('dogancan');
+      await page.goto(`/w/${tenant.slug}/questions`);
+      const filters = page.getByRole('main').getByRole('group');
+      await expect(filters.first()).toBeVisible();
+      const slid = await filters.evaluateAll((groups) =>
+        groups.flatMap((group, at) => (group.scrollWidth > group.clientWidth ? [at] : [])),
+      );
+      expect(slid.length).toBeGreaterThan(0);
+      for (const at of slid) {
+        const choices = filters.nth(at).getByRole('button');
+        const last = (await choices.count()) - 1;
+        await choices.first().focus();
+        for (const [key, order] of [
+          [step, Array.from({ length: last }, (_, index) => index + 1)],
+          [`Shift+${step}`, Array.from({ length: last }, (_, index) => last - 1 - index)],
+        ] as const)
+          for (const reached of order) {
+            await page.keyboard.press(key);
+            const choice = choices.nth(reached);
+            await expect(choice).toBeFocused();
+            const seen = await choice.evaluate((button) => {
+              const strip = button.parentElement;
+              if (strip === null) throw new Error('not in a strip');
+              const room = strip.getBoundingClientRect();
+              const box = button.getBoundingClientRect();
+              const more = strip.scrollWidth - strip.clientWidth;
+              return {
+                start: Math.round(box.left - room.left - (strip.scrollLeft > 2 ? 40 : 0)),
+                end: Math.round(room.right - box.right - (strip.scrollLeft < more - 2 ? 40 : 0)),
+                page: [window.scrollY, document.querySelector('main')?.scrollTop],
+              };
+            });
+            const where = `${key} to ${await choice.innerText()}`;
+            expect(seen.start, where).toBeGreaterThanOrEqual(-1);
+            expect(seen.end, where).toBeGreaterThanOrEqual(-1);
+            expect(seen.page, where).toEqual([0, 0]);
+          }
+      }
+    });
+
   for (const width of [1440, 390])
     test(`a key adds no step to go back over, and the focus stays on the chosen tab, Back too (${String(width)})`, async ({
       page,

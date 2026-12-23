@@ -326,7 +326,7 @@ describe('what a queue entry judges against', () => {
     expect(again.env).toEqual(first.env);
     expect(again.run).toBe(first.run?.replace('main-latency.json', 'main-latency-again.json'));
     expect(verdict.run).toBe(
-      'bun run budget:latency -- --against-main .budget/main-latency-again.json --record .budget/latency-current.json',
+      'bun run budget:latency -- --against-main .budget/main-latency-again.json --baseline .budget/main-latency.json --record .budget/latency-current.json',
     );
     const keep = step('api-measurements', /write this commit as main's reference/);
     const order = [latency, again, verdict, keep].map((each) => jobSteps.indexOf(each));

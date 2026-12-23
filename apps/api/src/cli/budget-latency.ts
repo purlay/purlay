@@ -10,9 +10,9 @@
  *   bun run budget:latency -- --baseline <file> --record <file> --needs-main
  *                                                   … and, if a number regressed on both looks, ask the pipeline for
  *                                                   main to be measured again (`main=true`) instead of failing
- *   bun run budget:latency -- --against-main <file> --record <file>
+ *   bun run budget:latency -- --against-main <file> --baseline <file> --record <file>
  *                                                   measure nothing: judge the numbers that run asked about against
- *                                                   main's second measurement (what CI does, D-477)
+ *                                                   main's second measurement and its first (what CI does, D-477)
  *
  * A real API process, started as the image starts it, against a clone of the integration database
  * that is dropped afterwards; two people signed in on two real sockets in one channel; one sends at a
@@ -41,7 +41,8 @@
  * regressed are measured again, three more trials, once, and only a number over on both looks is a regression; with some
  * twelve numbers, one stalling on the first look and another on the second was failing identical code. Both looks still stand on one
  * measurement of main, which may itself have been out of the ordinary, so in CI main is measured again on the same runner and
- * the number must be past the limit of that too. `--record` keeps each number as judged last; every look is printed.
+ * the number must be past the limit of that too: there the middle of each side's six trials is compared and not the lowest, for
+ * one quick trial of main's is no limit (D-491). `--record` keeps each number as judged last; every look is printed.
  *
  * **It blocks on a regression, never on the line** (D-49): a p95 on a shared machine moves by tens of
  * percent between identical runs, and a gate people learn to re-run has stopped being a gate. So with a
@@ -66,6 +67,7 @@ import {
   type Latency,
   type Loaded,
   type LoadedPath,
+  type RepeatedLatency,
   type SendTiming,
   type Tally,
 } from './budget-latency-verdict';
@@ -162,10 +164,6 @@ export const describeSendTiming = (
 
 const LATENCY_TRIALS = 3;
 const MESSAGES_PER_TRIAL = 60;
-
-interface RepeatedLatency extends Latency {
-  readonly trials: readonly Latency[];
-}
 
 /** Every trial is kept; the lowest p95 is chosen independently for ACK and delivery, and is what is judged (D-267). */
 export const summarizeTrials = (trials: readonly Latency[]): RepeatedLatency => {
@@ -1177,6 +1175,7 @@ export const main = async (
     };
   };
   let { now, over, lines } = await measured(MODULE_IDS);
+  const firstLook = now;
   let regressedTwice: readonly string[] = [];
   // The same number must regress twice (D-227, D-477): a sustained slowdown shows again in three more trials, a
   // runner's bad minute does not. Once, never until a pass; an interrupted trial is still an error.
@@ -1193,13 +1192,14 @@ export const main = async (
       `regressed on both looks: ${regressedTwice.length === 0 ? 'no number' : regressedTwice.join(', ')}`,
     ];
   }
-  // What is recorded is each number as it was judged last, so the record and the verdict are the same measurement.
+  // What is recorded is each number as it was judged last, so the record and the verdict are the same measurement; a run
+  // that asks for main keeps the first look beside it, for the third is judged by the trials of both.
   const write = async (file: string, record: object): Promise<void> => {
     await Bun.write(file, `${JSON.stringify(record, null, 2)}\n`);
   };
   const regressed = regressedTwice.length > 0;
   if (recordFile !== undefined) {
-    await write(recordFile, asking && regressed ? { ...now, regressedTwice } : now);
+    await write(recordFile, asking && regressed ? { ...now, regressedTwice, firstLook } : now);
   }
   // A number past its limit is not adopted, whether or not the run fails: the next is judged against one that held.
   if (keepFile !== undefined && over.length === 0) await write(keepFile, now);
@@ -1283,8 +1283,11 @@ export const gate = async (
   const mainFile = optionOf(args, '--against-main');
   if (mainFile !== undefined) {
     const recordFile = optionOf(args, '--record');
-    if (recordFile === undefined) throw new Error('--against-main needs --record');
-    return await againstMain(recordFile, mainFile);
+    const firstFile = optionOf(args, '--baseline');
+    if (recordFile === undefined || firstFile === undefined) {
+      throw new Error('--against-main needs --record and --baseline');
+    }
+    return await againstMain(recordFile, { first: firstFile, again: mainFile });
   }
   const quiet = await main(args, (count) => measure(count, false), measureLoadedPath);
   const busy = await withProjectsBusy(quiet.quiet, measure);

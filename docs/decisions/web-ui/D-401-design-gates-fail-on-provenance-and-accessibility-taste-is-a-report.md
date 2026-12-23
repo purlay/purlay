@@ -1,5 +1,7 @@
 # D-401. The design gates fail on provenance and accessibility only, past them only by a named exception; taste is a measured report — amends D-387
 
+*Amended by D-470: the exception `composer-focus-edge` is gone from the table below, with the token it was for.*
+
 **Decided (the owner, 2026-12-12, polish round 2 §10 and #1694).** A design gate once made the design worse: it refused a
 negative bleed moving from 10 to 8px, a debt moving toward its step, and a file that was renamed, so the work went around it
 (polish round 2 §9). The owner's rule: a gate must truly ensure quality, with no silent swallows. So a gate fails only on a
@@ -90,7 +92,6 @@ pixel, which this record does not do. The reasons are in `exceptions.json` and t
 | `chart-grid-placement` | constant | day and column counts on the charts' grids |
 | `timeline-zoom-presets` | constant | a day's width at each Timeline preset |
 | `soft-control-edge` | contrast | `border-strong` at 1.67–1.89:1 in light (D-247's soft edge) |
-| `composer-focus-edge` | contrast | the focused composer's edge at 1.65–2.77:1 |
 
 Three of them are defects the old gates could not see, found by the new reach: fifteen of the Timeline skeleton's width and offset classes build to
 nothing, so those bars lose the length and place their table gives them (`timeline-skeleton-widths`), `-ml-px` is a raw value (`joined-button-overlap`), and `overflow-clip` in

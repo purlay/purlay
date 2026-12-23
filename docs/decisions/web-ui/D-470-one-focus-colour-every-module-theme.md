@@ -1,4 +1,4 @@
-# D-470. The keyboard's focus colour is one in every module and theme, the one Projects uses — amends D-318, D-467
+# D-470. The keyboard's focus colour is one in every module and theme, the one Projects uses — amends D-318, D-401, D-467
 
 **Decided 2026-12-23, under the owner's mandate for the v0.20 chat work (#2218).** The product had two focus colours. Chat,
 Settings, the sign-in and the setup drew `focus-ring`: `#5479dd` in light and, in midnight, a pale `#c4c4d8`. Projects, the rail and the left menu drew `work-focus`, which the owner approved with Projects' focus on

@@ -43,15 +43,25 @@ export const decisionDraftsOf = (
   readonly drop: () => void;
 } => {
   const key = `purlay.decision.${userId}.${ideaId}`;
+  const forget = (): void => {
+    try {
+      storage?.removeItem(key);
+    } catch {
+      noteStorageFailure('decision-draft-write');
+    }
+  };
   return {
     read: (): DecisionDraft | undefined => {
+      // A copy of the page's own is there only where the record could not be written, so it is the newer one.
+      const held = unsaved.get(key);
+      if (held !== undefined) return held;
       try {
         const stored = storage?.getItem(key);
         if (stored !== undefined && stored !== null) return draftOf(stored);
       } catch {
         noteStorageFailure('decision-draft-read');
       }
-      return unsaved.get(key);
+      return undefined;
     },
     keep: (draft): void => {
       unsaved.delete(key);
@@ -65,15 +75,13 @@ export const decisionDraftsOf = (
       } catch {
         noteStorageFailure('decision-draft-write');
         unsaved.set(key, draft);
+        // The older record would come back after a reload, in place of what was written since.
+        forget();
       }
     },
     drop: (): void => {
       unsaved.delete(key);
-      try {
-        storage?.removeItem(key);
-      } catch {
-        noteStorageFailure('decision-draft-write');
-      }
+      forget();
     },
   };
 };

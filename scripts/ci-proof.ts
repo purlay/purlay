@@ -190,7 +190,7 @@ export const FAMILIES = {
     },
     {
       glob: '**/*.integration.test.ts',
-      why: 'the integration suites belong to the `api` and `scripts` areas',
+      why: 'the integration suites belong to the `api`, `projects` and `scripts` areas',
     },
     DECISIONS,
     ...WORKING_DOCUMENTS,

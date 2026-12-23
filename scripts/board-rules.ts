@@ -160,7 +160,9 @@ export const claimRefusal = (issue: BoardIssue, all: World, me: string): Refusal
 
   const lacks = unweighed(issue);
   if (lacks.length > 0) {
-    return refusal(`#${String(issue.number)} still needs ${lacks.join(' and ')}`);
+    return refusal(
+      `#${String(issue.number)} still needs ${lacks.join(' and ')}, set in the right-hand column of the issue's page`,
+    );
   }
 
   if (hasLabel(issue, ONE_AT_A_TIME_LABEL)) {

@@ -9,7 +9,7 @@
  * - a head dragged lands where its line is; Escape puts it back;
  * - a coarse pointer always sees the chevrons, and the grips are 24 px.
  */
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { uniqueName, type ApiClient, type Tenant } from './support';
 import { makeProject, populate, projectReady } from './projects-world';
@@ -57,17 +57,58 @@ const namePlaces = (page: Page): Promise<string[]> =>
   );
 
 /**
- * A finger's tap on a head of a freshly loaded List, at the place `across` picks. Taken again where the head stood elsewhere
- * after the tap than at its measure: a bar above the List had come or gone between the two.
+ * Another address of the List on the page already loaded, as the application's own link goes there, so a test loads once.
+ * What was open is let go first.
+ */
+const visit = async (page: Page, url: string): Promise<void> => {
+  await page.keyboard.press('Escape');
+  await page.evaluate((to) => {
+    history.replaceState(null, '', to);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, url);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const sorted = new URL(page.url()).searchParams.get('sort');
+  await expect(grid(page).locator('[role="columnheader"][data-sorted]')).toHaveCount(
+    sorted === null ? 0 : sorted.split(',').length,
+  );
+};
+
+/** A page of its own, loaded on the project once, for a screen the fixtures' page is not: a finger's, or another language's. */
+const onScreen = async (
+  browser: Browser,
+  from: Page,
+  options: BrowserContextOptions,
+  project: { readonly path: string; readonly name: string },
+  run: (page: Page) => Promise<void>,
+): Promise<void> => {
+  const baseURL = test.info().project.use.baseURL;
+  const context = await browser.newContext({
+    storageState: await from.context().storageState(),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...options,
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(project.path);
+    await projectReady(page, project.name);
+    await run(page);
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * A finger's tap on a head of the List as `reset` leaves it, at the place `across` picks. Taken again where the head stood
+ * elsewhere after the tap than at its measure: a bar above the List had come or gone between the two.
  */
 const tapHead = async (
   page: Page,
   head: Locator,
-  load: () => Promise<void>,
+  reset: () => Promise<void>,
   across: (box: { x: number; width: number }) => Promise<number> | number,
 ): Promise<void> => {
   await expect(async () => {
-    await load();
+    await reset();
     // The frame scrolls sideways at some widths: the head is brought into it before a finger meets it.
     await head.evaluate((one) => {
       one.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -336,72 +377,53 @@ test.describe('the List’s column heads (D-440)', () => {
     );
   });
 
-  // A browser moves a finger's click to what answers near it: at a column's edge that must still be the column's own.
+  // A browser moves a finger's click to what answers near it: at a column's edge that must still be the column's own. The rule
+  // is held in `column-head.test.tsx`; here only that Chromium, which moves such clicks, meets it at the edges it missed.
   test('a finger at a head’s edge acts on that column alone: its sort, or its menu', async ({
     browser,
+    browserName,
     signIn,
     api,
     tenant,
     page,
   }) => {
-    // Thirty-six taps, each on a page of its own load.
-    test.setTimeout(90_000);
-    const { path, name } = await aProject({ signIn, api, tenant });
-    const baseURL = test.info().project.use.baseURL;
-    const context = await browser.newContext({
-      storageState: await page.context().storageState(),
-      ...(baseURL === undefined ? {} : { baseURL }),
-      // A desk's touch screen: the frame has room, so a grip stands before its column, over the neighbour.
-      viewport: { width: 1440, height: 844 },
-      hasTouch: true,
-      locale: 'en-US',
-    });
-    const tablet = await context.newPage();
-    try {
-      const columns = [
-        ['title', 'title'],
-        ['status', 'status'],
-        ['assignee', 'assignee'],
-        ['due', 'due'],
-        ['priority', 'priority'],
-        ['estimate', 'estimate'],
-      ] as const;
+    test.skip(browserName !== 'chromium', 'WebKit moves no click to a neighbouring head');
+    const project = await aProject({ signIn, api, tenant });
+    // A desk's touch screen: the frame has room, so a grip stands before its column, over the neighbour.
+    const screen = { viewport: { width: 1440, height: 844 }, hasTouch: true, locale: 'en-US' };
+    await onScreen(browser, page, screen, project, async (tablet) => {
       const wrong: string[] = [];
-      for (const [column, key] of columns) {
-        for (const off of [1, 3, 5, -1, -3, -5]) {
-          const head = tablet.locator(`[data-head-col="${column}"]`);
-          await tapHead(
-            tablet,
-            head,
-            async () => {
-              await tablet.goto(path);
-              await projectReady(tablet, name);
-            },
-            // From the left edge for a positive offset, from the right for a negative one.
-            (box) => (off > 0 ? box.x + off : box.x + box.width + off),
+      // From a column's left edge for a positive offset, from its right for a negative one.
+      for (const [column, off] of [
+        ['title', -3],
+        ['priority', -3],
+        ['estimate', 1],
+      ] as const) {
+        await tapHead(
+          tablet,
+          tablet.locator(`[data-head-col="${column}"]`),
+          () => visit(tablet, project.path),
+          (box) => (off > 0 ? box.x + off : box.x + box.width + off),
+        );
+        const acted = async (): Promise<string> => {
+          const sorted = param(tablet, 'sort');
+          const opened = await tablet.evaluate(() =>
+            document.querySelector('[data-menu-open]')?.getAttribute('data-head-col'),
           );
-          const acted = async (): Promise<string> => {
-            const sorted = param(tablet, 'sort');
-            const opened = await tablet.evaluate(() =>
-              document.querySelector('[data-menu-open]')?.getAttribute('data-head-col'),
-            );
-            if (typeof opened === 'string') return `menu ${opened}`;
-            return sorted === null ? 'nothing' : `sort ${sorted.replace('-', '')}`;
-          };
-          await expect
-            .poll(acted)
-            .not.toBe('nothing')
-            // Nothing done is told below, with every other edge.
-            .catch(() => undefined);
-          const did = await acted();
-          if (did !== `sort ${key}` && did !== `menu ${column}`)
-            wrong.push(`${column} ${String(off)}: ${did}`);
-        }
+          if (typeof opened === 'string') return `menu ${opened}`;
+          return sorted === null ? 'nothing' : `sort ${sorted.replace('-', '')}`;
+        };
+        await expect
+          .poll(acted)
+          .not.toBe('nothing')
+          // Nothing done is told below, with every other edge.
+          .catch(() => undefined);
+        const did = await acted();
+        if (did !== `sort ${column}` && did !== `menu ${column}`)
+          wrong.push(`${column} ${String(off)}: ${did}`);
       }
       expect(wrong).toEqual([]);
-    } finally {
-      await context.close();
-    }
+    });
   });
 
   for (const locale of ['en-US', 'tr-TR']) {
@@ -412,19 +434,12 @@ test.describe('the List’s column heads (D-440)', () => {
       tenant,
       page,
     }) => {
-      const { path, name } = await aProject({ signIn, api, tenant });
-      const baseURL = test.info().project.use.baseURL;
-      const context = await browser.newContext({
-        storageState: await page.context().storageState(),
-        ...(baseURL === undefined ? {} : { baseURL }),
-        viewport: { width: 1440, height: 900 },
-        locale,
-      });
-      const desk = await context.newPage();
-      try {
+      const project = await aProject({ signIn, api, tenant });
+      const { path } = project;
+      const screen = { viewport: { width: 1440, height: 900 }, locale };
+      await onScreen(browser, page, screen, project, async (desk) => {
         for (const order of ORDERS) {
-          await desk.goto(at(path, order));
-          await projectReady(desk, name);
+          await visit(desk, at(path, order));
           expect(await unreadNames(desk), `${order} at rest`).toEqual([]);
           const places = await namePlaces(desk);
           const heads = desk.locator('[role="columnheader"]:has([data-head-menu])');
@@ -443,8 +458,7 @@ test.describe('the List’s column heads (D-440)', () => {
           }
         }
         // From the keyboard a focused head shows its chevron, a sorted one its arrow.
-        await desk.goto(at(path, 'sort=priority'));
-        await projectReady(desk, name);
+        await visit(desk, at(path, 'sort=priority'));
         await desk.mouse.move(0, 0);
         await desk.locator('[data-head-col="due"]').focus();
         await desk.keyboard.press('ArrowRight');
@@ -459,8 +473,7 @@ test.describe('the List’s column heads (D-440)', () => {
           '1',
         );
         // A column narrowed until its name and the chevron have nothing to spare between them.
-        await desk.goto(at(path, 'w=priority.88'));
-        await projectReady(desk, name);
+        await visit(desk, at(path, 'w=priority.88'));
         await hoverUntil(
           desk.locator('[data-head-col="priority"]'),
           desk.locator('[data-head-col="priority"] [data-head-menu]'),
@@ -468,17 +481,17 @@ test.describe('the List’s column heads (D-440)', () => {
         );
         expect(await unreadNames(desk), 'priority.88 hovered').toEqual([]);
         // Narrowed past its name a column cuts it, and still neither moves it nor lays its button over it.
-        await desk.goto(
+        await visit(
+          desk,
           at(path, 'w=status.96,assignee.44,due.80,priority.44,estimate.64&sort=priority'),
         );
-        await projectReady(desk, name);
         const places = await namePlaces(desk);
         await desk.locator('[data-head-col="due"]').hover();
         expect(await namePlaces(desk)).toEqual(places);
-      } finally {
-        await context.close();
-      }
+      });
     });
+
+    const tabletScreen = { viewport: { width: 1180, height: 820 }, hasTouch: true, locale };
 
     test(`a finger has a 44 px menu button on every head, over no name (${locale})`, async ({
       browser,
@@ -487,20 +500,11 @@ test.describe('the List’s column heads (D-440)', () => {
       tenant,
       page,
     }) => {
-      const { path, name } = await aProject({ signIn, api, tenant });
-      const baseURL = test.info().project.use.baseURL;
-      const context = await browser.newContext({
-        storageState: await page.context().storageState(),
-        ...(baseURL === undefined ? {} : { baseURL }),
-        viewport: { width: 1180, height: 820 },
-        hasTouch: true,
-        locale,
-      });
-      const tablet = await context.newPage();
-      try {
+      const project = await aProject({ signIn, api, tenant });
+      const { path } = project;
+      await onScreen(browser, page, tabletScreen, project, async (tablet) => {
         for (const order of ORDERS) {
-          await tablet.goto(at(path, order));
-          await projectReady(tablet, name);
+          await visit(tablet, at(path, order));
           await expect(tablet.locator('[data-head-menu]').first()).toBeAttached();
           expect(await unreadNames(tablet), order).toEqual([]);
           expect(await smallTargets(tablet), order).toEqual([]);
@@ -517,24 +521,56 @@ test.describe('the List’s column heads (D-440)', () => {
               ),
           ).toBe(sorted);
         }
-        await tablet.goto(path);
-        await projectReady(tablet, name);
+        await visit(tablet, path);
         expect(
           Math.round((await tablet.locator('[data-grip]').first().boundingBox())?.width ?? 0),
         ).toBe(24);
         expect(await coveredGrips(tablet)).toEqual([]);
         expect(await offCells(tablet)).toEqual([]);
-        // A tap sorts the column it lands on: on its name, beside its button, and on the grip that lies over its end.
+        // Columns as narrow as they go: the name is cut short of the button, never under it.
+        await visit(tablet, at(path, 'w=status.96,assignee.44,due.80,priority.44,estimate.64'));
+        // The address did narrow them.
+        await expect
+          .poll(async () =>
+            Math.round(
+              (await tablet.locator('[data-head-col="priority"]').boundingBox())?.width ?? 0,
+            ),
+          )
+          .toBe(44);
+        expect(await smallTargets(tablet)).toEqual([]);
+        expect(await offCells(tablet)).toEqual([]);
+        expect(
+          await tablet.locator('[role="columnheader"]:has([data-head-menu])').evaluateAll((heads) =>
+            heads.flatMap((head) => {
+              const word = head.querySelector('span.truncate')?.getBoundingClientRect();
+              const box = head.querySelector('[data-head-menu]')?.getBoundingClientRect();
+              if (word === undefined || box === undefined || word.width === 0) return [];
+              return word.left < box.right - 0.5 && word.right > box.left + 0.5
+                ? [head.getAttribute('data-head-col')]
+                : [];
+            }),
+          ),
+        ).toEqual([]);
+      });
+    });
+
+    // On its name, beside its button, and on the grip that lies over its end.
+    test(`a finger’s tap sorts the column it lands on (${locale})`, async ({
+      browser,
+      signIn,
+      api,
+      tenant,
+      page,
+    }) => {
+      const project = await aProject({ signIn, api, tenant });
+      await onScreen(browser, page, tabletScreen, project, async (tablet) => {
         for (const column of ['status', 'due', 'priority', 'estimate']) {
           const head = tablet.locator(`[data-head-col="${column}"]`);
           for (const spot of ['name', 'beside', 'grip'] as const) {
             await tapHead(
               tablet,
               head,
-              async () => {
-                await tablet.goto(path);
-                await projectReady(tablet, name);
-              },
+              () => visit(tablet, project.path),
               async (box) => {
                 const word = await head.locator('span.truncate').boundingBox();
                 if (word === null) throw new Error('no name');
@@ -550,10 +586,21 @@ test.describe('the List’s column heads (D-440)', () => {
             expect(param(tablet, 'w'), `${column} ${spot}`).toBeNull();
           }
         }
-        // Width… moves no name, at either edge of a column: the box of the button stays, empty.
+      });
+    });
+
+    test(`a finger sets widths from the menu, and Width… moves no name (${locale})`, async ({
+      browser,
+      signIn,
+      api,
+      tenant,
+      page,
+    }) => {
+      const project = await aProject({ signIn, api, tenant });
+      await onScreen(browser, page, tabletScreen, project, async (tablet) => {
+        // At either edge of a column the box of the button stays, empty.
         for (const column of ['status', 'estimate']) {
-          await tablet.goto(path);
-          await projectReady(tablet, name);
+          await visit(tablet, project.path);
           const head = tablet.locator(`[data-head-col="${column}"]`);
           // In its own head, as `namePlaces` reads it.
           const nameAt = (): Promise<number> =>
@@ -573,29 +620,10 @@ test.describe('the List’s column heads (D-440)', () => {
           await expect(head).toHaveAttribute('data-width-mode', '');
           expect(await nameAt(), column).toBe(rest);
         }
-        // Columns as narrow as they go: the name is cut short of the button, never under it.
-        await tablet.goto(at(path, 'w=status.96,assignee.44,due.80,priority.44,estimate.64'));
-        await projectReady(tablet, name);
-        // The address did narrow them.
-        expect(
-          Math.round(
-            (await tablet.locator('[data-head-col="priority"]').boundingBox())?.width ?? 0,
-          ),
-        ).toBe(44);
-        expect(await smallTargets(tablet)).toEqual([]);
-        expect(await offCells(tablet)).toEqual([]);
-        expect(
-          await tablet.locator('[role="columnheader"]:has([data-head-menu])').evaluateAll((heads) =>
-            heads.flatMap((head) => {
-              const word = head.querySelector('span.truncate')?.getBoundingClientRect();
-              const box = head.querySelector('[data-head-menu]')?.getBoundingClientRect();
-              if (word === undefined || box === undefined || word.width === 0) return [];
-              return word.left < box.right - 0.5 && word.right > box.left + 0.5
-                ? [head.getAttribute('data-head-col')]
-                : [];
-            }),
-          ),
-        ).toEqual([]);
+        await visit(
+          tablet,
+          at(project.path, 'w=status.96,assignee.44,due.80,priority.44,estimate.64'),
+        );
         // A narrow neighbour's button covers a column's grip: the menu still widens and resets any column by a tap alone, so
         // none is held narrow.
         const narrowed = tablet.locator('[data-head-col="due"]');
@@ -607,9 +635,7 @@ test.describe('the List’s column heads (D-440)', () => {
         await expect.poll(width).toBe(112);
         await menu.getByRole('menuitem').nth(-2).tap();
         await expect.poll(width).toBe(96);
-      } finally {
-        await context.close();
-      }
+      });
     });
   }
 });

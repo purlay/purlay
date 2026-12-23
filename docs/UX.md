@@ -224,6 +224,14 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 - **Feed** — the single column: the whole width beside the sidebar, its rows from the left edge as
   Slack's are, never centred with empty margins (D-175, D-177).
   Max width 1040px bounds only an empty state's sentence or a card drawn inside it.
+- **Page head** — one for Chat's list pages (inbox, open questions, drafts and sent, followed, saved, search, shared, all
+  unreads), the core's Updates and Projects' pages (`ui/page-head`, D-487): the name at 24 on 32 on the page itself, 32 from
+  the left and 28 from the top, what the page lists on a line of its own under it, and what it can do on the right. No bar, no
+  hairline and no glyph; the page is on `table-page`. **Open questions** is one of a channel's two views, so its name and the
+  track stand on the line of the channel's header, laid out by the same classes, and the head holds still while the list
+  scrolls: choosing a view moves its mark and nothing else. Below 900px the bar with the menu button says the name, and the
+  page does not repeat it: Chat's head is that bar, with its actions in it; a Projects page's heading stays for a screen
+  reader alone. A page has one `h1`, drawn once and read once (`page-head.e2e.ts`).
 - **Member list** — collapsed by default. Presence is decoration, not information.
 - **Thread panel (440px)** — on the right of the channel, only while a thread is open (§4, D-122).
   The feed keeps the rest of the width. Restricted guests can continue post-join replies beneath an earlier

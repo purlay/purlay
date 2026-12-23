@@ -7,7 +7,7 @@
  * Its single keys follow the place (D-452): C captures anywhere on the screen; a digit on a row is a step of its score; in the
  * panel J and K walk the list, Y, S and H open the decision. Never while typing, never with a modifier (`keys.ts`).
  */
-import type { Idea, IdeaKind, IdeaLevel, IdeaSort, IdeaSource } from '@purlay/types';
+import type { Idea, IdeaLevel } from '@purlay/types';
 import {
   lazy,
   Suspense,
@@ -22,7 +22,7 @@ import {
 import { useMembers } from '../../../data/queries';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { Link, useRoute } from '../../../router/router-provider';
+import { useRoute } from '../../../router/router-provider';
 import { cn } from '../../../ui/cn';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
@@ -30,13 +30,13 @@ import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt, type IdeaKeyPlace } from '../keys';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton } from '../parts/work-button';
-import { WorkGlyph } from '../parts/work-glyph';
-import { WorkMenu, WorkMenuChoice } from '../parts/work-menu';
-import { WorkPage, pageTitleClasses } from '../parts/work-page';
+import { PageHead } from '../../../ui/page-head';
+import { WorkPage } from '../parts/work-page';
 import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { IdeaCapture } from './idea-capture';
 import type { DecisionValue } from './idea-decision';
 import { IdeaPanel } from './idea-panel';
+import { IdeaFilters, IdeaTabs } from './ideas-controls';
 import { IdeasList } from './ideas-list';
 import { useIdeaActions } from './ideas-actions';
 import { useDecidesIdeas, useSeesIdeas } from './ideas-api';
@@ -44,9 +44,6 @@ import {
   draftOf,
   completeScore,
   groupsOf,
-  IDEA_SORT_CHOICES,
-  IDEA_SOURCE_CHOICES,
-  IDEA_TABS,
   ideasSearch,
   isFiltered,
   isListTab,
@@ -67,8 +64,6 @@ import { lifecycleGroupsOf, lifecycleOrder } from './lifecycle-model';
 /** Each its own chunk: the road when its tab opens, the review when a session does. */
 const LifecycleView = lazy(() => import('./lifecycle-view'));
 const ReviewSession = lazy(() => import('./review-session'));
-
-const TAB_GLYPH = { awaiting: 'tray', decided: 'check', lifecycle: 'trend' } as const;
 
 /** Its own chunk: the pickers and the preview load when an idea is turned into work, not with the list. */
 const ConvertDialog = lazy(() => import('./convert-dialog'));
@@ -108,9 +103,7 @@ const IdeasScreen = (): React.JSX.Element => {
   if (sees) return <IdeasPlace />;
   return (
     <WorkPage title={t('projects.ideas.title')}>
-      <h1 tabIndex={-1} className={pageTitleClasses}>
-        {t('projects.ideas.title')}
-      </h1>
+      <PageHead title={t('projects.ideas.title')} />
       <WorkState
         className="mt-6"
         glyph="lock"
@@ -294,90 +287,34 @@ const IdeasPlace = (): React.JSX.Element => {
   };
 
   const head = (
-    <div className="flex items-start gap-4 max-phone:gap-2">
-      <h1 tabIndex={-1} className={cn(pageTitleClasses, 'min-w-0 flex-1')}>
-        {t('projects.ideas.title')}
-      </h1>
-      <WorkButton ref={reviewButton} height="primary" glyph="review" press="grown" onClick={review}>
-        {t('projects.ideas.review.open')}
-      </WorkButton>
-      <WorkButton
-        ref={newIdea}
-        tier="primary"
-        height="primary"
-        glyph="plus"
-        press="grown"
-        aria-keyshortcuts={singleKeys.shown('C')}
-        onClick={capture}
-      >
-        {t('projects.ideas.new')}
-      </WorkButton>
-    </div>
-  );
-
-  const tabs = (
-    <nav
-      aria-label={t('projects.ideas.tabs')}
-      className="mt-5 flex items-end gap-5 border-b-hairline border-edge-container max-phone:-mx-4 max-phone:px-4"
-    >
-      {IDEA_TABS.map((tab) => {
-        const current = address.tab === tab;
-        return (
-          <Link
-            key={tab}
-            to="projectsIdeas"
-            params={{ slug: workspace.slug }}
-            search={ideasSearch(onTab(address, tab)).slice(1)}
-            aria-current={current ? 'page' : undefined}
-            className={cn(
-              'relative -mb-hair inline-flex h-view-tab items-center gap-1-5 text-control no-underline transition-colors duration-hover ease-standard max-phone:h-touch',
-              current
-                ? 'font-medium text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0-5 after:rounded-pill after:bg-accent'
-                : 'text-ink-secondary hover:text-ink',
-            )}
+    <PageHead
+      title={t('projects.ideas.title')}
+      actions={
+        <>
+          <WorkButton
+            ref={reviewButton}
+            height="primary"
+            glyph="review"
+            press="grown"
+            onClick={review}
           >
-            <WorkGlyph
-              name={TAB_GLYPH[tab]}
-              size="sm"
-              className={current ? 'text-accent-text' : 'text-ink-tertiary'}
-            />
-            {t(`projects.ideas.tab.${tab}`)}
-          </Link>
-        );
-      })}
-    </nav>
+            {t('projects.ideas.review.open')}
+          </WorkButton>
+          <WorkButton
+            ref={newIdea}
+            tier="primary"
+            height="primary"
+            glyph="plus"
+            press="grown"
+            aria-keyshortcuts={singleKeys.shown('C')}
+            onClick={capture}
+          >
+            {t('projects.ideas.new')}
+          </WorkButton>
+        </>
+      }
+    />
   );
-
-  // Fikirden ürüne is every idea on its road: no filter, no order to choose.
-  const filters =
-    listTab === null ? null : (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <FilterMenu<IdeaKind>
-          label={t('projects.ideas.filter.kind')}
-          value={address.kind}
-          choices={['idea', 'bug']}
-          words={(kind) => t(`projects.ideas.kind.${kind}`)}
-          onChoose={(kind) => {
-            go({ ...address, kind, ideaId: null }, true);
-          }}
-        />
-        <FilterMenu<IdeaSource>
-          label={t('projects.ideas.filter.source')}
-          value={address.source}
-          choices={IDEA_SOURCE_CHOICES}
-          words={(source) => t(`projects.ideas.source.${source}`)}
-          onChoose={(source) => {
-            go({ ...address, source, ideaId: null }, true);
-          }}
-        />
-        <SortMenu
-          value={address.sort}
-          onChoose={(sort) => {
-            go({ ...address, sort }, true);
-          }}
-        />
-      </div>
-    );
 
   const more = list.hasNextPage
     ? {
@@ -503,8 +440,16 @@ const IdeasPlace = (): React.JSX.Element => {
       {/* Beside the panel the road keeps clear of it, so no row runs under it. */}
       <div style={beside ? { marginRight: 'var(--size-item-panel)' } : undefined}>
         {head}
-        {tabs}
-        {filters}
+        <IdeaTabs address={address} />
+        {/* Fikirden ürüne is every idea on its road: no filter, no order to choose. */}
+        {listTab === null ? null : (
+          <IdeaFilters
+            address={address}
+            onChange={(next) => {
+              go(next, true);
+            }}
+          />
+        )}
         {body}
       </div>
       {address.capture ? (
@@ -598,80 +543,5 @@ const IdeasEmpty = ({
           }
         : {})}
     />
-  );
-};
-
-const menuTrigger = (label: string, value: string): React.ReactElement => (
-  <WorkButton>
-    <span>{label}</span>
-    <span className="font-normal text-ink-tertiary">{value}</span>
-  </WorkButton>
-);
-
-const FilterMenu = <T extends string>({
-  label,
-  value,
-  choices,
-  words,
-  onChoose,
-}: {
-  readonly label: string;
-  readonly value: T | null;
-  readonly choices: readonly T[];
-  readonly words: (choice: T) => string;
-  readonly onChoose: (choice: T | null) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <WorkMenu
-      label={label}
-      trigger={menuTrigger(label, value === null ? t('projects.ideas.filter.all') : words(value))}
-    >
-      <WorkMenuChoice
-        checked={value === null}
-        onSelect={() => {
-          onChoose(null);
-        }}
-      >
-        {t('projects.ideas.filter.all')}
-      </WorkMenuChoice>
-      {choices.map((choice) => (
-        <WorkMenuChoice
-          key={choice}
-          checked={value === choice}
-          onSelect={() => {
-            onChoose(choice);
-          }}
-        >
-          {words(choice)}
-        </WorkMenuChoice>
-      ))}
-    </WorkMenu>
-  );
-};
-
-const SortMenu = ({
-  value,
-  onChoose,
-}: {
-  readonly value: IdeaSort;
-  readonly onChoose: (sort: IdeaSort) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const label = t('projects.ideas.filter.sort');
-  return (
-    <WorkMenu label={label} trigger={menuTrigger(label, t(`projects.ideas.sort.${value}`))}>
-      {IDEA_SORT_CHOICES.map((sort) => (
-        <WorkMenuChoice
-          key={sort}
-          checked={value === sort}
-          onSelect={() => {
-            onChoose(sort);
-          }}
-        >
-          {t(`projects.ideas.sort.${sort}`)}
-        </WorkMenuChoice>
-      ))}
-    </WorkMenu>
   );
 };

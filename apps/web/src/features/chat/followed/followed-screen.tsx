@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Channel, FollowedThread, ThreadFollow } from '@purlay/types';
-import { Icon } from '../../../components/icon';
 import { families, keys } from '../../../data/keys';
 import { readAgain } from '../../../data/cache';
 import { useChannels, useFollowedThreads } from '../../../data/queries';
@@ -15,18 +14,16 @@ import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import {
   ListCard,
-  ListColumn,
   ListFilter,
   ListSkeleton,
   listButtonClasses,
   listRowClasses,
-  ListHeader,
 } from '../../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useMessageText } from '../../content/github-event';
-import { NavToggle } from '../../shell/nav';
+import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
-import { ChannelName, HeaderTile } from '../channel/channel-header';
+import { ChannelName } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useSetThreadFollow } from '../threads/follow-toggle';
 
@@ -176,96 +173,78 @@ export const FollowedScreen = (): React.JSX.Element => {
   const rows = useRef(new Map<string, HTMLLIElement>());
   const heading = useRef<HTMLHeadingElement>(null);
   return (
-    <>
-      {/* The list screens' one header: a band of the header's height, whatever the title's language. */}
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <HeaderTile>
-            <Icon name="notifications" size="lg" />
-          </HeaderTile>
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="min-w-0 truncate text-page-title max-phone:text-page-title-narrow text-ink"
-          >
-            {t('followed.title')}
-          </h1>
-        </div>
-      </ListHeader>
-      <ListColumn>
-        <ListFilter
-          label={t('followed.filters')}
-          value={unreadOnly ? 'unread' : 'all'}
-          choices={[
-            { value: 'all', label: t('followed.all') },
-            { value: 'unread', label: t('followed.unread') },
-          ]}
-          onChange={(filter) => {
-            navigate(
-              `${href('followed', { slug: workspace.slug })}${filter === 'unread' ? '?filter=unread' : ''}`,
-            );
+    <ListPage title={t('followed.title')} titleRef={heading}>
+      <ListFilter
+        label={t('followed.filters')}
+        value={unreadOnly ? 'unread' : 'all'}
+        choices={[
+          { value: 'all', label: t('followed.all') },
+          { value: 'unread', label: t('followed.unread') },
+        ]}
+        onChange={(filter) => {
+          navigate(
+            `${href('followed', { slug: workspace.slug })}${filter === 'unread' ? '?filter=unread' : ''}`,
+          );
+        }}
+      />
+      {query.isError && (
+        <ErrorState
+          framed
+          title={t(query.data === undefined ? 'followed.error' : 'followed.refreshError')}
+          body={t('followed.errorBody')}
+          retryLabel={t('common.retry')}
+          onRetry={() => {
+            if (query.isFetchNextPageError) void query.fetchNextPage();
+            else void query.refetch();
           }}
         />
-        {query.isError && (
-          <ErrorState
-            framed
-            title={t(query.data === undefined ? 'followed.error' : 'followed.refreshError')}
-            body={t('followed.errorBody')}
-            retryLabel={t('common.retry')}
-            onRetry={() => {
-              if (query.isFetchNextPageError) void query.fetchNextPage();
-              else void query.refetch();
+      )}
+      {query.isPending ? (
+        <ListSkeleton label={t('followed.loading')} />
+      ) : items.length === 0 && !query.isError ? (
+        <GlyphEmptyState
+          glyph="notifications"
+          tone="accent"
+          title={t(unreadOnly ? 'followed.emptyUnread' : 'followed.empty')}
+          body={t('followed.emptyBody')}
+        />
+      ) : (
+        items.length > 0 && (
+          <ListCard label={t('followed.title')}>
+            {items.map((item, index) => (
+              <Row
+                key={item.root.id}
+                item={item}
+                channel={byId.get(item.root.channelId)}
+                rowRef={(node) => {
+                  if (node === null) rows.current.delete(item.root.id);
+                  else rows.current.set(item.root.id, node);
+                }}
+                moveFocus={() => {
+                  const next = items[index + 1] ?? items[index - 1];
+                  (next === undefined
+                    ? heading.current
+                    : rows.current.get(next.root.id)?.querySelector<HTMLAnchorElement>('a')
+                  )?.focus();
+                }}
+              />
+            ))}
+          </ListCard>
+        )
+      )}
+      {query.hasNextPage && !query.isFetchNextPageError && (
+        <div className="flex justify-center">
+          <Button
+            variant="secondary"
+            busy={query.isFetchingNextPage}
+            onClick={() => {
+              void query.fetchNextPage();
             }}
-          />
-        )}
-        {query.isPending ? (
-          <ListSkeleton label={t('followed.loading')} />
-        ) : items.length === 0 && !query.isError ? (
-          <GlyphEmptyState
-            glyph="notifications"
-            tone="accent"
-            title={t(unreadOnly ? 'followed.emptyUnread' : 'followed.empty')}
-            body={t('followed.emptyBody')}
-          />
-        ) : (
-          items.length > 0 && (
-            <ListCard label={t('followed.title')}>
-              {items.map((item, index) => (
-                <Row
-                  key={item.root.id}
-                  item={item}
-                  channel={byId.get(item.root.channelId)}
-                  rowRef={(node) => {
-                    if (node === null) rows.current.delete(item.root.id);
-                    else rows.current.set(item.root.id, node);
-                  }}
-                  moveFocus={() => {
-                    const next = items[index + 1] ?? items[index - 1];
-                    (next === undefined
-                      ? heading.current
-                      : rows.current.get(next.root.id)?.querySelector<HTMLAnchorElement>('a')
-                    )?.focus();
-                  }}
-                />
-              ))}
-            </ListCard>
-          )
-        )}
-        {query.hasNextPage && !query.isFetchNextPageError && (
-          <div className="flex justify-center">
-            <Button
-              variant="secondary"
-              busy={query.isFetchingNextPage}
-              onClick={() => {
-                void query.fetchNextPage();
-              }}
-            >
-              {t('followed.more')}
-            </Button>
-          </div>
-        )}
-      </ListColumn>
-    </>
+          >
+            {t('followed.more')}
+          </Button>
+        </div>
+      )}
+    </ListPage>
   );
 };

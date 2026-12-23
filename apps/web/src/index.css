@@ -1619,9 +1619,7 @@
  * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
  */
 @utility work-dash-head {
-  --dash-head-title: var(--text-3xl);
   --dash-head-icon: var(--size-dash-head-icon);
-  --dash-head-track: var(--tracking-tightest);
   container: dash-head / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1638,11 +1636,6 @@
   & h1 {
     grid-area: title;
     min-width: 0;
-    margin: 0;
-    font-size: var(--dash-head-title);
-    line-height: var(--space-8);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--dash-head-track);
   }
   & [data-d~='sub'] {
     grid-area: sentence;
@@ -1694,14 +1687,6 @@
       'actions'
       'sentence';
     row-gap: var(--space-3);
-    & h1 {
-      position: absolute;
-      width: var(--space-hair);
-      height: var(--space-hair);
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
     & [data-d~='sub'] {
       margin-top: 0;
     }

@@ -53,7 +53,8 @@ import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
 import { SegmentTrack } from './parts/segment-track';
 import { preloadable } from './parts/preloadable';
-import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { PageTitle } from '../../ui/page-head';
+import { WorkPage } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
@@ -545,15 +546,16 @@ export const OverviewScreen = (): React.JSX.Element => {
   );
   // While the overview is read, the head has the controls it most likely will: no row of it moves when the answer lands.
   const headFull = rows.length > 0 || overview.isPending;
+  const title = review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title');
   return (
-    <WorkPage title={t('projects.overview.title')}>
+    <WorkPage title={title}>
       {/* The Overview's head (spec v1.6 §2): the title, one line that names the filters and the week, and one row of actions. It
           holds still while the views morph. */}
       <div className="work-dash-head" data-d="dash-head">
         <div data-d="head-text">
-          <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
-            {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
-          </h1>
+          <PageTitle barred titleRef={heading}>
+            {title}
+          </PageTitle>
           {overview.isPending ? (
             // While the overview is read the head is drawn as it will stand, so nothing under it moves when it lands.
             <div key="pending-line" data-d="sub" aria-hidden="true">

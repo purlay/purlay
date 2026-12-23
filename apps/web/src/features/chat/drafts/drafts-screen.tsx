@@ -13,7 +13,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
 import type { Channel, Message } from '@purlay/types';
-import { Icon, type GlyphName } from '../../../components/icon';
+import type { GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
 import { keys } from '../../../data/keys';
 import { useChannels } from '../../../data/queries';
@@ -25,22 +25,19 @@ import { cn } from '../../../ui/cn';
 import { IconButton } from '../../../ui/icon-button';
 import {
   ListCard,
-  ListColumn,
   ListFilter,
   ListSkeleton,
   listButtonClasses,
   listRowClasses,
-  ListHeader,
 } from '../../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
-import { HeaderTile } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ComposerPortsContext, browserPorts } from '../composer/composer-ports';
 import { listDrafts, writeDraft, type Draft } from '../composer/drafts';
 import { useMessageText } from '../../content/github-event';
 import { useRunsIfAny, useSession } from '../../session/session';
-import { NavToggle } from '../../shell/nav';
+import { ListPage } from '../../shell/list-page';
 import { Place } from './place';
 import { useScheduledMessages } from '../scheduled/use-scheduled-messages';
 import { useWorkspace } from '../../shell/workspace';
@@ -288,45 +285,32 @@ export const DraftsScreen = (): React.JSX.Element => {
       ? t('drafts.tab.scheduledCount', { count })
       : t(`drafts.tab.${choice}`);
   return (
-    <>
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <HeaderTile>
-            <Icon name="edit" size="lg" />
-          </HeaderTile>
-          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-            {t('drafts.title')}
-          </h1>
-        </div>
-      </ListHeader>
-      <ListColumn>
-        <ListFilter
-          label={t('drafts.tabs')}
-          value={tab}
-          choices={tabs.map((choice) => ({
-            value: choice,
-            label: tabLabel(choice),
-            glyph: TAB_GLYPH[choice],
-          }))}
-          onChange={(choice) => {
-            setTab(choice);
-            // The list has no push: opening the tab is a reason to ask again.
-            if (choice === 'scheduled') void scheduled.refetch();
-          }}
-        />
-        {channels.isPending ? (
-          <ListSkeleton label={t('drafts.loading')} />
-        ) : tab === 'drafts' ? (
-          <Drafts byId={byId} />
-        ) : tab === 'sent' ? (
-          <Sent byId={byId} />
-        ) : (
-          <Suspense fallback={<ListSkeleton label={t('scheduled.loading')} />}>
-            <ScheduledList query={scheduled} byId={byId} />
-          </Suspense>
-        )}
-      </ListColumn>
-    </>
+    <ListPage title={t('drafts.title')}>
+      <ListFilter
+        label={t('drafts.tabs')}
+        value={tab}
+        choices={tabs.map((choice) => ({
+          value: choice,
+          label: tabLabel(choice),
+          glyph: TAB_GLYPH[choice],
+        }))}
+        onChange={(choice) => {
+          setTab(choice);
+          // The list has no push: opening the tab is a reason to ask again.
+          if (choice === 'scheduled') void scheduled.refetch();
+        }}
+      />
+      {channels.isPending ? (
+        <ListSkeleton label={t('drafts.loading')} />
+      ) : tab === 'drafts' ? (
+        <Drafts byId={byId} />
+      ) : tab === 'sent' ? (
+        <Sent byId={byId} />
+      ) : (
+        <Suspense fallback={<ListSkeleton label={t('scheduled.loading')} />}>
+          <ScheduledList query={scheduled} byId={byId} />
+        </Suspense>
+      )}
+    </ListPage>
   );
 };

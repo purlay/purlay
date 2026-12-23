@@ -12,7 +12,6 @@ export type __PASCAL__Screens = ModuleScreens<typeof routes>;
 export const __CAMEL__ = defineModule({
   id: '__ID__',
   load: () => import('./__ID__-screen'),
-  waiting: 'plain',
   routes,
   rail: [{ route: '__CAMEL__', glyph: 'bullet-list', label: '__ID__.title', door: true }],
   palette: [{ route: '__CAMEL__', glyph: 'bullet-list', label: '__ID__.title' }],

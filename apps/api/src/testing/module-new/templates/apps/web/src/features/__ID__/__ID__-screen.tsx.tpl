@@ -11,19 +11,18 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __UPPER___TITLE_MAX } from '@purlay/types';
-import { Icon } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
-import { ListCard, ListColumn, listRowClasses } from '../../ui/list-column';
+import { ListCard, listRowClasses } from '../../ui/list-column';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
 import { TextField } from '../../ui/text-field';
 import { useToast } from '../../ui/toast';
-import { NavToggle } from '../shell/nav';
+import { ListPage } from '../shell/list-page';
 import { useWorkspace } from '../shell/workspace';
 import type { __PASCAL__Screens } from './manifest';
 
@@ -139,22 +138,10 @@ export const __PASCAL__Screen = (): React.JSX.Element => {
 
   return (
     <div data-screen={__UPPER___SCREEN} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-header shrink-0 items-center gap-3 border-b-hairline border-border-subtle pr-4 pl-6 max-narrow:pl-4">
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <span
-            aria-hidden="true"
-            className="inline-flex shrink-0 text-ink-subtle max-narrow:hidden"
-          >
-            <Icon name="bullet-list" size="lg" />
-          </span>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('__ID__.title')}</h1>
-        </div>
-      </header>
-      <ListColumn>
+      <ListPage title={t('__ID__.title')}>
         <New__PASCAL__Item key={workspace.id} />
         {body}
-      </ListColumn>
+      </ListPage>
     </div>
   );
 };

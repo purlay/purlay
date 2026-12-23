@@ -10,8 +10,9 @@
  * module costs one chunk to a person who opens such an address; `ModuleGate` still shows it as not found. A failed
  * request is forgotten, so the next door asks again.
  *
- * The stand-in is part of what a cold load is measured to: a `bar` module's is the shell's own `ScreenBar`, which
- * holds the navigation toggle on a narrow window, and without it the frame is late (123 ms to 200 ms narrow).
+ * The stand-in is part of what a cold load is measured to: it has the shell's own `ScreenBar`, which holds the
+ * navigation toggle on a narrow window, and without it the frame is late (123 ms to 200 ms narrow). The bar is the one
+ * the screen will have, so nothing moves when it comes (#2353).
  */
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import { ModuleGate } from '../features/shell/module-gate';
@@ -24,6 +25,8 @@ import { LoadingStatus, Skeleton } from '../ui/skeleton';
 import { chunkOf } from './chunk';
 
 type Params = Readonly<Record<string, string>> & { readonly slug: string };
+/** What the screen will have over it on a narrow window: a conversation's header, or a page's bar. */
+type Under = 'conversation' | 'page';
 type Screen = LazyExoticComponent<ComponentType<{ readonly params: Params }>>;
 
 const MANIFESTS: readonly ModuleManifest[] = MODULES;
@@ -60,35 +63,35 @@ export const screenOf = (
   return screen as ComponentType<{ readonly params: Params }>;
 };
 
-const SCREENS = new Map<string, { readonly screen: Screen; readonly waiting: 'bar' | 'plain' }>(
+const SCREENS = new Map<string, { readonly screen: Screen; readonly under: Under }>(
   MANIFESTS.flatMap((module) =>
     Object.keys(module.routes).map((route) => {
       const screen = lazy(async () => ({
         default: screenOf(await moduleChunk(module.id).get(), module.id, route),
       }));
-      return [route, { screen, waiting: module.waiting }] as const;
+      const under = module.conversations?.includes(route) === true ? 'conversation' : 'page';
+      return [route, { screen, under }] as const;
     }),
   ),
 );
 
-/** What stands in for a screen: for `bar`, the shell's bar and the skeleton a screen draws while its own data comes. */
-export const Waiting = ({ kind }: { readonly kind: 'bar' | 'plain' }): React.JSX.Element => {
+/** What stands in for a screen: its bar, and the skeleton a screen of its kind draws while its own data comes. */
+export const Waiting = ({ under }: { readonly under: Under }): React.JSX.Element => {
   const { t } = useI18n();
-  if (kind === 'plain') {
-    return (
-      <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3 p-10">
-        <Skeleton />
-        <Skeleton />
-        <Skeleton />
-      </LoadingStatus>
-    );
-  }
   return (
     <>
-      <ScreenBar />
-      <LoadingStatus label={t('common.loading')} className="p-4">
-        <Skeleton className="w-sidebar" />
-      </LoadingStatus>
+      <ScreenBar of={under} />
+      {under === 'page' ? (
+        <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3 p-10">
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+        </LoadingStatus>
+      ) : (
+        <LoadingStatus label={t('common.loading')} className="p-4">
+          <Skeleton className="w-sidebar" />
+        </LoadingStatus>
+      )}
     </>
   );
 };
@@ -101,10 +104,10 @@ interface ModuleRouteProps {
 export const ModuleRoute = ({ name, params }: ModuleRouteProps): React.JSX.Element => {
   const entry = SCREENS.get(name);
   if (entry === undefined) throw new Error(`no module declares the route ${name}`);
-  const { screen: Door, waiting } = entry;
+  const { screen: Door, under } = entry;
   return (
     <ModuleGate route={name}>
-      <Suspense fallback={<Waiting kind={waiting} />}>
+      <Suspense fallback={<Waiting under={under} />}>
         <Door params={params} />
       </Suspense>
     </ModuleGate>

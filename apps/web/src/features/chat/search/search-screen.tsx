@@ -42,16 +42,10 @@ import { cn } from '../../../ui/cn';
 import { Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { TextField } from '../../../ui/text-field';
-import { HeaderTile, useChannelTitle } from '../channel/channel-header';
+import { useChannelTitle } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
-import { NavToggle } from '../../shell/nav';
-import {
-  ListCard,
-  ListColumn,
-  listButtonClasses,
-  listRowClasses,
-  ListHeader,
-} from '../../../ui/list-column';
+import { ListPage } from '../../shell/list-page';
+import { ListCard, listButtonClasses, listRowClasses } from '../../../ui/list-column';
 import { Select } from '../../../ui/select';
 import { useWorkspace } from '../../shell/workspace';
 import { authorOf } from '../../../lib/author';
@@ -367,121 +361,110 @@ const SearchView = ({
   }
 
   return (
-    <>
-      <ListHeader gap="sm">
-        <NavToggle />
-        <HeaderTile>
-          <Icon name="search" size="lg" />
-        </HeaderTile>
-        <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-          {t('search.title')}
-        </h1>
-      </ListHeader>
-      <ListColumn>
-        <form
-          role="search"
-          className="flex flex-col gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 px-5 py-4 shadow-card max-narrow:px-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const asking = operators.lift(draft, current);
-            const refused = searchProblem(asking);
-            setProblem(refused);
-            if (refused === null) show(asking);
+    <ListPage title={t('search.title')}>
+      <form
+        role="search"
+        className="flex flex-col gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 px-5 py-4 shadow-card max-narrow:px-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const asking = operators.lift(draft, current);
+          const refused = searchProblem(asking);
+          setProblem(refused);
+          if (refused === null) show(asking);
+        }}
+      >
+        <TextField
+          label={t('search.label')}
+          type="search"
+          value={draft}
+          autoComplete="off"
+          aria-busy={searching}
+          {...(problem !== null
+            ? { error: problemText(t, problem) }
+            : {
+                hint: searching ? t('search.searching') : hintFor(t, narrowed, author),
+              })}
+          onChange={(event) => {
+            setDraft(event.target.value);
           }}
-        >
-          <TextField
-            label={t('search.label')}
-            type="search"
-            value={draft}
-            autoComplete="off"
-            aria-busy={searching}
-            {...(problem !== null
-              ? { error: problemText(t, problem) }
-              : {
-                  hint: searching ? t('search.searching') : hintFor(t, narrowed, author),
-                })}
-            onChange={(event) => {
-              setDraft(event.target.value);
-            }}
-          />
-          {unread.length > 0 && (
-            <div role="status" className="flex flex-col gap-1">
-              {unread.map((each, index) => (
-                <p
-                  key={`${String(index)}:${each.token}`}
-                  className="flex items-start gap-1 text-caption text-warning-text"
-                >
-                  <Icon name="warning" size="sm" />
-                  {t(UNREAD[each.why], { token: each.token, value: each.value })}
-                </p>
-              ))}
-            </div>
-          )}
-          {/* One line on a wide window; on a phone each label sits over its control, full width. */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-narrow:flex-col max-narrow:items-stretch">
-            <div className="flex min-w-0 flex-1 items-center gap-3 max-narrow:flex-col max-narrow:items-stretch max-narrow:gap-1">
-              <label htmlFor={whereId} className="text-label text-ink-muted">
-                {t('search.where')}
-              </label>
-              <Select
-                id={whereId}
-                value={channelId ?? ''}
-                className="min-w-0 flex-1"
-                onChange={(event) => {
-                  const chosen = event.target.value;
-                  go({ channelId: chosen === '' ? null : chosen });
-                }}
-              >
-                <option value="">{t('search.everywhere')}</option>
-                {places.map((place) => (
-                  <option key={place.id} value={place.id}>
-                    {place.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex min-w-0 flex-1 items-center gap-3 max-narrow:flex-col max-narrow:items-stretch max-narrow:gap-1">
-              <span id={fromId} className="text-label text-ink-muted">
-                {t('search.from')}
-              </span>
-              <span className="flex min-w-0 flex-1">
-                <AuthorPicker
-                  labelId={fromId}
-                  members={members.data ?? []}
-                  meId={me.id}
-                  value={authorId}
-                  chosenName={author}
-                  onChange={(chosen) => {
-                    go({ authorId: chosen });
-                  }}
-                />
-              </span>
-            </div>
-          </div>
-          <AdvancedFilters
-            value={filters}
-            onChange={(next) => {
-              go({ filters: next });
-            }}
-          />
-          <OperatorHelp />
-          <div className="flex justify-end">
-            <Button type="submit" variant="primary">
-              {t('search.run')}
-            </Button>
-          </div>
-        </form>
-        <SavedSearches
-          criteria={{
-            q: asked,
-            ...filters,
-            ...(channelId === null ? {} : { channelId }),
-            ...(authorId === null ? {} : { senderId: authorId }),
-          }}
-          active={active}
         />
-        {body}
-      </ListColumn>
-    </>
+        {unread.length > 0 && (
+          <div role="status" className="flex flex-col gap-1">
+            {unread.map((each, index) => (
+              <p
+                key={`${String(index)}:${each.token}`}
+                className="flex items-start gap-1 text-caption text-warning-text"
+              >
+                <Icon name="warning" size="sm" />
+                {t(UNREAD[each.why], { token: each.token, value: each.value })}
+              </p>
+            ))}
+          </div>
+        )}
+        {/* One line on a wide window; on a phone each label sits over its control, full width. */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-narrow:flex-col max-narrow:items-stretch">
+          <div className="flex min-w-0 flex-1 items-center gap-3 max-narrow:flex-col max-narrow:items-stretch max-narrow:gap-1">
+            <label htmlFor={whereId} className="text-label text-ink-muted">
+              {t('search.where')}
+            </label>
+            <Select
+              id={whereId}
+              value={channelId ?? ''}
+              className="min-w-0 flex-1"
+              onChange={(event) => {
+                const chosen = event.target.value;
+                go({ channelId: chosen === '' ? null : chosen });
+              }}
+            >
+              <option value="">{t('search.everywhere')}</option>
+              {places.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-3 max-narrow:flex-col max-narrow:items-stretch max-narrow:gap-1">
+            <span id={fromId} className="text-label text-ink-muted">
+              {t('search.from')}
+            </span>
+            <span className="flex min-w-0 flex-1">
+              <AuthorPicker
+                labelId={fromId}
+                members={members.data ?? []}
+                meId={me.id}
+                value={authorId}
+                chosenName={author}
+                onChange={(chosen) => {
+                  go({ authorId: chosen });
+                }}
+              />
+            </span>
+          </div>
+        </div>
+        <AdvancedFilters
+          value={filters}
+          onChange={(next) => {
+            go({ filters: next });
+          }}
+        />
+        <OperatorHelp />
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary">
+            {t('search.run')}
+          </Button>
+        </div>
+      </form>
+      <SavedSearches
+        criteria={{
+          q: asked,
+          ...filters,
+          ...(channelId === null ? {} : { channelId }),
+          ...(authorId === null ? {} : { senderId: authorId }),
+        }}
+        active={active}
+      />
+      {body}
+    </ListPage>
   );
 };

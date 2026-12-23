@@ -1080,8 +1080,8 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'web-module-waiting-without-the-shell-bar',
     why: 'a chat screen’s stand-in has no shell bar, so a narrow window has no navigation toggle while the chunk loads and a cold load is measured late',
     file: 'apps/web/src/app/module-route.tsx',
-    find: "if (kind === 'plain') {",
-    replace: 'if (true as boolean) {',
+    find: '      <ScreenBar of={under} />\n',
+    replace: '',
     tests: ['apps/web/src/app/module-route.test.tsx'],
   },
   {

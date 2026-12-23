@@ -44,7 +44,8 @@ import {
   WorkMenuNote,
   WorkMenuSeparator,
 } from './parts/work-menu';
-import { crumbLinkClasses, pageTitleClasses } from './parts/work-page';
+import { PageTitle, pageTitleClasses } from '../../ui/page-head';
+import { crumbLinkClasses } from './parts/work-page';
 import { SkeletonBar } from './parts/work-states';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
@@ -310,9 +311,7 @@ export const ProjectHead = ({
       />
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h1 tabIndex={-1} className={pageTitleClasses}>
-            {titleWords(project.name)}
-          </h1>
+          <PageTitle>{titleWords(project.name)}</PageTitle>
           <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-3">
             {/* The overview's read says the health and the stage, and may land after the project: their places wait as bars
                 so the line does not grow, or wrap on a phone, when it lands (D-441). */}

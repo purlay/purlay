@@ -435,8 +435,8 @@ tables every request reads, and nobody has felt the cost of leaving them. They a
 the module's `id`; `load`, an `import()` of its chunk, which exports one screen for each route; its routes (path
 patterns, all inside `/w/:slug`); the places it puts on the rail and in the palette; its shortcut rows; its settings
 pages; the audit actions it records (`auditActions`, the same list the API's manifest reads, D-265); whether its chunk is
-asked for in the first commit (`preload`); and what stands in for a screen while the
-chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone). The list of manifests is
+asked for in the first commit (`preload`); and which of its screens have a conversation's header (`conversations`): what
+stands in for a screen while the chunk comes has the bar the screen will have, that header's or a page's (D-487). The list of manifests is
 `apps/web/src/modules/registry.ts`, and nothing else names a module to the shell:
 
 - **Router.** The route table is the core's routes and every manifest's, merged, so `RouteName`, `href()` and the
@@ -954,8 +954,8 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
 - **Its UI is under `apps/web/src/features/<id>/`, beside the manifest, and imports itself and what is shared** (`ui/`, `lib/`, `data/`, the core's `session`, `shell` and `router`), never another module's folder; if the core or another module needs a piece of it, the piece is not the module's and moves to `ui/` or `lib/`. `web-fences.test.ts` and the lint fail for an import between modules or one of the core's that is not the registry's manifest (D-277); `budget:web` holds every file of the folder out of the initial chunks without a line to add.
 - `apps/web/src/features/<id>/manifest.ts`: data and one loader, no component: the `id`; `load`, one `import()` of the
   module's chunk through `chunkOf` (`app/chunk.ts`), which exports a screen for each route; the routes (inside
-  `/w/:slug`), the rail and palette places, shortcut rows and settings pages, `preload`, and `waiting` (the stand-in
-  while the chunk comes). One line in `apps/web/src/modules/registry.ts` lists it. The router, the outlet, the rail, the
+  `/w/:slug`), the rail and palette places, shortcut rows and settings pages, `preload`, and `conversations` (the
+  screens that wait under a conversation's header, not a page's bar). One line in `apps/web/src/modules/registry.ts` lists it. The router, the outlet, the rail, the
   palette, the shortcuts and the settings read the manifest; nothing else names the module to the shell, and
   `registry.test.tsx` fails for a route the router does not know, a rail entry for another module's route, a palette
   place that is not the module's own, or a manifest the registry does not list.

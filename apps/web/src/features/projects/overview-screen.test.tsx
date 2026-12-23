@@ -1072,6 +1072,21 @@ describe('the Overview’s two views, its review switch and New item', () => {
     expect(tab(view, 'dashboard').getAttribute('aria-selected')).toBe('true');
   });
 
+  test('the narrow window’s bar and the page’s heading say one name, the Weekly review’s while it is on (#2353)', async () => {
+    const view = await visit('/w/acme/projects', serving(), undefined, 'dashboard');
+    const main = within(view.getByRole('main'));
+    // The bar's words are hidden from a screen reader, which has the heading.
+    const names = (name: string): (string | number | null)[] => [
+      main.getByRole('heading', { level: 1 }).textContent,
+      main.queryAllByText(name, { selector: 'span[aria-hidden="true"]' }).length,
+    ];
+    expect(names('Overview')).toEqual(['Overview', 1]);
+    await person().click(main.getByRole('switch'));
+    await settle();
+    expect(names('Weekly review')).toEqual(['Weekly review', 1]);
+    expect(names('Overview')).toEqual(['Weekly review', 0]);
+  });
+
   test('an address asking for New item opens its dialog, and closing it leaves the address without it', async () => {
     const view = await visit('/w/acme/projects?new=item');
     const dialog = await view.findByRole('dialog');

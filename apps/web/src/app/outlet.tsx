@@ -29,7 +29,7 @@ import { useRoute } from '../router/router-provider';
 import { isModuleMatch, moduleOf, type Match } from '../router/routes';
 import { Skeleton, LoadingStatus } from '../ui/skeleton';
 import { Main } from '../ui/main';
-import { ModuleRoute, warmModule } from './module-route';
+import { ModuleRoute, Waiting, warmModule } from './module-route';
 import { LazyNativeSignInScreen } from '../features/native/load';
 import { LazyAdministration, LazySettingsScreen } from '../features/settings/load';
 import { LazySetupScreen, LazyVerifyScreen } from '../features/setup/load';
@@ -241,7 +241,7 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
     case 'updates':
       return shelled(
         match.params.slug,
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<Waiting under="page" />}>
           <UpdatesScreen />
         </Suspense>,
       );

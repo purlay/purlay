@@ -25,16 +25,16 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
-import { ListCard, ListColumn, ListSkeleton, ListHeader } from '../../../ui/list-column';
+import { ListCard, ListSkeleton } from '../../../ui/list-column';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
-import { HeaderTile, useChannelTitle } from '../channel/channel-header';
+import { useChannelTitle } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { renderContent } from '../../content/render-content';
 import { authorOf } from '../../../lib/author';
 import { useSession } from '../../session/session';
-import { NavToggle } from '../../shell/nav';
+import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
 import { waitingChannels } from './waiting';
 import { BlockedMessageNote } from '../profile/block-person';
@@ -363,46 +363,33 @@ export const UnreadsScreen = (): React.JSX.Element => {
     [members],
   );
   return (
-    <>
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <HeaderTile>
-            <Icon name="channels" size="lg" />
-          </HeaderTile>
-          <h1 className="whitespace-nowrap text-page-title max-phone:text-page-title-narrow text-ink">
-            {t('unreads.title')}
-          </h1>
+    <ListPage title={t('unreads.title')}>
+      {channels.isPending ? (
+        <ListSkeleton label={t('unreads.loading')} />
+      ) : channels.isError ? (
+        <ErrorState
+          framed
+          title={t('unreads.failed')}
+          body={t('unreads.failedBody')}
+          retryLabel={t('common.retry')}
+          onRetry={() => {
+            void channels.refetch();
+          }}
+        />
+      ) : waiting.length === 0 ? (
+        <GlyphEmptyState
+          glyph="confirm"
+          tone="success"
+          title={t('unreads.empty.title')}
+          body={t('unreads.empty.body')}
+        />
+      ) : (
+        <div className="flex flex-col gap-6">
+          {waiting.map((channel) => (
+            <ChannelUnreads key={channel.id} channel={channel} names={names} />
+          ))}
         </div>
-      </ListHeader>
-      <ListColumn>
-        {channels.isPending ? (
-          <ListSkeleton label={t('unreads.loading')} />
-        ) : channels.isError ? (
-          <ErrorState
-            framed
-            title={t('unreads.failed')}
-            body={t('unreads.failedBody')}
-            retryLabel={t('common.retry')}
-            onRetry={() => {
-              void channels.refetch();
-            }}
-          />
-        ) : waiting.length === 0 ? (
-          <GlyphEmptyState
-            glyph="confirm"
-            tone="success"
-            title={t('unreads.empty.title')}
-            body={t('unreads.empty.body')}
-          />
-        ) : (
-          <div className="flex flex-col gap-6">
-            {waiting.map((channel) => (
-              <ChannelUnreads key={channel.id} channel={channel} names={names} />
-            ))}
-          </div>
-        )}
-      </ListColumn>
-    </>
+      )}
+    </ListPage>
   );
 };

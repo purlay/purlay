@@ -18,11 +18,11 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { itemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { cn } from '../../ui/cn';
 import { useWorkspace } from '../shell/workspace';
 import { PanelWaiting } from './parts/panel-waiting';
 import { workButtonClasses } from './parts/work-button';
-import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { PageTitle } from '../../ui/page-head';
+import { WorkPage } from './parts/work-page';
 import { WorkError } from './parts/work-states';
 import { ProjectHeadWaiting } from './project-head';
 import { useProjectsApi } from './projects-api';
@@ -64,9 +64,9 @@ const ItemRoute = ({
     const gone = failureKey(codeOf(item.error)) === 'failure.gone';
     return (
       <WorkPage title={t('projects.opened.title')}>
-        <h1 ref={failedTitle} tabIndex={-1} className={cn(pageTitleClasses, 'outline-none')}>
+        <PageTitle barred titleRef={failedTitle}>
           {t('projects.opened.title')}
-        </h1>
+        </PageTitle>
         {gone ? (
           <div className="mt-6 flex flex-col items-start gap-3">
             <p role="status" className="m-0 text-row text-ink-secondary">

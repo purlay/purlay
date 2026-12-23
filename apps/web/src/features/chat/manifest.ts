@@ -25,9 +25,8 @@ export const chat = defineModule({
   load: () => import('./chat'),
   // The channel is where a person lands: the chunk is asked for before anything waits on it.
   preload: true,
-  // The shell's bar holds the navigation toggle on a narrow window, the frame a cold load is measured to.
-  waiting: 'bar',
   routes,
+  conversations: ['channel'],
   rail: [
     // Chat's door: the workspace's front door, which opens the channel you were last in.
     { route: 'workspace', glyph: 'channels', label: 'rail.chat', door: true },

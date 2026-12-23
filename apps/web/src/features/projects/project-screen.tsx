@@ -61,7 +61,8 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from './parts/work-menu';
-import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { PageTitle, pageTitleClasses } from '../../ui/page-head';
+import { WorkPage } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { hueOfTone } from './parts/pill';
 import { SkeletonBoard } from './views/board-skeleton';
@@ -1510,7 +1511,7 @@ const WorkScreen = ({
     return (
       <WorkPage title={t('projects.work.gone.title')}>
         <div data-screen="project" className="flex flex-col items-start gap-3">
-          <h1 className={pageTitleClasses}>{t('projects.work.gone.title')}</h1>
+          <PageTitle barred>{t('projects.work.gone.title')}</PageTitle>
           <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
           <Link
             to="projectsOverview"

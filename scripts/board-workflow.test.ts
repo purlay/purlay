@@ -48,11 +48,13 @@ describe('board workflow', () => {
       'demilestoned',
       'typed',
       'untyped',
+      'field_added',
+      'field_removed',
     ]);
     expect(text).toContain('types: [opened, reopened, closed, ready_for_review, edited]');
   });
 
-  test('a label or an edited text does not start a write of the whole board', () => {
+  test('a label, a priority or an edited text does not start a write of the whole board', () => {
     expect(job('stages')).toContain(
       `contains(fromJSON('["opened","assigned","unassigned","closed","reopened","typed","untyped"]'), github.event.action)`,
     );

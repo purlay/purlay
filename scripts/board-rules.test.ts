@@ -101,10 +101,15 @@ describe('claimRefusal', () => {
       'a priority (Urgent, High, Medium or Low) and an effort (Low, Medium or High)',
     ],
     [{ effort: 'Huge' }, 'an effort (Low, Medium or High)'],
-  ])('an issue nobody weighed is refused, and what it lacks is named: %o', (over, lacks) => {
-    const i = weighedIssue({ number: 1, ...over });
-    expect(claimRefusal(i, world(i), 'me')?.reason).toBe(`#1 still needs ${lacks}`);
-  });
+  ])(
+    'an issue nobody weighed is refused, and what it lacks and where that is set are named: %o',
+    (over, lacks) => {
+      const i = weighedIssue({ number: 1, ...over });
+      expect(claimRefusal(i, world(i), 'me')?.reason).toBe(
+        `#1 still needs ${lacks}, set in the right-hand column of the issue's page`,
+      );
+    },
+  );
   test('an issue already held by me is accepted again', () => {
     const i = issue({ number: 1, assignees: ['me'] });
     expect(claimRefusal(i, world(i), 'me')).toBeNull();

@@ -31,6 +31,9 @@ on:
       - demilestoned
       - typed
       - untyped
+      # A priority or an effort that is set, changed or cleared.
+      - field_added
+      - field_removed
   pull_request:
     types: [opened, reopened, closed, ready_for_review, edited]
   schedule:

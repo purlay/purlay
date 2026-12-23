@@ -183,5 +183,5 @@ the refusal to the dialog's frame (`conflictOpen`), on the 5 000-item List. Meas
     - The save's own line (`cellSaved` at 4× CPU, three runs each, on one machine) is unchanged. Without the fade:
       p50 19.9–22.6 ms, p95 22.5–27.8 ms. With it: p50 20.3–24.5 ms, p95 22.3–28.9 ms.
 
-**Cost of reversing.** One pull request in the web: drop the editors from `tree-row.tsx`, the edit state from `tree-view.tsx`
-and the grip test from the row's `onPointerDown`; nothing is stored and the API is unchanged.
+**Cost of reversing.** One pull request in the web: drop the editors from `list-cells.tsx` and
+`list-title-cell.tsx`, the edit state (`use-cell-editing.ts`) and the grip test from the row's `onPointerDown` (`list-item-row.tsx`); nothing is stored and the API is unchanged.

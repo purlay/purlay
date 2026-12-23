@@ -147,9 +147,9 @@ conflict note, the phone's card, the docs); each adds its line here.
 - **"—" in every empty cell (#2025's first idea):** a column of dashes is noise the eye reads; blank with a hint and a spoken
   name says the same with nothing to read.
 
-**Cost of reversing.** Each point is a class or a small component in `tree-row.tsx`, `pill.tsx`, `label-chip.tsx` and
-`blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`, `group-head.tsx` and `list-totals.tsx`
-and the heading's height in `tree-view.tsx`; L3's in `index.css` (the well, `row-fill-*`, `row-quick-fade`) and the row's
+**Cost of reversing.** Each point is a class or a small component in the row's cells (`list-cells.tsx`, `list-title-cell.tsx`),
+`pill.tsx`, `label-chip.tsx` and `blocked-chip.tsx`, and one token value; L2's in `list-columns.ts`, `sort-head.tsx`,
+`group-head.tsx` and `list-totals.tsx` and the heading's height in `use-line-heights.ts`; L3's in `index.css` (the well, `row-fill-*`, `row-quick-fade`) and the row's
 classes in `tree-row.tsx`; L4's in `work-menu.tsx` (`inCell`, `CellKey`, `focusChosen`), `row-parts.tsx` (`underCell`) and
-`cell-choice-editors.tsx`; L6's the phone classes and the line under the title in `tree-row.tsx`, `data-nested` in
-`tree-view.tsx` and the `row-phone` text style (#2093). Putting them back is an hour, with the tests and the List's visual baselines.
+`cell-choice-editors.tsx`; L6's the phone classes and the line under the title in `list-title-cell.tsx`, `data-nested` in
+`list-grid.tsx` and the `row-phone` text style (#2093). Putting them back is an hour, with the tests and the List's visual baselines.

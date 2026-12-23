@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import {
   AREAS,
   areaDirectory,
@@ -69,6 +71,13 @@ describe('who owns a path', () => {
 describe('the areas are the whole suite', () => {
   const files = testFilesOnDisk();
   const of = (area: string): string[] => files.filter((file) => areaOfTest(file) === area);
+  /** Every file under a directory that Bun could take for a test: by its language alone, not by how a test is named. */
+  const sourcesUnder = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : sourcesUnder(path);
+      return /\.[cm]?[jt]sx?$/.test(entry.name) ? [path] : [];
+    });
 
   test('every test file on disk belongs to an area', () => {
     expect(files.filter((file) => areaOfTest(file) === undefined)).toEqual([]);
@@ -92,25 +101,31 @@ describe('the areas are the whole suite', () => {
     expect(of('scripts')).toContain('scripts/test-area.test.ts');
   });
 
-  // The count that matters is Bun's: it finds the files by its own rules, and the areas must name the same ones.
+  // The count that matters is Bun's: it finds the files by its own rules, and the areas must name the same ones. It
+  // finds them by name, so it is asked over a tree of empty files with every source’s name: over the real ones it
+  // loads each file it finds, fifteen seconds of every suite's imports to count them, past its limit on a slow runner (#2119).
   test('Bun finds exactly as many test files as the areas name', () => {
-    const done = Bun.spawnSync(
-      [
-        'bun',
-        '--no-env-file',
-        'test',
-        ...files,
-        '--test-name-pattern',
-        'NO TEST IS NAMED LIKE THIS',
-      ],
-      {
-        env: { PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '' },
-        timeout: 80_000,
-      },
-    );
-    const output = `${done.stdout.toString()}${done.stderr.toString()}`;
-    expect(/across (\d+) files/.exec(output)?.[1]).toBe(String(files.length));
-  }, 90_000);
+    const tree = mkdtempSync(join(tmpdir(), 'test-areas-'));
+    try {
+      const roots = [...new Set(files.map((file) => file.split('/')[0] ?? ''))];
+      const sources = roots.flatMap(sourcesUnder);
+      for (const directory of new Set(sources.map((name) => dirname(name))))
+        mkdirSync(join(tree, directory), { recursive: true });
+      for (const name of sources) writeFileSync(join(tree, name), '');
+      const found = (args: readonly string[]): string | undefined => {
+        const done = Bun.spawnSync(['bun', '--no-env-file', 'test', ...args], {
+          cwd: tree,
+          env: { PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '' },
+        });
+        return /across (\d+) files/.exec(`${done.stdout.toString()}${done.stderr.toString()}`)?.[1];
+      };
+      // As CI runs an area, by its files, and as `test:all` runs the whole, by the roots: neither leaves one out.
+      expect(found(files)).toBe(String(files.length));
+      expect(found(roots)).toBe(String(files.length));
+    } finally {
+      rmSync(tree, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('the coverage floor, which bunfig.toml holds and nothing else does', () => {

@@ -118,6 +118,10 @@ const screenMarker = (moduleId: string): string => `screen-of-the-${moduleId}-mo
 const SRC = join(import.meta.dirname, '..', 'apps', 'web', 'src');
 const FEATURES = join(SRC, 'features');
 
+let clientGraph: readonly WebImport[] | undefined;
+/** The client's import graph, parsed out of every file of it: read once a process, when something first needs it. */
+export const clientImports = (): readonly WebImport[] => (clientGraph ??= webImports(SRC));
+
 /** A module of the client: the id its manifest declares, and the file its `load` imports, as a path under `features/`. */
 export interface WebModule {
   readonly id: string;
@@ -153,7 +157,7 @@ export const moduleIds = (features = FEATURES): string[] =>
  */
 export const screenSources = (
   module: WebModule,
-  imports: readonly WebImport[] = webImports(SRC),
+  imports: readonly WebImport[] = clientImports(),
 ): string[] => {
   const resident = staticClosure(
     imports,
@@ -230,8 +234,6 @@ export const moduleProblems = (
   const assets = join(dist, 'assets');
   const files = existsSync(assets) ? readdirSync(assets) : [];
   const modules = webModules(features);
-  // The import graph is read once, when a chunk with a source map first needs it, and not for each chunk and module.
-  let graph = imports;
   const lazyOnly: Record<string, string[]> = {};
   for (const module of modules) {
     if (module.entry === undefined) {
@@ -257,7 +259,7 @@ export const moduleProblems = (
       continue;
     }
     for (const module of modules) {
-      const own = (lazyOnly[module.id] ??= screenSources(module, (graph ??= webImports(SRC))));
+      const own = (lazyOnly[module.id] ??= screenSources(module, imports ?? clientImports()));
       const found = own.filter((only) =>
         sources.some(({ source }) => source.includes(`/src/${only}`)),
       );
@@ -307,7 +309,6 @@ export const moduleChunks = (
   const files = readdirSync(assets).filter((name) => name.endsWith('.js'));
   const initial = new Set(report.chunks.map((chunk) => chunk.file));
   const modules = webModules(features);
-  let graph = imports;
   const lazyOnly: Record<string, string[]> = {};
   const sized = (module: WebModule, file: string, entry: boolean): ModuleChunk => {
     const bytes = readFileSync(join(assets, file));
@@ -331,7 +332,7 @@ export const moduleChunks = (
     if (sources === null || name === undefined) continue;
     for (const module of modules) {
       if (name === entryName(module)) continue;
-      const own = (lazyOnly[module.id] ??= screenSources(module, (graph ??= webImports(SRC))));
+      const own = (lazyOnly[module.id] ??= screenSources(module, imports ?? clientImports()));
       if (own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`)))) {
         found.push(sized(module, file, false));
       }

@@ -332,23 +332,6 @@ export const ancestorsOf = (
   return chain;
 };
 
-/**
- * The siblings that may take the focus of an item that leaves the project: the next, which takes its place, then the one
- * before. In the order they were made, as the List draws them by default.
- */
-export const takingItsPlace = (
-  items: readonly SnapshotItem[],
-  item: SnapshotItem,
-): readonly string[] => {
-  const siblings = items
-    .filter((each) => each.parentId === item.parentId)
-    .toSorted((a, b) => a.number - b.number);
-  const at = siblings.findIndex((each) => each.id === item.id);
-  return [siblings[at + 1], siblings[at - 1]].flatMap((each) =>
-    each === undefined ? [] : [each.id],
-  );
-};
-
 /** The item and every item under it. */
 export const branchOf = (items: readonly SnapshotItem[], itemId: string): Set<string> => {
   const branch = new Set([itemId]);

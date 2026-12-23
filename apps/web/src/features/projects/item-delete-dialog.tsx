@@ -4,10 +4,11 @@ import type { SnapshotItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
+import { takingItsPlace } from './panel-focus';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { removeFromSnapshot } from './project-store';
-import { branchOf, deleteRefusalWords, linksOf, takingItsPlace } from './project-work';
+import { branchOf, deleteRefusalWords, linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import type { ProjectWork } from './views/project-views';
 

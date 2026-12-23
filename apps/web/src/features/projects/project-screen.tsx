@@ -42,7 +42,7 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
-import { commentInSearch, itemInSearch, projectItemHref } from '../../router/project-addresses';
+import { projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
@@ -116,7 +116,7 @@ import {
 } from './projects-api';
 import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
-import { useItemMove } from './moves-under-way';
+import { useMissingItem } from './missing-item';
 import { fallbackOrder, kindGlyph, newItemContext, newItemKindOptions } from './new-item-kinds';
 import { useRememberedChoice } from './parts/remembered-choice';
 import { FieldError } from './parts/work-field';
@@ -1269,20 +1269,9 @@ const WorkScreen = ({
     if (newItemType !== undefined) setAdding(newItemType.id);
   }, [asked, shape, newItemType, go]);
 
-  // An item on its way to another project is not absent, though the items were read again without it: its panel holds it.
-  const move = useItemMove(projectId, openId);
   // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
   // rather than opening nothing and showing the List as if it had been asked for.
-  const absent =
-    openId !== null &&
-    allItems !== undefined &&
-    move?.state !== 'moving' &&
-    !allItems.some((each) => each.id === openId);
-  // A notice's link to an item lands on the items in no project whatever the item (`itemPath`): one that is in a project
-  // opens there, as one moved from here does; only one nowhere to be found is missing.
-  const askable = noProject ? itemInSearch(search) !== null : move?.state === 'moved';
-  const elsewhere = useElsewhere(absent && askable ? openId : null);
-  const missing = absent && (!askable || elsewhere === 'gone');
+  const { absent, missing } = useMissingItem({ projectId, noProject, openId, items: allItems });
   useEffect(() => {
     if (!missing) return;
     show({ tone: 'error', message: t('projects.work.itemMissing') });
@@ -1863,40 +1852,6 @@ const WorkScreen = ({
       </WorkPage>
     </FieldManagementProvider>
   );
-};
-
-/**
- * Whether an item the address names, and the list here does not hold, is elsewhere: in a project, where it is opened instead
- * of here (`replace`, so Back does not come back to a list without it), or gone. `null` asks nothing.
- */
-const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
-  const api = useProjectsApi();
-  const { workspace } = useWorkspace();
-  const { navigate, search } = useRoute();
-  // A comment the address points at is kept through the move: the item's project is where it is shown (D-395).
-  const comment = commentInSearch(search) ?? undefined;
-  const [gone, setGone] = useState<string | null>(null);
-  useEffect(() => {
-    if (itemId === null) return;
-    let live = true;
-    api
-      .workItem(workspace.id, itemId)
-      .then((item) => {
-        if (!live) return;
-        if (item.projectId === null) setGone(itemId);
-        else
-          navigate(projectItemHref(workspace.slug, item.projectId, itemId, comment), {
-            replace: true,
-          });
-      })
-      .catch(() => {
-        if (live) setGone(itemId);
-      });
-    return (): void => {
-      live = false;
-    };
-  }, [api, itemId, comment, navigate, workspace.id, workspace.slug]);
-  return itemId !== null && gone === itemId ? 'gone' : 'looking';
 };
 
 /** A project of the server's, and its snapshot. */

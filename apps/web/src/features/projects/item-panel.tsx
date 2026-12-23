@@ -37,7 +37,7 @@ import { TitleField } from './item-fields';
 import { ItemLinks } from './item-links';
 import { ItemMentions } from './item-mentions';
 import { useMoveToProject } from './item-move-to-project';
-import { useItemMove } from './moves-under-way';
+import { useRowOrMoving } from './moves-under-way';
 import { useMoveUnder } from './item-moves';
 import { ItemMore, ItemPanelHead, ItemPlaceLine, useNeighbours } from './item-panel-head';
 import {
@@ -119,11 +119,7 @@ const ItemPanel = ({
   const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const refusal = usePanelRefusal();
-  // One on its way to another project is held as it was: the items may be read again without it before the move is answered.
-  const move = useItemMove(work.project.id, itemId);
-  const row =
-    work.items.find((each) => each.id === itemId) ??
-    (move?.state === 'moving' ? move.row : undefined);
+  const row = useRowOrMoving(work.project.id, work.items, itemId);
   const full = useQuery({
     queryKey: [...keys.workItems(workspace.id), 'one', itemId],
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),

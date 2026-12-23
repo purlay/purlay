@@ -8,7 +8,7 @@
  */
 import { expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { reactScheduler, settleScheduler } from './dom';
+import { askForEarlyDom, reactScheduler, settleScheduler } from './dom';
 
 const queueWorkThatReadsWindow = (): { readonly ran: () => string } => {
   let seen = 'not run';
@@ -33,4 +33,12 @@ test('without settling, the same work would meet no window — which is what thi
   await GlobalRegistrator.unregister();
   await settleScheduler();
   expect(work.ran()).toBe('undefined');
+});
+
+test('a file with no DOM from before its imports is told to run with --isolate, not given one late (#2180)', async () => {
+  expect(askForEarlyDom).toThrow('Run component tests with --isolate');
+  expect(GlobalRegistrator.isRegistered).toBe(false);
+  GlobalRegistrator.register({ url: 'https://purlay.test/' });
+  expect(askForEarlyDom).not.toThrow();
+  await GlobalRegistrator.unregister();
 });

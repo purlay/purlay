@@ -10,4 +10,12 @@ export const WEB_TESTING: readonly Mutation[] = [
     replace: '  void TEST_DOM_OPTIONS;\n',
     tests: ['apps/web/src/testing/dom-preload.test.tsx'],
   },
+  {
+    id: 'component-file-with-a-late-dom-let-in',
+    why: 'component test files run together without --isolate fail by the hundred for no reason of the code’s, and nothing says that the flag is missing (#2180)',
+    file: 'apps/web/src/testing/dom.ts',
+    find: '  if (!GlobalRegistrator.isRegistered)\n    throw',
+    replace: '  if (false)\n    throw',
+    tests: ['apps/web/src/testing/dom.test.ts'],
+  },
 ];

@@ -12,21 +12,20 @@
  *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
 import type { Locator, Page } from '@playwright/test';
-import { expect, test, type Newcomer } from './fixtures';
+import { expect, test } from './fixtures';
 import { movesVisibly, recordMotion, startedMotion } from './motion';
 import {
   addItem,
   deliveriesWorld,
-  pinToday,
   itemRow,
   makeProject,
   populate,
   projectReady,
   saveViews,
 } from './projects-world';
+import { overviewWorld, RING_SIZES, ringWalk, THEMES } from './ring-walk';
 import { isNarrow, shellReady, uniqueName, wallClock } from './support';
 
-const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 const NON_TEXT = 3;
 
@@ -105,176 +104,6 @@ const shadowLayers = (shadow: string): readonly { inset: boolean; lengths: reado
             Number.parseFloat(match[1] ?? '0'),
           ),
         }));
-
-const RING_SIZES = [
-  { width: 1440, height: 900 },
-  { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-] as const;
-/** Boxes are fractional: a ring is cut when a clipping edge takes more than this off it. */
-const CUT_SLACK = 0.5;
-/** More stops than any Overview screen has: a walk ends where it began, this only bounds a walk that never does. */
-const MOST_STOPS = 200;
-
-/**
- * A workspace of the test's own, as the Overview is drawn for a team: a staged project with work and dates, and stage-less
- * projects with long Turkish names, so Stage progress lists them and Needs attention has its "Start with" lines.
- */
-const overviewWorld = async (
-  newcomer: (label: string) => Promise<Newcomer>,
-): Promise<Newcomer & { readonly slug: string; readonly workspaceId: string }> => {
-  const person = await newcomer('rings');
-  const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
-    name: 'Halka Atölyesi',
-    slug: `halka-${crypto.randomUUID().slice(0, 8)}`,
-  });
-  const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
-    leadId: person.userId,
-  });
-  await populate(person.api, workspace.id, made, person.userId);
-  for (const name of ['Ofis taşıma', 'Çağrı merkezi yazılımının yenilenmesi ve eğitimi'])
-    await makeProject(person.api, workspace, name, {
-      templateId: 'simple-list',
-      leadId: person.userId,
-    });
-  return { ...person, slug: workspace.slug, workspaceId: workspace.id };
-};
-
-/**
- * Tabs through the page from its start until the focus comes back to where it began, and names every stop whose keyboard ring
- * a box cuts: the ring is the focused box grown by its outline (width plus offset, nothing when drawn inward), and a box cuts
- * it when it clips its overflow (or paints only inside itself) and an edge of the ring lies past its padding edge, or past the
- * window's. Only boxes the focused element is laid out in can clip it: an absolutely placed element escapes every static
- * box up to its containing block, a fixed one every box up to a transformed one.
- */
-const ringWalk = async (
-  page: Page,
-  where: string,
-  most = MOST_STOPS,
-): Promise<{ readonly cut: string[]; readonly unscrolled: string[] }> => {
-  await page.evaluate(() => {
-    // Where the walk begins is where it ends: a dialog opens with its first control focused.
-    const seen = new WeakSet<Element>();
-    if (document.activeElement !== null && document.activeElement !== document.body)
-      seen.add(document.activeElement);
-    Reflect.set(window, '__ringSeen', seen);
-  });
-  const cut: string[] = [];
-  const unscrolled: string[] = [];
-  for (let stop = 0; stop < most; stop++) {
-    await page.keyboard.press('Tab');
-    const found = await page.evaluate(async (slack) => {
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      const seen = Reflect.get(window, '__ringSeen') as WeakSet<Element>;
-      const element = document.activeElement;
-      if (!(element instanceof HTMLElement) || element === document.body) return { again: false };
-      if (seen.has(element)) return { again: true };
-      seen.add(element);
-      // A control drawn by its frame (a radio hidden in its tile, `:has(input:focus-visible)`): the frame carries the ring.
-      let ringed: HTMLElement | null = element;
-      if (getComputedStyle(element).opacity === '0') {
-        ringed = element.parentElement;
-        while (ringed !== null && getComputedStyle(ringed).outlineStyle === 'none')
-          ringed = ringed.parentElement;
-      }
-      if (ringed === null) return { again: false };
-      const style = getComputedStyle(ringed);
-      const box = ringed.getBoundingClientRect();
-      // Nothing drawn, or a box kept off the screen for a reader (a skip link at rest).
-      if (style.outlineStyle === 'none' || box.width <= 1 || box.height <= 1)
-        return { again: false };
-      const reach = Math.max(
-        0,
-        Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
-      );
-      const ring = {
-        left: box.left - reach,
-        top: box.top - reach,
-        right: box.right + reach,
-        bottom: box.bottom + reach,
-      };
-      const name = (each: Element): string =>
-        `${each.tagName.toLowerCase()}${each instanceof HTMLElement && each.dataset['d'] !== undefined ? `[${each.dataset['d']}]` : ''}${typeof each.className === 'string' && each.className !== '' ? `.${each.className.split(' ').slice(0, 3).join('.')}` : ''}`;
-      const label = `${name(ringed)} “${(element.getAttribute('aria-label') ?? ringed.textContent).trim().slice(0, 32)}”`;
-      const cuts: string[] = [];
-      const outside: string[] = [];
-      const against = (
-        edge: { left: number; top: number; right: number; bottom: number },
-        by: string,
-        axes: { x: boolean; y: boolean },
-      ): void => {
-        const past = (drawn: typeof ring): string[] =>
-          Object.entries({
-            left: axes.x ? edge.left - drawn.left : 0,
-            right: axes.x ? drawn.right - edge.right : 0,
-            top: axes.y ? edge.top - drawn.top : 0,
-            bottom: axes.y ? drawn.bottom - edge.bottom : 0,
-          })
-            .filter(([, amount]) => amount > slack)
-            .map(([side, amount]) => `${side} ${amount.toFixed(1)}`);
-        // The control itself past the edge is not a ring with too little room: the focus left it out of view.
-        const control = past({
-          left: box.left,
-          top: box.top,
-          right: box.right,
-          bottom: box.bottom,
-        });
-        if (control.length > 0) outside.push(`${control.join(', ')} by ${by}`);
-        else {
-          const sides = past(ring);
-          if (sides.length > 0) cuts.push(`${sides.join(', ')} by ${by}`);
-        }
-      };
-      let escape =
-        style.position === 'absolute' || style.position === 'fixed' ? style.position : '';
-      for (
-        let at = ringed.parentElement;
-        at !== null && at !== document.body && at !== document.documentElement;
-        at = at.parentElement
-      ) {
-        const own = getComputedStyle(at);
-        const holdsFixed = own.transform !== 'none' || own.filter !== 'none';
-        if (escape === 'fixed' && !holdsFixed) continue;
-        if (escape === 'absolute' && own.position === 'static' && !holdsFixed) continue;
-        escape = own.position === 'absolute' || own.position === 'fixed' ? own.position : '';
-        const paints = /paint|strict|content/.test(own.contain);
-        const axes = {
-          x: paints || own.overflowX !== 'visible',
-          y: paints || own.overflowY !== 'visible',
-        };
-        if (!axes.x && !axes.y) continue;
-        const frame = at.getBoundingClientRect();
-        const left = frame.left + at.clientLeft;
-        const top = frame.top + at.clientTop;
-        against(
-          { left, top, right: left + at.clientWidth, bottom: top + at.clientHeight },
-          name(at),
-          axes,
-        );
-      }
-      against(
-        {
-          left: 0,
-          top: 0,
-          right: document.documentElement.clientWidth,
-          bottom: document.documentElement.clientHeight,
-        },
-        'the window',
-        { x: true, y: true },
-      );
-      return {
-        again: false,
-        cut: cuts.length === 0 ? null : `${label}: ${cuts.join('; ')}`,
-        outside: outside.length === 0 ? null : `${label}: ${outside.join('; ')}`,
-      };
-    }, CUT_SLACK);
-    if (found.again) break;
-    if (found.cut !== undefined && found.cut !== null) cut.push(`${where}: ${found.cut}`);
-    if (found.outside !== undefined && found.outside !== null)
-      unscrolled.push(`${where}: ${found.outside}`);
-  }
-  return { cut, unscrolled };
-};
 
 test.describe('projects focus', () => {
   test.beforeEach(({ page }) => {
@@ -589,155 +418,6 @@ test.describe('projects focus', () => {
     expect(box?.height).toBeGreaterThanOrEqual(40);
   });
 
-  test('on the Overview no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
-    newcomer,
-  }) => {
-    test.setTimeout(300_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
-    await expect(page.locator('#w-health')).toBeVisible();
-    const cut: string[] = [];
-    const unscrolled: string[] = [];
-    for (const size of RING_SIZES)
-      for (const theme of THEMES) {
-        await page.setViewportSize(size);
-        await setTheme(page, theme);
-        const where = `${theme}, ${String(size.width)}`;
-        const dashboard = await ringWalk(page, `dashboard, ${where}`);
-        cut.push(...dashboard.cut);
-        unscrolled.push(...dashboard.unscrolled);
-
-        // The export dialog: its tiles, its columns and its preview, which scrolls inside the dialog's body.
-        await page.evaluate(() => {
-          (document.activeElement as HTMLElement | null)?.blur();
-        });
-        await page.getByRole('main').getByRole('button', { name: 'Export' }).click();
-        const dialog = page.getByRole('dialog');
-        await expect(dialog).toBeVisible();
-        const exported = await ringWalk(page, `export dialog, ${where}`, 60);
-        cut.push(...exported.cut);
-        unscrolled.push(...exported.unscrolled);
-        await page.keyboard.press('Escape');
-        await expect(dialog).toBeHidden();
-      }
-    expect(cut, 'every ring is drawn whole').toEqual([]);
-    // A control the focus leaves partly out of view is a scroll the focus did not make, not a ring short of room: named here,
-    // held by the phone filter bar's own test below.
-    test.info().annotations.push({ type: 'left out of view', description: unscrolled.join('\n') });
-  });
-
-  test('in the sheet of the week’s changes no keyboard ring is cut, at 1440 and 390, light and dark (D-375)', async ({
-    newcomer,
-  }) => {
-    test.setTimeout(120_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    // A week of eight recorded lines, so the card shows four and offers the sheet: the server's own week is too young for it.
-    const today = await pinToday(page);
-    await page.goto(`/w/${own.slug}/projects?view=table`);
-    await page.route('**/project-events?*', async (route) => {
-      const real = (await (await route.fetch()).json()) as { projects: { id: string }[] };
-      const overview = (await (
-        await page.request.get(`/api/workspaces/${own.workspaceId}/project-overview?today=${today}`)
-      ).json()) as { rows: { projectId: string; name: string }[] };
-      const projects = overview.rows.slice(0, 2).map((row) => ({
-        id: row.projectId,
-        name: row.name,
-        key: 'WK',
-        leadId: null,
-        templateName: null,
-        archived: false,
-      }));
-      await route.fulfill({
-        json: {
-          ...real,
-          recordedSince: '2026-01-01T00:00:00.000Z',
-          projects,
-          people: [],
-          nextCursor: null,
-          events: Array.from({ length: 8 }, (_, index) => ({
-            id: `0199155c-e${String(900 - index).padStart(3, '0')}-7b7f-8c11-2a4d3f9e1b70`,
-            projectId: projects[index % projects.length]?.id ?? '',
-            occurredAt: `${today}T0${String(index)}:05:00.000Z`,
-            kind: 'health_changed',
-            fromHealth: index % 2 === 0 ? 'on_track' : 'at_risk',
-            toHealth: index % 2 === 0 ? 'at_risk' : 'on_track',
-            cause: index % 2 === 0 ? 'project_window' : 'due_moved',
-            subject: null,
-            fromDate: null,
-            toDate: null,
-            actorId: null,
-          })),
-        },
-      });
-    });
-    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
-    await expect(page.locator('#w-week')).toBeVisible();
-    const cut: string[] = [];
-    for (const size of [RING_SIZES[0], RING_SIZES.at(-1)])
-      for (const theme of THEMES) {
-        if (size === undefined) continue;
-        await page.setViewportSize(size);
-        await setTheme(page, theme);
-        const more = page
-          .locator('#w-week')
-          .getByRole('button', { name: /^Show all \d+ changes$/ });
-        await more.click();
-        const sheet = page.locator('[aria-labelledby="changes-title"]');
-        await expect(sheet).toHaveAttribute('aria-hidden', 'false');
-        cut.push(
-          ...(await ringWalk(page, `changes sheet, ${theme}, ${String(size.width)}`, 20)).cut,
-        );
-        await page.keyboard.press('Escape');
-        await expect(sheet).toHaveAttribute('aria-hidden', 'true');
-        await expect(more).toBeFocused();
-      }
-    expect(cut, 'every ring is drawn whole').toEqual([]);
-  });
-
-  test('in the lists behind Finished, Done this month and Due in 7 days no keyboard ring is cut, at 1440 and 390, light and dark (v1.7 §2)', async ({
-    newcomer,
-  }) => {
-    test.setTimeout(180_000);
-    const person = await newcomer('lists');
-    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
-      name: 'Liste Halkası',
-      slug: `liste-${crypto.randomUUID().slice(0, 8)}`,
-    });
-    const page = await person.page();
-    await page.goto(`/w/${workspace.slug}/projects`);
-    await deliveriesWorld(person.api, workspace, person.userId, await pinToday(page));
-    await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
-    await expect(page.locator('#w-health')).toBeVisible();
-    const cut: string[] = [];
-    for (const size of [RING_SIZES[0], RING_SIZES.at(-1)])
-      for (const theme of THEMES) {
-        if (size === undefined) continue;
-        await page.setViewportSize(size);
-        await setTheme(page, theme);
-        for (const name of [
-          // A phone names a figure by the short label it shows.
-          /^Finished, (last )?7 days/,
-          /^Done this month/,
-          /^Due in (the next )?7 days/,
-        ]) {
-          const opener = page.locator('#w-health').getByRole('button', { name });
-          await opener.click();
-          const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
-          await expect(sheet).toBeVisible();
-          await expect(sheet.locator('[aria-busy="true"]')).toHaveCount(0);
-          cut.push(
-            ...(await ringWalk(page, `${String(name)}, ${theme}, ${String(size.width)}`, 30)).cut,
-          );
-          await page.keyboard.press('Escape');
-          await expect(sheet).toHaveCount(0);
-          await expect(opener).toBeFocused();
-        }
-      }
-    expect(cut, 'every ring is drawn whole').toEqual([]);
-  });
-
   test('the workspace’s day turning under an open list keeps it open, and Escape gives focus back to the figure that opened it (D-422)', async ({
     newcomer,
   }) => {
@@ -826,49 +506,6 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view', async ({
-    newcomer,
-  }) => {
-    // Chromium does not scroll a sideways row for a control already partly in it ("Dates" stayed 136px past the edge): the
-    // dashboard scrolls the focused chip into view itself.
-    test.setTimeout(120_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
-    await expect(page.locator('#w-health')).toBeVisible();
-    const walked = await ringWalk(page, 'dashboard, 390');
-    expect(walked.unscrolled, 'every control the keyboard reaches is whole in view').toEqual([]);
-  });
-
-  test('on the Overview’s Table no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
-    newcomer,
-  }) => {
-    test.setTimeout(300_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    await page.goto(`/w/${own.slug}/projects?view=table`);
-    await expect(page.getByRole('main').getByRole('table')).toBeVisible();
-    const cut: string[] = [];
-    for (const size of RING_SIZES)
-      for (const theme of THEMES) {
-        await page.setViewportSize(size);
-        await setTheme(page, theme);
-        cut.push(...(await ringWalk(page, `table, ${theme}, ${String(size.width)}`)).cut);
-      }
-    // Filtered and sorted (spec v1.7 §3): the line's chips, Clear filters, Group by health, the sorting headers and the
-    // phone's menu are walked too.
-    await page.goto(`/w/${own.slug}/projects?view=table&lead=${own.userId}&sort=due&dir=desc`);
-    await expect(page.locator('[data-d~="tline"] [data-d~="fchip"]')).toBeVisible();
-    for (const size of [RING_SIZES[0], RING_SIZES[2]])
-      for (const theme of THEMES) {
-        await page.setViewportSize(size);
-        await setTheme(page, theme);
-        cut.push(...(await ringWalk(page, `table sorted, ${theme}, ${String(size.width)}`)).cut);
-      }
-    expect(cut, 'every ring is drawn whole').toEqual([]);
-  });
-
   test('a Board card the keyboard comes back to after the board scrolled sideways is whole in view, its ring too, at 1280 (r5 M1)', async ({
     page,
     signIn,
@@ -930,122 +567,6 @@ test.describe('projects focus', () => {
       await page.keyboard.press('ArrowRight');
       await expect.poll(focusedWhole).toBe('whole');
     }
-  });
-
-  test('every health tab of the Table the keyboard reaches is whole in view, clear of the fade, at 1280 and 390, in English and Turkish (r3 M11)', async ({
-    newcomer,
-  }) => {
-    // Every health has a tab here (late or at risk, on track, done, no work yet), as the preview's portfolio has: at 1280 the
-    // tabs do not all fit beside the Table's own controls, and Done once sat wholly past the scroller with the focus on it.
-    test.setTimeout(300_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    await deliveriesWorld(
-      own.api,
-      { id: own.workspaceId, slug: own.slug },
-      own.userId,
-      await pinToday(page),
-    );
-    const hidden: string[] = [];
-    for (const locale of ['en', 'tr'] as const) {
-      await page.goto(`/w/${own.slug}/projects?view=table`);
-      await page.evaluate((chosen) => {
-        localStorage.setItem('purlay.locale', chosen);
-      }, locale);
-      for (const size of [RING_SIZES[1], RING_SIZES[2]]) {
-        await page.setViewportSize(size);
-        await page.goto(`/w/${own.slug}/projects?view=table`);
-        const tabs = page.getByRole('group', { name: /^(Show projects|Projeleri göster)$/ });
-        await expect(tabs).toBeVisible();
-        const count = await tabs.getByRole('button').count();
-        expect(
-          count,
-          `${locale} ${String(size.width)}: a tab for every health`,
-        ).toBeGreaterThanOrEqual(5);
-        let reached = 0;
-        for (let stop = 0; stop < MOST_STOPS && reached < count; stop++) {
-          await page.keyboard.press('Tab');
-          const seen = await page.evaluate(async () => {
-            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-            // Past a smooth scroll's end, so the box read is where it rests.
-            await new Promise((done) => setTimeout(done, 400));
-            const tab = document.activeElement;
-            const group = tab?.closest('[role="group"][data-more], [role="group"]');
-            if (!(tab instanceof HTMLElement) || group === null || group === undefined) return null;
-            if (!group.matches('main [role="group"]') || tab.getAttribute('aria-pressed') === null)
-              return null;
-            const look = getComputedStyle(tab);
-            const reach = Math.max(
-              0,
-              parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset),
-            );
-            const box = tab.getBoundingClientRect();
-            const edge = group.getBoundingClientRect();
-            // The fade over the scroller's end (`mask-r-from-85%`) dims what is under it: that is out of view.
-            const fade = group.hasAttribute('data-more') ? edge.width * 0.15 : 0;
-            const left = edge.left + group.clientLeft;
-            const right = left + group.clientWidth - fade;
-            const out = [
-              box.left - reach < left - 0.5 ? `left ${(left - box.left + reach).toFixed(1)}` : '',
-              box.right + reach > right + 0.5
-                ? `right ${(box.right + reach - right).toFixed(1)}`
-                : '',
-            ].filter((side) => side !== '');
-            return { name: tab.textContent.trim(), out };
-          });
-          if (seen === null) continue;
-          reached += 1;
-          if (seen.out.length > 0)
-            hidden.push(`${locale} ${String(size.width)} “${seen.name}”: ${seen.out.join(', ')}`);
-        }
-        expect(reached, `${locale} ${String(size.width)}: the keyboard reaches every tab`).toBe(
-          count,
-        );
-      }
-    }
-    expect(
-      hidden,
-      'every focused tab, its ring too, lies inside the scroller and clear of its fade',
-    ).toEqual([]);
-  });
-
-  test('the card for a filter that keeps nothing keeps every keyboard ring whole, on the Dashboard, under the hero and in the Table, light and dark', async ({
-    newcomer,
-  }) => {
-    test.setTimeout(300_000);
-    const own = await overviewWorld(newcomer);
-    const page = await own.page();
-    const cut: string[] = [];
-    for (const [state, query] of [
-      ['dashboard', `?view=dashboard&lead=${own.userId}&type=software-team`],
-      ['under the hero', `?view=dashboard&lead=${own.userId}&health=done`],
-      ['table', `?view=table&lead=${own.userId}&type=software-team`],
-    ] as const) {
-      await page.goto(`/w/${own.slug}/projects${query}`);
-      await expect(page.locator('[data-d~="nomatch"]')).toBeVisible();
-      for (const size of [RING_SIZES[0], RING_SIZES[2]])
-        for (const theme of THEMES) {
-          await page.setViewportSize(size);
-          await setTheme(page, theme);
-          cut.push(
-            ...(await ringWalk(page, `no match, ${state}, ${theme}, ${String(size.width)}`)).cut,
-          );
-        }
-    }
-    expect(cut, 'every ring is drawn whole').toEqual([]);
-    // Each control takes the card away: the keyboard's place goes to the filter it named, never to the page's body.
-    await page.setViewportSize(RING_SIZES[0]);
-    await page.goto(`/w/${own.slug}/projects?view=dashboard&lead=${own.userId}&type=software-team`);
-    const card = page.locator('[data-d~="nomatch"]');
-    await card.getByRole('button', { name: 'Remove the Type filter' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(card).toHaveCount(0);
-    await expect(page.locator('[data-filter="type"]')).toBeFocused();
-    await page.goto(`/w/${own.slug}/projects?view=table&lead=${own.userId}&type=software-team`);
-    await card.getByRole('button', { name: 'Clear filters' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('main').getByRole('table')).toBeVisible();
-    await expect(page.locator('[data-filter="lead"]')).toBeFocused();
   });
 
   test('a day field reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a, F9)', async ({
@@ -1158,9 +679,9 @@ test.describe('the views bar (G1.V)', () => {
     const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
     const current = bar.locator('[aria-current="page"]');
     const cut: string[] = [];
-    for (const size of RING_SIZES)
+    for (const size of RING_SIZES) {
+      await page.setViewportSize(size);
       for (const theme of BAR_THEMES) {
-        await page.setViewportSize(size);
         await page.evaluate((chosen) => {
           document.documentElement.dataset['theme'] = chosen;
         }, theme);
@@ -1211,13 +732,14 @@ test.describe('the views bar (G1.V)', () => {
         await expect
           .poll(() => barStop(page), { message: `${where}: back in the bar` })
           .not.toBeNull();
-        // Then the whole page, Tab by Tab: no box cuts a ring.
-        await page.evaluate(() => {
-          (document.activeElement as HTMLElement | null)?.blur();
-        });
-        const walked = await ringWalk(page, `views bar, ${where}`);
-        cut.push(...walked.cut);
       }
+      // Then the whole page, Tab by Tab: no box cuts a ring.
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
+      const walked = await ringWalk(page, BAR_THEMES, `views bar, ${String(size.width)}`);
+      cut.push(...walked.cut);
+    }
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 

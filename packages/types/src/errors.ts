@@ -438,6 +438,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('PASSWORD_RESET_UNAVAILABLE'),
   /** The password chosen for a reset breaks the policy; `details.reason` says which rule (D-363 §6, D-179 §4). */
   Type.Literal('PASSWORD_REJECTED'),
+  /** A first password this account may not be given; `details.reason` says why (D-481). */
+  Type.Literal('PASSWORD_NOT_OFFERED'),
   // The setup in the browser (D-179 §4)
   /**
    * A `/setup` route to anybody but the browser holding the setup's claim: setup finished, never
@@ -664,6 +666,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   EMAIL_SIGN_IN_UNAVAILABLE: 503,
   PASSWORD_RESET_UNAVAILABLE: 503,
   PASSWORD_REJECTED: 400,
+  PASSWORD_NOT_OFFERED: 409,
   DATABASE_UNAVAILABLE: 503,
   FACT_BACKLOG_FULL: 503,
   REQUEST_TIMEOUT: 504,
@@ -771,6 +774,23 @@ export const PasswordRejectedDetails = Type.Object({
   ]),
 });
 export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
+
+/**
+ * Why an account may not be given a first password (`409 PASSWORD_NOT_OFFERED`, D-481): `already-set` — it has one, and
+ * `POST /auth/change-password` changes it; `passwords-off` — password sign-in is off on this server; `no-mail` — the
+ * server cannot send the letter that tells the person, nor the link that resets it; `address-unverified`;
+ * `other-sign-in` — GitHub or Google made the account, or single sign-on is linked to it, and that is how it signs in.
+ */
+export const PasswordNotOfferedDetails = Type.Object({
+  reason: Type.Union([
+    Type.Literal('already-set'),
+    Type.Literal('passwords-off'),
+    Type.Literal('no-mail'),
+    Type.Literal('address-unverified'),
+    Type.Literal('other-sign-in'),
+  ]),
+});
+export type PasswordNotOfferedDetails = Static<typeof PasswordNotOfferedDetails>;
 
 /**
  * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
@@ -939,6 +959,11 @@ export const AppErrorBody = Type.Union([
     details: PasswordRejectedDetails,
   }),
   Type.Object({
+    code: Type.Literal('PASSWORD_NOT_OFFERED'),
+    message: Type.String(),
+    details: PasswordNotOfferedDetails,
+  }),
+  Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
     message: Type.String(),
     details: StageHasOpenItemsDetails,
@@ -999,6 +1024,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('SERVER_CHANGE_REFUSED'),
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
+        Type.Literal('PASSWORD_NOT_OFFERED'),
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),

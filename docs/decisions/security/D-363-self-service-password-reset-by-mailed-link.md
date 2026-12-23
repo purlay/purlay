@@ -2,6 +2,8 @@
 
 *Amends D-179 §4: a password is no longer reset only on the server. The server's `bun run admin:reset-password` stays the way back where no mail can be sent.*
 
+*D-481 lets a person signed in to an account without a password choose its first; from then on this reset serves it. A reset still never makes one (§2).*
+
 **Decided (the owner, 2026-11-28).** D-179 closed the library's `/request-password-reset` and left `/reset-password` open with no route to issue its token, so the only recovery of the one account that has a password — the server administrator's — was a command on the server. That is right where there is no mail, and wrong where there is: an administrator who forgot a password on a server with a relay had to find a shell. Measured on 1.7.12, the library's own reset cannot be the answer: it keeps its token **unhashed** (`verifications.identifier = reset-password:<token>`, which `personEnding` reads), carries it in the path of a link (`/reset-password/:token`), has no preview, so a mail scanner that opens the link spends it. So the reset is built as the sign-in link is (D-138): the library's routes stay closed and Purlay's own are open.
 
 **What changed.**

@@ -1,5 +1,7 @@
 # D-236. Two-step verification for an account with a password: the library's TOTP, no trusted devices, the session never replaced — builds on D-179, D-60, D-85, D-233
 
+*D-481: other accounts may have a password too, which their person chose; everything here holds for them.*
+
 **Decided (the owner gave the decision to the maintainer, 2026-10-31).** Only the server's administrator has a
 password (D-179 §4), and it is the one account that changes the server; a password leaked from elsewhere was enough to
 be them. Better Auth's two-factor plugin (1.7.14) is installed, its table under Purlay's names (`two_factors`, 0067).

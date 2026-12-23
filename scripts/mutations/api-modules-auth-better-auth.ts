@@ -988,6 +988,22 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/magic-link.integration.test.ts'],
   },
   {
+    id: 'single-sign-on-leaves-a-chosen-password',
+    why: 'an account single sign-on is linked to is still opened by the password its person chose (D-481 §3)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '            await passwordWithdrawn(heldTransaction() ?? deps.database, account);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/oidc-sign-in.integration.test.ts'],
+  },
+  {
+    id: 'single-sign-on-takes-the-administrator-password',
+    why: 'the administrator is left with no way in when the provider is down (D-481 §3, D-200 R30)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '  if (person === undefined || person.is_server_admin) return;',
+    replace: '  if (person === undefined) return;',
+    tests: ['apps/api/src/ingress/http/oidc-sign-in.integration.test.ts'],
+  },
+  {
     id: 'suspended-account-signs-in',
     why: 'a suspended account starts a session by a password, a link, GitHub or single sign-on (D-233)',
     file: 'apps/api/src/modules/auth/better-auth.ts',

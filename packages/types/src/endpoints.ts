@@ -52,6 +52,7 @@ import {
   DeviceSessionList,
   EditMessageRequest,
   EraseAccountRequest,
+  SetFirstPasswordRequest,
   ExternalImageQuery,
   FilePage,
   FileQuery,
@@ -472,6 +473,16 @@ export const ENDPOINTS = [
     path: '/api/me/sign-in',
     auth: 'session',
     responses: { 200: MySignIn },
+  }),
+  // The first password of an account that has none (D-481), from a session signed in within
+  // `FIRST_PASSWORD_SIGN_IN_MINUTES`. Every other session of the person ends, and a letter tells them.
+  read({
+    id: 'setMyFirstPassword',
+    method: 'POST',
+    path: '/api/me/password',
+    auth: 'session',
+    body: SetFirstPasswordRequest,
+    responses: { 204: null },
   }),
   read({
     id: 'setMyLocale',

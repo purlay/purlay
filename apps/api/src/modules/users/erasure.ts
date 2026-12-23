@@ -36,7 +36,8 @@ import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { revokeAllSessions } from '../auth/sessions';
-import { authenticatedWithin } from '../auth/authentication-evidence';
+import { requireRecentSignIn } from '../auth/recent-sign-in';
+import { firstPasswordKey } from '../auth/first-password';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
 import { forgetGitHubConnectionOf } from '../github/erasure';
 import type { Hooks } from '../../platform/hooks';
@@ -117,36 +118,14 @@ export const eraseAccount = async (
   // A session resolves only for a live account, so this is a second request racing the first: done.
   if (person === undefined) return { userId: caller.userId, workspaces: [], afterCommit: [] };
   if (confirm !== person.username) throw invalid('confirm', 'is not your username');
-  // The session as it is now — live, and signed in recently enough (D-139 §5) — held until the end, as
-  // every write of the person's holds it (D-85).
-  const session = await executor
-    .selectFrom('sessions')
-    .select('created_at')
-    .where('id', '=', caller.sessionId)
-    .where('expires_at', '>', now)
-    .forShare()
-    .executeTakeFirst();
-  if (session === undefined) {
-    throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
-  }
-  // Issued recently is not enough: a session the native handoff minted now carries the browser's sign-in, which
-  // may be old. Where the session records when it was signed in, that time must be recent too (D-356).
-  const recent = ERASURE_SIGN_IN_MINUTES * 60_000;
-  const evidence = await executor
-    .selectFrom('session_authentication_evidence')
-    .select('authenticated_at')
-    .where('session_id', '=', caller.sessionId)
-    .where('user_id', '=', caller.userId)
-    .executeTakeFirst();
-  if (
-    now.getTime() - new Date(session.created_at).getTime() > recent ||
-    (evidence !== undefined && !authenticatedWithin(evidence.authenticated_at, now, recent))
-  ) {
-    throw new AppError({
-      code: 'REAUTHENTICATION_REQUIRED',
-      message: 'Sign in again to erase your account: this session is not recent enough.',
-    });
-  }
+  // The session as it is now — live, and signed in recently enough (D-139 §5).
+  await requireRecentSignIn(
+    executor,
+    caller,
+    now,
+    ERASURE_SIGN_IN_MINUTES,
+    'Sign in again to erase your account: this session is not recent enough.',
+  );
 
   // Locks in the order every other writer takes them, so none can close a cycle with this: the
   // sessions (a send holds its session, then the person's row), the workspaces in id order (a role
@@ -191,6 +170,8 @@ export const eraseAccount = async (
     .execute();
   // And how many invitation letters the person sent today: kept under their id.
   await executor.deleteFrom('rate_limits').where('key', '=', inviterMailKey(person.id)).execute();
+  // And how many times a first password was tried for the account (D-481), under their id the same way.
+  await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();
   // Held now, in this order, and ended last: a trail row naming a session already deleted would be
   // refused by its key. Deleting them nulls that `session_id` in this same transaction (D-116 as
   // amended by D-179), so the trail of an erasure keeps who acted, not the session.

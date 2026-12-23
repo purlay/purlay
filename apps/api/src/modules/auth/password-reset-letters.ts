@@ -1,7 +1,8 @@
 /**
- * The messages a password reset sends (D-363): the link to choose a new password, and — once one is
- * chosen — the word that it was changed, with what to do if it was not its owner. In the language the
- * person asked in (D-41), as a letter (`composeLetter`): a short note and one button.
+ * The messages about an account's password: the link to choose a new one and — once one is chosen — the word that
+ * it was changed (D-363), and the word that an account which had none was given its first (D-481). Each says what to do
+ * if it was not its owner. In the language the person asked in (D-41), as a letter (`composeLetter`): a short
+ * note and one button.
  */
 import { PASSWORD_RESET_TTL_MINUTES, type PasswordResetRequest } from '@purlay/types';
 import { composeLetter } from '../../platform/letter';
@@ -23,7 +24,13 @@ const WORDS = {
       'The password of your Purlay account was just changed with a link sent to this address, and every device was signed out.',
     changedButton: 'Sign in to Purlay',
     changedIgnore:
-      'If it was not you, ask your server’s administrator to reset the password on the server and sign in again as soon as you can.',
+      'If it was not you, choose another one with “Forgot your password?” on the sign-in screen, and tell your server’s administrator.',
+    firstSubject: 'A password was set for your Purlay account',
+    first:
+      'Your Purlay account had no password, and one was just set from a device signed in to it. Every other device was signed out. From now on the password signs in to the account, beside a link sent to this address.',
+    firstButton: 'It was not me: choose another password',
+    firstIgnore:
+      'If you set it yourself, there is nothing to do. If you did not, use the button above: choosing another password signs every device out, the one that set it too. Then tell your server’s administrator.',
   },
   tr: {
     linkSubject: 'Purlay için yeni parola seçin',
@@ -36,7 +43,13 @@ const WORDS = {
       'Purlay hesabınızın parolası bu adrese gönderilen bir bağlantıyla az önce değiştirildi ve tüm cihazlardaki oturumlar kapatıldı.',
     changedButton: 'Purlay’da oturum aç',
     changedIgnore:
-      'Siz yapmadıysanız sunucunuzun yöneticisinden parolayı sunucuda sıfırlamasını isteyin ve en kısa sürede yeniden oturum açın.',
+      'Siz yapmadıysanız oturum açma ekranındaki “Parolanızı mı unuttunuz?” ile başka bir parola seçin ve sunucunuzun yöneticisine haber verin.',
+    firstSubject: 'Purlay hesabınıza bir parola belirlendi',
+    first:
+      'Purlay hesabınızın parolası yoktu; hesabınızda oturumu açık olan bir cihazdan az önce bir parola belirlendi. Diğer tüm cihazlardaki oturumlar kapatıldı. Bundan sonra bu adrese gönderilen bağlantının yanında bu parolayla da oturum açılır.',
+    firstButton: 'Ben yapmadım: başka bir parola seç',
+    firstIgnore:
+      'Parolayı siz belirlediyseniz yapmanız gereken bir şey yok. Siz belirlemediyseniz yukarıdaki düğmeyi kullanın: başka bir parola seçmek, onu belirleyen dahil tüm cihazlardaki oturumları kapatır. Sonra sunucunuzun yöneticisine haber verin.',
   },
 } as const;
 
@@ -66,6 +79,25 @@ export const changedLetter = (to: string, locale: ResetLocale, appUrl: string): 
       { kind: 'paragraph', text: words.changed },
       { kind: 'button', label: words.changedButton, url: appUrl },
       { kind: 'note', text: words.changedIgnore },
+    ],
+  });
+};
+
+/** The word after a first password (D-481): it was set, every other device was signed out, and how to undo it. */
+export const firstPasswordLetter = (
+  to: string,
+  locale: ResetLocale,
+  appUrl: string,
+): MailMessage => {
+  const words = WORDS[locale];
+  return composeLetter({
+    to,
+    subject: words.firstSubject,
+    locale,
+    blocks: [
+      { kind: 'paragraph', text: words.first },
+      { kind: 'button', label: words.firstButton, url: `${appUrl}/sign-in/reset` },
+      { kind: 'note', text: words.firstIgnore },
     ],
   });
 };

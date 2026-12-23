@@ -127,6 +127,7 @@ describe('no other file writes a name into Redis', () => {
   const NOT_REDIS: ReadonlySet<string> = new Set([
     'platform/crypto.ts',
     'modules/auth/better-auth.ts',
+    'modules/auth/first-password.ts',
     'modules/auth/magic-link.ts',
     'modules/auth/password-attempts.ts',
     'modules/auth/password-reset.ts',

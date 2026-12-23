@@ -18,7 +18,8 @@
  * is the sign-in screen with a reason from a closed set (D-121).
  */
 import { CLIENT_ADDRESS_HEADER, type Auth, type AuthAnswer } from '../../modules/auth/better-auth';
-import { EraseAccountRequest, type MySignIn } from '@purlay/types';
+import { EraseAccountRequest, SetFirstPasswordRequest, type MySignIn } from '@purlay/types';
+import { setFirstPassword } from '../../modules/auth/first-password';
 import { mySignIn } from '../../modules/auth/my-sign-in';
 import { eraseAccount, type ErasureServices, type UserErased } from '../../modules/users/erasure';
 import {
@@ -535,6 +536,28 @@ export const readMySignIn = async (
     userId,
     dependencies.auth.signInPolicy,
     dependencies.auth.google,
+    dependencies.auth.passwordReset,
+  );
+};
+
+/** `POST /api/me/password` — the first password of the caller's own account, which has none (D-481). */
+export const setMyFirstPassword = async (
+  dependencies: Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'config'>,
+  request: Request,
+  body: unknown,
+): Promise<void> => {
+  const caller = await requireIndependentSession(dependencies.auth, request);
+  const { password } = validated(SetFirstPasswordRequest, body);
+  await setFirstPassword(
+    {
+      database: dependencies.database,
+      clock: dependencies.clock,
+      appUrl: dependencies.config.APP_URL,
+      passwordsOn: dependencies.auth.signInPolicy.passwordSignIn,
+      resets: dependencies.auth.passwordReset,
+    },
+    caller,
+    password,
   );
 };
 

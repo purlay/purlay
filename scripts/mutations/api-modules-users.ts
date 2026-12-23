@@ -12,22 +12,6 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/connections.integration.test.ts'],
   },
   {
-    id: 'erasure-from-a-handoff-of-an-old-sign-in',
-    why: 'a session the native handoff minted now erases the account although the browser signed in long ago (D-356)',
-    file: 'apps/api/src/modules/users/erasure.ts',
-    find: '    (evidence !== undefined && !authenticatedWithin(evidence.authenticated_at, now, recent))\n',
-    replace: '    false\n',
-    tests: ['apps/api/src/ingress/http/native-fresh-sign-in.integration.test.ts'],
-  },
-  {
-    id: 'erasure-from-any-old-session',
-    why: 'a forgotten session from last month erases the account (D-139 §5)',
-    file: 'apps/api/src/modules/users/erasure.ts',
-    find: '    now.getTime() - new Date(session.created_at).getTime() > recent ||\n',
-    replace: '    now.getTime() - new Date(session.created_at).getTime() > recent * 10_000 ||\n',
-    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
-  },
-  {
     id: 'erasure-hooks-not-run',
     why: 'what the modules keep of an erased person — saved items, inbox, missed-mail letters — outlives them (D-139 §5, D-250)',
     file: 'apps/api/src/modules/users/erasure.ts',
@@ -154,6 +138,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     find: "       or case when pg_input_is_valid(value, 'jsonb')\n               then lower((value::jsonb) ->> 'email') end = ${person.email}\n",
     replace: '',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
+  },
+  {
+    id: 'erasure-leaves-the-first-password-count',
+    why: 'an erased person’s id stays in the counters (D-481, D-139 §5)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: "  await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
   },
   {
     id: 'erasure-leaves-the-links-of-an-unowned-workspace',

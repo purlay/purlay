@@ -199,6 +199,15 @@ describe('integration: company session authority', () => {
     ).toBeNull();
     for (const path of ['/api/me/exports', '/api/me/sign-in', '/api/me/sessions'])
       expect((await read(path)).status).toBe(403);
+    // A session limited to one company gives the account no password of its own (D-481).
+    const password = await app.handle(
+      new Request('https://purlay.test/api/me/password', {
+        method: 'POST',
+        headers: headers(cookie),
+        body: JSON.stringify({ password: 'independent-credential-123' }),
+      }),
+    );
+    expect(password.status).toBe(403);
     expect((await read('/auth/get-session')).status).toBe(200);
     // The product already hides account inventory; a native credential mutation is refused too.
     expect((await read('/auth/list-accounts')).status).toBe(404);

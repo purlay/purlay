@@ -30,7 +30,109 @@ const edges = async (part: Locator): Promise<{ readonly top: number; readonly bo
 const messageToast = (page: Page): Locator =>
   page.locator('[role="status"] > div > div', { hasText: 'Open conversation' });
 
+/** A step of scrolling by hand, in px: short, so that the sheet is seen at rest at each place its buttons pass. */
+const STEP = 40;
+/** Enough to take a sheet's row of buttons from its end to under the window's foot, before the toast has had its time. */
+const STEPS = 5;
+
+/** Whatever would slide the sheet back does so within a frame or two of its last move. */
+const atRest = (sheet: Locator): Promise<number> =>
+  sheet.evaluate(
+    (part) =>
+      new Promise<number>((resolve) => {
+        let was = -1;
+        let still = 0;
+        const next = (): void => {
+          still = part.scrollTop === was ? still + 1 : 0;
+          was = part.scrollTop;
+          if (still === 8) resolve(Math.round(was));
+          else requestAnimationFrame(next);
+        };
+        next();
+      }),
+  );
+
+/** Scrolled up by hand, step by step, the sheet stays at each: the toasts move with its buttons, and that moves nothing back. */
+const scrollsUpByHand = async (
+  page: Page,
+  sheet: Locator,
+  by: 'wheel' | 'touch',
+): Promise<void> => {
+  const box = await sheet.boundingBox();
+  if (box === null) throw new Error('not drawn');
+  const [x, y] = [Math.round(box.x + box.width / 2), Math.round(box.y + 160)];
+  const session = by === 'touch' ? await page.context().newCDPSession(page) : null;
+  await page.mouse.move(x, y);
+  let at = await atRest(sheet);
+  expect(at, 'the sheet stands scrolled').toBeGreaterThan(STEP);
+  for (let step = 0; step < STEPS && at > 0; step += 1) {
+    if (session === null) await page.mouse.wheel(0, -STEP);
+    else
+      await session.send('Input.synthesizeScrollGesture', {
+        x,
+        y,
+        yDistance: STEP,
+        gestureSourceType: 'touch',
+        preventFling: true,
+      });
+    const before = at;
+    await expect
+      .poll(() => sheet.evaluate((part) => part.scrollTop), {
+        message: `${by} from ${String(before)}`,
+      })
+      .toBeLessThan(before);
+    at = await atRest(sheet);
+    expect(at, `${by} from ${String(before)}`).toBeLessThan(before);
+  }
+};
+
 test.describe('toasts over a phone’s sheet', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+  ] as const)
+    test(`at ${String(width)} by ${String(height)} a sheet with a toast and the focus in its last field is scrolled by hand, and stays`, async ({
+      newcomer,
+      browserName,
+    }) => {
+      test.setTimeout(60_000);
+      const viewer = await newcomer('scroll-viewer');
+      const writer = await newcomer('scroll-writer-of-long-names');
+      const workspace = await workspaceFor(viewer, writer);
+      const made = await makeProject(viewer.api, workspace, uniqueName('Kaydırılan'));
+      const page = await viewer.page();
+      await page.setViewportSize({ width, height });
+      const listening = subscribed(page);
+      await page.goto(made.path);
+      await shellReady(page);
+      await listening;
+      await page.getByRole('button', { name: 'Project actions' }).click();
+      await page.getByRole('menuitem', { name: /^Edit/ }).click();
+      const sheet = page.getByRole('dialog', { name: 'Edit project' });
+      const last = sheet.getByRole('textbox').last();
+      const dm = await writer.api.post<{ id: string }>(`/api/workspaces/${workspace.id}/dms`, {
+        userId: viewer.userId,
+      });
+      const said = messageToast(page);
+      // Touch is Chromium's alone to make; WebKit has the wheel.
+      for (const by of browserName === 'chromium'
+        ? (['wheel', 'touch'] as const)
+        : (['wheel'] as const)) {
+        await sheet.getByRole('textbox').first().focus();
+        await last.focus();
+        await writer.api.say(dm.id, 'Bakar mısın?');
+        await expect(said).toBeVisible();
+        await expect
+          .poll(async () => (await edges(said)).top - (await edges(last)).bottom, {
+            message: 'the last field over the toast',
+          })
+          .toBeGreaterThanOrEqual(0);
+        await scrollsUpByHand(page, sheet, by);
+        await expect(said).toBeVisible();
+        await expect(last).toBeFocused();
+      }
+    });
+
   test('a tall sheet whose buttons scroll with it: the toast covers neither the field written in nor, at its end, the buttons', async ({
     newcomer,
   }) => {
@@ -149,5 +251,6 @@ test.describe('toasts over a phone’s sheet', () => {
       }
       // The buttons are where they were, under the toasts.
       expect((await edges(said)).bottom + GAP).toBeLessThanOrEqual((await edges(buttons)).top + 1);
+      if (height < 700) await scrollsUpByHand(page, sheet, 'wheel');
     });
 });

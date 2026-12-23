@@ -68,6 +68,11 @@ const place = (element: HTMLElement, top: number, height: number): void => {
   element.getBoundingClientRect = (): DOMRect => new DOMRect(0, top, 390, height);
   Object.defineProperty(element, 'offsetHeight', { configurable: true, value: height });
 };
+/** One that scrolls with its sheet. */
+const placeIn = (sheet: HTMLElement, element: HTMLElement, top: number, height: number): void => {
+  place(element, top, height);
+  element.getBoundingClientRect = (): DOMRect => new DOMRect(0, top - sheet.scrollTop, 390, height);
+};
 const nextFrame = (): Promise<void> =>
   act(
     () =>
@@ -115,9 +120,9 @@ describe('a sheet that leaves the toasts no room over it', () => {
     place(sheet, sheetTop, sheetHeight);
     place(buttons, HEIGHT - 100, 100);
     place(part('[data-toast]'), 600, 136);
-    place(view.getByLabelText('First'), 100, 44);
-    place(view.getByLabelText('Text'), 160, 500);
-    place(view.getByLabelText('Last'), 690, 44);
+    placeIn(sheet, view.getByLabelText('First'), 100, 44);
+    placeIn(sheet, view.getByLabelText('Text'), 160, 500);
+    placeIn(sheet, view.getByLabelText('Last'), 690, 44);
     Object.defineProperty(sheet, 'scrollHeight', { configurable: true, value: sheetHeight + 100 });
     Object.defineProperty(sheet, 'clientHeight', { configurable: true, value: sheetHeight });
     act(() => {
@@ -159,15 +164,52 @@ describe('a sheet that leaves the toasts no room over it', () => {
     expect(buttons.style.marginTop).toBe('');
   });
 
+  test('does not answer the person’s own scrolling: once for a focus and once for a toast, and never as the toasts follow', async () => {
+    const { view, sheet, buttons } = laidOut(10);
+    view.getByLabelText('Last').focus();
+    for (let frame = 0; frame < 8; frame += 1) await nextFrame();
+    expect(sheet.scrollTop).toBe(142);
+    // Scrolled up by hand: the field is under the toast again, the buttons under the foot, and the toasts are told.
+    sheet.scrollTop = 40;
+    place(buttons, HEIGHT + 50, 100);
+    act(() => {
+      sheet.dispatchEvent(new Event('scroll'));
+    });
+    keepFocusClearSoon();
+    for (let frame = 0; frame < 8; frame += 1) await nextFrame();
+    expect(sheet.scrollTop).toBe(40);
+    // A toast that comes, or grows, is another matter; one that goes and leaves another is not.
+    const toast = view.container.querySelector<HTMLElement>('[data-toast]');
+    if (toast === null) throw new Error('no toast');
+    const second = document.createElement('div');
+    second.dataset['toast'] = '';
+    second.style.position = 'fixed';
+    place(second, 580, 20);
+    view.container.append(second);
+    keepFocusClearSoon();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(162);
+    for (let frame = 0; frame < 8; frame += 1) await nextFrame();
+    sheet.scrollTop = 40;
+    second.remove();
+    keepFocusClearSoon();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(40);
+    place(toast, 590, 146);
+    keepFocusClearSoon();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(152);
+  });
+
   test('slides for a field behind its buttons too, and not for one under toasts that stand over the whole sheet', async () => {
     const { view, sheet } = laidOut(10);
-    place(view.getByLabelText('Last'), 800, 44);
+    placeIn(sheet, view.getByLabelText('Last'), 800, 44);
     view.getByLabelText('Last').focus();
     await nextFrame();
     expect(sheet.scrollTop).toBe(252);
     view.unmount();
     const low = laidOut(740);
-    place(low.view.getByLabelText('Last'), 790, 44);
+    placeIn(low.sheet, low.view.getByLabelText('Last'), 790, 44);
     low.view.getByLabelText('Last').focus();
     await nextFrame();
     expect(low.sheet.scrollTop).toBe(0);
@@ -182,7 +224,7 @@ describe('a sheet that leaves the toasts no room over it', () => {
     sheet.scrollTop = 0;
     const caret = document.createRange();
     caret.selectNodeContents(text);
-    caret.getBoundingClientRect = (): DOMRect => new DOMRect(20, 610, 1, 20);
+    caret.getBoundingClientRect = (): DOMRect => new DOMRect(20, 610 - sheet.scrollTop, 1, 20);
     const selection = document.getSelection();
     if (selection === null) throw new Error('no selection');
     const real = document.getSelection.bind(document);
@@ -191,7 +233,8 @@ describe('a sheet that leaves the toasts no room over it', () => {
         rangeCount: { value: 1 },
         getRangeAt: { value: () => caret },
       }) as Selection;
-    keepFocusClearSoon();
+    view.getByLabelText('First').focus();
+    text.focus();
     await nextFrame();
     document.getSelection = real;
     expect(sheet.scrollTop).toBe(38);

@@ -38,7 +38,7 @@ const column = (page: Page, index: number): Locator =>
 test.describe('a windowed Board column', () => {
   test.skip(({ page }) => isNarrow(page), 'measured at a desk width');
 
-  test('keeps the density’s padding and gap, and its fullest card whole', async ({
+  test('keeps the density’s padding and gap, and its fullest card whole @look', async ({
     page,
     signIn,
     api,
@@ -134,7 +134,7 @@ test.describe('a windowed Board column', () => {
  * lies inside the card and inside the windowed column, so the column's scroller clips none of it, the top row's too.
  */
 test.describe('a windowed Board column on a phone', () => {
-  test('keeps the top compact card’s menu whole: 44 square, inside its card and its scroller', async ({
+  test('keeps the top compact card’s menu whole: 44 square, inside its card and its scroller @look', async ({
     page,
     signIn,
     api,

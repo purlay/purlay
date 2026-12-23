@@ -243,7 +243,7 @@ test.describe('the List’s columns (D-433)', () => {
     }
   });
 
-  test('a fade at the right edge says more columns lie past it, and a shadow by the pinned Item says some went under it', async ({
+  test('a fade at the right edge says more columns lie past it, and a shadow by the pinned Item says some went under it @look', async ({
     page,
     signIn,
     api,

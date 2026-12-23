@@ -61,7 +61,7 @@ const hintsInColumns = async (hints: Locator): Promise<string[]> =>
 test.describe('at a phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('nothing runs off the side of any screen', async ({ page, signIn, world }) => {
+  test('nothing runs off the side of any screen @look', async ({ page, signIn, world }) => {
     // Bob, not the viewer: opening a channel marks it read, and a spec that changes what another spec expects makes both
     // depend on the order they ran in.
     await signIn('bob');
@@ -113,7 +113,7 @@ test.describe('at a phone width', () => {
     expect(measured.cut, 'a three-letter name is cut short').toBe(false);
   });
 
-  test('a long channel name is cut with an ellipsis, drawn under nothing, and nothing leaves the header', async ({
+  test('a long channel name is cut with an ellipsis, drawn under nothing, and nothing leaves the header @look', async ({
     page,
     signIn,
     room,
@@ -231,7 +231,7 @@ test.describe('at a phone width', () => {
     );
   });
 
-  test('an open thread covers the conversation, runs off no side, and Close is a finger wide and brings it back', async ({
+  test('an open thread covers the conversation, runs off no side, and Close is a finger wide and brings it back @look', async ({
     page,
     signIn,
     world,
@@ -299,13 +299,13 @@ test.describe('at a phone width', () => {
     await expect(box).toHaveAccessibleDescription(/Enter sends/);
   });
 
-  test('the sign-in screen fits too', async ({ page }) => {
+  test('the sign-in screen fits too @look', async ({ page }) => {
     await page.goto('/sign-in');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("an inbox row's first line is one line: the time never breaks, the reason gives way", async ({
+  test("an inbox row's first line is one line: the time never breaks, the reason gives way @look", async ({
     page,
     signIn,
     room,
@@ -336,7 +336,7 @@ test.describe('at a phone width', () => {
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test('the command list’s hints are lines of words under it, not two narrow columns', async ({
+  test('the command list’s hints are lines of words under it, not two narrow columns @look', async ({
     page,
     signIn,
     world,
@@ -363,7 +363,7 @@ test.describe('at a phone width', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     });
 
-    test('is not on the page until the toggle opens it, and is clean when it is', async ({
+    test('is not on the page until the toggle opens it, and is clean when it is @look', async ({
       page,
       expectNoAxe,
     }) => {
@@ -459,7 +459,7 @@ test.describe('at a phone width', () => {
 test.describe('on a device that is only touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('notification settings explain how to open Purlay from the iOS Home Screen', async ({
+  test('notification settings explain how to open Purlay from the iOS Home Screen @look', async ({
     browserName,
     page,
     signIn,
@@ -522,7 +522,7 @@ test.describe('on a device that is only touch', () => {
 });
 
 test.describe('crossing the line', () => {
-  test('the sidebar is in the layout when wide and an overlay when narrow, with no leftover', async ({
+  test('the sidebar is in the layout when wide and an overlay when narrow, with no leftover @look', async ({
     page,
     signIn,
     world,

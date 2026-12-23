@@ -31,7 +31,7 @@ test.afterAll(() => {
   fresh?.stop();
 });
 
-test('a sender with a name, the letter again, and an invited person by email', async ({
+test('a sender with a name, the letter again, and an invited person by email @look', async ({
   browser,
 }) => {
   if (fresh === null) throw new Error('the server did not start');

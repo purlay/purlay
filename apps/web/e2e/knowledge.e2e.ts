@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import type { Message, SetKnowledgeRequest } from '@purlay/types';
 
-test('a question is tracked before its first reply, keeps its decision, and forgets a removed answer', async ({
+test('a question is tracked before its first reply, keeps its decision, and forgets a removed answer @look', async ({
   page,
   signIn,
   room,
@@ -52,7 +52,7 @@ test('a question is tracked before its first reply, keeps its decision, and forg
   ).toBeNull();
 });
 
-test('a resolved question with a decision is found through saved search filters', async ({
+test('a resolved question with a decision is found through saved search filters @look', async ({
   page,
   signIn,
   room,
@@ -98,7 +98,7 @@ test('a resolved question with a decision is found through saved search filters'
   await expectNoAxe();
 });
 
-test('advanced search stays usable at 320 pixels', async ({
+test('advanced search stays usable at 320 pixels @look', async ({
   page,
   signIn,
   tenant,

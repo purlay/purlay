@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
 
 test.describe('the items in no project', () => {
-  test('are a project’s List and Board, made, finished and opened as a project’s items are', async ({
+  test('are a project’s List and Board, made, finished and opened as a project’s items are @look', async ({
     page,
     signIn,
     api,

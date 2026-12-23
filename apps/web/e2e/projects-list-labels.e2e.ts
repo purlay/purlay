@@ -97,7 +97,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
     test.skip(isNarrow(page), 'edited at a desk');
   });
 
-  test('a label made in the picker with a Turkish name, ticked with another and saved once; grouped by its first; filtered', async ({
+  test('a label made in the picker with a Turkish name, ticked with another and saved once; grouped by its first; filtered @look', async ({
     page,
     signIn,
     api,

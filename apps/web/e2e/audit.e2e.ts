@@ -22,7 +22,7 @@ test.describe('the audit log', () => {
     await expect(main.getByText(/made an invitation link/).first()).toBeVisible();
   });
 
-  test('narrows by action, keeps it through a reload, and downloads what it keeps', async ({
+  test('narrows by action, keeps it through a reload, and downloads what it keeps @look', async ({
     page,
     signIn,
     tenant,

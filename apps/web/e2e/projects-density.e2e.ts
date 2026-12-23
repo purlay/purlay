@@ -73,7 +73,7 @@ const box = async (page: Page, selector: string, nth = 0): Promise<DOMRect> =>
 test.describe('the density of a project’s List and Board', () => {
   test.skip(({ page }) => isNarrow(page), 'measured at a desk width; a phone has rows of its own');
 
-  test('comfortable by default, the view’s density on choice, never the device’s', async ({
+  test('comfortable by default, the view’s density on choice, never the device’s @look', async ({
     page,
     signIn,
     api,
@@ -248,7 +248,7 @@ test.describe('the density of a project’s List and Board', () => {
     expect(await rowHeight()).toBe(40);
   });
 
-  test('the strip’s bar parts stand 2 px apart, furthest along first, and its numbers follow a status change', async ({
+  test('the strip’s bar parts stand 2 px apart, furthest along first, and its numbers follow a status change @look', async ({
     page,
     signIn,
     api,

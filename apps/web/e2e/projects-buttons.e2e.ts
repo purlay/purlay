@@ -111,7 +111,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     test.skip(isNarrow(page), 'the toolbar’s split is measured at the wide width');
   });
 
-  test('a primary’s ring is ink on its fill, on it with no gap; each part of the split draws its own, raised above the other', async ({
+  test('a primary’s ring is ink on its fill, on it with no gap; each part of the split draws its own, raised above the other @look', async ({
     page,
     signIn,
     api,
@@ -149,7 +149,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     }
   });
 
-  test('a ring on a fill keeps 3:1 against it when hovered or held, and on the split’s neighbour hovered beside it', async ({
+  test('a ring on a fill keeps 3:1 against it when hovered or held, and on the split’s neighbour hovered beside it @look', async ({
     page,
     signIn,
     api,
@@ -250,7 +250,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     await expect(dialog.getByRole('button', { name: 'Type: Stage' })).toBeVisible();
   });
 
-  test('a slow Create project waits after the grace and says Try again on a refusal, its width and its focus held; reduced motion fades in 100 ms', async ({
+  test('a slow Create project waits after the grace and says Try again on a refusal, its width and its focus held; reduced motion fades in 100 ms @look', async ({
     page,
     signIn,
     tenant,
@@ -371,7 +371,7 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     ).toEqual({ toastHidden: false, createdSaid: false });
   });
 
-  test('axe finds nothing on the toolbar with its split, nor on the split’s open menu', async ({
+  test('axe finds nothing on the toolbar with its split, nor on the split’s open menu @look', async ({
     page,
     signIn,
     api,

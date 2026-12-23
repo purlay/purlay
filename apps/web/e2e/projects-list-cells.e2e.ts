@@ -306,7 +306,7 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     await expect(cell).toBeFocused();
   });
 
-  test('an item row’s ring shows along its edge, unpinned and pinned, at a desk and on a phone (#1944); a cell’s ring shows on the cell; quick actions only on the row’s focus', async ({
+  test('an item row’s ring shows along its edge, unpinned and pinned, at a desk and on a phone (#1944); a cell’s ring shows on the cell; quick actions only on the row’s focus @look', async ({
     page,
     signIn,
     api,
@@ -396,7 +396,7 @@ test.describe('the List’s cells and keyboard grid (D-446)', () => {
     ).toBeGreaterThan(0.9);
   });
 
-  test('under the pointer a cell that edits is one rounded well, not an outline, and the quick actions stand inline on the row’s own fill, chosen or not (D-458)', async ({
+  test('under the pointer a cell that edits is one rounded well, not an outline, and the quick actions stand inline on the row’s own fill, chosen or not (D-458) @look', async ({
     page,
     signIn,
     api,

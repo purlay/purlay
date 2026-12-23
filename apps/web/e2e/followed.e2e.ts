@@ -30,7 +30,7 @@ const aSpace = async (tenant: Tenant, privateChannel = false): Promise<Space> =>
   return { workspaceId: workspace.id, slug, channelId: channel.id, alice, bob };
 };
 
-test('the follow list includes participation and manual choices, preserves receipts and opens the first unread reply', async ({
+test('the follow list includes participation and manual choices, preserves receipts and opens the first unread reply @look', async ({
   page,
   tenant,
   signIn,
@@ -179,7 +179,7 @@ test('a failed pending unfollow cannot restore a private conversation after memb
   await page.unroute(pattern);
 });
 
-test('long department names and keyboard actions fit at 320 pixels in either theme', async ({
+test('long department names and keyboard actions fit at 320 pixels in either theme @look', async ({
   page,
   tenant,
   signIn,

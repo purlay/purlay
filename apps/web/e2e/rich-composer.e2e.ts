@@ -62,7 +62,7 @@ test('Bold pressed while the formatted editor is still loading turns bold on onc
   await expect(rich(page).locator('hr')).toHaveCount(0);
 });
 
-test('a storage failure is explained, retry saves, and typing remains available', async ({
+test('a storage failure is explained, retry saves, and typing remains available @look', async ({
   page,
   signIn,
   room,
@@ -197,7 +197,7 @@ test('blank formatted lines stay editable but cannot send an empty message', asy
   ).toHaveLength(0);
 });
 
-test('existing links prefill their address, keep styled labels, and can be removed', async ({
+test('existing links prefill their address, keep styled labels, and can be removed @look', async ({
   page,
   signIn,
   room,
@@ -360,7 +360,7 @@ test('Markdown typing formats immediately, with native undo and formatting state
   await expect(rich(page).locator('em')).toHaveText(['bold', ' plain']);
 });
 
-test('lists convert type, continue with Shift+Enter and allow keyboard task checking', async ({
+test('lists convert type, continue with Shift+Enter and allow keyboard task checking @look', async ({
   page,
   signIn,
   room,
@@ -484,7 +484,7 @@ test('IME candidate Enter never sends; a later Enter does', async ({ page, signI
     .toContain('日本語');
 });
 
-test('long formatted drafts fit a narrow screen and remain accessible', async ({
+test('long formatted drafts fit a narrow screen and remain accessible @look', async ({
   page,
   signIn,
   room,

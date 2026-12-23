@@ -89,7 +89,7 @@ test.describe('the command palette', () => {
     ['no-preference', '0.15s'],
     ['reduce', '0s'],
   ] as const) {
-    test(`opens in ${expected} when the system's motion preference is ${motion}`, async ({
+    test(`opens in ${expected} when the system's motion preference is ${motion} @look`, async ({
       page,
       signIn,
       world,
@@ -122,7 +122,7 @@ test.describe('readable, in whichever theme this project is', () => {
     ['the open questions', `/w/${slug}/questions`],
   ];
 
-  test('every screen has no contrast, label or role violation', async ({
+  test('every screen has no contrast, label or role violation @look', async ({
     page,
     signIn,
     world,
@@ -143,7 +143,7 @@ test.describe('readable, in whichever theme this project is', () => {
     }
   });
 
-  test('so is every overlay that opens over them: the palette, a new channel, a menu', async ({
+  test('so is every overlay that opens over them: the palette, a new channel, a menu @look', async ({
     page,
     signIn,
     world,
@@ -197,7 +197,7 @@ test.describe('a button keeps its own width', () => {
 });
 
 test.describe("a message's hover controls (#653, D-150)", () => {
-  test('never reach the row above, nor cover the name or the first line under it', async ({
+  test('never reach the row above, nor cover the name or the first line under it @look', async ({
     page,
     signIn,
     world,
@@ -267,7 +267,7 @@ test.describe("a message's hover controls (#653, D-150)", () => {
     expect(measured.length, 'no row was measured').toBeGreaterThan(3);
   });
 
-  test('an older grouped message shows its send time on hover and keyboard focus', async ({
+  test('an older grouped message shows its send time on hover and keyboard focus @look', async ({
     page,
     signIn,
     room,

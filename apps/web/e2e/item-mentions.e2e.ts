@@ -110,7 +110,7 @@ const section = (page: Page): ReturnType<Page['getByRole']> =>
   page.getByRole('region', { name: 'Mentioned in' });
 
 test.describe('an item’s “Mentioned in”', () => {
-  test('lists the messages and the places in Projects, and each row jumps to where the item was named', async ({
+  test('lists the messages and the places in Projects, and each row jumps to where the item was named @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -236,7 +236,7 @@ test.describe('an item’s “Mentioned in”', () => {
     expect(await guestPage.content()).not.toContain(world.target.title);
   });
 
-  test('photographed: the section at 1440 and at 390, in each theme', async ({
+  test('photographed: the section at 1440 and at 390, in each theme @look', async ({
     newcomer,
     world: seeded,
   }, info) => {

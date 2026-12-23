@@ -23,7 +23,7 @@ const panelOf = async (page: Page): Promise<Locator> => {
 };
 
 test.describe('an incident', () => {
-  test('declared by one person is a banner for the other, who moves it, and the first sees it move', async ({
+  test('declared by one person is a banner for the other, who moves it, and the first sees it move @look', async ({
     page,
     signIn,
     room,

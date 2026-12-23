@@ -99,7 +99,7 @@ test('a waiting thread keeps live edits and a deleted parent, then opens its act
 // accessibility passes in one test exceed WebKit's 30-second CI budget.
 for (const theme of ['light', 'dark']) {
   for (const width of [320, 768, 1440]) {
-    test(`unreads preserve file-only content and usable controls in ${theme} at ${String(width)} pixels`, async ({
+    test(`unreads preserve file-only content and usable controls in ${theme} at ${String(width)} pixels @look`, async ({
       page,
       signIn,
       room,

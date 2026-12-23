@@ -64,7 +64,7 @@ const rowOf = (page: Page, title: string): ReturnType<Page['locator']> =>
   page.locator('[data-idea-row]', { hasText: title });
 
 test.describe('Fikirler', () => {
-  test('an owner captures with C, scores with a digit, decides Sonra with a reason and finds it under Decisions', async ({
+  test('an owner captures with C, scores with a digit, decides Sonra with a reason and finds it under Decisions @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -142,7 +142,7 @@ test.describe('Fikirler', () => {
     await expect(later).toBeFocused();
   });
 
-  test('a member captures on the phone’s sheet and reads an idea with no decision bar', async ({
+  test('a member captures on the phone’s sheet and reads an idea with no decision bar @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -260,7 +260,7 @@ test.describe('Fikirler', () => {
     await context.close();
   });
 
-  test('a guest has no Fikirler: not on the rail, and its address says it is not theirs', async ({
+  test('a guest has no Fikirler: not on the rail, and its address says it is not theirs @look', async ({
     newcomer,
     world,
     expectNoAxe,
@@ -295,7 +295,7 @@ test.describe('Fikirler', () => {
     await expectNoAxe(page.locator('html'));
   });
 
-  test('an owner turns a Do into an epic with sub-items from its panel: refused with no sub-item, then made, and the idea is Planned', async ({
+  test('an owner turns a Do into an epic with sub-items from its panel: refused with no sub-item, then made, and the idea is Planned @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -406,7 +406,7 @@ test.describe('Fikirler', () => {
 });
 
 test.describe('Fikirler, photographed', () => {
-  test('Awaiting and an idea’s panel, wide and on a phone', async ({ newcomer, world }) => {
+  test('Awaiting and an idea’s panel, wide and on a phone @look', async ({ newcomer, world }) => {
     test.setTimeout(120_000);
     const { owner, member, workspace } = await aPlace(newcomer);
     nameAs(world.database, owner.userId, `ayse-${owner.userId.slice(0, 6)}`, 'Ayşe Yılmaz');

@@ -18,7 +18,7 @@ const DIFF = [
 ].join('\n');
 
 test.describe('a pasted diff', () => {
-  test('is drawn as a diff, and split where there is room', async ({
+  test('is drawn as a diff, and split where there is room @look', async ({
     page,
     signIn,
     room,

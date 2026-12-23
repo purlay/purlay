@@ -2,7 +2,7 @@
 import { expect, test } from './fixtures';
 import { canGrantClipboard } from './support';
 
-test('quote formatting keeps a list and its blank lines together through formatted editing and send', async ({
+test('quote formatting keeps a list and its blank lines together through formatted editing and send @look', async ({
   page,
   signIn,
   room,
@@ -86,7 +86,7 @@ test('Enter also continues code in an edit and a thread', async ({ page, signIn,
   await expect(reply).toHaveValue('~~~ts\n');
 });
 
-test('a quoted code block keeps copy and wrap reachable at 320 pixels, including long language names', async ({
+test('a quoted code block keeps copy and wrap reachable at 320 pixels, including long language names @look', async ({
   page,
   context,
   signIn,

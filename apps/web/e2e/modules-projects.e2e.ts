@@ -51,7 +51,7 @@ const watch = (page: Page): { chat: string[]; errors: string[] } => {
 };
 
 test.describe('a server with projects alone', () => {
-  test('opens on the Overview behind one door, with projects’ sidebar, Updates, the find, and nothing of chat', async ({
+  test('opens on the Overview behind one door, with projects’ sidebar, Updates, the find, and nothing of chat @look', async ({
     page,
     signIn,
     world,

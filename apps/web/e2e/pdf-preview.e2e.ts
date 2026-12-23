@@ -40,7 +40,7 @@ const upload = async (
   return row;
 };
 
-test('a PDF opens only on request, renders both pages, zooms within the conversation and terminates on close', async ({
+test('a PDF opens only on request, renders both pages, zooms within the conversation and terminates on close @look', async ({
   page,
   room,
   signIn,
@@ -278,7 +278,7 @@ test('a malformed and an encrypted PDF stay explicit and downloadable', async ({
   }
 });
 
-test('a long file name and page controls reflow at 320px, with a readable 400% zoom', async ({
+test('a long file name and page controls reflow at 320px, with a readable 400% zoom @look', async ({
   page,
   room,
   signIn,

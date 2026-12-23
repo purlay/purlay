@@ -2,7 +2,7 @@
 import { expect, test } from './fixtures';
 import { openNavigation, openSettings } from './support';
 
-test('accepted member removal keeps its corrected list after a failed refresh and Retry recovers', async ({
+test('accepted member removal keeps its corrected list after a failed refresh and Retry recovers @look', async ({
   page,
   signIn,
   tenant,
@@ -50,7 +50,7 @@ test('accepted member removal keeps its corrected list after a failed refresh an
   await expect(main.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });
 
-test('a connection receipt stays connected after a failed status read without exposing the token', async ({
+test('a connection receipt stays connected after a failed status read without exposing the token @look', async ({
   page,
   signIn,
   tenant,
@@ -149,7 +149,7 @@ const SECTIONS = [
 ] as const;
 
 for (const [section, title] of SECTIONS) {
-  test(`${title} fits 320 CSS px and its editable controls do not trigger iOS focus zoom`, async ({
+  test(`${title} fits 320 CSS px and its editable controls do not trigger iOS focus zoom @look`, async ({
     page,
     signIn,
     tenant,

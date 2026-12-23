@@ -18,7 +18,7 @@ const composer = (page: Page): Locator =>
   page.getByRole('textbox', { name: `Message ${DEFAULT_CHANNEL_NAME}` });
 
 test.describe('the first run', () => {
-  test('a workspace made, a person invited by a link, and the first words between them', async ({
+  test('a workspace made, a person invited by a link, and the first words between them @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

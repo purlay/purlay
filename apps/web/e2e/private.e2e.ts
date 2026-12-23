@@ -5,7 +5,7 @@
 import { expect, test } from './fixtures';
 import { navLink, openNav } from './support';
 
-test('a private channel is made, a member brings Alice in, and it appears in her sidebar', async ({
+test('a private channel is made, a member brings Alice in, and it appears in her sidebar @look', async ({
   page,
   signIn,
   world,

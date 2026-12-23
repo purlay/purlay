@@ -27,7 +27,7 @@ const colourOf = (page: Page, token: string): Promise<string> =>
 const shadowOf = (card: Locator): Promise<string> =>
   card.evaluate((element) => getComputedStyle(element).boxShadow);
 
-test('a resting card draws its hairline and the open card its blue ring, beside the shadow', async ({
+test('a resting card draws its hairline and the open card its blue ring, beside the shadow @look', async ({
   page,
   signIn,
   api,
@@ -57,7 +57,7 @@ test('a resting card draws its hairline and the open card its blue ring, beside 
   await expect.poll(() => shadowOf(open)).toContain(`${focusRing} 0px 0px 0px 1px`);
 });
 
-test('a card whose move the server refuses draws its red ring beside the shadow', async ({
+test('a card whose move the server refuses draws its red ring beside the shadow @look', async ({
   page,
   signIn,
   api,
@@ -89,7 +89,7 @@ test('a card whose move the server refuses draws its red ring beside the shadow'
   await expect.poll(() => shadowOf(card)).toContain(`${red} 0px 0px 0px 1px`);
 });
 
-test('a status pill under the pointer shows its hover edge, not its resting ring over it', async ({
+test('a status pill under the pointer shows its hover edge, not its resting ring over it @look', async ({
   page,
   signIn,
   api,

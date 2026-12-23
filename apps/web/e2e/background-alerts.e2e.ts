@@ -230,7 +230,7 @@ test.describe('a tab in the background', () => {
     }
   });
 
-  test('two tabs share one alert, the focused tab shows its card, and preferences follow both tabs', async ({
+  test('two tabs share one alert, the focused tab shows its card, and preferences follow both tabs @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

@@ -31,7 +31,7 @@ const refusalOf = async (
   return { status: response.status(), code: body.error?.code, message: body.error?.message };
 };
 
-test('an administrator stops a module with a reason, its route answers as unknown, and it runs again', async ({
+test('an administrator stops a module with a reason, its route answers as unknown, and it runs again @look', async ({
   browser,
 }) => {
   test.setTimeout(150_000);

@@ -13,7 +13,7 @@ interface InboxCount {
 }
 
 test.describe('the inbox’s Updates', () => {
-  test('an assignment is listed, opening it reads it and goes to the items with no project, and the next one arrives live', async ({
+  test('an assignment is listed, opening it reads it and goes to the items with no project, and the next one arrives live @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

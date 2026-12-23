@@ -15,7 +15,7 @@ test.describe('keyboard rings are whole', () => {
     test.skip(isNarrow(page), 'the widths are set inside the test');
   });
 
-  test('on the Overview no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
+  test('on the Overview no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark @look', async ({
     newcomer,
   }) => {
     test.setTimeout(300_000);
@@ -51,7 +51,7 @@ test.describe('keyboard rings are whole', () => {
     test.info().annotations.push({ type: 'left out of view', description: unscrolled.join('\n') });
   });
 
-  test('in the sheet of the week’s changes no keyboard ring is cut, at 1440 and 390, light and dark (D-375)', async ({
+  test('in the sheet of the week’s changes no keyboard ring is cut, at 1440 and 390, light and dark (D-375) @look', async ({
     newcomer,
   }) => {
     test.setTimeout(120_000);
@@ -113,7 +113,7 @@ test.describe('keyboard rings are whole', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
-  test('in the lists behind Finished, Done this month and Due in 7 days no keyboard ring is cut, at 1440 and 390, light and dark (v1.7 §2)', async ({
+  test('in the lists behind Finished, Done this month and Due in 7 days no keyboard ring is cut, at 1440 and 390, light and dark (v1.7 §2) @look', async ({
     newcomer,
   }) => {
     test.setTimeout(180_000);
@@ -152,7 +152,7 @@ test.describe('keyboard rings are whole', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
-  test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view', async ({
+  test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view @look', async ({
     newcomer,
   }) => {
     // Chromium does not scroll a sideways row for a control already partly in it ("Dates" stayed 136px past the edge): the

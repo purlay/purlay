@@ -24,7 +24,7 @@ const people = async (page: Page): Promise<Locator> =>
   (await openNav(page)).getByRole('region', { name: 'People' });
 
 test.describe('who is online', () => {
-  test('somebody who opens Purlay has a dot, and says so, for the others in the workspace', async ({
+  test('somebody who opens Purlay has a dot, and says so, for the others in the workspace @look', async ({
     page,
     signIn,
     room,

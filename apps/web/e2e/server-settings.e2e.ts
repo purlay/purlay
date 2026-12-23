@@ -60,7 +60,7 @@ test.afterAll(() => {
   if (directory !== '') rmSync(directory, { recursive: true, force: true });
 });
 
-test('the administrator replaces GitHub, changes the sign-up policy, and is asked before the last way in goes', async ({
+test('the administrator replaces GitHub, changes the sign-up policy, and is asked before the last way in goes @look', async ({
   browser,
 }) => {
   test.setTimeout(120_000);

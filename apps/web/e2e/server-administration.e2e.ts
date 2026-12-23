@@ -18,7 +18,7 @@ test.afterAll(() => {
   fresh?.stop();
 });
 
-test('administration is independent, responsive, keyboard accessible and backed by real account, mail and quota operations', async ({
+test('administration is independent, responsive, keyboard accessible and backed by real account, mail and quota operations @look', async ({
   browser,
 }, info) => {
   test.setTimeout(120_000);

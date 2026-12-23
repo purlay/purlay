@@ -80,7 +80,7 @@ const latestMessage = async (world: Picking): Promise<Message | undefined> =>
   ).data[0];
 
 test.describe('the item picker', () => {
-  test('a member picks by Turkish words and by a key’s start; the message holds the id and the key, never the title', async ({
+  test('a member picks by Turkish words and by a key’s start; the message holds the id and the key, never the title @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -230,7 +230,7 @@ test.describe('the item picker', () => {
     await expect(box.locator('[data-editor-reference]')).toHaveCount(0);
   });
 
-  test('photographed open: the list at 1440 and the sheet at 390, in each theme', async ({
+  test('photographed open: the list at 1440 and the sheet at 390, in each theme @look', async ({
     newcomer,
   }, info) => {
     test.setTimeout(120_000);

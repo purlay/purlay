@@ -11,7 +11,7 @@ import { expect, test } from './fixtures';
 import { openSettings, trailLine } from './support';
 
 test.describe('exporting a workspace', () => {
-  test('an owner asks, waits for it, downloads it once, and the trail says so', async ({
+  test('an owner asks, waits for it, downloads it once, and the trail says so @look', async ({
     page,
     signIn,
     tenant,

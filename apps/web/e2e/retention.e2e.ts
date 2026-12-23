@@ -7,7 +7,7 @@ import { expect, test } from './fixtures';
 import { openSettings, trailLine } from './support';
 
 test.describe('keeping history', () => {
-  test('an owner shortens it, is told what goes, and the trail says who chose it', async ({
+  test('an owner shortens it, is told what goes, and the trail says who chose it @look', async ({
     page,
     signIn,
     tenant,

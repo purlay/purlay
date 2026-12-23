@@ -202,7 +202,7 @@ test.describe('the projects module by keyboard alone', () => {
     test.skip((page.viewportSize()?.width ?? 0) < 900, 'the desktop path');
   });
 
-  test('a project is made, filled three levels deep, and two items linked', async ({
+  test('a project is made, filled three levels deep, and two items linked @look', async ({
     page,
     signIn,
     tenant,
@@ -379,7 +379,7 @@ test.describe('the projects module by keyboard alone', () => {
     expect(links.blockedBy.map((entry) => entry.item.id)).toEqual([byTitle('Beton dökümü').id]);
   });
 
-  test('an item found in the palette, a card moved by its menu, and a stage closed', async ({
+  test('an item found in the palette, a card moved by its menu, and a stage closed @look', async ({
     page,
     signIn,
     tenant,
@@ -527,7 +527,7 @@ test.describe('the projects module by keyboard alone', () => {
       .toBe('done');
   });
 
-  test('the List’s head is reached from its first row, and a row the keys reach is never under it (D-429)', async ({
+  test('the List’s head is reached from its first row, and a row the keys reach is never under it (D-429) @look', async ({
     page,
     signIn,
     tenant,

@@ -271,7 +271,7 @@ test.describe('focus', () => {
     expect(inMain).toBe(true);
   });
 
-  test('Tab walks every stop once and never gets stuck, and every stop shows a ring', async ({
+  test('Tab walks every stop once and never gets stuck, and every stop shows a ring @look', async ({
     page,
     signIn,
     room,

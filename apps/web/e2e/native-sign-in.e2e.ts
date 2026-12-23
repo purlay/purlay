@@ -15,7 +15,7 @@ const challengeOf = (value: string): string =>
 const state = (): string => randomBytes(16).toString('base64url');
 
 test.describe('the page that authorises the native application', () => {
-  test('asks the signed-in person, names the account, and makes a code only the application can spend', async ({
+  test('asks the signed-in person, names the account, and makes a code only the application can spend @look', async ({
     page,
     signIn,
     expectNoAxe,
@@ -72,7 +72,7 @@ test.describe('the page that authorises the native application', () => {
     expect(again.status()).toBe(404);
   });
 
-  test('says the sign-in has expired, with a way back, when it was opened without a question', async ({
+  test('says the sign-in has expired, with a way back, when it was opened without a question @look', async ({
     page,
     signIn,
     expectNoAxe,

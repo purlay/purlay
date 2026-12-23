@@ -29,7 +29,7 @@ const RICH = [
 const ready = shellReady;
 
 test.describe('a populated channel', () => {
-  test('with every kind of content in its feed, reactions, and an unread marker', async ({
+  test('with every kind of content in its feed, reactions, and an unread marker @look', async ({
     page,
     signIn,
     room,
@@ -50,7 +50,7 @@ test.describe('a populated channel', () => {
     await expectNoAxe();
   });
 
-  test('with a thread collapsed, open, and resolved', async ({
+  test('with a thread collapsed, open, and resolved @look', async ({
     page,
     signIn,
     room,
@@ -75,7 +75,7 @@ test.describe('a populated channel', () => {
     await expectNoAxe();
   });
 
-  test('with a message that failed to send, and a draft that was refused', async ({
+  test('with a message that failed to send, and a draft that was refused @look', async ({
     page,
     signIn,
     room,
@@ -101,7 +101,7 @@ test.describe('a populated channel', () => {
     await expectNoAxe();
   });
 
-  test('scrolled up, with the pill that says how much is waiting', async ({
+  test('scrolled up, with the pill that says how much is waiting @look', async ({
     page,
     signIn,
     room,
@@ -128,7 +128,7 @@ test.describe('a populated channel', () => {
 });
 
 test.describe('the other screens', () => {
-  test('the open questions, with entries in several channels', async ({
+  test('the open questions, with entries in several channels @look', async ({
     page,
     signIn,
     room,
@@ -145,7 +145,7 @@ test.describe('the other screens', () => {
     await expectNoAxe();
   });
 
-  test('the shortcuts reference, and the reply box of an open thread', async ({
+  test('the shortcuts reference, and the reply box of an open thread @look', async ({
     page,
     signIn,
     room,
@@ -188,7 +188,7 @@ test.describe('the projects screens', () => {
     return { made, name, busy: busy.id };
   };
 
-  test('the Overview', async ({ page, signIn, api, tenant, expectNoAxe }) => {
+  test('the Overview @look', async ({ page, signIn, api, tenant, expectNoAxe }) => {
     const { name } = await aProject({ signIn, api, tenant });
     // The table, one switch from the dashboard the Overview opens as (the dashboard's own sweep is in the AA tests).
     await page.goto(`/w/${tenant.slug}/projects?view=table`);
@@ -199,7 +199,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
-  test('a project’s List, and a row chosen with the bar the chosen share', async ({
+  test('a project’s List, and a row chosen with the bar the chosen share @look', async ({
     page,
     signIn,
     api,
@@ -221,7 +221,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe(undefined, ['region']);
   });
 
-  test('a project’s List grouped by status, a tree grid with its head row, sorted by due', async ({
+  test('a project’s List grouped by status, a tree grid with its head row, sorted by due @look', async ({
     page,
     signIn,
     api,
@@ -240,7 +240,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
-  test('an item’s panel, with its sub-items and a comment', async ({
+  test('an item’s panel, with its sub-items and a comment @look', async ({
     page,
     signIn,
     api,
@@ -255,7 +255,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
-  test('a project’s Board', async ({ page, signIn, api, tenant, expectNoAxe }) => {
+  test('a project’s Board @look', async ({ page, signIn, api, tenant, expectNoAxe }) => {
     const { made } = await aProject({ signIn, api, tenant });
     await page.goto(`${made.path}?view=board`);
     await expect(
@@ -264,7 +264,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
-  test('a project’s Calendar, its day’s list and its quick add', async ({
+  test('a project’s Calendar, its day’s list and its quick add @look', async ({
     page,
     signIn,
     api,
@@ -288,14 +288,14 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
-  test('the New project dialog', async ({ page, signIn, tenant, expectNoAxe }) => {
+  test('the New project dialog @look', async ({ page, signIn, tenant, expectNoAxe }) => {
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects/new`);
     await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
     await expectNoAxe();
   });
 
-  test('the Overview’s dashboard, and the list behind one of its figures', async ({
+  test('the Overview’s dashboard, and the list behind one of its figures @look', async ({
     page,
     signIn,
     api,
@@ -319,7 +319,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe(sheet);
   });
 
-  test('the view bar with thirteen saved views, the sidebar with its project, and the palette’s find', async ({
+  test('the view bar with thirteen saved views, the sidebar with its project, and the palette’s find @look', async ({
     page,
     signIn,
     api,
@@ -348,7 +348,7 @@ test.describe('the projects screens', () => {
     await expectNoAxe(palette);
   });
 
-  test('the panel’s Dependencies with a link, its Add link popover, and the Finish anyway dialog', async ({
+  test('the panel’s Dependencies with a link, its Add link popover, and the Finish anyway dialog @look', async ({
     page,
     signIn,
     api,

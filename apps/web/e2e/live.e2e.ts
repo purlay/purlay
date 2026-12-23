@@ -315,7 +315,7 @@ test.describe('a reaction', () => {
 });
 
 test.describe('a message somebody else revises', () => {
-  test('edited, it shows the new words and says it was edited, without a reload', async ({
+  test('edited, it shows the new words and says it was edited, without a reload @look', async ({
     page,
     signIn,
     room,

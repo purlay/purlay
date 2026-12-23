@@ -16,7 +16,7 @@ test.afterAll(() => {
   fresh?.stop();
 });
 
-test('an owner emails invitations from Settings and a newcomer joins through the letter', async ({
+test('an owner emails invitations from Settings and a newcomer joins through the letter @look', async ({
   browser,
 }, info) => {
   test.setTimeout(120_000);

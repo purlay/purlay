@@ -13,7 +13,7 @@ test.describe('keyboard rings on the Table are whole', () => {
     test.skip(isNarrow(page), 'the widths are set inside the test');
   });
 
-  test('on the Overview’s Table no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
+  test('on the Overview’s Table no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark @look', async ({
     newcomer,
   }) => {
     test.setTimeout(300_000);
@@ -37,7 +37,7 @@ test.describe('keyboard rings on the Table are whole', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
-  test('every health tab of the Table the keyboard reaches is whole in view, clear of the fade, at 1280 and 390, in English and Turkish (r3 M11)', async ({
+  test('every health tab of the Table the keyboard reaches is whole in view, clear of the fade, at 1280 and 390, in English and Turkish (r3 M11) @look', async ({
     newcomer,
   }) => {
     // Every health has a tab here (late or at risk, on track, done, no work yet), as the preview's portfolio has: at 1280 the
@@ -114,7 +114,7 @@ test.describe('keyboard rings on the Table are whole', () => {
     ).toEqual([]);
   });
 
-  test('the card for a filter that keeps nothing keeps every keyboard ring whole, on the Dashboard, under the hero and in the Table, light and dark', async ({
+  test('the card for a filter that keeps nothing keeps every keyboard ring whole, on the Dashboard, under the hero and in the Table, light and dark @look', async ({
     newcomer,
   }) => {
     test.setTimeout(300_000);

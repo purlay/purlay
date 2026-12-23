@@ -9,7 +9,7 @@ import type { IncomingWebhookAnswer } from '@purlay/types';
 import { openSettings } from './support';
 
 test.describe('a channel’s incoming webhooks', () => {
-  test('made by the owner, posted to by a tool, read live by another member, then revoked', async ({
+  test('made by the owner, posted to by a tool, read live by another member, then revoked @look', async ({
     page,
     signIn,
     room,
@@ -91,7 +91,7 @@ test.describe('a channel’s incoming webhooks', () => {
       'INCOMING_WEBHOOK_NOT_FOUND',
     );
   });
-  test('workspace setup posts a real test to its selected channel and shows the result', async ({
+  test('workspace setup posts a real test to its selected channel and shows the result @look', async ({
     page,
     signIn,
     room,

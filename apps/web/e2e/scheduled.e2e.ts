@@ -261,7 +261,7 @@ test.describe('send later', () => {
     expect(await world.list()).toEqual([]);
   });
 
-  test('on a phone the date and time field is 16px, so the page does not zoom, and the tab opens by its address', async ({
+  test('on a phone the date and time field is 16px, so the page does not zoom, and the tab opens by its address @look', async ({
     page,
     signIn,
     tenant,

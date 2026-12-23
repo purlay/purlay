@@ -83,7 +83,7 @@ test.describe('the left menu on a wide window', () => {
     test.skip(isNarrow(page), 'the drawer has its own test');
   });
 
-  test('a project’s row is the current place on its address; the sidebar keeps the workspace’s level; the head owns the views', async ({
+  test('a project’s row is the current place on its address; the sidebar keeps the workspace’s level; the head owns the views @look', async ({
     page,
     signIn,
     api,
@@ -139,7 +139,7 @@ test.describe('the left menu on a wide window', () => {
   });
 
   for (const width of [1440, 1280]) {
-    test(`at ${String(width)}: the list is one Tab stop, walked by the arrows, its ring on the control and never cut`, async ({
+    test(`at ${String(width)}: the list is one Tab stop, walked by the arrows, its ring on the control and never cut @look`, async ({
       page,
       signIn,
       api,
@@ -460,7 +460,7 @@ const chooseLeavesAtOnce = async (page: Page, row: Locator): Promise<void> => {
 };
 
 test.describe('the left menu on a phone', () => {
-  test('the rail and the sidebar are one dialog: Tab stays in it, Escape closes it to its opener, a project closes it and is current', async ({
+  test('the rail and the sidebar are one dialog: Tab stays in it, Escape closes it to its opener, a project closes it and is current @look', async ({
     page,
     signIn,
     api,
@@ -566,7 +566,7 @@ test.describe('the left menu on a phone', () => {
     await expect(dialog.getByRole('button', { name: 'Close navigation' })).toBeFocused();
   });
 
-  test('the drawer opens on the workspace’s name with no tip over the sidebar, says what its column holds, and a project closes it at once', async ({
+  test('the drawer opens on the workspace’s name with no tip over the sidebar, says what its column holds, and a project closes it at once @look', async ({
     page,
     signIn,
     api,

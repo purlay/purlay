@@ -144,7 +144,7 @@ for (const width of [1440, 1280] as const) {
       await page.setViewportSize({ width, height: 900 });
     });
 
-    test('the bulk bar sets a priority, said once with one Undo; its button takes the ring on the control', async ({
+    test('the bulk bar sets a priority, said once with one Undo; its button takes the ring on the control @look', async ({
       page,
       signIn,
       api,
@@ -187,7 +187,7 @@ for (const width of [1440, 1280] as const) {
         .toHaveLength(0);
     });
 
-    test('a Board column collapses to its strip, kept on reload; the strip’s ring is inside the board; Enter opens it again', async ({
+    test('a Board column collapses to its strip, kept on reload; the strip’s ring is inside the board; Enter opens it again @look', async ({
       page,
       signIn,
       api,
@@ -220,7 +220,7 @@ for (const width of [1440, 1280] as const) {
       await expect(column.getByRole('button', { name: `More for ${done.name}` })).toBeFocused();
     });
 
-    test('More filters narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out', async ({
+    test('More filters narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out @look', async ({
       page,
       signIn,
       api,
@@ -453,7 +453,7 @@ test('a carried row parts the rows: its place stands in the gap, the siblings it
     .toEqual(['Kira sözleşmesi', 'Tadilat firması seçimi', 'Raf montajı']);
 });
 
-test('Alt+↓ trades two rows by the same move; under reduced motion a drag and a step move nothing but the place’s calm fade', async ({
+test('Alt+↓ trades two rows by the same move; under reduced motion a drag and a step move nothing but the place’s calm fade @look', async ({
   page,
   signIn,
   api,
@@ -575,7 +575,7 @@ test('a row this person just made is tinted once, the tint fading over 1.2 s; ro
   await expect.poll(tints, { timeout: 3_000 }).toEqual([]);
 });
 
-test('the List head’s box chooses every row shown, takes the ring on itself, and the panel’s ↑ ↓ take theirs (addendum Q2, Q7)', async ({
+test('the List head’s box chooses every row shown, takes the ring on itself, and the panel’s ↑ ↓ take theirs (addendum Q2, Q7) @look', async ({
   page,
   signIn,
   api,
@@ -612,7 +612,7 @@ test('the List head’s box chooses every row shown, takes the ring on itself, a
   }
 });
 
-test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring', async ({
+test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring @look', async ({
   page,
   signIn,
   tenant,
@@ -664,7 +664,7 @@ test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter k
   await expect(page).toHaveURL(/\/projects$/);
 });
 
-test('on a phone the bulk bar folds Priority away and More filters opens from the options button', async ({
+test('on a phone the bulk bar folds Priority away and More filters opens from the options button @look', async ({
   page,
   signIn,
   api,
@@ -733,7 +733,7 @@ test('More filters too tall for its room scrolls under a footer that sits on the
   await expect(panel.getByRole('button', { name: 'Clear' })).toBeInViewport();
 });
 
-test('at 390 a collapsed column’s strip and the New item dialog’s buttons take the ring whole', async ({
+test('at 390 a collapsed column’s strip and the New item dialog’s buttons take the ring whole @look', async ({
   page,
   signIn,
   api,

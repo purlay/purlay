@@ -10,7 +10,7 @@ import { rowWith } from './support';
 const editor = (page: Page): Locator => page.getByRole('textbox', { name: 'Edit your message' });
 
 test.describe('my own message', () => {
-  test('edited from its menu, and the other person sees the new words at once', async ({
+  test('edited from its menu, and the other person sees the new words at once @look', async ({
     page,
     signIn,
     room,

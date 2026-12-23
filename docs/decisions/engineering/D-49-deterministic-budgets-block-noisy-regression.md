@@ -11,6 +11,8 @@
 
 *Amended by D-443: the browser budgets still compare with main's kept runs first, but a regression that repeats is judged against main measured on the same runner.*
 
+*Amended by D-473: a browser number is compared with main's kept runs with the speed of each run's machine taken out of its numbers.*
+
 `PRD.md` §5 lists seven performance budgets and calls every one CI-enforceable. **None was being
 measured.** That is precisely the failure D-17 was written to prevent, reproduced by the document
 that contains D-17.

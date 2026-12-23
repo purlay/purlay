@@ -22,7 +22,8 @@ only documents and were light already (D-409).
   `tsconfig.json` stay inputs: the job's install reads the manifest, and a script added there would run in it.
 - `apps/api/src/testing/module-new/templates/**`: what the module generator copies into a new module; only the
   generator reads them, and production code may not import `testing/` (`purlay/no-test-code-import`, D-47).
-- `apps/api/src/cli/budget-browser.ts`: the browser measurement's budget, which the browser legs run.
+- `apps/api/src/cli/budget-browser.ts` (and `budget-browser-machine.ts`, D-473): the browser measurement's budget, which the
+  browser legs run.
 - `*.md` at the top of the repository: the README, CONTRIBUTING and the other documents, which the running API reads no
   more than `docs/`. A Markdown file deeper down stays an input.
 

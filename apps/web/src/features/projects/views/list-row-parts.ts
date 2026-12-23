@@ -1,4 +1,7 @@
-/** What the List's rows are drawn from (`list-rows.tsx`): one set for a drawing of the List, given to each kind of row. */
+/**
+ * What the List's rows are drawn from (`list-rows.tsx`): one set for a drawing of the List. Each kind of row names the parts it
+ * reads (`Pick`), so what a change here reaches is read from its type.
+ */
 import type { WindowedRowsHandle, WindowedRowsProps } from '../../../ui/windowed-rows';
 import type { SingleKeyGate } from '../keys';
 import type { ItemContextMenu } from '../parts/item-context-menu';

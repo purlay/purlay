@@ -15,10 +15,11 @@ import { RefusalActions } from './row-parts';
 import { AddItem } from './tree-add-item';
 import type { Line } from './tree-lines';
 
-interface SpanningProps<Kind extends Line['kind']> {
+/** A line of one cell: what every one reads of the List, and the `Parts` of it this kind reads besides. */
+interface SpanningProps<Kind extends Line['kind'], Parts extends keyof ListRowParts = never> {
   readonly line: Line & { kind: Kind };
   readonly attributes: RowAttributes;
-  readonly parts: ListRowParts;
+  readonly parts: Pick<ListRowParts, 'motion' | 'span' | Parts>;
 }
 
 /** The row and its one cell, whose box moves with the rows (`innerBox`). */
@@ -64,7 +65,11 @@ const enterButtons = (event: React.KeyboardEvent<HTMLElement>): void => {
   first.focus();
 };
 
-export const NoteRow = ({ line, attributes, parts }: SpanningProps<'note'>): React.JSX.Element => {
+export const NoteRow = ({
+  line,
+  attributes,
+  parts,
+}: SpanningProps<'note', 'actions' | 'focusBack' | 'heights' | 'edits'>): React.JSX.Element => {
   const { actions, focusBack, heights, edits } = parts;
   const { conflict } = edits;
   const itemId = line.item.id;
@@ -124,7 +129,7 @@ export const RefusalRow = ({
   line,
   attributes,
   parts,
-}: SpanningProps<'refusal'>): React.JSX.Element => {
+}: SpanningProps<'refusal', 'actions' | 'focusBack'>): React.JSX.Element => {
   const { t } = useI18n();
   const { actions, focusBack } = parts;
   const itemId = line.stage.id;
@@ -170,7 +175,7 @@ export const AddStageRow = ({
   line,
   attributes,
   parts,
-}: SpanningProps<'add-stage'>): React.JSX.Element => {
+}: SpanningProps<'add-stage', 'work' | 'actions'>): React.JSX.Element => {
   const { t, locale } = useI18n();
   const container = stageType(parts.work.project);
   const add = (): void => {
@@ -198,7 +203,9 @@ export const QuickAddRow = ({
   depth,
   attributes,
   parts,
-}: SpanningProps<'add'> & { readonly depth: number }): React.JSX.Element => {
+}: SpanningProps<'add', 'work' | 'adds' | 'list' | 'handle' | 'heights'> & {
+  readonly depth: number;
+}): React.JSX.Element => {
   const { adds, list, handle, heights, work } = parts;
   const parentId = line.stage.id;
   return (
@@ -221,7 +228,11 @@ export const QuickAddRow = ({
 };
 
 /** A stage's own add line, its last: a button until it is typed in. */
-export const AddRow = ({ line, attributes, parts }: SpanningProps<'add'>): React.JSX.Element => {
+export const AddRow = ({
+  line,
+  attributes,
+  parts,
+}: SpanningProps<'add', 'work' | 'adds' | 'shown' | 'handle' | 'heights'>): React.JSX.Element => {
   const { t } = useI18n();
   const { adds, shown, handle, heights, work } = parts;
   const { stage } = line;

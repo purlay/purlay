@@ -13,8 +13,24 @@ import type { ListRowParts } from './list-row-parts';
 
 type RowPress = React.KeyboardEvent<HTMLElement>;
 
+/** What the keys read of the List. */
+export type RowKeyParts = Pick<
+  ListRowParts,
+  | 'work'
+  | 'view'
+  | 'actions'
+  | 'list'
+  | 'choice'
+  | 'motion'
+  | 'edits'
+  | 'menu'
+  | 'reorderByKey'
+  | 'moveStatus'
+  | 'singleKeys'
+>;
+
 /** Whether the press was this key's, whatever came of it. */
-type RowKey = (event: RowPress, item: SnapshotItem, parts: ListRowParts) => boolean;
+type RowKey = (event: RowPress, item: SnapshotItem, parts: RowKeyParts) => boolean;
 
 /** From the row's box, where a click leaves the focus, Escape lets the chosen rows go too (r3 S3). */
 const letGoFromBox: RowKey = (event, _item, { choice }) => {
@@ -129,7 +145,7 @@ const ROW_KEYS: readonly RowKey[] = [
   setStatus,
 ];
 
-export const onItemRowKey = (event: RowPress, item: SnapshotItem, parts: ListRowParts): void => {
+export const onItemRowKey = (event: RowPress, item: SnapshotItem, parts: RowKeyParts): void => {
   // A key typed in a cell's editor is the editor's alone (D-448): it never moves, chooses or opens the row.
   if (inCellEditor(event.target)) return;
   if (letGoFromBox(event, item, parts) || reorder(event, item, parts)) return;

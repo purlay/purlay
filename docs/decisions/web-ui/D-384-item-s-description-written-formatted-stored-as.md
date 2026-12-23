@@ -44,7 +44,9 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    offers to copy it, and it is there at the next opening. So is one refused as stale each time it is sent, the description
    itself untouched (#2490). A text is kept, for the page's life, from the moment it is sent until it lands, is put back to
    what is stored, is written further, or gives way to somebody else's. Use mine then holds it, in a toast that waits until
-   the person closes it, takes it or saves the description again: it has a Close, and a later toast does not push it out. A
+   the person closes it, takes it or saves the description again: it names its item, has a Close, and a
+   later toast does not push it out. What is written belongs to the item, not to the panel: closed and opened again while a save
+   is out, the panel goes on with the same text and the same save, so one conflict is offered once. A
    text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page, forgets
    it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and the same
    person signing in again on that page finds it, in the field or in its toast.

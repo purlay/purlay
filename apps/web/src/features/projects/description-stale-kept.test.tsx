@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import type { MeResponse, WorkItem } from '@purlay/types';
+import { itemKeyOf, type MeResponse, type WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -66,8 +66,8 @@ const sessionOf = (who: Person): MeResponse => {
   };
 };
 
-/** What the server does with a write: takes it, refuses it as stale (the item having moved on), or leaves it unanswered. */
-type Mood = 'takes' | 'stale' | 'silent';
+/** What the server does with a write: takes it, refuses it as stale (the item having moved on), leaves it unanswered, or takes it and its answer is lost. */
+type Mood = 'takes' | 'stale' | 'silent' | 'lost';
 
 /** The project's items as a server holds them, one mood for every write; whoever wrote, no write is over an unseen one. */
 const aServer = (): {
@@ -83,6 +83,8 @@ const aServer = (): {
   readonly sent: string[];
   readonly bodyOf: (itemId: string) => string;
   readonly theirs: (itemId: string, body: string) => void;
+  /** Somebody's change of another field of the item. */
+  readonly otherField: (itemId: string) => void;
   /** Answers the writes left unanswered, in the mood of now. */
   readonly answer: () => Promise<void>;
 } => {
@@ -129,7 +131,9 @@ const aServer = (): {
       // Somebody's change of another field lands just before: the item has moved on, its description untouched.
       if (server.mood === 'stale') move(itemId, {});
       if (expectedUpdatedAt !== held(itemId).updatedAt) throw refused();
-      return { ...move(itemId, { body: change.body ?? '' }), previousUpdatedBy: null };
+      const taken = { ...move(itemId, { body: change.body ?? '' }), previousUpdatedBy: null };
+      if (server.mood === 'lost') throw new TypeError('Failed to fetch');
+      return taken;
     },
     itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
     itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
@@ -146,6 +150,9 @@ const aServer = (): {
     bodyOf: (itemId) => held(itemId).body,
     theirs: (itemId, body): void => {
       move(itemId, { body });
+    },
+    otherField: (itemId): void => {
+      move(itemId, {});
     },
     answer: async (): Promise<void> => {
       for (const go of waiting.splice(0)) go();
@@ -667,5 +674,140 @@ describe('a session that ends by itself, and the same person signing in again on
     expect(server.bodyOf(id(6))).toBe(STORED + MINE);
     expect(again.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
     await done(server, again);
+  });
+});
+
+/** The offers of Use mine standing, each as the toast says it. */
+const offersIn = (view: Opened['view']): string[] =>
+  view
+    .queryAllByRole('button', { name: 'Use mine' })
+    .map((button) => button.closest('[data-toast]')?.textContent ?? '');
+
+describe('the panel closed and opened again while a description’s save is out (#2490)', () => {
+  /** Written, left, and the panel opened anew on the same page before the save has its answer. */
+  const reopened = async (server: ReturnType<typeof aServer>): Promise<Opened> => {
+    server.mood = 'silent';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    await act(async () => {
+      first.view.world.history.push(itemPath(id(5)));
+      first.view.world.history.push(itemPath(id(6)));
+      first.view.world.history.back();
+      await Promise.resolve();
+    });
+    await settle();
+    await act(async () => {
+      first.view.world.history.push(itemPath(id(6)));
+      first.view.world.history.push(`${itemPath(id(6))}&on`);
+      first.view.world.history.back();
+      await Promise.resolve();
+    });
+    const again = await opened(first.view);
+    expect(again.field().value).toBe(STORED + MINE);
+    return again;
+  };
+
+  test('theirs landing between is shown as the toast says, and the text is offered once', async () => {
+    const server = aServer();
+    const again = await reopened(server);
+    server.theirs(id(6), THEIRS);
+    server.mood = 'takes';
+    await server.answer();
+    expect(offersIn(again.view)).toHaveLength(1);
+    expect(again.field().value).toBe(THEIRS);
+    await again.moveOn();
+    expect(offersIn(again.view)).toHaveLength(1);
+    expect(server.bodyOf(id(6))).toBe(THEIRS);
+    fireEvent.click(again.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    await done(server, again);
+  });
+
+  test('what is written in the panel opened again is part of what is offered', async () => {
+    const server = aServer();
+    const again = await reopened(server);
+    await person().type(again.field(), ' ve sonrası');
+    server.theirs(id(6), THEIRS);
+    server.mood = 'takes';
+    await server.answer();
+    expect(again.field().value).toBe(THEIRS);
+    expect(offersIn(again.view)).toHaveLength(1);
+    fireEvent.click(again.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(`${STORED}${MINE} ve sonrası`);
+    await done(server, again);
+  });
+
+  test('their own save is not taken for somebody else’s when another field changed after it', async () => {
+    const server = aServer();
+    const again = await reopened(server);
+    server.mood = 'takes';
+    await person().type(again.field(), ' ve sonrası');
+    await server.answer();
+    server.otherField(id(6));
+    await again.moveOn();
+    expect(offersIn(again.view)).toEqual([]);
+    expect(server.bodyOf(id(6))).toBe(`${STORED}${MINE} ve sonrası`);
+    await done(server, again);
+  });
+});
+
+describe('what a description’s toasts say and hold (#2490)', () => {
+  test('a text that landed though its answer was lost is not sent again over what somebody wrote since', async () => {
+    const server = aServer();
+    server.mood = 'lost';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    await act(async () => {
+      await first.view.world.client.invalidateQueries();
+    });
+    await settle();
+    await leave({ view: first.view });
+    server.theirs(id(6), THEIRS);
+    server.mood = 'takes';
+    const tries = server.sent.length;
+    const again = await open(server.api, id(6));
+    expect(again.field().value).toBe(THEIRS);
+    await person().click(again.field());
+    await again.moveOn();
+    expect(server.sent).toHaveLength(tries);
+    expect(offersIn(again.view)).toEqual([]);
+    await done(server, again);
+  });
+
+  test('each offer names its item', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    const row = must(ITEMS.find((each) => each.id === id(6)));
+    const [offer] = offersIn(first.view);
+    expect(offer).toContain(`${itemKeyOf(PROJECT.key, row.number)} · ${row.title}`);
+    await done(server, first);
+  });
+
+  test('Copy gives what is in the field now, not only what was sent', async () => {
+    const server = aServer();
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    await person().type(first.field(), ' ve sonrası');
+    expect(copiedFrom(must(toastsSaying(KEPT)[0]))).toEqual([`${STORED}${MINE} ve sonrası`]);
+    await done(server, first);
+  });
+
+  test('Use mine refused while something else is being written is offered again: neither text is lost', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'stale';
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(first.field().value).toBe(`${THEIRS} başka`);
+    expect(offersIn(first.view)).toHaveLength(1);
+    server.mood = 'takes';
+    await done(server, first);
   });
 });

@@ -28,6 +28,8 @@ import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export interface WorkToastInput {
+  /** What it is about, over the words, on one line: a long name is cut to the eye alone. */
+  readonly title?: string;
   readonly message: string;
   readonly detail?: string;
   /** The glyph at its start (check after a change, eye after following…); an error's is always the alert. */
@@ -182,6 +184,27 @@ const stackClasses =
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
+/**
+ * The way to put away a toast that waits. 20 square as the action's words are tall; the press it takes is 32, a finger's 44 on
+ * a phone, and stands clear of the action's, or a tap at the action's edge would close what it offers.
+ */
+const CloseToast = ({
+  label,
+  onClose,
+}: {
+  readonly label: string;
+  readonly onClose: () => void;
+}): React.JSX.Element => (
+  <button
+    type="button"
+    aria-label={label}
+    className="relative ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-check text-toast-ink-muted after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 hover:text-toast-ink max-phone:ml-2 max-phone:after:size-touch"
+    onClick={onClose}
+  >
+    <WorkGlyph name="close" size="sm" />
+  </button>
+);
+
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = ({
   hoverHoldMs = HOVER_HOLD_MS,
@@ -306,6 +329,9 @@ export const WorkToaster = ({
             </span>
           )}
           <span key={toast.said} className="min-w-0 flex-1 break-words">
+            {toast.title === undefined ? null : (
+              <strong className="block truncate font-semibold">{toast.title}</strong>
+            )}
             {toast.message}
             {toast.detail === undefined ? null : (
               <span className="block text-toast-ink-muted">{toast.detail}</span>
@@ -324,18 +350,12 @@ export const WorkToaster = ({
             </button>
           )}
           {toast.closeLabel === undefined || out ? null : (
-            <button
-              type="button"
-              aria-label={toast.closeLabel}
-              // 20 square as the action's words are tall; the press it takes is 32, a finger's 44 on a phone, and stands clear of
-              // the action's, or a tap at the action's edge would close what it offers.
-              className="relative ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-check text-toast-ink-muted after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 hover:text-toast-ink max-phone:ml-2 max-phone:after:size-touch"
-              onClick={() => {
+            <CloseToast
+              label={toast.closeLabel}
+              onClose={() => {
                 dismiss(toast.id);
               }}
-            >
-              <WorkGlyph name="close" size="sm" />
-            </button>
+            />
           )}
         </div>
       ))}

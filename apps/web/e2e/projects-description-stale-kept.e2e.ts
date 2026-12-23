@@ -167,6 +167,7 @@ test('a description that gave way to somebody else’s is offered until it is cl
   };
 
   await giveWay('onların sözü');
+  await expect(offer).toContainText(`· ${TITLE}`);
   await page.clock.runFor(60_000);
   await expect(offer).toBeVisible();
   await offer.getByRole('button', { name: 'Close' }).click();
@@ -229,3 +230,47 @@ for (const back of ['dogancan', 'carol'] as const)
     await expect(panel).toBeHidden();
     expect(await stored()).toBe('');
   });
+
+test('the panel closed and opened again while a save is out shows theirs as the toast says, and offers the text once', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const owner = api('dogancan');
+  const name = uniqueName('Yolda kalan');
+  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+  const task = await addItem(owner, tenant.workspaceId, made.detail.id, TITLE, {
+    parentId: made.stages[0]?.id,
+  });
+  const path = `/api/workspaces/${tenant.workspaceId}/work-items/${task.id}`;
+  const reopened = Promise.withResolvers<undefined>();
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() === 'PATCH') await reopened.promise;
+    await route.fallback();
+  });
+  await signIn();
+  await page.goto(`${made.path}?item=${task.id}`);
+  await projectReady(page, name);
+  const panel = page.locator('[data-item-panel]');
+  const description = panel.getByRole('textbox', { name: 'Description' });
+  await description.click();
+  await expect(description).toHaveAttribute('contenteditable', 'true');
+  await expect(description).toBeFocused();
+  await page.keyboard.type(MINE);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await itemRow(page, TITLE).getByText(TITLE).click();
+  await expect(description).toHaveText(MINE);
+
+  await api('alice').patch(path, { body: 'onların sözü', bodyFormat: 'markdown' });
+  reopened.resolve(undefined);
+  const offer = page.getByRole('button', { name: 'Use mine' });
+  await expect(offer).toBeVisible();
+  await expect(description).toHaveText('onların sözü');
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(offer).toHaveCount(1);
+  await offer.click();
+  await expect.poll(async () => (await owner.get<{ body: string }>(path)).body).toBe(MINE);
+});

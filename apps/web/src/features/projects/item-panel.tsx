@@ -308,6 +308,7 @@ const ItemPanel = ({
             // another person on the page, who never finds the last one's draft in it.
             key={`${user.id}.${full.data.id}`}
             item={full.data}
+            itemKey={key}
             changes={work.changes}
             people={people}
             readOnly={!canEdit}

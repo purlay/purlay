@@ -915,9 +915,10 @@ jobs:
       actions: read
       # The pinned database images, from this repository's registry (D-430).
       packages: read
-    # The whole suite took 1,425 s on one runner (2026-11-26, 30,222 tests); the largest area is about half of it,
-    # with the same setup. Test timeouts, coverage and performance budgets remain unchanged.
-    timeout-minutes: 30
+    # The `api` area takes 21 to 24 minutes, and on a slow runner 30 cut it off while its tests still ran (2026-12-23).
+    # Back to 30 or below once #2328 has made the area faster. Test timeouts, coverage and performance budgets are not
+    # this limit's business and stay as they are.
+    timeout-minutes: 40
     strategy:
       # Every area says what it found: a failed area must not hide the failures of the others.
       fail-fast: false

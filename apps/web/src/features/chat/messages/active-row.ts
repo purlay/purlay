@@ -29,8 +29,8 @@ interface State {
   focus: string | null;
   held: string | null;
   keyboard: boolean;
-  /** The focused row was given focus back while the pointer was in use (`focusRow`): its bar waits for the keyboard. */
-  quiet: boolean;
+  /** A row given focus back while the pointer was in use (`focusRow`): it counts as focused from the next key on. */
+  quiet: string | null;
 }
 
 const fresh = (): State => ({
@@ -38,7 +38,7 @@ const fresh = (): State => ({
   focus: null,
   held: null,
   keyboard: false,
-  quiet: false,
+  quiet: null,
 });
 
 let state = fresh();
@@ -53,9 +53,7 @@ const decide = (next: Partial<State>): void => {
   state = { ...state, ...next };
   const now =
     state.held ??
-    (state.keyboard
-      ? (state.focus ?? state.pointer)
-      : (state.pointer ?? (state.quiet ? null : state.focus)));
+    (state.keyboard ? (state.focus ?? state.pointer) : (state.pointer ?? state.focus));
   if (now === active) return;
   active = now;
   for (const listener of listeners) listener();
@@ -84,11 +82,12 @@ const onPointerMove = (event: PointerEvent): void => {
 };
 const onKeyDown = (event: KeyboardEvent): void => {
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
-  decide({ keyboard: true });
+  decide({ keyboard: true, ...(state.quiet === null ? {} : { focus: state.quiet, quiet: null }) });
 };
 let givingBack = false;
 const onFocus = (event: FocusEvent): void => {
-  decide({ focus: rowOf(event.target), quiet: givingBack });
+  const row = rowOf(event.target);
+  decide(givingBack ? { focus: null, quiet: row } : { focus: row, quiet: null });
 };
 
 /**
@@ -102,7 +101,7 @@ export const focusRow = (row: HTMLElement): void => {
 };
 const onBlur = (event: FocusEvent): void => {
   // Focus moving within the same row is not a blur of the row.
-  if (rowOf(event.relatedTarget) === null) decide({ focus: null });
+  if (rowOf(event.relatedTarget) === null) decide({ focus: null, quiet: null });
 };
 
 const EVENTS = [

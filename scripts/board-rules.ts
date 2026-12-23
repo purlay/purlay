@@ -31,6 +31,7 @@ export interface BoardIssue {
   readonly parent: number | null;
   /** Numbers of the open pull requests whose body closes this issue. */
   readonly closingPullRequests: readonly number[];
+  readonly createdAt: string;
   readonly updatedAt: string;
 }
 

@@ -9,7 +9,7 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const row = (number: number, title: string): string =>
+const row = (number: number, title: string, over: object = {}): string =>
   JSON.stringify({
     number,
     title,
@@ -21,7 +21,14 @@ const row = (number: number, title: string): string =>
     assignees: [],
     fields: [],
     openBlockers: 0,
+    ...over,
   });
+
+const MILESTONES = [
+  ['v0.19.0', 'CLOSED'],
+  ['v0.20.0', 'OPEN'],
+  ['v0.21.0', 'OPEN'],
+].map(([title, state], at) => ({ number: at + 1, title, state, issues: { totalCount: 0 } }));
 
 const EMPTY = '{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}';
 
@@ -31,6 +38,8 @@ case "$*" in
   "issue comment "*) echo "$3" >> "$ANSWERS/commented" ;;
   *"issues?state=open"*) cat "$ANSWERS/issues" ;;
   *"pullRequests("*) echo '{"data":{"repository":{"pullRequests":${EMPTY}}}}' ;;
+  *"milestones("*) echo '{"data":{"repository":{"milestones":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":${JSON.stringify(MILESTONES)}}}}}' ;;
+  *"totalCount"*) echo '{"data":{"repository":{"issues":{"totalCount":3}}}}' ;;
   *"issues(states:OPEN"*) echo '{"data":{"repository":{"issues":${EMPTY}}}}' ;;
   *"comments("*) echo '{"data":{"repository":{"issue":{"comments":${EMPTY}}}}}' ;;
   *) echo "the stub has no answer for: $*" >&2; exit 1 ;;
@@ -72,4 +81,12 @@ test('an issue that two pages of the list hold gets one comment and counts once'
   expect(run.stderr.toString()).toBe('');
   expect(run.stdout.toString()).toContain('3 of 3 open issues lack something');
   expect(readFileSync(join(folder, 'commented'), 'utf8')).toBe('6\n7\n8\n');
+});
+
+test('a version is guessed among those still to come: the one after the current, never one that is out', () => {
+  const old = { createdAt: '2026-01-01T00:00:00Z', milestone: null };
+  const run = check('--dry-run', [row(7, 'seven', old), row(8, 'eight'), row(9, 'nine')]);
+  expect(run.stderr.toString()).toBe('');
+  expect(run.stdout.toString()).toContain('Version v0.21.0');
+  expect(run.exitCode).toBe(0);
 });

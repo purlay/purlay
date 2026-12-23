@@ -4,21 +4,33 @@
  *
  *   bun run issues:check               list them; fails when there is one
  *   bun run issues:check <number>      only that issue
- *   bun run issues:check --comment     also keep the note on each issue up to date
+ *   bun run issues:check --dry-run     list them, and say which would be given a default
+ *   bun run issues:check --comment     give the defaults, and keep the note on each issue up to date
  *
  * `--comment` is the board workflow's: the note is one because one account writes it. With it the note
  * is the outcome, so what is missing does not fail the run.
  */
-import { addComment, fetchIssues, orLater, rewriteComment, workflowComments } from './board-github';
-import { misplannedIn, missingFrom } from './board-rules';
-import { keepNote } from './issues-check-run';
+import {
+  addComment,
+  fetchIssue,
+  fetchIssues,
+  fetchMilestones,
+  fetchOpenIssueCount,
+  giveDefaults,
+  orLater,
+  rewriteComment,
+  workflowComments,
+} from './board-github';
+import { misplannedIn, missingFrom, type BoardIssue } from './board-rules';
+import { defaultRepairs, keepNote, type DefaultPorts } from './issues-check-run';
+import { applyRepairs, mostRepairs, say } from './repairs';
 
-const args = process.argv.slice(2);
-const comment = args.includes('--comment');
-const rest = args.filter((arg) => arg !== '--comment');
-const [number] = rest;
-if (rest.length > (comment ? 0 : 1) || (number !== undefined && !/^[1-9]\d*$/.test(number))) {
-  console.error('usage: bun run issues:check [<issue number> | --comment]');
+const [asked, ...rest] = process.argv.slice(2);
+const comment = asked === '--comment';
+const dryRun = asked === '--dry-run';
+const number = asked === undefined || comment || dryRun ? undefined : asked;
+if (rest.length > 0 || (number !== undefined && !/^[1-9]\d*$/.test(number))) {
+  console.error('usage: bun run issues:check [<issue number> | --dry-run | --comment]');
   process.exit(2);
 }
 if (comment && process.env['GITHUB_ACTIONS'] !== 'true') {
@@ -27,8 +39,15 @@ if (comment && process.env['GITHUB_ACTIONS'] !== 'true') {
 }
 
 orLater(() => {
+  // Counted first: an issue closed in between is one too few, which a later run settles; a list cut short is too.
+  const count = comment || dryRun ? fetchOpenIssueCount() : 0;
   // All of them for one too: whether its version can be kept is seen beside the others'.
   const all = new Map(fetchIssues().map((issue) => [issue.number, issue]));
+  if (all.size < count) {
+    throw new Error(
+      `${String(count)} issues are open and ${String(all.size)} could be read: nothing is written`,
+    );
+  }
   const open = [...all.values()]
     .filter((issue) => number === undefined || issue.number === Number(number))
     .sort((a, b) => a.number - b.number);
@@ -38,18 +57,40 @@ orLater(() => {
     return;
   }
 
-  const notes = comment
-    ? { comments: workflowComments(), add: addComment, rewrite: rewriteComment }
-    : null;
+  const needs = (issue: BoardIssue): string[] => [
+    ...missingFrom(issue),
+    ...misplannedIn(issue, all),
+  ];
 
   let lacking = 0;
   for (const issue of open) {
-    const missing = [...missingFrom(issue), ...misplannedIn(issue, all)];
+    const missing = needs(issue);
+    if (missing.length === 0) continue;
+    lacking += 1;
     // The number and not the title: anybody can write a title, and a runner reads commands in its log.
-    if (missing.length > 0) console.log(`#${String(issue.number)} needs ${missing.join('; ')}`);
-    if (missing.length > 0) lacking += 1;
-    if (notes !== null) keepNote(issue, missing, notes);
+    console.log(`#${String(issue.number)} needs ${missing.join('; ')}`);
   }
   console.log(`${String(lacking)} of ${String(open.length)} open issues lack something`);
-  if (lacking > 0 && !comment) process.exitCode = 1;
+
+  if (!comment && !dryRun) {
+    if (lacking > 0) process.exitCode = 1;
+    return;
+  }
+  const ports: DefaultPorts = {
+    comments: workflowComments(),
+    add: addComment,
+    rewrite: rewriteComment,
+    fresh: fetchIssue,
+    give: giveDefaults,
+    needs,
+  };
+  const versions = fetchMilestones()
+    .filter(({ closed }) => !closed)
+    .map(({ title }) => title);
+  const repairs = defaultRepairs(open, { all, versions, now: new Date() }, ports);
+  // The others first, so that too many defaults keep no other issue's note waiting.
+  const given = new Set(repairs.map(({ issue }) => issue));
+  if (comment)
+    for (const issue of open) if (!given.has(issue.number)) keepNote(issue, needs(issue), ports);
+  applyRepairs(repairs, { dryRun, most: mostRepairs(process.env['MOST_REPAIRS']), say });
 });

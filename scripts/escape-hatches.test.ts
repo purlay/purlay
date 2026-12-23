@@ -11,8 +11,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
 
 const eslint = new ESLint();
+// The configuration and its plugins are loaded here, not inside the first test's limit: seconds on a slow runner (#2119).
+await eslint.calculateConfigForFile('eslint.config.mjs');
 
 /** The rules that fired, and whether a disable went unused. */
 const verdict = async (code: string): Promise<string[]> => {
@@ -100,12 +103,15 @@ describe('an expected type error in source has an owner', () => {
 
 /**
  * Test-only code stays out of what ships (#245). Linted as a real production
- * file so the path-scoped configuration and the type-aware parser both apply;
- * the text replaces what is on disk.
+ * file so the path-scoped configuration and the TypeScript parser both apply;
+ * the text replaces what is on disk. The rule reads the import as it is written,
+ * so the rules that need types are off: they load the API's whole project, seven
+ * seconds on a CI runner and thirty-five on a slow one (#2119).
  */
 describe('production code does not import test-only code', () => {
+  const syntaxOnly = new ESLint({ overrideConfig: [tseslint.configs.disableTypeChecked] });
   const refused = async (code: string, filePath: string): Promise<boolean> => {
-    const [result] = await eslint.lintText(code, { filePath });
+    const [result] = await syntaxOnly.lintText(code, { filePath });
     return (result?.messages ?? []).some((m) => m.ruleId === 'purlay/no-test-code-import');
   };
   const PRODUCTION = 'apps/api/src/ingress/http/validate.ts';

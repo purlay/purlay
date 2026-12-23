@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  clientImports,
   describeReport,
   initialAssets,
   main,
@@ -27,11 +28,14 @@ import {
   shapeProblems,
   webModules,
 } from './budget-web';
-import { staticClosure, webImports } from './web-imports';
+import { staticClosure } from './web-imports';
 
 const FEATURES_DIRECTORY = join(import.meta.dirname, '..', 'apps', 'web', 'src', 'features');
-/** The client's import graph, read once for the file: reading it is what costs, and every test but one is about the judging. */
-const GRAPH = webImports(join(FEATURES_DIRECTORY, '..'));
+/**
+ * The client's import graph, read as the file loads: parsing the whole client is a second and more, and under a test's five
+ * seconds a slow runner had no room for it (#2119). Every test but one is about the judging, and is given it.
+ */
+const GRAPH = clientImports();
 
 const made: string[] = [];
 afterEach(() => {
@@ -477,7 +481,7 @@ describe('the command', () => {
     expect(result.out).toContain('assets/index-aaa.js');
   });
 
-  // The one test that reads the repository's own import graph, as `bun run budget:web` does.
+  // The one test that leaves the graph to the command, which reads the repository's own, as `bun run budget:web` does.
   test('fails when a chat screen is back in the shell, and says where it loads from, against the real tree', () => {
     const dist = aBuild(aShell(['../../src/features/chat/unreads/unreads-screen.tsx']));
     const result = main(dist);

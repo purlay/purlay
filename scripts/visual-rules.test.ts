@@ -27,6 +27,8 @@ const eslint = new ESLint({
     },
   ],
 });
+// The configuration and its plugins are loaded here, not inside the first test's limit: seconds on a slow runner (#2119).
+await eslint.calculateConfigForFile('eslint.config.mjs');
 
 const reasons = async (code: string): Promise<string[]> => {
   const [result] = await eslint.lintText(code, { filePath: 'eslint.config.mjs' });

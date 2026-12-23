@@ -288,7 +288,8 @@ What belongs here is the discipline around them:
   real wait remains only where the thing under test is real time. A test that needs seconds alone is a
   test of too much, and it is the first to time out when the machine is busy: the bound it exercises is
   taken as a dependency (`queueMax` of the push sender), so three devices prove what a thousand
-  encryptions would.
+  encryptions would. So is a process: a rule is asked in the test's own, over the smallest tree that
+  shows it (`scripts/testing/docs-tree.ts`), and one case starts the real command (#2119).
 - **Coverage says a line ran, not that a test would notice if it were wrong.** `bun run mutate`
   applies the hand-written mutations in `scripts/mutations/` (a guard removed, a limit raised, a
   call moved) to a copy of the repository and reports which the named tests catch; it exits

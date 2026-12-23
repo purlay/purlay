@@ -6,32 +6,98 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+/** What the configuration reads to choose the files. */
+const MODE = 'PURLAY_E2E_PERFORMANCE';
+const SHARD = 'PURLAY_E2E_MEASURING_SHARD';
+
+/** Every mode and shard asked about below; empty is what unset is to the configuration. */
+const QUESTIONS = [
+  ['', ''],
+  ['skip', ''],
+  ['only', ''],
+  ['only', '1'],
+  ['only', '2'],
+  ['only', '3'],
+  ['only', '4'],
+  ['skip', '1'],
+  ['alone', ''],
+] as const;
+
+/** What the configuration says to one question: the files it takes and leaves, or why it refuses. */
+type Answer =
+  | {
+      readonly testMatch: string | readonly string[];
+      readonly testIgnore: string | readonly string[];
+    }
+  | { readonly refusal: string };
+
+/**
+ * The configuration's answers, all from one process of its own, a fifth of a second. Asking Playwright instead loads every
+ * spec, two to four seconds a question, which a slow runner took past the limit (#2119); what Playwright makes of the
+ * configuration is asked once, below. Not in this process: `apps/web` owns the file and no test of that area loads it, so
+ * `coverage:floor` would find it judged nowhere (D-341).
+ */
+const ASK = `
+const answers = [];
+for (const [mode, shard] of ${JSON.stringify(QUESTIONS)}) {
+  process.env.${MODE} = mode;
+  process.env.${SHARD} = shard;
+  // The query is a module of its own for each question: the configuration reads the environment as it loads.
+  answers.push(await import('./playwright.config.ts?' + mode + '-' + shard).then(
+    ({ default: { testMatch, testIgnore } }) => ({ testMatch, testIgnore }),
+    (error) => ({ refusal: String(error) }),
+  ));
+}
+console.log(JSON.stringify(answers));`;
+const asked = Bun.spawnSync(['bun', '--no-env-file', '-e', ASK], { cwd: 'apps/web' });
+if (asked.exitCode !== 0) throw new Error(asked.stderr.toString());
+const ANSWERS = JSON.parse(asked.stdout.toString()) as readonly Answer[];
+
+const answerTo = (mode: string, shard: string): Answer => {
+  const answer = ANSWERS[QUESTIONS.findIndex((each) => each[0] === mode && each[1] === shard)];
+  if (answer === undefined) throw new Error(`QUESTIONS does not ask "${mode}" "${shard}"`);
+  return answer;
+};
+
+/** The browser tests on disk, as Playwright's `testDir` holds them. */
+const SPECS = [...new Bun.Glob('**/*.e2e.ts').scanSync('apps/web/e2e')];
+
+/** The test files the configuration chooses with this `PURLAY_E2E_PERFORMANCE`. */
+const chosen = (mode: string, shard = ''): readonly string[] => {
+  const answer = answerTo(mode, shard);
+  if ('refusal' in answer) throw new Error(answer.refusal);
+  const matches = (patterns: string | readonly string[], file: string): boolean =>
+    [patterns].flat().some((pattern) => new Bun.Glob(pattern).match(`e2e/${file}`));
+  return SPECS.filter(
+    (file) => matches(answer.testMatch, file) && !matches(answer.testIgnore, file),
+  ).sort();
+};
+
+/** What the configuration says of a value it does not take. */
+const refusal = (mode: string, shard = ''): string => {
+  const answer = answerTo(mode, shard);
+  return 'refusal' in answer ? answer.refusal : `took it: ${chosen(mode, shard).join(', ')}`;
+};
+
 /**
  * What `bun test --parallel` puts in a worker's environment (D-228). Playwright reads `JEST_WORKER_ID` as being
  * imported by Jest and loads no test, so a listing started from a worker would be empty.
  */
 const WORKER_MARKS = new Set(['JEST_WORKER_ID', 'BUN_TEST_WORKER_ID']);
 
-/** The test files Playwright would run for one project with this `PURLAY_E2E_PERFORMANCE`. */
-const listed = (
-  mode: string,
-  shard = '',
-): { readonly files: readonly string[]; readonly output: string } => {
+/** The test files Playwright itself would run for one project. */
+const listed = (mode: string, shard: string): readonly string[] => {
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !WORKER_MARKS.has(name)),
   );
   const result = Bun.spawnSync(['bun', 'x', 'playwright', 'test', '--list'], {
     cwd: 'apps/web',
-    env: {
-      ...inherited,
-      PURLAY_E2E_PROJECT: 'chromium-light',
-      PURLAY_E2E_PERFORMANCE: mode,
-      PURLAY_E2E_MEASURING_SHARD: shard,
-    },
+    env: { ...inherited, PURLAY_E2E_PROJECT: 'chromium-light', [MODE]: mode, [SHARD]: shard },
   });
-  const output = `${result.stdout.toString()}${result.stderr.toString()}`;
-  const files = [...output.matchAll(/› (\S+\.e2e\.ts):/g)].map((match) => match[1] ?? '');
-  return { files: [...new Set(files)].sort(), output };
+  const files = [...result.stdout.toString().matchAll(/› (\S+\.e2e\.ts):/g)].map(
+    (match) => match[1] ?? '',
+  );
+  return [...new Set(files)].sort();
 };
 
 const MEASURING = [
@@ -41,66 +107,52 @@ const MEASURING = [
   'projects-performance-plan.e2e.ts',
   'projects-performance.e2e.ts',
 ];
-// Listing starts Playwright and reads every spec; a second and a half here, more on a busy runner.
+// The one listing starts Playwright and reads one spec: under a second here, more on a busy runner.
 const LISTING_MS = 30_000;
 
 describe('PURLAY_E2E_PERFORMANCE', () => {
-  test(
-    'only runs the files that write a measurement, and nothing else',
-    () => {
-      expect(listed('only').files).toEqual(MEASURING);
-    },
-    LISTING_MS,
-  );
+  test('only runs the files that write a measurement, and nothing else', () => {
+    expect(chosen('only')).toEqual(MEASURING);
+  });
 
   // The files of each shard are `MEASURING_SHARDS` in the config, and which shard owns which measure is `budget-browser.ts`'s:
   // the one test over both is `budget-browser.test.ts` (the Timeline, Calendar, full Board column and New item split are the
   // third shard's, every other `projects-` measure the second's).
-  test(
-    'only, in a shard, runs that shard’s files: the projects’ 5 000-item world in two, apart from the rest, and together all of them',
-    () => {
-      const first = listed('only', '1').files;
-      const second = listed('only', '2').files;
-      const third = listed('only', '3').files;
-      expect(second).toEqual(['projects-performance.e2e.ts']);
-      expect(third).toEqual(['projects-performance-plan.e2e.ts']);
-      expect(first).toEqual(
-        MEASURING.filter((file) => !second.includes(file) && !third.includes(file)),
-      );
-      expect([...first, ...second, ...third].sort()).toEqual(MEASURING);
-    },
-    LISTING_MS,
-  );
+  test('only, in a shard, runs that shard’s files: the projects’ 5 000-item world in two, apart from the rest, and together all of them', () => {
+    const first = chosen('only', '1');
+    const second = chosen('only', '2');
+    const third = chosen('only', '3');
+    expect(second).toEqual(['projects-performance.e2e.ts']);
+    expect(third).toEqual(['projects-performance-plan.e2e.ts']);
+    expect(first).toEqual(
+      MEASURING.filter((file) => !second.includes(file) && !third.includes(file)),
+    );
+    expect([...first, ...second, ...third].sort()).toEqual(MEASURING);
+  });
+
+  test('refuses a shard it does not take, rather than running every measurement on a leg meant for a third', () => {
+    expect(refusal('only', '4')).toContain('PURLAY_E2E_MEASURING_SHARD is 4');
+    expect(refusal('skip', '1')).toContain('PURLAY_E2E_MEASURING_SHARD');
+  });
+
+  test('skip runs everything but them, and unset runs everything', () => {
+    const skipped = chosen('skip');
+    const everything = chosen('');
+    expect(skipped.length).toBeGreaterThan(10);
+    expect(skipped.filter((file) => MEASURING.includes(file))).toEqual([]);
+    expect(everything).toEqual([...skipped, ...MEASURING].sort());
+  });
+
+  test('refuses a value it does not take, rather than running everything', () => {
+    expect(refusal('alone')).toContain('PURLAY_E2E_PERFORMANCE is alone');
+  });
 
   test(
-    'refuses a shard it does not take, rather than running every measurement on a leg meant for a third',
+    'Playwright runs the files the configuration chooses, and reads the choice from the environment',
     () => {
-      const { files, output } = listed('only', '4');
-      expect(files).toEqual([]);
-      expect(output).toContain('PURLAY_E2E_MEASURING_SHARD is 4');
-      expect(listed('skip', '1').output).toContain('PURLAY_E2E_MEASURING_SHARD');
-    },
-    LISTING_MS,
-  );
-
-  test(
-    'skip runs everything but them, and unset runs everything',
-    () => {
-      const skipped = listed('skip').files;
-      const everything = listed('').files;
-      expect(skipped.length).toBeGreaterThan(10);
-      expect(skipped.filter((file) => MEASURING.includes(file))).toEqual([]);
-      expect(everything).toEqual([...skipped, ...MEASURING].sort());
-    },
-    LISTING_MS,
-  );
-
-  test(
-    'refuses a value it does not take, rather than running everything',
-    () => {
-      const { files, output } = listed('alone');
-      expect(files).toEqual([]);
-      expect(output).toContain('PURLAY_E2E_PERFORMANCE is alone');
+      const files = listed('only', '2');
+      expect(files).toEqual(['projects-performance.e2e.ts']);
+      expect(files).toEqual([...chosen('only', '2')]);
     },
     LISTING_MS,
   );

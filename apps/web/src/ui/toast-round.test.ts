@@ -3,9 +3,9 @@
  * back to the panel's first; Shift+Tab the other way.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { installDom } from '../../../testing/dom';
-import { expectFocusOn } from '../../../testing/focus';
-import { tabRound } from './phone-cycle';
+import { installDom } from '../testing/dom';
+import { expectFocusOn } from '../testing/focus';
+import { tabRound } from './toast-round';
 
 installDom();
 
@@ -40,7 +40,7 @@ const world = (): {
   const last = document.createElement('button');
   panel.append(first, last);
   const toasts = document.createElement('div');
-  toasts.dataset['workToasts'] = '';
+  toasts.dataset['toasts'] = '';
   const undo = document.createElement('button');
   toasts.append(undo);
   document.body.append(panel, toasts);
@@ -82,7 +82,7 @@ describe('Tab on a phone while the panel is open', () => {
 
   test('with no toast stack at all, the round is the panel alone', () => {
     const { panel, first, last } = world();
-    document.querySelector('[data-work-toasts]')?.remove();
+    document.querySelector('[data-toasts]')?.remove();
     expect(tab(panel, last)).toBe(true);
     expectFocusOn(first);
     expect(tab(panel, first, true)).toBe(true);
@@ -111,7 +111,7 @@ describe('Tab on a phone while the panel is open', () => {
     const { panel } = world();
     const note = document.createElement('p');
     note.tabIndex = -1;
-    document.querySelector('[data-work-toasts]')?.append(note);
+    document.querySelector('[data-toasts]')?.append(note);
     expect(tab(panel, note, true)).toBe(false);
   });
 

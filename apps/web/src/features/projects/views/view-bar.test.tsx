@@ -3,7 +3,7 @@
  * and the person's own; the address that names a view; a view's own state and its changes; the defaults; what a guest may do.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, waitFor, within } from '@testing-library/react';
 import {
   PERSONAL_VIEWS_PER_PERSON_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
@@ -30,6 +30,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+import { useWorkToast } from '../parts/work-toast';
 import { tabMenuPlacement } from './view-bar';
 import { STANDARD_ORDER } from './list-columns';
 
@@ -697,9 +698,14 @@ describe('the views bar (G1.V)', () => {
   });
 
   /** A world whose server records every view delete, with whether it was sent to outlive the page. */
-  const deleting = async (
+  const deleting = async ({
     refuse = false,
-  ): Promise<{
+    before = (): void => undefined,
+  }: {
+    readonly refuse?: boolean;
+    /** Run with the screen open, before the delete. */
+    readonly before?: () => void;
+  } = {}): Promise<{
     readonly world: World;
     readonly deleted: { readonly id: string; readonly keepalive: boolean }[];
     readonly reads: () => number;
@@ -722,6 +728,7 @@ describe('the views bar (G1.V)', () => {
         createSavedView: () => Promise.reject(new Error('Undo makes nothing')),
       },
     });
+    act(before);
     await person().click(
       within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
     );
@@ -772,6 +779,36 @@ describe('the views bar (G1.V)', () => {
     expect(deleted).toHaveLength(1);
   });
 
+  test('a delete whose toast still waits for room is held, and sent as the page is left (D-494)', async () => {
+    const root = document.documentElement;
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 360 });
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 150 });
+    const { result } = renderHook(useWorkToast);
+    try {
+      let first = 0;
+      const { world, deleted } = await deleting({
+        before: () => {
+          first = result.current.show({ message: 'Drawn' });
+        },
+      });
+      expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
+      expect(deleted).toEqual([]);
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await settle();
+      expect(deleted).toEqual([{ id: MINE.id, keepalive: true }]);
+      act(() => {
+        result.current.dismiss(first);
+      });
+      await leave(world);
+      expect(deleted).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(root, 'clientWidth');
+      Reflect.deleteProperty(root, 'clientHeight');
+    }
+  });
+
   test('a view read again while its delete waits stays out of the bar (G9.6 V2)', async () => {
     const { world, reads } = await deleting();
     const before = reads();
@@ -798,7 +835,7 @@ describe('the views bar (G1.V)', () => {
   });
 
   test('a delete refused as the person signs out is said to nobody; the view comes back for a sign-out refused too (G9.6 V2)', async () => {
-    const { world, deleted } = await deleting(true);
+    const { world, deleted } = await deleting({ refuse: true });
     await act(async () => {
       await settleHeldWrites(world.view.world.client);
     });
@@ -816,7 +853,7 @@ describe('the views bar (G1.V)', () => {
   });
 
   test('a delete the server refuses when it is sent brings the view back and says so (G9.6 V2)', async () => {
-    const { world, deleted } = await deleting(true);
+    const { world, deleted } = await deleting({ refuse: true });
     await clearToasts();
     expect(deleted).toHaveLength(1);
     expect(tabsOf(world)).toEqual([

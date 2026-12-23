@@ -61,6 +61,7 @@ import { cn } from '../../../ui/cn';
 import { IconButton } from '../../../ui/icon-button';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { composerAtFoot } from '../../../ui/window-foot';
 import {
   broadcastMention,
   composerBounds,
@@ -963,7 +964,7 @@ const Inner = ({
 
   return (
     <div className="shrink-0 pb-4 pt-2">
-      <div className="flex w-full flex-col gap-2 px-6 max-narrow:px-4">
+      <div ref={composerAtFoot} className="flex w-full flex-col gap-2 px-6 max-narrow:px-4">
         <div
           ref={card}
           data-composer-card=""

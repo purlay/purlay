@@ -522,7 +522,24 @@ describe('New item', () => {
     await person().keyboard('{Enter}');
     await settle();
     expect(world.created).toHaveLength(0);
+    // Kept as a draft however the dialog goes: taken away, so the next test opens clean.
+    await person().clear(within(dialog).getByRole('textbox', { name: 'Title' }));
     await leave(world);
+  });
+
+  test('what was begun is there again when its page went from under it, not closed (#2474)', async () => {
+    const world = await open();
+    const dialog = await toDialog(world);
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().paste('Yarım kalan iş');
+    await leave(world);
+    const again = await open();
+    const title = within(await toDialog(again)).getByRole<HTMLInputElement>('textbox', {
+      name: 'Title',
+    });
+    expect(title.value).toBe('Yarım kalan iş');
+    await person().clear(title);
+    await leave(again);
   });
 
   test('a paste of several lines is refused and counted, the field kept as it was; one line is pasted as it is', async () => {

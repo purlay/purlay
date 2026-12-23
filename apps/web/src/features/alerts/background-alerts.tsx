@@ -21,6 +21,7 @@ import { useRoute } from '../../router/router-provider';
 import { useNotices } from '../push/push';
 import type { Notice } from '../push/notifier';
 import { useToast } from '../../ui/toast';
+import { isNarrow, TOASTS_MAX } from '../../ui/window-foot';
 import { useClientStorage } from '../../data/storage-provider';
 import { useAlertPreferences } from './preferences-context';
 import { claimAlert, holdFocus } from './coordination';
@@ -41,6 +42,15 @@ import {
   waitingOf,
   type Waiting,
 } from './decide';
+
+/** At a desk the oldest card goes as a fourth comes; on a narrow window what is drawn stays, and more wait (D-494). */
+const makeRoom = (cards: Map<string, number>, dismiss: (id: number) => void): void => {
+  if (isNarrow()) return;
+  for (const [tag, id] of [...cards].slice(0, -TOASTS_MAX)) {
+    dismiss(id);
+    cards.delete(tag);
+  }
+};
 
 export const BackgroundAlerts = (): null => {
   const notices = useNotices();
@@ -198,15 +208,14 @@ export const BackgroundAlerts = (): null => {
                   const id = show({
                     title: notice.title,
                     message: notice.body,
+                    ...(notice.brief === undefined ? {} : { brief: notice.brief }),
+                    opens: true,
                     tag: notice.tag,
                     actionLabel: t('alerts.open'),
                     onAction: notice.onOpen,
                   });
                   cards.current.set(notice.tag, id);
-                  for (const [tag, old] of [...cards.current].slice(0, -3)) {
-                    dismiss(old);
-                    cards.current.delete(tag);
-                  }
+                  makeRoom(cards.current, dismiss);
                   told = true;
                 }
                 return play() || told;

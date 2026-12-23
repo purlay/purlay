@@ -4238,6 +4238,10 @@ export const en = {
   // What an open tab in the background says (D-148).
   'alerts.many': '{count} conversations need you',
   'alerts.open': 'Open conversation',
+  'alerts.brief.mention': 'Mentioned you',
+  'alerts.brief.direct': 'Wrote to you',
+  'alerts.brief.reply': 'Replied in your thread',
+  'alerts.brief.replyIn': 'Replied in a thread you’re in',
   'alerts.delivery': 'How you hear about messages',
   'alerts.deliveryHint':
     'These choices apply to this browser. Channel preferences, Deep Work and quiet hours still decide what may interrupt you.',

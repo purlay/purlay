@@ -71,9 +71,25 @@ describe('a toast', () => {
   test('a press on its words is left alone, so they can be selected', async () => {
     const { getByRole, getByText } = await renderApp(<Page onUndo={mock()} />);
     await person().click(getByRole('button', { name: 'paste' }));
-    const words = getByText('Undo', { selector: 'button' }).closest('[id]')?.querySelector('span');
+    const words = getByText('Undo', { selector: 'button' })
+      .closest('[data-toast]')
+      ?.querySelector('span');
     expect(words).toBeDefined();
     expect(fireEvent.mouseDown(words as Element)).toBe(true);
+  });
+
+  test('beside an open dialog a press on its words moves no focus either', async () => {
+    const { getByRole, getByText } = await renderApp(
+      <>
+        <Page onUndo={mock()} />
+        <div role="dialog" data-state="open" />
+      </>,
+    );
+    await person().click(getByRole('button', { name: 'paste', hidden: true }));
+    const words = getByText('Undo', { selector: 'button' })
+      .closest('[data-toast]')
+      ?.querySelector('span');
+    expect(fireEvent.mouseDown(words as Element)).toBe(false);
   });
 
   test.each(['Undo', 'Dismiss'])(
@@ -254,6 +270,183 @@ describe('a toast', () => {
   });
 });
 
+describe('a toast that opens what it is about', () => {
+  test('says its shorter message for a narrow window beside the whole one, and its one button is named', async () => {
+    const onAction = mock(() => undefined);
+    const Opening = ({ brief }: { readonly brief?: string }): React.JSX.Element => {
+      const { show } = useToast();
+      return (
+        <div>
+          <Button
+            onClick={() => {
+              show({
+                title: 'Alice',
+                message: 'Alice wrote to you',
+                opens: true,
+                ...(brief === undefined ? {} : { brief }),
+                actionLabel: 'Open conversation',
+                onAction,
+              });
+            }}
+          >
+            tell
+          </Button>
+          <Toaster dismissLabel="Dismiss" />
+        </div>
+      );
+    };
+    const { getByRole, queryByText, unmount } = await renderApp(<Opening brief="Wrote to you" />);
+    await person().click(getByRole('button', { name: 'tell' }));
+    expect(queryByText('Alice wrote to you')?.className).toContain('max-narrow:hidden');
+    expect(queryByText('Wrote to you')?.className).toContain('max-narrow:block');
+    await person().click(getByRole('button', { name: 'Open conversation' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(getByRole('status').textContent).toBe('');
+    unmount();
+
+    const plain = await renderApp(<Opening />);
+    await person().click(plain.getByRole('button', { name: 'tell' }));
+    expect(plain.queryByText('Alice wrote to you')?.className).not.toContain('max-narrow:hidden');
+  });
+});
+
+describe('an error said again', () => {
+  for (const opens of [false, true])
+    test(`is new words in the same toast, so it is heard again, and Close keeps the focus${opens ? ', for one that opens' : ''}`, async () => {
+      let again = (): void => undefined;
+      const Failing = (): React.JSX.Element => {
+        const { show } = useToast();
+        again = (): void => {
+          show({ message: 'Check your connection.', tone: 'error', ...(opens ? { opens } : {}) });
+        };
+        return <Toaster dismissLabel="Dismiss" />;
+      };
+      const { getByRole, getByText } = await renderApp(<Failing />);
+      act(again);
+      const before = getByText('Check your connection.');
+      const close = getByRole('button', { name: 'Dismiss' });
+      act(() => {
+        close.focus();
+      });
+      act(again);
+      expect(getByRole('button', { name: 'Dismiss' })).toBe(close);
+      expect(getByText('Check your connection.')).not.toBe(before);
+      expectFocusOn(close);
+    });
+});
+
+describe('beside an open dialog', () => {
+  const Beside = ({
+    onOutside,
+  }: {
+    readonly onOutside: (event: Event) => void;
+  }): React.JSX.Element => {
+    const { show } = useToast();
+    return (
+      <div>
+        <div role="dialog" aria-label="Sheet" data-state="open">
+          <button
+            type="button"
+            onClick={() => {
+              show({ message: 'Saved', actionLabel: 'Undo', onAction: () => undefined });
+            }}
+          >
+            first
+          </button>
+          <button type="button">last</button>
+        </div>
+        <Toaster dismissLabel="Dismiss" />
+        <button
+          type="button"
+          ref={() => {
+            document.addEventListener('pointerdown', onOutside);
+            document.addEventListener('focusin', onOutside);
+            return (): void => {
+              document.removeEventListener('pointerdown', onOutside);
+              document.removeEventListener('focusin', onOutside);
+            };
+          }}
+        >
+          page
+        </button>
+      </div>
+    );
+  };
+
+  test('a press and a focus in a toast are not the dialog’s to hear, and one on the page is', async () => {
+    const heard = mock<(event: Event) => void>();
+    const { getByRole } = await renderApp(<Beside onOutside={heard} />);
+    await person().click(getByRole('button', { name: 'first' }));
+    heard.mockClear();
+    fireEvent.pointerDown(getByRole('button', { name: 'Undo' }));
+    act(() => {
+      getByRole('button', { name: 'Undo' }).focus();
+    });
+    expect(heard).not.toHaveBeenCalled();
+    fireEvent.pointerDown(getByRole('button', { name: 'page' }));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  test('an action that goes somewhere is a press outside the dialog, which closes its own way; an Undo is not', async () => {
+    const heard = mock<(event: Event) => void>();
+    const goes = mock(() => undefined);
+    const Going = (): React.JSX.Element => {
+      const { show } = useToast();
+      return (
+        <div>
+          <div role="dialog" aria-label="Sheet" data-state="open" />
+          <Button
+            onClick={() => {
+              show({ message: 'Told', actionLabel: 'Stay', onAction: goes });
+              show({
+                message: 'Told',
+                actionLabel: 'Go',
+                onAction: () => {
+                  window.history.pushState(null, '', '#there');
+                },
+              });
+            }}
+          >
+            tell
+          </Button>
+          <Toaster dismissLabel="Dismiss" />
+        </div>
+      );
+    };
+    const { getByRole } = await renderApp(<Going />);
+    await person().click(getByRole('button', { name: 'tell' }));
+    document.addEventListener('pointerdown', heard);
+    try {
+      fireEvent.click(getByRole('button', { name: 'Stay' }));
+      expect(goes).toHaveBeenCalledTimes(1);
+      expect(heard).not.toHaveBeenCalled();
+      fireEvent.click(getByRole('button', { name: 'Go' }));
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('pointerdown', heard);
+    }
+  });
+
+  test('Escape in the toast puts it away and gives the focus back, unheard by the dialog', async () => {
+    const heard = mock<(event: Event) => void>();
+    const { getByRole } = await renderApp(<Beside onOutside={() => undefined} />);
+    const last = getByRole('button', { name: 'last' });
+    await person().click(getByRole('button', { name: 'first' }));
+    act(() => {
+      last.focus();
+    });
+    act(() => {
+      getByRole('button', { name: 'Undo' }).focus();
+    });
+    document.addEventListener('keydown', heard);
+    fireEvent.keyDown(getByRole('button', { name: 'Undo' }), { key: 'Escape' });
+    document.removeEventListener('keydown', heard);
+    expect(heard).not.toHaveBeenCalled();
+    expect(getByRole('status').textContent).toBe('');
+    expectFocusOn(last);
+  });
+});
+
 describe('the store', () => {
   test('hands out ids that are never reused', () => {
     const { schedule } = fakeSchedule();
@@ -292,6 +485,130 @@ describe('the store', () => {
     store.getState().show({ message: 'b', onFirstAction: () => undefined });
     store.getState().show({ message: 'c' });
     expect(store.getState().toasts.map((toast) => toast.firstAction)).toEqual([null, null, null]);
+  });
+});
+
+describe('a stack with little room', () => {
+  const low = (
+    room: number,
+  ): {
+    readonly store: ReturnType<typeof createToastStore>;
+    readonly clock: ReturnType<typeof fakeSchedule>;
+    readonly drawn: () => readonly string[];
+    readonly waiting: () => readonly string[];
+  } => {
+    const clock = fakeSchedule();
+    const store = createToastStore(clock.schedule);
+    store.getState().fit(room);
+    return {
+      store,
+      clock,
+      drawn: () => store.getState().toasts.map(({ message }) => message),
+      waiting: () => store.getState().waiting.map(({ message }) => message),
+    };
+  };
+  const undo = { actionLabel: 'Undo', onAction: (): void => undefined };
+
+  test('one drawn stays, held or not; the next wait their turn and have their whole time from then', () => {
+    const { store, clock, drawn, waiting } = low(1);
+    const first = store.getState().show({ message: 'One' });
+    store.getState().pause(first);
+    store.getState().show({ message: 'Two', durationMs: 12_000, ...undo });
+    store.getState().show({ message: 'Three' });
+    expect([drawn(), waiting()]).toEqual([['One'], ['Two', 'Three']]);
+    clock.advance(60_000);
+    expect(drawn()).toEqual(['One']);
+    store.getState().resume(first);
+    clock.advance(TOAST_DURATION_MS);
+    expect([drawn(), waiting()]).toEqual([['Two'], ['Three']]);
+    clock.advance(11_999);
+    expect(drawn()).toEqual(['Two']);
+    clock.advance(1);
+    expect([drawn(), waiting()]).toEqual([['Three'], []]);
+  });
+
+  test('less room takes none away, and more brings those waiting', () => {
+    const { store, drawn, waiting } = low(2);
+    for (const message of ['One', 'Two', 'Three', 'Four']) store.getState().show({ message });
+    store.getState().fit(1);
+    expect([drawn(), waiting()]).toEqual([
+      ['One', 'Two'],
+      ['Three', 'Four'],
+    ]);
+    store.getState().fit(Infinity);
+    expect([drawn(), waiting()]).toEqual([['One', 'Two', 'Three', 'Four'], []]);
+  });
+
+  test('an error waits for nothing, nor does a waiting one that turned into an error', () => {
+    const { store, drawn, waiting } = low(1);
+    store.getState().show({ message: 'One' });
+    const saving = store.getState().show({ message: 'Saving', tag: 'save' });
+    store.getState().show({ message: 'Three' });
+    expect(store.getState().show({ message: 'Refused', tag: 'save', tone: 'error' })).toBe(saving);
+    expect([drawn(), waiting()]).toEqual([['One', 'Refused'], ['Three']]);
+  });
+
+  test('at most three are drawn however many errors come: the oldest goes, but not one being read', () => {
+    const { store, clock, drawn } = low(1);
+    const first = store.getState().show({ message: 'First', ...undo });
+    store.getState().pause(first);
+    for (const message of ['One', 'Two', 'Three', 'Four'])
+      store.getState().show({ message, tone: 'error' });
+    expect(drawn()).toEqual(['First', 'Three', 'Four']);
+    // Those gone took their clocks with them.
+    expect(clock.pending()).toBe(2);
+  });
+
+  test('at a desk no error is taken away by the store', () => {
+    const { store, drawn } = low(Infinity);
+    for (const message of ['One', 'Two', 'Three', 'Four'])
+      store.getState().show({ message, tone: 'error' });
+    expect(drawn()).toHaveLength(4);
+  });
+
+  test('an error said again in the same words renews the one there, with its whole time', () => {
+    const { store, clock, drawn } = low(3);
+    const offline = { message: 'Check your connection', tone: 'error' } as const;
+    const first = store.getState().show(offline);
+    clock.advance(TOAST_DURATION_MS - 1);
+    expect(store.getState().show(offline)).toBe(first);
+    clock.advance(TOAST_DURATION_MS - 1);
+    expect(drawn()).toEqual(['Check your connection']);
+    clock.advance(1);
+    expect(drawn()).toEqual([]);
+  });
+
+  test('errors that differ in what they quote or offer stay apart', () => {
+    const { store, drawn } = low(Infinity);
+    const refused = { message: 'Refused', tone: 'error' } as const;
+    store.getState().show({ ...refused, detail: 'Request ID 1' });
+    store.getState().show({ ...refused, detail: 'Request ID 2' });
+    store.getState().show({ ...refused, ...undo });
+    store.getState().show({ ...refused, ...undo });
+    store.getState().show({ ...refused, title: 'Alice' });
+    expect(drawn()).toHaveLength(5);
+  });
+
+  test('of what can be missed the three newest wait; one with an Undo is never dropped', () => {
+    const { store, waiting } = low(1);
+    store.getState().show({ message: 'Drawn' });
+    store.getState().show({ message: 'Deleted', ...undo });
+    store.getState().show({ message: 'Alice', opens: true, ...undo });
+    for (const message of ['One', 'Two', 'Three']) store.getState().show({ message });
+    expect(waiting()).toEqual(['Deleted', 'One', 'Two', 'Three']);
+  });
+
+  test('one waiting is replaced where it waits, put away by its id, and gone with the rest', () => {
+    const { store, clock, drawn, waiting } = low(1);
+    store.getState().show({ message: 'Drawn' });
+    const alice = store.getState().show({ message: 'Alice', tag: 'alice' });
+    store.getState().show({ message: 'Bob' });
+    expect(store.getState().show({ message: 'Alice again', tag: 'alice' })).toBe(alice);
+    expect(waiting()).toEqual(['Alice again', 'Bob']);
+    store.getState().dismiss(alice);
+    expect(waiting()).toEqual(['Bob']);
+    store.getState().clear();
+    expect([drawn(), waiting(), clock.pending()]).toEqual([[], [], 0]);
   });
 });
 

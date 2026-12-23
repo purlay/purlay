@@ -165,7 +165,7 @@ describe('the chosen rows’ bar', () => {
       setWindowHeight(844);
       barTopInBox = 732;
       const { toasts } = await mount();
-      expect(toasts.style.getPropertyValue('--toasts-foot-phone')).toBe(
+      expect(toasts.style.getPropertyValue('--toasts-foot-narrow')).toBe(
         'calc(var(--space-2) + 112px)',
       );
     } finally {

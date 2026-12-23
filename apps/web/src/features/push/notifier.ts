@@ -13,6 +13,8 @@ export interface Notice {
   readonly eventId?: string;
   readonly title: string;
   readonly body: string;
+  /** The body for the page's own card on a phone, right under the title: it does not say a name the title says. */
+  readonly brief?: string;
   readonly tag: string;
   readonly silent?: boolean;
   /** The person clicked it: the page is brought to the front first. */

@@ -31,7 +31,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { Face } from '../parts/face';
 import { PANEL_BODY, PANEL_FRAME, PANEL_HEAD } from '../parts/panel-waiting';
-import { tabRound } from '../parts/phone-cycle';
+import { tabRound } from '../../../ui/toast-round';
 import { pillLook } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { fieldClasses } from '../parts/work-field';

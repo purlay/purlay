@@ -1,5 +1,7 @@
 # D-490. A toast stands above what is at the window's foot — amends D-322
 
+*Amended by D-494: on a phone Chat's composer, or what a channel has in its place, stands at the foot too, and a bar under a dialog does not.*
+
 **Decided 2026-12-23, under the owner's mandate for the v0.20 chat work (#2433, part of #2218).** On a phone a toast is as wide
 as the window. Projects' lay over the last button of a row's sheet, Chat's over the last two and over all four buttons of the
 bar for chosen items, for up to 12 seconds. Each knew a part: Projects' toasts a bar at a desk, Chat's nothing.

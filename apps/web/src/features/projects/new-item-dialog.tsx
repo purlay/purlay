@@ -11,7 +11,7 @@
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import {
   itemKeyOf,
   WORK_ITEM_BODY_MAX,
@@ -248,13 +248,10 @@ const NewItemDialog = ({
       ? t('projects.panel.parent.none')
       : noContainerWords(t, locale, containerType);
 
-  /** Closed by the person: what was begun is kept with its choices; an empty title forgets them. */
-  const dismiss = (): void => {
+  /** What was begun is kept with its choices; an empty title forgets them. */
+  const keep = useEffectEvent((): void => {
     // Made, and only waiting for Created to be read: nothing is left to keep as a draft.
-    if (made.current) {
-      onClose();
-      return;
-    }
+    if (made.current) return;
     if (title.title.trim() === '' && body.trim() === '') drafts.delete(draftKey);
     else
       drafts.set(draftKey, {
@@ -268,8 +265,14 @@ const NewItemDialog = ({
         place,
         body,
       });
-    onClose();
-  };
+  });
+  // However it goes: closed, or left for another page by a press on a message's toast or by Back (#2474).
+  useEffect(
+    () => (): void => {
+      keep();
+    },
+    [],
+  );
 
   /** What is sent: the title and the project's place, then only what the person chose. */
   const requestOf = (asked: string): CreateWorkItemRequest => {
@@ -359,7 +362,7 @@ const NewItemDialog = ({
     <RadixDialog.Root
       open
       onOpenChange={(open) => {
-        if (!open) dismiss();
+        if (!open) onClose();
       }}
     >
       <RadixDialog.Portal>
@@ -436,7 +439,7 @@ const NewItemDialog = ({
                     }}
                     onLeave={() => undefined}
                     // Escape in the text closes the dialog as anywhere in it, keeping what was begun.
-                    onEscape={dismiss}
+                    onEscape={onClose}
                     framed
                   />
                   {bodyTooLong && (

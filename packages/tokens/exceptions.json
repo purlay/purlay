@@ -232,8 +232,8 @@
       "gate": "not-understood",
       "sites": [
         "unresolved bottom var(--toasts-foot) bottom-(--toasts-foot) in stackClasses",
-        "unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in stackClasses",
-        "unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in Toaster"
+        "unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in stackClasses",
+        "unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in Toaster"
       ],
       "value": "space-2 over the measured top of what stands at the window’s foot",
       "reason": "A bar’s or a sheet’s height is known only once it is drawn (`ui/window-foot.ts`); the toasts stand above it, never over its buttons.",

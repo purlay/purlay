@@ -61,7 +61,7 @@ import {
   PANEL_FRAME,
   PanelBodyWaiting,
 } from './parts/panel-waiting';
-import { tabRound } from './parts/phone-cycle';
+import { tabRound } from '../../ui/toast-round';
 import { WorkGlyph } from './parts/work-glyph';
 import { ancestorsOf, isContainer, useUnlinkRights } from './project-work';
 import {
@@ -385,7 +385,7 @@ const ItemPanel = ({
           close();
       }}
       onKeyDown={(event) => {
-        // On a phone Tab goes round the panel and the toasts beside it (`phone-cycle.ts`).
+        // On a phone Tab goes round the panel and the toasts beside it (`ui/toast-round`).
         if (phone) tabRound(event, event.currentTarget);
         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing)
           return;

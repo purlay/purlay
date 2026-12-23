@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { ToastProvider, Toaster } from '../../../ui/toast';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
@@ -38,10 +39,83 @@ const mount = (
 };
 
 const stack = (container: HTMLElement): Element[] => [
-  ...(container.querySelector('[aria-live="polite"]')?.children ?? []),
+  ...(container.querySelector('[data-work-toasts]')?.children ?? []),
 ];
 
 describe('the Projects toast', () => {
+  test('a low narrow window keeps the one that is drawn; an Undo waits unsaid, is not gone, and an error is said at once', () => {
+    const root = document.documentElement;
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 360 });
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 150 });
+    try {
+      const { container, toast } = mount();
+      const gone = mock(() => undefined);
+      const ids: number[] = [];
+      act(() => {
+        ids.push(
+          toast().show({ message: 'First', actionLabel: 'Undo', onAction: () => undefined }),
+        );
+      });
+      const button = stack(container)[0]?.querySelector('button');
+      act(() => {
+        button?.focus();
+        const id = toast().show({
+          message: 'Deleted',
+          actionLabel: 'Undo',
+          onAction: () => undefined,
+        });
+        ids.push(id);
+        toast().whenGone(id, gone);
+        for (const n of [3, 4, 5, 6]) ids.push(toast().show({ message: `Toast ${String(n)}` }));
+      });
+      expect(stack(container)).toHaveLength(1);
+      expectFocusOn(button ?? null);
+      expect(gone).not.toHaveBeenCalled();
+      act(() => {
+        ids.push(toast().show({ tone: 'error', message: 'Refused' }));
+      });
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('Refused');
+      act(() => {
+        toast().dismiss(ids[0] ?? 0);
+      });
+      expect(gone).not.toHaveBeenCalled();
+      act(() => {
+        for (const id of ids) toast().dismiss(id);
+      });
+      expect(gone).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(root, 'clientWidth');
+      Reflect.deleteProperty(root, 'clientHeight');
+    }
+  });
+
+  test('an error said again is new words in the same toast, so it is heard again, and keeps the focus on it', () => {
+    const { container, toast } = mount();
+    const offline = { message: 'Check your connection.', tone: 'error' } as const;
+    act(() => {
+      toast().show(offline);
+    });
+    const [only] = stack(container);
+    const words = (): Element | null | undefined => only?.querySelector('span:not([aria-hidden])');
+    const before = words();
+    const button = document.createElement('button');
+    only?.append(button);
+    let id = 0;
+    act(() => {
+      button.focus();
+      id = toast().show(offline);
+    });
+    expect(stack(container)).toHaveLength(1);
+    expect(stack(container)[0]).toBe(only);
+    expect(words()?.textContent).toBe(offline.message);
+    expect(words()).not.toBe(before);
+    expectFocusOn(button);
+    // The store outlives the test.
+    act(() => {
+      toast().dismiss(id);
+    });
+  });
+
   test('stands apart from chat’s: a face, its words, a quieter line and one action', () => {
     const { container, toast } = mount();
     const useMine = mock(() => undefined);

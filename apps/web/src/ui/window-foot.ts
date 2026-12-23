@@ -8,11 +8,16 @@
  * screen that scrolls, D-492), and it grows as a form opens in it.
  */
 import { lengthPx } from '@purlay/tokens';
+import { useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
-/** A sheet is one on a phone alone; at a desk the same dialog stands in the window's middle. */
-type Layer = 'bar' | 'sheet' | 'toasts';
+/**
+ * A sheet is one on a phone alone; on a wider window the same dialog stands in the middle, and is no higher than a cover: a dialog
+ * that has no foot of its own to stand over. A composer, or what stands in its place, is under a toast on a narrow window alone: at
+ * a desk the toasts keep to the corner, or the middle, as they were.
+ */
+type Layer = 'bar' | 'composer' | 'sheet' | 'cover' | 'toasts';
 
 const standing = createStore<
   ReadonlyMap<HTMLElement, { readonly layer: Layer; readonly top: number }>
@@ -40,11 +45,14 @@ const TOASTS_ROOM_PX = 5 * lengthPx['space-12'];
 const CLEAR_PX = lengthPx['space-2'];
 /** On the row of buttons at a sheet's end: `{...SHEET_BUTTONS}`. */
 export const SHEET_BUTTONS = { 'data-sheet-buttons': '' } as const;
-/** On each toast, of either kind: `{...A_TOAST}`. */
-export const A_TOAST = { 'data-toast': '' } as const;
+/** On each toast, of either kind: `{...aToast(id)}`. */
+export const aToast = (id: number): { readonly 'data-toast': number } => ({ 'data-toast': id });
 
 const buttonsOf = (sheet: Element): HTMLElement | null =>
   sheet.querySelector<HTMLElement>('[data-sheet-buttons]');
+
+/** Not in the window's middle, as at a desk. */
+const alongFoot = (sheet: HTMLElement): boolean => topAboveFoot(sheet) - sheet.offsetHeight < 1;
 
 /**
  * Where toasts stand for a sheet: over it, or, where it leaves them no room, over its row of buttons, wherever its scrolling has
@@ -52,6 +60,7 @@ const buttonsOf = (sheet: Element): HTMLElement | null =>
  */
 const topOfSheet = (sheet: HTMLElement): number => {
   const top = topAboveFoot(sheet);
+  if (!alongFoot(sheet)) return 0;
   const buttons = buttonsOf(sheet);
   if (buttons === null || document.documentElement.clientHeight - top >= TOASTS_ROOM_PX) return top;
   // Both boxes are drawn a hair smaller while the sheet settles in, by the same share.
@@ -80,12 +89,10 @@ const keepFocusClear = (): void => {
   for (const [sheet, { layer }] of standing.getState()) {
     const buttons = layer === 'sheet' ? buttonsOf(sheet) : null;
     if (buttons === null) continue;
-    // At a desk it stands in the window's middle, and the toasts at the foot or in the corner.
-    const alongFoot = topAboveFoot(sheet) - sheet.offsetHeight < 1;
     if (toasts.length === 0) buttons.style.removeProperty('margin-top');
     if (
       toasts.length === 0 ||
-      !alongFoot ||
+      !alongFoot(sheet) ||
       !(focused instanceof HTMLElement) ||
       !sheet.contains(focused) ||
       buttons.contains(focused)
@@ -167,6 +174,9 @@ const onFocus = (): void => {
   keepFocusClearSoon();
 };
 
+/** Reads each layer's place again. */
+const places = new Set<() => void>();
+
 const standsAtFoot =
   (layer: Layer) =>
   (element: HTMLElement | null): (() => void) | undefined => {
@@ -184,11 +194,15 @@ const standsAtFoot =
       standing.setState((was) => new Map(was).set(element, { layer, top }), true);
     };
     const read = (): void => {
+      // What came over a layer in a low window (a channel's bookmarks) pushes it down with its size unchanged, which nothing
+      // tells: all are read as the first toast comes and as the stack grows.
+      if (layer === 'toasts') for (const again of places) again();
       place();
       if (layer !== 'bar') keepFocusClearSoon();
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
     observer?.observe(element);
+    places.add(place);
     read();
     window.addEventListener('resize', read);
     // A bar stands in a box that a scroll of anything over it moves (#1875): a scroll does not bubble, so it is caught on its way.
@@ -203,6 +217,7 @@ const standsAtFoot =
     }
     return (): void => {
       document.removeEventListener('scroll', place, { capture: true });
+      places.delete(place);
       element.removeEventListener('scroll', place);
       element.removeEventListener('focusin', onFocus);
       observer?.disconnect();
@@ -214,18 +229,69 @@ const standsAtFoot =
 
 /** The `ref` of a bar or a panel's foot with controls in it. */
 export const barAtFoot = standsAtFoot('bar');
+/** The `ref` of Chat's composer, and of what a channel has in its place. */
+export const composerAtFoot = standsAtFoot('composer');
 /** The `ref` of a dialog that is a sheet along a phone's foot. */
 export const sheetAtFoot = standsAtFoot('sheet');
+/** The `ref` of a dialog that is not a sheet: what it covers is out of reach, so no toast stands over that. */
+export const coversFoot = standsAtFoot('cover');
 /** The `ref` of the shell's toasts, for another stack to stand above them. */
 export const toastsAtFoot = standsAtFoot('toasts');
 
-/** Where a stack of toasts stands: 8 over the highest of these layers, or at `rest` while none is there. */
-export const useAboveFoot = (layers: readonly Layer[], rest: string): string => {
-  const top = useStore(standing, (state) =>
-    Math.max(
+/** The top of the highest of these layers. For a stack that minds sheets, a bar or a composer under a dialog is not there. */
+const useHighest = (layers: readonly Layer[]): number =>
+  useStore(standing, (state) => {
+    const all = [...state.values()];
+    const covered =
+      layers.includes('sheet') && all.some(({ layer }) => layer === 'sheet' || layer === 'cover');
+    return Math.max(
       0,
-      ...[...state.values()].filter(({ layer }) => layers.includes(layer)).map((each) => each.top),
-    ),
-  );
-  return top === 0 ? rest : `calc(var(--space-2) + ${String(top)}px)`;
+      ...all
+        .filter(
+          ({ layer }) =>
+            layers.includes(layer) && !(covered && (layer === 'bar' || layer === 'composer')),
+        )
+        .map((each) => each.top),
+    );
+  });
+
+const above = (top: number, rest: string): string =>
+  top === 0 ? rest : `calc(var(--space-2) + ${String(top)}px)`;
+
+/** Where a stack of toasts stands: 8 over the highest of these layers, or at `rest` while none is there. */
+export const useAboveFoot = (layers: readonly Layer[], rest: string): string =>
+  above(useHighest(layers), rest);
+
+/** At most so many of Chat's cards, and so many of Projects' toasts, at once: more cover the page. */
+export const TOASTS_MAX = 3;
+/** What one toast takes of a narrow window's height, with the gap under it: three lines, as a name wraps beside its button. */
+const TOAST_ROOM_PX = 2 * lengthPx['space-12'];
+const onResize = (listener: () => void): (() => void) => {
+  window.addEventListener('resize', listener);
+  return (): void => {
+    window.removeEventListener('resize', listener);
+  };
+};
+const windowHeight = (): number => document.documentElement.clientHeight;
+/** Whether toasts wait for room; not where nothing is laid out, whose width is 0. */
+export const isNarrow = (): boolean => {
+  const { clientWidth } = document.documentElement;
+  return clientWidth > 0 && clientWidth < lengthPx['size-narrow'];
+};
+
+/**
+ * A narrow window's place for a stack, and how many toasts fit over it, one at least and `TOASTS_MAX` at most; more wait their
+ * turn in the store. A desk has room for all, and its stacks take their oldest away instead.
+ */
+export const useToastsPlace = (
+  layers: readonly Layer[],
+  rest: string,
+): { readonly foot: string; readonly fits: number } => {
+  const top = useHighest(layers);
+  const height = useSyncExternalStore(onResize, windowHeight);
+  const narrow = useSyncExternalStore(onResize, isNarrow);
+  const fits = narrow
+    ? Math.min(TOASTS_MAX, Math.max(1, Math.floor((height - top) / TOAST_ROOM_PX)))
+    : Infinity;
+  return { foot: above(top, rest), fits };
 };

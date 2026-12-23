@@ -125,7 +125,7 @@ export const FAMILIES = {
     },
     {
       ...DECISIONS,
-      why: 'the decision record is read by `module-new.integration.test.ts`, which needs chat and projects: no cell of this job runs both',
+      why: 'the decision record is read by the module generator’s integration test, which needs chat and projects: no cell of this job runs both',
     },
     ...WORKING_DOCUMENTS,
     MUTATIONS,

@@ -33,8 +33,11 @@ import {
   numberShown,
   optionsOf,
   personOf,
+  personWords,
   shortAddress,
+  type FieldPerson,
 } from './field-text';
+import { nameOf } from '../../../lib/author';
 
 /** The project's fields by their columns' keys, each with its place among them, which the rows' values are keyed by. */
 export type FieldColumns = ReadonlyMap<
@@ -64,15 +67,32 @@ const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element
   </span>
 );
 
-/** A person a value names: their face and name; one who left the workspace a former member, faded (the project has no name). */
+/**
+ * A person a value names: their face and name; one who left the workspace faded, and said to be a former member. Where this
+ * screen is told no name, "a former member", faded.
+ */
 const personMark = (t: Translate, people: readonly User[], id: string): React.JSX.Element => {
-  const person = personOf(people, id);
+  const person: FieldPerson | undefined = personOf(people, id);
   if (person === undefined)
     return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
+  const name = nameOf(person, t('user.erased'));
+  const words = personWords(t, person);
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <Face name={person.displayName} username={person.username} size="sm" />
-      <span className="truncate">{person.displayName}</span>
+    <span
+      className={cn('flex min-w-0 items-center gap-2', person.left === true && 'text-ink-tertiary')}
+      {...(words === name ? {} : { title: words })}
+    >
+      <Face name={name} username={person.username} size="sm" />
+      {words === name ? (
+        <span className="truncate">{name}</span>
+      ) : (
+        <>
+          <span aria-hidden="true" className="truncate">
+            {name}
+          </span>
+          <VisuallyHidden>{words}</VisuallyHidden>
+        </>
+      )}
     </span>
   );
 };

@@ -42,6 +42,8 @@ export interface ItemFieldsSectionProps {
   readonly canEdit: boolean;
   readonly members: readonly WorkspaceMember[];
   readonly people: readonly User[];
+  /** Who a person field's value is named from: `people`, and those its fields still name who have left; none while they load. */
+  readonly valuePeople: readonly User[] | undefined;
   readonly me: string;
   readonly leadId: string | null;
   readonly today: string;
@@ -67,13 +69,14 @@ const FieldRow = ({
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { editing, open, close, button } = usePropEditor();
-  const { item, canEdit, people } = props;
+  const { item, canEdit, people, valuePeople = people } = props;
   const value = item.values?.[placeKey(place)];
   const none = <span className="text-ink-tertiary">{t(noneOf(field.kind))}</span>;
   // A value the field no longer reads (its options gone since) reads as none, as in its List cell.
   const shown =
-    (value === undefined ? null : fieldValueOf(t, locale, field, value, people, PANEL_CHOICES)) ??
-    none;
+    (value === undefined
+      ? null
+      : fieldValueOf(t, locale, field, value, valuePeople, PANEL_CHOICES)) ?? none;
   const href = value === undefined ? null : openAddressOf(field, value);
   /*
    * A link's or an address's value and its open action are one line (#2198): the row's value cell wraps what it holds, and
@@ -98,7 +101,7 @@ const FieldRow = ({
         {after}
       </Prop>
     );
-  const words = valueWords(t, locale, field, value, people) ?? t(noneOf(field.kind));
+  const words = valueWords(t, locale, field, value, valuePeople) ?? t(noneOf(field.kind));
   const ticked = value === true;
   return (
     <Prop glyph={glyphOf(field)} label={field.name}>

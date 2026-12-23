@@ -470,7 +470,7 @@ const ownFieldCell = (column: string, cell: RowCell): React.JSX.Element | null =
     colIndex: cell.at(column),
     cell: { ...cell.walked(column) },
     edits: cell.editsHere(column),
-    people: ctx.people,
+    people: ctx.valuePeople,
     editor:
       editing === column ? (
         <FieldCellEditor

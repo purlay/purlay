@@ -34,7 +34,7 @@ import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { TABLE_FRAME } from '../parts/table-frame';
-import { knownPeople } from '../projects-api';
+import { fieldPeople, knownPeople } from '../projects-api';
 import { useStatusMove } from '../status-moves';
 import { useDeleteItem } from '../use-delete-item';
 import { BulkBar } from './bulk-bar';
@@ -111,6 +111,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? NO_PEOPLE,
     [work.members, work.project.people],
+  );
+  // Who a person field's value is named from, those who have left among them; its picker offers from `people` alone.
+  const valuePeople = useMemo(
+    () => fieldPeople(work.members, work.project) ?? NO_PEOPLE,
+    [work.members, work.project],
   );
   const adds = useAddLines();
   const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
@@ -204,6 +209,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     reduced,
     order,
     people,
+    valuePeople,
     inner,
     itemsNow,
     columns: listColumns,

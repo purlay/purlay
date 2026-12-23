@@ -40,6 +40,7 @@ import {
   LABEL_NAME_MAX,
   LABELS_PER_ITEM_MAX,
   LABELS_PER_PROJECT_MAX,
+  ProjectDetail,
   ProjectSnapshot,
   ReorderProjectLabelsRequest,
   SnapshotItem,
@@ -1172,5 +1173,36 @@ describe('a project’s own fields on an item and in its snapshot (D-457)', () =
     expect(Value.Check(LabelledWorkItem, answer)).toBe(true);
     expect(Value.Check(ChangedWorkItem, { ...answer, previousUpdatedBy: null })).toBe(true);
     expect(Value.Check(LabelledWorkItem, { ...answer, fieldValues: { [ID]: null } })).toBe(false);
+  });
+});
+
+describe('a project’s answer and an older server (#2179)', () => {
+  const older = {
+    id: ID,
+    name: 'İzmir',
+    key: 'IZM',
+    description: '',
+    leadId: null,
+    startsOn: null,
+    dueOn: null,
+    archivedAt: null,
+    templateName: null,
+    createdBy: null,
+    createdAt: '2026-12-23T09:00:00.000Z',
+    updatedAt: '2026-12-23T09:00:00.000Z',
+    types: [],
+    statuses: [],
+    itemCounts: { total: 0, open: 0, done: 0, finishedAt: null },
+  };
+
+  test('needs neither the former people nor the number of fields, and takes both', () => {
+    expect(Value.Check(ProjectDetail, older)).toBe(true);
+    const user = { id: ID, username: 'mel', displayName: 'Mel', avatarUrl: null };
+    expect(Value.Check(ProjectDetail, { ...older, formerPeople: [user], fieldCount: 1 })).toBe(
+      true,
+    );
+    expect(Value.Check(ProjectDetail, { ...older, fieldCount: FIELDS_PER_PROJECT_MAX + 1 })).toBe(
+      false,
+    );
   });
 });

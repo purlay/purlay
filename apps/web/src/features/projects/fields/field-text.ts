@@ -8,6 +8,7 @@ import {
   FIELD_NUMBER_MAX,
   FIELD_TEXT_MAX,
   fieldValueFits,
+  isErased,
   type FieldKind,
   type FieldNumberFormat,
   type FieldRef,
@@ -19,6 +20,7 @@ import {
 } from '@purlay/types';
 import { lengthPx } from '@purlay/tokens';
 import type { Locale, PlainKey, Translate } from '../../../i18n/types';
+import { nameOf } from '../../../lib/author';
 import { shortDay } from '../health-words';
 
 /** A field's column in the List: its key, as a saved view names a field (`f:<id>`, D-457 point 11). */
@@ -163,9 +165,23 @@ export const optionsOf = (
   });
 };
 
-/** A person a value names: who they are, or none for one who left the workspace (the project is not told their name). */
-export const personOf = (people: readonly User[], id: string): User | undefined =>
+/** A person a value may name; `left`, one who is no longer of the team. */
+export type FieldPerson = User & { readonly left?: boolean };
+
+/** A person a value names: who they are, or none where nobody tells this screen (they left the workspace). */
+export const personOf = (people: readonly FieldPerson[], id: string): FieldPerson | undefined =>
   people.find((person) => person.id === id);
+
+/**
+ * A named person in words: an erased account is the deleted user, and one who left is said to be a former member, which the
+ * eye is told by the fading alone.
+ */
+export const personWords = (t: Translate, person: FieldPerson): string => {
+  const name = nameOf(person, t('user.erased'));
+  return person.left === true && !isErased(person)
+    ? t('projects.fields.value.left', { name })
+    : name;
+};
 
 /**
  * A value in words, for a screen reader's name, a toast and a conflict's line; `null` where the field holds none. A choice by its
@@ -189,10 +205,11 @@ export const valueWords = (
       return typeof value === 'number' ? numberShown(value, field.number, locale) : null;
     case 'date':
       return typeof value === 'string' ? shortDay(locale, value) : null;
-    case 'person':
-      return typeof value === 'string'
-        ? (personOf(people, value)?.displayName ?? t('projects.work.former'))
-        : null;
+    case 'person': {
+      if (typeof value !== 'string') return null;
+      const person = personOf(people, value);
+      return person === undefined ? t('projects.work.former') : personWords(t, person);
+    }
     case 'checkbox':
       return value === true ? t('projects.fields.value.yes') : null;
     case 'text':

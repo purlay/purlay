@@ -19,6 +19,7 @@ export const fieldCellsEn = {
 
   'projects.fields.value.none': 'Empty',
   'projects.fields.value.nobody': 'Nobody',
+  'projects.fields.value.left': '{name} (former member)',
   'projects.fields.value.yes': 'Yes',
   'projects.fields.value.no': 'No',
   'projects.fields.value.more': {

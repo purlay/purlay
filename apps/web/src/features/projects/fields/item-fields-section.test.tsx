@@ -42,6 +42,7 @@ const draw = async (): Promise<{
       canEdit
       members={[]}
       people={[]}
+      valuePeople={undefined}
       me={id(1)}
       leadId={null}
       today="2026-12-03"

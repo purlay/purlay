@@ -66,6 +66,7 @@ import { tabRound } from '../../ui/toast-round';
 import { WorkGlyph } from './parts/work-glyph';
 import { ancestorsOf, isContainer, useUnlinkRights } from './project-work';
 import {
+  fieldPeople,
   knownPeople,
   useCanEditProjects,
   useDescribeWorkFailure,
@@ -282,6 +283,7 @@ const ItemPanel = ({
           canEdit={canEdit}
           members={work.members}
           people={people}
+          valuePeople={fieldPeople(work.members, work.project)}
           me={user.id}
           leadId={work.project.leadId}
           today={work.today}

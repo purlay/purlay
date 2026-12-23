@@ -61,6 +61,13 @@ describe('a toast', () => {
     expect(clock.pending()).toBe(0);
   });
 
+  test('a press on its button moves no focus, so what is being written in keeps it', async () => {
+    const { getByRole } = await renderApp(<Page onUndo={mock()} />);
+    await person().click(getByRole('button', { name: 'paste' }));
+    // `false`: the default, which is what takes the focus, was prevented.
+    expect(fireEvent.mouseDown(getByRole('button', { name: 'Undo' }))).toBe(false);
+  });
+
   test.each(['Undo', 'Dismiss'])(
     '%s gives the focus back to where it came from, never to the page',
     async (name) => {

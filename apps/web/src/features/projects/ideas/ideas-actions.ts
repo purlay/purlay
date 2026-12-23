@@ -16,6 +16,7 @@ import {
   type UpdateIdeaRequest,
 } from '@purlay/types';
 import { useCallback, useMemo } from 'react';
+import { captureAccess } from '../../../data/access-revision';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -73,11 +74,7 @@ export const useIdeaActions = (): IdeaActions => {
    * Whether an answer asked for now still has anybody to be said to: a sign-out forgets who the page holds, and the sign-in
    * screen hears nothing of the last person's decision (#2367).
    */
-  const askedByThisPerson = useCallback((): (() => boolean) => {
-    const held = (): unknown => client.getQueryCache().find({ queryKey: keys.me });
-    const asked = held();
-    return () => held() === asked;
-  }, [client]);
+  const askedByThisPerson = useCallback(() => captureAccess(client, keys.me), [client]);
 
   /**
    * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one of this workspace is

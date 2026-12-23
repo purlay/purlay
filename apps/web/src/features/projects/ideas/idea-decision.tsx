@@ -385,9 +385,7 @@ export const DecisionBar = ({
           {unsent === '' ? null : (
             <div id={`${fieldId}-unsent`} className="mb-2 text-meta text-ink-tertiary">
               <p>{t('projects.ideas.decision.unsent')}</p>
-              <p className="max-h-20 overflow-y-auto break-words whitespace-pre-wrap text-ink-secondary">
-                {unsent}
-              </p>
+              <p className="break-words whitespace-pre-wrap text-ink-secondary">{unsent}</p>
             </div>
           )}
           <textarea

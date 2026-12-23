@@ -407,6 +407,16 @@ export const SavedUpdatedFrame = Type.Object({
 });
 
 /**
+ * The caller blocked a person, or lifted the block, in this tab or on another device (D-478). On their own `user:` topic
+ * only: the other person is never told. A client reads again what it holds of that person's messages.
+ */
+export const BlocksUpdatedFrame = Type.Object({
+  event: Type.Literal('BLOCKS_UPDATED'),
+  data: Type.Object({ userId: Uuid, blocked: Type.Boolean() }, { additionalProperties: false }),
+  ...envelope,
+});
+
+/**
  * Something was written to the person's inbox in a workspace (D-106): a notification of any kind — a
  * mention, a direct message, a reply, a message in a channel they follow, or their question resolved.
  * On their own `user:` topic only, after the commit; it carries nothing but the workspace, and a client
@@ -594,6 +604,7 @@ export const ServerFrame = Type.Union([
   SavedUpdatedFrame,
   RemindersUpdatedFrame,
   MessageHiddenFrame,
+  BlocksUpdatedFrame,
   NotificationsUpdatedFrame,
   PinsUpdatedFrame,
   BookmarksUpdatedFrame,

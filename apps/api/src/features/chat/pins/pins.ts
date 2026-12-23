@@ -134,7 +134,7 @@ export const channelPins = async (executor: ChatDb, context: ChannelContext): Pr
     .orderBy('pinned_messages.message_id', 'desc')
     .limit(PINS_MAX)
     .execute();
-  const messages = await buildMessages(executor, rows);
+  const messages = await buildMessages(executor, rows, context.userId);
   return rows.map((row, index) => {
     const message = messages[index];
     // One message per row, in order: a row without one would vanish and look like a shorter list.

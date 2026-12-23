@@ -67,7 +67,7 @@ export const asPage = async (
   executor: ChatDb,
   rows: readonly MessageRow[],
   limit: number,
-  userId?: string,
+  userId: string,
 ): Promise<MessagePage> => {
   const page = rows.slice(0, limit);
   return {

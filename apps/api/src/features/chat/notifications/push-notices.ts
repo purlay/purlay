@@ -172,11 +172,8 @@ export const chatPushNotices: PushNotices = {
       .where('n.type', 'in', [...NEEDS_YOU, 'reminder'])
       .where('n.read_at', 'is', null)
       .$if(repeat !== true, (query) => query.where('n.suppressed_by_deep_work', '=', false))
-      .$if(repeat === true, (query) =>
-        query
-          .where(repeatNotice(executor))
-          .where(notHiddenBy(sql.ref('n.user_id'), sql.ref('n.message_id'))),
-      )
+      .$if(repeat === true, (query) => query.where(repeatNotice(executor)))
+      .where(notHiddenBy(sql.ref('n.user_id'), sql.ref('n.message_id')))
       .where('m.deleted_at', 'is', null)
       .execute();
     return rows.map(({ priority, ...notice }) => ({

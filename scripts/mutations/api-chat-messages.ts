@@ -70,6 +70,31 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/messages/delivery-backdated.integration.test.ts'],
   },
   {
+    id: 'blocked-answer-words',
+    why: 'a blocked person’s accepted answer is read above the question it answers',
+    file: 'apps/api/src/features/chat/messages/hidden.ts',
+    find: "    if (row.what === 'deleted' && row.at !== null) deleted.set(row.id, row.at.toISOString());\n    else if (row.what === 'blocked') blocked.add(row.id);\n    else unread.add(row.id);",
+    replace:
+      "    if (row.what === 'deleted' && row.at !== null) deleted.set(row.id, row.at.toISOString());\n    else if (row.what === 'blocked') blocked.add(row.id);",
+    tests: ['apps/api/src/features/chat/http/blocks.integration.test.ts'],
+  },
+  {
+    id: 'blocked-in-lists',
+    why: 'search, pins, the inbox and the unread count hold what a blocked person wrote',
+    file: 'apps/api/src/features/chat/messages/hidden.ts',
+    find: ' and not ${blocksAuthorOf(userId, message)})`;',
+    replace: ')`;',
+    tests: ['apps/api/src/features/chat/http/blocks.integration.test.ts'],
+  },
+  {
+    id: 'blocked-words-in-the-feed',
+    why: 'a blocked person’s message is read in the channel as if there were no block',
+    file: 'apps/api/src/features/chat/messages/hidden.ts',
+    find: '      ? blockedMessage(shown)\n',
+    replace: '      ? shown\n',
+    tests: ['apps/api/src/features/chat/http/blocks.integration.test.ts'],
+  },
+  {
     id: 'broadcast-mention-accepted',
     why: '@here wakes a channel that was promised it never would be, and the parser D-12 describes does nothing',
     file: 'apps/api/src/features/chat/messages/body.ts',
@@ -345,6 +370,22 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     replace:
       "          ${unreadMessage({ ...memberReadScope('counted'), since: null }, sql.ref('m.id'), false)} as ahead\n        from unnest(${ids}::uuid[], ${senders}::uuid[], ${times}::timestamptz[])\n          as m(id, sender_id, created_at)\n      ) as message\n        on (message.sender_id is null or counted.user_id <> message.sender_id)\n",
     tests: ['apps/api/src/features/chat/messages/delete.integration.test.ts'],
+  },
+  {
+    id: 'delivery-counts-for-a-blocker',
+    why: 'a message is unread for somebody who is never shown it, and nothing they do clears the badge',
+    file: 'apps/api/src/features/chat/messages/delivery.ts',
+    find: "\n    and not ${blocks(sql.ref('channel_members.user_id'), writer)})`;",
+    replace: ')`;',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
+    id: 'direct-message-lands-after-the-block',
+    why: 'a direct message sent at the instant of the block is stored after it',
+    file: 'apps/api/src/features/chat/messages/messages.ts',
+    find: '  await requireOpenConversation(executor, context);\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/blocks/blocks.concurrency.integration.test.ts'],
   },
   {
     id: 'edit-already-told-about-any-message',
@@ -639,7 +680,7 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     id: 'guest-delivery-notify-unrestricted',
     why: 'The final notification writer independently rejects stale audience candidates.',
     file: 'apps/api/src/features/chat/messages/delivery.ts',
-    find: "  const candidates = (\n    await channelAudienceQuery(executor, context.channelId, messageId)\n      .where('users.id', 'in', proposed)\n      .execute()\n  ).map((row) => row.id);",
+    find: "  const candidates = (\n    await channelAudienceQuery(executor, context.channelId, messageId)\n      .where('users.id', 'in', proposed)\n      // Nobody is told of what they deleted for themselves, nor of what somebody they block wrote (D-103, D-478).\n      .where(notHiddenBy(sql.ref('users.id'), sql`${messageId}::uuid`))\n      .execute()\n  ).map((row) => row.id);",
     replace: '  const candidates = proposed;',
     tests: ['apps/api/src/features/chat/messages/guest-delivery.integration.test.ts'],
   },
@@ -1171,6 +1212,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/messages/body.test.ts'],
   },
   {
+    id: 'take-back-from-a-blocker',
+    why: 'deleting a blocked person’s message takes one from the count of somebody it was never counted for',
+    file: 'apps/api/src/features/chat/messages/tombstone.ts',
+    find: "        and not ${blocks(sql.ref('counted.user_id'), sql.ref('message.sender_id'))}\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
     id: 'thread-follow-on-a-reply',
     why: 'a reply is followed as though it had a thread, and the row names a thread that does not exist',
     file: 'apps/api/src/features/chat/messages/follow.ts',
@@ -1257,6 +1306,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     find: '  await keepVersion(executor, context, messageId, row.content, now);\n',
     replace: '',
     tests: ['apps/api/src/features/chat/messages/versions.integration.test.ts'],
+  },
+  {
+    id: 'versions-of-a-blocked-message',
+    why: 'what a blocked person’s message said before an edit is still read',
+    file: 'apps/api/src/features/chat/messages/versions.ts',
+    find: '  if (shown === undefined) throw messageNotFound();\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/http/blocks.integration.test.ts'],
   },
   {
     id: 'versions-outlive-delete',

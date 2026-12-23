@@ -20,6 +20,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Uuid, type ChannelType, type GuestMembershipAccess } from '@purlay/types';
 import { sql, type RawBuilder, type SelectQueryBuilder } from '@purlay/db';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
+import { closedFor, refusalOf, type Closed } from '../blocks/conversation';
 import { isUnsentUploadOf, type ReadableAttachment } from '../../../modules/attachments/readable';
 import { AppError, attachmentNotFound } from '../../../platform/errors';
 import {
@@ -323,11 +324,66 @@ export const isChannelMember = async (
     .where('user_id', '=', context.userId)
     .executeTakeFirst()) !== undefined;
 
+/** Whether the other person of a conversation of two can read it, and whose doing it is that it is closed (D-478 §4). */
+const closedTo = (executor: ChatDb, context: ChannelContext): RawBuilder<Closed> =>
+  closedFor(
+    context.userId,
+    (person) =>
+      sql<boolean>`exists (${channelAudienceQuery(executor, context.channelId).where('users.id', '=', sql<string>`${person}`)})`,
+  );
+
+/** What a write into a channel is decided by, read once. */
+interface Standing {
+  readonly onlyAdminsPost: boolean;
+  /** Why nobody can write in this conversation of two now; undefined where they can. */
+  readonly closed: AppError | undefined;
+}
+
+/**
+ * As `requireChannelMember`, but handing a closed conversation to the caller: a send must first recognise the retry of a
+ * message it already stored, which is answered however the conversation stands now (D-8).
+ */
+export const channelStanding = async (
+  executor: ChatDb,
+  context: ChannelContext,
+  refusal: string,
+): Promise<Standing> => {
+  const member = await executor
+    .selectFrom('channel_members')
+    .innerJoin('channels', 'channels.id', 'channel_members.channel_id')
+    .select(['channels.only_admins_post', closedTo(executor, context).as('closed')])
+    .where('channel_members.channel_id', '=', context.channelId)
+    .where('channel_members.user_id', '=', context.userId)
+    .executeTakeFirst();
+  if (member === undefined) {
+    throw new AppError({ code: 'NOT_A_CHANNEL_MEMBER', message: refusal });
+  }
+  return { onlyAdminsPost: member.only_admins_post, closed: refusalOf(member.closed) };
+};
+
+/**
+ * Refuses a direct message whose other person cannot read it now. Asked again by a send that has locked the memberships:
+ * a block takes the same lock, so a message is either there before the block or refused by it (D-478 §7).
+ */
+export const requireOpenConversation = async (
+  executor: ChatDb,
+  context: ChannelContext,
+): Promise<void> => {
+  if (context.channelType !== 'direct_message') return;
+  const found = await executor
+    .selectFrom('channels')
+    .select(closedTo(executor, context).as('closed'))
+    .where('channels.id', '=', context.channelId)
+    .executeTakeFirst();
+  const refused = refusalOf(found?.closed ?? null);
+  if (refused !== undefined) throw refused;
+};
+
 /**
  * The caller is in the channel, not only able to see it: seeing a public channel is not being in it,
  * so a visible non-member is refused `403 NOT_A_CHANNEL_MEMBER` with what to do (D-104, D-123 §1,
  * D-156). Every write into a channel goes through here.
- * Returns the channel's posting policy from that same read, so sending needs no separate lookup.
+ * A direct message of two whose other person cannot read it is refused here too (D-478 §4).
  *
  * A read, not a lock. A send locks the channel's memberships in one order, after its own row is
  * written (#668), and a purge or a delete takes them all first (`lockMemberships`); a lock taken here,
@@ -339,18 +395,9 @@ export const requireChannelMember = async (
   executor: ChatDb,
   context: ChannelContext,
   refusal: string,
-): Promise<{ readonly onlyAdminsPost: boolean }> => {
-  const member = await executor
-    .selectFrom('channel_members')
-    .innerJoin('channels', 'channels.id', 'channel_members.channel_id')
-    .select('channels.only_admins_post')
-    .where('channel_members.channel_id', '=', context.channelId)
-    .where('channel_members.user_id', '=', context.userId)
-    .executeTakeFirst();
-  if (member === undefined) {
-    throw new AppError({ code: 'NOT_A_CHANNEL_MEMBER', message: refusal });
-  }
-  return { onlyAdminsPost: member.only_admins_post };
+): Promise<void> => {
+  const { closed } = await channelStanding(executor, context, refusal);
+  if (closed !== undefined) throw closed;
 };
 
 /**

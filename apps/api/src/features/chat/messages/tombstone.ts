@@ -12,6 +12,7 @@ import type { ChatDb, ChatTx } from '../schema';
 import { NEEDS_YOU } from '@purlay/types';
 import type { ChannelStateUpdate } from './delivery';
 import { unreadMessage } from '../channels/unread';
+import { blocks } from '../blocks/predicates';
 
 /** A message as the counters saw it when it was sent. */
 export interface Counted {
@@ -161,6 +162,7 @@ export const takeBack = async (
         on waited.user_id = counted.user_id and waited.message_id = message.id
       where counted.channel_id = ${channelId}
         and not exists (select 1 from hidden_messages h where h.user_id = counted.user_id and h.message_id = message.id)
+        and not ${blocks(sql.ref('counted.user_id'), sql.ref('message.sender_id'))}
       group by counted.user_id
       having count(*) filter (where message.ahead or waited.user_id is not null) > 0
     ) as taken

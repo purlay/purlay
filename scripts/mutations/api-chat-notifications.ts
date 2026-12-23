@@ -277,6 +277,14 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'missed-mail-quotes-a-blocked-person',
+    why: 'a letter quotes somebody its reader has blocked',
+    file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
+    find: "        .where(notHiddenBy(userId, sql.ref('m.id')))\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
+  },
+  {
     id: 'missed-mail-relay-refusal-taken-for-the-address',
     why: 'a relay that refuses everybody (550 relaying denied) is read as every person’s address being wrong, and every person’s letter is lost (D-297)',
     file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
@@ -421,6 +429,14 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     find: "\n            eb(levelInForce('member', 'level_timer', now), '<>', 'none'),",
     replace: "\n            eb('member.notification_level', '<>', 'none'),",
     tests: ['apps/api/src/features/chat/channels/notification-level.integration.test.ts'],
+  },
+  {
+    id: 'push-target-of-a-blocked-author',
+    why: 'the device of somebody who blocks the author is told their words, and counted among those told',
+    file: 'apps/api/src/features/chat/notifications/push-notices.ts',
+    find: "\n      .where(notHiddenBy(sql.ref('n.user_id'), sql.ref('n.message_id')))",
+    replace: '',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
   },
   {
     id: 'push-target-omits-the-reply-parent',

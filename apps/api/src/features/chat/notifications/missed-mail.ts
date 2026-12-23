@@ -38,6 +38,7 @@ import {
 } from '@purlay/types';
 import { DAY_MS, HOUR_MS, type Clock } from '../../../platform/clock';
 import { channelAudienceQuery, visibleChannelIds } from '../channels/guard';
+import { notHiddenBy } from '../messages/hidden';
 import { AppError } from '../../../platform/errors';
 import type { Logger } from '../../../platform/logging';
 import { codeOf, type MailMessage, type SendMail } from '../../../platform/mail';
@@ -253,6 +254,7 @@ const messagesOf = async (
           'w.slug',
         ])
         .where('m.id', 'in', messageIds)
+        .where(notHiddenBy(userId, sql.ref('m.id')))
         .where((eb) =>
           eb.exists(
             channelAudienceQuery(

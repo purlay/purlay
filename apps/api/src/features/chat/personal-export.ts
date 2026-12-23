@@ -18,6 +18,7 @@ import {
   personalTableExport as nativePersonalTableExport,
   type PersonalContribution,
 } from '../../modules/export/personal-catalogue';
+import { currentRequest } from '../../platform/logging';
 import type { ChatDb } from './schema';
 
 /** Tables with only a channel/message link carry the same allowed-workspace bound as direct rows. */
@@ -271,6 +272,20 @@ const tables = [
     },
     (userId) => ({ where: sql`user_id = ${userId}`, order: 'message_id' }),
   ),
+  // Whom they block, never who blocks them (D-478). A sign-in limited to one company's workspace takes those of it alone.
+  personalTableExport(
+    'person_blocks',
+    { user_id: 'export', blocked_user_id: 'export', created_at: 'export' },
+    (userId, workspaces) => ({
+      where:
+        currentRequest()?.companySession === undefined
+          ? sql`user_id = ${userId}`
+          : sql`user_id = ${userId} and blocked_user_id in (
+              select user_id from workspace_members where workspace_id in (${workspaces})
+            )`,
+      order: 'blocked_user_id',
+    }),
+  ),
   personalTableExport(
     'channel_bookmarks',
     {
@@ -385,6 +400,7 @@ export const chatPersonalExport = {
     'channel_groups',
     'channel_group_channels',
     'channel_level_timers',
+    'person_blocks',
   ],
   tables,
   workspaces: (userId: string): RawBuilder<unknown>[] => [

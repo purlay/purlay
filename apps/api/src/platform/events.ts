@@ -97,6 +97,20 @@ export const publishSavedUpdated = async (
   });
 };
 
+/** The person blocked somebody, or lifted a block (D-478): their own devices read again; nobody else hears of it. */
+export const publishBlocksUpdated = async (
+  bus: EventBus,
+  clock: Clock,
+  userId: string,
+  change: { readonly userId: string; readonly blocked: boolean },
+): Promise<void> => {
+  await bus.publish(userTopic(userId), {
+    event: 'BLOCKS_UPDATED',
+    data: change,
+    ts: clock.now().getTime(),
+  });
+};
+
 /** The person's own channel list changed (D-132): their other tabs read their channels again. */
 export const publishChannelsUpdated = async (
   bus: EventBus,

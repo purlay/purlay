@@ -55,6 +55,7 @@ describe('GET /api/client', () => {
           scheduledMessages: true,
           messageReminders: true,
           personalMessageDeletion: true,
+          personBlocking: true,
         },
         contractVersion: CONTRACT_VERSION,
       });

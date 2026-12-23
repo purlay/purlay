@@ -5,6 +5,8 @@ import { AppError } from '../../../platform/errors';
 import { withinRequest, type RequestScope } from '../../../platform/logging';
 import { sql, type AliasableExpression } from '@purlay/db';
 import { visibleChannels } from './guard';
+import { isIn } from './company-delivery';
+import { withoutWords, wordsWithheld } from './withheld-frames';
 import { guestMessageHistoryFor } from './history-access';
 import type {
   ChannelDeliveryScope,
@@ -139,6 +141,8 @@ export const workspaceFrameProjector = (
     guestExpiresAt: Date | null;
     channelJoinedAt: Date | null;
     historyAllowed: boolean;
+    /** The words in the frame are of somebody this recipient blocks (D-478), or of a message they deleted for themselves. */
+    wordsWithheld: boolean;
   }
   interface VisibilityRow extends ReadyRow {
     id: string;
@@ -222,6 +226,7 @@ export const workspaceFrameProjector = (
             'workspaces.guestExpiresAt',
             'workspaces.channelJoinedAt',
             'workspaces.historyAllowed',
+            'workspaces.wordsWithheld',
           ])
           .where('workspaces.sourceKey', '=', key)
           .where(activeWorkspaceMembership());
@@ -235,6 +240,8 @@ export const workspaceFrameProjector = (
           'workspace_members.guest_expires_at as guestExpiresAt',
           eb.val<Date | null>(null).as('channelJoinedAt'),
           eb.val(true).as('historyAllowed'),
+          // Written, not bound: a bound value of no known type comes back as the text 'false', which is true here.
+          sql<boolean>`false`.as('wordsWithheld'),
         ])
         .where('workspaces.id', '=', workspaceId)
         .where('workspaces.deleted_at', 'is', null)
@@ -314,6 +321,9 @@ export const workspaceFrameProjector = (
                 ),
               ])
           ).as('historyAllowed'),
+          wordsWithheld(first.frame, sql.ref<string>('ready_recipients.user_id')).as(
+            'wordsWithheld',
+          ),
         ])
         .$castTo<VisibilityRow>();
       return database
@@ -390,6 +400,7 @@ export const workspaceFrameProjector = (
                       'personal_visibility.guestExpiresAt',
                       'personal_visibility.channelJoinedAt',
                       'personal_visibility.historyAllowed',
+                      'personal_visibility.wordsWithheld',
                     ])
                     .where('personal_visibility.access_policy_epoch', '=', '0'),
                 );
@@ -429,7 +440,14 @@ export const workspaceFrameProjector = (
                 scopeKey(row, entry) !== entry.scope.key
               )
                 entry.resolve({ workspaceId: entry.workspaceId, channelIds: [], changed: true });
-              else entry.resolve({ frame: row.historyAllowed ? entry.frame : undefined });
+              else
+                entry.resolve({
+                  frame: !row.historyAllowed
+                    ? undefined
+                    : row.wordsWithheld
+                      ? withoutWords(entry.frame)
+                      : entry.frame,
+                });
             }
           } catch (error) {
             for (const entry of active) entry.reject(error);
@@ -488,6 +506,11 @@ export const workspaceFrameProjector = (
           .where('id', '=', frame.data.workspaceId)
           .executeTakeFirst();
         return workspace?.access_policy_epoch === '0' ? { restart: frame } : { frame };
+      }
+      case 'BLOCKS_UPDATED': {
+        if (identity.companyWorkspaceId === undefined) return { frame };
+        const here = await isIn(database, identity.companyWorkspaceId, frame.data.userId);
+        return { frame: here ? frame : undefined };
       }
       case 'DEEP_WORK_UPDATED':
       case 'INBOX_UPDATED':

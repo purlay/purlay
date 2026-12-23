@@ -1885,6 +1885,11 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'reads whether the caller asked to be mailed about what they missed, and names no workspace (D-240)',
   'PUT /api/me/missed-mail':
     'turns the caller’s own missed-mail letters on or off, and names no workspace (D-240)',
+  'GET /api/me/blocks': 'the caller’s own list of blocked people, and names no workspace (D-478)',
+  'PUT /api/me/blocks/:userId':
+    'adds to the caller’s own list and names no workspace; a person they share none with is the same 404 as nobody (`blocks.integration.test.ts`)',
+  'DELETE /api/me/blocks/:userId':
+    'takes off the caller’s own list and names no workspace; anybody not on it is the same 204 (D-478)',
   'POST /api/missed-mail/stop':
     'nobody need be signed in: the token in the body names the one person whose letters it stops, whoever opens it (D-240)',
   'POST /api/me/exports':

@@ -2178,6 +2178,12 @@ export const ClientCapabilities = Type.Object({
   scheduledMessages: Type.Optional(Type.Boolean()),
   messageReminders: Type.Optional(Type.Boolean()),
   personalMessageDeletion: Type.Optional(Type.Boolean()),
+  personBlocking: Type.Optional(
+    Type.Boolean({
+      description:
+        'The server serves /api/me/blocks and marks a blocked person’s messages (D-478).',
+    }),
+  ),
   notificationTypeFilters: Type.Optional(
     Type.Boolean({
       description: 'GET /api/notifications accepts the types CSV filter before pagination.',

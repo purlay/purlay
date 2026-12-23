@@ -3107,6 +3107,23 @@ CREATE INDEX idx_hidden_messages_channel   ON hidden_messages (channel_id, works
 CREATE INDEX idx_hidden_messages_changes   ON hidden_messages (user_id, channel_id, hidden_at, message_id);
 ```
 
+#### `person_blocks`
+
+Whom a person blocks, for the whole server (chat's set, `chat/0025`; D-478). Read as each message is read, so a block
+writes over nothing and lifting it brings everything back; the two counters of the person's memberships are recounted.
+A block of oneself is refused by the table.
+
+```sql
+CREATE TABLE person_blocks (
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    blocked_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, blocked_user_id),
+    CONSTRAINT person_blocks_another CHECK (user_id <> blocked_user_id)
+);
+CREATE INDEX idx_person_blocks_blocked ON person_blocks (blocked_user_id, user_id);
+```
+
 ### 7.12. `work_items`
 
 A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a body, open or done, who
@@ -5499,6 +5516,7 @@ chat/0021_channel_level_timers.sql channel_level_timers: a notification level fo
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
 chat/0023_message_record_references.sql message_record_references: which messages refer to another module's record; a new table, no backfill; the way back in its header (D-391)
 chat/0024_notification_feed_index.sql idx_notifications_feed: the notification feed's order and cursor, built CONCURRENTLY; no backfill; the way back in its header and docs/runbooks/migrations-notification-feed.md (D-455)
+chat/0025_person_blocks.sql       person_blocks: whom a person blocks, for the whole server; a new table, no backfill; undone by dropping it (D-478)
 projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
 projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
 projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)

@@ -211,7 +211,7 @@ unknown path. It does not hide its status. For a caller with no session, a route
 and the same route of a module that does not answers `404 ROUTE_NOT_FOUND`, while an unknown path is always `404`
 (`GET /api/channels/x/messages`, `GET /api/workspaces/x/work-items` and `GET /api/notifications` each tell whether chat or
 projects runs). `GET /api/client` does not list modules (PR #963), but it carries `capabilities` flags that are true only
-when chat runs (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`, D-58; `client-info.ts`), and they
+when chat runs (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`, `personBlocking`, D-58; `client-info.ts`), and they
 stay because a native client needs them before it signs in. So the module set is observable without a session, from
 that status and from those three flags. This is accepted. To remove the status signal, answer `401` before `404` for
 every `/api/*` path without a session; the flags would need their own decision. A signed-in caller learns the list

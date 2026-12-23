@@ -8,6 +8,19 @@ import type { CompanyFrameProjector } from '../../../platform/ports/channel-deli
 import type { ChatDb } from '../schema';
 import { requireChannelById } from './guard';
 
+/** Whether a person is in the one workspace a company session may hear of. */
+export const isIn = async (
+  database: ChatDb,
+  workspaceId: string,
+  userId: string,
+): Promise<boolean> =>
+  (await database
+    .selectFrom('workspace_members')
+    .select('user_id')
+    .where('workspace_id', '=', workspaceId)
+    .where('user_id', '=', userId)
+    .executeTakeFirst()) !== undefined;
+
 export const companyFrameProjector =
   (
     database: ChatDb,
@@ -51,6 +64,10 @@ export const companyFrameProjector =
           case 'NOTIFICATIONS_UPDATED':
           case 'CHANNELS_UPDATED':
             return frame.data.workspaceId === context.workspaceId ? frame : undefined;
+          case 'BLOCKS_UPDATED':
+            return (await isIn(database, context.workspaceId, frame.data.userId))
+              ? frame
+              : undefined;
           case 'PRESENCE': {
             const members = await database
               .selectFrom('workspace_members')

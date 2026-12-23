@@ -16,6 +16,7 @@
  * `code` is `ErrorCode` and whose status is `ERROR_STATUS`.
  */
 import type { TSchema } from '@sinclair/typebox';
+import { BlockedPerson, BlockList } from './blocks';
 import { CatchUpQuery, ChannelCatchUp } from './catch-up';
 import { WorkspaceExport, WorkspaceExportList } from './export';
 import { MissedMailSetting, SetMissedMailRequest } from './missed-mail';
@@ -486,6 +487,28 @@ export const ENDPOINTS = [
     auth: 'session',
     body: SetMissedMailRequest,
     responses: { 200: MissedMailSetting },
+  }),
+  // Chat's too (D-478): whom the caller blocks, for the whole server.
+  read({
+    id: 'getMyBlocks',
+    method: 'GET',
+    path: '/api/me/blocks',
+    auth: 'session',
+    responses: { 200: BlockList },
+  }),
+  read({
+    id: 'blockPerson',
+    method: 'PUT',
+    path: '/api/me/blocks/:userId',
+    auth: 'session',
+    responses: { 200: BlockedPerson },
+  }),
+  read({
+    id: 'unblockPerson',
+    method: 'DELETE',
+    path: '/api/me/blocks/:userId',
+    auth: 'session',
+    responses: { 204: null },
   }),
   read({
     id: 'requestMyExport',

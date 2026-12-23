@@ -76,7 +76,7 @@ export const setReminder = async (
     )
     .returningAll()
     .executeTakeFirstOrThrow();
-  const message = await readBuilt(tx, messageId);
+  const message = await readBuilt(tx, messageId, userId);
   if (message === undefined) throw messageNotFound();
   return {
     id: row.id,
@@ -126,7 +126,9 @@ export const reminderList = async (
     .orderBy('message_reminders.id')
     .limit(MESSAGE_REMINDERS_MAX)
     .execute();
-  const built = new Map((await buildMessages(db, rows)).map((message) => [message.id, message]));
+  const built = new Map(
+    (await buildMessages(db, rows, context.userId)).map((message) => [message.id, message]),
+  );
   return rows.flatMap((row) => {
     const message = built.get(row.id);
     return message === undefined

@@ -670,6 +670,12 @@ export const Message = Type.Object({
    * place in the thread it belongs to (D-9). `content` is the tombstone.
    */
   hiddenForMe: Type.Optional(Type.Boolean()),
+  /**
+   * True for a reader who blocks the person who wrote it (D-478), and absent for everybody else. The message keeps
+   * its author, its time and its place; its words and what hung off them are not sent, and come back when the block is
+   * lifted. Read before `deletedAt`, which is filled for the clients that do not know this field.
+   */
+  blockedSender: Type.Optional(Type.Boolean()),
   deletedAt: Type.Union([Timestamp, Type.Null()]),
   createdAt: Timestamp,
   /** The root this replies to; null for a root. Threads are two levels deep (I-1). */

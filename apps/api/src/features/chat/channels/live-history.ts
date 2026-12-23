@@ -100,6 +100,7 @@ export const liveChannelScope = (): ((
             break;
           case 'ACCESS_REVOKED':
           case 'ACK':
+          case 'BLOCKS_UPDATED':
           case 'CHANNEL_ADDED':
           case 'CHANNELS_UPDATED':
           case 'DEEP_WORK_UPDATED':

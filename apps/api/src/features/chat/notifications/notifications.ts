@@ -159,7 +159,7 @@ export const inboxOf = async (
 
   const rows = await statement.execute();
   const page = rows.slice(0, limit);
-  const messages = await buildMessages(executor, page);
+  const messages = await buildMessages(executor, page, context.userId);
   return {
     data: page.map((row, index) => {
       const message = messages[index];

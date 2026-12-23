@@ -17,7 +17,7 @@
  * by time and PostgreSQL compares `uuid` byte-wise.
  */
 import { enqueueWebhookEvent } from '../integrations/outgoing-webhooks';
-import { notHiddenBy } from './hidden';
+import { notDeletedBy } from './hidden';
 import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';
 import {
@@ -37,7 +37,8 @@ import { requireLiveSession } from '../../../modules/auth/sessions';
 import type { Clock } from '../../../platform/clock';
 import {
   messageNotFound,
-  requireChannelMember,
+  channelStanding,
+  requireOpenConversation,
   messageHistoryVisibleTo,
   withinMessageHistory,
   withinCurrentMessageHistory,
@@ -330,26 +331,32 @@ export const sendMessage = async (
 
   // Seeing a public channel is not being in it: a message, or a reply, is written by its members
   // only, over HTTP and the socket alike, since both come here (D-156).
-  const { onlyAdminsPost } = await requireChannelMember(
+  const { onlyAdminsPost, closed } = await channelStanding(
     executor,
     context,
     'Join the channel to write in it.',
   );
+  // A retry of a message this sender wrote before the channel became an announcement channel, or the conversation closed,
+  // is answered with it, as any retry is (D-8, D-33); anything else is refused before it is written.
+  const refusedUnlessStored = async (refusal: AppError): Promise<Sent> => {
+    const existing = await readMessage(executor, input.id);
+    const retried =
+      existing?.channel_id === context.channelId && existing.sender_id === context.userId;
+    if (retried) return await again(existing);
+    throw refusal;
+  };
+  if (closed !== undefined) return await refusedUnlessStored(closed);
 
   const root =
     input.parentId === undefined ? undefined : await requireRoot(executor, context, input.parentId);
 
   if (input.parentId === undefined && !(await mayPostRoot(executor, context, onlyAdminsPost))) {
-    // A retry of a root this sender wrote before the channel became an announcement channel is
-    // answered with it, as any retry is (D-8, D-33); anything else is refused before it is written.
-    const existing = await readMessage(executor, input.id);
-    const retried =
-      existing?.channel_id === context.channelId && existing.sender_id === context.userId;
-    if (retried) return await again(existing);
-    throw new AppError({
-      code: 'ONLY_ADMINS_POST',
-      message: 'Only owners and admins post here. Reply in a thread instead.',
-    });
+    return await refusedUnlessStored(
+      new AppError({
+        code: 'ONLY_ADMINS_POST',
+        message: 'Only owners and admins post here. Reply in a thread instead.',
+      }),
+    );
   }
 
   // What the words refer to, each item one the author may see now (D-391): asked before anything is written.
@@ -476,6 +483,8 @@ export const sendMessage = async (
     },
     capture,
   );
+  // The memberships are locked now, as a block locks them: one that committed while this send was on its way is seen.
+  await requireOpenConversation(executor, context);
 
   const written = await readBuilt(executor, input.id, undefined, {
     id: input.id,
@@ -580,7 +589,7 @@ const historyPageRows = async (
     .where('messages.channel_id', '=', context.channelId)
     .where(withinThreadHistory(executor, context))
     .where('messages.parent_id', 'is', null)
-    .where((eb) => eb.or([notHiddenBy(context.userId), eb('messages.thread_reply_count', '>', 0)]))
+    .where((eb) => eb.or([notDeletedBy(context.userId), eb('messages.thread_reply_count', '>', 0)]))
     // A deleted root keeps its place while it has replies, as their tombstone (D-103 §7).
     .where((eb) =>
       eb.or([eb('messages.deleted_at', 'is', null), eb('messages.thread_reply_count', '>', 0)]),

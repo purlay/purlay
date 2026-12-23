@@ -12,6 +12,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { requireLiveSession } from '../../../modules/auth/sessions';
 import { setKnowledge } from '../messages/knowledge';
 import { listSearches, saveSearch, removeSearch } from '../search/saved-searches';
+import { shownTo } from '../messages/hidden';
 import type { ResolveDependencies } from '../messages/threads';
 import type { HistoryDependencies } from './messages';
 import { requireSession } from '../../../ingress/http/session';
@@ -26,12 +27,10 @@ const putKnowledge = async (
   body: unknown,
 ): Promise<Message> => {
   const { userId, sessionId } = await requireSession(deps.auth, request);
-  return await setKnowledge(
-    deps,
+  return await shownTo(
+    deps.database,
     userId,
-    messageId,
-    validated(SetKnowledgeRequest, body),
-    sessionId,
+    await setKnowledge(deps, userId, messageId, validated(SetKnowledgeRequest, body), sessionId),
   );
 };
 

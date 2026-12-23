@@ -279,6 +279,16 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   });
   const patA = await footprint(db, store, a, pat, 'pat in acme', annFirst.message.id);
   const patB = await footprint(db, store, b, patInB, 'pat in beta', quiFirst.message.id);
+  // Whom they block is theirs for the whole server; pat, whom two people block, is not told so (D-478).
+  const zed = member(c, 'zed').userId;
+  await db
+    .insertInto('person_blocks')
+    .values([
+      { user_id: pat.userId, blocked_user_id: zed },
+      { user_id: ann.userId, blocked_user_id: pat.userId },
+      { user_id: qui.userId, blocked_user_id: pat.userId },
+    ])
+    .execute();
   const annOwn = await footprint(db, store, a, ann, 'ann in acme', patA.message);
   const quiOwn = await footprint(db, store, b, qui, 'qui in beta', patB.message);
 
@@ -928,7 +938,8 @@ describe('integration: a person’s export that fails', () => {
 
 /**
  * As written when this test was made, before the catalogue moved between modules. A change that is meant says so
- * by changing this, in the same pull request, with the reason. (`google_made` is the Google sign-in change's: a column of
+ * by changing this, in the same pull request, with the reason. (`person_blocks` is whom a person blocks, D-478;
+ * `google_made` is the Google sign-in change's: a column of
  * `users` it added to a person's own export after this was first frozen; `away_chosen` is away presence's, D-257;
  * `message_attachments` is chat's link of a file to its message and channel, which `attachments` carried as two
  * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286; `work_items` is issues' table as projects
@@ -975,6 +986,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_group_channels',
     'channel_level_timers',
     'thread_follows',
+    'person_blocks',
     'channel_bookmarks',
   ],
   files: [
@@ -997,6 +1009,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'message_attachments.ndjson',
     'messages.ndjson',
     'my_work_placements.ndjson',
+    'person_blocks.ndjson',
     'project_saved_views.ndjson',
     'project_view_prefs.ndjson',
     'projects.ndjson',
@@ -1214,6 +1227,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       rows: 2,
       columns: ['channel_id', 'following', 'message_id', 'updated_at', 'user_id', 'workspace_id'],
     },
+    person_blocks: { rows: 1, columns: ['blocked_user_id', 'created_at', 'user_id'] },
     channel_bookmarks: {
       rows: 2,
       columns: ['added_at', 'added_by', 'channel_id', 'id', 'title', 'url', 'workspace_id'],

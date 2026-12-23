@@ -1,7 +1,7 @@
 /**
  * What a password must be, said as the person types it: the policy's rules (`passwordProblem`,
  * `@purlay/types`) read as met, broken or not yet known — never written a second time. The server says
- * them again. Shared by the setup's administrator step and the change-password card.
+ * them again. Shared by every screen a password is chosen on.
  */
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type PasswordProblem } from '@purlay/types';
 import { Icon } from '../../components/icon';
@@ -27,6 +27,10 @@ export const PASSWORD_PROBLEMS: Record<PasswordProblem, PlainKey> = {
   common: 'setup.admin.problem.common',
   repetitive: 'setup.admin.problem.repetitive',
 };
+
+/** Whether a word a refusal carries is a rule of the policy, so it has a sentence. */
+export const isPasswordProblem = (word: string | null): word is PasswordProblem =>
+  word !== null && Object.hasOwn(PASSWORD_PROBLEMS, word);
 
 /** The rules, in the order the policy checks them; each is the problems it can raise. */
 const RULES = [

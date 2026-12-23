@@ -4719,6 +4719,13 @@ export const en = {
   'settings.account.password.othersStay':
     'Your password changed, but your other sessions could not be signed out. Use "Sign out everywhere".',
   'settings.account.password.failed': 'The password was not changed. Try again in a moment.',
+  'settings.account.firstPassword.title': 'Set a password',
+  'settings.account.firstPassword.description':
+    'Then you can sign in with this address and the password too, as well as with a link. Your other sessions are signed out, and an email tells you. If this server requires two-step verification with a password, you turn it on next.',
+  'settings.account.firstPassword.submit': 'Set password',
+  'settings.account.firstPassword.done':
+    'Your password is set. Your other sessions were signed out.',
+  'settings.account.firstPassword.failed': 'The password was not set.',
   'settings.account.twoFactor.title': 'Two-step verification',
   'settings.account.twoFactor.description':
     'After your password, signing in asks for a code from an authenticator app on your phone.',
@@ -5637,6 +5644,7 @@ export const en = {
   'admin.audit.action.server.password_reset_by_mail': 'Password reset by email link',
   'admin.audit.action.server.account_suspended': 'Account suspended',
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
+  'admin.audit.action.account.password_set': 'First password set by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',
   'admin.audit.action.account.export_downloaded': 'Personal data export downloaded',
   'admin.audit.action.server.workspace_purged': 'Deleted workspace purged',
@@ -5958,6 +5966,7 @@ export const en = {
     'Choose where this channel appears in your sidebar. Moving it clears its star.',
   'channelGroups.moveButton': 'Move channel',
   'channelGroups.createHint': 'Create a channel group from Sidebar options first.',
+  'failure.passwordNotOffered': 'This account cannot be given a password here.',
   'failure.channelGroupName': 'You already have a group with that name.',
   'failure.channelGroupLimit': 'Remove a channel group before adding another.',
   'channelGroups.save': 'Save group',

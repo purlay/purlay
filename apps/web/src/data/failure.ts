@@ -80,6 +80,7 @@ export type FailureKey =
   | 'failure.channelGroupLimit'
   | 'failure.forbiddenWord'
   | 'failure.forbiddenWordsLimit'
+  | 'failure.passwordNotOffered'
   | 'failure.workspaceAccess'
   | 'failure.workspaceSecurityChanged'
   | 'failure.workspaceSecurityNotReady'
@@ -340,6 +341,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     // A lost race on the GitHub id's index, said by the callback as `failed` (D-179).
     case 'GITHUB_ACCOUNT_TAKEN':
       return 'failure.refused';
+    case 'PASSWORD_NOT_OFFERED':
+      return 'failure.passwordNotOffered';
     case 'CHANNEL_GROUP_NAME_TAKEN':
       return 'failure.channelGroupName';
     case 'CHANNEL_GROUP_LIMIT':

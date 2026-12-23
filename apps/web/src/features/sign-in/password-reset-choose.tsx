@@ -9,7 +9,7 @@
  * keeps what was typed. A change that did goes to its own card and on to sign-in: it opens no session, and the page
  * says so, since a person who expected to be let in is told why they are not.
  */
-import { passwordProblem, type PasswordProblem } from '@purlay/types';
+import { passwordProblem } from '@purlay/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/icon';
@@ -29,7 +29,12 @@ import { LogoMark } from '../../ui/notice';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { TextField } from '../../ui/text-field';
-import { PASSWORD_FIELD_MAX, PASSWORD_PROBLEMS, PasswordRules } from '../password/password-rules';
+import {
+  isPasswordProblem,
+  PASSWORD_FIELD_MAX,
+  PASSWORD_PROBLEMS,
+  PasswordRules,
+} from '../password/password-rules';
 import { DoorCard, DoorMark, DoorNotice } from './door-card';
 import { holdAddress } from './reset-handoff';
 
@@ -37,9 +42,6 @@ import { holdAddress } from './reset-handoff';
 type Said =
   | { readonly field: 'next' | 'again'; readonly message: string }
   | { readonly field: 'form'; readonly message: string };
-
-const isProblem = (word: string | null): word is PasswordProblem =>
-  word !== null && Object.hasOwn(PASSWORD_PROBLEMS, word);
 
 const gone = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'PASSWORD_RESET_NOT_FOUND';
@@ -172,7 +174,7 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
 
   const refusal = (caught: unknown): Said => {
     if (isApiError(caught)) {
-      if (caught.code === 'PASSWORD_REJECTED' && isProblem(caught.reason)) {
+      if (caught.code === 'PASSWORD_REJECTED' && isPasswordProblem(caught.reason)) {
         return { field: 'next', message: t(PASSWORD_PROBLEMS[caught.reason]) };
       }
       if (caught.code === 'RATE_LIMITED') {

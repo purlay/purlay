@@ -1464,6 +1464,14 @@ describe('the endpoints', () => {
       body: { currentPassword: 'old', newPassword: 'new', revokeOtherSessions: true },
     });
 
+    const first = harness(null);
+    await first.api.setFirstPassword('new');
+    expect(first.calls[0]).toEqual({
+      method: 'POST',
+      url: '/api/me/password',
+      body: { password: 'new' },
+    });
+
     const token = 'b'.repeat(64);
     const passport = harness(null);
     await passport.api.openInvitationPassport({ token });

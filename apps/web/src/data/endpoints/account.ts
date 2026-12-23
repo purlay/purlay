@@ -60,6 +60,8 @@ export interface AccountApi {
     currentPassword: string;
     newPassword: string;
   }) => Promise<void>;
+  /** The first password of an account that has none, ending every other session of the person (D-481). */
+  readonly setFirstPassword: (password: string) => Promise<void>;
   /** The address a link was sent to, without spending it (D-138 §4). */
   readonly previewEmailSignIn: (token: string, signal?: AbortSignal) => Promise<EmailSignInPreview>;
   /** Spends the link; the answer sets the session cookie. */
@@ -118,6 +120,8 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.libraryRequest('/auth/two-factor/generate-backup-codes', BackupCodes, { password }),
   changePassword: (input) =>
     http.library('/auth/change-password', { ...input, revokeOtherSessions: true }),
+  setFirstPassword: (password) =>
+    http.send('POST', '/api/me/password', options({ body: { password } })),
   previewEmailSignIn: (token, signal) =>
     http.request(
       'POST',

@@ -4623,6 +4623,12 @@ export const tr = {
   'settings.account.password.othersStay':
     'Parolanız değişti ama diğer oturumlarınız kapatılamadı. "Her yerde oturumu kapat"ı kullanın.',
   'settings.account.password.failed': 'Parola değiştirilmedi. Biraz sonra yeniden deneyin.',
+  'settings.account.firstPassword.title': 'Parola belirleyin',
+  'settings.account.firstPassword.description':
+    'Böylece bağlantının yanı sıra bu adres ve parolayla da oturum açarsınız. Diğer oturumlarınız kapatılır ve size bir e-posta gönderilir. Bu sunucu parolayla birlikte iki adımlı doğrulama istiyorsa sonraki adımda onu açarsınız.',
+  'settings.account.firstPassword.submit': 'Parolayı belirle',
+  'settings.account.firstPassword.done': 'Parolanız belirlendi. Diğer oturumlarınız kapatıldı.',
+  'settings.account.firstPassword.failed': 'Parola belirlenmedi.',
   'settings.account.twoFactor.title': 'İki adımlı doğrulama',
   'settings.account.twoFactor.description':
     'Parolanızdan sonra, oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',
@@ -5544,6 +5550,7 @@ export const tr = {
   'admin.audit.action.server.password_reset_by_mail': 'Parola e-posta bağlantısıyla sıfırlandı',
   'admin.audit.action.server.account_suspended': 'Hesap askıya alındı',
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
+  'admin.audit.action.account.password_set': 'Kişi ilk parolasını belirledi',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',
   'admin.audit.action.account.export_downloaded': 'Kişisel veri dışa aktarımı indirildi',
   'admin.audit.action.server.workspace_purged': 'Silinen çalışma alanının verileri temizlendi',
@@ -5867,6 +5874,7 @@ export const tr = {
     'Kanalın kenar çubuğunuzdaki yerini seçin. Taşınan kanalın yıldızı kaldırılır.',
   'channelGroups.moveButton': 'Kanalı taşı',
   'channelGroups.createHint': 'Önce Kenar çubuğu seçeneklerinden bir kanal grubu oluşturun.',
+  'failure.passwordNotOffered': 'Bu hesap için burada parola belirlenemez.',
   'failure.channelGroupName': 'Bu adda bir grubunuz zaten var.',
   'failure.channelGroupLimit': 'Yeni kanal grubu eklemek için önce birini kaldırın.',
   'channelGroups.save': 'Grubu kaydet',

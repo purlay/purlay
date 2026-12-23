@@ -43,23 +43,30 @@ const frame = (): Promise<void> =>
     });
   });
 
+/** The close whose focus is being placed: the last one asked, the page having one panel. */
+let lastClose = 0;
+
 /**
  * Makes sure focus is somewhere once the panel is closed: the screen gives it to the item's row; when that row is not on
  * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
- * stop. Called as the panel closes, while it is still drawn: one opened since (Back) keeps the focus it took.
+ * stop. Called as the panel closes, while it is still drawn: one opened since (Back) keeps the focus it took, and when that one
+ * closes too before this has ended, on a page slow to draw a frame, the focus is that close's to place and this one stops.
  */
 export const focusAfterClosing = async (
   focusItem: WorkActions['focusItem'],
   candidates: readonly string[],
 ): Promise<void> => {
+  lastClose += 1;
+  const thisClose = lastClose;
   const closing = document.querySelector('[data-item-panel]');
-  /** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
+  /** It is this close's to place, and it fell to the page or is still in the panel that is closing: nothing that stays holds it. */
   const focusLost = (): boolean =>
-    focusFell() || closing?.contains(document.activeElement) === true;
+    thisClose === lastClose && (focusFell() || closing?.contains(document.activeElement) === true);
   await frame();
   for (const candidate of candidates) {
     if (!focusLost()) return;
-    // Drawn now: on a busy page the frames pass first, the next candidate is asked too, and the last one asked wins.
+    // Drawn now, not when React next draws: were the two frames to pass before that, this candidate would look absent, the next
+    // would be asked too, and the last one asked would keep the focus.
     flushSync(() => {
       focusItem.current?.(candidate);
     });

@@ -5,7 +5,7 @@
  * reads and changes nothing.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type {
   CreateWorkItemLinkRequest,
   LinkedItem,
@@ -776,6 +776,70 @@ describe('the find in Add link', () => {
       expect(asked).toBe(2);
     });
     expect(within(popover).queryByText('Couldn’t search.')).toBeNull();
+    await leave(world);
+  });
+
+  test('Home and End go to the first and the last that can be picked, and the one reached is scrolled to', async () => {
+    const { world, popover } = await openFind({
+      itemLinks: () => Promise.resolve(NO_LINKS),
+      projects: () => Promise.resolve({ data: [TED_PROJECT], nextCursor: null }),
+      workItems: () => Promise.resolve({ data: [...NEWEST], nextCursor: null }),
+    });
+    const find = within(popover).getByRole('combobox', { name: /Find an item/ });
+    const active = (): HTMLElement =>
+      must(document.getElementById(find.getAttribute('aria-activedescendant') ?? ''));
+    await within(popover).findByRole('option', { name: /Başıboş iş/ });
+    const scrolled: string[] = [];
+    const last = within(popover).getByRole('option', { name: /Başıboş iş/ });
+    last.scrollIntoView = (): void => {
+      scrolled.push(last.textContent);
+    };
+    await person().keyboard('{End}');
+    expect(active().textContent).toBe('Başıboş iş');
+    expect(scrolled).toEqual(['Başıboş iş']);
+    await person().keyboard('{Home}');
+    expect(active().textContent).toContain('Tadilat firması seçimi');
+    await leave(world);
+  });
+
+  test('an arrow pressed before anything is found leaves the first one found to be picked', async () => {
+    let answer: (page: WorkItemPage) => void = () => undefined;
+    const { world, popover } = await openFind({
+      itemLinks: () => Promise.resolve(NO_LINKS),
+      projects: () => Promise.resolve({ data: [TED_PROJECT], nextCursor: null }),
+      workItems: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const find = within(popover).getByRole('combobox', { name: /Find an item/ });
+    await person().keyboard('{ArrowUp}');
+    act(() => {
+      answer({ data: [...NEWEST], nextCursor: null });
+    });
+    const first = await within(popover).findByRole('option', { name: /Tadilat firması seçimi/ });
+    expect(find.getAttribute('aria-activedescendant')).toBe(first.id);
+    await leave(world);
+  });
+
+  test('an Enter that ends a composition links nothing', async () => {
+    const made: CreateWorkItemLinkRequest[] = [];
+    const { world, popover } = await openFind({
+      itemLinks: () => Promise.resolve(NO_LINKS),
+      projects: () => Promise.resolve({ data: [TED_PROJECT], nextCursor: null }),
+      workItems: () => Promise.resolve({ data: [...NEWEST], nextCursor: null }),
+      createLink: (_workspace, _itemId, input) => {
+        made.push(input);
+        return Promise.resolve({ id: id(612), kind: 'blocks', sourceId: id(9), targetId: RAF });
+      },
+    });
+    await within(popover).findByRole('option', { name: /Tedarikçi onayı/ });
+    fireEvent.keyDown(within(popover).getByRole('combobox', { name: /Find an item/ }), {
+      key: 'Enter',
+      isComposing: true,
+    });
+    await settle();
+    expect(made).toEqual([]);
     await leave(world);
   });
 

@@ -456,6 +456,22 @@ describe('a select of many options', () => {
     await leave(world);
   });
 
+  test('End and Home go to the last row and the first, and an Enter that ends a composition takes none', async () => {
+    const { server, world, box } = await searching();
+    const active = (): string | undefined =>
+      document.getElementById(box.getAttribute('aria-activedescendant') ?? '')?.textContent;
+    const first = active();
+    await person().keyboard('{End}');
+    expect(active()).toBe('Edit options…');
+    await person().keyboard('{Home}');
+    expect(active()).toBe(first);
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    await settle();
+    expect(world.view.getByRole('combobox', { name: /Şehir/ })).toBeDefined();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+
   test('a held city is cleared from the last rows, and Escape or Tab leave with nothing sent', async () => {
     const held = ITEMS.map((each) =>
       each.title === 'Tadilat firması seçimi' ? { ...each, values: { '0': 8 } } : each,

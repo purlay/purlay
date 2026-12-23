@@ -4,16 +4,17 @@
  * what is in no stage, then each stage with what is under it. Typing finds a place by its words or its key, Turkish i's and
  * marks alike, so a project of three hundred items is a few letters away as one of ten is.
  *
- * The keys are the assignee picker's (`person-picker.tsx`): the field holds the focus, the arrows walk the choices, Enter takes
+ * The keys are the assignee picker's (`active-option.ts`): the field holds the focus, the arrows walk the choices, Enter takes
  * one, Escape closes. It opens from its own trigger (the panel's Stage), or, held open from outside, beside an anchor (More's
  * Move under…, whose menu has closed by then).
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { itemKeyOf } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import type { Place } from '../project-work';
+import { useActiveOption } from './active-option';
 import { WorkGlyph } from './work-glyph';
 import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
 
@@ -61,7 +62,6 @@ export const PlacePicker = ({
   const [own, setOwn] = useState(false);
   const open = held ?? own;
   const [typed, setTyped] = useState('');
-  const [active, setActive] = useState(0);
 
   const choices = useMemo((): readonly Choice[] => {
     const query = fold(typed.trim());
@@ -77,6 +77,12 @@ export const PlacePicker = ({
       ),
     ];
   }, [places, typed, outLabel, projectKey]);
+  const optionId = (at: number): string => `${listId}-${String(at)}`;
+  const { active, activeId, setActive, walk } = useActiveOption({
+    count: choices.length,
+    idOf: optionId,
+    drawn: open,
+  });
 
   const setOpen = (next: boolean): void => {
     setOwn(next);
@@ -88,27 +94,13 @@ export const PlacePicker = ({
     onChange(choice.kind === 'out' ? null : choice.place.item.id);
     setOpen(false);
   };
-  const optionId = (at: number): string => `${listId}-${String(at)}`;
-  const shown = Math.min(active, Math.max(choices.length - 1, 0));
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    const last = choices.length - 1;
-    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
-    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
-    else if (event.key === 'Home') setActive(0);
-    else if (event.key === 'End') setActive(last);
-    else if (event.key === 'Enter') {
-      const choice = choices[shown];
-      if (choice !== undefined) take(choice);
-    } else return;
+    if (walk(event) || event.key !== 'Enter') return;
     event.preventDefault();
+    const choice = choices[active];
+    if (choice !== undefined) take(choice);
   };
-  // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
-  useEffect(() => {
-    if (!open) return;
-    const option = document.getElementById(optionId(shown));
-    if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
-  }, [open, shown]);
 
   const checkedOf = (choice: Choice): boolean =>
     choice.kind === 'out' ? value === null : choice.place.item.id === value;
@@ -148,7 +140,7 @@ export const PlacePicker = ({
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={choices.length === 0 ? undefined : optionId(shown)}
+            aria-activedescendant={activeId}
             placeholder={t('projects.place.find')}
             value={typed}
             autoComplete="off"
@@ -175,9 +167,9 @@ export const PlacePicker = ({
                   id={optionId(at)}
                   role="option"
                   aria-selected={checked}
-                  data-highlighted={at === shown ? '' : undefined}
+                  data-highlighted={at === active ? '' : undefined}
                   onPointerMove={() => {
-                    if (at !== shown) setActive(at);
+                    if (at !== active) setActive(at);
                   }}
                   // The field keeps the focus: a press chooses without taking it.
                   onPointerDown={(event) => {

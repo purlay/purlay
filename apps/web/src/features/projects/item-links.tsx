@@ -36,6 +36,7 @@ import { projectSnapshotKey } from './project-store';
 import { useProjectsApi } from './projects-api';
 import { branchOf, mayUnlink, useUnlinkRights } from './project-work';
 import { StatusGlyph } from '../../ui/status-glyph';
+import { useActiveOption } from './parts/active-option';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
 import { useWorkToast } from './parts/work-toast';
@@ -490,7 +491,6 @@ const AddLink = ({
   const [kind, setKind] = useState<LinkKind>('blocked_by');
   const [typed, setTyped] = useState('');
   const [asked, setAsked] = useState('');
-  const [active, setActive] = useState(0);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -604,8 +604,12 @@ const AddLink = ({
   }, [typed, all, remote.data, projects.data, linked, above, below, work.project]);
 
   const pickable = results.filter((each) => each.why === null);
-  const shown = Math.min(active, Math.max(pickable.length - 1, 0));
-  const activeId = pickable[shown]?.id;
+  const resultId = (id: string): string => `${listId}-${id}`;
+  const { active, activeId, setActive, walk } = useActiveOption({
+    count: pickable.length,
+    idOf: (at) => resultId(pickable[at]?.id ?? ''),
+  });
+  const chosen = pickable[active];
 
   const close = (): void => {
     setOpen(false);
@@ -660,14 +664,9 @@ const AddLink = ({
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    const last = pickable.length - 1;
-    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
-    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
-    else if (event.key === 'Enter') {
-      const chosen = pickable[shown];
-      if (chosen !== undefined) pick(chosen);
-    } else return;
+    if (walk(event) || event.key !== 'Enter') return;
     event.preventDefault();
+    if (chosen !== undefined) pick(chosen);
   };
   const onKindKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const at = KINDS.findIndex((each) => each.kind === kind);
@@ -767,7 +766,7 @@ const AddLink = ({
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={activeId === undefined ? undefined : `${listId}-${activeId}`}
+            aria-activedescendant={activeId}
             placeholder={t('projects.links.find')}
             value={typed}
             autoComplete="off"
@@ -837,11 +836,11 @@ const AddLink = ({
                 {found.map((each) => (
                   <div
                     key={each.id}
-                    id={`${listId}-${each.id}`}
+                    id={resultId(each.id)}
                     role="option"
-                    aria-selected={each.id === activeId}
+                    aria-selected={each.id === chosen?.id}
                     aria-disabled={each.why !== null || undefined}
-                    data-highlighted={each.id === activeId ? '' : undefined}
+                    data-highlighted={each.id === chosen?.id ? '' : undefined}
                     onPointerDown={(event) => {
                       event.preventDefault();
                     }}

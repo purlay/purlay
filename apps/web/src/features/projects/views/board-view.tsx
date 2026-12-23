@@ -160,6 +160,8 @@ interface Drag {
   readonly height: number;
   readonly x: number;
   readonly y: number;
+  /** Where across the pointer was pressed. */
+  readonly fromX: number;
   /** The status column under the pointer, and the place among its cards the card would take. */
   readonly over: string | null;
   readonly at: number;
@@ -1376,9 +1378,20 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   /** Where the pointer is over the board: the column under it, and the place among its cards. */
   const placeAt = (x: number, y: number, itemId: string): { over: string | null; at: number } => {
-    for (const [laneId, element] of bodies.current) {
-      const box = element.getBoundingClientRect();
-      if (x < box.left || x > box.right) continue;
+    const drawn = [...bodies.current].map(
+      ([laneId, element]) => [laneId, element.getBoundingClientRect()] as const,
+    );
+    // The board's own padding outside its first and last columns, where scrolling to an end leads, is theirs.
+    const board = boardRef.current?.getBoundingClientRect();
+    const across =
+      board !== undefined && x >= board.left && x <= board.right
+        ? Math.min(
+            Math.max(x, Math.min(...drawn.map(([, box]) => box.left))),
+            Math.max(...drawn.map(([, box]) => box.right)),
+          )
+        : x;
+    for (const [laneId, box] of drawn) {
+      if (across < box.left || across > box.right) continue;
       const column = (columns.get(laneId) ?? []).filter((card) => card.id !== itemId);
       const at = column.findIndex((card) => {
         const cardBox = cards.current.get(card.id)?.getBoundingClientRect();
@@ -1390,7 +1403,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   };
 
   // A card held by the board's edge brings the columns past it, and is then over the one now under the pointer.
-  useEdgeScroll(boardRef, drag?.x ?? null, () => {
+  useEdgeScroll(boardRef, drag, () => {
     setDrag((held) =>
       held === null ? null : { ...held, ...placeAt(held.x, held.y, held.itemId) },
     );
@@ -1417,6 +1430,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           height: pressed.box.height,
           x: event.clientX,
           y: event.clientY,
+          fromX: pressed.x,
           ...placeAt(event.clientX, event.clientY, item.id),
           carried: choice.carriedWith(item.id),
         });

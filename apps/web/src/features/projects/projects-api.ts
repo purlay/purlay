@@ -7,13 +7,14 @@
  * lives in this browser (`i18n/locale.ts`) and the server would otherwise copy a template's words in its own guess.
  */
 import { useCallback } from 'react';
-import type { User, WorkspaceMember } from '@purlay/types';
+import type { ProjectDetail, User, WorkspaceMember } from '@purlay/types';
 import { codeOf, useDescribeFailure } from '../../data/failure';
 import { createProjectsApi, type ProjectsApi } from '../../data/endpoints/projects';
 import { useApiSource } from '../../data/api-provider';
 import type { Http } from '../../data/http';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Locale } from '../../i18n/types';
+import type { FieldPerson } from './fields/field-text';
 import { useWorkspace } from '../shell/workspace';
 
 const built = new WeakMap<Http, ProjectsApi>();
@@ -89,4 +90,16 @@ export const knownPeople = (
   const users = members.map((member) => member.user);
   const known = new Set(users.map((user) => user.id));
   return [...users, ...(told ?? []).filter((user) => !known.has(user.id))];
+};
+
+/**
+ * Who a person field's value is named from in its cell and in the item panel: the people a screen names, and those a
+ * project's fields still name who have left (`ProjectDetail.formerPeople`), marked so. No picker offers from it.
+ */
+export const fieldPeople = (
+  members: readonly WorkspaceMember[] | undefined,
+  project: Pick<ProjectDetail, 'people' | 'formerPeople'>,
+): readonly FieldPerson[] | undefined => {
+  const left = (project.formerPeople ?? []).map((person) => ({ ...person, left: true }));
+  return knownPeople(members, [...(project.people ?? []), ...left]);
 };

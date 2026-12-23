@@ -207,7 +207,7 @@
       "complexity": [29]
     },
     "apps/api/src/features/projects/projects.ts": {
-      "lines": [850],
+      "lines": [825],
       "complexity": [46]
     },
     "apps/api/src/features/projects/rank.ts": {
@@ -1116,7 +1116,7 @@
       "complexity": [22, 22]
     },
     "apps/web/src/features/projects/views/field-filter-sections.tsx": {
-      "functions": [195, 170]
+      "functions": [195, 165]
     },
     "apps/web/src/features/projects/views/fields-popover.tsx": {
       "functions": [330]

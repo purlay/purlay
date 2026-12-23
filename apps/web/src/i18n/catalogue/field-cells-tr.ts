@@ -27,6 +27,7 @@ export const fieldCellsTr: Words = {
 
   'projects.fields.value.none': 'Boş',
   'projects.fields.value.nobody': 'Kimse',
+  'projects.fields.value.left': '{name} (eski üye)',
   'projects.fields.value.yes': 'Evet',
   'projects.fields.value.no': 'Hayır',
   'projects.fields.value.more': { other: 've {count} seçenek daha' },

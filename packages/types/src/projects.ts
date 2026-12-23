@@ -955,12 +955,22 @@ export const ProjectDetail = /* @__PURE__ */ Type.Object({
   statuses: /* @__PURE__ */ Type.Array(ProjectStatus),
   itemCounts: ProjectItemCounts,
   /**
-   * The current members the project names (its lead, its items' assignees, makers and last changers, its comments' authors),
-   * told to whoever sees the project: a guest's members list holds only the people of their conversations, and a name is
-   * no secret once the project shows the id. One who left is not here, and reads as a former member. Sent by every server
+   * The current members the project names (its lead, its items' assignees, makers and last changers, its comments' authors, its
+   * person fields' people), told to whoever sees the project: a guest's members list holds only the people of their
+   * conversations, and a name is no secret once the project shows the id. One who left is not here. Sent by every server
    * that has it; absent from an older one.
    */
   people: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(User)),
+  /**
+   * Those a person field still names who are no longer of the team (D-457 §10 keeps the value): what a field's cell and the
+   * item panel name them from; anywhere else they read as a former member. An erased account is here as the deleted user,
+   * never as it was called. Absent from an older server.
+   */
+  formerPeople: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(User)),
+  /** How many fields of its own the project has (D-457), known before its snapshot is read. Absent from an older server. */
+  fieldCount: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Integer({ minimum: 0, maximum: FIELDS_PER_PROJECT_MAX }),
+  ),
 });
 export type ProjectDetail = Static<typeof ProjectDetail>;
 

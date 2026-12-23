@@ -32,13 +32,22 @@ export const useRowContext = ({
   reduced,
   order,
   people,
+  valuePeople,
   inner,
   itemsNow,
   columns: { hidden, columns, facesOnly, labelsFit, fieldColumns },
   edits: { editable, cellEdit },
 }: Pick<
   RowContext,
-  'work' | 'actions' | 'grouping' | 'reduced' | 'order' | 'people' | 'inner' | 'itemsNow'
+  | 'work'
+  | 'actions'
+  | 'grouping'
+  | 'reduced'
+  | 'order'
+  | 'people'
+  | 'valuePeople'
+  | 'inner'
+  | 'itemsNow'
 > & {
   readonly acts: RowActs;
   readonly columns: ListColumns;
@@ -79,6 +88,7 @@ export const useRowContext = ({
       cellEdit,
       fieldColumns,
       people,
+      valuePeople,
     }),
     [
       acts,
@@ -99,6 +109,7 @@ export const useRowContext = ({
       cellEdit,
       fieldColumns,
       people,
+      valuePeople,
     ],
   );
 };

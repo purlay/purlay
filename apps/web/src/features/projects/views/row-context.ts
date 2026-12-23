@@ -65,8 +65,10 @@ export interface RowContext extends RowActs {
   readonly cellEdit: CellEdits;
   /** The project's fields by their columns' keys (D-457): a row draws a cell for each of them that is drawn. */
   readonly fieldColumns: FieldColumns;
-  /** Everyone a person's field may name: the members, and the people the project tells a guest of. */
+  /** The people a row names and a picker offers from: the members, and the people the project tells a guest of. */
   readonly people: readonly User[];
+  /** Who a person field's value is named from: `people`, and those its fields still name who have left. */
+  readonly valuePeople: readonly User[];
 }
 
 /** The List's side of a cell's editor (`use-cell-editing.ts`): stable across draws, so a row redraws only when its own edit changes. */

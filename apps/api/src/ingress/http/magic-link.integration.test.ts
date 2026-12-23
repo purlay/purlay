@@ -626,6 +626,42 @@ describe('integration: using a sign-in link', () => {
     });
   });
 
+  test('a suspended account’s link is one that no longer opens: shown and used, whenever it was suspended (D-233)', async () => {
+    await withRollback(async (db) => {
+      const mail = aRecordingOutbox();
+      const { log, lines } = aRecordingLogger();
+      const app = anApp(db, { mail, log });
+      const suspend = async (id: string, at: Date | null): Promise<void> => {
+        await db.updateTable('users').set({ suspended_at: at }).where('id', '=', id).execute();
+      };
+
+      // Before it is asked for: answered as any address is, and nothing is sent.
+      const before = await anAccount(db, 'before@example.test', { verified: true });
+      await suspend(before, NOW);
+      expect((await ask(app, 'before@example.test')).status).toBe(202);
+      expect(mail.posted).toEqual([]);
+
+      // After: the link that was sent opens nothing, and is not spent by being tried.
+      const after = await anAccount(db, 'after@example.test', { verified: true });
+      await ask(app, 'after@example.test');
+      const token = tokenIn(mail.posted[0]);
+      await suspend(after, NOW);
+      for (const path of ['/auth/email/preview', '/auth/email/consume', '/auth/email/consume']) {
+        const refused = await post(app, path, { token });
+        expect([path, refused.status, await codeOf(refused)]).toEqual([
+          path,
+          404,
+          'SIGN_IN_LINK_NOT_FOUND',
+        ]);
+        expect(refused.headers.getSetCookie()).toEqual([]);
+      }
+      expect(lines.filter((line) => line['level'] === 'error')).toEqual([]);
+
+      await suspend(after, null);
+      expect((await post(app, '/auth/email/consume', { token })).status).toBe(204);
+    });
+  });
+
   test('an address with nothing to name gets a random name, not one of a hundred numbered ones', async () => {
     await withRollback(async (db) => {
       const mail = aRecordingOutbox();

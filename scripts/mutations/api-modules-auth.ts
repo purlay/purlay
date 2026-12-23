@@ -1259,11 +1259,19 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
   },
   {
+    id: 'sign-in-link-into-a-suspended-account',
+    why: 'a link is sent to an account an administrator suspended, and its use answers as an error of the server (D-233)',
+    file: 'apps/api/src/modules/auth/magic-link.ts',
+    find: ' || account.suspended_at !== null) return',
+    replace: ') return',
+    tests: ['apps/api/src/ingress/http/magic-link.integration.test.ts'],
+  },
+  {
     id: 'sign-in-link-into-an-erased-account',
     why: 'a link is sent to, and signs into, an account that was erased',
     file: 'apps/api/src/modules/auth/magic-link.ts',
-    find: "  if (account.deleted_at !== null) return 'nothing';\n",
-    replace: '',
+    find: 'if (account.deleted_at !== null || ',
+    replace: 'if (',
     tests: ['apps/api/src/ingress/http/magic-link.integration.test.ts'],
   },
   {

@@ -1073,6 +1073,11 @@ const twoFactorBody = (
   return undefined;
 };
 
+/** The code of the answer to a sign-in into an account that may have no session: none, erased or suspended. */
+const SESSION_REFUSED = 'FAILED_TO_CREATE_SESSION';
+
+const sessionRefused = (error: APIError): boolean => error.body?.code === SESSION_REFUSED;
+
 /** A unique index refused a write: in a link's spend, a new account another spend made first. */
 const uniqueViolation = (error: unknown): boolean => {
   for (let at: unknown = error; at instanceof Error; at = at.cause) {
@@ -2026,7 +2031,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             if (refused) {
               throw new APIError('UNAUTHORIZED', {
                 message: 'Failed to create session',
-                code: 'FAILED_TO_CREATE_SESSION',
+                code: SESSION_REFUSED,
               });
             }
             // Receipt evidence is observed only on the explicit invitation sign-in paths. Existing
@@ -2305,8 +2310,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
                   return undefined;
                 }
                 // A link the library will not spend — unknown, spent, expired, or an account it may not
-                // make — is answered by a redirect carrying its reason, which nobody is sent to.
-                if (isAPIError(error) && error.status === 'FOUND') return undefined;
+                // make — is answered by a redirect carrying its reason, which nobody is sent to. An account
+                // suspended or erased since the link was checked is refused its session (D-233), likewise.
+                if (isAPIError(error) && (error.status === 'FOUND' || sessionRefused(error)))
+                  return undefined;
                 throw error;
               }
             }

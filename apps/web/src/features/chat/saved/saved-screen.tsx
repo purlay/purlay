@@ -18,7 +18,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import type { Channel, SavedItem, SavedPage, SavedState } from '@purlay/types';
-import type { GlyphName } from '../../../components/icon';
+import { Icon, type GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -99,6 +99,13 @@ const MOVES: Readonly<Record<SavedState, readonly SavedState[]>> = {
   completed: ['in_progress', 'archived'],
 };
 
+/** An action's glyph; a phone's line has room for the words alone, as its tabs have. */
+const ActionGlyph = ({ name }: { readonly name: GlyphName }): React.JSX.Element => (
+  <span className="inline-flex max-phone:hidden">
+    <Icon name={name} size="sm" />
+  </span>
+);
+
 const Row = ({
   item,
   channel,
@@ -152,27 +159,32 @@ const Row = ({
       </button>
       {/* Beside the row, not inside its button: each its own control. On a pointer they appear with
           the row's hover or a keyboard's focus, over the row's meta line and in its hover tone, so they
-          read as the row's own; on a phone, where nothing hovers, they stay below the words. */}
-      <div className="absolute top-1 right-3 flex gap-1 bg-surface-050 pl-2 opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 focus-within:opacity-100 max-narrow:static max-narrow:flex-wrap max-narrow:bg-transparent max-narrow:px-3 max-narrow:pt-0 max-narrow:pb-3 max-narrow:opacity-100">
-        {/* On a phone, an avatar's width first: the buttons' words then start where the message's do. */}
-        <span
-          aria-hidden="true"
-          className="hidden shrink-0 max-narrow:block max-narrow:size-avatar"
-        />
+          read as the row's own; on a phone, where nothing hovers, they stay below the words, on one line. */}
+      <div className="absolute top-1 right-3 flex gap-1 bg-surface-050 pl-2 opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 focus-within:opacity-100 max-narrow:static max-narrow:gap-0 max-narrow:bg-transparent max-narrow:px-2 max-narrow:pt-0 max-narrow:pb-3 max-narrow:opacity-100">
+        {/* On a phone the buttons' words start where the message's do; on a small one the longest of
+            them need some of that room, and take it from here. */}
+        <span aria-hidden="true" className="hidden min-w-0 max-narrow:block max-narrow:w-10" />
         {MOVES[item.state].map((to) => (
           <Button
             key={to}
             variant="ghost"
-            // The mark of the tab it goes to: each button says where, and they line up as the tabs do.
-            glyph={TAB_GLYPH[to]}
+            className="max-narrow:px-2"
             onClick={() => {
               onMove(to);
             }}
           >
+            {/* The mark of the tab it goes to: each button says where, and they line up as the tabs do. */}
+            <ActionGlyph name={TAB_GLYPH[to]} />
             {t(`saved.move.${to}`)}
           </Button>
         ))}
-        <Button variant="ghost" glyph="delete" aria-label={t('saved.remove')} onClick={onRemove}>
+        <Button
+          variant="ghost"
+          className="max-narrow:px-2"
+          aria-label={t('saved.remove')}
+          onClick={onRemove}
+        >
+          <ActionGlyph name="delete" />
           {/* A phone's row has room for the short word beside Complete and Archive. */}
           <span className="max-narrow:hidden">{t('saved.remove')}</span>
           <span className="hidden max-narrow:inline">{t('saved.removeShort')}</span>

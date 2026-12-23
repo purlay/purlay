@@ -3877,8 +3877,8 @@ export const tr = {
   'thread.reopen': 'Yeniden aç',
   'thread.loading': 'Yanıtlar yükleniyor…',
   'thread.error': 'Yanıtlar yüklenemedi',
-  'thread.rootError': 'Bu thread yüklenemedi',
-  'thread.notHere': 'Bu thread bu kanalda yok.',
+  'thread.rootError': 'Bu konu yüklenemedi',
+  'thread.notHere': 'Bu konu bu kanalda yok.',
   'thread.announce.resolved': 'Konu çözüldü',
   'thread.announce.reopened': 'Konu yeniden açıldı',
 
@@ -3886,8 +3886,8 @@ export const tr = {
   'thread.reply': 'Yanıtla',
   'thread.loadMore': 'Daha fazla yanıt yükle',
   'thread.none': 'Henüz yanıt yok',
-  'thread.composerName': '{channel} kanalındaki bir thread',
-  'thread.resolveFailed': 'Yalnızca en az bir yanıtı olan thread çözülebilir.',
+  'thread.composerName': '{channel} kanalındaki bir konu',
+  'thread.resolveFailed': 'Yalnızca en az bir yanıtı olan konu çözülebilir.',
   'thread.actionFailed': 'Konu değişmedi.',
 
   // ── Konuyu takip etmek (D-161) ────────────────────────────────────────

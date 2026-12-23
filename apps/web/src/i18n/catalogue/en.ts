@@ -3637,8 +3637,9 @@ export const en = {
 
   // ── A channel's repository feeds (D-134) ────────────────────────────────
   'feeds.title': 'GitHub repositories',
-  'feeds.empty':
-    'No repository is connected. Its pushes, pull requests, issues and releases can arrive here.',
+  'feeds.body':
+    'Bring a repository’s pushes, pull requests, issues and releases into this channel.',
+  'feeds.empty': 'No repository is connected.',
   'feeds.repository': 'Repository',
   'feeds.repositoryHint': 'As GitHub writes it: owner/name.',
   'feeds.invalidRepository': 'Write the repository as owner/name.',

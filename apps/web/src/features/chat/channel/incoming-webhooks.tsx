@@ -8,6 +8,7 @@
  * on the screen until the person says Done.
  */
 import { acceptWebhook } from './webhook-cache';
+import { IntegrationCard } from './integration-card';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Channel, CreatedIncomingWebhook, IncomingWebhook } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -16,7 +17,6 @@ import { isApiError, isUnconfirmedMutation } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { Icon } from '../../../components/icon';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
@@ -171,7 +171,8 @@ const Hook = ({
         </span>
         {!asking && (
           <Button
-            variant="dangerQuiet"
+            // Quiet on every row; the step that takes it, just below, is the red one.
+            variant="ghost"
             data-ask="revoke"
             aria-label={t('hooks.revokeOne', { name: hook.name })}
             onClick={() => {
@@ -244,7 +245,6 @@ const Hook = ({
           </p>
           <div className="flex justify-end gap-2">
             <Button
-              variant="ghost"
               data-answer="cancel"
               onClick={() => {
                 setAsking(false);
@@ -277,7 +277,6 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const titleId = useId();
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -341,21 +340,7 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
   };
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-4 rounded-row border-hairline border-border-subtle bg-surface-100 p-4 max-narrow:p-3"
-    >
-      <header className="flex items-start gap-3">
-        <span className="flex size-control shrink-0 items-center justify-center rounded-md bg-surface-200 text-ink-muted">
-          <Icon name="download" />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 id={titleId} className="text-body font-semibold text-ink">
-            {t('hooks.title')}
-          </h3>
-          <p className="text-label text-ink-muted">{t('hooks.body')}</p>
-        </div>
-      </header>
+    <IntegrationCard glyph="download" title={t('hooks.title')} body={t('hooks.body')}>
       {hooks.isError ? (
         <div className="flex items-center gap-3">
           <p className="text-body text-ink-muted">{describe(hooks.error)}</p>
@@ -438,7 +423,6 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
           <div className="flex flex-wrap justify-end gap-2">
             {adding && (
               <Button
-                variant="ghost"
                 disabled={busy}
                 onClick={() => {
                   setAdding(false);
@@ -447,7 +431,7 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
                 {t('common.cancel')}
               </Button>
             )}
-            <Button type="submit" variant="primary" glyph="add" busy={busy}>
+            <Button type="submit" glyph="add" busy={busy}>
               {t('hooks.make')}
             </Button>
           </div>
@@ -460,7 +444,7 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
           }}
         />
       )}
-    </section>
+    </IntegrationCard>
   );
 };
 /** A new target must never inherit a previous channel's one-time credential or pending result. */

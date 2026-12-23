@@ -327,7 +327,6 @@ const LeaveDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             onClick={() => {
               onOpenChange(false);
               setProblem(null);

@@ -94,7 +94,7 @@ export const GitHubLinkDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button disabled={busy} onClick={onClose}>
             {t('common.cancel')}
           </Button>
           {authorized && (

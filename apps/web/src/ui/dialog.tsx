@@ -29,17 +29,27 @@ import { cn } from './cn';
 import { IconButton } from './icon-button';
 import { coversFoot } from './window-foot';
 
-/**
- * The scrim, and what scrolls when a dialog is taller than the window (Radix's scrollable overlay): the
- * dialog sits inside it, a margin from the top and the bottom, so its last button is reached by
- * scrolling rather than lost below the window. A click on it beside the dialog closes the dialog.
- */
+/** The scrim. The dialog sits inside it, a margin from the top and the bottom; a click beside the dialog closes it. */
 // The backdrop fades; the dialog opens as the palette does, and both leave faster than they came (D-211).
 const overlayClasses =
-  'fixed inset-0 z-palette overflow-y-auto bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out';
+  'fixed inset-0 z-palette bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out';
 
+/**
+ * A dialog taller than the window scrolls within itself, under its own title: scrolled as a page, it lost the name of what
+ * the person was in and the button that closes it (D-501). The dialog is its own scroller, so the keys that scroll work from its
+ * first focus, which may be the dialog itself. What is in it keeps its height: a list in it is not squeezed to make room. The
+ * scroll padding is the room a title of three lines takes, so what a key focuses is never brought to rest under it.
+ */
 const contentClasses =
-  'relative mx-auto flex flex-col gap-4 bg-surface-100 text-ink outline-none data-[state=open]:animate-overlay-in data-[state=closed]:animate-pop-out';
+  'relative mx-auto flex max-h-full flex-col gap-4 overflow-y-auto scroll-pt-30 bg-surface-100 text-ink scrollbar-thin *:shrink-0 outline-none data-[state=open]:animate-overlay-in data-[state=closed]:animate-pop-out';
+
+/**
+ * The title stays as the rest scrolls under it; the description goes with the rest, since a phone has no room for both. Once
+ * something is under it (`data-scrolled`, on the dialog) a strip with a line closes it off: drawn over what scrolls, it takes no
+ * room, so the title and the description stand as close as they did.
+ */
+const titleClasses =
+  'sticky top-0 z-sticky -mb-4 min-w-0 bg-surface-100 pb-1 text-dialog-title text-ink wrap-anywhere after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:border-b-hairline after:border-border-subtle after:bg-surface-100 after:opacity-0 after:transition-opacity after:duration-hover after:ease-standard in-data-scrolled:after:opacity-100';
 
 /**
  * The two widths (D-154). A dialog is 520px, a margin inside the window on a phone. A **wide** one —
@@ -54,14 +64,18 @@ const contentClasses =
 const sizeClasses = {
   default: {
     overlay: 'px-4 py-8',
-    content: 'max-w-dialog rounded-overlay border-hairline border-border-subtle p-6 shadow-float',
-    close: 'right-4 top-5 max-narrow:right-3 max-narrow:top-3',
+    content:
+      'max-w-dialog rounded-overlay border-hairline border-border-subtle px-6 pb-6 shadow-float',
+    title: '-mx-6 pt-6 pr-14 pl-6',
+    close: '-right-2 top-5 max-narrow:-right-3 max-narrow:top-3',
   },
   wide: {
     overlay: 'narrow:px-4 narrow:py-8',
     content:
-      'max-w-dialog-lg p-6 max-narrow:min-h-full max-narrow:p-4 narrow:rounded-overlay narrow:border-hairline narrow:border-border-subtle narrow:shadow-float',
-    close: 'right-4 top-5 max-narrow:right-1 max-narrow:top-1',
+      'max-w-dialog-lg px-6 pb-6 max-narrow:h-full max-narrow:px-4 max-narrow:pb-4 narrow:rounded-overlay narrow:border-hairline narrow:border-border-subtle narrow:shadow-float',
+    title:
+      '-mx-6 pt-6 pr-14 pl-6 max-narrow:-mx-4 max-narrow:pt-4 max-narrow:pr-12 max-narrow:pl-4',
+    close: '-right-2 top-5 max-narrow:-right-3 max-narrow:top-1',
   },
 } as const;
 
@@ -115,6 +129,20 @@ export const firstControl = (root: HTMLElement): Element | null =>
 const CONTROLS =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not(a)';
 
+/**
+ * Brings what a Tab focuses out from above, below or under the title. The browser does it for a Tab of its own, but from the
+ * last control round to the first the focus is Radix's, given with `preventScroll`: it would land out of sight, since Close,
+ * the last, is in view wherever the dialog is scrolled. Asked for after a Tab alone: a press of the pointer must not move what
+ * is under it, and a focus the window gives back must not undo a scroll. `:focus-visible` tells neither apart: a text field
+ * has it for the pointer too.
+ */
+const keepFocusInSight = (dialog: HTMLElement, title: HTMLElement, focused: Element): void => {
+  const { top, bottom } = focused.getBoundingClientRect();
+  const inSight =
+    top >= title.getBoundingClientRect().bottom && bottom <= dialog.getBoundingClientRect().bottom;
+  if (!inSight) focused.scrollIntoView({ block: 'nearest' });
+};
+
 export const Dialog = ({
   open,
   onOpenChange,
@@ -129,6 +157,9 @@ export const Dialog = ({
 }: DialogProps): React.JSX.Element => {
   const returnTo = useRef<HTMLElement | null>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  /** A Tab is down and the focus it moves has not come yet. */
+  const tabbing = useRef(false);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -136,6 +167,28 @@ export const Dialog = ({
           <RadixDialog.Content
             ref={coversFoot}
             className={cn(contentClasses, sizeClasses[size].content)}
+            onScroll={({ currentTarget }) => {
+              currentTarget.toggleAttribute('data-scrolled', currentTarget.scrollTop > 0);
+            }}
+            // On the way down, before Radix's own handler moves the focus round.
+            onKeyDownCapture={({ key }) => {
+              tabbing.current = key === 'Tab';
+            }}
+            onKeyUpCapture={() => {
+              tabbing.current = false;
+            }}
+            onPointerDownCapture={() => {
+              tabbing.current = false;
+            }}
+            onFocus={({ currentTarget, target }) => {
+              const byTab = tabbing.current;
+              tabbing.current = false;
+              if (!byTab) return;
+              // A dialog opened from this one is its child to React, though not to the page; and Close is always in sight.
+              if (target === currentTarget || !currentTarget.contains(target)) return;
+              if (heading.current === null || close.current?.contains(target) === true) return;
+              keepFocusInSight(currentTarget, heading.current, target);
+            }}
             onOpenAutoFocus={(event) => {
               // Fired before Radix moves focus in, so the active element is still the opener.
               returnTo.current = openerOf(document.activeElement);
@@ -170,27 +223,27 @@ export const Dialog = ({
             }}
           >
             {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
-            <div className="flex min-w-0 flex-col gap-1 pr-8">
-              <RadixDialog.Title className="text-dialog-title text-ink wrap-anywhere">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">
-                {description}
-              </RadixDialog.Description>
-            </div>
+            <RadixDialog.Title ref={heading} className={cn(titleClasses, sizeClasses[size].title)}>
+              {title}
+            </RadixDialog.Title>
+            <RadixDialog.Description className="min-w-0 pr-8 text-body text-ink-muted wrap-anywhere">
+              {description}
+            </RadixDialog.Description>
             {children}
             {footer === undefined ? null : <div className="flex justify-end gap-2">{footer}</div>}
             {/* Last in the tree, first in the corner: Radix focuses the first focusable
             thing, and that should be the form, not a close button whose tooltip then
-            takes the first Escape. */}
-            <RadixDialog.Close asChild>
-              <IconButton
-                ref={close}
-                label={closeLabel}
-                glyph="close"
-                className={cn('absolute', sizeClasses[size].close)}
-              />
-            </RadixDialog.Close>
+            takes the first Escape. Its place is a line of no height that stays at the top, over the title's. */}
+            <div className="sticky top-0 z-overlay order-first -mb-4 h-0">
+              <RadixDialog.Close asChild>
+                <IconButton
+                  ref={close}
+                  label={closeLabel}
+                  glyph="close"
+                  className={cn('absolute', sizeClasses[size].close)}
+                />
+              </RadixDialog.Close>
+            </div>
           </RadixDialog.Content>
         </RadixDialog.Overlay>
       </RadixDialog.Portal>

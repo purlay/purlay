@@ -3564,8 +3564,9 @@ export const tr = {
 
   // ── Bir kanalın depo akışları (D-134) ───────────────────────────────────
   'feeds.title': 'GitHub depoları',
-  'feeds.empty':
-    'Bağlı depo yok. Bir deponun push’ları, pull request’leri, issue’ları ve sürümleri buraya gelebilir.',
+  'feeds.body':
+    'Bir deponun push’larını, pull request’lerini, issue’larını ve sürümlerini bu kanala aktarın.',
+  'feeds.empty': 'Bağlı depo yok.',
   'feeds.repository': 'Depo',
   'feeds.repositoryHint': 'GitHub’daki gibi: sahip/ad.',
   'feeds.invalidRepository': 'Depoyu sahip/ad olarak yazın.',

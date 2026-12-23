@@ -168,7 +168,6 @@ const OpenDisconnectDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             disabled={busy}
             onClick={() => {
               onOpenChange(false);

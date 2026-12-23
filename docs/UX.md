@@ -430,8 +430,9 @@ the log itself. Two by two on a wide window; one under another, full width, on a
 
 **Channel details** (D-123, D-154). Clicking a channel's name in its header opens a wide dialog
 (`size-dialog-lg`; on a narrow window a sheet that fills the screen) with three tabs, **About** chosen on
-opening — one tab in the Tab order, ← → between them, Home and End to the ends, Escape closes. The
-dialog opens with focus on itself, never on the name, so a key pressed on opening renames nothing; no
+opening — one tab in the Tab order, ← → between them, Home and End to the ends, Escape closes. Like every
+dialog of the shared kind, it is never taller than the window: its title and Close stay in place while the rest
+scrolls under them, with a hairline under the title once something is (D-501). The dialog opens with focus on itself, never on the name, so a key pressed on opening renames nothing; no
 dialog opens with a field's text selected. **About**: the **name and topic**, editable by a member of
 the channel with **Save** (somebody who has not joined reads them and is told to join); the
 **notification level** as three choices, the current one said in words (the header's menu, painted
@@ -466,7 +467,8 @@ posts through that exact address. Success means the chat message was accepted, n
 uncertain result asks the person to check the channel before sending again. A channel or workspace
 change clears the previous address and pending UI result. GitHub setup is independent of this path.
 
-**Integrations**, for an owner or an admin only — nobody else has the tab: the **GitHub repositories**
+**Integrations**, for an owner or an admin only — nobody else has the tab: three cards of one shape, each with a
+heading, a sentence saying what it is for, its list and its form, and none with a primary button (D-501): the **GitHub repositories**
 the channel hears from (D-134) — each with what it posts, its last delivery and why it last failed,
 **Disconnect** asking in place, and a form to **Connect** one, which answers with the payload URL, the
 content type and the secret, each with Copy, the secret said to be shown only now, until **Done**; and under
@@ -1366,7 +1368,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   an item panel's section heading is 14/600. No half pixel outside a glyph's initials.
 - **Buttons are one height each**, chosen, never two classes for the stylesheet to settle: a page head's primary 36, a
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
-  44. A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
+  44. A dialog of Chat's has at most one primary, and what removes something there is quiet on its row and solid red in the
+  question it asks; Cancel in a dialog's foot is the bordered secondary everywhere (D-501). A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
   Icons come in three sizes on the 4px grid (D-387): 12 beside a caption (`size-icon-sm`), 16 beside a control's or a
   row's words and a row's default (`size-icon-compact`, `size-icon-md`) and 20 beside a title (`size-icon-lg`). The

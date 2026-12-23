@@ -258,7 +258,7 @@ const GitHubIssueDialog = ({
       size="wide"
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button disabled={busy} onClick={onClose}>
             {created === null ? t('common.cancel') : t('githubIssue.done')}
           </Button>
           {authorization !== null && created === null && (

@@ -6,7 +6,7 @@
  */
 import { installDom } from '../testing/dom';
 import { describe, expect, mock, test } from 'bun:test';
-import { act, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { expectNoAxeViolations } from '../testing/axe';
 import { renderApp } from '../testing/render';
@@ -208,6 +208,69 @@ describe('Dialog', () => {
     await waitFor(() => {
       expect(queryByRole('dialog')).toBeNull();
     });
+  });
+
+  test('says it is scrolled only while something is under its title, which is what draws the line there (D-501)', async () => {
+    const { getByRole } = await renderApp(<Harness />);
+    await person().click(getByRole('button', { name: 'Open' }));
+    const dialog = getByRole('dialog');
+    expect(dialog.hasAttribute('data-scrolled')).toBe(false);
+    dialog.scrollTop = 40;
+    fireEvent.scroll(dialog);
+    expect(dialog.hasAttribute('data-scrolled')).toBe(true);
+    dialog.scrollTop = 0;
+    fireEvent.scroll(dialog);
+    expect(dialog.hasAttribute('data-scrolled')).toBe(false);
+  });
+
+  test('brings what a Tab focuses out from under its title, and scrolls for no other focus (D-501)', async () => {
+    const { getByRole } = await renderApp(<Harness />);
+    await person().click(getByRole('button', { name: 'Open' }));
+    const dialog = getByRole('dialog');
+    const field = within(dialog).getByRole('textbox');
+    const at = (element: Element, top: number, bottom: number): void => {
+      element.getBoundingClientRect = (): DOMRect => new DOMRect(0, top, 300, bottom - top);
+    };
+    at(dialog, 0, 600);
+    at(within(dialog).getByRole('heading', { level: 2 }), 0, 50);
+    const brought = mock(() => undefined);
+    field.scrollIntoView = brought;
+    const refocus = (): void => {
+      act(() => {
+        field.blur();
+        field.focus({ preventScroll: true });
+      });
+    };
+    const tabTo = (): void => {
+      fireEvent.keyDown(dialog, { key: 'Tab' });
+      refocus();
+      fireEvent.keyUp(dialog, { key: 'Tab' });
+    };
+    at(field, 60, 100);
+    tabTo();
+    expect(brought).not.toHaveBeenCalled();
+    for (const [top, bottom] of [
+      [-200, -160],
+      [30, 70],
+      [580, 620],
+    ] as const) {
+      brought.mockClear();
+      at(field, top, bottom);
+      tabTo();
+      expect(brought).toHaveBeenCalledTimes(1);
+      // The window left and come back to: the focus is given again, and the dialog stays where it was scrolled.
+      refocus();
+      expect(brought).toHaveBeenCalledTimes(1);
+    }
+    // A Tab that moved nothing is over once it is let go, and a press of the pointer is not one.
+    brought.mockClear();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    fireEvent.keyUp(dialog, { key: 'Tab' });
+    refocus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    fireEvent.pointerDown(field);
+    refocus();
+    expect(brought).not.toHaveBeenCalled();
   });
 
   test('without a footer there is no footer', async () => {

@@ -32,6 +32,32 @@ export const Checkbox = ({ className, ...rest }: InputProps): React.JSX.Element 
   </span>
 );
 
+/**
+ * The check box's drawing alone, on a row that is itself the button and says with `aria-pressed` that it is chosen (a list
+ * people are picked from): the eye reads a choice of many, the keyboard and a screen reader have the one control.
+ */
+export const CheckMark = ({
+  checked,
+  disabled = false,
+}: {
+  readonly checked: boolean;
+  readonly disabled?: boolean;
+}): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'inline-flex size-icon-md shrink-0 items-center justify-center rounded-sm border-hairline',
+      checked
+        ? 'border-accent bg-accent text-on-accent'
+        : disabled
+          ? 'border-border-subtle bg-surface-200'
+          : 'border-check-edge bg-surface-100',
+    )}
+  >
+    {checked && <Icon name="confirm" size="sm" />}
+  </span>
+);
+
 export const Radio = ({ className, ...rest }: InputProps): React.JSX.Element => (
   <span className="relative mt-1 inline-flex size-icon-md shrink-0">
     <input {...rest} type="radio" className={cn(boxClasses, 'rounded-pill', className)} />

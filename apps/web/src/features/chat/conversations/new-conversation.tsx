@@ -16,6 +16,7 @@ import { useRoute } from '../../../router/router-provider';
 import { Icon } from '../../../components/icon';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
+import { CheckMark } from '../../../ui/checkbox';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
@@ -187,17 +188,7 @@ export const NewConversationDialog = ({
                   </span>
                   <PersonDetail profile={profiles.get(person.id)} now={now} />
                 </span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'inline-flex size-avatar-sm shrink-0 items-center justify-center rounded-pill border-hairline',
-                    chosen
-                      ? 'border-accent bg-accent text-on-accent'
-                      : 'border-border-strong group-disabled/person:border-border-subtle group-disabled/person:bg-surface-200',
-                  )}
-                >
-                  {chosen && <Icon name="confirm" size="sm" />}
-                </span>
+                <CheckMark checked={chosen} disabled={full} />
               </button>
             </li>
           );
@@ -214,9 +205,18 @@ export const NewConversationDialog = ({
       description={t('conversations.dialog.description', { max: CONVERSATION_PEOPLE_MAX })}
       closeLabel={t('common.close')}
       footer={
-        <Button variant="primary" busy={starting} disabled={picked.length === 0} onClick={start}>
-          {t('conversations.start')}
-        </Button>
+        <>
+          <Button
+            onClick={() => {
+              close(false);
+            }}
+          >
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" busy={starting} disabled={picked.length === 0} onClick={start}>
+            {t('conversations.start')}
+          </Button>
+        </>
       }
     >
       {/* Who it is to, as chips that can be taken off; said in words for a screen reader. Every part of the

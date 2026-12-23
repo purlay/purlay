@@ -74,7 +74,6 @@ export const ReminderDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             onClick={() => {
               close(false);
             }}

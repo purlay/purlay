@@ -92,7 +92,6 @@ export const EraseAccountDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             onClick={() => {
               change(false);
             }}

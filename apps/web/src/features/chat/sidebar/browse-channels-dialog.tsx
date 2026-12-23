@@ -113,7 +113,7 @@ export const BrowseChannelsDialog = ({
               {t('browse.noMatch', { query: query.trim() })}
             </p>
           ) : (
-            <ul className="flex max-h-screen flex-col gap-1 overflow-y-auto">
+            <ul className="flex flex-col gap-1">
               {shown.map((channel) => (
                 <li key={channel.id} className="flex items-center gap-3 px-1 py-1">
                   <Icon name="channel" />

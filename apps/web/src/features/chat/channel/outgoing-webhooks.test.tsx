@@ -170,6 +170,28 @@ describe('outgoing channel webhook management', () => {
     expect(within(region).getByText('No outgoing webhooks yet')).toBeDefined();
     view.unmountAll();
   });
+  test('Revoke is quiet on the row and red in the step that does it; renewing the secret is not (D-501)', async () => {
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        incomingWebhooks: () => Promise.resolve([]),
+        outgoingWebhooks: () => Promise.resolve([hook]),
+      },
+    });
+    const region = await open(view);
+    const last = (name: string): HTMLElement => {
+      const button = within(region).getAllByRole('button', { name }).at(-1);
+      if (button === undefined) throw new Error(`no ${name}`);
+      return button;
+    };
+    expect(last('Revoke').className).not.toContain('bg-danger');
+    await person().click(last('Revoke'));
+    expect(last('Revoke').className).toContain('bg-danger-fill');
+    await person().click(within(region).getByRole('button', { name: 'Cancel' }));
+    await person().click(last('Renew secret'));
+    expect(last('Renew secret').className).not.toContain('bg-danger-fill');
+    view.unmountAll();
+  });
   test('delivery history shows failures and attempts and retries only failed deliveries', async () => {
     const deliveryId = '0199155c-6200-7b7f-8c11-000000000b01';
     let retries = 0;

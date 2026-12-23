@@ -52,7 +52,8 @@ const Version = ({
         </time>
         {mine && !asking && (
           <Button
-            variant="dangerQuiet"
+            // Quiet on every row; the step that takes it, just below, is the red one.
+            variant="ghost"
             data-ask="remove"
             aria-label={t('history.removeOne', { when: format.absolute(version.replacedAt) })}
             onClick={() => {
@@ -71,7 +72,6 @@ const Version = ({
           </p>
           <div className="flex justify-end gap-2">
             <Button
-              variant="ghost"
               data-answer="cancel"
               onClick={() => {
                 setAsking(false);

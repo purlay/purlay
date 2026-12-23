@@ -409,10 +409,10 @@
       "functions": [160]
     },
     "apps/web/src/features/chat/channel/github-feeds.tsx": {
-      "functions": [170]
+      "functions": [165]
     },
     "apps/web/src/features/chat/channel/incoming-webhooks.tsx": {
-      "functions": [190]
+      "functions": [170]
     },
     "apps/web/src/features/chat/channel/message-feed.tsx": {
       "functions": [320],
@@ -420,7 +420,7 @@
     },
     "apps/web/src/features/chat/channel/outgoing-webhooks.tsx": {
       "lines": [600],
-      "functions": [270, 155]
+      "functions": [250, 155]
     },
     "apps/web/src/features/chat/composer/composer-text.ts": {
       "complexity": [31]

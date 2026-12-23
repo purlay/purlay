@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectNoAxeViolations } from '../testing/axe';
 import { renderApp } from '../testing/render';
-import { Checkbox, Radio } from './checkbox';
+import { Checkbox, CheckMark, Radio } from './checkbox';
 
 installDom();
 
@@ -78,6 +78,29 @@ describe('Checkbox', () => {
       </div>,
     );
     expect(getByRole('checkbox').getAttribute('aria-describedby')).toBe('why');
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe('CheckMark', () => {
+  test('is a drawing on a row that is itself the button: ticked when chosen, and no second control', async () => {
+    const { container, getByRole, queryByRole } = await renderApp(
+      <div>
+        <button type="button" aria-pressed>
+          Ayşe
+          <CheckMark checked />
+        </button>
+        <button type="button" aria-pressed={false} disabled>
+          Çağla
+          <CheckMark checked={false} disabled />
+        </button>
+      </div>,
+    );
+    expect(queryByRole('checkbox')).toBeNull();
+    expect(
+      getByRole('button', { name: 'Ayşe', pressed: true }).querySelector('svg'),
+    ).not.toBeNull();
+    expect(getByRole('button', { name: 'Çağla', pressed: false }).querySelector('svg')).toBeNull();
     await expectNoAxeViolations(container);
   });
 });

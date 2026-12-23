@@ -354,7 +354,6 @@ export const GitHubAppCard = ({
         footer={
           <>
             <Button
-              variant="ghost"
               disabled={busy}
               onClick={() => {
                 setAsking(false);

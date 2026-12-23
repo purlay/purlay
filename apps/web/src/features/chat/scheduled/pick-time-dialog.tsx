@@ -60,9 +60,7 @@ export const PickTimeDialog = ({
       // The dialog's own footer, as the reminder's: Cancel quiet beside the one way on.
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" form={formId} variant="primary">
             {t('scheduled.dialog.confirm')}
           </Button>

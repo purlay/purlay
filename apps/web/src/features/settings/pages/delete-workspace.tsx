@@ -111,7 +111,6 @@ export const DeleteWorkspaceCard = (): React.JSX.Element => {
         footer={
           <>
             <Button
-              variant="ghost"
               disabled={busy}
               onClick={() => {
                 change(false);

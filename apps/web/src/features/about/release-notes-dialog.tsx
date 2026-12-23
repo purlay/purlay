@@ -121,7 +121,8 @@ export const ReleaseNotesDialog = ({
         tabIndex={0}
         // On a phone the window is a sheet the height of the screen: the notes take what the heading and the button
         // leave, rather than stopping at the desktop's cap with the rest of the sheet empty under the button.
-        className="scrollbar-hover flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none max-narrow:flex-1 max-narrow:basis-0"
+        // `relative`: the names hidden in it are placed in it, or each is laid far below the window and the window scrolls to them.
+        className="scrollbar-hover relative flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none max-narrow:flex-1 max-narrow:basis-0"
       >
         {featured !== undefined && (
           <section className="flex flex-col gap-4 rounded-xl bg-accent-subtle p-5">

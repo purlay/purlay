@@ -1,12 +1,13 @@
 /**
  * The List's column heads past the box (D-440, amends D-433; spec §4.1, §5, §11): each draws its column's type before its word
- * (D-458, `HeadGlyph`), sorts as before (D-432), and now
+ * (D-458, `HeadSlot`), sorts as before (D-432), and now
  *
  * - **resizes** from a grip on the edge that moves (`gripOf`): 8 px, 24 px for a coarse pointer, 4 px steps within the column's
  *   bounds, a double click back to the standard width, said once let go;
  * - **moves** when a head is dragged among the others (a 2 px line in the focus colour where it lands; Item and the box stay);
  *   Escape puts it back;
- * - **opens its menu** from the chevron (shown on hover and focus, always for a coarse pointer; out of the head's name), a right
+ * - **opens its menu** from the chevron over the type (shown on hover and focus, always for a coarse pointer; out of the head's
+ *   name), a right
  *   click, or Shift+F10, the menu key or Alt+↓ on the focused head: Sort ascending and descending, Add to or Flip in the sort,
  *   Remove from the sort, Move left and right, Hide column, Reset width and Width…, which resizes from the keyboard (← → 4 px,
  *   Shift 32 px, Enter keeps, Escape puts it back).
@@ -35,7 +36,6 @@ import {
   NO_OWN_WIDTHS,
   columnOf,
   columnTemplate,
-  draggedWidth,
   gripOf,
   movedAmongShown,
   placedAtShown,
@@ -50,16 +50,26 @@ import {
   type OwnWidths,
 } from './list-columns';
 import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
-import { HeadGlyph, SortHead, SortMark } from './sort-head';
+import { HeadSlot, SortHead } from './sort-head';
 import { PINNED_ITEM } from './row-look';
+import { useHeadGrip } from './use-head-grip';
 
 /** A head that is no sort: its words, the ring inside it. */
 const HEAD_CELL = 'flex h-full min-w-0 items-center gap-1 focus-visible:-outline-offset-focus';
 /** What every head is to what it holds: the box its chevron and grip stand in, and the group they read its state from. */
 const HEAD_BOX = 'group/head relative';
-/** The chevron: 20 px, 28 with its reach; seen on hover and focus, always for a coarse pointer; never the head's name. */
+/**
+ * The head menu's button, over the box before the words (`HeadSlot`): 20 px and 28 with its reach for a mouse; for a finger
+ * the whole box, 44 px wide and as tall as the head, over the grip of a column narrowed under it. Never the head's name.
+ */
 const CHEVRON =
-  'absolute top-1/2 z-raised grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-sm bg-table-hover text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard after:absolute after:-inset-1 hover:text-ink group-hover/head:opacity-100 group-focus-visible/head:opacity-100 group-data-[menu-open]/head:opacity-100 coarse:opacity-100';
+  'absolute left-1/2 top-1/2 z-raised grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard after:absolute after:-inset-1 hover:text-ink group-data-[menu-open]/head:opacity-100 coarse:z-sticky coarse:size-full coarse:after:inset-0';
+/** Over a column's type: seen on the head's hover and focus, and always for a finger. */
+const CHEVRON_ON_UNSORTED =
+  'group-hover/head:opacity-100 group-focus-visible/head:opacity-100 coarse:opacity-100';
+const CHEVRON_ON_SORTED = 'hover:opacity-100';
+/** What a person sees of it, on its own ground: it covers the type it stands over. */
+const CHEVRON_MARK = 'grid size-5 place-items-center rounded-sm bg-table-hover';
 /**
  * The grip: 8 px across the edge (24 for a coarse pointer), its line 2 px. Quiet until the head is hovered, then the firm edge's
  * colour; hovered itself, the head's full height in the tertiary ink; held, or in Width…, in the focus colour. In forced colours
@@ -68,24 +78,21 @@ const CHEVRON =
 const GRIP =
   'absolute inset-y-0 z-raised w-list-grip cursor-col-resize touch-none coarse:w-list-grip-coarse grip-forced after:absolute after:inset-y-2 after:left-1/2 after:w-0-5 after:-translate-x-1/2 after:rounded-pill after:transition-colors after:duration-hover after:ease-standard group-hover/head:after:bg-edge-strong hover:after:inset-y-0 hover:after:bg-ink-tertiary data-resizing:after:inset-y-0 data-resizing:after:bg-focus-ring group-data-[width-mode]/head:after:inset-y-0 group-data-[width-mode]/head:after:bg-focus-ring';
 /**
- * An end-aligned head's words give way to its chevron and Width…'s width, which stand at its start: they end in an ellipsis
- * rather than sit under them. The head's own state for a head that is no sort, its group's for a sort's zone.
+ * An end-aligned head's words give way to Width…'s width, which stands at its start: they end in an ellipsis rather than sit
+ * under it. The head's own state for a head that is no sort, its group's for a sort's zone.
  */
+// A finger's head has no room to give: its button's box stands there already, and the name is not to move under it (#2245).
 const YIELDS =
-  // A coarse pointer's chevron always stands, further in: its room is important, or a hover's or a focus's narrower one,
-  // whose selector weighs more, takes it back where the pointer can hover. Width…'s is important too, and wins by weight.
-  'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12! group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12! coarse:pl-9!';
-/** Where the chevron and Width…'s width stand: clear of the grips, a coarse pointer's too. */
-const CHEVRON_AT = {
-  start: 'left-1-5 coarse:left-4',
-  end: 'right-1-5 coarse:right-4',
-  // A narrow column's words reach where a mouse's chevron would stand: it stands over the type's glyph instead.
-  overGlyph: 'left-1-5 coarse:left-auto coarse:right-4',
-} as const;
-/** Where the grip stands: across the edge that moves, or just inside the last column's end, which the frame clips. */
+  'data-[width-mode]:pl-12! group-data-[width-mode]/head:pl-12! coarse:data-[width-mode]:pl-0! coarse:group-data-[width-mode]/head:pl-0!';
+/** Where Width…'s width stands: clear of the grips, a coarse pointer's too. */
+const READOUT_AT = { start: 'left-1-5 coarse:left-4', end: 'right-1-5 coarse:right-4' } as const;
+/**
+ * Where the grip stands: across the edge that moves, or just inside the last column's end, which the frame clips. A finger's
+ * 24 px lie wholly before the edge, their line drawn on it: past it stands the next column's menu button (#2245).
+ */
 const GRIP_AT = {
-  start: '-left-1 coarse:-left-3',
-  end: '-right-1 coarse:-right-3',
+  start: '-left-1 coarse:-left-6 coarse:after:left-full',
+  end: '-right-1 coarse:right-0 coarse:after:left-full',
   last: 'right-0',
 } as const;
 /** Width…'s width, on the kbd's well (`size-kbd`), so the mode reads apart from the head's focus alone. */
@@ -273,59 +280,22 @@ export const ColumnHeads = ({
     say?.(t('projects.list.headWidthStep', { width }));
   };
 
-  /** A grip pressed: the width follows the pointer on the frame alone, and is the view's once let go. */
-  const startResize = (event: React.PointerEvent<HTMLElement>, key: string): void => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    stopDrag.current?.();
-    endWidthMode(true);
-    // Read once Width… has kept its width: the drag works from the columns as they now are.
-    const widths = widthsNow();
-    const grip = gripOf(drawn, widths, frame, key, own);
-    if (grip === null) return;
-    const held = event.currentTarget;
-    held.setPointerCapture(event.pointerId);
-    held.setAttribute('data-resizing', '');
-    const x = event.clientX;
-    let width = grip.from;
-    const move = (moved: PointerEvent): void => {
-      const next = draggedWidth(grip, moved.clientX - x);
-      if (next === width) return;
-      width = next;
-      drawWidths(withWidth(widths, key, next));
-    };
-    const stop = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', letGo);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('keydown', escape, true);
-      held.removeAttribute('data-resizing');
-      stopDrag.current = null;
-    };
-    const letGo = (): void => {
-      stop();
-      // Wherever the browser sends the click that ends it, the head's capture swallows it: a resize is no sort.
-      if (width !== grip.from) swallowClick.current = true;
-      keepWidth(key, grip.from, width);
-    };
-    const cancel = (): void => {
-      stop();
-      drawWidths(widths);
-    };
-    const escape = (pressed: KeyboardEvent): void => {
-      if (pressed.key !== 'Escape') return;
-      // Escape puts the width back and goes no further: the List's chosen rows and the panel keep theirs.
-      pressed.preventDefault();
-      pressed.stopPropagation();
-      cancel();
-    };
-    stopDrag.current = cancel;
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', letGo);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('keydown', escape, true);
-  };
+  const { startResize, capture } = useHeadGrip({
+    drawn,
+    frame,
+    own,
+    headOf,
+    openMenu: menu.openUnder,
+    onSortHead,
+    keepWidthMode: () => {
+      endWidthMode(true);
+    },
+    widthsNow,
+    drawWidths,
+    keepWidth,
+    stopDrag,
+    swallowClick,
+  });
 
   /** The gap among the shown columns past Item that `x` is nearest: before the first head whose middle is past it. */
   const gapAt = (x: number): number => {
@@ -432,7 +402,33 @@ export const ColumnHeads = ({
     }
   };
 
-  /** What a head holds beside its words: its chevron, its grip, the line a carried head would land on. */
+  /** The button of a head's menu, none while Width… says the width: it sorts nothing. */
+  const menuButton = (key: string): React.ReactNode => {
+    if (!hasMenu(key)) return null;
+    // Its box stays through Width…, empty, so the name does not move under a finger.
+    if (widthMode?.key === key) return <></>;
+    const sorted = chain.some((link) => link.key === SORT_KEY_OF_COLUMN.get(key));
+    return (
+      <span
+        aria-hidden="true"
+        data-head-menu=""
+        onClick={(event) => {
+          event.stopPropagation();
+          const head = headOf(key);
+          if (head !== null) menu.openUnder(head, key);
+        }}
+        // A sorted column's arrow stays in sight, whether the head was just clicked, is focused or meets a finger: the
+        // chevron covers it only under the pointer that is on the button itself, or while its menu is open.
+        className={cn(CHEVRON, sorted ? CHEVRON_ON_SORTED : CHEVRON_ON_UNSORTED)}
+      >
+        <span className={CHEVRON_MARK}>
+          <WorkGlyph name="chevron" size="xs" />
+        </span>
+      </span>
+    );
+  };
+
+  /** What a head holds beside its words: Width…'s width, its grip, the line a carried head would land on. */
   const extras = (key: string, end: boolean): React.ReactNode => {
     const grip = gripOf(drawn, widths, frame, key, own);
     const last = key === drawn.at(-1);
@@ -440,43 +436,14 @@ export const ColumnHeads = ({
     const moves = carry !== null && carry.key !== key;
     const from = carry === null ? -1 : shown.indexOf(carry.key);
     const lands = carry !== null && carry.gap !== from && carry.gap !== from + 1;
-    const side = CHEVRON_AT[end ? 'start' : 'end'];
-    // A column that shows its type's glyph before words: not Item, and not a person's column narrowed to its faces.
-    const worded = key !== ITEM_COLUMN && !facesOnly.has(key);
-    // No wider than a dated column as it comes: its words leave no room for a chevron after them.
-    const tight = worded && !end && widthOf(widths, key, shown) <= standardWidthOf('due', shown);
-    const sortKey = SORT_KEY_OF_COLUMN.get(key);
     return (
       <>
         {widthMode?.key === key ? (
-          // Width…'s width where the chevron stands: what the arrows change, said as they change it.
-          <span aria-hidden="true" className={cn(WIDTH_READOUT, side)}>
+          // What the arrows change, said as they change it: at the start of a number's head, else at its end.
+          <span aria-hidden="true" className={cn(WIDTH_READOUT, READOUT_AT[end ? 'start' : 'end'])}>
             {t('projects.list.headWidthStep', { width: widthMode.width })}
           </span>
-        ) : !hasMenu(key) ? null : (
-          <span
-            aria-hidden="true"
-            data-head-menu=""
-            onClick={(event) => {
-              event.stopPropagation();
-              const head = headOf(key);
-              if (head !== null) menu.openUnder(head, key);
-            }}
-            className={cn(CHEVRON, tight ? CHEVRON_AT.overGlyph : side)}
-          >
-            {worded && sortKey !== undefined && placeInChain(chain, sortKey) !== null ? (
-              // A finger's chevron always stands: a sorted column's arrow stands in it, so the name keeps its room.
-              <>
-                <WorkGlyph name="chevron" size="xs" className="coarse:hidden" />
-                <span className="hidden coarse:contents">
-                  <SortMark chain={chain} sortKey={sortKey} />
-                </span>
-              </>
-            ) : (
-              <WorkGlyph name="chevron" size="xs" />
-            )}
-          </span>
-        )}
+        ) : null}
         {grip === null || columnsBy === undefined ? null : (
           <span
             aria-hidden="true"
@@ -512,37 +479,38 @@ export const ColumnHeads = ({
     const sortKey = SORT_KEY_OF_COLUMN.get(key);
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
-    // A finger's chevron always stands, and in a column of the standard narrow width it would lie over the word: the type's
-    // glyph gives the word its room, and a sorted column's arrow moves into the chevron (#2245). Not where the glyph is all
-    // the head shows.
-    // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge.
+    // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge. Where there is a menu a
+    // finger's box before the words is 44 px wide (`HeadSlot`), and the head gives it the padding's room (#2245).
+    const button = hasMenu(key);
     const words = item
-      ? 'pl-8 pr-2'
+      ? cn('pl-8 pr-2', button && 'coarse:gap-0 coarse:pl-4')
       : cn(
           'px-2',
-          !faces && 'coarse:[&>[data-sort-mark]]:hidden coarse:[&>svg]:hidden',
-          end && cn('justify-end pr-4 coarse:pr-2', YIELDS),
+          button && 'coarse:gap-0 coarse:px-0',
+          // Narrow at its start: a chain's arrow and numeral before a number column's name need the room.
+          end && cn('justify-end pl-1 pr-4', button ? 'coarse:pr-0-5' : 'coarse:pr-2', YIELDS),
         );
     const shared = {
       ...cell(key),
       'data-head-col': key,
       'data-menu-open': menu.target?.open === true && menu.target.subject === key ? '' : undefined,
       'data-width-mode': widthMode?.key === key ? '' : undefined,
+      // The keys of the head's menu: its button is for the eye and the pointer alone, and Enter on the head sorts.
       'aria-keyshortcuts': hasMenu(key) ? 'Shift+F10 Alt+ArrowDown' : undefined,
       onBlur: (): void => {
         if (widthModeNow.current?.key === key) endWidthMode(true);
       },
       onPointerDown: (event: React.PointerEvent<HTMLDivElement>): void => {
         menu.pointerDown(event);
-        swallowClick.current = false;
         if (!item && !(event.target instanceof Element && event.target.closest('[data-grip]')))
           startCarry(event, key);
       },
-      onClickCapture: (event: React.MouseEvent<HTMLDivElement>): void => {
-        if (!swallowClick.current) return;
-        swallowClick.current = false;
-        event.stopPropagation();
+      // A head is carried by the pointer's events alone. With text selected on the page, WebKit begins a drag of its own from
+      // the menu's button, which takes the pointer's release with it and leaves the head carried (#2245).
+      onDragStart: (event: React.DragEvent<HTMLDivElement>): void => {
+        event.preventDefault();
       },
+      ...capture(key),
       onContextMenu: (event: React.MouseEvent<HTMLDivElement>): void => {
         if (hasMenu(key)) menu.contextMenu(event, key);
       },
@@ -574,6 +542,7 @@ export const ColumnHeads = ({
           {...(faces ? { labelClassName: 'hidden' } : {})}
           className={look}
           zoneClassName={words}
+          menu={menuButton(key)}
         >
           {extras(key, end)}
         </SortHead>,
@@ -587,7 +556,7 @@ export const ColumnHeads = ({
         {...(faces ? { 'aria-label': label } : {})}
         className={cn(HEAD_CELL, look, words)}
       >
-        <HeadGlyph name={column.glyph} />
+        <HeadSlot glyph={column.glyph} menu={menuButton(key)} />
         <span className={cn('truncate', faces && 'hidden')}>{label}</span>
         {extras(key, end)}
       </div>,

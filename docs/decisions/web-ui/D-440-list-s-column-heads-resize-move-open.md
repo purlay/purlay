@@ -2,6 +2,13 @@
 
 *Amended by D-445: the column menu of Status, Assignee, Priority and Due holds Group by that column, off with its reason where the List is grouped by it already.*
 
+*Amended (#2245), points 1 and 4: the chevron stands over the column's type, before its name, at every width and on number
+columns, and a sorted column shows its arrow there, the chevron covering it only while the pointer is on the button or its menu
+is open. For a coarse pointer the button is 44 px wide and as tall as the head row (36 px, not grown for it), and the 24 px grip
+lies wholly before the edge it moves; a finger or pen let go on a grip within the drag's slop sorts the column under it. Where the column before that edge is narrowed under 68 px its button covers the grip:
+accepted, since Narrower, Wider and Reset width in the menu change any width by a tap, so no column is held narrow. A head with
+a menu says so (`aria-haspopup`), and refuses the browser's own drag, which WebKit began from the button over selected text.*
+
 **Decided (the owner, 2026-12-17: the List table design and its plan v2, issue #1858; this is its pull request 5b, #1909; the
 number is provisional and may be renumbered at merge).**
 D-433 gave the List one column model whose widths are one CSS value on the frame, and Fields to show, hide, order and reset

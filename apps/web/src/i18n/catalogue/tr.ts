@@ -3348,6 +3348,8 @@ export const tr = {
   'projects.panel.description.tooLongKept':
     'Açıklama kaydedilmedi: {count} karakter, bir açıklamanın alabileceği {max} sınırını aşıyor. Kısaltana kadar burada tutuluyor.',
   'projects.panel.description.copy': 'Kopyala',
+  'projects.panel.description.notSavedKept':
+    'Açıklama kaydedilmedi. Yazdığınız metin burada tutuluyor; yeniden kaydedin.',
   'projects.panel.description.editorUnavailable':
     'Biçimlendirme araçları yüklenemedi. Yine de buraya Markdown olarak yazabilirsiniz.',
   'projects.panel.subItemsDone': { other: '{count} işten {done} tanesi bitti' },

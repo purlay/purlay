@@ -384,8 +384,17 @@ export const DecisionBar = ({
           ) : null}
           {unsent === '' ? null : (
             <div id={`${fieldId}-unsent`} className="mb-2 text-meta text-ink-tertiary">
-              <p>{t('projects.ideas.decision.unsent')}</p>
-              <p className="break-words whitespace-pre-wrap text-ink-secondary">{unsent}</p>
+              <p id={`${fieldId}-unsent-label`}>{t('projects.ideas.decision.unsent')}</p>
+              {/* A long reason scrolls here, so it never pushes Save out of the window; the keyboard scrolls it too. */}
+              <div
+                role="group"
+                aria-labelledby={`${fieldId}-unsent-label`}
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region is reached to be scrolled
+                tabIndex={0}
+                className="max-h-20 overflow-y-auto break-words whitespace-pre-wrap text-ink-secondary select-text"
+              >
+                {unsent}
+              </div>
             </div>
           )}
           <textarea
@@ -426,7 +435,14 @@ export const DecisionBar = ({
                   : 'projects.ideas.decision.note',
               )}
             </span>
-            <WorkButton tier="ghost" onClick={close}>
+            <WorkButton
+              tier="ghost"
+              onClick={() => {
+                // Cancelled with the earlier words in view: they have been seen, and are let go. Escape keeps them.
+                if (unsent !== '') drafts.drop();
+                close();
+              }}
+            >
               {t('projects.ideas.cancel')}
             </WorkButton>
             <WorkButton

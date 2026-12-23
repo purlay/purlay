@@ -476,6 +476,74 @@ describe('a drag of a chosen card', () => {
     await settle();
   };
 
+  /** The browser may hand over the last moves and the release before React has drawn any of them (#1952). */
+  const beforeDrawn = async (events: readonly (readonly [string, number])[]): Promise<void> => {
+    act(() => {
+      for (const [type, x] of events)
+        window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 100 }));
+    });
+    await settle();
+  };
+
+  test('let go before its last move is drawn, it lands under the pointer, not in the column it was drawn over', async () => {
+    const world = await board();
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    await click(world, 'Raf montajı', { metaKey: true });
+    // Drawn over In progress, the column on the way.
+    await drag(world, 'Kira sözleşmesi', 350, false);
+    await beforeDrawn([
+      ['pointermove', 650],
+      ['pointerup', 650],
+    ]);
+    expect(sent(world).map((each) => each.request)).toEqual([{ status: DONE }, { status: DONE }]);
+    await leave(world);
+  });
+
+  test('picked up and let go before anything is drawn, it lands, and nothing stays lifted', async () => {
+    const world = await board();
+    layOut(world);
+    const press = { button: 0, pointerType: 'mouse', clientX: 40, clientY: 40 };
+    fireEvent.pointerDown(cardOf(world, 'Kira sözleşmesi'), press);
+    await beforeDrawn([
+      ['pointermove', 60],
+      ['pointermove', 650],
+      ['pointerup', 650],
+    ]);
+    expect(world.view.container.querySelectorAll('[data-lifted-card]').length).toBe(0);
+    expect(sent(world).map((each) => each.request)).toEqual([{ status: DONE }]);
+    await leave(world);
+  });
+
+  test('let go past its last move, it lands where it was let go (#1952)', async () => {
+    const world = await board();
+    await drag(world, 'Kira sözleşmesi', 350, false);
+    await beforeDrawn([['pointerup', 650]]);
+    expect(sent(world).map((each) => each.request)).toEqual([{ status: DONE }]);
+    await leave(world);
+  });
+
+  test('taken from the pointer by the system, it goes back and nothing is sent', async () => {
+    const world = await board();
+    await drag(world, 'Kira sözleşmesi', 650, false);
+    await beforeDrawn([['pointercancel', 650]]);
+    expect(world.view.container.querySelectorAll('[data-lifted-card]').length).toBe(0);
+    expect(sent(world)).toEqual([]);
+    await leave(world);
+  });
+
+  test('a finger carries no card: its press is the board’s scroll', async () => {
+    const world = await board();
+    layOut(world);
+    const press = { button: 0, pointerType: 'touch', clientX: 40, clientY: 40 };
+    fireEvent.pointerDown(cardOf(world, 'Kira sözleşmesi'), press);
+    await beforeDrawn([
+      ['pointermove', 350],
+      ['pointerup', 650],
+    ]);
+    expect(sent(world)).toEqual([]);
+    await leave(world);
+  });
+
   test('carries every chosen card, shown stacked with how many, and moves them to the column as one change with one Undo', async () => {
     const world = await board();
     await click(world, 'Kira sözleşmesi', { metaKey: true });

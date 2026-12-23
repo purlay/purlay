@@ -9,7 +9,8 @@
  * The slot is found from the rows drawn now (their `data-line` marks), one read of their boxes a pointer move: the window draws
  * at most a few dozen. React state changes only when the slot does; the copy's place is written to its style.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useHeldDrag } from '../use-held-drag';
 import { tokenPixels } from '../views/row-parts';
 import type { SectionKey } from './model';
 
@@ -142,7 +143,7 @@ export const useMyWorkDrag = ({
   /** Whether a click is the end of a drag, and so not a click on the row. */
   readonly consumeClick: () => boolean;
 } => {
-  const [state, setState] = useState<MyWorkDragState | null>(null);
+  const { drawn: state, held, hold } = useHeldDrag<MyWorkDragState>();
   const lifted = useRef<HTMLDivElement>(null);
   const press = useRef<{
     id: string;
@@ -156,13 +157,13 @@ export const useMyWorkDrag = ({
   } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
-  const latest = useRef({ state, onDrop });
-  latest.current = { state, onDrop };
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
 
   const end = useCallback((): void => {
     press.current = null;
-    setState(null);
-  }, []);
+    hold(null);
+  }, [hold]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -171,9 +172,8 @@ export const useMyWorkDrag = ({
 
     const place = (): void => {
       const carried = press.current;
-      const now = latest.current.state;
       const root = box.current;
-      if (carried === null || now === null || root === null) return;
+      if (carried === null || held.current === null || root === null) return;
       const { x, y } = pointer.current;
       if (lifted.current !== null)
         lifted.current.style.transform = `translate(${String(x - carried.dx)}px, ${String(y - carried.dy)}px)`;
@@ -183,15 +183,14 @@ export const useMyWorkDrag = ({
         { itemId: carried.id, from: carried.section, fromIndex: carried.index },
         root.getBoundingClientRect().top,
       );
-      if (sameTarget(target, now.target)) return;
-      setState({ ...now, target });
+      if (!sameTarget(target, held.current.target)) hold({ ...held.current, target });
     };
 
     let frame = 0;
     const scrollNearEdges = (): void => {
       frame = window.requestAnimationFrame(scrollNearEdges);
       const scroll = scroller();
-      if (latest.current.state === null || scroll === null) return;
+      if (held.current === null || scroll === null) return;
       const edges = scroll.getBoundingClientRect();
       const { y } = pointer.current;
       const by =
@@ -209,34 +208,30 @@ export const useMyWorkDrag = ({
       const carried = press.current;
       if (carried === null) return;
       pointer.current = { x: event.clientX, y: event.clientY };
-      if (latest.current.state === null) {
+      if (held.current === null) {
         if (Math.hypot(event.clientX - carried.x, event.clientY - carried.y) < DRAG_SLOP) return;
         dragged.current = true;
-        const first: MyWorkDragState = {
+        hold({
           itemId: carried.id,
           from: carried.section,
           target: null,
           width: carried.width,
-        };
-        latest.current = { ...latest.current, state: first };
-        setState(first);
+        });
         if (frame === 0) frame = window.requestAnimationFrame(scrollNearEdges);
       }
       place();
     };
-    const onUp = (): void => {
+    // The release is the pointer's last move: no other may have been told of it.
+    const onUp = (event: PointerEvent): void => {
+      onMove(event);
       const carried = press.current;
-      const now = latest.current.state;
-      if (carried !== null && now !== null && now.target !== null)
-        latest.current.onDrop(
-          carried.id,
-          now.target,
-          lifted.current?.getBoundingClientRect() ?? null,
-        );
+      const target = held.current?.target ?? null;
+      if (carried !== null && target !== null)
+        drop.current(carried.id, target, lifted.current?.getBoundingClientRect() ?? null);
       end();
     };
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || latest.current.state === null) return;
+      if (event.key !== 'Escape' || held.current === null) return;
       event.preventDefault();
       event.stopPropagation();
       end();
@@ -252,7 +247,7 @@ export const useMyWorkDrag = ({
       window.removeEventListener('pointercancel', end);
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [enabled, box, end]);
+  }, [enabled, box, end, held, hold]);
 
   // While nothing is carried no frame runs; once something is, a frame keeps the list scrolling under a resting pointer.
   useEffect(() => {

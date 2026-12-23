@@ -11,10 +11,11 @@
  * without the carried block, read once at the lift — never by measuring the rows, which move: one box is read per pointer move.
  * React state changes only when the place changes gap; the pointer's place is written to the copy's style.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
 import { offsetsOf } from '../../../ui/windowed-rows';
+import { useHeldDrag } from '../use-held-drag';
 import { gapsAmong, inManualOrder, nearestGap, type Gap } from './manual-order';
 import { blockOf, linesWithout, type Block, type Line } from './tree-lines';
 
@@ -92,33 +93,33 @@ export const useListDrag = ({
   /** Whether a click is the end of a drag, and so not a click on the row. */
   readonly consumeClick: () => boolean;
 } => {
-  const [state, setState] = useState<ListDragState | null>(null);
+  const { drawn: state, held, hold } = useHeldDrag<ListDragState>();
   const lifted = useRef<HTMLDivElement>(null);
   const press = useRef<{ item: SnapshotItem; x: number; y: number; row: HTMLElement } | null>(null);
   const carried = useRef<Carried | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
-  const latest = useRef({ lines, heightOf, allItems, isContainer, beforeShift, onDrop, state });
-  latest.current = { lines, heightOf, allItems, isContainer, beforeShift, onDrop, state };
+  const latest = useRef({ lines, heightOf, allItems, isContainer, beforeShift, onDrop });
+  latest.current = { lines, heightOf, allItems, isContainer, beforeShift, onDrop };
 
   // The List's lines changed under a drag — a drop shown, or a read of the items: the drag is over, the List's own lines drawn.
   useEffect(() => {
     if (state === null || state.lines === lines) return;
     carried.current = null;
     press.current = null;
-    setState(null);
-  }, [state, lines]);
+    hold(null);
+  }, [state, lines, hold]);
   // A drop whose change never reaches the List (refused before it was shown) is not held: the rows go back after a while.
   useEffect(() => {
     if (state?.dropped !== true) return;
     const release = window.setTimeout(() => {
       latest.current.beforeShift(null);
-      setState(null);
+      hold(null);
     }, DROP_HELD_MS);
     return (): void => {
       window.clearTimeout(release);
     };
-  }, [state]);
+  }, [state, hold]);
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the List too.
   useEffect(() => {
@@ -128,7 +129,7 @@ export const useListDrag = ({
 
     const place = (): void => {
       const moving = carried.current;
-      const now = latest.current.state;
+      const now = held.current;
       const scroll = scroller();
       if (moving === null || now === null || now.dropped || scroll === null) return;
       const { x, y } = pointer.current;
@@ -144,7 +145,7 @@ export const useListDrag = ({
       latest.current.beforeShift(null);
       // Drawn in this turn, before anything scrolls: the boxes just measured are the rows' boxes at this scroll.
       flushSync(() => {
-        setState((was) => (was === null ? was : { ...was, gap: found.index }));
+        hold({ ...now, gap: found.index });
       });
     };
 
@@ -179,7 +180,7 @@ export const useListDrag = ({
       dragged.current = true;
       // Its branch folds as it is lifted: the rows under it close up, by the List's FLIP.
       latest.current.beforeShift(null);
-      setState({
+      hold({
         itemId: taken.item.id,
         lines: now,
         block,
@@ -190,11 +191,12 @@ export const useListDrag = ({
         left: pointer.current.x - (taken.x - rowBox.left),
         top: pointer.current.y - (taken.y - rowBox.top),
       });
+      place();
     };
 
     const end = (drop: boolean): void => {
       const moving = carried.current;
-      const now = latest.current.state;
+      const now = held.current;
       press.current = null;
       carried.current = null;
       if (moving === null || now === null) return;
@@ -203,13 +205,13 @@ export const useListDrag = ({
       if (landing !== undefined && landing.after !== moving.before) {
         // Shown at once: the place holds until the List's lines carry the row there, then becomes the row (no jump back).
         if (latest.current.onDrop(moving.item, landing.after) === 'at-once') {
-          setState({ ...now, dropped: true });
+          hold({ ...now, dropped: true });
           return;
         }
       }
       // Escape, a drop where it was, or one the server places: the rows go back, the row settling from the copy.
       latest.current.beforeShift(drop ? copy : null);
-      setState(null);
+      hold(null);
     };
 
     let frame = 0;
@@ -255,7 +257,9 @@ export const useListDrag = ({
         dragged.current = false;
       }, 0);
     };
-    const onUp = (): void => {
+    // The release is the pointer's last move: no other may have been told of it.
+    const onUp = (event: PointerEvent): void => {
+      onMove(event);
       if (carried.current === null) {
         press.current = null;
         if (releasing) afterRelease();
@@ -290,7 +294,7 @@ export const useListDrag = ({
       window.removeEventListener('keydown', onKeyDown, true);
       scrolled?.removeEventListener('scroll', onScroll);
     };
-  }, [enabled, box]);
+  }, [enabled, box, held, hold]);
 
   return {
     state,

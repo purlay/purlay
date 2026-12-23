@@ -5,7 +5,7 @@
  */
 import { cssVar } from '@purlay/tokens';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
@@ -102,6 +102,40 @@ describe('dragging a List row (addendum A4)', () => {
     await waitFor(() => {
       expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: null } });
     });
+    await leave(world);
+  });
+
+  test('a row picked up and let go before anything is drawn lands under the pointer, and nothing stays lifted (#1952)', async () => {
+    const world = await open();
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    const at = rowTop(world, 'Kira sözleşmesi') + ROW / 2;
+    const press = { button: 0, pointerType: 'mouse', clientX: 300, clientY: at };
+    fireEvent.pointerDown(gripOf(world, 'Kira sözleşmesi'), press);
+    act(() => {
+      for (const type of ['pointermove', 'pointerup'])
+        window.dispatchEvent(new MouseEvent(type, { clientX: 300, clientY: below }));
+    });
+    await settle();
+    expect(world.updated).toEqual([{ itemId: id(3), request: { after: id(4) } }]);
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');
+    await leave(world);
+  });
+
+  test('a row let go past its last move lands where it was let go; a finger carries none (#1952)', async () => {
+    const world = await open();
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    const at = rowTop(world, 'Kira sözleşmesi') + ROW / 2;
+    for (const pointerType of ['touch', 'mouse']) {
+      const press = { button: 0, pointerType, clientX: 300, clientY: at };
+      fireEvent.pointerDown(gripOf(world, 'Kira sözleşmesi'), press);
+      // Picked up a little above its place: a release here would leave it where it was.
+      fireEvent.pointerMove(window, { pointerType, clientX: 300, clientY: at - 20 });
+      await settle();
+      expect(world.updated).toEqual([]);
+      fireEvent.pointerUp(window, { pointerType, clientX: 300, clientY: below });
+      await settle();
+    }
+    expect(world.updated).toEqual([{ itemId: id(3), request: { after: id(4) } }]);
     await leave(world);
   });
 

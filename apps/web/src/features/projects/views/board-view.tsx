@@ -87,6 +87,7 @@ import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
 import { useEdgeScroll } from './use-edge-scroll';
+import { useHeldDrag } from '../use-held-drag';
 import {
   boardGroupingOf,
   boardLanes,
@@ -1079,7 +1080,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // drawn. The pressed one holds while its picker is open and the pointer crosses other cards on its way there.
   const [hovered, setHovered] = useState<string | null>(null);
   const [pressed, setPressed] = useState<string | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const { drawn: drag, held: heldDrag, hold: setDrag } = useHeldDrag<Drag>();
   const carriedList = drag?.carried ?? null;
   // Asked of every card on every move of the pointer: a set, not a search of the carried cards.
   const carriedIds = useMemo(
@@ -1412,9 +1413,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // A card held by the board's edge brings the columns past it, and is then over the one now under the pointer.
   useEdgeScroll(boardRef, drag, () => {
-    setDrag((held) =>
-      held === null ? null : { ...held, ...placeAt(held.x, held.y, held.itemId) },
-    );
+    const held = heldDrag.current;
+    if (held !== null) setDrag({ ...held, ...placeAt(held.x, held.y, held.itemId) });
   });
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
@@ -1422,7 +1422,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const onMove = (event: PointerEvent): void => {
       const pressed = press.current;
       if (pressed === null) return;
-      if (drag === null) {
+      const held = heldDrag.current;
+      if (held === null) {
         if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_SLOP) return;
         const item = work.items.find((each) => each.id === pressed.itemId);
         if (item === undefined) return;
@@ -1445,20 +1446,23 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         return;
       }
       setDrag({
-        ...drag,
+        ...held,
         x: event.clientX,
         y: event.clientY,
-        ...placeAt(event.clientX, event.clientY, drag.itemId),
+        ...placeAt(event.clientX, event.clientY, held.itemId),
       });
     };
-    const onUp = (): void => {
+    // The release is the pointer's last move: no other may have been told of it.
+    const onUp = (event: PointerEvent): void => {
+      onMove(event);
       press.current = null;
-      if (drag === null) return;
-      const item = work.items.find((each) => each.id === drag.itemId);
-      const to = lanes.find((lane) => lane.id === drag.over);
+      const held = heldDrag.current;
+      if (held === null) return;
+      const item = work.items.find((each) => each.id === held.itemId);
+      const to = lanes.find((lane) => lane.id === held.over);
       setDrag(null);
       if (item === undefined) return;
-      const box = new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height);
+      const box = new DOMRect(held.x - held.dx, held.y - held.dy, held.width, held.height);
       // Let go where it came from, off the board, or on someone no longer in the workspace (nobody may be given work then):
       // it settles back into its place.
       if (to === undefined || to.id === laneOf(item) || !laneTakesCards(to)) {
@@ -1466,11 +1470,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         setSettling(item.id);
         return;
       }
-      if (drag.carried !== null) {
+      if (held.carried !== null) {
         // The chosen cards go together, said once with one Undo; the one under the pointer settles from where it was let go.
         remember(item.id, box);
         setSettling(item.id);
-        carryMany(drag.carried, to);
+        carryMany(held.carried, to);
         return;
       }
       if (to.kind === 'status') move(item, to.status, box);
@@ -1478,19 +1482,22 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       else if (to.kind === 'priority') prioritize(item, to, box);
       else assign(item, to, box);
     };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || drag === null) return;
+    // Taken by the system, or Escape: it goes back.
+    const putBack = (): void => {
       press.current = null;
       setDrag(null);
     };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && heldDrag.current !== null) putBack();
+    };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('pointercancel', putBack);
     window.addEventListener('keydown', onKeyDown);
     return (): void => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('pointercancel', putBack);
       window.removeEventListener('keydown', onKeyDown);
     };
   });

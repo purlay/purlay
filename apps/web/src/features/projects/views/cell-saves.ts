@@ -1,7 +1,7 @@
 /**
  * A List cell's save of one field (D-448, spec §7): what the row shows at once and what is sent, what its Undo puts back, and the
  * words its toasts say — "Due date of OM-12 set to Dec 23" once taken, "Couldn't save the due date of OM-12" when it never reached
- * the server. Pure: the List (`tree-view.tsx`) sends it and says it.
+ * the server. Pure: the List (`use-cell-editing.ts`) sends it and says it.
  */
 import {
   clearsField,

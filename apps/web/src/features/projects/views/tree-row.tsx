@@ -268,7 +268,7 @@ export interface RowContext {
   readonly people: readonly User[];
 }
 
-/** The List's side of a cell's editor (`tree-view.tsx`): stable across draws, so a row redraws only when its own edit changes. */
+/** The List's side of a cell's editor (`use-cell-editing.ts`): stable across draws, so a row redraws only when its own edit changes. */
 export interface CellEdits {
   readonly save: (
     item: SnapshotItem,
@@ -1101,7 +1101,7 @@ export const RowBody = memo(function RowBody({
       data-row-box=""
       style={columns === null ? undefined : ROW_GRID}
       className={cn(
-        // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
+        // Its tint layer, under its words: a new row's highlight plays on it (`use-row-motion.ts`, addendum Q8).
         'relative isolate h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2',
         columns === null ? 'flex' : 'grid',
         // Its fill is `--row-fill` (`index.css`), which its quick actions' fade ends in.

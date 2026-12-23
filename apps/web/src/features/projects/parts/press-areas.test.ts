@@ -19,7 +19,7 @@ const DRAWN_AS_IS: Readonly<Record<string, { readonly count: number; readonly wh
     count: 4,
     why: 'the List’s rows: their targets are the List’s own PRs (5c, 6, 10); its quick add grows its own',
   },
-  'features/projects/views/tree-view.tsx': { count: 1, why: 'the List: its own PRs' },
+  'features/projects/views/list-spanning-rows.tsx': { count: 1, why: 'the List: its own PRs' },
   'features/projects/views/row-parts.tsx': { count: 3, why: 'the List’s row parts: its own PRs' },
   'features/projects/views/stage-cell.tsx': {
     count: 2,

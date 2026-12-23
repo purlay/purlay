@@ -39,12 +39,20 @@ export interface IssueRow {
   readonly fields: readonly { readonly name: string; readonly value: string | null }[];
   /** How many open issues it is blocked by. The list does not say which. */
   readonly openBlockers: number;
+  /** The address of the issue it is a part of, which names the repository too. */
+  readonly parentUrl: string | null;
 }
+
+const parentOf = (url: string | null, own: string): number | null => {
+  const [, repository, number] = /\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(url ?? '') ?? [];
+  return repository === own ? Number(number) : null;
+};
 
 export const issueOf = (
   row: IssueRow,
   waitsOn: readonly string[],
   closing: readonly number[],
+  own: string,
 ): BoardIssue => {
   const field = (name: string): string | null =>
     row.fields.find((candidate) => candidate.name === name)?.value ?? null;
@@ -59,6 +67,7 @@ export const issueOf = (
     labels: row.labels,
     assignees: row.assignees,
     waitsOn: waitsOn.length === 0 && row.openBlockers > 0 ? [UNREADABLE_BLOCKER] : waitsOn,
+    parent: parentOf(row.parentUrl, own),
     closingPullRequests: closing,
     updatedAt: row.updatedAt,
   };

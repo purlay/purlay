@@ -13,6 +13,7 @@ export const boardIssue = (over: Case): BoardIssue => ({
   labels: [],
   assignees: [],
   waitsOn: [],
+  parent: null,
   closingPullRequests: [],
   updatedAt: '2026-11-18T00:00:00Z',
   ...over,

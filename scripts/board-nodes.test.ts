@@ -51,10 +51,11 @@ describe('issueOf', () => {
       { name: 'Priority', value: 'Low' },
     ],
     openBlockers: 0,
+    parentUrl: `https://api.github.com/repos/${OWN}/issues/7`,
   };
 
   test('takes each field by its name: Priority and Effort share the names of their values', () => {
-    expect(issueOf(row, [], [50])).toEqual({
+    expect(issueOf(row, [], [50], OWN)).toEqual({
       number: 5,
       title: 'A title',
       state: 'OPEN',
@@ -65,19 +66,27 @@ describe('issueOf', () => {
       labels: ['ci'],
       assignees: ['a'],
       waitsOn: [],
+      parent: 7,
       closingPullRequests: [50],
       updatedAt: '2026-12-23T00:00:00Z',
     });
   });
 
   test('a field nobody set is none, and a closed issue is closed', () => {
-    const issue = issueOf({ ...row, state: 'closed', fields: [] }, [], []);
+    const issue = issueOf({ ...row, state: 'closed', fields: [] }, [], [], OWN);
     expect([issue.priority, issue.effort, issue.state]).toEqual([null, null, 'CLOSED']);
   });
 
   test('an issue GitHub counts an open blocker of waits, even if the blocker is not named', () => {
-    expect(issueOf({ ...row, openBlockers: 1 }, [], []).waitsOn).toEqual([UNREADABLE_BLOCKER]);
-    expect(issueOf({ ...row, openBlockers: 1 }, ['#9'], []).waitsOn).toEqual(['#9']);
+    const blocked = { ...row, openBlockers: 1 };
+    expect(issueOf(blocked, [], [], OWN).waitsOn).toEqual([UNREADABLE_BLOCKER]);
+    expect(issueOf(blocked, ['#9'], [], OWN).waitsOn).toEqual(['#9']);
+  });
+
+  test("another repository's parent of the same number is not ours", () => {
+    const parentUrl = `https://api.github.com/repos/${APPLE}/issues/7`;
+    expect(issueOf({ ...row, parentUrl }, [], [], OWN).parent).toBeNull();
+    expect(issueOf({ ...row, parentUrl: null }, [], [], OWN).parent).toBeNull();
   });
 });
 

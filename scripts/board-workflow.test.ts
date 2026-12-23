@@ -182,7 +182,9 @@ describe('board workflow', () => {
     });
   });
 
-  test('the milestones of released versions are closed once a day, with nothing but the own token', () => {
+  test('released versions hand over and close once a day, in no queue, with nothing but the own token', () => {
+    // A run waiting in a group gives way to a newer event's, and the day's handover would be lost with it.
+    expect(job('milestones')).not.toContain('concurrency:');
     expect(job('milestones')).toContain('GH_TOKEN: ${{ github.token }}');
     expect(job('milestones')).not.toContain('secrets.');
     expect(job('milestones')).toContain('run: bun run release:milestone\n');

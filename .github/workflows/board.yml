@@ -1,6 +1,6 @@
 # The project board's Status, kept in step with the work (bun run queue --apply), and what an open issue
-# still lacks, said in one comment on it (bun run issues:check). Once a day also the milestones of the
-# versions that are out (bun run release:milestone).
+# still lacks, said in one comment on it (bun run issues:check). Once a day also the versions that are out:
+# what is still open in one goes to the next, and its milestone is closed (bun run release:milestone).
 #
 # Status is derived, not moved by hand: an assignee makes an issue In progress, an open pull request
 # that closes it makes it In review, an open blocker keeps it in the Backlog. A pull request that closes
@@ -144,8 +144,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun run issues:check -- --comment
 
-  # A version that is out has its milestone closed, unless an issue is still open in it: then the run says
-  # so and leaves it. Daily and not after `deploy`, which succeeds on every push and publishes on few.
+  # What is still open in a version that is out goes to the next one, and its milestone is closed. Daily and
+  # not after `deploy`, which succeeds on every push and publishes on few.
   milestones:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -161,7 +161,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - name: Close the milestones of released versions
+      - name: Hand over what released versions left open, and close their milestones
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run release:milestone

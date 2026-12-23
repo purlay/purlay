@@ -5,7 +5,7 @@
  * Whoever opens an issue may not be able to set its fields or its labels, so the comment is for a
  * maintainer and says that. There is one an issue, rewritten as things change: an edit notifies nobody.
  */
-import { missingFrom, type BoardIssue } from './board-rules';
+import type { BoardIssue } from './board-rules';
 import { ISSUE_LABELS } from './issue-labels';
 
 export interface Note {
@@ -39,9 +39,8 @@ const noteFor = (missing: readonly string[]): string =>
       ].join('\n');
 
 /** Brings the issue's one note in line with what it lacks; writes only when that changed. */
-export const keepNote = (issue: BoardIssue, ports: NotePorts): void => {
+export const keepNote = (issue: BoardIssue, missing: readonly string[], ports: NotePorts): void => {
   if (issue.state === 'CLOSED') return;
-  const missing = missingFrom(issue);
   const note = ports.comments(issue.number).find(({ body }) => body.startsWith(NOTE_MARK));
   const body = noteFor(missing);
   if (note === undefined) {

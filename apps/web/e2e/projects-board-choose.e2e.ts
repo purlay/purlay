@@ -120,7 +120,7 @@ test.describe('choosing Board cards at a desk', () => {
     });
   });
 
-  test('from the keys: Space, Shift+↓ and Ctrl or ⌘ A choose, the bar’s Status changes them on the server, Escape lets them go', async ({
+  test('from the keys: Space, Shift+↓ and Ctrl or ⌘ A choose, the bar’s Status changes them on the server, Escape lets them go @look', async ({
     page,
     signIn,
     api,

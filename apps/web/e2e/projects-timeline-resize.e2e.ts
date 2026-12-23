@@ -32,7 +32,7 @@ const pull = async (page: Page, edge: Locator, px: number): Promise<void> => {
 };
 
 test.describe('the Timeline’s edges', () => {
-  test('a bar’s end dragged later writes its due day alone with Undo; Escape puts a start back; Ctrl or ⌘ ← moves the start', async ({
+  test('a bar’s end dragged later writes its due day alone with Undo; Escape puts a start back; Ctrl or ⌘ ← moves the start @look', async ({
     page,
     signIn,
     api,

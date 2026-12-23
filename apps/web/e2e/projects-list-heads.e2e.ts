@@ -427,7 +427,7 @@ test.describe('the List’s column heads (D-440)', () => {
   });
 
   for (const locale of ['en-US', 'tr-TR']) {
-    test(`a mouse reads every head’s name whole, at rest and hovered (${locale})`, async ({
+    test(`a mouse reads every head’s name whole, at rest and hovered (${locale}) @look`, async ({
       browser,
       signIn,
       api,
@@ -493,7 +493,7 @@ test.describe('the List’s column heads (D-440)', () => {
 
     const tabletScreen = { viewport: { width: 1180, height: 820 }, hasTouch: true, locale };
 
-    test(`a finger has a 44 px menu button on every head, over no name (${locale})`, async ({
+    test(`a finger has a 44 px menu button on every head, over no name (${locale}) @look`, async ({
       browser,
       signIn,
       api,

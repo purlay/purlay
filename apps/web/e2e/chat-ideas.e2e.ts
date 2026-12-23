@@ -84,7 +84,7 @@ const inTurkish = async (browser: Browser, page: Page): Promise<Page> => {
 };
 
 test.describe('a chat message becomes an idea', () => {
-  test('in two taps; Edit changes the same idea, and the next opening offers it', async ({
+  test('in two taps; Edit changes the same idea, and the next opening offers it @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

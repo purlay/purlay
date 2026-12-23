@@ -14,7 +14,9 @@ import { STILL } from '../screenshot-tolerance';
 test.describe('before JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('the first response has the shapes of the application, and no words', async ({ page }) => {
+  test('the first response has the shapes of the application, and no words @look', async ({
+    page,
+  }) => {
     await page.goto('/');
     const root = page.locator('#root');
     // A sidebar, a header and feed rows drawn as layout.

@@ -10,7 +10,7 @@ import { expect, tabTo, test } from './fixtures';
 import { railLink, shellReady } from './support';
 
 test.describe('search', () => {
-  test('finds the words in a channel the person is in, and not in one they are not', async ({
+  test('finds the words in a channel the person is in, and not in one they are not @look', async ({
     page,
     signIn,
     room,

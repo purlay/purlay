@@ -59,7 +59,7 @@ test.describe('every page of Settings', () => {
   });
 
   for (const [section, title] of PAGES) {
-    test(`${title} passes the audit`, async ({ page, signIn, tenant, expectNoAxe }) => {
+    test(`${title} passes the audit @look`, async ({ page, signIn, tenant, expectNoAxe }) => {
       await signIn();
       // This harness leaves source creation off until every reader is attested. People reads
       // initialize native admissions, so its default page is the explicit readiness refusal.

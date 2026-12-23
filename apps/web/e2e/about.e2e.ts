@@ -10,7 +10,7 @@ import { expect, test } from './fixtures';
 import { openSettings, RELEASE_NOTES_SEEN_KEY, RUNNING_VERSION } from './support';
 
 test.describe('About', () => {
-  test('names the version the server runs and the newest release, and says one is newer', async ({
+  test('names the version the server runs and the newest release, and says one is newer @look', async ({
     page,
     signIn,
     tenant,
@@ -53,7 +53,7 @@ test.describe('About', () => {
 });
 
 test.describe('the release notes after an update', () => {
-  test('open once on the first screen, and a reload does not open them again', async ({
+  test('open once on the first screen, and a reload does not open them again @look', async ({
     page,
     signIn,
     tenant,
@@ -100,7 +100,7 @@ test.describe('the release notes after an update', () => {
 test.describe('the release notes with motion allowed (D-261)', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  test('confetti goes up over the window, for the eye only, and the page is as clean as without them', async ({
+  test('confetti goes up over the window, for the eye only, and the page is as clean as without them @look', async ({
     page,
     signIn,
     tenant,

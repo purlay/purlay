@@ -9,7 +9,7 @@ import { isNarrow, uniqueName, wallClock } from './support';
 
 test.use({ locale: 'tr-TR' });
 
-test('a long text field’s count stands inside its editor', async ({
+test('a long text field’s count stands inside its editor @look', async ({
   page,
   signIn,
   api,

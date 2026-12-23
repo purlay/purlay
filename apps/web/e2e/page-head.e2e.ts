@@ -72,7 +72,11 @@ const barOf = (page: Page): Promise<Record<'bar' | 'menu', readonly number[]>> =
     });
 
 test.describe('the page head', () => {
-  test('puts the name in one place and one type on every page', async ({ page, signIn, world }) => {
+  test('puts the name in one place and one type on every page @look', async ({
+    page,
+    signIn,
+    world,
+  }) => {
     test.skip(isNarrow(page), 'the bar over the page says the name on a narrow window');
     await signIn();
     const seen: Record<string, Name> = {};
@@ -179,7 +183,7 @@ test.describe('the page head', () => {
     }
   });
 
-  test('leaves a phone’s bar room for the whole name, and for the whole ring of what stands beside it', async ({
+  test('leaves a phone’s bar room for the whole name, and for the whole ring of what stands beside it @look', async ({
     page,
     signIn,
     room,

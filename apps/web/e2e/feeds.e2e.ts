@@ -27,7 +27,7 @@ const signedBy = (secret: string, body: string): string =>
   `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 
 test.describe('a channel’s repositories', () => {
-  test('connected by the owner: what GitHub needs is shown once, and the feed is listed', async ({
+  test('connected by the owner: what GitHub needs is shown once, and the feed is listed @look', async ({
     page,
     signIn,
     room,
@@ -60,7 +60,7 @@ test.describe('a channel’s repositories', () => {
     await expect(feeds.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
   });
 
-  test('its one repository is where the channel’s code references link (D-223)', async ({
+  test('its one repository is where the channel’s code references link (D-223) @look', async ({
     page,
     signIn,
     room,
@@ -100,7 +100,7 @@ test.describe('a channel’s repositories', () => {
     await expectNoAxe(page.locator('[data-message-body]').first());
   });
 
-  test('a lost secret is regenerated: the old one is refused at once, the new one posts, the address is the same (#884)', async ({
+  test('a lost secret is regenerated: the old one is refused at once, the new one posts, the address is the same (#884) @look', async ({
     page,
     signIn,
     room,

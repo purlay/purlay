@@ -249,7 +249,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     test.skip(isNarrow(page), 'the colours do not depend on the width');
   });
 
-  test('the page and what is raised on it, the named words and pills, the overdue red, the focus ring and the checkbox', async ({
+  test('the page and what is raised on it, the named words and pills, the overdue red, the focus ring and the checkbox @look', async ({
     page,
     signIn,
     api,
@@ -419,7 +419,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     }
   });
 
-  test('the menu, the table’s frame and its head band each stand on their own ground, the menu on chat’s (D-390, D-437)', async ({
+  test('the menu, the table’s frame and its head band each stand on their own ground, the menu on chat’s (D-390, D-437) @look', async ({
     page,
     signIn,
     api,
@@ -461,7 +461,7 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     }
   });
 
-  test('every visible word of the Overview, the List, the Board and the panel holds AA, in both themes', async ({
+  test('every visible word of the Overview, the List, the Board and the panel holds AA, in both themes @look', async ({
     page,
     signIn,
     api,

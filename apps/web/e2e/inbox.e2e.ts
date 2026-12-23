@@ -11,7 +11,7 @@ import { expect, test } from './fixtures';
 import { openNav, railLink, shellReady } from './support';
 
 test.describe('the inbox', () => {
-  test('a mention is in it; opening it goes to the channel and reads it', async ({
+  test('a mention is in it; opening it goes to the channel and reads it @look', async ({
     page,
     signIn,
     room,

@@ -6,7 +6,7 @@
 import { expect, test } from './fixtures';
 import { navLink } from './support';
 
-test('an owner removes Alice from a private channel; her sidebar loses it live, and the page she reads says why', async ({
+test('an owner removes Alice from a private channel; her sidebar loses it live, and the page she reads says why @look', async ({
   page,
   signIn,
   room,

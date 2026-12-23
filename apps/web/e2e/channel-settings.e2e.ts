@@ -8,7 +8,7 @@ import { navLink, openNav, wallClock } from './support';
 import type { ChannelList } from '@purlay/types';
 import type { Request } from '@playwright/test';
 
-test('a rename shows in another person’s sidebar and header; leaving takes it off both of the leaver’s tabs', async ({
+test('a rename shows in another person’s sidebar and header; leaving takes it off both of the leaver’s tabs @look', async ({
   page,
   signIn,
   room,
@@ -186,7 +186,7 @@ test('a channel archived while this page had no connection says so when the conn
   ).toBeVisible();
 });
 
-test('an admin restores an archived channel from General, and it is back in a member’s sidebar without a reload (D-232)', async ({
+test('an admin restores an archived channel from General, and it is back in a member’s sidebar without a reload (D-232) @look', async ({
   page,
   signIn,
   room,

@@ -32,7 +32,7 @@ test.describe('single-key shortcuts', () => {
     test.skip(isNarrow(page), 'a keyboard’s keys are the same at every width');
   });
 
-  test('off, Projects’ single keys do nothing and ⌘K still works; kept across a reload; on again, they act', async ({
+  test('off, Projects’ single keys do nothing and ⌘K still works; kept across a reload; on again, they act @look', async ({
     page,
     signIn,
     api,
@@ -169,7 +169,7 @@ test.describe('single-key shortcuts', () => {
     await expect(field).toHaveValue('c3');
   });
 
-  test('off, the review session’s digits, Y, S, H, J and K do nothing; the arrows still move', async ({
+  test('off, the review session’s digits, Y, S, H, J and K do nothing; the arrows still move @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

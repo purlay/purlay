@@ -27,7 +27,7 @@ test.describe('the tokens, as computed', () => {
     await page.waitForSelector('aside svg');
   });
 
-  test('the custom properties hold their values, not an empty cycle', async ({ page }) => {
+  test('the custom properties hold their values, not an empty cycle @look', async ({ page }) => {
     const values = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
       const read = (name: string): string => root.getPropertyValue(name).trim();
@@ -46,7 +46,7 @@ test.describe('the tokens, as computed', () => {
     expect(values.mono).toContain('JetBrains Mono');
   });
 
-  test('what the screen is drawn with: Inter and sized icons', async ({ page }) => {
+  test('what the screen is drawn with: Inter and sized icons @look', async ({ page }) => {
     const drawn = await page.evaluate(() => {
       const style = (selector: string): CSSStyleDeclaration | null => {
         const node = document.querySelector(selector);

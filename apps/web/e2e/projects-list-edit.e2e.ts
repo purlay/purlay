@@ -45,7 +45,7 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     test.skip(isNarrow(page), 'edited at a desk');
   });
 
-  test('a title renamed in place is the server’s, after a reload too; Shift+Escape sends nothing and reads nothing; an estimate is saved in minutes; axe finds nothing open', async ({
+  test('a title renamed in place is the server’s, after a reload too; Shift+Escape sends nothing and reads nothing; an estimate is saved in minutes; axe finds nothing open @look', async ({
     page,
     signIn,
     api,
@@ -393,7 +393,7 @@ test.describe('the List’s cells edited in place (D-448)', () => {
       .toBe(180);
   });
 
-  test('a title the server took fades from the editing fill over 1.2s; none under reduced motion, none in forced colours (spec §7)', async ({
+  test('a title the server took fades from the editing fill over 1.2s; none under reduced motion, none in forced colours (spec §7) @look', async ({
     page,
     browserName,
     signIn,
@@ -514,7 +514,7 @@ test.describe('the List’s cells edited in place (D-448)', () => {
     await page.emulateMedia({ forcedColors: 'none' });
   });
 
-  test('a row is carried from its grip alone: pressed on its title it stays, and the grip lifts it', async ({
+  test('a row is carried from its grip alone: pressed on its title it stays, and the grip lifts it @look', async ({
     page,
     signIn,
     api,

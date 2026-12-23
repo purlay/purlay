@@ -66,7 +66,7 @@ test('a freshly sent message gets its preview after the server has accepted it',
   expect(checked).toBe(1);
 });
 
-test('a compact card keeps the real destination, proxy privacy and keyboard focus at 320px', async ({
+test('a compact card keeps the real destination, proxy privacy and keyboard focus at 320px @look', async ({
   page,
   room,
   signIn,

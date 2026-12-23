@@ -73,7 +73,7 @@ const askToDelete = async (page: Page, slug: string, name: string): Promise<void
 };
 
 test.describe('deleting a workspace', () => {
-  test('asked for, it leaves the owner and an open tab of a member at once; kept, it is back for both', async ({
+  test('asked for, it leaves the owner and an open tab of a member at once; kept, it is back for both @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

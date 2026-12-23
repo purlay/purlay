@@ -35,7 +35,7 @@ interface Placed {
 }
 
 test.describe('My work', () => {
-  test('places, steps and drags the person’s items between their sections, as the server holds them', async ({
+  test('places, steps and drags the person’s items between their sections, as the server holds them @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -256,7 +256,7 @@ test.describe('My work', () => {
     await standsOver(page.getByRole('toolbar', { name: 'Selected items' }));
   });
 
-  test('Done lately lists the week’s finishes and takes a row marked done; a blocked row says so until its blocker is done', async ({
+  test('Done lately lists the week’s finishes and takes a row marked done; a blocked row says so until its blocker is done @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

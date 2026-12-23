@@ -655,7 +655,7 @@ test.describe('at a phone’s width', () => {
       .toBe(task.statusId);
   });
 
-  test('the Board’s column heads draw their keyboard ring whole, light and dark (M12)', async ({
+  test('the Board’s column heads draw their keyboard ring whole, light and dark (M12) @look', async ({
     page,
     signIn,
     api,

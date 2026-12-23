@@ -170,7 +170,7 @@ test.describe('health says why', () => {
     );
   });
 
-  test('the Table says what holds each project, the reason heard with its row, and the quiet line holds its contrast in every theme', async ({
+  test('the Table says what holds each project, the reason heard with its row, and the quiet line holds its contrast in every theme @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -221,7 +221,7 @@ test.describe('health says why', () => {
     await expectNoAxe(main);
   });
 
-  test('the sidebar’s mark, the project’s head and Needs attention read the same health', async ({
+  test('the sidebar’s mark, the project’s head and Needs attention read the same health @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

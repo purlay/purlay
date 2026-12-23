@@ -837,7 +837,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
   // Each state is read at three sizes, after a world is made.
   test.describe.configure({ timeout: 240_000 });
 
-  test('with full data, a widget hidden, the counts failed, and while they load', async ({
+  test('with full data, a widget hidden, the counts failed, and while they load @look', async ({
     page,
     signIn,
     api,
@@ -897,7 +897,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     }
   });
 
-  test('in Turkish: full data and the counts failed hold the same grid, nothing crossing or cut', async ({
+  test('in Turkish: full data and the counts failed hold the same grid, nothing crossing or cut @look', async ({
     browser,
     context,
     baseURL,
@@ -935,7 +935,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await turkish.close();
   });
 
-  test('with a full portfolio: no stretched card leaves a blank band, at a desk', async ({
+  test('with a full portfolio: no stretched card leaves a blank band, at a desk @look', async ({
     page,
     signIn,
     tenant,
@@ -960,7 +960,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await page.unrouteAll({ behavior: 'wait' });
   });
 
-  test('the projects with no stages read as one sentence, and “Coming later” keeps its text wide on a phone, on screen and on paper', async ({
+  test('the projects with no stages read as one sentence, and “Coming later” keeps its text wide on a phone, on screen and on paper @look', async ({
     newcomer,
   }) => {
     const person = await newcomer('sentence');
@@ -1018,7 +1018,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     }
   });
 
-  test('with one project, and with a project that has no work yet', async ({ newcomer }) => {
+  test('with one project, and with a project that has no work yet @look', async ({ newcomer }) => {
     const person = await newcomer('layout');
     const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
       name: 'Hizalama Atölyesi',
@@ -1041,7 +1041,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await atEverySize(own, 'one project and one with no work');
   });
 
-  test('a long “Start with” title wraps inside its row on a phone, never cut or past the card (v1.7 ring fixes)', async ({
+  test('a long “Start with” title wraps inside its row on a phone, never cut or past the card (v1.7 ring fixes) @look', async ({
     newcomer,
   }) => {
     const person = await newcomer('start-with');
@@ -1309,7 +1309,7 @@ test.describe('a list row’s second line ends in an ellipsis, never cut mid-wor
   test.use({ reducedMotion: 'reduce' });
   test.describe.configure({ timeout: 240_000 });
 
-  test('Due in 7 days with a long project name, in Turkish on a phone and in English at a desk', async ({
+  test('Due in 7 days with a long project name, in Turkish on a phone and in English at a desk @look', async ({
     browser,
     context,
     baseURL,
@@ -1494,7 +1494,7 @@ test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
     }
   });
 
-  test('the line under the tabs is 40 high with the header row under it, plain, filtered and sorted, at every size', async ({
+  test('the line under the tabs is 40 high with the header row under it, plain, filtered and sorted, at every size @look', async ({
     page,
     signIn,
     api,
@@ -1924,7 +1924,7 @@ test.describe('Dashboard ⇄ Table moves as option C (v1.7 §6)', () => {
   test.use({ reducedMotion: 'no-preference' });
   test.describe.configure({ timeout: 240_000 });
 
-  test('the head and the filter line hold at full ink while only the content dips; the frames hold at 1× and 4× CPU', async ({
+  test('the head and the filter line hold at full ink while only the content dips; the frames hold at 1× and 4× CPU @look', async ({
     page,
     signIn,
     tenant,
@@ -2109,7 +2109,7 @@ test.describe('a filter that keeps nothing gives one card (v1.7 §4)', () => {
   test.use({ reducedMotion: 'reduce' });
   test.describe.configure({ timeout: 240_000 });
 
-  test('in place of the dashboard, under the hero and in the Table, at a desk and on a phone, as the prototype measures it but for the gap under the hero', async ({
+  test('in place of the dashboard, under the hero and in the Table, at a desk and on a phone, as the prototype measures it but for the gap under the hero @look', async ({
     newcomer,
   }) => {
     const person = await newcomer('nomatch');

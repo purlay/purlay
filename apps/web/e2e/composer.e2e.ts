@@ -131,7 +131,7 @@ test.describe('Enter', () => {
 });
 
 test.describe('code, written and read (D-188)', () => {
-  test('a fence keeps Enter for its lines, Ctrl+Enter sends it, and the block arrives coloured by its language', async ({
+  test('a fence keeps Enter for its lines, Ctrl+Enter sends it, and the block arrives coloured by its language @look', async ({
     page,
     signIn,
     room,
@@ -631,7 +631,7 @@ test.describe('without a connection', () => {
 
 test.describe('@ and a name', () => {
   for (const state of ['loading', 'failure'] as const) {
-    test(`guest public-channel mentions recover from ${state} and stay scoped at 320, 820 and 1440 pixels`, async ({
+    test(`guest public-channel mentions recover from ${state} and stay scoped at 320, 820 and 1440 pixels @look`, async ({
       page,
       signIn,
       room,
@@ -729,7 +729,7 @@ test.describe('@ and a name', () => {
     });
   }
 
-  test('typing @ali offers Alice; choosing her writes her handle, and what is sent is a mention', async ({
+  test('typing @ali offers Alice; choosing her writes her handle, and what is sent is a mention @look', async ({
     page,
     signIn,
     room,
@@ -875,7 +875,7 @@ test.describe('the formatting row, the emoji picker and the preview (D-181)', ()
 });
 
 test.describe('writing tools', () => {
-  test('wrapped text grows and shrinks at desktop and phone widths without consuming the conversation', async ({
+  test('wrapped text grows and shrinks at desktop and phone widths without consuming the conversation @look', async ({
     page,
     signIn,
     room,
@@ -911,7 +911,7 @@ test.describe('writing tools', () => {
     }
   });
 
-  test('link details preserve selection, explain invalid input and insert a real previewed message', async ({
+  test('link details preserve selection, explain invalid input and insert a real previewed message @look', async ({
     page,
     signIn,
     room,
@@ -956,7 +956,7 @@ test.describe('writing tools', () => {
     ]);
   });
 
-  test('Turkish link details and a long preview remain usable on a narrow screen', async ({
+  test('Turkish link details and a long preview remain usable on a narrow screen @look', async ({
     page,
     signIn,
     room,
@@ -1029,7 +1029,7 @@ test.describe('writing tools', () => {
     await page.setViewportSize({ width: 390, height: 450 });
     await expect.poll(async () => await box.evaluate((element) => element.scrollTop)).toBe(100);
   });
-  test('active formatting follows the caret, mixed selections and button edits on a phone', async ({
+  test('active formatting follows the caret, mixed selections and button edits on a phone @look', async ({
     page,
     signIn,
     room,

@@ -59,7 +59,7 @@ const snap = async (page: Page, name: string): Promise<void> => {
 };
 
 test.describe('a conversation', () => {
-  test('with every kind of content, reactions, and the marker where reading begins', async ({
+  test('with every kind of content, reactions, and the marker where reading begins @look', async ({
     page,
     signIn,
     room,
@@ -77,7 +77,7 @@ test.describe('a conversation', () => {
     await snap(page, 'conversation.png');
   });
 
-  test('with a thread closed, one open in the panel, and one resolved', async ({
+  test('with a thread closed, one open in the panel, and one resolved @look', async ({
     page,
     signIn,
     room,
@@ -109,7 +109,7 @@ test.describe('a conversation', () => {
     await snap(page, 'threads.png');
   });
 
-  test('with a failed send and a refused draft', async ({ page, signIn, room }) => {
+  test('with a failed send and a refused draft @look', async ({ page, signIn, room }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await signIn();
     await page.routeWebSocket(/\/ws$/, (route) => {
@@ -134,7 +134,7 @@ test.describe('a conversation', () => {
 });
 
 test.describe('the overlays over a conversation', () => {
-  test('the shortcuts reference', async ({ page, signIn, room, api }) => {
+  test('the shortcuts reference @look', async ({ page, signIn, room, api }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await api('alice').say(made.id, 'something behind the dialog');
     await signIn();

@@ -2,7 +2,7 @@
 import { expect, test } from './fixtures';
 import { openNav, shellReady } from './support';
 
-test('Shared finds files and links in conversations and follows their live source', async ({
+test('Shared finds files and links in conversations and follows their live source @look', async ({
   page,
   signIn,
   room,

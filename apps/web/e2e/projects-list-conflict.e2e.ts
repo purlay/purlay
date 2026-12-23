@@ -47,7 +47,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     test.skip(isNarrow(page), 'edited at a desk');
   });
 
-  test('the same field: the dialog under the cell, Keep theirs focused; Escape keeps theirs, Use mine writes mine', async ({
+  test('the same field: the dialog under the cell, Keep theirs focused; Escape keeps theirs, Use mine writes mine @look', async ({
     page,
     signIn,
     api,
@@ -315,7 +315,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     await expect(title).toHaveValue('Raf montajı ve etiketleme');
   });
 
-  test('the dialog, photographed', async ({ page, signIn, api, tenant }) => {
+  test('the dialog, photographed @look', async ({ page, signIn, api, tenant }) => {
     const owner = api('dogancan');
     const other = api('alice');
     const name = uniqueName('Fotoğraflı depo');

@@ -61,7 +61,7 @@ const ringOfFocused = async (
   });
 
 test.describe('focus', () => {
-  test('the skip link is wholly out of the window until it is focused, and then inside it', async ({
+  test('the skip link is wholly out of the window until it is focused, and then inside it @look', async ({
     page,
     signIn,
     room,
@@ -103,7 +103,7 @@ test.describe('focus', () => {
     expect(foreign).toEqual([]);
   });
 
-  test('every Tab stop in a channel with a thread open shows a ring', async ({
+  test('every Tab stop in a channel with a thread open shows a ring @look', async ({
     page,
     signIn,
     room,
@@ -153,7 +153,7 @@ test.describe('focus', () => {
     expect(doubled).toEqual([]);
   });
 
-  test('every element already holds the ring colour, so a ring never fades in from the text colour', async ({
+  test('every element already holds the ring colour, so a ring never fades in from the text colour @look', async ({
     page,
     signIn,
     room,
@@ -229,7 +229,7 @@ test.describe('focus', () => {
     expect(after.stray).toEqual([]);
   });
 
-  test('the feed is one Tab stop: its row, then that row’s own controls, then the composer (D-168)', async ({
+  test('the feed is one Tab stop: its row, then that row’s own controls, then the composer (D-168) @look', async ({
     page,
     signIn,
     room,
@@ -321,7 +321,7 @@ test.describe('focus', () => {
     await opened.close();
   });
 
-  test('the composer’s focused edge is the message editor’s: the focus colour, 2px over its hairline, at least 3:1, nothing moved, and drawn under forced colours (D-467)', async ({
+  test('the composer’s focused edge is the message editor’s: the focus colour, 2px over its hairline, at least 3:1, nothing moved, and drawn under forced colours (D-467) @look', async ({
     page,
     signIn,
     room,
@@ -435,7 +435,7 @@ test.describe('focus', () => {
     await page.emulateMedia({ forcedColors: 'none' });
   });
 
-  test('a filled control’s ring shows on its own fill: Send, and a checked box, at least 3:1, hovered too', async ({
+  test('a filled control’s ring shows on its own fill: Send, and a checked box, at least 3:1, hovered too @look', async ({
     page,
     signIn,
     room,
@@ -517,7 +517,7 @@ test.describe('focus', () => {
     expect(checked.onGround, 'the ground a checked box lies on').toBeGreaterThanOrEqual(3);
   });
 
-  test('a conversation’s name draws its whole ring on itself, though its heading cuts a long name', async ({
+  test('a conversation’s name draws its whole ring on itself, though its heading cuts a long name @look', async ({
     page,
     signIn,
     room,
@@ -534,7 +534,7 @@ test.describe('focus', () => {
     expect({ offset: ring?.offset, cut: ring?.cut }).toEqual({ offset: '0px', cut: [] });
   });
 
-  test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward', async ({
+  test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward @look', async ({
     page,
     signIn,
     room,

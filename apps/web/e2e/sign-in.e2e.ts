@@ -17,13 +17,13 @@ test.describe('the sign-in screen', () => {
     }
   });
 
-  test('has nothing the accessibility audit objects to', async ({ page, expectNoAxe }) => {
+  test('has nothing the accessibility audit objects to @look', async ({ page, expectNoAxe }) => {
     await page.goto('/sign-in');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoAxe();
   });
 
-  test('looks the same as it did', async ({ page }) => {
+  test('looks the same as it did @look', async ({ page }) => {
     await page.goto('/sign-in');
     await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
     // The company's door is closed until asked for: the summary is there, the field opens with it.
@@ -56,7 +56,7 @@ test.describe('the sign-in screen', () => {
     await expect(page.getByText(/its administrator resets it/)).toBeVisible();
   });
 
-  test('a password cannot be reset from the browser where the server sends no mail, and says so', async ({
+  test('a password cannot be reset from the browser where the server sends no mail, and says so @look', async ({
     page,
     expectNoAxe,
   }) => {
@@ -85,7 +85,7 @@ test.describe('the sign-in screen', () => {
    * the screen is told, as a server in setup mode tells it, that nothing is connected; the real
    * server's answer in that state is the process test's (`migrate-on-start.integration.test.ts`).
    */
-  test('says plainly that the server is not set up when no way in is connected', async ({
+  test('says plainly that the server is not set up when no way in is connected @look', async ({
     page,
     expectNoAxe,
   }) => {
@@ -149,7 +149,7 @@ test.describe('the sign-in screen', () => {
    * A sign-in link against the real API (D-138 §4): the token leaves the address as the page reads
    * it, and one the server has never made is the same sentence as a used one, with the way back.
    */
-  test('a sign-in link that does not open says so, with the token gone from the address', async ({
+  test('a sign-in link that does not open says so, with the token gone from the address @look', async ({
     page,
     expectNoAxe,
   }) => {
@@ -177,7 +177,7 @@ test.describe('the sign-in screen', () => {
     await expect(page.getByText('Sign-in did not finish')).toBeVisible();
   });
 
-  test('says what to do when the address is an unverified account’s (on the demo, which sends no mail), or the server takes no strangers', async ({
+  test('says what to do when the address is an unverified account’s (on the demo, which sends no mail), or the server takes no strangers @look', async ({
     page,
     expectNoAxe,
   }) => {

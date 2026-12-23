@@ -51,7 +51,7 @@ const openIdeas = async (page: Page, slug: string, search = ''): Promise<void> =
 const sessionOf = (page: Page): ReturnType<Page['locator']> => page.locator('[data-idea-review]');
 
 test.describe('Fikirler’s review and road', () => {
-  test('an owner reviews from the critical bug, decides Do with ↵ and follows the summary to the Do decisions', async ({
+  test('an owner reviews from the critical bug, decides Do with ↵ and follows the summary to the Do decisions @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -151,7 +151,7 @@ test.describe('Fikirler’s review and road', () => {
     await expect(panel.getByText(/changed the decision/)).toBeVisible();
   });
 
-  test('Fikirden ürüne puts a shipped idea under its release; beside the open panel a row says its stage in words', async ({
+  test('Fikirden ürüne puts a shipped idea under its release; beside the open panel a row says its stage in words @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

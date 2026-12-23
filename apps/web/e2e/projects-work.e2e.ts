@@ -338,7 +338,7 @@ test.describe('work inside a project', () => {
     expect(kept).toEqual([]);
   });
 
-  test('a card moves on the Board by the pointer, by its menu and by a number key', async ({
+  test('a card moves on the Board by the pointer, by its menu and by a number key @look', async ({
     page,
     signIn,
     api,
@@ -765,7 +765,7 @@ test.describe('at a phone’s width', () => {
     await expect(row).toBeFocused();
   });
 
-  test('a held List row is chosen, a tap chooses another, and the bar’s sheet changes both, as the server holds them', async ({
+  test('a held List row is chosen, a tap chooses another, and the bar’s sheet changes both, as the server holds them @look', async ({
     page,
     signIn,
     api,

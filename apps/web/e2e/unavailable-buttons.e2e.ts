@@ -51,7 +51,7 @@ const disable = (button: Locator): Promise<void> =>
   });
 
 test.describe('a button that cannot be pressed', () => {
-  test('keeps its resting look under the pointer, in every variant', async ({
+  test('keeps its resting look under the pointer, in every variant @look', async ({
     page,
     signIn,
     tenant,
@@ -75,7 +75,7 @@ test.describe('a button that cannot be pressed', () => {
     await expectNoAnswer(page, quietDanger, 'the quiet danger');
   });
 
-  test('is Send while there is nothing to send', async ({ page, signIn, room }) => {
+  test('is Send while there is nothing to send @look', async ({ page, signIn, room }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await signIn();
     await page.goto(made.path);
@@ -87,7 +87,7 @@ test.describe('a button that cannot be pressed', () => {
     await expectNoAnswer(page, send, 'Send');
   });
 
-  test('is a primary of Projects, and each part of its split', async ({
+  test('is a primary of Projects, and each part of its split @look', async ({
     page,
     signIn,
     api,

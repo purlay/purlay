@@ -54,7 +54,7 @@ test('a delayed group view keeps grouped channels reachable until their heading 
   }
 });
 
-test('personal headings can be created, moved, renamed and deleted, with the other session kept current', async ({
+test('personal headings can be created, moved, renamed and deleted, with the other session kept current @look', async ({
   page,
   signIn,
   room,
@@ -146,7 +146,7 @@ test('personal headings can be created, moved, renamed and deleted, with the oth
 
 for (const theme of ['light', 'dark']) {
   for (const width of [320, 768, 1440]) {
-    test(`long personal headings remain usable in ${theme} at ${String(width)} pixels`, async ({
+    test(`long personal headings remain usable in ${theme} at ${String(width)} pixels @look`, async ({
       page,
       signIn,
       room,

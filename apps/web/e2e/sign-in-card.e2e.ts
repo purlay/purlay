@@ -116,7 +116,7 @@ test.describe('the sign-in card', () => {
     ['a wrong password', refused(401, 'INVALID_EMAIL_OR_PASSWORD'), /not right|wrong/i],
     ['the second step', asksForTheCode, /6-digit/],
   ] as const) {
-    test(`${state} has nothing the accessibility audit objects to`, async ({
+    test(`${state} has nothing the accessibility audit objects to @look`, async ({
       page,
       expectNoAxe,
     }) => {
@@ -129,7 +129,9 @@ test.describe('the sign-in card', () => {
   }
 
   for (const theme of [null, 'midnight'] as const) {
-    test(`looks the same as it did, ${theme ?? 'in the project’s theme'}`, async ({ page }) => {
+    test(`looks the same as it did, ${theme ?? 'in the project’s theme'} @look`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       if (theme !== null) {
         await page.addInitScript((chosen) => {
@@ -192,7 +194,7 @@ test.describe('the sign-in card', () => {
     }
   });
 
-  test('the other ways in are read at the size of Sign in', async ({ page }) => {
+  test('the other ways in are read at the size of Sign in @look', async ({ page }) => {
     await arrive(page);
     const size = (target: Locator): Promise<string> =>
       target.evaluate((element) => getComputedStyle(element).fontSize);
@@ -201,7 +203,9 @@ test.describe('the sign-in card', () => {
       expect(await size(page.getByRole('link', { name }))).toBe(signIn);
   });
 
-  test('in a contrast theme, Sign in reads as unavailable while it is asked', async ({ page }) => {
+  test('in a contrast theme, Sign in reads as unavailable while it is asked @look', async ({
+    page,
+  }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     // Never answered: the button stays busy, and refuses a press, for as long as it is looked at.
     await arrive(page, () => new Promise<void>(() => undefined));

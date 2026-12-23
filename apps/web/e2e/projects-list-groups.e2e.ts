@@ -183,7 +183,7 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('the keys fold and open a group, and go between its heading and its items', async ({
+  test('the keys fold and open a group, and go between its heading and its items @look', async ({
     page,
     signIn,
     api,
@@ -253,7 +253,7 @@ test.describe('the List’s groups and totals (D-445)', () => {
     await expect(plan).toBeFocused();
   });
 
-  test('axe finds nothing in any grouping, nor with a heading held under the heads', async ({
+  test('axe finds nothing in any grouping, nor with a heading held under the heads @look', async ({
     page,
     signIn,
     api,
@@ -346,7 +346,7 @@ test.describe('the List’s groups and totals (D-445)', () => {
     expect(realLeft).toBeCloseTo(boxes.chevronLeft, 0);
   });
 
-  test('a heading’s band says under the pointer that it folds: the pointer cursor, the chevron’s ground (#1965)', async ({
+  test('a heading’s band says under the pointer that it folds: the pointer cursor, the chevron’s ground (#1965) @look', async ({
     page,
     signIn,
     api,

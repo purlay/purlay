@@ -110,7 +110,7 @@ test.describe('projects focus', () => {
     test.skip(isNarrow(page), 'the focus does not depend on the width');
   });
 
-  test('keyboard focus is a crisp outline, a click draws none, and a field thickens its own border', async ({
+  test('keyboard focus is a crisp outline, a click draws none, and a field thickens its own border @look', async ({
     page,
     signIn,
     api,
@@ -190,7 +190,7 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('a secondary’s outline sits on it and a filled primary’s too, with no gap; the toolbar is one height; a small target takes a full press', async ({
+  test('a secondary’s outline sits on it and a filled primary’s too, with no gap; the toolbar is one height; a small target takes a full press @look', async ({
     page,
     signIn,
     api,
@@ -249,7 +249,7 @@ test.describe('projects focus', () => {
     expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
   });
 
-  test('in the item panel a button reached by the keyboard takes the outline on it, and a sub-item row draws it inward', async ({
+  test('in the item panel a button reached by the keyboard takes the outline on it, and a sub-item row draws it inward @look', async ({
     page,
     signIn,
     api,
@@ -334,7 +334,7 @@ test.describe('projects focus', () => {
     expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(40);
   });
 
-  test('a menu item reached by the keyboard draws the outline inside it, and one under the mouse draws none', async ({
+  test('a menu item reached by the keyboard draws the outline inside it, and one under the mouse draws none @look', async ({
     page,
     signIn,
     api,
@@ -461,7 +461,7 @@ test.describe('projects focus', () => {
     await expect(opener).toBeFocused();
   });
 
-  test('a check box clicked in the export dialog draws no edge of a field; from the keyboard its ring sits on it', async ({
+  test('a check box clicked in the export dialog draws no edge of a field; from the keyboard its ring sits on it @look', async ({
     newcomer,
   }) => {
     test.setTimeout(60_000);
@@ -506,7 +506,7 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('a Board card the keyboard comes back to after the board scrolled sideways is whole in view, its ring too, at 1280 (r5 M1)', async ({
+  test('a Board card the keyboard comes back to after the board scrolled sideways is whole in view, its ring too, at 1280 (r5 M1) @look', async ({
     page,
     signIn,
     api,
@@ -569,7 +569,7 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('a day field reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a, F9)', async ({
+  test('a day field reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a, F9) @look', async ({
     page,
     signIn,
     tenant,
@@ -658,7 +658,7 @@ test.describe('the views bar (G1.V)', () => {
     test.skip(isNarrow(page), 'the widths are set inside the test');
   });
 
-  test('every stop of the bar draws its ring on itself, offset 0; a menu’s items 2px inward; nothing is cut, at 1440, 1280 and 390, light, dark and midnight', async ({
+  test('every stop of the bar draws its ring on itself, offset 0; a menu’s items 2px inward; nothing is cut, at 1440, 1280 and 390, light, dark and midnight @look', async ({
     page,
     signIn,
     api,
@@ -794,7 +794,7 @@ test.describe('the views bar (G1.V)', () => {
       }
   });
 
-  test('a view change slides the line and moves the content, three quick changes leave nothing behind, and reduced motion only fades', async ({
+  test('a view change slides the line and moves the content, three quick changes leave nothing behind, and reduced motion only fades @look', async ({
     page,
     signIn,
     api,
@@ -1031,7 +1031,7 @@ test.describe('the views bar (G1.V)', () => {
     expect(await order()).toEqual(expected);
   });
 
-  test('a changed view with its menu and the New view form open has nothing for axe, light and dark', async ({
+  test('a changed view with its menu and the New view form open has nothing for axe, light and dark @look', async ({
     page,
     signIn,
     api,

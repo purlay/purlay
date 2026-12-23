@@ -2,7 +2,7 @@
 import { expect, test } from './fixtures';
 
 test.describe('outgoing webhooks', () => {
-  test('configure, queue a test, pause/resume, rotate once and revoke at desktop and phone widths', async ({
+  test('configure, queue a test, pause/resume, rotate once and revoke at desktop and phone widths @look', async ({
     page,
     signIn,
     room,
@@ -55,7 +55,7 @@ test.describe('outgoing webhooks', () => {
   });
 });
 
-test('Turkish channel webhook setup, test and revocation at phone width', async ({
+test('Turkish channel webhook setup, test and revocation at phone width @look', async ({
   page,
   signIn,
   room,

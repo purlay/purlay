@@ -109,7 +109,7 @@ const stripsOf = async (page: Page): Promise<readonly Strip[]> =>
 
 test.describe('a list page’s tabs', () => {
   for (const locale of ['tr', 'en'] as const)
-    test(`no name of a tab or a filter is cut on a phone, and an edge with more past it says so (${locale})`, async ({
+    test(`no name of a tab or a filter is cut on a phone, and an edge with more past it says so (${locale}) @look`, async ({
       page,
       signIn,
       tenant,
@@ -232,7 +232,7 @@ test.describe('a list page’s tabs', () => {
     });
 
   for (const width of [390, 360, 320])
-    test(`at ${String(width)} each name is whole, and the chosen one is in view from the address on`, async ({
+    test(`at ${String(width)} each name is whole, and the chosen one is in view from the address on @look`, async ({
       page,
       signIn,
       tenant,
@@ -303,7 +303,7 @@ test.describe('a list page’s tabs', () => {
     ['en', 320],
     ['en', 360],
   ] as const)
-    test(`a question’s quiet line has its replies and its owner whole, in two lines at most (${locale}, ${String(width)})`, async ({
+    test(`a question’s quiet line has its replies and its owner whole, in two lines at most (${locale}, ${String(width)}) @look`, async ({
       page,
       signIn,
       api,

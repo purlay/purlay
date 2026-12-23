@@ -61,7 +61,7 @@ const resolvesOf = (page: Page): Response[] => {
 };
 
 test.describe('a reference to a work item in a message', () => {
-  test('is the item’s chip, from one resolve for the whole page; its card on hover; its click opens the item', async ({
+  test('is the item’s chip, from one resolve for the whole page; its card on hover; its click opens the item @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -149,7 +149,7 @@ test.describe('a reference to a work item in a message', () => {
     await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
   });
 
-  test('photographed: a chip in each of the project’s statuses, one with no project, “Unavailable”, and the hover card', async ({
+  test('photographed: a chip in each of the project’s statuses, one with no project, “Unavailable”, and the hover card @look', async ({
     newcomer,
   }) => {
     test.setTimeout(90_000);

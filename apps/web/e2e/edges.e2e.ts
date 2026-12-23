@@ -199,7 +199,7 @@ test.describe('no edge the screens draw is black', () => {
     test.skip(isNarrow(page), 'the colours do not depend on the width');
   });
 
-  test('an edge given no colour of its own is the soft separator, and today on the Overview is outlined in the accent', async ({
+  test('an edge given no colour of its own is the soft separator, and today on the Overview is outlined in the accent @look', async ({
     page,
     signIn,
     api,
@@ -242,7 +242,7 @@ test.describe('no edge the screens draw is black', () => {
     }
   });
 
-  test('the Overview, the List, the Board and the panel draw no black edge', async ({
+  test('the Overview, the List, the Board and the panel draw no black edge @look', async ({
     page,
     signIn,
     api,
@@ -291,7 +291,7 @@ test.describe('no edge the screens draw is black', () => {
     }
   });
 
-  test('a conversation with every kind of content, reactions and an open thread draws no black edge', async ({
+  test('a conversation with every kind of content, reactions and an open thread draws no black edge @look', async ({
     page,
     signIn,
     room,

@@ -50,7 +50,7 @@ test.describe('the keyboard', () => {
 });
 
 test.describe('an address that leads nowhere', () => {
-  test('says so, offers the way home, and is clean and unchanged', async ({
+  test('says so, offers the way home, and is clean and unchanged @look', async ({
     page,
     expectNoAxe,
   }) => {
@@ -62,7 +62,7 @@ test.describe('an address that leads nowhere', () => {
 });
 
 test.describe('the gallery', () => {
-  test('shows every primitive in every theme at once, and is clean in this one', async ({
+  test('shows every primitive in every theme at once, and is clean in this one @look', async ({
     page,
     expectNoAxe,
   }) => {
@@ -119,7 +119,7 @@ test.describe('the theme', () => {
 });
 
 test.describe('Midnight (D-184)', () => {
-  test('is chosen in the menu, is kept across a reload without a black flash, and is a dark scheme for the platform', async ({
+  test('is chosen in the menu, is kept across a reload without a black flash, and is a dark scheme for the platform @look', async ({
     page,
   }) => {
     await page.goto('/__gallery');

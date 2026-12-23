@@ -36,7 +36,7 @@ const held = async (page: Page, url: string): Promise<{ release: () => void }> =
 };
 
 test.describe('the channel feed', () => {
-  test('is loading as skeleton rows with no spinner, and the composer is already there', async ({
+  test('is loading as skeleton rows with no spinner, and the composer is already there @look', async ({
     page,
     signIn,
     world,
@@ -54,7 +54,7 @@ test.describe('the channel feed', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Loading messages' })).toBeHidden();
   });
 
-  test('is empty as an invitation, with the composer focused', async ({
+  test('is empty as an invitation, with the composer focused @look', async ({
     page,
     signIn,
     world,
@@ -70,7 +70,7 @@ test.describe('the channel feed', () => {
     await expect(page.getByRole('main')).toHaveScreenshot('feed-empty.png');
   });
 
-  test('has failed in words, with Retry, the composer still usable, and recovers', async ({
+  test('has failed in words, with Retry, the composer still usable, and recovers @look', async ({
     page,
     signIn,
     world,
@@ -97,7 +97,12 @@ test.describe('the channel feed', () => {
 });
 
 test.describe('the open questions', () => {
-  test('are loading as rows of their own shape', async ({ page, signIn, world, expectNoAxe }) => {
+  test('are loading as rows of their own shape @look', async ({
+    page,
+    signIn,
+    world,
+    expectNoAxe,
+  }) => {
     await signIn('bob');
     const gate = await held(page, '**/api/workspaces/*/unresolved*');
     await page.goto(`/w/${world.workspace.slug}/questions`);
@@ -110,7 +115,7 @@ test.describe('the open questions', () => {
     gate.release();
   });
 
-  test('say every thread is resolved when there are none', async ({
+  test('say every thread is resolved when there are none @look', async ({
     page,
     signIn,
     world,
@@ -127,7 +132,7 @@ test.describe('the open questions', () => {
     await expect(page.getByRole('main')).toHaveScreenshot('questions-empty.png');
   });
 
-  test('fail in words, with Retry', async ({ page, signIn, world, expectNoAxe }) => {
+  test('fail in words, with Retry @look', async ({ page, signIn, world, expectNoAxe }) => {
     await signIn('bob');
     await page.route('**/api/workspaces/*/unresolved*', fail);
     await page.goto(`/w/${world.workspace.slug}/questions`);
@@ -221,7 +226,7 @@ test.describe('the channel list', () => {
 });
 
 test.describe('the connection', () => {
-  test('is a single quiet bar that disables nothing, and goes when the socket is back', async ({
+  test('is a single quiet bar that disables nothing, and goes when the socket is back @look', async ({
     page,
     context,
     signIn,
@@ -375,7 +380,7 @@ test.describe('the connection', () => {
 });
 
 test.describe('Saved', () => {
-  test('is empty as an invitation that names the control, with room under the header', async ({
+  test('is empty as an invitation that names the control, with room under the header @look', async ({
     page,
     signIn,
     world,

@@ -15,7 +15,7 @@ import { expect, test, workspaceFor } from './fixtures';
 import { shellReady } from './support';
 
 test.describe('exporting one’s own data', () => {
-  test('a person asks, waits for it, downloads it once, and finds their words and nobody else’s', async ({
+  test('a person asks, waits for it, downloads it once, and finds their words and nobody else’s @look', async ({
     newcomer,
     expectNoAxe,
   }) => {

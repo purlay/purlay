@@ -67,7 +67,7 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     test.skip(isNarrow(page), 'edited at a desk');
   });
 
-  test('real keys: Tab onto Status and Enter opens it, a digit is the menu’s, Escape gives the cell back; I is typed in the person picker; D opens the due date here', async ({
+  test('real keys: Tab onto Status and Enter opens it, a digit is the menu’s, Escape gives the cell back; I is typed in the person picker; D opens the due date here @look', async ({
     page,
     signIn,
     api,
@@ -162,7 +162,7 @@ test.describe('the List’s cells chosen in place (D-448)', () => {
     expect(patches).toHaveLength(before);
   });
 
-  test('a due date before the start is off and says why; the priority’s menu takes 1–4 and 0', async ({
+  test('a due date before the start is off and says why; the priority’s menu takes 1–4 and 0 @look', async ({
     page,
     signIn,
     api,

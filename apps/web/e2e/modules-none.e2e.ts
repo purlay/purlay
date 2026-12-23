@@ -53,7 +53,7 @@ const watch = (page: Page): { chat: string[]; errors: string[] } => {
 };
 
 test.describe('a server with no module', () => {
-  test('says so, and the workspace draws and asks for nothing of chat', async ({
+  test('says so, and the workspace draws and asks for nothing of chat @look', async ({
     page,
     signIn,
     world,
@@ -136,7 +136,7 @@ test.describe('a server with no module', () => {
     expect(seen.errors, 'errors in the console').toEqual([]);
   });
 
-  test('settings list no page of chat, and the core’s pages open', async ({
+  test('settings list no page of chat, and the core’s pages open @look', async ({
     page,
     signIn,
     world,

@@ -76,7 +76,7 @@ test.describe('message reminders', () => {
     await expect.poll(listed).toEqual([]);
   });
 
-  test('a reminder that falls due is in the Inbox, and opens on its message', async ({
+  test('a reminder that falls due is in the Inbox, and opens on its message @look', async ({
     page,
     signIn,
     room,

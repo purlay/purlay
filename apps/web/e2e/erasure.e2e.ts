@@ -11,7 +11,7 @@ import { expect, test } from './fixtures';
 import { openSettings } from './support';
 
 test.describe('erasing an account', () => {
-  test('the username typed, the account erased, and the sign-in screen says so', async ({
+  test('the username typed, the account erased, and the sign-in screen says so @look', async ({
     asOutsider,
     workspaceOf,
   }) => {

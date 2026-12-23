@@ -49,7 +49,7 @@ const header = (page: Page): ReturnType<Page['locator']> =>
   page.getByRole('main').locator('header').first();
 
 test.describe('New idea from anywhere on a phone', () => {
-  test('chat’s header offers it on a phone; its sheet saves over chat, and Open goes to the idea', async ({
+  test('chat’s header offers it on a phone; its sheet saves over chat, and Open goes to the idea @look', async ({
     newcomer,
     expectNoAxe,
   }) => {
@@ -168,7 +168,9 @@ test.describe('New idea from anywhere on a phone', () => {
     ).toBeVisible();
   });
 
-  test('on a Projects screen, the Projects toast says the saved idea', async ({ newcomer }) => {
+  test('on a Projects screen, the Projects toast says the saved idea @look', async ({
+    newcomer,
+  }) => {
     test.setTimeout(120_000);
     const place = await aPlace(newcomer);
     const page = await place.owner.page();

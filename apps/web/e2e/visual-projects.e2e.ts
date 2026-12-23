@@ -78,7 +78,7 @@ test.describe('the projects screens, photographed', () => {
     test.skip(isNarrow(page), 'the Projects baselines are the wide window’s for now');
   });
 
-  test('the Overview', async ({ newcomer, world }) => {
+  test('the Overview @look', async ({ newcomer, world }) => {
     const { page, slug } = await aWorld(newcomer, world.database, 'ayse-overview');
     // The grouped table, one switch from the dashboard the Overview opens as.
     await page.goto(`/w/${slug}/projects?view=table`);
@@ -92,7 +92,7 @@ test.describe('the projects screens, photographed', () => {
     ]);
   });
 
-  test('the Overview’s dashboard', async ({ newcomer, world }) => {
+  test('the Overview’s dashboard @look', async ({ newcomer, world }) => {
     const { page, slug } = await aWorld(newcomer, world.database, 'ayse-dashboard');
     await page.goto(`/w/${slug}/projects?view=dashboard`);
     const main = page.getByRole('main');
@@ -120,7 +120,7 @@ test.describe('the projects screens, photographed', () => {
     ]);
   });
 
-  test('a project’s List', async ({ newcomer, world }) => {
+  test('a project’s List @look', async ({ newcomer, world }) => {
     const { page, made } = await aWorld(newcomer, world.database, 'ayse-list');
     await page.goto(made.path);
     await projectReady(page, PROJECT);
@@ -129,7 +129,7 @@ test.describe('the projects screens, photographed', () => {
     await snap(page.getByRole('main'), 'list.png', STILL);
   });
 
-  test('a project’s Board', async ({ newcomer, world }) => {
+  test('a project’s Board @look', async ({ newcomer, world }) => {
     const { page, made } = await aWorld(newcomer, world.database, 'ayse-board');
     await page.goto(`${made.path}?view=board`);
     await projectReady(page, PROJECT);
@@ -140,7 +140,7 @@ test.describe('the projects screens, photographed', () => {
     await snap(page.getByRole('main'), 'board.png', STILL);
   });
 
-  test('an item’s panel over the List', async ({ newcomer, world }) => {
+  test('an item’s panel over the List @look', async ({ newcomer, world }) => {
     const { page, made, busy } = await aWorld(newcomer, world.database, 'ayse-panel');
     await page.goto(`${made.path}?item=${busy}`);
     const panel = page.locator('[data-item-panel]');
@@ -156,7 +156,10 @@ test.describe('the projects screens, photographed', () => {
     ]);
   });
 
-  test('a List cell’s editors, open over their cells (D-448)', async ({ newcomer, world }) => {
+  test('a List cell’s editors, open over their cells (D-448) @look', async ({
+    newcomer,
+    world,
+  }) => {
     const { page, made } = await aWorld(newcomer, world.database, 'ayse-cell-editors');
     await page.goto(`${made.path}?cols=status,assignee,due,priority`);
     await projectReady(page, PROJECT);
@@ -192,7 +195,7 @@ test.describe('the projects screens, photographed', () => {
     ]);
   });
 
-  test('the New project dialog', async ({ newcomer, world }) => {
+  test('the New project dialog @look', async ({ newcomer, world }) => {
     const { page, slug } = await aWorld(newcomer, world.database, 'ayse-dialog');
     await page.goto(`/w/${slug}/projects/new`);
     const dialog = page.getByRole('dialog', { name: 'New project' });

@@ -51,7 +51,7 @@ const verifyAddressFixture = async (database: string, userId: string): Promise<v
   );
 };
 
-test('an administrator edits a real guest without learning private scope; live revocation hides the removed conversation', async ({
+test('an administrator edits a real guest without learning private scope; live revocation hides the removed conversation @look', async ({
   newcomer,
   world,
   expectNoAxe,
@@ -189,7 +189,7 @@ test('an administrator edits a real guest without learning private scope; live r
   expect(pageErrors).toEqual([]);
 });
 
-test('deliberate conversion refreshes old history and the live subscription while keeping the composer draft', async ({
+test('deliberate conversion refreshes old history and the live subscription while keeping the composer draft @look', async ({
   newcomer,
   world,
   expectNoAxe,
@@ -254,7 +254,7 @@ test('deliberate conversion refreshes old history and the live subscription whil
   await expect(main.getByRole('combobox', { name: `Role of ${guestName}` })).toBeVisible();
 });
 
-test('guest channel links and incident words respect admission while fresh sharing remains usable', async ({
+test('guest channel links and incident words respect admission while fresh sharing remains usable @look', async ({
   newcomer,
   world,
   expectNoAxe,
@@ -364,7 +364,7 @@ test('guest channel links and incident words respect admission while fresh shari
   expect(pageErrors).toEqual([]);
 });
 
-test('a manager creates a named guest invitation and its recipient enters only the assigned conversation', async ({
+test('a manager creates a named guest invitation and its recipient enters only the assigned conversation @look', async ({
   newcomer,
   world,
   expectNoAxe,
@@ -444,7 +444,7 @@ test('a manager creates a named guest invitation and its recipient enters only t
   ).toEqual([channel.id]);
 });
 
-test('a live new reply opens an earlier hidden thread without granting its old content or files', async ({
+test('a live new reply opens an earlier hidden thread without granting its old content or files @look', async ({
   newcomer,
   world,
   expectNoAxe,

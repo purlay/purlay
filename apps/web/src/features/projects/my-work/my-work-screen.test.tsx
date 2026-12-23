@@ -719,6 +719,24 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('a row held past the list’s edge scrolls the list itself (#2479)', async () => {
+    const { view } = await visit();
+    const { restore } = layOut(view);
+    try {
+      const grid = must(main(view).querySelector<HTMLElement>('[role="grid"]'));
+      const press = { button: 0, pointerType: 'mouse', clientX: 300, clientY: 70 };
+      fireEvent.pointerDown(rowOf(view, 'Sözleşme'), press);
+      fireEvent.pointerMove(window, { clientX: 320, clientY: 4000 });
+      await settle();
+      expect(grid.scrollTop).toBeGreaterThan(0);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.pointerUp(window);
+    } finally {
+      restore();
+    }
+    view.unmount();
+  });
+
   test('a row let go before its last move is drawn lands under the pointer (#1952)', async () => {
     const { view, sent } = await visit();
     const { lines, restore } = layOut(view);

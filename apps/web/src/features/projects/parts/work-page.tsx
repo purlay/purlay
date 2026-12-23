@@ -7,6 +7,7 @@ import { forwardRef, memo } from 'react';
 import { cn } from '../../../ui/cn';
 import { narrowBarClasses } from '../../../ui/page-head';
 import { NavToggle } from '../../shell/nav';
+import { SCROLLING_PAGE } from './show-in-page';
 import { BAND_PRESS } from './work-button';
 import { WorkToaster } from './work-toast';
 
@@ -74,6 +75,7 @@ export const WorkPage = forwardRef<
     <div
       ref={scroller}
       onFocus={fill === 'floored' ? showFocusedScroller : undefined}
+      {...(fill === 'floored' ? SCROLLING_PAGE : {})}
       className={cn(
         'min-h-0 flex-1',
         fill === false && 'overflow-auto',

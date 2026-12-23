@@ -12,11 +12,11 @@ least 888 px tall, was cut at its foot even at 1440 × 900, and the Board by 19 
    is `min(token, 100% + padding)`. No window-height breakpoint: with more room than that left under the head, the view fills
    it as before. A phone’s is lower because a 390 × 844 window has 321 px left there, and is to stay still.
 2. **The project’s screen scrolls** where the view cannot have that, and to whatever a view holds past its box: the Calendar’s
-   last weeks and a Board’s foot, which were cut before. All four views. My work has a frame of its own and the same fault
-   (#2479); it and the other screens are unchanged.
-3. **What the keys, a drag and a choice reach stays in the window.** A list the keyboard focuses into, the List at the start of
-   a row’s drag and the chosen rows’ bar are scrolled into the page, since each scrolls only within its own frame, part of which
-   may stand past the window’s foot. A pointer’s focus moves nothing. A bar over a page says where it stands again as anything
+   last weeks and a Board’s foot, which were cut before. All four views, and **My work** (#2479), whose list is as tall as its
+   rows in a room of the same floor; the other screens are unchanged.
+3. **What the keys, a drag and a choice reach stays in the window.** A list the keyboard focuses into, the List or My work’s list
+   at the start of a row’s drag and the chosen rows’ bar are scrolled into the page (`parts/show-in-page`), since each scrolls
+   only within its own frame, part of which may stand past the window’s foot. A pointer’s focus moves nothing. A bar over a page says where it stands again as anything
    is scrolled (`ui/window-foot`, #2433), so a toast stays off it.
 4. **A wheel or a finger goes on from a view to the screen.** The Timeline holds only its sideways overscroll now
    (`overscroll-x-contain`).
@@ -27,5 +27,5 @@ box’s own height says it in CSS. *A size container* (`container-type: size`, `
 before Chrome 129, Firefox 133, Safari 18.4) it holds `fixed` descendants to itself, which moved the carried row and a phone’s
 chosen rows’ sheet. *Clipping the view at its box, as before*: the Calendar and the Board would stay cut.
 
-**Cost of reversing.** One pull request: the two tokens, the `min-h-view-room` utility, the three scroll-into-view
-calls and the bar’s listener for scrolls. Nothing is stored, no address or API changed.
+**Cost of reversing.** One pull request: the two tokens, the `min-h-view-room` utility, the scroll-into-view calls and
+the bar’s listener for scrolls. Nothing is stored, no address or API changed.

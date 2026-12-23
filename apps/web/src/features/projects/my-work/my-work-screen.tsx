@@ -50,7 +50,7 @@ import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { PageHead } from '../../../ui/page-head';
-import { WorkPage } from '../parts/work-page';
+import { WorkPage, viewRoomClasses } from '../parts/work-page';
 import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { tokenPixels } from '../views/row-parts';
@@ -307,7 +307,7 @@ const MyWorkScreen = (): React.JSX.Element => {
   else body = <MyWorkList data={data} />;
 
   return (
-    <WorkPage title={t('projects.mine.title')} fill>
+    <WorkPage title={t('projects.mine.title')} fill="floored">
       {head}
       {body}
       {canEdit && asked ? (
@@ -321,6 +321,34 @@ const MyWorkScreen = (): React.JSX.Element => {
         </Suspense>
       ) : null}
     </WorkPage>
+  );
+};
+
+/** What is said over the list: that a guest only reads here, and that the list stops at its ceiling. */
+const ListNotices = ({
+  canEdit,
+  capped,
+  count,
+}: {
+  readonly canEdit: boolean;
+  readonly capped: boolean;
+  readonly count: number;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      {canEdit ? null : (
+        <p className="m-0 mt-4 flex items-center gap-3 rounded-xl border-hairline border-edge-container bg-table-surface px-4 py-3 text-control font-normal text-ink-secondary">
+          <WorkGlyph name="eye" className="shrink-0 text-ink-tertiary" />
+          {t('projects.mine.guestBanner')}
+        </p>
+      )}
+      {capped ? (
+        <p className="m-0 mt-3 text-control font-normal text-ink-tertiary">
+          {t('projects.mine.ceiling', { count })}
+        </p>
+      ) : null}
+    </>
   );
 };
 
@@ -748,619 +776,619 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           </span>
         </p>
       </div>
-      {canEdit ? null : (
-        <p className="m-0 mt-4 flex items-center gap-3 rounded-xl border-hairline border-edge-container bg-table-surface px-4 py-3 text-control font-normal text-ink-secondary">
-          <WorkGlyph name="eye" className="shrink-0 text-ink-tertiary" />
-          {t('projects.mine.guestBanner')}
-        </p>
-      )}
-      {data.capped ? (
-        <p className="m-0 mt-3 text-control font-normal text-ink-tertiary">
-          {t('projects.mine.ceiling', { count: data.items.length })}
-        </p>
-      ) : null}
-      <div
-        className={cn(
-          TABLE_FRAME,
-          // As tall as its rows, never taller than the room left: a long list scrolls inside it, as the List's (D-449).
-          'relative mt-4 flex min-h-0 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
-        )}
-        // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
-        style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
-      >
+      <ListNotices canEdit={canEdit} capped={data.capped} count={data.items.length} />
+      <div className={viewRoomClasses}>
         <div
           className={cn(
-            'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
-            TABLE_HEAD,
+            TABLE_FRAME,
+            // As tall as its rows, never taller than the room left: a long list scrolls inside it, as the List's (D-449).
+            'relative flex min-h-0 flex-col max-phone:-mx-4 max-phone:rounded-none max-phone:border-none',
           )}
+          // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
+          style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
         >
-          <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
-            {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={allChosen ? true : chosen.size > 0 ? 'mixed' : false}
-              aria-label={t('projects.list.selectAll')}
-              onClick={() => {
-                if (allChosen) clearChosen();
-                else chooseOnly(order);
-              }}
-              className={chooseBoxClasses(chosen.size > 0)}
-            >
-              {allChosen ? (
-                <WorkGlyph name="check" size="xs" />
-              ) : chosen.size > 0 ? (
-                <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
-              ) : null}
-            </button>
+          <div
+            className={cn(
+              'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
+              TABLE_HEAD,
+            )}
+          >
+            <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
+              {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allChosen ? true : chosen.size > 0 ? 'mixed' : false}
+                aria-label={t('projects.list.selectAll')}
+                onClick={() => {
+                  if (allChosen) clearChosen();
+                  else chooseOnly(order);
+                }}
+                className={chooseBoxClasses(chosen.size > 0)}
+              >
+                {allChosen ? (
+                  <WorkGlyph name="check" size="xs" />
+                ) : chosen.size > 0 ? (
+                  <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
+                ) : null}
+              </button>
+            </div>
+            <div aria-hidden="true" className="min-w-0 flex-1 pl-1">
+              {t('projects.list.column.item')}
+            </div>
+            <div aria-hidden="true" className={cn(MINE_COL.project, 'px-2')}>
+              {t('projects.mine.column.project')}
+            </div>
+            <div aria-hidden="true" className={cn(MINE_COL.status, 'px-2')}>
+              {t('projects.list.column.status')}
+            </div>
+            <div aria-hidden="true" className={cn(MINE_COL.due, 'px-2')}>
+              {t('projects.list.column.due')}
+            </div>
+            <div aria-hidden="true" className={cn(MINE_COL.prio, 'px-2')}>
+              {t('projects.list.column.priority')}
+            </div>
           </div>
-          <div aria-hidden="true" className="min-w-0 flex-1 pl-1">
-            {t('projects.list.column.item')}
-          </div>
-          <div aria-hidden="true" className={cn(MINE_COL.project, 'px-2')}>
-            {t('projects.mine.column.project')}
-          </div>
-          <div aria-hidden="true" className={cn(MINE_COL.status, 'px-2')}>
-            {t('projects.list.column.status')}
-          </div>
-          <div aria-hidden="true" className={cn(MINE_COL.due, 'px-2')}>
-            {t('projects.list.column.due')}
-          </div>
-          <div aria-hidden="true" className={cn(MINE_COL.prio, 'px-2')}>
-            {t('projects.list.column.priority')}
-          </div>
-        </div>
-        <div
-          ref={listBox}
-          className={cn(
-            'relative flex min-h-0 flex-col',
-            drag.state !== null &&
-              'cursor-grabbing select-none [&_[data-line]]:pointer-events-none',
-          )}
-        >
-          {keyColumn.probe}
-          <WindowedRows
-            label={t('projects.mine.list')}
-            rows={lines}
-            rowHeight={sizes.row}
-            heightOf={heightOf}
-            flowWhenShort={phone}
-            fit
-            // The chosen rows' bar floats at the list's foot at a desk: the list keeps it a room under its rows.
-            insetBottom={chosen.size > 0 && !phone ? sizes.bar : 0}
-            handle={handle}
-            rowKey={keyOfLine}
-            moveFrom={(key, at) => {
-              const line = lines[at];
-              if (line?.kind !== 'head' && line?.kind !== 'doneHead') return null;
-              if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
-              const shut = key === 'ArrowLeft';
-              if (line.kind === 'doneHead') {
-                setDoneCollapsed(shut);
-                return at;
-              }
-              if (line.collapsed !== shut)
-                setCollapsed((was) => {
-                  const next = new Set(was);
-                  if (shut) next.add(line.section);
-                  else next.delete(line.section);
-                  return next;
-                });
-              return at;
-            }}
-            renderRow={(line, attributes) => {
-              if (line.kind === 'doneHead') {
-                const toggle = (): void => {
-                  setDoneCollapsed((was) => !was);
-                };
-                return (
-                  <div
-                    {...attributes}
-                    role="row"
-                    data-line="done-head"
-                    data-collapsed={String(line.collapsed)}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      toggle();
-                    }}
-                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
-                  >
-                    <DoneHeadCells
-                      place="list"
-                      count={line.count}
-                      collapsed={line.collapsed}
-                      onToggle={toggle}
-                    />
-                  </div>
-                );
-              }
-              if (line.kind === 'doneNote') {
-                const retry = (): void => {
-                  void done.refetch();
-                };
-                return (
-                  <div
-                    {...attributes}
-                    role="row"
-                    data-line="done-note"
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-                      if (line.note.kind !== 'failed') return;
-                      event.preventDefault();
-                      retry();
-                    }}
-                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
-                  >
-                    <DoneNoteCells place="list" note={line.note} onRetry={retry} />
-                  </div>
-                );
-              }
-              if (line.kind === 'done') {
-                const item = line.item;
-                const open = (): void => {
-                  navigate(doneItemHref(workspace.slug, item));
-                };
-                return (
-                  <div
-                    {...attributes}
-                    role="row"
-                    data-line="done"
-                    data-item={item.id}
-                    onClick={open}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-                        // A record has no place to move to; the keys stay the list's, never chat's next unread.
-                        event.preventDefault();
-                        return;
-                      }
-                      if (event.key !== 'Enter') return;
-                      event.preventDefault();
-                      open();
-                    }}
-                    className={cn(
-                      attributes.className,
-                      'cursor-default hover:bg-table-hover focus-visible:-outline-offset-focus',
-                    )}
-                  >
-                    <DoneRowCells
-                      place="list"
-                      item={item}
-                      project={projectOf(item)}
-                      health={item.projectId === null ? undefined : health.get(item.projectId)}
-                      today={today}
-                      keyWidth={keyColumn.width}
-                    />
-                  </div>
-                );
-              }
-              if (line.kind === 'head') {
-                const dropping =
-                  target !== null &&
-                  target.section === line.section &&
-                  drag.state?.from !== line.section;
-                const whole = dropping && target.whole;
-                const toggle = (): void => {
+          <div
+            ref={listBox}
+            className={cn(
+              'relative flex min-h-0 flex-col',
+              drag.state !== null &&
+                'cursor-grabbing select-none [&_[data-line]]:pointer-events-none',
+            )}
+          >
+            {keyColumn.probe}
+            <WindowedRows
+              label={t('projects.mine.list')}
+              rows={lines}
+              rowHeight={sizes.row}
+              heightOf={heightOf}
+              flowWhenShort={phone}
+              fit
+              // The chosen rows' bar floats at the list's foot at a desk: the list keeps it a room under its rows.
+              insetBottom={chosen.size > 0 && !phone ? sizes.bar : 0}
+              handle={handle}
+              rowKey={keyOfLine}
+              moveFrom={(key, at) => {
+                const line = lines[at];
+                if (line?.kind !== 'head' && line?.kind !== 'doneHead') return null;
+                if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
+                const shut = key === 'ArrowLeft';
+                if (line.kind === 'doneHead') {
+                  setDoneCollapsed(shut);
+                  return at;
+                }
+                if (line.collapsed !== shut)
                   setCollapsed((was) => {
                     const next = new Set(was);
-                    if (next.has(line.section)) next.delete(line.section);
-                    else next.add(line.section);
+                    if (shut) next.add(line.section);
+                    else next.delete(line.section);
                     return next;
                   });
-                };
+                return at;
+              }}
+              renderRow={(line, attributes) => {
+                if (line.kind === 'doneHead') {
+                  const toggle = (): void => {
+                    setDoneCollapsed((was) => !was);
+                  };
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="done-head"
+                      data-collapsed={String(line.collapsed)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key !== 'Enter' && event.key !== ' ') return;
+                        event.preventDefault();
+                        toggle();
+                      }}
+                      className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                    >
+                      <DoneHeadCells
+                        place="list"
+                        count={line.count}
+                        collapsed={line.collapsed}
+                        onToggle={toggle}
+                      />
+                    </div>
+                  );
+                }
+                if (line.kind === 'doneNote') {
+                  const retry = (): void => {
+                    void done.refetch();
+                  };
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="done-note"
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                        if (line.note.kind !== 'failed') return;
+                        event.preventDefault();
+                        retry();
+                      }}
+                      className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                    >
+                      <DoneNoteCells place="list" note={line.note} onRetry={retry} />
+                    </div>
+                  );
+                }
+                if (line.kind === 'done') {
+                  const item = line.item;
+                  const open = (): void => {
+                    navigate(doneItemHref(workspace.slug, item));
+                  };
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="done"
+                      data-item={item.id}
+                      onClick={open}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (
+                          event.altKey &&
+                          (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                        ) {
+                          // A record has no place to move to; the keys stay the list's, never chat's next unread.
+                          event.preventDefault();
+                          return;
+                        }
+                        if (event.key !== 'Enter') return;
+                        event.preventDefault();
+                        open();
+                      }}
+                      className={cn(
+                        attributes.className,
+                        'cursor-default hover:bg-table-hover focus-visible:-outline-offset-focus',
+                      )}
+                    >
+                      <DoneRowCells
+                        place="list"
+                        item={item}
+                        project={projectOf(item)}
+                        health={item.projectId === null ? undefined : health.get(item.projectId)}
+                        today={today}
+                        keyWidth={keyColumn.width}
+                      />
+                    </div>
+                  );
+                }
+                if (line.kind === 'head') {
+                  const dropping =
+                    target !== null &&
+                    target.section === line.section &&
+                    drag.state?.from !== line.section;
+                  const whole = dropping && target.whole;
+                  const toggle = (): void => {
+                    setCollapsed((was) => {
+                      const next = new Set(was);
+                      if (next.has(line.section)) next.delete(line.section);
+                      else next.add(line.section);
+                      return next;
+                    });
+                  };
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="head"
+                      data-section={line.section}
+                      data-collapsed={String(line.collapsed)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (isChooseAll(event)) {
+                          event.preventDefault();
+                          chooseSection(line.section);
+                          return;
+                        }
+                        if (event.key === 'Escape' && chosen.size > 0) {
+                          event.preventDefault();
+                          clearChosen();
+                          return;
+                        }
+                        if (event.key !== 'Enter' && event.key !== ' ') return;
+                        event.preventDefault();
+                        toggle();
+                      }}
+                      className={cn(
+                        attributes.className,
+                        'group focus-visible:-outline-offset-focus',
+                      )}
+                    >
+                      <div
+                        role="gridcell"
+                        className={cn(
+                          'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
+                          !line.first && 'max-phone:pt-8',
+                          whole && 'bg-table-selected',
+                        )}
+                      >
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          aria-expanded={!line.collapsed}
+                          aria-label={t(
+                            line.collapsed ? 'projects.mine.expand' : 'projects.mine.collapse',
+                            {
+                              section: sectionWords(line.section),
+                            },
+                          )}
+                          onClick={toggle}
+                          className="relative inline-grid size-control shrink-0 place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink max-phone:size-touch"
+                        >
+                          <WorkGlyph
+                            name="chevron"
+                            size="sm"
+                            turned={line.collapsed}
+                            className="transition-transform duration-step ease-standard"
+                          />
+                        </button>
+                        <span
+                          data-group-pill=""
+                          {...(dropping ? { 'data-drop-target': '' } : {})}
+                          className={cn(
+                            pillLook('neutral', 'group'),
+                            'gap-1-75',
+                            dropping && 'outline-focus outline-focus-ring',
+                          )}
+                        >
+                          <SectionMark
+                            section={line.section}
+                            className={cn(
+                              'transition-transform duration-step ease-standard',
+                              dropping && !reduced && '-translate-y-0-5',
+                            )}
+                          />
+                          <span className="truncate">{sectionWords(line.section)}</span>
+                          <span className="tabular-nums">{format.number(line.count)}</span>
+                          <VisuallyHidden>{`, ${t('projects.mine.sectionCount', { count: line.count })}`}</VisuallyHidden>
+                        </span>
+                        {line.section === 'plan' ? (
+                          <span className="mb-1 min-w-0 truncate text-control font-normal text-ink-tertiary max-phone:hidden">
+                            {t('projects.mine.planNote')}
+                          </span>
+                        ) : null}
+                        {canEdit ? (
+                          <WorkIconButton
+                            glyph="plus"
+                            tabIndex={-1}
+                            label={t('projects.mine.addTo', {
+                              section: sectionWords(line.section),
+                            })}
+                            onClick={() => {
+                              if (line.collapsed) toggle();
+                              setAdding(line.section);
+                            }}
+                            className="ml-auto self-center opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:opacity-100"
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                }
+                if (line.kind === 'empty') {
+                  const whole = target !== null && target.section === line.section && target.whole;
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="empty"
+                      data-section={line.section}
+                      className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                    >
+                      <div
+                        role="gridcell"
+                        className={cn(
+                          'flex h-full items-center border-b-hairline border-table-divider pl-11 text-control font-normal text-ink-tertiary max-phone:pl-4',
+                          whole && 'bg-table-selected',
+                        )}
+                      >
+                        {search.trim() !== '' && sections[line.section].length > 0
+                          ? t('projects.mine.noMatch', { search: search.trim() })
+                          : line.section === 'plan'
+                            ? t('projects.mine.emptyPlan')
+                            : t(
+                                phone
+                                  ? 'projects.mine.emptySectionPhone'
+                                  : 'projects.mine.emptySection',
+                              )}
+                      </div>
+                    </div>
+                  );
+                }
+                if (line.kind === 'add') {
+                  const open = adding === line.section;
+                  const made = createIn(line.section, addProject);
+                  return (
+                    <div
+                      {...attributes}
+                      role="row"
+                      data-line="add"
+                      data-section={line.section}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                        event.preventDefault();
+                        setAdding(line.section);
+                      }}
+                      className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                    >
+                      <div
+                        role="gridcell"
+                        className="h-full border-b-hairline border-table-divider"
+                      >
+                        {open ? (
+                          <AddItem
+                            target={made}
+                            depth={1}
+                            insetStart="var(--space-10)"
+                            placeholder={t('projects.mine.addTo', {
+                              section: sectionWords(line.section),
+                            })}
+                            onSaid={noReason}
+                            onClose={(how) => {
+                              setAdding(null);
+                              if (how === 'cancel') handle.current?.focusRow(lines.indexOf(line));
+                            }}
+                            extra={
+                              <ProjectChip
+                                value={addProject}
+                                onChange={setAddProject}
+                                projects={overview.data?.rows ?? []}
+                              />
+                            }
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => {
+                              setAdding(line.section);
+                            }}
+                            className="flex h-full w-full items-center gap-2 pl-11 text-left max-phone:min-h-touch text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text max-phone:pl-4"
+                          >
+                            <WorkGlyph name="plus" />
+                            {t('projects.mine.addTo', { section: sectionWords(line.section) })}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+                const item = line.item;
+                const isCarried = drag.state?.itemId === item.id;
+                const blocked = blockedOf(item.id);
                 return (
                   <div
                     {...attributes}
                     role="row"
-                    data-line="head"
+                    data-line="item"
+                    data-item-row=""
+                    data-item={item.id}
                     data-section={line.section}
-                    data-collapsed={String(line.collapsed)}
+                    data-index={line.index}
+                    aria-selected={chosen.has(item.id)}
+                    onFocus={(event) => {
+                      // The list's own: the row with the tab stop.
+                      attributes.onFocus(event);
+                      if (event.target === event.currentTarget) lastFocused.current = item.id;
+                    }}
+                    onContextMenu={(event) => {
+                      menu.contextMenu(event, mineSubject(item.id, chosen));
+                    }}
+                    onPointerDown={(event) => {
+                      menu.pointerDown(event);
+                      drag.pointerDown(event, {
+                        id: item.id,
+                        section: line.section,
+                        index: line.index,
+                      });
+                    }}
+                    onClick={(event) => {
+                      // A click in what the row opened (its menus, its picker: portaled, yet its React children) is theirs.
+                      if (
+                        !(event.target instanceof Node) ||
+                        !event.currentTarget.contains(event.target)
+                      )
+                        return;
+                      if (drag.consumeClick()) return;
+                      // With rows chosen, a tap on a phone chooses one more (or lets it go), as the bar's sheet is up.
+                      if (phone && chosen.size > 0) {
+                        chooseRow(item.id);
+                        return;
+                      }
+                      if (phone) {
+                        setSheetFor(item.id);
+                        return;
+                      }
+                      actions.open(item);
+                    }}
                     onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (isChooseAll(event)) {
+                      if (event.nativeEvent.isComposing) return;
+                      const own = event.target === event.currentTarget;
+                      // A key on one of the row's own buttons (focus left on Due date by its picker) is still the row's move.
+                      const inRow =
+                        own ||
+                        (event.target instanceof HTMLButtonElement &&
+                          event.currentTarget.contains(event.target));
+                      if (!inRow) return;
+                      if (own && isChooseAll(event)) {
                         event.preventDefault();
                         chooseSection(line.section);
                         return;
                       }
-                      if (event.key === 'Escape' && chosen.size > 0) {
+                      if (
+                        own &&
+                        event.shiftKey &&
+                        !event.altKey &&
+                        !event.metaKey &&
+                        !event.ctrlKey &&
+                        (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                      ) {
+                        // Taken from the list, whose arrows would stop on headings and add lines.
                         event.preventDefault();
-                        clearChosen();
+                        event.stopPropagation();
+                        extendFrom(item.id, event.key === 'ArrowUp' ? 'up' : 'down');
                         return;
                       }
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      toggle();
+                      const command = event.metaKey || event.ctrlKey;
+                      if (
+                        event.altKey &&
+                        !command &&
+                        !event.shiftKey &&
+                        (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                      ) {
+                        // Always taken here: elsewhere Alt+arrow is chat's next unread (manifest, addendum A5).
+                        event.preventDefault();
+                        // One press, one place: a held key repeats faster than the person's write budget (10 a second).
+                        if (event.repeat) return;
+                        stepFrom(item, event.key === 'ArrowUp' ? 'up' : 'down');
+                        return;
+                      }
+                      if (!own || command || event.altKey) return;
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        actions.open(item);
+                      } else if (event.key === ' ') {
+                        event.preventDefault();
+                        chooseRow(item.id, event.shiftKey);
+                      } else if (event.key === 'Escape' && chosen.size > 0) {
+                        // The chosen rows go first; a second Escape is the page's again.
+                        event.preventDefault();
+                        clearChosen();
+                      } else if (
+                        (event.key === 'm' || event.key === 'M') &&
+                        keys.allowed(event.key)
+                      ) {
+                        event.preventDefault();
+                        if (phone) setSheetFor(item.id);
+                        else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
+                      } else if (isMenuKey(event)) {
+                        // The row's menu: on a phone its sheet, at a desk its context menu, under the row (D-417).
+                        event.preventDefault();
+                        if (phone) setSheetFor(item.id);
+                        else menu.openUnder(event.currentTarget, mineSubject(item.id, chosen));
+                      }
                     }}
                     className={cn(
                       attributes.className,
                       'group focus-visible:-outline-offset-focus',
+                      !phone && 'cursor-default',
+                      chosen.has(item.id)
+                        ? 'bg-table-selected hover:bg-table-selected-hover'
+                        : 'hover:bg-table-hover',
+                      // The row whose context menu is open stays marked while the pointer is in the menu.
+                      menu.target?.open === true &&
+                        menu.target.subject.itemId === item.id &&
+                        !chosen.has(item.id) &&
+                        'bg-table-hover',
                     )}
+                    // The carried row's place, dimmed while its copy is under the pointer (spec §3).
+                    style={
+                      isCarried ? { ...attributes.style, opacity: CARRIED_DIM } : attributes.style
+                    }
                   >
                     <div
-                      role="gridcell"
-                      className={cn(
-                        'flex h-full items-end gap-3 border-b-hairline border-table-divider pr-3 pb-2 pl-3 transition-colors duration-hover ease-standard max-phone:min-h-touch max-phone:items-center max-phone:pb-0 max-phone:pl-1',
-                        !line.first && 'max-phone:pt-8',
-                        whole && 'bg-table-selected',
-                      )}
+                      ref={(element) => {
+                        if (element === null) inner.current.delete(item.id);
+                        else inner.current.set(item.id, element);
+                      }}
+                      className="h-full"
                     >
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-expanded={!line.collapsed}
-                        aria-label={t(
-                          line.collapsed ? 'projects.mine.expand' : 'projects.mine.collapse',
-                          {
-                            section: sectionWords(line.section),
-                          },
-                        )}
-                        onClick={toggle}
-                        className="relative inline-grid size-control shrink-0 place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink max-phone:size-touch"
-                      >
-                        <WorkGlyph
-                          name="chevron"
-                          size="sm"
-                          turned={line.collapsed}
-                          className="transition-transform duration-step ease-standard"
-                        />
-                      </button>
-                      <span
-                        data-group-pill=""
-                        {...(dropping ? { 'data-drop-target': '' } : {})}
-                        className={cn(
-                          pillLook('neutral', 'group'),
-                          'gap-1-75',
-                          dropping && 'outline-focus outline-focus-ring',
-                        )}
-                      >
-                        <SectionMark
-                          section={line.section}
-                          className={cn(
-                            'transition-transform duration-step ease-standard',
-                            dropping && !reduced && '-translate-y-0-5',
-                          )}
-                        />
-                        <span className="truncate">{sectionWords(line.section)}</span>
-                        <span className="tabular-nums">{format.number(line.count)}</span>
-                        <VisuallyHidden>{`, ${t('projects.mine.sectionCount', { count: line.count })}`}</VisuallyHidden>
-                      </span>
-                      {line.section === 'plan' ? (
-                        <span className="mb-1 min-w-0 truncate text-control font-normal text-ink-tertiary max-phone:hidden">
-                          {t('projects.mine.planNote')}
-                        </span>
-                      ) : null}
-                      {canEdit ? (
-                        <WorkIconButton
-                          glyph="plus"
-                          tabIndex={-1}
-                          label={t('projects.mine.addTo', { section: sectionWords(line.section) })}
-                          onClick={() => {
-                            if (line.collapsed) toggle();
-                            setAdding(line.section);
-                          }}
-                          className="ml-auto self-center opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:opacity-100"
-                        />
-                      ) : null}
+                      <MyWorkRow
+                        item={item}
+                        project={projectOf(item)}
+                        health={item.projectId === null ? undefined : health.get(item.projectId)}
+                        section={line.section}
+                        counts={counts}
+                        today={today}
+                        blockedCount={blocked?.count ?? 0}
+                        firstBlocker={blocked === undefined ? '' : blockerWords(blocked.first)}
+                        canEdit={canEdit}
+                        chosen={chosen.has(item.id)}
+                        reduced={reduced}
+                        moveAsked={moveAsked.id === item.id ? moveAsked.n : 0}
+                        keyWidth={keyColumn.width}
+                        actions={actions}
+                      />
                     </div>
                   </div>
                 );
-              }
-              if (line.kind === 'empty') {
-                const whole = target !== null && target.section === line.section && target.whole;
-                return (
-                  <div
-                    {...attributes}
-                    role="row"
-                    data-line="empty"
-                    data-section={line.section}
-                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
-                  >
-                    <div
-                      role="gridcell"
-                      className={cn(
-                        'flex h-full items-center border-b-hairline border-table-divider pl-11 text-control font-normal text-ink-tertiary max-phone:pl-4',
-                        whole && 'bg-table-selected',
-                      )}
-                    >
-                      {search.trim() !== '' && sections[line.section].length > 0
-                        ? t('projects.mine.noMatch', { search: search.trim() })
-                        : line.section === 'plan'
-                          ? t('projects.mine.emptyPlan')
-                          : t(
-                              phone
-                                ? 'projects.mine.emptySectionPhone'
-                                : 'projects.mine.emptySection',
-                            )}
-                    </div>
-                  </div>
-                );
-              }
-              if (line.kind === 'add') {
-                const open = adding === line.section;
-                const made = createIn(line.section, addProject);
-                return (
-                  <div
-                    {...attributes}
-                    role="row"
-                    data-line="add"
-                    data-section={line.section}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-                      event.preventDefault();
-                      setAdding(line.section);
-                    }}
-                    className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
-                  >
-                    <div role="gridcell" className="h-full border-b-hairline border-table-divider">
-                      {open ? (
-                        <AddItem
-                          target={made}
-                          depth={1}
-                          insetStart="var(--space-10)"
-                          placeholder={t('projects.mine.addTo', {
-                            section: sectionWords(line.section),
-                          })}
-                          onSaid={noReason}
-                          onClose={(how) => {
-                            setAdding(null);
-                            if (how === 'cancel') handle.current?.focusRow(lines.indexOf(line));
-                          }}
-                          extra={
-                            <ProjectChip
-                              value={addProject}
-                              onChange={setAddProject}
-                              projects={overview.data?.rows ?? []}
-                            />
-                          }
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onClick={() => {
-                            setAdding(line.section);
-                          }}
-                          className="flex h-full w-full items-center gap-2 pl-11 text-left max-phone:min-h-touch text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text max-phone:pl-4"
-                        >
-                          <WorkGlyph name="plus" />
-                          {t('projects.mine.addTo', { section: sectionWords(line.section) })}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              }
-              const item = line.item;
-              const isCarried = drag.state?.itemId === item.id;
-              const blocked = blockedOf(item.id);
-              return (
-                <div
-                  {...attributes}
-                  role="row"
-                  data-line="item"
-                  data-item-row=""
-                  data-item={item.id}
-                  data-section={line.section}
-                  data-index={line.index}
-                  aria-selected={chosen.has(item.id)}
-                  onFocus={(event) => {
-                    // The list's own: the row with the tab stop.
-                    attributes.onFocus(event);
-                    if (event.target === event.currentTarget) lastFocused.current = item.id;
-                  }}
-                  onContextMenu={(event) => {
-                    menu.contextMenu(event, mineSubject(item.id, chosen));
-                  }}
-                  onPointerDown={(event) => {
-                    menu.pointerDown(event);
-                    drag.pointerDown(event, {
-                      id: item.id,
-                      section: line.section,
-                      index: line.index,
-                    });
-                  }}
-                  onClick={(event) => {
-                    // A click in what the row opened (its menus, its picker: portaled, yet its React children) is theirs.
-                    if (
-                      !(event.target instanceof Node) ||
-                      !event.currentTarget.contains(event.target)
-                    )
-                      return;
-                    if (drag.consumeClick()) return;
-                    // With rows chosen, a tap on a phone chooses one more (or lets it go), as the bar's sheet is up.
-                    if (phone && chosen.size > 0) {
-                      chooseRow(item.id);
-                      return;
-                    }
-                    if (phone) {
-                      setSheetFor(item.id);
-                      return;
-                    }
-                    actions.open(item);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    const own = event.target === event.currentTarget;
-                    // A key on one of the row's own buttons (focus left on Due date by its picker) is still the row's move.
-                    const inRow =
-                      own ||
-                      (event.target instanceof HTMLButtonElement &&
-                        event.currentTarget.contains(event.target));
-                    if (!inRow) return;
-                    if (own && isChooseAll(event)) {
-                      event.preventDefault();
-                      chooseSection(line.section);
-                      return;
-                    }
-                    if (
-                      own &&
-                      event.shiftKey &&
-                      !event.altKey &&
-                      !event.metaKey &&
-                      !event.ctrlKey &&
-                      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-                    ) {
-                      // Taken from the list, whose arrows would stop on headings and add lines.
-                      event.preventDefault();
-                      event.stopPropagation();
-                      extendFrom(item.id, event.key === 'ArrowUp' ? 'up' : 'down');
-                      return;
-                    }
-                    const command = event.metaKey || event.ctrlKey;
-                    if (
-                      event.altKey &&
-                      !command &&
-                      !event.shiftKey &&
-                      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-                    ) {
-                      // Always taken here: elsewhere Alt+arrow is chat's next unread (manifest, addendum A5).
-                      event.preventDefault();
-                      // One press, one place: a held key repeats faster than the person's write budget (10 a second).
-                      if (event.repeat) return;
-                      stepFrom(item, event.key === 'ArrowUp' ? 'up' : 'down');
-                      return;
-                    }
-                    if (!own || command || event.altKey) return;
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      actions.open(item);
-                    } else if (event.key === ' ') {
-                      event.preventDefault();
-                      chooseRow(item.id, event.shiftKey);
-                    } else if (event.key === 'Escape' && chosen.size > 0) {
-                      // The chosen rows go first; a second Escape is the page's again.
-                      event.preventDefault();
-                      clearChosen();
-                    } else if (
-                      (event.key === 'm' || event.key === 'M') &&
-                      keys.allowed(event.key)
-                    ) {
-                      event.preventDefault();
-                      if (phone) setSheetFor(item.id);
-                      else setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
-                    } else if (isMenuKey(event)) {
-                      // The row's menu: on a phone its sheet, at a desk its context menu, under the row (D-417).
-                      event.preventDefault();
-                      if (phone) setSheetFor(item.id);
-                      else menu.openUnder(event.currentTarget, mineSubject(item.id, chosen));
-                    }
-                  }}
-                  className={cn(
-                    attributes.className,
-                    'group focus-visible:-outline-offset-focus',
-                    !phone && 'cursor-default',
-                    chosen.has(item.id)
-                      ? 'bg-table-selected hover:bg-table-selected-hover'
-                      : 'hover:bg-table-hover',
-                    // The row whose context menu is open stays marked while the pointer is in the menu.
-                    menu.target?.open === true &&
-                      menu.target.subject.itemId === item.id &&
-                      !chosen.has(item.id) &&
-                      'bg-table-hover',
-                  )}
-                  // The carried row's place, dimmed while its copy is under the pointer (spec §3).
-                  style={
-                    isCarried ? { ...attributes.style, opacity: CARRIED_DIM } : attributes.style
+              }}
+            />
+            {chosen.size > 0 ? (
+              <MyWorkBar
+                items={chosenItems}
+                canEdit={canEdit}
+                bulk={bulk}
+                onSettled={(sent, failed, hadFocus) => {
+                  const changed = sent.filter((itemId) => !failed.includes(itemId));
+                  const left = [...chosen].filter((itemId) => !changed.includes(itemId));
+                  // The focus is on the bar, about to go with it, or the bar is gone already (its rows left the list as each was
+                  // done): it is put on a row. A focus the person moved elsewhere meanwhile is left where it is.
+                  const focused = document.activeElement;
+                  const lost =
+                    focused === null ||
+                    focused === document.body ||
+                    focused.closest('[data-selection-bar]') !== null;
+                  if (hadFocus && left.length === 0 && lost) {
+                    const first = lines.findIndex(
+                      (line) => line.kind === 'item' && sent.includes(line.item.id),
+                    );
+                    setRefocusAt(Math.max(first, 0));
                   }
-                >
-                  <div
-                    ref={(element) => {
-                      if (element === null) inner.current.delete(item.id);
-                      else inner.current.set(item.id, element);
-                    }}
-                    className="h-full"
-                  >
-                    <MyWorkRow
-                      item={item}
-                      project={projectOf(item)}
-                      health={item.projectId === null ? undefined : health.get(item.projectId)}
-                      section={line.section}
-                      counts={counts}
-                      today={today}
-                      blockedCount={blocked?.count ?? 0}
-                      firstBlocker={blocked === undefined ? '' : blockerWords(blocked.first)}
-                      canEdit={canEdit}
-                      chosen={chosen.has(item.id)}
-                      reduced={reduced}
-                      moveAsked={moveAsked.id === item.id ? moveAsked.n : 0}
-                      keyWidth={keyColumn.width}
-                      actions={actions}
-                    />
-                  </div>
-                </div>
-              );
-            }}
-          />
-          {chosen.size > 0 ? (
-            <MyWorkBar
-              items={chosenItems}
-              canEdit={canEdit}
-              bulk={bulk}
-              onSettled={(sent, failed, hadFocus) => {
-                const changed = sent.filter((itemId) => !failed.includes(itemId));
-                const left = [...chosen].filter((itemId) => !changed.includes(itemId));
-                // The focus is on the bar, about to go with it, or the bar is gone already (its rows left the list as each was
-                // done): it is put on a row. A focus the person moved elsewhere meanwhile is left where it is.
-                const focused = document.activeElement;
-                const lost =
-                  focused === null ||
-                  focused === document.body ||
-                  focused.closest('[data-selection-bar]') !== null;
-                if (hadFocus && left.length === 0 && lost) {
-                  const first = lines.findIndex(
-                    (line) => line.kind === 'item' && sent.includes(line.item.id),
-                  );
-                  setRefocusAt(Math.max(first, 0));
-                }
-                letGo(changed);
-              }}
-              onClear={() => {
-                const first = lines.find((line) => line.kind === 'item');
-                const back =
-                  lastFocused.current !== null && chosen.has(lastFocused.current)
-                    ? lastFocused.current
-                    : first?.kind === 'item'
-                      ? first.item.id
-                      : null;
-                clearChosen();
-                if (back !== null) setFollow(back);
-              }}
-            />
-          ) : null}
-          {menu.target === null ? null : (
-            <MyWorkContextMenu
-              menu={menu}
-              target={menu.target}
-              itemOf={(itemId) => byId.get(itemId)}
-              nameOf={nameOf}
-              keyOf={(item) => {
-                const project = projectOf(item);
-                return project === undefined || item.number === null
-                  ? null
-                  : itemKeyOf(project.detail.key, item.number);
-              }}
-              canEdit={canEdit}
-              projectOf={projectOf}
-              actions={actions}
-              bulk={bulk}
-              askMove={(item) => {
-                setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
-              }}
-              letGo={letGo}
-            />
-          )}
-          <BlockedTip root={listBox} entryOf={blockedOf} />
-          {target !== null && target.lineTop !== null ? (
-            // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
-            <div
-              aria-hidden="true"
-              data-drop-line=""
-              className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring before:absolute before:top-1/2 before:right-full before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
-              style={{ top: target.lineTop }}
-            />
-          ) : null}
+                  letGo(changed);
+                }}
+                onClear={() => {
+                  const first = lines.find((line) => line.kind === 'item');
+                  const back =
+                    lastFocused.current !== null && chosen.has(lastFocused.current)
+                      ? lastFocused.current
+                      : first?.kind === 'item'
+                        ? first.item.id
+                        : null;
+                  clearChosen();
+                  if (back !== null) setFollow(back);
+                }}
+              />
+            ) : null}
+            {menu.target === null ? null : (
+              <MyWorkContextMenu
+                menu={menu}
+                target={menu.target}
+                itemOf={(itemId) => byId.get(itemId)}
+                nameOf={nameOf}
+                keyOf={(item) => {
+                  const project = projectOf(item);
+                  return project === undefined || item.number === null
+                    ? null
+                    : itemKeyOf(project.detail.key, item.number);
+                }}
+                canEdit={canEdit}
+                projectOf={projectOf}
+                actions={actions}
+                bulk={bulk}
+                askMove={(item) => {
+                  setMoveAsked((was) => ({ id: item.id, n: was.n + 1 }));
+                }}
+                letGo={letGo}
+              />
+            )}
+            <BlockedTip root={listBox} entryOf={blockedOf} />
+            {target !== null && target.lineTop !== null ? (
+              // Where the carried row lands: a 2px line in the focus colour with an end dot, across the title column on.
+              <div
+                aria-hidden="true"
+                data-drop-line=""
+                className="pointer-events-none absolute right-3 left-3 z-sticky h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring before:absolute before:top-1/2 before:right-full before:size-2 before:-translate-y-1/2 before:rounded-pill before:border-marker before:border-focus-ring before:bg-table-surface"
+                style={{ top: target.lineTop }}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
       {drag.state !== null && carried !== undefined ? (

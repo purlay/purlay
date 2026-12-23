@@ -16,6 +16,7 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { barAtFoot } from '../../../ui/window-foot';
 import { tokenPixels } from '../views/row-parts';
+import { showInPage } from './show-in-page';
 import { WorkButton, WorkIconButton } from './work-button';
 
 /** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
@@ -39,12 +40,11 @@ export const barRoomPixels = (): number =>
   2 * tokenPixels('--space-6') + 2 * tokenPixels('--space-2') + tokenPixels('--size-control');
 
 /**
- * The bar's `ref`. It floats at its list's foot, which in a short window stands past the window's: a project's screen, the
- * one that scrolls, is scrolled to it (#1875), and then it says where it stands. Elsewhere nothing moves: a page that clips
- * has no way back.
+ * The bar's `ref`. It floats at its list's foot, which in a short window stands past the window's: a page that scrolls is
+ * scrolled to it, and then it says where it stands.
  */
 const standInWindow = (bar: HTMLElement | null): (() => void) | undefined => {
-  if (bar?.closest('[data-screen="project"]') != null) bar.scrollIntoView({ block: 'nearest' });
+  showInPage(bar);
   return barAtFoot(bar);
 };
 

@@ -1,10 +1,10 @@
 /**
- * A project's screen in a short window (#1875, D-492), end to end: at 200 % zoom (720 × 450), on a short desk window, on a
- * phone on its side and at 400 % (360 × 225) each view keeps 340 px (a phone's 280), or the whole of the scrolled area where
- * that is less, and the screen scrolls to all of it; with room to spare the screen does not scroll.
+ * A project's screen (#1875) and My work (#2479) in a short window (D-492), end to end: at 200 % zoom (720 × 450), on a short
+ * desk window, on a phone on its side and at 400 % (360 × 225) each view keeps 340 px (a phone's 280), or the whole of the
+ * scrolled area where that is less, and the screen scrolls to all of it; with room to spare the screen does not scroll.
  */
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, type Newcomer } from './fixtures';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 import { addItem, makeProject } from './projects-world';
 
@@ -14,6 +14,7 @@ const PHONE_FLOOR = 280;
 const PHONE = 640;
 /** Enough rows that every view has more than it shows. */
 const ITEMS = 24;
+const MINE = 14;
 
 const SHORT = [
   { width: 720, height: 450 },
@@ -33,8 +34,8 @@ const scroller = (page: Page): Locator =>
  * Lays the screen out as the older browsers served do (Chrome before 129, Firefox before 133, Safari before 18.4; D-113): a
  * size container there holds its `fixed` descendants too.
  */
-const contain = (page: Page): Promise<void> =>
-  viewBox(page).evaluate((view) => {
+const contain = (inside: Locator): Promise<void> =>
+  inside.evaluate((view) => {
     for (let at = view.parentElement; at !== null; at = at.parentElement)
       if (getComputedStyle(at).containerType !== 'normal') at.style.contain = 'layout';
   });
@@ -118,7 +119,7 @@ test.describe('a project’s screen in a short window (#1875)', () => {
         expect((frame?.y ?? 0) + (frame?.height ?? 0), at).toBeLessThanOrEqual(size.height + 0.5);
         // What the view holds still to the window (a phone's chosen rows' sheet, a carried row) is placed by the window, in
         // an older browser too.
-        await contain(page);
+        await contain(viewBox(page));
         expect(
           await viewBox(page).evaluate((one) => {
             const probe = one.appendChild(document.createElement('i'));
@@ -245,7 +246,7 @@ test.describe('a project’s screen in a short window (#1875)', () => {
     // The whole List is in the window now, and its edge scrolls it.
     await expect.poll(() => grid.evaluate((one) => one.scrollTop)).toBeGreaterThan(200);
     // The carried copy is drawn at the pointer, in an older browser too.
-    await contain(page);
+    await contain(viewBox(page));
     const copy = await page.locator('.fixed.z-popover').boundingBox();
     expect(Math.abs((copy?.y ?? 0) + (copy?.height ?? 0) / 2 - 598)).toBeLessThan(
       copy?.height ?? 0,
@@ -298,7 +299,7 @@ test.describe('a project’s screen in a short window (#1875)', () => {
       clientX: box.x + 40,
       clientY: box.y + 10,
     });
-    await contain(page);
+    await contain(viewBox(page));
     await expect
       .poll(async () => {
         const bar = await page.locator('[data-selection-bar]').boundingBox();
@@ -408,5 +409,137 @@ test.describe('a project’s screen in a short window (#1875)', () => {
     await expect.poll(() => param(page, 'item')).not.toBeNull();
     await page.reload();
     await expect(page.getByRole('complementary', { name: /Saha işi 1/ })).toBeInViewport();
+  });
+});
+
+test.describe('My work in a short window (#2479)', () => {
+  /** A person with work of their own, in a workspace nothing else writes to, and their page. */
+  const mine = async (
+    newcomer: (label: string) => Promise<Newcomer>,
+    count = MINE,
+  ): Promise<Page> => {
+    const person = await newcomer('mine-short');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Short mine',
+      slug: `short-mine-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    for (let at = 1; at <= count; at += 1)
+      await person.api.post(`/api/workspaces/${workspace.id}/work-items`, {
+        title: `Saha işi ${String(at)}`,
+        assigneeId: person.userId,
+      });
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
+    await expect(page.locator('[data-item-row]').first()).toBeVisible();
+    return page;
+  };
+  const listRoom = (page: Page): Locator => page.getByRole('grid').locator('../../..');
+  const screen = (page: Page): Locator => page.locator('[data-page-scrolls]');
+  const beyond = (page: Page): Promise<number> =>
+    screen(page).evaluate((one) => one.scrollHeight - one.clientHeight);
+
+  test('the list keeps its room, the screen scrolls to it, and with room to spare it stays still @look', async ({
+    newcomer,
+  }) => {
+    const page = await mine(newcomer);
+    for (const size of SHORT) {
+      const at = `${String(size.width)}×${String(size.height)}`;
+      await page.setViewportSize(size);
+      await expect
+        .poll(async () => {
+          const box = Math.round((await listRoom(page).boundingBox())?.height ?? 0);
+          const shown = await screen(page).evaluate((one) => one.clientHeight);
+          return box - Math.min(size.width < PHONE ? PHONE_FLOOR : FLOOR, shown);
+        }, at)
+        .toBeGreaterThanOrEqual(0);
+      await screen(page).evaluate((one) => {
+        one.scrollTop = one.scrollHeight;
+      });
+      const box = await listRoom(page).boundingBox();
+      expect((box?.y ?? 0) + (box?.height ?? 0), at).toBeLessThanOrEqual(size.height + 0.5);
+      await contain(listRoom(page));
+      expect(
+        await listRoom(page).evaluate((one) => {
+          const probe = one.appendChild(document.createElement('i'));
+          probe.style.cssText = 'position:fixed;bottom:0;left:0;width:1px;height:1px';
+          const { bottom, left } = probe.getBoundingClientRect();
+          probe.remove();
+          return [Math.round(bottom), Math.round(left)];
+        }),
+        at,
+      ).toEqual([size.height, 0]);
+    }
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect.poll(() => beyond(page), String(size.width)).toBe(0);
+    }
+    await page.setViewportSize({ width: 375, height: 667 });
+    for (const at of [0, 1])
+      await expect.poll(() => inSight(page.locator('[data-item-row]').nth(at))).toBe(true);
+  });
+
+  test('a list of two rows ends under them, in its room (D-449)', async ({ newcomer }) => {
+    const page = await mine(newcomer, 2);
+    const frame = page.getByRole('grid').locator('../..');
+    // Every section stands open with its add line, so only a tall window has room past two rows.
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    const grid = page.getByRole('grid');
+    await expect.poll(() => grid.evaluate((one) => one.scrollHeight - one.clientHeight)).toBe(0);
+    await expect.poll(() => beyond(page)).toBe(0);
+    const box = await frame.boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(1100);
+  });
+
+  test('the keys, the chosen rows’ bar and a dragged row stay in the window', async ({
+    newcomer,
+  }) => {
+    const page = await mine(newcomer);
+    await page.setViewportSize({ width: 720, height: 450 });
+    const rows = page.locator('[data-item-row]');
+    await rows.first().focus();
+    for (let step = 0; step < 6; step += 1) await page.keyboard.press('ArrowDown');
+    await expect.poll(() => inSight(page.locator('[data-item-row]:focus'))).toBe(true);
+    await screen(page).evaluate((one) => {
+      one.scrollTop = 0;
+    });
+    await page.keyboard.press(' ');
+    const bar = page.locator('[data-selection-bar]');
+    await expect
+      .poll(async () => {
+        const box = await bar.boundingBox();
+        return box !== null && box.y >= 0 && box.y + box.height <= 450.5;
+      })
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(bar).toHaveCount(0);
+
+    // Here the list is half under the window's foot until the drag brings the screen to it.
+    const grid = page.getByRole('grid');
+    await grid.evaluate((one) => {
+      one.scrollTop = 0;
+    });
+    await screen(page).evaluate((one) => {
+      one.scrollTop = 0;
+    });
+    // The first item's row by its place, not the first drawn: the list is drawn in windows. Hovering brings it into sight.
+    const first = page.locator('[data-item-row][data-index="0"]');
+    await first.hover();
+    const from = await first.boundingBox();
+    if (from === null) throw new Error('no row');
+    await page.mouse.move(from.x + from.width / 3, from.y + from.height / 2);
+    await page.mouse.down();
+    const foot = (): Promise<number> =>
+      grid.evaluate((one) => Math.round(one.getBoundingClientRect().bottom));
+    expect(await foot()).toBeGreaterThan(450);
+    await page.mouse.move(from.x + from.width / 3 + 30, 448, { steps: 8 });
+    // The whole list is in the window now, and its edge scrolls it.
+    await expect.poll(foot).toBeLessThanOrEqual(450);
+    await expect.poll(() => grid.evaluate((one) => one.scrollTop)).toBeGreaterThan(200);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
   });
 });

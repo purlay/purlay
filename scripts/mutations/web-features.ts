@@ -1754,6 +1754,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
+    id: 'projects-my-work-drag-scrolls-the-probe',
+    why: 'a drag at My work’s list edge scrolls the key column’s hidden probe, the box’s first child, and no row past it can be reached (#2479)',
+    file: 'apps/web/src/features/projects/my-work/my-work-drag.ts',
+    find: `box.current?.querySelector<HTMLElement>('[role="grid"]') ?? null;`,
+    replace: '(box.current?.firstElementChild as HTMLElement | null) ?? null;',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'projects-my-work-drop-at-the-last-move',
     why: 'a row of My work let go past the last move the page was told of lands in the slot it had passed (#1952)',
     file: 'apps/web/src/features/projects/my-work/my-work-drag.ts',

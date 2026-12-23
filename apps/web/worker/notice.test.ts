@@ -34,7 +34,7 @@ describe('a push becomes a notice', () => {
     expect(first).toEqual({
       body: sent.body,
       tag: sent.tag,
-      icon: '/favicon.svg',
+      icon: '/icon-192.png',
       renotify: true,
       data: { url: sent.url },
     });

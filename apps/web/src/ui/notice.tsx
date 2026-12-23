@@ -4,9 +4,8 @@
  * where there is one, the next action. It is the shape `UX.md` §8 asks of an empty state — an
  * invitation to act — drawn so none of them reads as a page that forgot its content.
  *
- * `LogoMark` is the product's one drawn object: the Purlay mark on a white tile (D-339), the same
- * picture as the tab's icon and the installed application's. The mark is the owner's artwork, served
- * as it is (`/purlay-mark.svg`); the tile is the `on-accent` token with a hairline, so it stays a shape on
+ * `LogoMark` is the product's one drawn object: the Purlay mark on a white tile (D-339). The mark is the
+ * owner's artwork in its colours for a light ground (`/purlay-mark.svg`, D-485); the tile is the `on-accent` token with a hairline, so it stays a shape on
  * the white card of the light theme as on the dark one. It stands beside a visible title or name on every screen that has
  * it, so it is decoration and says nothing to a screen reader.
  */

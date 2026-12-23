@@ -29,7 +29,10 @@ test('the button gathers and the mark’s three parts join over the page, and th
   playSignInMoment(button, card);
   const layer = document.querySelector('.moment-layer');
   expect(button.style.opacity).toBe('0');
-  expect(layer?.querySelectorAll('path')).toHaveLength(3);
+  // Three parts, the last of two paths: the ribbon's end flies with the ribbon.
+  expect([...(layer?.querySelectorAll('g') ?? [])].map((part) => part.childElementCount)).toEqual([
+    1, 1, 2,
+  ]);
   // Every part's fill is a gradient the layer carries, once, under a name no other drawing has.
   const gradients = [...(layer?.querySelectorAll('defs [id]') ?? [])].map((each) => each.id);
   expect(new Set(gradients).size).toBe(gradients.length);

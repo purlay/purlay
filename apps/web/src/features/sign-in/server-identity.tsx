@@ -31,10 +31,14 @@ export const ServerIdentity = ({
   );
 };
 
-/** The product's mark and name, as the card's brand side and its compact head draw them. */
+/**
+ * The product's mark and name, as the card's brand side and its compact head draw them. The mark stands on the theme's own
+ * ground, so it is drawn in the colours made for it: the style shows the one of the two that fits (D-485).
+ */
 export const Wordmark = (): React.JSX.Element => (
   <div aria-hidden="true" className="sign-in-wordmark flex items-center gap-2-5">
-    <img src="/purlay-mark.svg" alt="" className="size-7" />
+    <img src="/purlay-mark.svg" alt="" data-ground="light" className="size-7" />
+    <img src="/purlay-mark-dark.svg" alt="" data-ground="dark" className="size-7" />
     Purlay
   </div>
 );

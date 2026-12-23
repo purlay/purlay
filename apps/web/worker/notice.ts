@@ -57,7 +57,7 @@ export const optionsOf = (
 ): NotificationOptions & { readonly renotify: true } => ({
   body: notice.body,
   tag: notice.tag,
-  icon: '/favicon.svg',
+  icon: '/icon-192.png',
   renotify: true,
   ...(notice.silent === undefined ? {} : { silent: notice.silent }),
   data: { url: notice.url },

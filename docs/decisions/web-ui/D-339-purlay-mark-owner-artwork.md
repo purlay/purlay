@@ -1,5 +1,7 @@
 # D-339. The Purlay mark is the owner's artwork on a white tile, and a token-built letter no more — amends D-148, D-230
 
+*Amended by D-485: the mark is revised and has a second file for a dark ground, and the tab's icon has no tile.*
+
 **Decided (the owner, 2026-11-26).** The owner supplied the mark as an SVG: three gradient paths on a transparent
 ground. It replaces the white P on an accent tile everywhere the web product shows its identity — the tab's icon, its
 waiting variant, the installed application's pictures, the Home Screen picture and the mark inside the interface.

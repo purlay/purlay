@@ -163,7 +163,7 @@ describe('notices from an open page', () => {
     expect(browser.shown[0]?.options).toEqual({
       body: 'Lunch at noon?',
       tag: 'conversation-1',
-      icon: '/favicon.svg',
+      icon: '/icon-192.png',
       lang: 'tr',
       renotify: true,
     });
@@ -179,14 +179,14 @@ describe('notices from an open page', () => {
       {
         body: 'Lunch at noon?',
         tag: 'conversation-1',
-        icon: '/favicon.svg',
+        icon: '/icon-192.png',
         lang: 'tr',
         renotify: true,
       },
       {
         body: 'another message',
         tag: 'conversation-1',
-        icon: '/favicon.svg',
+        icon: '/icon-192.png',
         lang: 'tr',
         renotify: true,
       },

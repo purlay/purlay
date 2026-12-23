@@ -1744,11 +1744,12 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   nested radius is the outer one less the padding between them: a row's 8 sits in a menu's 12 and its 4px of padding; an
   overlay's 16 would break that, so a menu is not one. Bars and ticks are pills. The interface is flat: regions are told apart by tone, and only what sits above
   something — an overlay, the hover controls, the composer, a card inside a message — has a shadow.
-- **The mark:** the owner's artwork, light blue gradients, on a white tile, the same picture in the tab's
-  icon, the installed application's and the Home Screen's, and on the sign-in, setup and invitation
-  screens through the one component, `LogoMark`. The tile is the `on-accent` token, so it is a clear shape
-  on the light neutral and on the dark navy alike; the mark's own colours are the brand's and the only
-  colours in the product that no token names (D-339).
+- **The mark:** the owner's artwork, in blue gradients, one drawing with a set of colours for a light ground and one for a
+  dark ground. The setup and invitation screens show it on a white tile through the one component, `LogoMark`; the tile is
+  the `on-accent` token, so it is a clear shape in every theme. The sign-in's wordmark stands on the theme's own ground and
+  takes the colours made for it. The installed application's and the Home Screen's pictures have a light ground of their
+  own, and the tab's icon is a small flat drawing that follows the browser's scheme. The mark's colours are the brand's and
+  the only colours in the product that no token names (D-339, D-485).
 
 ---
 

@@ -103,7 +103,7 @@ const SentRow = ({
             <Place channel={channel} thread={message.parentId !== null} />
             <time
               dateTime={message.createdAt}
-              className="ml-auto shrink-0 font-mono text-caption text-ink-muted"
+              className="ml-auto shrink-0 text-caption text-ink-muted tabular-nums"
             >
               {format.time(message.createdAt, clock.now())}
             </time>

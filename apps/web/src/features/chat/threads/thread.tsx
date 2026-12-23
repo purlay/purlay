@@ -236,6 +236,7 @@ const ThreadPanelView = ({
     <aside
       ref={panel}
       id={THREAD_PANEL_ID}
+      data-side-panel=""
       data-thread-root={rootId}
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
@@ -246,7 +247,7 @@ const ThreadPanelView = ({
           ref={heading}
           id={headingId}
           tabIndex={-1}
-          className="min-w-0 truncate text-title font-semibold text-ink"
+          className="min-w-0 truncate rounded-sm text-title font-semibold text-ink"
         >
           {t('thread.panel.title')}{' '}
           <span className="font-normal text-ink-muted">{`· ${channelLabel}`}</span>

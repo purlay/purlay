@@ -1,5 +1,7 @@
 # D-380. Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind
 
+*Amended by D-476: the primary's fill, its ring and a destructive button's are Chat's, Settings' and the sign-in's too.*
+
 *Amended by D-385: the toolbar's New item and its menu's kinds open the New item dialog in full; C and the add lines stay the quick row.*
 
 **Decided (the owner, 2026-12-04).** The owner called the toolbar's New item ugly. The buttons design (buttons v1, the 22:14

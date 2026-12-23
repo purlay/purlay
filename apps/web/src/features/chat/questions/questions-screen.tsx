@@ -94,7 +94,7 @@ const Header = ({ narrowed }: { readonly narrowed: string | null }): React.JSX.E
     joined[0];
   const count =
     open !== null && open.count > 0 ? (
-      <span className="font-mono text-caption text-warning-text">
+      <span className="text-caption text-warning-text tabular-nums">
         {format.number(open.count)}
         {open.more && '+'}
       </span>
@@ -262,7 +262,7 @@ const QuestionRow = ({
             </span>
             <time
               dateTime={question.createdAt}
-              className="shrink-0 font-mono text-caption text-ink-muted"
+              className="shrink-0 text-caption text-ink-muted tabular-nums"
             >
               {format.time(question.createdAt, now)}
             </time>

@@ -26,6 +26,7 @@ import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { IconButton } from '../../../ui/icon-button';
 import { SlideTrack } from '../../../ui/slide-track';
+import { titleButtonClasses, titleClasses } from './header-title';
 import { NotificationLevelMenu } from './notification-level-menu';
 import { PanelControls } from './panel-controls';
 import { PeerHeading } from '../profile/peer-heading';
@@ -157,10 +158,10 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
         {group ? (
           <>
             {/* A group's people open its details (D-127); a conversation of two has none. */}
-            <h1 className="min-w-0 truncate text-title text-ink">
+            <h1 className={titleClasses}>
               <button
                 type="button"
-                className="max-w-full truncate rounded-sm transition-colors duration-hover ease-standard hover:text-accent-text"
+                className={titleButtonClasses}
                 onClick={() => {
                   setDetails(true);
                 }}
@@ -192,10 +193,10 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
         ) : (
           <>
             {/* The name opens the channel's details (D-123); the heading's name stays the channel's. */}
-            <h1 className="min-w-0 truncate text-title text-ink">
+            <h1 className={titleClasses}>
               <button
                 type="button"
-                className="max-w-full truncate rounded-sm transition-colors duration-hover ease-standard hover:text-accent-text"
+                className={titleButtonClasses}
                 onClick={() => {
                   setDetails(true);
                 }}
@@ -274,7 +275,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
             {/* A space the eye does not need but the text does: what is shown reads as its name. */}
             {openText !== null && ' '}
             {openText !== null && (
-              <span className="font-mono text-caption text-warning-text">{openText}</span>
+              <span className="text-caption text-warning-text tabular-nums">{openText}</span>
             )}
           </Link>
         </SlideTrack>
@@ -282,10 +283,11 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
       {/* What the header does, in one group at one spacing: the panels it opens, then how this
           channel notifies and who is in it, set apart by a hairline. */}
       {/* Equal room either side of the views track keeps it where it is on the questions screen too,
-          so changing views moves nothing but the mark. */}
+          so changing views moves nothing but the mark. On a narrow window they touch, and the last is filled: the ring is
+          drawn inward there, or the filled one covers its neighbour's side of it. */}
       <div
         className={cn(
-          'flex items-center justify-end gap-1 max-narrow:gap-0',
+          'flex items-center justify-end gap-1 max-narrow:gap-0 max-narrow:*:focus-visible:-outline-offset-focus',
           views && !beside ? 'flex-1 basis-0 max-narrow:flex-none' : 'shrink-0',
         )}
       >

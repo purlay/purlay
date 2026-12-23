@@ -12,4 +12,4 @@ export const headingClasses = 'text-label font-semibold text-ink';
 
 /** A field the person types in: the edge, ground and inset `ui/text-field` gives a text field. */
 export const fieldClasses =
-  'w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 text-body text-ink placeholder:text-ink-muted read-only:bg-surface-200 max-narrow:text-title max-narrow:font-normal';
+  'w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 text-body text-ink placeholder:text-ink-placeholder read-only:bg-surface-200 max-narrow:text-title max-narrow:font-normal';

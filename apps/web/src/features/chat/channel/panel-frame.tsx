@@ -75,6 +75,7 @@ export const PanelFrame = ({
     <aside
       ref={focus.panelRef}
       id={id}
+      data-side-panel=""
       aria-labelledby={focus.headingId}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;

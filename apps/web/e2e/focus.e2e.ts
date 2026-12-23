@@ -421,7 +421,12 @@ test.describe('focus', () => {
     await page.goto(made.path);
     await shellReady(page);
     /** The ring of the focused control and the fill it is drawn on: both rings here are inset, so the fill is all they lie on. */
-    const onItsFill = async (): Promise<{ style: string; offset: string; ratio: number }> => {
+    const onItsFill = async (): Promise<{
+      style: string;
+      offset: string;
+      ratio: number;
+      onGround: number;
+    }> => {
       const drawn = await page.evaluate(() => {
         const element = document.activeElement;
         if (element === null) throw new Error('nothing is focused');
@@ -434,17 +439,24 @@ test.describe('focus', () => {
             .map((channel) => Number(channel).toString(16).padStart(2, '0'))
             .join('')}`;
         };
+        // What the control lies on: the first ground above it that is painted.
+        let under = element.parentElement;
+        while (under !== null && getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)')
+          under = under.parentElement;
+        if (under === null) throw new Error('nothing is painted under the control');
         return {
           style: style.outlineStyle,
           offset: style.outlineOffset,
           ring: hex(style.outlineColor),
           fill: hex(style.backgroundColor),
+          ground: hex(getComputedStyle(under).backgroundColor),
         };
       });
       return {
         style: drawn.style,
         offset: drawn.offset,
         ratio: contrastRatio(drawn.ring, drawn.fill),
+        onGround: contrastRatio(drawn.ring, drawn.ground),
       };
     };
 
@@ -472,11 +484,30 @@ test.describe('focus', () => {
     await page.keyboard.press('Space');
     await expect(box).toBeChecked();
     const checked = await onItsFill();
+    // On the box with no gap, so it touches the fill and lies on the ground around it: it shows on both.
     expect({ style: checked.style, offset: checked.offset }).toEqual({
       style: 'solid',
-      offset: '-2px',
+      offset: '0px',
     });
     expect(checked.ratio, 'a checked box').toBeGreaterThanOrEqual(3);
+    expect(checked.onGround, 'the ground a checked box lies on').toBeGreaterThanOrEqual(3);
+  });
+
+  test('a conversation’s name draws its whole ring on itself, though its heading cuts a long name', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    // The heading cuts a long name short, and it once cut the name's ring away on every side.
+    const name = page.getByRole('heading', { level: 1 }).getByRole('button');
+    await page.keyboard.press('Shift');
+    await name.focus();
+    const ring = await shellRingOfFocused(page);
+    expect({ offset: ring?.offset, cut: ring?.cut }).toEqual({ offset: '0px', cut: [] });
   });
 
   test('in chat the shell’s rail and sidebar head draw the ring on each control, and chat’s own rows keep theirs inward', async ({

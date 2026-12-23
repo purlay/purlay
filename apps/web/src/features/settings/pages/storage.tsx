@@ -61,7 +61,7 @@ export const StorageCard = (): React.JSX.Element => {
       <div className={cardBodyClasses}>
         <div className="flex items-baseline justify-between gap-6 max-narrow:flex-col max-narrow:gap-1">
           <span className="text-label text-ink">{t('storage.label')}</span>
-          <span className="font-mono text-label text-ink">{said}</span>
+          <span className="text-label text-ink tabular-nums">{said}</span>
         </div>
         <div
           role="meter"

@@ -518,7 +518,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
       <ModuleSources onItems={setSourced} from={from} query={sourceQuery} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
-        <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">
+        <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:-outline-offset-focus">
           {onStep === null ? (
             <span
               aria-hidden="true"
@@ -574,7 +574,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
               setFailed(null);
             }}
             onKeyDown={onKeyDown}
-            className="min-w-0 flex-1 truncate bg-transparent text-body text-ink outline-none placeholder:text-ink-muted"
+            className="min-w-0 flex-1 truncate bg-transparent text-body text-ink outline-none placeholder:text-ink-placeholder"
           />
         </div>
       </div>

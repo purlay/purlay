@@ -114,7 +114,7 @@ const FileRow = ({
             {format.time(file.sentAt, now)}
           </time>
           <span aria-hidden="true">·</span>
-          <span className="shrink-0 font-mono">{size}</span>
+          <span className="shrink-0 tabular-nums">{size}</span>
         </span>
         {parentId !== null && (
           <button

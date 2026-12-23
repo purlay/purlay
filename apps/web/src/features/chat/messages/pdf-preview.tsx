@@ -227,7 +227,7 @@ export const PdfPreview = ({
             ))
           )}
         </Select>
-        <span className="font-mono text-caption text-ink-muted">
+        <span className="text-caption text-ink-muted tabular-nums">
           {reader !== null && t('pdf.ofPages', { count: reader.pages })}
         </span>
         <IconButton

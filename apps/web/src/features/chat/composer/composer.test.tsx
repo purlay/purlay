@@ -301,7 +301,7 @@ describe('what it shows', () => {
     expect(card?.contains(box())).toBe(true);
     const send = view.getByRole('button', { name: 'Send' });
     expect(card?.contains(send)).toBe(true);
-    expect(send.className).toContain('bg-accent');
+    expect(send.className).toContain('bg-primary');
   });
 
   test('the key hints are described to a screen reader and never drawn beside the buttons', async () => {

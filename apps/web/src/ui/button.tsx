@@ -36,16 +36,16 @@ const baseClasses =
   'inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border-hairline px-4 text-label transition-colors duration-hover ease-standard disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted';
 
 const variantClasses = {
-  // A filled button's ring is drawn outside it, with its gap: inset, a blue ring on a blue fill was 1.3:1 and unseen. One of the
-  // shell's lone controls (`data-ring-on`) takes no gap, as they all do, and is given the ring that shows on a fill (`work-on-fill`).
+  // The product's one primary fill, as Projects draws it. A filled button's ring sits on it in the ink that shows on a fill
+  // (`work-on-fill`): the blue ring beside the blue fill was not told from it. While it shows, the fill stays at rest, where it is 3:1.
   primary:
-    'border-accent bg-accent text-on-accent shadow-card hover:border-accent-hover hover:bg-accent-hover active:bg-accent-hover active:brightness-90 not-data-ring-on:focus-visible:outline-offset-focus',
+    'work-on-fill border-transparent bg-primary text-on-accent shadow-primary not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   secondary:
     'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 active:bg-border-subtle active:shadow-none',
   ghost:
     'border-transparent text-ink-muted hover:bg-surface-200 hover:text-ink active:bg-border-subtle active:text-ink',
   danger:
-    'border-danger bg-danger text-on-status hover:brightness-90 active:brightness-75 focus-visible:outline-offset-focus',
+    'work-on-fill border-transparent bg-danger-fill text-on-accent not-focus-visible:hover:bg-danger-fill-hover not-focus-visible:active:brightness-90',
   dangerQuiet:
     'border-transparent bg-danger-subtle text-danger-text hover:bg-danger hover:text-on-status active:bg-danger active:text-on-status active:brightness-90',
 } as const;

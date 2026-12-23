@@ -153,7 +153,7 @@ const Chip = ({
         )}
       >
         <span aria-hidden="true">{reaction.emoji}</span>
-        <span aria-hidden="true" className="font-mono">
+        <span aria-hidden="true" className="tabular-nums">
           {format.number(reaction.userIds.length)}
         </span>
       </button>

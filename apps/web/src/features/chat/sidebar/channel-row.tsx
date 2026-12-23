@@ -30,7 +30,7 @@ const rowClasses = (avatar: React.ReactNode): string =>
   );
 
 const incidentClasses =
-  'inline-flex h-badge shrink-0 items-center rounded-pill bg-danger-subtle px-1 font-mono text-caption font-medium text-danger-text';
+  'inline-flex h-badge shrink-0 items-center rounded-pill bg-danger-subtle px-1 text-caption font-medium text-danger-text tabular-nums';
 
 const toneClasses = {
   quiet: 'text-nav-ink-muted hover:bg-nav-hover',

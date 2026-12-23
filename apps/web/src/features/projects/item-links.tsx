@@ -471,6 +471,42 @@ type Refusal =
     }
   | { readonly kind: 'words'; readonly words: string };
 
+/** Why the link was refused; for a cycle, the items that would wait on each other, in order. */
+const RefusalNote = ({ refusal }: { readonly refusal: Refusal }): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div role="alert" className="rounded-row bg-pill-red-bg px-3 py-2 text-meta text-pill-red-ink">
+      {refusal.kind === 'words' ? (
+        refusal.words
+      ) : (
+        <>
+          <b className="font-semibold">{t('projects.links.cycle')}</b>
+          <span className="text-ink-secondary"> {t('projects.links.cycleWhy')}</span>
+          <ol
+            aria-label={t('projects.links.cycleLabel')}
+            className="m-0 mt-2 list-decimal pl-5 text-ink-secondary"
+          >
+            {refusal.path.map((step, at) => (
+              <li key={step.id}>
+                {step.name}
+                <span className="text-ink-tertiary">
+                  {' '}
+                  {t(
+                    at === refusal.path.length - 1
+                      ? 'projects.links.wouldWaitOn'
+                      : 'projects.links.waitsOn',
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <span className="mt-2 block text-ink-secondary">{t('projects.links.cycleFix')}</span>
+        </>
+      )}
+    </div>
+  );
+};
+
 const AddLink = ({
   work,
   item,
@@ -786,42 +822,7 @@ const AddLink = ({
             onKeyDown={onKeyDown}
             className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface max-phone:h-touch"
           />
-          {refusal === null ? null : (
-            <div
-              role="alert"
-              className="rounded-row bg-pill-red-bg px-3 py-2 text-meta text-pill-red-ink"
-            >
-              {refusal.kind === 'words' ? (
-                refusal.words
-              ) : (
-                <>
-                  <b className="font-semibold">{t('projects.links.cycle')}</b>
-                  <span className="text-ink-secondary"> {t('projects.links.cycleWhy')}</span>
-                  <ol
-                    aria-label={t('projects.links.cycleLabel')}
-                    className="m-0 mt-2 list-decimal pl-5 text-ink-secondary"
-                  >
-                    {refusal.path.map((step, at) => (
-                      <li key={step.id}>
-                        {step.name}
-                        <span className="text-ink-tertiary">
-                          {' '}
-                          {t(
-                            at === refusal.path.length - 1
-                              ? 'projects.links.wouldWaitOn'
-                              : 'projects.links.waitsOn',
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                  <span className="mt-2 block text-ink-secondary">
-                    {t('projects.links.cycleFix')}
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+          {refusal === null ? null : <RefusalNote refusal={refusal} />}
           <div
             id={listId}
             role="listbox"

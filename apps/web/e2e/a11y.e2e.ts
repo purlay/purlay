@@ -283,6 +283,8 @@ test.describe('the projects screens', () => {
     await expect(page.getByRole('dialog', { name: /^Items on / })).toBeVisible();
     await expectNoAxe();
     await page.keyboard.press('Escape');
+    // The day has the focus back a frame after its list closes, and N is the day's key.
+    await expect(grid.getByRole('gridcell').nth(10)).toBeFocused();
     await page.keyboard.press('n');
     await expect(page.getByPlaceholder(/^New item due /)).toBeVisible();
     await expectNoAxe();

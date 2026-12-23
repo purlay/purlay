@@ -19,6 +19,7 @@ import {
   type OlderPageQuery,
 } from '@purlay/types';
 import { messageNotFound, requireMessageById, type ChannelContext } from '../channels/guard';
+import { notHiddenBy } from './hidden';
 import { AppError } from '../../../platform/errors';
 import { limitOf } from '../../../platform/pagination';
 
@@ -80,6 +81,14 @@ export const messageVersions = async (
   query: OlderPageQuery,
 ): Promise<MessageVersionPage> => {
   await requireMessageById(executor, userId, messageIdOf);
+  // What the reader is not shown now has no history for them either (D-103, D-478).
+  const shown = await executor
+    .selectFrom('messages')
+    .select('id')
+    .where('id', '=', messageIdOf)
+    .where(notHiddenBy(userId))
+    .executeTakeFirst();
+  if (shown === undefined) throw messageNotFound();
   const limit = limitOf(query);
   let statement = executor
     .selectFrom('message_versions')

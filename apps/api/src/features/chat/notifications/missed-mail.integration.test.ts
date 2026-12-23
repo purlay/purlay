@@ -390,6 +390,20 @@ describe('integration: what keeps a letter from going', () => {
     });
   });
 
+  test('what somebody the reader blocks wrote is never quoted, though it was told before the block', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoomForAda(db);
+      await told(db, room, ago(HOUR_MS), { content: 'unwelcome' });
+      await db
+        .insertInto('person_blocks')
+        .values({ user_id: room.ada, blocked_user_id: room.bob })
+        .execute();
+      const postbox = aPostbox();
+      expect(await run(db, NOW, postbox.send)).toMatchObject({ letters: 0 });
+      expect(postbox.letters).toEqual([]);
+    });
+  });
+
   test('beside one that can be mailed, only that one is quoted', async () => {
     await withRollback(async (db) => {
       const room = await aRoomForAda(db, 'private');

@@ -258,6 +258,9 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   ),
   messages: decided('anonymised', 'window'),
   hidden_messages: decided('deleted', 'with-parent'),
+  // The list goes with the person whose list it is; on somebody else's, an erased person stays under the anonymised
+  // account, or their words would come back to whoever blocked them (D-478 §9).
+  person_blocks: decided('deleted', 'until-removed'),
   message_reminders: decided('deleted', 'until-removed'),
   scheduled_message_attachments: decided('deleted', 'with-parent'),
   scheduled_messages: decided('deleted', 'swept'),

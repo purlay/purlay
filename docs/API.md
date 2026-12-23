@@ -112,6 +112,9 @@ without disclosing it. (D-33)
 | ○ | `PUT` | `/api/me/quiet-hours` | `SetQuietHoursRequest`, `{ quietHours }` or `{ quietHours: null }` → `QuietHoursSetting`. While they hold, on the profile's clock, what would interrupt the caller is kept and counted and held back as Deep Work holds it. `from` later than `to` runs past midnight. Equal ends, or no time zone on the profile, is `400` on `quietHours` (D-234) |
 | ○ | `GET` | `/api/me/missed-mail` | → `MissedMailSetting`, `{ on, available }`: whether the caller asked to be emailed about the mentions and direct messages they have not read, and whether it can be offered — the server has a mail relay and the caller's address is verified (D-240). Chat's: where the server does not run chat, a plain `404 ROUTE_NOT_FOUND` like any unknown path (D-250, D-280 §7) |
 | ○ | `PUT` | `/api/me/missed-mail` | `SetMissedMailRequest`, `{ on }` → `MissedMailSetting`. On counts from now: nothing told before is ever mailed, and on again keeps the first instant. On where it is not `available` is `400` on `on`; off is never refused. While on, the scheduled `mail:missed` sends at most one letter an hour about a mention or a direct message unread for fifteen minutes, held in Deep Work and quiet hours, quoting only what the person can still read (D-240). Chat's: where the server does not run chat, a plain `404 ROUTE_NOT_FOUND` like any unknown path (D-250, D-280 §7) |
+| ○ | `GET` | `/api/me/blocks` | `BlockList` — the people the caller blocks, `{ user, blockedAt }`, the latest first, at most `BLOCKS_MAX`, so not paged (D-478). The caller's alone: no administrator and no other route answers it. An erased person stays on it under their anonymised account. A sign-in limited to one company's workspace is answered those of that workspace |
+| ○ | `PUT` | `/api/me/blocks/:userId` | Blocks a person for the whole server → `BlockedPerson`; the same answer again. Somebody the caller shares no workspace with, or for a guest no channel, is the same `404 USER_NOT_FOUND` as nobody; oneself, or one person too many, is `400` on `userId`. The other person is told nothing. *Blocking a person*, below |
+| ○ | `DELETE` | `/api/me/blocks/:userId` | Lifts the block: `204`, and the same for somebody not on the list. Everything the block left out is there again |
 | ○ | `POST` | `/api/missed-mail/stop` | **Public — a letter's link, opened in any browser.** `StopMissedMailRequest`, the `token` the link carried in its fragment (64 hex) → `204`: the letters stop for the person that letter went to, whoever opens it; again is the same `204`. A token nobody was sent, or one from a letter more than thirty days old, is one `404 MAIL_LINK_NOT_FOUND`. Charged to the client's address with the sign-in traffic before the token is looked at (D-240) |
 | ○ | `GET` | `/api/client` | Public — `ClientInfo`, what a client that is not a browser asks before anybody signs in (D-186): `server.version` (the root manifest's, D-185), `contractVersion` (`CONTRACT_VERSION` in `@purlay/types`: the wire contract this server speaks, bumped when an older client would misbehave and never for an addition), optional `capabilities` (`ClientCapabilities`: additive API support, described below), no list of modules: `GET /api/me` lists them to a signed-in caller, and the set is still observable without a session from the `401` or `404` a module's route answers and from the optional `capabilities` below, additive API support a client needs before it signs in (D-58, D-255 §5), `appUrl` (the canonical `APP_URL`: **the `Origin` the socket upgrade requires**, so a client learns it here and never from what a person typed), `minClient.macos` and `minClient.ios` (`contractVersion`, `appVersion`, `downloadUrl`, each `null` where the operator set no value; older servers may omit `ios`, meaning no advertised iOS minimum, D-340) and `auth` (the same `AuthMethods` as below). No session, no database, never cached. Answered to a client too old to be served, since it is how that client learns to update. Charged to the client's address with the sign-in traffic. A client says its version in `X-Purlay-Client: <platform>/<semver> contract/<n>`, using `macos` or `ios`, on every request and on the socket upgrade |
 | ○ | `POST` | `/api/native/authorize` | The signed-in person's browser, once they have said yes to the native application that sent them (D-191, `UX.md` §11): `NativeAuthorizeRequest` — a `challenge` (the application's verifier hashed, base64url, 43 characters) and its own `state` (base64url, 16 to 128 characters, because it is written into a URL) → `200` `NativeAuthorizeResponse`, `{ redirect }`, which is `purlay://auth?code=<64 hex>&state=<state>` — **an address of the server's own and fixed**: the request names none, and a field it does not declare, a `redirect` among them, is `400`. Needs a session, and being a `POST` is refused from any other site by the `Origin` rule (D-80). With the optional `prompt: 'login'` (the application's opening address carried `prompt=login`), a code is made only for a browser session whose recorded sign-in is within `NATIVE_FRESH_SIGN_IN_MINUTES`; one older, or with none recorded, is `403 REAUTHENTICATION_REQUIRED` and nothing is made, and the page has the person sign in again (D-356). The code carries the browser session's recorded sign-in to the session it mints, never a fresh one it did not see. At most five codes are live for a person at once; a sixth makes the oldest room. The code is shown here and never again: the database keeps its digest |
@@ -260,7 +263,7 @@ the browser's own learns the structure from two places and nothing else.
   told `ROUTE_NOT_FOUND` for a module reads `GET /api/me` again once, as for a module the server stopped running.
 - **Which modules this server runs: `GET /api/me`.** `modules` is the ids the server runs, `[]` for the core alone; it is
   `ModuleId[]`, the ids the bundle's server knew. `GET /api/client`, before sign-in, names none (D-255 §5) and has no `modules` field: a
-  signed-out screen needs none. Its `capabilities` flags `scheduledMessages`, `messageReminders` and `personalMessageDeletion`
+  signed-out screen needs none. Its `capabilities` flags `scheduledMessages`, `messageReminders`, `personalMessageDeletion` and `personBlocking`
   are true only where chat runs, and are all it says before a session exists.
 
 **Ignore what you do not know.** A server may run a module this client was built before, so `modules` may hold an id that is not
@@ -1086,6 +1089,33 @@ reminder creates a fresh unread notification when next due. Missing access or de
 delivery. This notification does not inflate message unread counters. Web Push uses reminder wording;
 Deep Work suppresses the push. Native clients may also register the confirmed time with the operating
 system, allowing a local reminder after the application quits, subject to notification permissions.
+
+### Blocking a person
+
+`capabilities.personBlocking` says the server does this (D-478). It holds for every workspace the two share, and only the
+one who blocks can see it.
+
+- **Where a conversation is read** (a channel, a thread, around a link, a replay, `GET /api/messages/:messageId`, the walk
+  of changes, `MESSAGE_CREATED`) a blocked person's message keeps its place and arrives with `blockedSender: true`: `sender`,
+  `createdAt` and the thread are there; `content` is empty, and so are its files, mentions and reactions. `deletedAt` is
+  filled for clients that do not know the field: **read `blockedSender` first**, and draw a placeholder. A thread's accepted
+  answer of theirs keeps its `id` with an empty `content`.
+- **Where messages are gathered** (search, the shared links and files, pins, saved, reminders, the open questions, followed
+  threads, the inbox, *Mentioned in*, catch-up) it is left out before the page is cut. It is in no unread count, and causes
+  no notification, push or letter. `GET /api/messages/:messageId/versions` of one is `404 MESSAGE_NOT_FOUND`.
+- **Live**, `MESSAGE_REVISED` (but for a deletion), `REACTIONS_UPDATED` and `TYPING` of theirs do not arrive.
+- **A direct message of two is closed both ways.** Any write in it, or opening it, answers the one who blocks
+  `403 PERSON_BLOCKED`, and the other person `403 CONVERSATION_UNAVAILABLE`. That second code is also the answer whenever the
+  other person of a direct message is suspended, erased or no longer in the workspace: **say that the person cannot receive
+  messages, and never that they blocked anybody**. A retry of a message already stored is answered with it. A due
+  scheduled message fails with the code. Reading, and deleting one's own, go on. Conversations of three or more go on as
+  channels do; a new one that names somebody closed to the caller is refused with the same codes.
+- **A change** sends `BLOCKS_UPDATED` `{ userId, blocked }` to the caller's own devices, then `CHANNEL_STATE` for each
+  channel whose numbers moved. A client then reads again what it holds of that person: the walk of changes shows a message as
+  the caller may read it, and does not list a block or its end as a change. After an absence, compare `GET /api/me/blocks`
+  with the list last held.
+- **Not covered:** Projects (items, comments, ideas), a blocked person's reactions to other people's messages, presence, and
+  what administration shows.
 
 ### Personal message deletion
 

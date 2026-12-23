@@ -1165,6 +1165,12 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       .values({ user_id: world.adaId, ...inWorkspace(world), message_id: world.bobsMessage })
       .execute();
   }),
+  person_blocks: ofAda('person_blocks', async (db, world) => {
+    await db
+      .insertInto('person_blocks')
+      .values({ user_id: world.adaId, blocked_user_id: world.bobId })
+      .execute();
+  }),
   message_reminders: ofAda('message_reminders', async (db, world) => {
     await db
       .insertInto('message_reminders')

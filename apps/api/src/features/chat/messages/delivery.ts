@@ -30,6 +30,8 @@ import { channelAudienceQuery, type ChannelContext } from '../channels/guard';
 import { inDeepWork } from '../../../modules/workspaces/deep-work';
 import { threadChoices, type ThreadChoices } from './follow';
 import { unreadMessage } from '../channels/unread';
+import { blocks } from '../blocks/predicates';
+import { notHiddenBy } from './hidden';
 import { levelInForce } from '../channels/notification-level';
 
 /** A root has no thread to have chosen about. */
@@ -145,6 +147,8 @@ export const notify = async (
   const candidates = (
     await channelAudienceQuery(executor, context.channelId, messageId)
       .where('users.id', 'in', proposed)
+      // Nobody is told of what they deleted for themselves, nor of what somebody they block wrote (D-103, D-478).
+      .where(notHiddenBy(sql.ref('users.id'), sql`${messageId}::uuid`))
       .execute()
   ).map((row) => row.id);
   if (candidates.length === 0) return [];
@@ -184,17 +188,7 @@ export const notify = async (
     )
       alreadyRead.add(row.user_id);
   }
-  const hidden = new Set(
-    (
-      await executor
-        .selectFrom('hidden_messages')
-        .select('user_id')
-        .where('message_id', '=', messageId)
-        .where('user_id', 'in', candidates)
-        .execute()
-    ).map((row) => row.user_id),
-  );
-  const notified = candidates.filter((userId) => !muted.has(userId) && !hidden.has(userId));
+  const notified = candidates.filter((userId) => !muted.has(userId));
   if (notified.length === 0) return [];
   // Written and counted all the same: only how it may interrupt is held back (D-15, D-108).
   const deep = await inDeepWork(executor, context.workspaceId, notified, now);
@@ -406,7 +400,9 @@ export const countArrival = async (
 ): Promise<readonly ChannelStateUpdate[]> => {
   const messageId = message.id;
   const needs = sql<boolean>`(channel_members.user_id = any(${notified}::uuid[]))`;
-  const counted = unreadMessage(memberReadScope('channel_members', true, 'read_scope'), messageId);
+  // Asked in the statement after the lock, which a block takes too: whoever blocks the writer by then is not counted for.
+  const counted = sql<boolean>`(${unreadMessage(memberReadScope('channel_members', true, 'read_scope'), messageId)}
+    and not ${blocks(sql.ref('channel_members.user_id'), writer)})`;
   // The rows are locked first, in one order (#668). An `UPDATE` of several rows locks them in the
   // order it reaches them, which follows where each row's newest version happens to lie for this
   // snapshot: two senders could each hold a row the other needed, and one send failed with a

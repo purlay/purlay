@@ -15,6 +15,7 @@ import { beginReadScopes } from './read-scope';
  * never change: there is no adding to a conversation and no leaving one — more people is another
  * conversation (D-127).
  */
+import { sql } from '@purlay/db';
 import type { ChatTx } from '../schema';
 import type { Channel } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
@@ -22,6 +23,8 @@ import { AppError } from '../../../platform/errors';
 import { requireFullMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { channelFor } from './channels';
 import { requireWorkspacePeople } from './members';
+import { refusalOf, type Closed } from '../blocks/conversation';
+import { blocks } from '../blocks/predicates';
 
 export interface OpenedConversation {
   /** As the caller sees it. */
@@ -42,6 +45,35 @@ const conversationKey = (people: readonly string[]): string =>
 
 /** The pair, sorted: a conversation of two, or one id twice for a note to self. */
 export const directMessageKey = (a: string, b: string): string => conversationKey([a, b]);
+
+/**
+ * Refuses a conversation somebody named cannot be written to in (D-478 §4, §5): one the caller blocks, said as such, and
+ * otherwise one whose account is suspended or who blocks the caller, said alike.
+ */
+const requireReachable = async (
+  executor: ChatTx,
+  userId: string,
+  others: readonly string[],
+): Promise<void> => {
+  const rows = await executor
+    .selectFrom('users')
+    .select(
+      sql<Closed>`case when ${blocks(userId, sql.ref('users.id'))} then 'mine'
+        when users.suspended_at is not null or ${blocks(sql.ref('users.id'), userId)} then 'theirs' end`.as(
+        'closed',
+      ),
+    )
+    .where('users.id', 'in', others)
+    .execute();
+  const refused = refusalOf(
+    rows.some((row) => row.closed === 'mine')
+      ? 'mine'
+      : rows.some((row) => row.closed === 'theirs')
+        ? 'theirs'
+        : null,
+  );
+  if (refused !== undefined) throw refused;
+};
 
 /**
  * Opens the conversation of the caller and `others`, making it the first time. `others` is
@@ -66,6 +98,9 @@ export const openConversation = async (
   await requireWorkspacePeople(executor, context, others);
 
   const dmKey = self ? `${context.userId}:${context.userId}` : conversationKey(people);
+  // Two people, whether they have a conversation already or not. A group is asked below, once it is known to be new: one
+  // that exists goes on as a channel does.
+  if (people.length === 2) await requireReachable(executor, context.userId, others);
   const inserted = await executor
     .insertInto('channels')
     .values({
@@ -92,6 +127,9 @@ export const openConversation = async (
         .executeTakeFirstOrThrow()
     ).id;
 
+  if (inserted !== undefined && people.length > 2) {
+    await requireReachable(executor, context.userId, others);
+  }
   if (inserted !== undefined || people.length <= 2) {
     const joinedAt = clock.now();
     // Everybody is a member of a new conversation. Of two people, a membership that is somehow

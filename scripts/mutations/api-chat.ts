@@ -8,6 +8,46 @@ const PERSONAL_CHAT = 'apps/api/src/features/chat/personal-export.ts';
 
 export const API_CHAT: readonly Mutation[] = [
   {
+    id: 'block-anybody-by-id',
+    why: 'an id of another workspace answers with that person’s name, so the list is a directory of the whole server',
+    file: 'apps/api/src/features/chat/blocks/blocks.ts',
+    find: '  if (!(await canSee(executor, userId, otherId))) throw personNotFound();\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
+    id: 'block-closed-names-the-block',
+    why: 'a direct message is refused only where a block closed it, so the refusal is the word blocked spelled another way',
+    file: 'apps/api/src/features/chat/blocks/conversation.ts',
+    find: ' or not ${reaches(other)} then',
+    replace: ' then',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
+    id: 'block-guest-sees-everybody',
+    why: 'a guest learns who else a workspace has by asking to block them',
+    file: 'apps/api/src/features/chat/blocks/blocks.ts',
+    find: "        eb('workspace_members.access_kind', '=', 'member'),\n",
+    replace: '        eb.lit(true),\n',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
+    id: 'block-recounts-unlocked',
+    why: 'a message on its way is counted for a person who blocked its author, by a recount that did not wait for it',
+    file: 'apps/api/src/features/chat/blocks/blocks.ts',
+    find: "    .where('user_id', '=', userId)\n    .orderBy('channel_id')\n    .forUpdate()\n",
+    replace: "    .where('user_id', '=', userId)\n    .orderBy('channel_id')\n",
+    tests: ['apps/api/src/features/chat/blocks/blocks.concurrency.integration.test.ts'],
+  },
+  {
+    id: 'block-theirs-stays-open',
+    why: 'a person writes on to somebody who blocked them, who is never shown it',
+    file: 'apps/api/src/features/chat/blocks/conversation.ts',
+    find: 'when ${blocks(other, userId)} or not',
+    replace: 'when not',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
     id: 'bookmarks-again-is-another',
     why: 'the same address added twice is reported as a change, and published again',
     file: 'apps/api/src/features/chat/bookmarks/bookmarks.ts',
@@ -996,6 +1036,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: SEARCH_TESTS,
   },
   {
+    id: 'search-blocked-answer',
+    why: 'a question is found by the words of an accepted answer whose author the person searching blocks',
+    file: 'apps/api/src/features/chat/search/search.ts',
+    find: "      and ${notHiddenBy(userId, sql.ref('answer.id'))}))`;",
+    replace: '      ))`;',
+    tests: ['apps/api/src/features/chat/http/blocks.integration.test.ts'],
+  },
+  {
     id: 'search-by-author-not-narrowed-to-visible-channels',
     why: 'naming an author searches everything they wrote in the workspace, a private channel the caller is not in among it',
     file: SEARCH,
@@ -1024,8 +1072,8 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'search-deleted-answer',
     why: 'a deleted accepted answer still finds its question by words nobody can read any more (#1019)',
     file: 'apps/api/src/features/chat/search/search.ts',
-    find: '      and answer.deleted_at is null))`;',
-    replace: '      and true))`;',
+    find: '      and answer.deleted_at is null\n',
+    replace: '      and true\n',
     tests: ['apps/api/src/features/chat/search/search-branches.integration.test.ts'],
   },
   {

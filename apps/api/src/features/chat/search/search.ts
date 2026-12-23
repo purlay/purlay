@@ -93,13 +93,14 @@ const NEWEST_LOOKED_THROUGH = 5000;
 const inNote = (pattern: string): Expression<boolean> =>
   sql<boolean>`(messages.decision_note <> '' and purlay_fold(messages.decision_note) like purlay_fold(${pattern}))`;
 
-const inAcceptedAnswer = (pattern: string): Expression<boolean> =>
+const inAcceptedAnswer = (userId: string, pattern: string): Expression<boolean> =>
   sql<boolean>`(messages.accepted_answer_id is not null and (
     select purlay_fold(answer.content) like purlay_fold(${pattern})
     from messages as answer
     where answer.id = messages.accepted_answer_id
       and answer.parent_id = messages.id
-      and answer.deleted_at is null))`;
+      and answer.deleted_at is null
+      and ${notHiddenBy(userId, sql.ref('answer.id'))}))`;
 
 /**
  * `channelIds` is every channel the caller can see in the workspace. `query.channelId` narrows the
@@ -185,7 +186,7 @@ export const searchIn = async (
       .orderBy('messages.id', 'desc')
       .limit(limit + 1)
       .execute();
-    return await asPage(executor, rows, limit);
+    return await asPage(executor, rows, limit, context.userId);
   }
 
   const pattern = literalPattern(query.q);
@@ -256,7 +257,7 @@ export const searchIn = async (
         .union(executor.selectFrom(newestMatching(inNote(pattern)).as('noted')).select('noted.id'))
         .union(
           executor
-            .selectFrom(newestMatching(inAcceptedAnswer(pattern)).as('answered'))
+            .selectFrom(newestMatching(inAcceptedAnswer(context.userId, pattern)).as('answered'))
             .select('answered.id'),
         ),
     )
@@ -264,5 +265,5 @@ export const searchIn = async (
     .limit(pageSize)
     .execute();
 
-  return await asPage(executor, rows, limit);
+  return await asPage(executor, rows, limit, context.userId);
 };

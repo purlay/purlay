@@ -21,6 +21,7 @@ export * from './facts';
 export * from './events';
 export * from './realtime';
 export * from './api';
+export * from './blocks';
 export * from './catch-up';
 export * from './followed-threads';
 export * from './endpoints';

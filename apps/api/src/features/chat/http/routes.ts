@@ -20,6 +20,7 @@ import { messageRoutes } from './messages';
 import { messageIdeaRoutes } from './message-idea';
 import { sharedRoutes } from './shared';
 import { missedMailRoutes } from './missed-mail';
+import { blockRoutes } from './blocks';
 import { pinRoutes } from './pins';
 import { reactionRoutes } from './reactions';
 import { savedRoutes } from './saved';
@@ -49,6 +50,7 @@ export const chatRoutes = (context: PreviewRouteDependencies): AnyElysia => {
     .use(missedMailRoutes(context))
     .use(hiddenRoutes(context))
     .use(pinRoutes(context))
+    .use(blockRoutes(context))
     .use(reactionRoutes(context))
     .use(savedRoutes(context))
     .use(followedRoutes(context))

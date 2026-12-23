@@ -21,6 +21,7 @@ export const forgetWhatChatKeeps = async (
     'channel_access_member_grants',
     'channel_access_controls',
     'hidden_messages',
+    'person_blocks',
     'message_reminders',
     'scheduled_messages',
     'channel_departures',

@@ -40,6 +40,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { visibleChannelIds } from '../channels/guard';
 import { messageHistory, messageWindow, send, type SendDependencies } from '../messages/messages';
 import { changesIn } from '../messages/changes';
+import { shownTo } from '../messages/hidden';
 import { buildMessages, readMessage } from '../messages/reader';
 import { edit } from '../messages/edit';
 import { deleteMessage } from '../messages/delete';
@@ -168,7 +169,7 @@ const readOne = async (
   const found = await requireMessageById(database, userId, messageId);
   const row = await readMessage(database, found.messageId);
   if (row === undefined) throw messageNotFound();
-  const [message] = await buildMessages(database, [row]);
+  const [message] = await buildMessages(database, [row], userId);
   if (message === undefined) throw messageNotFound();
   return message;
 };
@@ -228,7 +229,11 @@ const setThreadResolution = async (
   resolved: boolean,
 ): Promise<Message> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
-  return await setResolved(dependencies, userId, messageId, resolved, sessionId);
+  return await shownTo(
+    dependencies.database,
+    userId,
+    await setResolved(dependencies, userId, messageId, resolved, sessionId),
+  );
 };
 
 /** `PATCH /api/messages/:messageId` — the author's new content (D-103). */

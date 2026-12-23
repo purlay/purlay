@@ -350,6 +350,7 @@ type ChatExcluded =
   | 'shared_link_backfill'
   | 'channel_departures'
   | 'hidden_messages'
+  | 'person_blocks'
   | 'message_reminders'
   | 'urgent_message_repeats'
   | 'scheduled_messages'
@@ -394,6 +395,8 @@ const CHAT_EXCLUDED: Readonly<Record<ChatExcluded, string>> = {
   channel_departures:
     'how each person left a channel, kept only to tell their own socket why it is gone (D-264): their own state',
   hidden_messages: 'messages each person deleted for themselves alone: their own state',
+  person_blocks:
+    'whom each person blocks, for the whole server: their own private list, no workspace’s (D-478)',
   message_reminders: 'each person’s private reminders: their own state',
   urgent_message_repeats: 'the transient device schedule for a notification',
   scheduled_messages: 'each person’s private messages not yet sent: theirs until they are sent',

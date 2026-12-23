@@ -90,6 +90,7 @@ const PROJECTS_TABLES = [
 /** Every table chat keeps of a person, by the column that names them. */
 const CHAT_PERSONAL_TABLES = [
   'hidden_messages',
+  'person_blocks',
   'message_reminders',
   'scheduled_messages',
   'saved_messages',
@@ -624,6 +625,10 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
         .values({ channel_id: channel, user_id: who.userId, ends_at: NOW, then_level: 'all' })
         .execute();
       // ... and in the tables that chat's own set makes.
+      await tx
+        .insertInto('person_blocks')
+        .values({ user_id: who.userId, blocked_user_id: (await aUserRow(tx, 'cem')).userId })
+        .execute();
       await tx
         .insertInto('hidden_messages')
         .values({

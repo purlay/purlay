@@ -72,6 +72,7 @@ export const chatModule = {
     events: [
       'MESSAGE_CREATED',
       'MESSAGE_HIDDEN',
+      'BLOCKS_UPDATED',
       'MESSAGE_REVISED',
       'MESSAGE_VERSIONS_UPDATED',
       'THREAD_UPDATED',
@@ -98,6 +99,8 @@ export const chatModule = {
       '/api/messages/**',
       '/api/notifications',
       '/api/notifications/read',
+      '/api/me/blocks',
+      '/api/me/blocks/:userId',
       '/api/me/missed-mail',
       '/api/missed-mail/stop',
       '/api/webhooks/**',

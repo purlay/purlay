@@ -756,6 +756,12 @@ export interface PersonalExports {
   user_id: string;
 }
 
+export interface PersonBlocks {
+  blocked_user_id: string;
+  created_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface PinnedMessages {
   channel_id: string;
   message_id: string;
@@ -1955,6 +1961,7 @@ export interface DB {
   outbox_expired: OutboxExpired;
   outbox_ledger: OutboxLedger;
   outgoing_webhooks: OutgoingWebhooks;
+  person_blocks: PersonBlocks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
   project_events: ProjectEvents;

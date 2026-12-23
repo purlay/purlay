@@ -405,6 +405,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/realtime/departed-subscribe.integration.test.ts'],
   },
   {
+    id: 'direct-message-opened-to-a-blocker',
+    why: 'a person opens a conversation with somebody who blocked them, and is not told it is closed',
+    file: 'apps/api/src/features/chat/channels/direct-messages.ts',
+    find: "or ${blocks(sql.ref('users.id'), userId)} then",
+    replace: 'then',
+    tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
     id: 'erased-person-shown-in-a-group',
     why: 'an erased account’s name and picture go on being handed out to every group it was in',
     file: 'apps/api/src/features/chat/channels/channels.ts',
@@ -1593,6 +1601,22 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     find: '  const from = target.parent_id ?? target.id;\n',
     replace: '  const from = target.id;\n',
     tests: ['apps/api/src/ingress/http/unread.integration.test.ts'],
+  },
+  {
+    id: 'withheld-frame-written-whole',
+    why: 'a blocked person’s words reach the one who blocks them live, and only a reload hides them',
+    file: 'apps/api/src/features/chat/channels/workspace-delivery.ts',
+    find: '                      ? withoutWords(entry.frame)\n',
+    replace: '                      ? entry.frame\n',
+    tests: ['apps/api/src/features/chat/channels/withheld-frames.integration.test.ts'],
+  },
+  {
+    id: 'withheld-revision-asks-nobody',
+    why: 'an edit brings a blocked person’s words to the one who blocks them',
+    file: 'apps/api/src/features/chat/channels/withheld-frames.ts',
+    find: '      return blocksAuthorOf(recipient, sql`${frame.data.messageId}::uuid`);',
+    replace: '      return sql<boolean>`false`;',
+    tests: ['apps/api/src/features/chat/channels/withheld-frames.integration.test.ts'],
   },
   {
     id: 'workspace-channels-leave-tells-nobody',

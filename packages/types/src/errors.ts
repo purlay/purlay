@@ -76,6 +76,13 @@ export const ErrorCode = Type.Union([
    * Joining it is the way on (D-156). Never for a channel they cannot see — that is its `404`.
    */
   Type.Literal('NOT_A_CHANNEL_MEMBER'),
+  /** Writing to somebody the caller blocks: their own act, and lifting it is the way on (D-478). */
+  Type.Literal('PERSON_BLOCKED'),
+  /**
+   * A direct message whose other person cannot read it, whatever the reason: suspended, erased, no longer in the
+   * workspace, or not taking messages from the caller. One answer for all of them, and it says no more (D-478).
+   */
+  Type.Literal('CONVERSATION_UNAVAILABLE'),
   /**
    * A new message in an announcement channel's feed from somebody whose workspace role is `member`: only
    * its owners and admins post there (D-243). A reply in one of its threads is still theirs to write.
@@ -473,6 +480,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   REAUTHENTICATION_REQUIRED: 403,
   TWO_FACTOR_REQUIRED: 403,
   NOT_A_CHANNEL_MEMBER: 403,
+  PERSON_BLOCKED: 403,
+  CONVERSATION_UNAVAILABLE: 403,
   ONLY_ADMINS_POST: 403,
 
   ROUTE_NOT_FOUND: 404,

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ISSUE_TYPES, type BoardIssue } from './board-rules';
-import { EXCLUSIVE_LABEL, ISSUE_LABELS } from './issue-labels';
+import { ISSUE_LABELS } from './issue-labels';
 import { keepNote, missingFrom, NOTE_MARK, type Note, type NotePorts } from './issues-check-run';
 import { boardIssue } from './testing/board-issue';
 
@@ -42,12 +42,6 @@ describe('missingFrom', () => {
     expect(missingFrom(complete({ labels: ['enhancement', 'priority: low'] }))).toEqual([
       'a label (one to three)',
       'no label outside the set (`enhancement`, `priority: low`)',
-    ]);
-  });
-  test("claim's own label is allowed and is not one of the three", () => {
-    expect(missingFrom(complete({ labels: ['web', 'ui', 'chat', EXCLUSIVE_LABEL] }))).toEqual([]);
-    expect(missingFrom(complete({ labels: [EXCLUSIVE_LABEL] }))).toEqual([
-      'a label (one to three)',
     ]);
   });
 });

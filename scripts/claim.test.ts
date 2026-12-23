@@ -76,13 +76,13 @@ describe('claim', () => {
     // The list the script holds is stale: it still shows #1 waiting. `one` is the fresh read.
     const stale: ClaimPorts = {
       ...p,
-      all: () => new Map([[1, issue({ number: 1, waitsOn: [9] })]]),
+      all: () => new Map([[1, issue({ number: 1, waitsOn: ['#9'] })]]),
     };
     expect(claim(1, stale).ok).toBe(true);
   });
 
   test('a blocker added since the list was read refuses, and assigns nothing', () => {
-    const p = fake([issue({ number: 1, waitsOn: [9] })]);
+    const p = fake([issue({ number: 1, waitsOn: ['#9'] })]);
     const stale: ClaimPorts = { ...p, all: () => new Map([[1, issue({ number: 1 })]]) };
     expect(reasonOf(claim(1, stale))).toContain('#9');
     expect(p.calls).toEqual([]);

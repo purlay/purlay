@@ -25,6 +25,3 @@ export const ISSUE_LABELS: readonly string[] = [
   'desktop',
   'mobile',
 ];
-
-/** Moves many files, so nothing else may be under way in its area. An instruction to `claim`, not a subject. */
-export const EXCLUSIVE_LABEL = 'exclusive';

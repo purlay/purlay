@@ -1,0 +1,87 @@
+/** Issue numbers repeat between the organization's repositories; only this repository's are ours to act on. */
+import { describe, expect, test } from 'bun:test';
+import { cardChanges, closersOf, waitsOnOf, type Card } from './board-nodes';
+
+const OWN = 'purlay/purlay';
+const APPLE = 'purlay/purlay-apple';
+
+describe('waitsOnOf', () => {
+  test('names the open blockers, one of another repository in full, and drops the closed ones', () => {
+    expect(
+      waitsOnOf(
+        [
+          { number: 5, state: 'OPEN', repository: { nameWithOwner: OWN } },
+          { number: 5, state: 'OPEN', repository: { nameWithOwner: APPLE } },
+          { number: 6, state: 'CLOSED', repository: { nameWithOwner: OWN } },
+          { number: 7, state: 'CLOSED', repository: { nameWithOwner: APPLE } },
+        ],
+        OWN,
+      ),
+    ).toEqual(['#5', `${APPLE}#5`]);
+  });
+});
+
+describe('closersOf', () => {
+  test("lists each issue's pull requests, and none for another repository's issue of the same number", () => {
+    const closes = (
+      ...issues: [string, number][]
+    ): { nodes: { number: number; repository: { nameWithOwner: string } }[] } => ({
+      nodes: issues.map(([nameWithOwner, number]) => ({ number, repository: { nameWithOwner } })),
+    });
+    const closers = closersOf(
+      [
+        { number: 50, closingIssuesReferences: closes([OWN, 1], [APPLE, 2]) },
+        { number: 51, closingIssuesReferences: closes([OWN, 1], [OWN, 3]) },
+      ],
+      OWN,
+    );
+    expect([...closers]).toEqual([
+      [1, [50, 51]],
+      [3, [51]],
+    ]);
+  });
+});
+
+describe('cardChanges', () => {
+  const card = (over: Partial<Card>): Card => ({
+    item: 'card',
+    repository: OWN,
+    number: 5,
+    closed: false,
+    status: null,
+    ...over,
+  });
+
+  test("another repository's card of the same number is left alone, and ours is added", () => {
+    const theirs = card({ item: 'theirs', repository: APPLE, status: 'Backlog' });
+    expect(cardChanges([theirs], new Map([[5, 'Ready']]), OWN)).toEqual([
+      { kind: 'add', number: 5, want: 'Ready' },
+    ]);
+  });
+  test("another repository's closed card is not ours to call done", () => {
+    expect(cardChanges([card({ repository: APPLE, closed: true })], new Map(), OWN)).toEqual([]);
+  });
+  test('a card that shows its stage is left alone, and one that does not is set', () => {
+    const stages = new Map([[5, 'In progress' as const]]);
+    expect(cardChanges([card({ status: 'In progress' })], stages, OWN)).toEqual([]);
+    expect(cardChanges([card({ status: 'Ready' })], stages, OWN)).toEqual([
+      { kind: 'set', item: 'card', want: 'In progress' },
+    ]);
+  });
+  test('a closed issue is Done, whatever its card said', () => {
+    expect(cardChanges([card({ closed: true, status: 'In review' })], new Map(), OWN)).toEqual([
+      { kind: 'set', item: 'card', want: 'Done' },
+    ]);
+  });
+  test('an issue made an epic loses the stage its card still shows, and gets no card for being one', () => {
+    const stages = new Map([[5, null]]);
+    expect(cardChanges([card({ status: 'In progress' })], stages, OWN)).toEqual([
+      { kind: 'clear', item: 'card' },
+    ]);
+    expect(cardChanges([card({ status: null })], stages, OWN)).toEqual([]);
+    expect(cardChanges([], stages, OWN)).toEqual([]);
+  });
+  test('a card of an issue opened after the issues were read is left for the next run', () => {
+    expect(cardChanges([card({ number: 9, status: 'Ready' })], new Map(), OWN)).toEqual([]);
+  });
+});

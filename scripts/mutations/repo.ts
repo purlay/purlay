@@ -76,11 +76,19 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/point-in-time-recovery.test.ts'],
   },
   {
-    id: 'board-workflow-drops-one-issue-for-another',
-    why: "an issue's check waiting its turn is cancelled by another issue's, and what it lacks is never said (D-474)",
+    id: 'board-workflow-lets-a-fork-take-the-writers-turn',
+    why: "a fork's run, which is given no secret, replaces the waiting run that would have written the board (D-474)",
     file: '.github/workflows/board.yml',
-    find: "group: issue-complete-${{ github.event.issue.number || 'daily' }}",
-    replace: 'group: issue-complete',
+    find: ' &&\n       github.event.pull_request.head.repo.full_name == github.repository)',
+    replace: ')',
+    tests: ['scripts/board-workflow.test.ts'],
+  },
+  {
+    id: 'board-workflow-lets-two-runs-add-the-comment',
+    why: 'an event and the daily run look at one issue at once, both find no comment, and both add one (D-474)',
+    file: '.github/workflows/board.yml',
+    find: 'group: issue-complete\n',
+    replace: 'group: issue-complete-${{ github.event_name }}\n',
     tests: ['scripts/board-workflow.test.ts'],
   },
   {

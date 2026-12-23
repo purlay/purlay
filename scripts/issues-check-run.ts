@@ -6,7 +6,7 @@
  * maintainer and says that. There is one an issue, rewritten as things change: an edit notifies nobody.
  */
 import { ISSUE_TYPES, type BoardIssue } from './board-rules';
-import { EXCLUSIVE_LABEL, ISSUE_LABELS } from './issue-labels';
+import { ISSUE_LABELS } from './issue-labels';
 
 const MOST_LABELS = 3;
 
@@ -27,9 +27,7 @@ export const NOTE_MARK = '<!-- issues:check -->';
 
 export const missingFrom = (issue: BoardIssue): string[] => {
   const known = issue.labels.filter((label) => ISSUE_LABELS.includes(label));
-  const unknown = issue.labels.filter(
-    (label) => label !== EXCLUSIVE_LABEL && !ISSUE_LABELS.includes(label),
-  );
+  const unknown = issue.labels.filter((label) => !ISSUE_LABELS.includes(label));
   return [
     ...(issue.type !== null && ISSUE_TYPES.includes(issue.type)
       ? []

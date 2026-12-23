@@ -13,6 +13,8 @@
 
 *Amended by D-473: a browser number is compared with main's kept runs with the speed of each run's machine taken out of its numbers.*
 
+*Amended by D-497: that comparison only suspects a browser number; main and the change measured in turn on one runner, in the dark theme alone, judge it.*
+
 *Amended by D-477: a latency number fails only if it is over on both looks, and then past main measured again on the same runner.*
 
 `PRD.md` §5 lists seven performance budgets and calls every one CI-enforceable. **None was being

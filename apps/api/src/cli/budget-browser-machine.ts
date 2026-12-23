@@ -7,6 +7,7 @@
  * partly the machine's: one that keeps up with the display takes the display's time on any.
  */
 import type { Measured } from './budget-browser';
+import { middleOf } from './budget-latency-verdict';
 
 /** A number as the machine's speed reads it: its name, and whether it is the time of the frames of a movement. */
 interface Numbered {
@@ -20,13 +21,6 @@ const KEPT_UP_MS = 17;
 /** Fewer other numbers than this cannot tell a slow machine from a change. */
 const FEWEST_OTHERS = 2;
 
-const middle = (values: readonly number[]): number => {
-  const sorted = values.toSorted((a, b) => a - b);
-  const half = sorted.length >> 1;
-  const upper = sorted[half] ?? 0;
-  return sorted.length % 2 === 1 ? upper : ((sorted[half - 1] ?? 0) + upper) / 2;
-};
-
 /** Each script number of `run` over the middle of main's: what the machine and the change made of it together. */
 const ratiosOf = (
   run: Measured,
@@ -39,7 +33,7 @@ const ratiosOf = (
       const past = history.flatMap((one) => one[name] ?? []);
       return frames || value === undefined || past.length === 0
         ? []
-        : [[name, value / middle(past)] as const];
+        : [[name, value / middleOf(past)] as const];
     }),
   );
 
@@ -60,12 +54,12 @@ export const machineOf = (
   const ratios = ratiosOf(run, history, numbers);
   if (ratios.size <= FEWEST_OTHERS) return undefined;
   return {
-    slower: middle([...ratios.values()]),
+    slower: middleOf([...ratios.values()]),
     by: ratios.size,
     without: (name, frames, value): number => {
       if (frames && value <= KEPT_UP_MS) return value;
       const others = [...ratios].flatMap(([other, ratio]) => (other === name ? [] : [ratio]));
-      const alone = value / middle(others);
+      const alone = value / middleOf(others);
       return frames ? Math.max(DISPLAY_FRAME_MS, alone) : alone;
     },
   };

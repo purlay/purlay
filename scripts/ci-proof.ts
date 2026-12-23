@@ -125,7 +125,7 @@ export const FAMILIES = {
     },
     {
       ...DECISIONS,
-      why: 'the decision record is read by `module-new.integration.test.ts`, which needs chat and projects: no cell of this job runs both',
+      why: 'the decision record is read by the module generator’s integration test, which needs chat and projects: no cell of this job runs both',
     },
     ...WORKING_DOCUMENTS,
     MUTATIONS,
@@ -160,7 +160,7 @@ export const FAMILIES = {
       why: 'the files `module:new` copies into a new module; only the generator reads them',
     },
     {
-      glob: 'apps/api/src/cli/budget-browser{,-machine}.ts',
+      glob: 'apps/api/src/cli/budget-browser{,-machine,-trials}.ts',
       why: 'the browser measurement’s budget, run by the browser legs; nothing the latency job starts imports it',
     },
     MUTATIONS,

@@ -1,7 +1,7 @@
 /**
  * The browser budgets are measured alone (D-227): the files that write a measurement run apart from
  * the rest of the suite, on one worker, so another test does not compete for the runner while they
- * measure — and the pipeline does exactly that, then lets `budget:browser` measure a regression again.
+ * measure — and the pipeline does exactly that, then lets `budget:browser` judge a number that jumped against main, in turn (D-497).
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -233,10 +233,10 @@ describe('the browser job', () => {
   });
 
   // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
-  // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way. A measuring
-  // leg that regressed twice measures main as a third pass (D-443), so it has 25. A project that takes only the tests that
-  // look has less to run (D-495), so each says how many shards its suite is.
-  test('runs each project’s suite as every shard of its total, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 40', () => {
+  // measurements were cancelled the same way. A measuring leg whose numbers jumped runs their tests up to six times more
+  // (D-497), so it has 50. A project that takes only the tests that look has less to run (D-495), so each says how many
+  // shards its suite is.
+  test('runs each project’s suite as every shard of its total, and measures the dark theme alone, in three shards where there is a 5 000-item world to measure', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
@@ -254,13 +254,13 @@ describe('the browser job', () => {
       // The projects' specs measure at the wide width only (`isNarrow`): a narrow project has nothing in the second and third
       // shards.
       expect(of('measurements').map((leg) => leg.shard)).toEqual(
-        project.endsWith('-narrow') ? [1] : [...shards, 3],
+        { 'chromium-dark': [...shards, 3], 'chromium-dark-narrow': [1] }[project] ?? [],
       );
     }
     expect(steps[suite]?.run).toBe(
       'bun run test:e2e -- --shard=${{ matrix.shard }}/${{ fromJSON(env.SUITE_SHARDS)[matrix.project] }}',
     );
-    expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 40 || 20 }}");
+    expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 50 || 20 }}");
   });
 
   test('boots the app with fewer modules once a project, in its first shard', () => {
@@ -304,57 +304,47 @@ describe('the browser job', () => {
     );
   });
 
-  test('judges what was measured alone, only where it was measured, and measures a regression again', () => {
+  test('judges what was measured alone, only where it was measured', () => {
     expect(budget).toBeGreaterThan(alone);
-    expect(steps[budget]?.run).toContain('--remeasure');
     expect(steps[budget]?.run).toContain('--shard ${{ matrix.shard }}');
     expect(budgetSteps.length).toBe(3);
     for (const step of budgetSteps) expect(step.if).toStartWith("matrix.part == 'measurements'");
   });
 
-  // #1933: a slow runner measured an unchanged List at three times main's kept numbers, on both looks.
-  test('judges what regressed on both looks against main measured alone on the same runner, and measures main only then', () => {
+  // #1933: a slow runner measured an unchanged List at three times main's kept numbers, on both looks. #2478: main measured
+  // there once and the change once more still failed unchanged code, one trial of each being 30% apart.
+  test('judges what jumped against main measured in turn on the same runner, and measures main only then', () => {
     const named = (name: string): number => at((step) => step.name === name);
     const asked = "matrix.part == 'measurements' && steps.budget.outputs.main == 'true'";
     const reference = named('which commit is main for the browser comparison');
     const checkout = named("check out main's browser comparison source");
     const install = named("install main's pinned browser dependencies");
-    const measuring = named("main's browser measurements, alone on this runner");
-    const verdict = named('the browser budgets hold against main measured on this runner');
+    const verdict = named('the browser budgets hold against main measured in turn on this runner');
     const kept = named("keep this measurement as main's baseline");
     expect(steps[budget]?.id).toBe('budget');
-    expect(steps[budget]?.run).toEndWith('--remeasure --needs-main');
-    // In this order, after the two looks and before anything is kept.
-    expect([budget, reference, checkout, install, measuring, verdict, kept]).toEqual(
-      [budget, reference, checkout, install, measuring, verdict, kept].toSorted((a, b) => a - b),
+    expect(steps[budget]?.run).toEndWith(' --needs-main');
+    // In this order, after the first look and before anything is kept.
+    expect([budget, reference, checkout, install, verdict, kept]).toEqual(
+      [budget, reference, checkout, install, verdict, kept].toSorted((a, b) => a - b),
     );
     expect(reference).toBeGreaterThan(budget);
-    for (const at of [reference, checkout, install, measuring, verdict])
+    for (const at of [reference, checkout, install, verdict])
       expect(steps[at]?.if, steps[at]?.name).toBe(asked);
     // Main is the commit `api-measurements` measures as main, checked out apart, its own dependencies installed.
     expect(steps[reference]?.run).toBe('bun run ci:latency-reference');
     expect(steps[checkout]?.with?.['ref']).toBe('${{ steps.reference.outputs.commit }}');
     expect(steps[checkout]?.with?.['path']).toBe('.budget/main-source');
     expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
-    for (const at of [install, measuring])
-      expect(steps[at]?.['working-directory']).toBe('.budget/main-source');
-    // Measured exactly as the change was: its shard's files, alone, on one worker.
-    expect(steps[measuring]?.run).toBe(steps[alone]?.run);
-    expect(steps[measuring]?.env).toEqual(steps[alone]?.env);
-    // A leg the third look failed keeps main's numbers, apart from the report, whose layout stays `apps/web`'s.
-    const mainKept = steps.find((step) => step.name === "keep main's measurements on this runner");
-    expect(mainKept?.if).toBe(`failure() && ${asked}`);
-    expect(mainKept?.with?.['path']).toBe('.budget/main-source/apps/web/test-results/performance');
-    expect(mainKept?.with?.['name']).toBe(
-      'main-measurements-${{ matrix.project }}-${{ matrix.shard }}',
-    );
-    // Judged by the change's own command, against the same history, with main's numbers beside it.
+    expect(steps[install]?.['working-directory']).toBe('.budget/main-source');
+    // Judged by the change's own command, against the same history, which runs the tests of both checkouts itself.
     expect(steps[verdict]?.run).toBe(
-      steps[budget]?.run?.replace(
-        '--remeasure --needs-main',
-        '--main .budget/main-source/apps/web/test-results/performance',
-      ),
+      steps[budget]?.run?.replace('--needs-main', '--main-source .budget/main-source'),
     );
+    // Every trial is kept, whichever way the verdict went.
+    const trials = steps.find((step) => step.name === 'keep the trials on this runner');
+    expect(trials?.if).toBe(`!cancelled() && ${asked}`);
+    expect(trials?.with?.['path']).toBe('.budget/browser-trials.json');
+    expect(trials?.with?.['name']).toBe('browser-trials-${{ matrix.project }}-${{ matrix.shard }}');
   });
 
   test('keeps, on a push that passed, the commit a later push measures as main, under a key a leg each', () => {

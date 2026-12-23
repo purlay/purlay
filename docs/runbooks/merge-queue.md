@@ -1,7 +1,9 @@
 # Runbook: the merge queue
 
-Status: **enabled on `main` (2026-12-10)** by the ruleset `main merge queue`: rebase method, build concurrency 3, merge
-at most 1 entry at a time, wait 5 minutes, status check timeout 90 minutes (#1713). The workflows answer a queue entry
+Status: **enabled on `main` (2026-12-10)** by the ruleset `main merge queue`: rebase method, build concurrency 4, merge
+at most 1 entry at a time, wait 5 minutes, status check timeout 90 minutes (#1713). Build concurrency was 3 until 2026-12-23:
+an entry waited up to 48 minutes for its first build (20 or more in one of ten) while a job waited at most 0.3 minutes for a
+runner. Set it back to 3 if jobs then wait minutes for a runner, since every entry is slower for it. The workflows answer a queue entry
 (the `merge_group` event). To turn it off, first set the repository variable `CI_PROOF_REUSE` to `off` (a pull
 request's own job proofs are safe only while the queue proves what lands, D-399), then delete that ruleset.
 
@@ -62,7 +64,7 @@ Needs repository admin. Do it when no pull request is in the middle of a run you
 2. Keep the existing rule: no direct pushes, linear history, the eight required checks above.
 3. Enable **Require merge queue**. Suggested starting values, all the owner's call:
    - Merge method: **Squash and merge** (the repository requires linear history; a merge commit is refused).
-   - Build concurrency: 3 (each entry runs the full suite, so this is also the runner cost).
+   - Build concurrency: 4 (each entry runs the full suite, so this is also the runner cost).
    - Group size: minimum 1, maximum 3; wait time 5 minutes. Use maximum 1 first to see one entry through.
    - Status check timeout: 90 minutes (`verify` takes 35 minutes or more, plus the wait for a runner).
    - Only merge non-failing pull requests: on.

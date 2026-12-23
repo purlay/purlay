@@ -2,6 +2,8 @@
 
 *Amended by D-473: the first two looks take the machine's speed out of the numbers, and a jump past main's on the same runner must clear 5 ms and be past 10, not 10 and 20.*
 
+*Amended by D-497: the change's second look is gone, main and the change are measured in turn up to three times each, only the tests of the numbers that jumped, and the middles are compared by 1.25.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-19)**, with the owner's leave to change
 D-49 and D-227 if the evidence supports it (#1933). `budget:browser` judged a run against the slowest of main's last five
 kept runs, measured on other machines, and D-227's second look measured the change again **on the same machine**. A slow

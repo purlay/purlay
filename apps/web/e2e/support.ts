@@ -13,7 +13,7 @@
  * write budget (`429` + `Retry-After`) instead of failing on it, because a room of seventy
  * messages is more than one person's burst and a test must not be flaky for being thorough.
  */
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   expect,
@@ -335,6 +335,25 @@ export const stretchedButtons = async (page: Page): Promise<string[]> => {
   // A page that drew no button measured nothing: an empty answer there is absence, not a pass (CONTRIBUTING §6.4).
   if (checked === 0) throw new Error('stretchedButtons found no button on the page to measure');
   return wide;
+};
+
+/**
+ * Keeps a measurement for `budget:browser`: one JSON per figure and project, and beside it the full title of the test that
+ * took it, by which that test alone is run again when the number jumps (D-497).
+ */
+export const record = (name: string, info: TestInfo, numbers: unknown): void => {
+  const folder = join(import.meta.dirname, '..', 'test-results', 'performance');
+  const file = join(folder, `${name}-${info.project.name}`);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${file}.json`, JSON.stringify(numbers, null, 2));
+  writeFileSync(`${file}.test.txt`, info.titlePath.join(' '));
+};
+
+/** Keeps a measurement, and says it in the report and the output of the run. */
+export const say = (name: string, info: TestInfo, numbers: unknown): void => {
+  record(name, info, numbers);
+  info.annotations.push({ type: name, description: JSON.stringify(numbers) });
+  process.stdout.write(`${name} ${info.project.name} ${JSON.stringify(numbers)}\n`);
 };
 
 export type Engine = 'chromium' | 'firefox' | 'webkit';

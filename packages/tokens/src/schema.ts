@@ -163,11 +163,9 @@ export const TokensFile = Type.Object(
         ),
         families: Type.Object(
           {
+            // Inter's variable cut, whose optical size follows the type size: one face in every module.
             sans: Type.String({ minLength: 1 }),
             mono: Type.String({ minLength: 1 }),
-            // The Projects product's face (approved design, 2026-11-30): Inter's variable cut, whose optical size follows
-            // the type size, so its 24px title is drawn as the design draws it. Chat keeps `sans`.
-            work: Type.String({ minLength: 1 }),
           },
           { additionalProperties: false },
         ),
@@ -175,11 +173,7 @@ export const TokensFile = Type.Object(
           Type.Object(
             {
               name: Type.String({ minLength: 1 }),
-              family: Type.Union([
-                Type.Literal('sans'),
-                Type.Literal('mono'),
-                Type.Literal('work'),
-              ]),
+              family: Type.Union([Type.Literal('sans'), Type.Literal('mono')]),
               styles: Type.Array(TextStyle, { minItems: 1 }),
             },
             { additionalProperties: false },

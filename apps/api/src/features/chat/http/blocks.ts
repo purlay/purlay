@@ -58,7 +58,7 @@ const putBlock = async (
   otherId: string,
 ): Promise<BlockedPerson> => {
   const { auth, database, clock } = dependencies;
-  const { userId, sessionId } = await requireSession(auth, request);
+  const { userId, sessionId, companyWorkspaceId } = await requireSession(auth, request);
   if (!Value.Check(Uuid, otherId)) {
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such person here.' });
   }
@@ -66,7 +66,7 @@ const putBlock = async (
   const other = otherId.toLowerCase();
   const change = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
-    return await blockPerson(transaction, clock, userId, other);
+    return await blockPerson(transaction, clock, userId, other, { companyWorkspaceId });
   });
   await told(dependencies, userId, other, true, change);
   return change.person;
@@ -79,12 +79,12 @@ const deleteBlock = async (
   otherId: string,
 ): Promise<void> => {
   const { auth, database, clock } = dependencies;
-  const { userId, sessionId } = await requireSession(auth, request);
+  const { userId, sessionId, companyWorkspaceId } = await requireSession(auth, request);
   if (!Value.Check(Uuid, otherId)) return;
   const other = otherId.toLowerCase();
   const change = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
-    return await unblockPerson(transaction, userId, other);
+    return await unblockPerson(transaction, userId, other, { companyWorkspaceId });
   });
   await told(dependencies, userId, other, false, change);
 };

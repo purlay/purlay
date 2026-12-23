@@ -11,7 +11,7 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'block-anybody-by-id',
     why: 'an id of another workspace answers with that person’s name, so the list is a directory of the whole server',
     file: 'apps/api/src/features/chat/blocks/blocks.ts',
-    find: '  if (!(await canSee(executor, userId, otherId))) throw personNotFound();\n',
+    find: '  if (!(await canSee(executor, userId, otherId, limit))) throw personNotFound();\n',
     replace: '',
     tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
   },
@@ -30,6 +30,14 @@ export const API_CHAT: readonly Mutation[] = [
     find: "        eb('workspace_members.access_kind', '=', 'member'),\n",
     replace: '        eb.lit(true),\n',
     tests: ['apps/api/src/features/chat/blocks/blocks.integration.test.ts'],
+  },
+  {
+    id: 'block-lifted-outside-the-sign-in',
+    why: 'a sign-in limited to one company’s workspace changes the list for people of another',
+    file: 'apps/api/src/features/chat/blocks/blocks.ts',
+    find: "    .where(reaches(limit, 'person_blocks.blocked_user_id'))\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/http/blocks-company-session.integration.test.ts'],
   },
   {
     id: 'block-recounts-unlocked',

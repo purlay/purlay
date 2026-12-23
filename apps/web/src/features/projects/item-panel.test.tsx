@@ -38,7 +38,7 @@ import { plainAsMarkdown } from '../content/editing/plain-text';
 import { WorkToaster } from './parts/work-toast';
 import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
-import { blockingLeadRefusal } from './testing/project-world';
+import { blockedRefusal, blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 installDom();
@@ -171,7 +171,13 @@ const Harness = ({
   onScreen,
   onOpen,
   draft,
+  held,
+  does,
 }: {
+  /** The open work around the item: what it waits on, and what waits on it. */
+  readonly held: Partial<Pick<ProjectWork, 'blockedBy' | 'blocks'>>;
+  /** What the screen does for the panel, where a test looks at it. */
+  readonly does: Partial<WorkActions>;
   readonly onClose: () => void;
   readonly onOpen: (itemId: string) => void;
   readonly guest: boolean;
@@ -211,6 +217,7 @@ const Harness = ({
     blocks: new Map(),
     labels: [],
     fields: [],
+    ...held,
   };
   const actions: WorkActions = {
     open: onOpen,
@@ -224,6 +231,7 @@ const Harness = ({
         document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();
       },
     },
+    ...does,
   };
   // What the screen says the viewer may change, beside the rest (the panel reads a guest from the session itself).
   const rights = { rights: { edit: !guest, containers: false } };
@@ -289,7 +297,11 @@ const draw = async ({
   api = {},
   storage,
   draft = null,
+  held = {},
+  does = {},
 }: {
+  readonly held?: Partial<Pick<ProjectWork, 'blockedBy' | 'blocks'>>;
+  readonly does?: Partial<WorkActions>;
   readonly draft?: 'typing' | 'row' | 'row-typed' | 'cell' | null;
   /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
   readonly storage?: ClientStorage;
@@ -334,6 +346,8 @@ const draw = async ({
           onScreen={onScreen}
           onOpen={onOpen}
           draft={draft}
+          held={held}
+          does={does}
         />
         <WorkToaster />
       </WorkspaceScopeProvider>
@@ -928,6 +942,53 @@ describe('focus when the panel closes', () => {
   });
 });
 
+describe('its head', () => {
+  test('the next and the previous item in the view’s order open from it; at an end its button is off', async () => {
+    const opened: string[] = [];
+    const { view } = await draw({
+      onOpen: (itemId) => {
+        opened.push(itemId);
+      },
+      does: { stepItem: { current: (_itemId, by) => (by === 1 ? id(16) : null) } },
+    });
+    const panel = within(panelOf(view));
+    expect(panel.getByRole<HTMLButtonElement>('button', { name: 'Previous item' }).disabled).toBe(
+      true,
+    );
+    await person().click(panel.getByRole('button', { name: 'Next item' }));
+    expect(opened).toEqual([id(16)]);
+  });
+
+  test('Copy link puts the item’s address on the clipboard and says so', async () => {
+    const { view } = await draw();
+    const acting = person();
+    await acting.click(within(panelOf(view)).getByRole('button', { name: 'Copy link' }));
+    await settle();
+    expect(await navigator.clipboard.readText()).toEndWith(
+      `/projects/p/${PROJECT.id}?item=${ROW.id}`,
+    );
+    expect(view.getByText('Link copied')).toBeDefined();
+  });
+
+  test('one Escape closes the panel and the tip the keyboard left showing on its button', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    const more = within(panelOf(view)).getByRole('button', { name: 'More' });
+    act(() => {
+      more.focus();
+    });
+    await settle();
+    expect(document.querySelector('[role="tooltip"]'), 'a tip is showing').not.toBeNull();
+    fireEvent.keyDown(more, { key: 'Escape' });
+    fireEvent.animationEnd(panelOf(view));
+    expect(closed).toBe(1);
+  });
+});
+
 describe('a click outside the panel', () => {
   /** A press and its click on the view's empty space, as a pointer makes them. */
   const clickCanvas = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<void> => {
@@ -1346,6 +1407,76 @@ describe('its properties', () => {
     await person().tab();
     await settle();
     expect(asked).toEqual([{ estimateMinutes: 120, expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('the due date is a day picked in place, and sent', async () => {
+    const { view, asked } = await draw({
+      update: (request) =>
+        Promise.resolve(answerOf({ ...ROW, dueOn: request.dueOn ?? null }, THEIRS_AT)),
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Due: Dec 10' }));
+    const picker = await view.findByRole('dialog', { name: 'Due' });
+    await person().click(within(picker).getByRole('button', { name: /December 15, 2026/ }));
+    await settle();
+    expect(asked).toEqual([{ dueOn: '2026-12-15', expectedUpdatedAt: SEEN_AT }]);
+    expect(panel.getByRole('button', { name: 'Due: Dec 15' })).toBeDefined();
+  });
+
+  test('what it waits on and what waits on it are counted beside its status, and nothing where there is none', async () => {
+    const PERMIT = { id: id(9), key: 'IZM-9', title: 'Belediye izni', project: null };
+    const chips = (view: Awaited<ReturnType<typeof renderApp>>): (string | null)[] =>
+      [...panelOf(view).querySelectorAll('[data-chip]')].map((chip) => chip.textContent);
+    const waiting = await draw({
+      held: {
+        blockedBy: new Map([[ROW.id, { count: 2, first: PERMIT, names: [PERMIT] }]]),
+        blocks: new Map([[ROW.id, 3]]),
+      },
+    });
+    expect(chips(waiting.view)).toEqual(['Blocked2', 'Blocks3']);
+    waiting.view.unmount();
+    const free = await draw();
+    expect(chips(free.view)).toEqual([]);
+  });
+
+  test('a finish refused over an open blocker is said with the way to it and Finish anyway; the next change takes them away', async () => {
+    const BLOCKER = {
+      id: id(9),
+      projectId: PROJECT.id,
+      key: 'IZM-9',
+      title: 'Belediye izni',
+      archived: false,
+    };
+    const opened: unknown[] = [];
+    const finished: unknown[] = [];
+    let refuse = true;
+    const { view } = await draw({
+      update: (request) =>
+        refuse ? Promise.reject(blockedRefusal([BLOCKER], 1, true)) : settles(ROW)(request),
+      does: {
+        openLinked: (...to) => {
+          opened.push(to);
+        },
+        finishAnyway: (itemId, refusal) => {
+          finished.push([itemId, refusal.request]);
+        },
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: /^Status of/ }));
+    await person().keyboard('2');
+    await settle();
+    const said = within(panel.getByRole('alert'));
+    await person().click(said.getByRole('button', { name: 'Open IZM-9' }));
+    await person().click(said.getByRole('button', { name: 'Finish anyway…' }));
+    expect(opened).toEqual([[BLOCKER.id, PROJECT.id]]);
+    expect(finished).toEqual([[ROW.id, { status: DONE }]]);
+    refuse = false;
+    await person().click(panel.getByRole('button', { name: /No priority/ }));
+    await person().click(view.getByRole('menuitemradio', { name: 'Low' }));
+    await settle();
+    expect(panel.queryByRole('alert')).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Finish anyway…' })).toBeNull();
   });
 
   test('an assignee no longer a member is said as one', async () => {

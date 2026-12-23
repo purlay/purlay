@@ -77,5 +77,12 @@ export type NoticeWords = (
   subjectId: string,
 ) => NoticeSaying | undefined;
 
+/**
+ * A sentence of a push with who did it. The name is given by a function: as a plain replacement, a
+ * `$&` or `$$` in a name its owner chose would be read as an instruction and not written.
+ */
+export const withName = (sentence: string, name: string): string =>
+  sentence.replace('{name}', () => name);
+
 /** The words of a process that runs no module with a notice a device is told of. */
 export const noNoticeWords: NoticeWords = () => undefined;

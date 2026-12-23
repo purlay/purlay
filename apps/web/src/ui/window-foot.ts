@@ -6,6 +6,7 @@
  * foot is measured here, and measured again as it, the box it is placed in or the window changes: a bar is not always at the
  * foot (over a long List's totals, D-445; higher in a short List, D-449), and it grows as a form opens in it.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
@@ -13,7 +14,7 @@ import { createStore } from 'zustand/vanilla';
 type Layer = 'bar' | 'sheet' | 'toasts';
 
 const standing = createStore<
-  ReadonlyMap<Element, { readonly layer: Layer; readonly top: number }>
+  ReadonlyMap<HTMLElement, { readonly layer: Layer; readonly top: number }>
 >()(() => new Map());
 
 /**
@@ -29,27 +30,131 @@ const topAboveFoot = (element: HTMLElement): number => {
   return getComputedStyle(element).position === 'fixed' ? height - element.offsetTop : 0;
 };
 
+/**
+ * What a tall sheet must leave over itself for toasts to stand there: one of each kind, a name of two lines in them, and the
+ * room between them. With less, they would lie over the sheet's head and the field being written in.
+ */
+const TOASTS_ROOM_PX = 5 * lengthPx['space-12'];
+/** Between a toast and what it stands over. */
+const CLEAR_PX = lengthPx['space-2'];
+/** On the row of buttons at a sheet's end: `{...SHEET_BUTTONS}`. */
+export const SHEET_BUTTONS = { 'data-sheet-buttons': '' } as const;
+/** On each toast, of either kind: `{...A_TOAST}`. */
+export const A_TOAST = { 'data-toast': '' } as const;
+
+const buttonsOf = (sheet: Element): HTMLElement | null =>
+  sheet.querySelector<HTMLElement>('[data-sheet-buttons]');
+
+/**
+ * Where toasts stand for a sheet: over it, or, where it leaves them no room, over its row of buttons, wherever its scrolling has
+ * brought that row; a row still under the window's foot is 0.
+ */
+const topOfSheet = (sheet: HTMLElement): number => {
+  const top = topAboveFoot(sheet);
+  const buttons = buttonsOf(sheet);
+  if (buttons === null || document.documentElement.clientHeight - top >= TOASTS_ROOM_PX) return top;
+  // Both boxes are drawn a hair smaller while the sheet settles in, by the same share.
+  const drawn = sheet.getBoundingClientRect();
+  const share = drawn.height === 0 ? 1 : sheet.offsetHeight / drawn.height;
+  return top - sheet.offsetHeight + (drawn.bottom - buttons.getBoundingClientRect().top) * share;
+};
+
+/** What is written in or chosen: the caret's line in a text of many lines, else the control. */
+const focusedBox = (focused: HTMLElement): DOMRect => {
+  const selection = focused.isContentEditable ? document.getSelection() : null;
+  const caret =
+    selection === null || selection.rangeCount === 0
+      ? undefined
+      : selection.getRangeAt(0).getBoundingClientRect();
+  return caret === undefined || caret.height === 0 ? focused.getBoundingClientRect() : caret;
+};
+
+/**
+ * Slides a sheet so that what has the focus in it is not under a toast. Its last fields have nothing under them to slide by, so
+ * the row of buttons is moved off by as much as is missing, until the toasts have gone.
+ */
+const keepFocusClear = (): void => {
+  const focused = document.activeElement;
+  const toasts = [...document.querySelectorAll<HTMLElement>('[data-toast]')];
+  for (const [sheet, { layer }] of standing.getState()) {
+    const buttons = layer === 'sheet' ? buttonsOf(sheet) : null;
+    if (buttons === null) continue;
+    // At a desk it stands in the window's middle, and the toasts at the foot or in the corner.
+    const alongFoot = topAboveFoot(sheet) - sheet.offsetHeight < 1;
+    if (toasts.length === 0) buttons.style.removeProperty('margin-top');
+    if (
+      toasts.length === 0 ||
+      !alongFoot ||
+      !(focused instanceof HTMLElement) ||
+      !sheet.contains(focused) ||
+      buttons.contains(focused)
+    )
+      continue;
+    const height = document.documentElement.clientHeight;
+    const highest = height - Math.max(...toasts.map(topAboveFoot));
+    const lowest = Math.max(
+      ...toasts.map((toast) => height - topAboveFoot(toast) + toast.offsetHeight),
+    );
+    const field = focusedBox(focused);
+    const top = sheet.getBoundingClientRect().top;
+    // Toasts over the whole sheet cover nothing of it; in it, what is lower than they are is behind its buttons.
+    if (field.bottom <= highest || lowest <= top) continue;
+    // One taller than the room over the toasts keeps its start in view.
+    const by = Math.min(field.bottom + CLEAR_PX - highest, Math.max(0, field.top - top - CLEAR_PX));
+    const missing = by - (sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop);
+    if (missing > 0) {
+      const margin = Number.parseFloat(getComputedStyle(buttons).marginTop) || 0;
+      buttons.style.marginTop = `${String(Math.ceil(margin + missing))}px`;
+    }
+    sheet.scrollTop += by;
+  }
+};
+
+let asked = 0;
+/** `keepFocusClear` once the toasts stand where they were just told to: they are drawn again for it. */
+export const keepFocusClearSoon = (): void => {
+  cancelAnimationFrame(asked);
+  asked = requestAnimationFrame(keepFocusClear);
+};
+
 const standsAtFoot =
   (layer: Layer) =>
   (element: HTMLElement | null): (() => void) | undefined => {
     if (element === null) return undefined;
-    const read = (): void => {
+    const place = (): void => {
       // Read each time, as a window made narrower or wider turns a bar into a sheet or back; what is already observed is not
       // observed twice.
       const box = element.offsetParent;
       if (box instanceof Element) observer?.observe(box);
-      const top = Math.max(0, Math.round(topAboveFoot(element)));
+      const top = Math.max(
+        0,
+        Math.round(layer === 'sheet' ? topOfSheet(element) : topAboveFoot(element)),
+      );
       if (standing.getState().get(element)?.top === top) return;
       standing.setState((was) => new Map(was).set(element, { layer, top }), true);
+    };
+    const read = (): void => {
+      place();
+      if (layer !== 'bar') keepFocusClearSoon();
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
     observer?.observe(element);
     read();
     window.addEventListener('resize', read);
+    if (layer === 'sheet') {
+      const buttons = buttonsOf(element);
+      if (buttons !== null) observer?.observe(buttons);
+      // The person's own scrolling is not answered with another: only the toasts follow it.
+      element.addEventListener('scroll', place, { passive: true });
+      element.addEventListener('focusin', keepFocusClearSoon);
+    }
     return (): void => {
+      element.removeEventListener('scroll', place);
+      element.removeEventListener('focusin', keepFocusClearSoon);
       observer?.disconnect();
       window.removeEventListener('resize', read);
       standing.setState((was) => new Map([...was].filter(([each]) => each !== element)), true);
+      if (layer === 'toasts') keepFocusClearSoon();
     };
   };
 

@@ -10,7 +10,7 @@ import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { createToastStore, type Toast } from '../../../ui/toast';
-import { useAboveFoot } from '../../../ui/window-foot';
+import { A_TOAST, keepFocusClearSoon, useAboveFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { isApiError } from '../../../data/errors';
@@ -220,6 +220,7 @@ export const WorkToaster = ({
   useEffect(() => {
     for (const old of live.slice(0, Math.max(0, live.length - WORK_TOAST_MAX))) dismiss(old.id);
   }, [live, dismiss]);
+  useEffect(keepFocusClearSoon, [live, leaving, footPhone]);
   const drawn = [
     ...leaving.map((toast) => ({ toast, out: true })),
     ...live.map((toast) => ({ toast, out: false })),
@@ -240,6 +241,7 @@ export const WorkToaster = ({
       {drawn.map(({ toast, out }) => (
         <div
           key={toast.id}
+          {...A_TOAST}
           {...(toast.tone === 'error' ? { role: 'alert' } : {})}
           className={cn(toastClasses, out ? 'animate-work-toast-out' : 'animate-work-toast-in')}
           onPointerEnter={(event) => {

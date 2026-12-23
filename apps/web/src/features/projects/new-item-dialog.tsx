@@ -29,7 +29,7 @@ import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { openerOf } from '../../ui/dialog';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
-import { sheetAtFoot } from '../../ui/window-foot';
+import { SHEET_BUTTONS, sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { DescriptionEditor } from './description-editor';
@@ -636,7 +636,10 @@ const NewItemDialog = ({
                   <FieldError>{t('projects.newItem.projectFailed')}</FieldError>
                 ) : null}
                 {/* On a phone the sheet scrolls under its buttons, which stay in reach at its foot. */}
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4">
+                <div
+                  {...SHEET_BUTTONS}
+                  className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4"
+                >
                   <RadixDialog.Close asChild>
                     <WorkButton tier="ghost" height="primary" className="mr-auto">
                       {t('common.cancel')}

@@ -26,7 +26,7 @@ import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
-import { toastsAtFoot, useAboveFoot } from './window-foot';
+import { A_TOAST, toastsAtFoot, useAboveFoot } from './window-foot';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */
 export const TOAST_DURATION_MS = 6_000;
@@ -242,6 +242,7 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
               <div
                 key={toast.id}
                 id={idOf(toast)}
+                {...A_TOAST}
                 className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
                 onPointerEnter={() => {
                   pause(toast.id);

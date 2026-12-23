@@ -6,7 +6,7 @@
  * it, backlog while something it waits on is open, ready otherwise. Nothing here
  * reads GitHub or the clock; `board-github.ts` fetches, callers pass `now`.
  */
-import { AREA_LABELS, EXCLUSIVE_LABEL } from './issue-labels';
+import { AREA_LABELS } from './issue-labels';
 
 export type Stage = 'Backlog' | 'Ready' | 'In progress' | 'In review';
 
@@ -21,8 +21,8 @@ export interface BoardIssue {
   readonly milestone: string | null;
   readonly labels: readonly string[];
   readonly assignees: readonly string[];
-  /** Numbers of the open issues this one is "blocked by" on GitHub. */
-  readonly waitsOn: readonly number[];
+  /** The open issues this one is "blocked by" on GitHub: `#5`, or `owner/name#5` for another repository's. */
+  readonly waitsOn: readonly string[];
   /** Numbers of the open pull requests whose body closes this issue. */
   readonly closingPullRequests: readonly number[];
   readonly updatedAt: string;
@@ -96,29 +96,18 @@ export const claimRefusal = (issue: BoardIssue, all: World, me: string): Refusal
   }
 
   if (issue.waitsOn.length > 0) {
-    return refusal(
-      `#${String(issue.number)} waits on ${issue.waitsOn.map((n) => `#${String(n)}`).join(', ')}`,
-    );
+    return refusal(`#${String(issue.number)} waits on ${issue.waitsOn.join(', ')}`);
   }
 
-  const neighbours = sameAreaInProgress(issue, all);
   if (hasLabel(issue, ONE_AT_A_TIME_LABEL)) {
-    const running = neighbours.find((other) => hasLabel(other, ONE_AT_A_TIME_LABEL));
+    const running = sameAreaInProgress(issue, all).find((other) =>
+      hasLabel(other, ONE_AT_A_TIME_LABEL),
+    );
     if (running) {
       return refusal(
         `#${String(running.number)} is already changing the database; migrations are numbered, so one at a time`,
       );
     }
-  }
-  if (hasLabel(issue, EXCLUSIVE_LABEL) && neighbours.length > 0) {
-    const [running] = neighbours;
-    return refusal(
-      `#${String(issue.number)} is exclusive and #${String(running?.number)} is under way in the same area`,
-    );
-  }
-  const holder = neighbours.find((other) => hasLabel(other, EXCLUSIVE_LABEL));
-  if (holder) {
-    return refusal(`#${String(holder.number)} is exclusive and under way in the same area`);
   }
   return null;
 };

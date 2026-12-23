@@ -14,9 +14,11 @@ const IDLE_FLAG_DAYS = 14;
 const open = (issues: readonly BoardIssue[]): BoardIssue[] =>
   issues.filter((i) => i.state === 'OPEN' && !isEpic(i));
 
-/** Issue number → the stage the board should show, for every open issue that is not an epic. */
-export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage> =>
-  new Map(open(issues).map((i) => [i.number, stageOf(i)]));
+/** Every open issue's number → the stage the board should show; an epic has none, and its card shows none. */
+export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage | null> =>
+  new Map(
+    issues.filter((i) => i.state === 'OPEN').map((i) => [i.number, isEpic(i) ? null : stageOf(i)]),
+  );
 
 /** The lowest version that still has open work. A milestone that is not a version ("v0.x later") is no turn's. */
 const currentMilestone = (issues: readonly BoardIssue[]): string => {
@@ -65,7 +67,7 @@ export const render = (issues: readonly BoardIssue[], now: Date): string => {
       title,
       stage('Backlog', keep).flatMap((i) => [
         head(i),
-        `        waiting on ${i.waitsOn.map((n) => `#${String(n)}`).join(', ')}`,
+        `        waiting on ${i.waitsOn.join(', ')}`,
       ]),
     );
 

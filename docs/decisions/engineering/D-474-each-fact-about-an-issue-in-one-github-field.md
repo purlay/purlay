@@ -21,13 +21,19 @@ workflow runs it when an issue changes and once a day, and says what is missing 
 maintainer and says that whoever opened the issue has nothing to do: an outsider cannot set a milestone or a label. It is
 rewritten as things change, which notifies nobody, and only the workflow's own comment is ever written over. A blank issue stays impossible, because only a form gives an outsider's issue its type.
 
-**A released version's milestone is closed** by `release-milestone.yml` after `deploy` succeeds. One with an open issue stays
+**A number counts only with its repository.** The organization's repositories share the board, and a "blocked by" link or a pull
+request can name an issue of any of them. Only this repository's cards are written. An open blocker elsewhere keeps an issue
+waiting and is named in full (`purlay/purlay-apple#5`). An issue made an epic loses the stage its card showed.
+
+**A released version's milestone is closed** by the board workflow's daily run (`bun run release:milestone`). `deploy` succeeds on
+every push and publishes on few, so following it would be some ninety runs a day for nothing. A milestone with an open issue stays
 open and the run warns: which version the work moves to is a person's decision, and the release is out either way.
 `bun run release` gives its own issue a type and the version's milestone, and makes the milestone when nobody planned the
 version, as with a patch.
 
-**Labels tools read.** `exclusive` (D-313) stays: it is an instruction to `claim`, not a subject, so it is allowed beside the
-three and not counted. `large-change` goes: nothing has read it since the line budget was removed (D-74). `ci` is cross-cutting,
+**Labels tools read.** `exclusive` (D-313) goes, with its rule in `claim`: the label was never made on GitHub, so no issue ever
+carried it. A claim still names the work under way in the same area, and still refuses a second `database` issue. `large-change`
+goes: nothing has read it since the line budget was removed (D-74). `ci` is cross-cutting,
 as `infra`, `testing` and `security` are.
 
 **The workflow's token reads, and a secret of one permission writes the board** (`docs/runbooks/board-token.md`). Measured on a

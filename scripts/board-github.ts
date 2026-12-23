@@ -1,16 +1,26 @@
 /**
  * Every call the board scripts make to GitHub, in one place.
  *
- * `board-rules.ts` decides; this reads and writes. It is exercised against the
- * real repository (a fake of `gh` would only test the fake), and the callers take
- * its functions as parameters so their own tests need no network.
+ * `board-rules.ts` decides and `board-nodes.ts` says what an answer means; this reads
+ * and writes. It is exercised against the real repository, and the callers take its
+ * functions as parameters so their own tests need no network. What a wrong call would
+ * cost most, the write of the board, is watched with a stub (`queue-apply.test.ts`).
  */
+import {
+  cardChanges,
+  closersOf,
+  waitsOnOf,
+  type BlockerNode,
+  type Card,
+  type PullNode,
+} from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
 import type { Note } from './issues-check-run';
 import type { OpenMilestone } from './release-milestone-run';
 
 const OWNER = 'purlay';
 const REPO = 'purlay';
+const OWN = `${OWNER}/${REPO}`;
 const PROJECT = 1;
 
 const PAGE = 100;
@@ -84,9 +94,7 @@ interface IssueNode {
   readonly milestone: { readonly title: string } | null;
   readonly labels: { readonly nodes: readonly { readonly name: string }[] };
   readonly assignees: { readonly nodes: readonly { readonly login: string }[] };
-  readonly blockedBy: {
-    readonly nodes: readonly { readonly number: number; readonly state: 'OPEN' | 'CLOSED' }[];
-  };
+  readonly blockedBy: { readonly nodes: readonly BlockerNode[] };
   /** A value of a field that is not a single choice comes back as an empty object. */
   readonly issueFieldValues: {
     readonly nodes: readonly {
@@ -99,7 +107,7 @@ interface IssueNode {
 /** GitHub allows an issue at most 50 blockers. */
 const ISSUE_FIELDS = `number title state updatedAt issueType{name} milestone{title}
   labels(first:30){nodes{name}} assignees(first:10){nodes{login}}
-  blockedBy(first:50){nodes{number state}}
+  blockedBy(first:50){nodes{number state repository{nameWithOwner}}}
   issueFieldValues(first:20){nodes{... on IssueFieldSingleSelectValue{name field{... on IssueFieldSingleSelect{name}}}}}`;
 
 /** By the field's name: Effort has a High, a Medium and a Low as well. */
@@ -115,34 +123,24 @@ const toBoardIssue = (node: IssueNode, closing: readonly number[]): BoardIssue =
   milestone: node.milestone?.title ?? null,
   labels: node.labels.nodes.map((l) => l.name),
   assignees: node.assignees.nodes.map((a) => a.login),
-  waitsOn: node.blockedBy.nodes.filter((b) => b.state === 'OPEN').map((b) => b.number),
+  waitsOn: waitsOnOf(node.blockedBy.nodes, OWN),
   closingPullRequests: closing,
   updatedAt: node.updatedAt,
 });
 
-interface PullNode {
-  readonly number: number;
-  readonly closingIssuesReferences: { readonly nodes: readonly { readonly number: number }[] };
-}
-
-/** Open pull requests, as: issue number → the pull requests that would close it. */
-const openClosers = (): Map<number, number[]> => {
-  const pulls = connection<PullNode>(
-    `query($after:String){${REPOSITORY_REF}{
+/** Issue number → the open pull requests that would close it. */
+const openClosers = (): Map<number, number[]> =>
+  closersOf(
+    connection<PullNode>(
+      `query($after:String){${REPOSITORY_REF}{
       pullRequests(states:OPEN,first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
-      nodes{number closingIssuesReferences(first:20){nodes{number}}}}}}`,
-    (data) =>
-      (data as { data: { repository: { pullRequests: Page<PullNode> } } }).data.repository
-        .pullRequests,
+      nodes{number closingIssuesReferences(first:20){nodes{number repository{nameWithOwner}}}}}}}`,
+      (data) =>
+        (data as { data: { repository: { pullRequests: Page<PullNode> } } }).data.repository
+          .pullRequests,
+    ),
+    OWN,
   );
-  const closers = new Map<number, number[]>();
-  for (const pull of pulls) {
-    for (const { number } of pull.closingIssuesReferences.nodes) {
-      closers.set(number, [...(closers.get(number) ?? []), pull.number]);
-    }
-  }
-  return closers;
-};
 
 /** Every open issue. A closed one is on no list: GitHub says beside each blocker whether it is still open. */
 export const fetchIssues = (): BoardIssue[] => {
@@ -183,18 +181,49 @@ interface CommentNode extends Note {
 const isWorkflows = (comment: CommentNode): boolean =>
   comment.author?.__typename === 'Bot' && comment.author.login === 'github-actions';
 
-/** The comments the workflow wrote on an issue: the ones it may rewrite, never a person's. */
-export const fetchWorkflowComments = (number: number): Note[] =>
-  connection<CommentNode>(
-    `query($after:String){${REPOSITORY_REF}{issue(number:${String(number)}){
-      comments(first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
-      nodes{id body author{__typename login}}}}}}`,
+const COMMENT_FIELDS = 'pageInfo{hasNextPage endCursor} nodes{id body author{__typename login}}';
+
+const workflowsOf = (comments: readonly CommentNode[]): Note[] =>
+  comments.filter(isWorkflows).map(({ id, body }) => ({ id, body }));
+
+/** The comments the workflow wrote on one issue: the ones it may rewrite, never a person's. */
+const fetchWorkflowComments = (number: number): Note[] =>
+  workflowsOf(
+    connection<CommentNode>(
+      `query($after:String){${REPOSITORY_REF}{issue(number:${String(number)}){
+      comments(first:${String(PAGE)},after:$after){${COMMENT_FIELDS}}}}}`,
+      (data) =>
+        (data as { data: { repository: { issue: { comments: Page<CommentNode> } } } }).data
+          .repository.issue.comments,
+    ),
+  );
+
+/**
+ * The workflow's comments on every open issue, a hundred issues a request; an issue with more comments
+ * than one page holds, or opened since, is asked about when somebody wants it.
+ */
+export const workflowComments = (): ((issue: number) => readonly Note[]) => {
+  const issues = connection<{
+    readonly number: number;
+    readonly comments: Page<CommentNode>;
+  }>(
+    `query($after:String){${REPOSITORY_REF}{
+      issues(states:OPEN,first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
+      nodes{number comments(first:${String(PAGE)}){${COMMENT_FIELDS}}}}}}`,
     (data) =>
-      (data as { data: { repository: { issue: { comments: Page<CommentNode> } } } }).data.repository
-        .issue.comments,
-  )
-    .filter(isWorkflows)
-    .map(({ id, body }) => ({ id, body }));
+      (
+        data as {
+          data: { repository: { issues: Page<{ number: number; comments: Page<CommentNode> }> } };
+        }
+      ).data.repository.issues,
+  );
+  const known = new Map(
+    issues
+      .filter(({ comments }) => !comments.pageInfo.hasNextPage)
+      .map(({ number, comments }) => [number, workflowsOf(comments.nodes)]),
+  );
+  return (issue) => known.get(issue) ?? fetchWorkflowComments(issue);
+};
 
 export const addComment = (number: number, body: string): void => {
   gh(['issue', 'comment', String(number), '-R', `${OWNER}/${REPO}`, '--body', body]);
@@ -254,9 +283,27 @@ export const closeMilestone = (number: number): void => {
 
 interface ItemNode {
   readonly id: string;
-  readonly content: { readonly number?: number; readonly state?: string } | null;
+  /** Empty for a draft or a pull request, null for what the token may not see. */
+  readonly content: {
+    readonly number?: number;
+    readonly state?: string;
+    readonly repository?: { readonly nameWithOwner: string };
+  } | null;
   readonly fieldValueByName: { readonly name: string } | null;
 }
+
+const toCards = ({ id, content, fieldValueByName }: ItemNode): Card[] =>
+  content?.number === undefined || content.repository === undefined
+    ? []
+    : [
+        {
+          item: id,
+          repository: content.repository.nameWithOwner,
+          number: content.number,
+          closed: content.state === 'CLOSED',
+          status: fieldValueByName?.name ?? null,
+        },
+      ];
 
 interface StatusField {
   readonly id: string;
@@ -292,12 +339,8 @@ const addToBoard = (projectId: string, number: number): string => {
   return added.data.addProjectV2ItemById.item.id;
 };
 
-/**
- * Writes the stages to the board's Status. An open issue the board does not hold yet is added first,
- * and an issue already closed is shown as Done (nothing else closes a card). Items already showing the
- * wanted value are left alone. Returns how many items changed.
- */
-export const writeStages = (stages: ReadonlyMap<number, Stage>): number => {
+/** Writes the stages to the board's Status (`cardChanges` says what), and returns how many cards changed. */
+export const writeStages = (stages: ReadonlyMap<number, Stage | null>): number => {
   const { id: projectId, fields } = fetchProject();
   const status = fields.nodes.find((f) => f.name === 'Status');
   if (!status?.options) throw new Error('the board has no Status field');
@@ -310,14 +353,13 @@ export const writeStages = (stages: ReadonlyMap<number, Stage>): number => {
   const items = connection<ItemNode>(
     `query($after:String){${PROJECT_REF}{items(first:${String(PAGE)},after:$after){
       pageInfo{hasNextPage endCursor}
-      nodes{id content{... on Issue{number state}} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}`,
+      nodes{id content{... on Issue{number state repository{nameWithOwner}}} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}`,
     (data) =>
       (data as { data: { organization: { projectV2: { items: Page<ItemNode> } } } }).data
         .organization.projectV2.items,
     boardEnv(),
   );
 
-  let changed = 0;
   const set = (itemId: string, want: Stage | 'Done'): void => {
     graphql(
       `mutation{updateProjectV2ItemFieldValue(input:{projectId:"${projectId}",
@@ -326,19 +368,21 @@ export const writeStages = (stages: ReadonlyMap<number, Stage>): number => {
       {},
       boardEnv(),
     );
-    changed += 1;
+  };
+  const clear = (itemId: string): void => {
+    graphql(
+      `mutation{clearProjectV2ItemFieldValue(input:{projectId:"${projectId}",
+        itemId:"${itemId}",fieldId:"${status.id}"}){projectV2Item{id}}}`,
+      {},
+      boardEnv(),
+    );
   };
 
-  const held = new Set<number>();
-  for (const item of items) {
-    const number = item.content?.number;
-    if (number === undefined) continue;
-    held.add(number);
-    const want = item.content?.state === 'CLOSED' ? 'Done' : stages.get(number);
-    if (want !== undefined && item.fieldValueByName?.name !== want) set(item.id, want);
+  const changes = cardChanges(items.flatMap(toCards), stages, OWN);
+  for (const change of changes) {
+    if (change.kind === 'clear') clear(change.item);
+    else if (change.kind === 'set') set(change.item, change.want);
+    else set(addToBoard(projectId, change.number), change.want);
   }
-  for (const [number, want] of stages) {
-    if (!held.has(number)) set(addToBoard(projectId, number), want);
-  }
-  return changed;
+  return changes.length;
 };

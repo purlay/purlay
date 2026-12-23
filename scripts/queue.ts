@@ -8,14 +8,18 @@
  *
  *   bun run queue            print the queue
  *   bun run queue --apply    also write Status back to the project board
+ *
+ * In a workflow `--apply` does not print it: anybody can write a title, and a
+ * runner reads commands in its log.
  */
 import { fetchIssues, writeStages } from './board-github';
 import { render, stagesFor } from './queue-render';
 
+const apply = process.argv.includes('--apply');
 const issues = fetchIssues();
-console.log(render(issues, new Date()));
+if (!apply || process.env['GITHUB_ACTIONS'] !== 'true') console.log(render(issues, new Date()));
 
-if (!process.argv.includes('--apply')) {
+if (!apply) {
   console.log('(--apply also writes Status back to the board)');
   process.exit(0);
 }

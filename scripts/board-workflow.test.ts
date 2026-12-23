@@ -71,6 +71,11 @@ describe('board workflow', () => {
         /timeout-minutes: 10\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n/,
       );
     }
+    expect(text.match(/\w+: write$/gm)).toEqual([
+      'issues: write',
+      'issues: write',
+      'issues: write',
+    ]);
   });
 
   test('scripts run from the default branch, never from the pull request', () => {
@@ -94,7 +99,7 @@ describe('board workflow', () => {
     const touchesTheBoard = calls
       .split(/(?=graphql\(|connection<)/)
       .filter((call) => /\$\{PROJECT_REF\}|ProjectV2Item\w*\(input/.test(call));
-    expect(touchesTheBoard).toHaveLength(4);
+    expect(touchesTheBoard).toHaveLength(5);
     for (const call of touchesTheBoard) expect(call).toContain('boardEnv()');
   });
 
@@ -105,9 +110,20 @@ describe('board workflow', () => {
     expect(text).not.toContain('bun install');
   });
 
-  test('a pull request from a fork or a bot assigns nobody', () => {
-    expect(text).toContain('github.event.pull_request.head.repo.full_name == github.repository');
+  test('a run that is given no secret, a fork’s or Dependabot’s, takes no turn from one that is', () => {
+    const condition = job('stages').slice(0, job('stages').indexOf('concurrency:'));
+    expect(condition).toContain(
+      "(github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&\n" +
+        '       github.event.pull_request.head.repo.full_name == github.repository)',
+    );
+    expect(condition).toContain("github.event_name == 'schedule' ||");
+  });
+
+  test('a pull request of a bot assigns nobody, and none assigns an issue of another repository', () => {
     expect(text).toContain("github.event.pull_request.user.type != 'Bot'");
+    expect(text).toContain(
+      'select("\\(.repository.owner.login)/\\(.repository.name)" == env.GITHUB_REPOSITORY)',
+    );
   });
 
   test('untrusted values reach the shell through the environment, not the script text', () => {
@@ -117,10 +133,8 @@ describe('board workflow', () => {
     expect(script).not.toContain('${{');
   });
 
-  test('nothing an outsider writes reaches a workflow expression: an issue gives its number and no more', () => {
-    const read = [...text.matchAll(/github\.event\.issue\.([\w.]+)/g)].map((match) => match[1]);
-    expect(read.length).toBeGreaterThan(0);
-    expect(new Set(read)).toEqual(new Set(['number']));
+  test('nothing of the issue reaches a workflow expression', () => {
+    expect(text).not.toContain('github.event.issue.');
     for (const line of lines.filter((l) => /^\s*(- )?run: /.test(l)))
       expect(line).not.toContain('${{');
   });
@@ -137,18 +151,24 @@ describe('board workflow', () => {
       );
     });
 
-    test("waits behind its own issue's runs only: another issue's would drop it from the queue", () => {
-      expect(job('complete')).toContain(
-        "group: issue-complete-${{ github.event.issue.number || 'daily' }}",
-      );
+    test('is said by one run at a time, so an event and the daily run cannot both add the comment', () => {
+      expect(job('complete')).toContain('group: issue-complete\n      cancel-in-progress: false');
+    });
+
+    test('is asked of every open issue, so a run dropped while it waited is made good by the next', () => {
+      expect(job('complete')).toMatch(/run: bun run issues:check -- --comment\n/);
     });
 
     test("is said with the workflow's own token", () => {
       expect(job('complete')).toContain('GH_TOKEN: ${{ github.token }}');
       expect(job('complete')).not.toContain('secrets.');
-      expect(job('complete')).toContain(
-        'run: bun run issues:check -- --comment ${ISSUE:+"$ISSUE"}',
-      );
     });
+  });
+
+  test('the milestones of released versions are closed once a day, with nothing but the own token', () => {
+    expect(job('milestones')).toContain("    if: github.event_name == 'schedule'\n");
+    expect(job('milestones')).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(job('milestones')).not.toContain('secrets.');
+    expect(job('milestones')).toContain('run: bun run release:milestone\n');
   });
 });

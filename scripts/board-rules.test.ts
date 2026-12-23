@@ -25,14 +25,14 @@ describe('isEpic', () => {
 
 describe('stageOf', () => {
   test('an open pull request that closes it is In review, even assigned and blocked', () => {
-    const i = issue({ number: 1, waitsOn: [9], assignees: ['a'], closingPullRequests: [50] });
+    const i = issue({ number: 1, waitsOn: ['#9'], assignees: ['a'], closingPullRequests: [50] });
     expect(stageOf(i)).toBe('In review');
   });
   test('an assignee makes it In progress, even when blocked', () => {
-    expect(stageOf(issue({ number: 1, waitsOn: [9], assignees: ['a'] }))).toBe('In progress');
+    expect(stageOf(issue({ number: 1, waitsOn: ['#9'], assignees: ['a'] }))).toBe('In progress');
   });
   test('an open blocker makes it Backlog', () => {
-    expect(stageOf(issue({ number: 1, waitsOn: [9] }))).toBe('Backlog');
+    expect(stageOf(issue({ number: 1, waitsOn: ['purlay/purlay-apple#9'] }))).toBe('Backlog');
   });
   test('an issue that waits on nothing is Ready', () => {
     expect(stageOf(issue({ number: 1 }))).toBe('Ready');
@@ -96,8 +96,8 @@ describe('claimRefusal', () => {
     expect(claimRefusal(i, world(i), 'me')?.reason).toContain('#77');
   });
   test('an issue that waits on open issues is refused and names them', () => {
-    const i = issue({ number: 1, waitsOn: [9, 12] });
-    expect(claimRefusal(i, world(i), 'me')?.reason).toContain('#9, #12');
+    const i = issue({ number: 1, waitsOn: ['#9', 'purlay/purlay-apple#12'] });
+    expect(claimRefusal(i, world(i), 'me')?.reason).toContain('#9, purlay/purlay-apple#12');
   });
   test('a second database issue is refused while one is in progress', () => {
     const running = issue({ number: 2, labels: ['database'], assignees: ['gorke'] });
@@ -109,29 +109,9 @@ describe('claimRefusal', () => {
     const i = issue({ number: 1, labels: ['database'] });
     expect(claimRefusal(i, world(i, waiting), 'me')).toBeNull();
   });
-  test('an exclusive issue is refused while another issue in its area is in progress', () => {
+  test('work under way in the same area stops nobody unless it is the database', () => {
     const running = issue({ number: 2, labels: ['web'], assignees: ['gorke'] });
-    const i = issue({ number: 1, labels: ['exclusive', 'web'] });
-    expect(claimRefusal(i, world(i, running), 'me')?.reason).toContain('#2');
-  });
-  test('an exclusive issue is not stopped by work in another area', () => {
-    const running = issue({ number: 2, labels: ['api'], assignees: ['gorke'] });
-    const i = issue({ number: 1, labels: ['exclusive', 'web'] });
-    expect(claimRefusal(i, world(i, running), 'me')).toBeNull();
-  });
-  test('any issue is refused while an exclusive issue in its area is in progress', () => {
-    const running = issue({ number: 2, labels: ['exclusive', 'web'], assignees: ['gorke'] });
     const i = issue({ number: 1, labels: ['web'] });
-    expect(claimRefusal(i, world(i, running), 'me')?.reason).toContain('#2');
-  });
-  test('an exclusive issue held by me still keeps my other work in its area waiting', () => {
-    const mine = issue({ number: 2, labels: ['exclusive', 'web'], assignees: ['me'] });
-    const i = issue({ number: 1, labels: ['web'] });
-    expect(claimRefusal(i, world(i, mine), 'me')?.reason).toContain('#2');
-  });
-  test('a cross-cutting label such as testing is not an area', () => {
-    const running = issue({ number: 2, labels: ['exclusive', 'web', 'testing'], assignees: ['x'] });
-    const i = issue({ number: 1, labels: ['testing'] });
     expect(claimRefusal(i, world(i, running), 'me')).toBeNull();
   });
 });
@@ -146,11 +126,14 @@ describe('sameAreaInProgress', () => {
       2,
     ]);
   });
-  test('a label that is not an area does not make two issues neighbours', () => {
-    const self = issue({ number: 1, labels: ['chat'] });
-    const other = issue({ number: 2, labels: ['chat'], assignees: ['gorke'] });
-    expect(sameAreaInProgress(self, world(self, other))).toEqual([]);
-  });
+  test.each(['chat', 'testing'])(
+    '%s is not an area and makes no two issues neighbours',
+    (label) => {
+      const self = issue({ number: 1, labels: [label] });
+      const other = issue({ number: 2, labels: [label, 'web'], assignees: ['gorke'] });
+      expect(sameAreaInProgress(self, world(self, other))).toEqual([]);
+    },
+  );
 });
 
 describe('idleDays', () => {

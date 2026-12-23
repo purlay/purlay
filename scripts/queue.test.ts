@@ -5,12 +5,12 @@ import { boardIssue as issue } from './testing/board-issue';
 const NOW = new Date('2026-11-18T12:00:00Z');
 
 describe('stagesFor', () => {
-  test('stages every open issue except epics and closed ones', () => {
+  test('stages every open issue, an epic with none, and leaves out closed ones', () => {
     const stages = stagesFor([
       issue({ number: 1 }),
       issue({ number: 2, assignees: ['a'] }),
       issue({ number: 3, closingPullRequests: [9] }),
-      issue({ number: 4, waitsOn: [1] }),
+      issue({ number: 4, waitsOn: ['#1'] }),
       issue({ number: 5, type: 'Epic' }),
       issue({ number: 6, state: 'CLOSED' }),
     ]);
@@ -19,6 +19,7 @@ describe('stagesFor', () => {
       [2, 'In progress'],
       [3, 'In review'],
       [4, 'Backlog'],
+      [5, null],
     ]);
   });
 });
@@ -59,10 +60,13 @@ describe('render', () => {
   });
 
   test('shows open issues with no milestone as unscheduled, ready and blocked apart', () => {
-    const text = render([issue({ number: 1 }), issue({ number: 2, waitsOn: [1, 14] })], NOW);
+    const text = render(
+      [issue({ number: 1 }), issue({ number: 2, waitsOn: ['#1', 'purlay/purlay-apple#5'] })],
+      NOW,
+    );
     expect(text).toContain('UNSCHEDULED READY (1)');
     expect(text).toContain('UNSCHEDULED BLOCKED (1)');
-    expect(text).toContain('waiting on #1, #14');
+    expect(text).toContain('waiting on #1, purlay/purlay-apple#5');
   });
 
   test('puts the lowest open version first and calls it current', () => {

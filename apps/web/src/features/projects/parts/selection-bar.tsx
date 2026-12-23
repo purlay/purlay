@@ -10,13 +10,13 @@
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { barAtFoot } from '../../../ui/window-foot';
 import { tokenPixels } from '../views/row-parts';
 import { WorkButton, WorkIconButton } from './work-button';
-import { useToastsAbove } from './work-toast';
 
 /** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
 export const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
@@ -62,8 +62,6 @@ export const SelectionBar = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const bar = useRef<HTMLDivElement>(null);
-  useToastsAbove(bar);
   const counted = t('projects.list.selected', { count });
   // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
   const [spoken, setSpoken] = useState('');
@@ -73,7 +71,7 @@ export const SelectionBar = ({
   const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
   return (
     <div
-      ref={bar}
+      ref={barAtFoot}
       role="toolbar"
       aria-label={label}
       data-selection-bar=""

@@ -25,6 +25,7 @@ import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { barAtFoot } from '../../../ui/window-foot';
 import { useShortcutsDoor } from '../../shell/overlay';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt } from '../keys';
@@ -33,7 +34,6 @@ import { TOAST_STACK, tabRound } from '../parts/phone-cycle';
 import { pillLook } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { useToastsAbove } from '../parts/work-toast';
 import { WorkError, WorkState } from '../parts/work-states';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark } from './idea-marks';
@@ -299,9 +299,6 @@ const ReviewCard = ({
     readonly level: IdeaLevel;
   } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const foot = useRef<HTMLDivElement>(null);
-  // The foot grows with an open decision's reason: the toasts stand above it, never over its controls.
-  useToastsAbove(foot);
 
   // Shown: seen (it leaves the rail's count, as the panel's opening does), its title takes the focus, and where the session is
   // is said with it. Once per idea shown, whatever else draws the card again.
@@ -438,7 +435,8 @@ const ReviewCard = ({
         </article>
       </div>
       <div
-        ref={foot}
+        // It grows with an open decision's reason: the toasts stand above it, never over its controls.
+        ref={barAtFoot}
         className="shrink-0 border-t-hairline border-table-divider bg-table-surface px-8 py-3 max-phone:px-4"
       >
         <div className="mx-auto flex max-w-dialog-wide items-start gap-4 max-phone:flex-col max-phone:items-stretch max-phone:gap-2">

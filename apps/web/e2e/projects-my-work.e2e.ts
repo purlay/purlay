@@ -14,6 +14,19 @@ import { shellReady, uniqueName } from './support';
 /** The widest key a project may have: ten letters (`PROJECT_KEY_MAX`), each the widest capital. */
 const WIDE_KEY = 'WWWWWWWWWW';
 
+/** The buttons of `box` a press would not reach, for something lying over their left, middle or right. */
+const coveredButtons = (box: Locator): Promise<readonly string[]> =>
+  box.evaluate((element) =>
+    [...element.querySelectorAll('button')]
+      .filter((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return [0.1, 0.5, 0.9].some(
+          (at) => !button.contains(document.elementFromPoint(left + width * at, top + height / 2)),
+        );
+      })
+      .map((button) => button.textContent),
+  );
+
 interface Placed {
   readonly data: readonly { readonly id: string; readonly title: string }[];
   readonly placements: Readonly<
@@ -193,6 +206,54 @@ test.describe('My work', () => {
     // Done work leaves the open list.
     await expect.poll(() => sectionOf(one)).toBeUndefined();
     await expect.poll(() => sectionOf(two)).toBeUndefined();
+  });
+
+  test('on a phone a toast stands above a row’s sheet and the bar for chosen rows, never over their buttons (#2433)', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('my-work-toast');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: uniqueName('Bildirim'),
+      slug: uniqueName('bildirim'),
+    });
+    const titles = [uniqueName('Teklif'), uniqueName('Fatura')] as const;
+    for (const title of titles)
+      await person.api.post(`/api/workspaces/${workspace.id}/work-items`, {
+        title,
+        assigneeId: person.userId,
+      });
+    const page = await person.page();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
+    await shellReady(page);
+    const row = (title: string): Locator =>
+      page.getByRole('main').locator('[data-item-row]', { hasText: title });
+    const sheet = page.getByRole('dialog');
+    await row(titles[0]).click();
+    await sheet.getByRole('button', { name: /Move to/ }).click();
+    await sheet.getByRole('button', { name: /Do later/ }).click();
+    const toast = page.locator('[data-work-toasts] > div');
+    await expect(toast).toBeVisible();
+
+    const standsOver = async (box: Locator): Promise<void> => {
+      await expect
+        .poll(async () => {
+          const [said, under] = [await toast.boundingBox(), await box.boundingBox()];
+          return said === null || under === null
+            ? null
+            : Math.round(under.y - said.y - said.height);
+        })
+        .toBe(8);
+      expect(await coveredButtons(box)).toEqual([]);
+    };
+    await row(titles[1]).click();
+    await standsOver(sheet);
+    // A taller page of the same sheet lifts it further.
+    await sheet.getByRole('button', { name: /Move to/ }).click();
+    await standsOver(sheet);
+    await sheet.getByRole('button', { name: 'Back' }).click();
+    await sheet.getByRole('button', { name: 'Select' }).click();
+    await standsOver(page.getByRole('toolbar', { name: 'Selected items' }));
   });
 
   test('Done lately lists the week’s finishes and takes a row marked done; a blocked row says so until its blocker is done', async ({

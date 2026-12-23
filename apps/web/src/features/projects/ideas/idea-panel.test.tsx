@@ -665,7 +665,7 @@ describe('walking the list from the panel', () => {
       [HTMLElement.prototype, 'offsetParent'],
       [HTMLElement.prototype, 'offsetTop'],
       [Element.prototype, 'getBoundingClientRect'],
-      [window, 'innerHeight'],
+      [document.documentElement, 'clientHeight'],
     ] as const;
     const real = descriptors.map(
       ([target, name]) => [target, name, Object.getOwnPropertyDescriptor(target, name)] as const,
@@ -685,19 +685,20 @@ describe('walking the list from the panel', () => {
       configurable: true,
       value: (): DOMRect => DOMRect.fromRect({ x: 0, y: 0, width: 390, height: 844 }),
     });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      configurable: true,
+      value: 844,
+    });
     try {
       await onPhone(async () => {
         const idea = anIdea({ title: 'Telefon' });
         const { view } = await openIdeas([idea], {}, `?idea=${idea.id}`);
         const toasts = must(document.querySelector<HTMLElement>('[data-work-toasts]'));
-        expect(toasts.style.bottom).toBe('calc(var(--space-2) + 54px)');
-        // Over the bar, not at the top of the screen, where the panel's head and its Close are.
-        expect(toasts.className).not.toContain('top-4');
+        const foot = (): string => toasts.style.getPropertyValue('--toasts-foot-phone');
+        expect(foot()).toBe('calc(var(--space-2) + 54px)');
         fireEvent.keyDown(panelOf(), { key: 'Escape' });
         await settle();
-        expect(toasts.style.bottom).toBe('');
-        expect(toasts.className).toContain('bottom-6');
+        expect(foot()).toBe('var(--space-6)');
         await leave({ view });
       });
     } finally {

@@ -26,6 +26,7 @@ import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
+import { toastsAtFoot, useAboveFoot } from './window-foot';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */
 export const TOAST_DURATION_MS = 6_000;
@@ -214,83 +215,97 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const stackId = useId();
   const idOf = (toast: Toast): string => `${stackId}-${String(toast.id)}`;
   const { dismiss, pause, resume } = store.getState();
+  // On a phone what stands along its foot is as wide as a toast: these stand above it, never over its buttons (#2433).
+  const footPhone = useAboveFoot(['bar', 'sheet'], 'var(--space-4)');
   // Where focus was before it came into a toast: it goes back there when that toast leaves, never to the page (#2367).
   const cameFrom = useRef<HTMLElement | null>(null);
   return (
     <div
       role="status"
-      className="pointer-events-none fixed bottom-16 left-4 right-4 z-toast flex flex-col items-start gap-2 max-narrow:bottom-4"
+      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 z-toast flex flex-col items-start justify-end-safe max-narrow:bottom-4 max-phone:bottom-(--toasts-foot-phone)"
+      style={{ '--toasts-foot-phone': footPhone } as React.CSSProperties}
     >
-      {toasts.map((toast) => {
-        const done = (): void => {
-          const from = cameFrom.current;
-          if (
-            document.getElementById(idOf(toast))?.contains(document.activeElement) &&
-            from?.isConnected === true
-          )
-            from.focus();
-          dismiss(toast.id);
-        };
-        const close = <IconButton label={dismissLabel} glyph="close" onClick={done} />;
-        return (
-          <div
-            key={toast.id}
-            id={idOf(toast)}
-            className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
-            onPointerEnter={() => {
-              pause(toast.id);
-            }}
-            onPointerLeave={(event) => {
-              if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
-            }}
-            // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser. Its
-            // words are left to the mouse, to be selected.
-            onMouseDown={(event) => {
-              if (event.target instanceof Element && event.target.closest('button') !== null)
-                event.preventDefault();
-            }}
-            onFocus={(event) => {
-              const from = event.relatedTarget;
-              if (from instanceof HTMLElement && !event.currentTarget.parentElement?.contains(from))
-                cameFrom.current = from;
-              pause(toast.id);
-            }}
-            onBlur={(event) => {
+      {toasts.length === 0 ? null : (
+        <div ref={toastsAtFoot} className="flex max-w-full flex-col items-start gap-2">
+          {toasts.map((toast) => {
+            const done = (): void => {
+              const from = cameFrom.current;
               if (
-                !event.currentTarget.contains(event.relatedTarget) &&
-                !event.currentTarget.matches(':hover')
+                document.getElementById(idOf(toast))?.contains(document.activeElement) &&
+                from?.isConnected === true
               )
-                resume(toast.id);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') done();
-            }}
-          >
-            <span
-              className={
-                toast.firstAction === null ? 'min-w-0 break-words' : 'min-w-0 flex-1 break-words'
-              }
-            >
-              {toast.title !== undefined && (
-                <strong className="block text-label">{toast.title}</strong>
-              )}
-              {toast.message}
-            </span>
-            {toast.firstAction === null ? null : (
-              // Two ways on take a row of their own under the words, which keep their one line; the close stays beside
-              // the words, and last in the order the keyboard reads, as in every toast.
-              <div className="order-last flex basis-full justify-end gap-1">
-                <ToastButton action={toast.firstAction} onDone={done} />
-                {toast.action === null ? null : <ToastButton action={toast.action} onDone={done} />}
+                from.focus();
+              dismiss(toast.id);
+            };
+            const close = <IconButton label={dismissLabel} glyph="close" onClick={done} />;
+            return (
+              <div
+                key={toast.id}
+                id={idOf(toast)}
+                className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
+                onPointerEnter={() => {
+                  pause(toast.id);
+                }}
+                onPointerLeave={(event) => {
+                  if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
+                }}
+                // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser. Its
+                // words are left to the mouse, to be selected.
+                onMouseDown={(event) => {
+                  if (event.target instanceof Element && event.target.closest('button') !== null)
+                    event.preventDefault();
+                }}
+                onFocus={(event) => {
+                  const from = event.relatedTarget;
+                  if (
+                    from instanceof HTMLElement &&
+                    !event.currentTarget.parentElement?.contains(from)
+                  )
+                    cameFrom.current = from;
+                  pause(toast.id);
+                }}
+                onBlur={(event) => {
+                  if (
+                    !event.currentTarget.contains(event.relatedTarget) &&
+                    !event.currentTarget.matches(':hover')
+                  )
+                    resume(toast.id);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') done();
+                }}
+              >
+                <span
+                  className={
+                    toast.firstAction === null
+                      ? 'min-w-0 break-words'
+                      : 'min-w-0 flex-1 break-words'
+                  }
+                >
+                  {toast.title !== undefined && (
+                    <strong className="block text-label">{toast.title}</strong>
+                  )}
+                  {toast.message}
+                </span>
+                {toast.firstAction === null ? null : (
+                  // Two ways on take a row of their own under the words, which keep their one line; the close stays beside
+                  // the words, and last in the order the keyboard reads, as in every toast.
+                  <div className="order-last flex basis-full justify-end gap-1">
+                    <ToastButton action={toast.firstAction} onDone={done} />
+                    {toast.action === null ? null : (
+                      <ToastButton action={toast.action} onDone={done} />
+                    )}
+                  </div>
+                )}
+                {toast.firstAction !== null || toast.action === null ? null : (
+                  <ToastButton action={toast.action} onDone={done} />
+                )}
+                {close}
               </div>
-            )}
-            {toast.firstAction !== null || toast.action === null ? null : (
-              <ToastButton action={toast.action} onDone={done} />
-            )}
-            {close}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

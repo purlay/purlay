@@ -1,7 +1,7 @@
 /**
  * The chosen rows' bar and the toasts over it (D-449, r3 M2): a desk's bar floats at the foot of its list, which ends above the
- * page's foot when the list is short, so the toasts stand over where the bar really is; a phone's sheet has no box, and the
- * toasts then come down from the top.
+ * page's foot when the list is short, so the toasts stand over where the bar really is; a phone's sheet is placed
+ * in the window itself, and they stand over that too (D-490).
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
@@ -22,7 +22,6 @@ let barTopInBox = 300;
 const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
 const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
 const boundingRect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
-const innerHeight = window.innerHeight;
 
 /** Lays the bar out in its list's box, as a browser would at a desk, or as a phone's sheet with no box. */
 const layOut = (sheet: boolean): void => {
@@ -43,7 +42,10 @@ const layOut = (sheet: boolean): void => {
 };
 
 const setWindowHeight = (height: number): void => {
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  Object.defineProperty(document.documentElement, 'clientHeight', {
+    configurable: true,
+    value: height,
+  });
 };
 
 afterEach(() => {
@@ -53,7 +55,7 @@ afterEach(() => {
     [Element.prototype, 'getBoundingClientRect', boundingRect],
   ] as const)
     if (descriptor !== undefined) Object.defineProperty(target, name, descriptor);
-  setWindowHeight(innerHeight);
+  Reflect.deleteProperty(document.documentElement, 'clientHeight');
   barTopInBox = 300;
 });
 
@@ -101,12 +103,12 @@ describe('the chosen rows’ bar', () => {
     setWindowHeight(900);
     const { toasts } = await mount();
     // The bar's top is 100 + 300 from the window's top, 500 above its foot.
-    expect(toasts.style.bottom).toBe('calc(var(--space-2) + 500px)');
+    expect(toasts.style.getPropertyValue('--toasts-foot')).toBe('calc(var(--space-2) + 500px)');
     setWindowHeight(1000);
     act(() => {
       window.dispatchEvent(new Event('resize'));
     });
-    expect(toasts.style.bottom).toBe('calc(var(--space-2) + 600px)');
+    expect(toasts.style.getPropertyValue('--toasts-foot')).toBe('calc(var(--space-2) + 600px)');
   });
 
   test('the toasts follow the bar down as its list grows under the same window', async () => {
@@ -135,17 +137,26 @@ describe('the chosen rows’ bar', () => {
       act(() => {
         for (const report of reports) report();
       });
-      expect(toasts.style.bottom).toBe('calc(var(--space-2) + 400px)');
+      expect(toasts.style.getPropertyValue('--toasts-foot')).toBe('calc(var(--space-2) + 400px)');
     } finally {
       globalThis.ResizeObserver = real;
     }
   });
 
-  test('as a phone’s sheet it has no box: the toasts keep their own place, coming down from the top', async () => {
-    layOut(true);
-    const { toasts } = await mount();
-    expect(toasts.style.bottom).toBe('');
-    expect(toasts.className).toContain('max-phone:top-4');
+  test('as a phone’s sheet it is placed in the window itself: the toasts stand 8 over it (#2433)', async () => {
+    const fixed = document.head.appendChild(document.createElement('style'));
+    fixed.textContent = '[data-selection-bar] { position: fixed }';
+    try {
+      layOut(true);
+      setWindowHeight(844);
+      barTopInBox = 732;
+      const { toasts } = await mount();
+      expect(toasts.style.getPropertyValue('--toasts-foot-phone')).toBe(
+        'calc(var(--space-2) + 112px)',
+      );
+    } finally {
+      fixed.remove();
+    }
   });
 
   test('Escape lets the chosen rows go, and what could not be changed is said with Retry', async () => {

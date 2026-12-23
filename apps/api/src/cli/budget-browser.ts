@@ -394,6 +394,12 @@ const framesOf = (measure: { readonly at: readonly string[] }): boolean =>
  * its numbers than main's machines differ, and several numbers past the slowest main ever measured. A run with too few
  * numbers to tell the machine by is judged as measured.
  */
+const PROBED = new Set([
+  'cold load, median of five',
+  'channel switch, median',
+  'projects List scroll at 4× CPU, frame mean',
+  'projects Calendar month changed at 4× CPU, to the frame, median',
+]);
 const pastTheLine = (
   now: Measured,
   history: readonly Measured[],
@@ -438,6 +444,7 @@ const pastTheLine = (
   const past = numbers.filter(({ name, frames }) => {
     const one = judged.get(name);
     if (one === undefined) return false;
+    if (PROBED.has(name)) return true;
     return one.alone.past || (byThemselves && one.plain) || (everything && !frames);
   });
   return { machine, judged, past: new Set(past.map(({ name }) => name)) };

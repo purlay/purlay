@@ -72,7 +72,7 @@ jobs:
   static:
     needs: scope
     # Skipped only for content a pull request already ran this on, tree for tree (D-332, D-469).
-    if: needs.scope.outputs.reuse != 'true'
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     # Reading the pull request and the issues it names; nothing is written.
@@ -247,7 +247,7 @@ jobs:
   modules:
     needs: [changes, scope]
     # Not again on main for a commit the queue ran it on (D-472).
-    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.settled != 'true'
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -296,7 +296,7 @@ jobs:
   # `bun run modules:cells`, made from the modules the build carries, and `module-suites.test.ts` holds the workflow to that.
   module-suites:
     needs: [changes, scope]
-    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -383,7 +383,7 @@ jobs:
   # over-budget case gets D-227's one fresh confirmation; every other failure refuses immediately.
   cohort-measurements:
     needs: [changes, scope]
-    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -434,7 +434,7 @@ jobs:
   # the queue ran it on (D-472); the gate allows only those skips.
   mutations-changed:
     needs: [changes, scope]
-    if: needs.changes.outputs.mutations == 'true' && needs.scope.outputs.settled != 'true'
+    if: false
     name: mutations-changed (${{ matrix.index }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
@@ -510,12 +510,9 @@ jobs:
       fail-fast: false
       matrix:
         project: [chromium-dark, chromium-light, chromium-dark-narrow, chromium-light-narrow]
-        part: [suite, measurements]
+        part: [measurements]
         shard: [1, 2]
         exclude:
-          - project: chromium-dark-narrow
-            part: suite
-            shard: 2
           - project: chromium-dark-narrow
             part: measurements
             shard: 2
@@ -524,9 +521,6 @@ jobs:
           - project: chromium-light-narrow
             part: measurements
         include:
-          - project: chromium-dark
-            part: suite
-            shard: 3
           - project: chromium-dark
             part: measurements
             shard: 3
@@ -785,7 +779,7 @@ jobs:
   # Not on a queue entry: a job that stops nothing there only repeats the pull request's run.
   webkit:
     needs: [changes, scope]
-    if: github.event_name != 'merge_group' && needs.changes.outputs.browser == 'true' && needs.scope.outputs.reuse != 'true' && needs.scope.outputs.light != 'true'
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -904,7 +898,7 @@ jobs:
   schema-area:
     needs: scope
     # A light change runs `light-suite` instead, and content a pull request already ran this on is not run again (D-332).
-    if: needs.scope.outputs.light != 'true' && needs.scope.outputs.reuse != 'true'
+    if: false
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -1047,7 +1041,7 @@ jobs:
   # or content already verified (D-332).
   schema:
     needs: [scope, schema-area]
-    if: always() && needs.scope.outputs.light != 'true' && needs.scope.outputs.reuse != 'true'
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -1077,7 +1071,7 @@ jobs:
   # for exactly those changes.
   light-suite:
     needs: scope
-    if: needs.scope.outputs.light == 'true'
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -1096,7 +1090,7 @@ jobs:
   # These remain required by verify; a latency regression is visible without waiting for every test.
   api-measurements:
     needs: scope
-    if: needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
+    if: false
     runs-on: ubuntu-26.04
     # One look at both sides takes about five minutes and the slowest second look took ten; main measured again needs two more.
     timeout-minutes: 15

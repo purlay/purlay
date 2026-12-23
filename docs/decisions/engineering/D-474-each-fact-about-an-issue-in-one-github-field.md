@@ -36,10 +36,13 @@ fine-grained token with the organization's "Projects: Read and write" is enough 
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,
 so no secret would be needed. But it has no Ready, its values and names may still change, and GitHub moves it by itself: taking #2294 made it
-Todo while the board said In progress, and writing the board did not change it. Worth another look when it leaves preview. A GitHub
-App for the board: it does not expire with a person's token, for a private key to keep and one more action holding it. Making the
+Todo while the board said In progress, and writing the board did not change it. A GitHub App for the board: it does not expire with a person's token, for a private key to keep and one more action holding it. Making the
 check a red run: the missing milestone is not the fault of whoever's event started it. Reading labels out of a form's answer: a
 choice in a form is a hint, and the maintainer who reads the issue knows better.
+
+**What would remove the secret.** GitHub's own issue status, once it has left preview, has a value for Ready (or Todo can stand for
+it), is no longer moved by GitHub against ours when somebody takes an issue, and is what the board shows. The stages would then be
+written with the workflow's token and `BOARD_TOKEN` deleted.
 
 **Cost.** GitHub starts no workflow when a "blocked by" link changes, so the board learns of it at the next event or the daily run.
 `bun run claim` reads the links themselves, so it is never late. The issue's page also shows GitHub's own status, which nothing here

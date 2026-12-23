@@ -26,7 +26,8 @@ import { OWN } from './repository';
 
 /**
  * Never about a task's area, and allowed in every task: tests, documents, generated files, and the records that name
- * places in the code of every area (the mutations, the design exceptions), which change when that code moves.
+ * places in the code of every area (the mutations, the design exceptions, the size ceilings), which change when that code
+ * moves or shrinks.
  */
 const UNMETERED = [
   /\.test\.tsx?$/,
@@ -39,6 +40,7 @@ const UNMETERED = [
   /(^|\/)package\.json$/,
   /^scripts\/mutations\//,
   /^packages\/tokens\/exceptions\.json$/,
+  /^scripts\/size-ceilings\.json$/,
 ];
 
 /**

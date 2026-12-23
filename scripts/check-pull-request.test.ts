@@ -87,11 +87,12 @@ describe('a pull request touches what its task is about', () => {
     ]);
   });
 
-  test('moved code takes the records that name it along: the mutations and the design exceptions', () => {
+  test('moved code takes the records that name it along: the mutations, the design exceptions and the size ceilings', () => {
     const moved = [
       file('apps/web/src/a.tsx', 5),
       file('scripts/mutations/web.ts', 2),
       file('packages/tokens/exceptions.json', 2),
+      file('scripts/size-ceilings.json', 2),
     ];
     expect(judge(aPull({ files: moved }), labelled({ 1: ['web'] }))).toEqual([]);
   });
@@ -100,6 +101,7 @@ describe('a pull request touches what its task is about', () => {
     'packages/tokens/src/colors.ts',
     'packages/tokens/src/exceptions.json',
     'scripts/run-mutations.ts',
+    'scripts/size-ceilings.mjs',
     'scripts/queue.ts',
   ])('%s is no such record, and a web task that touches it is refused', (path) => {
     const pull = aPull({ files: [file('apps/web/src/a.tsx', 5), file(path, 2)] });

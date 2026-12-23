@@ -701,7 +701,7 @@
     "apps/web/src/features/projects/my-work/my-work-screen.tsx": {
       "lines": [1400],
       "functions": [1050, 440],
-      "complexity": [44, 41, 36]
+      "complexity": [44, 39, 36]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
       "lines": [650],

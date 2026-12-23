@@ -15,6 +15,7 @@ import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
 import { offsetsOf } from '../../../ui/windowed-rows';
+import { showInPage } from '../parts/show-in-page';
 import { useHeldDrag } from '../use-held-drag';
 import { gapsAmong, inManualOrder, nearestGap, type Gap } from './manual-order';
 import { blockOf, linesWithout, type Block, type Line } from './tree-lines';
@@ -180,7 +181,7 @@ export const useListDrag = ({
       dragged.current = true;
       // Where the screen scrolls, the List may stand partly past the window's foot, where no pointer reaches its edge: the
       // whole List is brought up. The copy stays under the pointer, its place taken above.
-      scroller()?.scrollIntoView({ block: 'nearest' });
+      showInPage(scroller());
       // Its branch folds as it is lifted: the rows under it close up, by the List's FLIP.
       latest.current.beforeShift(null);
       hold({

@@ -10,6 +10,7 @@
  * at most a few dozen. React state changes only when the slot does; the copy's place is written to its style.
  */
 import { useCallback, useEffect, useRef } from 'react';
+import { showInPage } from '../parts/show-in-page';
 import { useHeldDrag } from '../use-held-drag';
 import { tokenPixels } from '../views/row-parts';
 import type { SectionKey } from './model';
@@ -129,7 +130,7 @@ export const useMyWorkDrag = ({
   onDrop,
 }: {
   readonly enabled: boolean;
-  /** The list's box, positioned: its first child is the window's scroller. */
+  /** The list's box, positioned: the grid in it is the window's scroller. */
   readonly box: React.RefObject<HTMLElement | null>;
   /** A drop with a target; the copy's box, for the row to arrive from it. */
   readonly onDrop: (itemId: string, target: DropTarget, copy: DOMRect | null) => void;
@@ -167,8 +168,9 @@ export const useMyWorkDrag = ({
 
   useEffect(() => {
     if (!enabled) return;
+    // Found by its role: the box's first child is the key column's hidden probe.
     const scroller = (): HTMLElement | null =>
-      box.current?.firstElementChild instanceof HTMLElement ? box.current.firstElementChild : null;
+      box.current?.querySelector<HTMLElement>('[role="grid"]') ?? null;
 
     const place = (): void => {
       const carried = press.current;
@@ -211,6 +213,8 @@ export const useMyWorkDrag = ({
       if (held.current === null) {
         if (Math.hypot(event.clientX - carried.x, event.clientY - carried.y) < DRAG_SLOP) return;
         dragged.current = true;
+        // Its edges scroll the list: the whole of it is brought into a page that scrolls, where a pointer reaches them.
+        showInPage(scroller());
         hold({
           itemId: carried.id,
           from: carried.section,

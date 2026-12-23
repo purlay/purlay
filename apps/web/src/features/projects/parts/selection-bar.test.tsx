@@ -173,7 +173,7 @@ describe('the chosen rows’ bar', () => {
     }
   });
 
-  test('on a project’s screen it is scrolled into the window; a page that clips is left where it is', async () => {
+  test('on a page that scrolls it is scrolled into the window; a page that clips is left where it is', async () => {
     const real = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
     const shown: string[] = [];
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
@@ -186,11 +186,11 @@ describe('the chosen rows’ bar', () => {
       layOut(false);
       (await mount()).view.unmount();
       expect(shown).toEqual([]);
-      document.body.setAttribute('data-screen', 'project');
+      document.body.setAttribute('data-page-scrolls', '');
       await mount();
       expect(shown).toEqual(['toolbar']);
     } finally {
-      document.body.removeAttribute('data-screen');
+      document.body.removeAttribute('data-page-scrolls');
       if (real === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
       else Object.defineProperty(Element.prototype, 'scrollIntoView', real);
     }

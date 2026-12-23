@@ -3,7 +3,7 @@
  * a fact twice, a fact that fails or kills its node reaches the ceiling, and a handler's effect and the delivery mark are one commit.
  * The clock is the test's, so a backoff is a thing the test passes and not a thing it waits for.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -261,6 +261,9 @@ describe('integration: two nodes drain one table', () => {
       clock.advance(1000);
     }
     const [heldRow] = await rowOf(workspaceId);
+    // The second node's one connection is refused the moment it has to wait for a lock: a wait is an error, not a time.
+    const impatient = createDatabase({ connectionString: cloned.connectionString, poolSize: 1 });
+    await sql`set lock_timeout = '1ms'`.execute(impatient);
     let release: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => {
       release = resolve;
@@ -277,35 +280,28 @@ describe('integration: two nodes drain one table', () => {
     });
     await lockTaken;
     try {
-      const outcome = await Promise.race([
-        claimDue(second, { handles: wiki, batch: BATCH, clock }),
-        Bun.sleep(3000).then(() => 'waited' as const),
-      ]);
-      expect(outcome).not.toBe('waited');
-      const { claimed } = outcome as Awaited<ReturnType<typeof claimDue>>;
+      const { claimed } = await claimDue(impatient, { handles: wiki, batch: BATCH, clock });
       expect(claimed.map((one) => one.id)).not.toContain(heldRow?.id);
       expect(claimed).toHaveLength(2);
 
-      const delivered = await Promise.race([
-        deliverAll(
-          second,
-          [
-            {
-              id: heldRow?.id ?? '',
-              factId: heldRow?.fact_id ?? '',
-              type: 'notes.created',
-              consumer: 'wiki',
-            },
-          ],
-          recording,
-          clock,
-        ),
-        Bun.sleep(3000).then(() => 'waited' as const),
-      ]);
+      const delivered = await deliverAll(
+        impatient,
+        [
+          {
+            id: heldRow?.id ?? '',
+            factId: heldRow?.fact_id ?? '',
+            type: 'notes.created',
+            consumer: 'wiki',
+          },
+        ],
+        recording,
+        clock,
+      );
       expect(delivered).toEqual(['gone']);
     } finally {
       release();
       await holder;
+      await impatient.destroy();
     }
   });
 });
@@ -1069,32 +1065,35 @@ describe('integration: one bad delivery does not take its batch with it', () => 
       await publish(workspaceId, clock, title, title);
       clock.advance(1);
     }
-    let sawAbort = false;
+    const ROW_DEADLINE_MS = 1_000;
+    const aborted: boolean[] = [];
     const handle: FactConsumer = async (fact, transaction, ports, seams) => {
       if (titleOf(fact) !== 'hangs') return await recording(fact, transaction, ports, seams);
+      // It hangs, and its time passes: to the millisecond, on the timers the test moves.
       const signal = currentRequest()?.signal;
-      await new Promise<void>((resolve) => {
-        signal?.addEventListener('abort', () => {
-          sawAbort = true;
-          resolve();
-        });
-      });
+      jest.advanceTimersByTime(ROW_DEADLINE_MS - 1);
+      aborted.push(signal?.aborted === true);
+      jest.advanceTimersByTime(1);
+      aborted.push(signal?.aborted === true);
+      // Stopped, it lets go of its transaction; before the deadline it would never have returned.
+      if (signal?.aborted !== true) await new Promise<never>(() => undefined);
       throw new Error('stopped');
     };
     const { log } = aRecordingLogger();
-    const started = performance.now();
+    // Every row has this deadline, the honest ones too. Their timers stand still, so however busy the runner is they are in
+    // time (#1504).
+    jest.useFakeTimers();
     const tally = await drainOnce(cloned.db, {
       handlers: handlersOf(handle),
       batch: BATCH,
       clock,
       log,
-      // Every row has this deadline, the honest ones too: it is far above what a real transaction takes on a busy
-      // runner (100 ms was not, #1504), and the whole drain still ends well before the default deadline would.
-      rowDeadlineMs: 1_000,
+      rowDeadlineMs: ROW_DEADLINE_MS,
+    }).finally(() => {
+      jest.useRealTimers();
     });
-    expect(performance.now() - started).toBeLessThan(2_500);
+    expect(aborted).toEqual([false, true]);
     expect(tally).toMatchObject({ delivered: 2, failed: 1 });
-    expect(sawAbort).toBe(true);
     const rows = await rowOf(workspaceId);
     expect(rows.filter((row) => row.state === 'pending')).toHaveLength(1);
   });

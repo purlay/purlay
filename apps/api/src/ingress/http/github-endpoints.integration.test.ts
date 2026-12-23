@@ -268,7 +268,7 @@ describe('integration: a GitHub that redirects, or floods (D-179 §4.4)', () => 
     try {
       const back = await signInThrough((stub) => through(flooding.url, ['/user'], stub));
       expect(signedIn(back)).toBe(false);
-      await Bun.sleep(100);
+      await flooding.over;
       expect(flooding.written()).toBeLessThan(STOPPED_WELL_BEFORE_THE_FLOOD_ENDS);
     } finally {
       flooding.stop();

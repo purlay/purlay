@@ -141,6 +141,8 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 |---|---|
 | `bun run queue` | What is startable now, what is under way and by whom, and what each blocked issue waits on; `--apply` writes the stages to the board |
 | `bun run claim <number>` | Take an issue (or `--release` it); refuses one that is held, blocked or would collide, and suggests the branch name (D-313) |
+| `bun run issues:check [<number>]` | The open issues that lack a type, a milestone or one to three known labels, and what each lacks; fails when there is one. The board workflow runs it with `--comment`, which keeps one note on the issue and is refused anywhere else (D-474) |
+| `bun run release:milestone` | Closes the milestone of every released version with nothing open in it, and names the ones that have; `--dry-run` only says so. Runs after a publication (D-474) |
 | `bun run check:pr <number>` | What CI checks of a pull request: it names its task, touches only what its issues are about (D-74; its size is no rule), and answers each failure mode of §6.9 (D-178) |
 | `bun run db:up` · `db:down` · `db:logs` | Start, stop and follow the local environment |
 | `bun run db:up:tests` | Start PostgreSQL and Redis together and wait until both are healthy: every service the whole suite reads, as CI's `schema-area` jobs that need them start them |
@@ -587,10 +589,15 @@ what let it through, not who.
    bun run queue --apply    # also writes Status back to the board
    ```
 
-   `Ready` means startable *now*: in the current milestone, and every issue it depends on is
-   closed. Dependencies live in the issue body as `**Blocked by** #N`, and the board's Status is
-   **derived** from them rather than maintained by hand — the same argument D-45 makes about the
+   `Ready` means startable *now*: in the current milestone, and every issue it is "blocked by" is
+   closed; the most urgent is listed first. The [board](https://github.com/orgs/purlay/projects/1)'s Status is
+   **derived** rather than maintained by hand — the same argument D-45 makes about the
    database types, one layer up. Setting it by hand meant it was wrong the moment something merged.
+
+   **Each fact about an issue has one place, a field of GitHub's and never its text** (D-474): its type (Epic, Feature,
+   Task or Bug), the organization's Priority, its milestone (a version, or "v0.x later"), its parent issue, its "blocked by"
+   links, and one to three labels from `scripts/issue-labels.ts`. An open issue without a type, a milestone or a label
+   gets one comment that says so to a maintainer; `bun run issues:check` lists them all.
 
    **Take the issue before you start it:** `bun run claim <number>` assigns it to you, and refuses when
    somebody holds it, it is blocked, or it would collide (a second `database` issue, or anything beside

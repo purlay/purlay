@@ -21,6 +21,7 @@
  *
  * Run in CI on every pull request; `bun run check:pr <number>` runs it locally.
  */
+import { CROSS_CUTTING_LABELS } from './issue-labels';
 
 /** Never about a task's area, and allowed in every task: tests, documents and generated files. */
 const UNMETERED = [
@@ -35,8 +36,8 @@ const UNMETERED = [
 ];
 
 /**
- * What each area label allows. A label not listed here — `infra`, `testing`,
- * `security` — is cross-cutting by nature and restricts nothing.
+ * What each area label allows. A cross-cutting label on the issue lifts every
+ * limit (`CROSS_CUTTING_LABELS`); any other label (`ui`, `chat`) sets none.
  */
 const AREA_PATHS: Readonly<Record<string, readonly string[]>> = {
   web: ['apps/web/', 'packages/types/', 'packages/markdown/'],
@@ -46,8 +47,6 @@ const AREA_PATHS: Readonly<Record<string, readonly string[]>> = {
   contracts: ['packages/types/', 'apps/api/', 'apps/web/'],
   docs: [],
 };
-
-const CROSS_CUTTING = new Set(['infra', 'testing', 'security']);
 
 export interface ChangedFile {
   readonly path: string;
@@ -131,7 +130,7 @@ export const judge = (
   }
 
   const labels = issues.flatMap((issue) => issueLabels.get(issue) ?? []);
-  if (issues.length > 0 && !labels.some((label) => CROSS_CUTTING.has(label))) {
+  if (issues.length > 0 && !labels.some((label) => CROSS_CUTTING_LABELS.includes(label))) {
     const allowed = labels.flatMap((label) => AREA_PATHS[label] ?? []);
     const areas = labels.filter((label) => label in AREA_PATHS);
     if (areas.length > 0) {

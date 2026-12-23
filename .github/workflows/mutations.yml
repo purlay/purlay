@@ -126,7 +126,7 @@ jobs:
           if [ -n "$number" ]; then
             gh issue edit "$number" --repo "${GITHUB_REPOSITORY}" --body-file body.md
           else
-            gh issue create --repo "${GITHUB_REPOSITORY}" --title "$TITLE" --label testing --label infra --body-file body.md
+            gh issue create --repo "${GITHUB_REPOSITORY}" --title "$TITLE" --type Task --label testing --label infra --body-file body.md
           fi
           echo "the run is red: $RESULT" >&2
           exit 1

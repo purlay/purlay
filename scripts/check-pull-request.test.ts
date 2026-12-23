@@ -80,10 +80,13 @@ describe('a pull request touches what its task is about', () => {
     expect(judge(pull, labelled({ 1: ['web'], 2: ['api'] }))).toEqual([]);
   });
 
-  test('a cross-cutting task restricts nothing', () => {
-    const pull = aPull({ files: [file('apps/web/src/a.tsx', 5), file('eslint.config.mjs', 5)] });
-    expect(judge(pull, labelled({ 1: ['web', 'infra'] }))).toEqual([]);
-  });
+  test.each(['infra', 'ci', 'testing', 'security'])(
+    'a cross-cutting task (%s) restricts nothing',
+    (label) => {
+      const pull = aPull({ files: [file('apps/web/src/a.tsx', 5), file('eslint.config.mjs', 5)] });
+      expect(judge(pull, labelled({ 1: ['web', label] }))).toEqual([]);
+    },
+  );
 
   test('documents and tests are part of every task', () => {
     const pull = aPull({

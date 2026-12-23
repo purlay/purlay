@@ -210,13 +210,29 @@ export const prepare = (options: PrepareOptions): Prepared => {
     run('git', 'push', '-u', 'origin', branch);
     pushed = true;
     // Every pull request names the issue it serves (`check:pr`), and a release is no exception: it
-    // gets one of its own, labelled `infra`, which is not held to an area of the code.
+    // gets one of its own, labelled `infra`, which is not held to an area of the code. A patch is
+    // planned by nobody, so its version may have no milestone yet (`issues:check`, D-474).
+    const milestones = run(
+      'gh',
+      'api',
+      'repos/{owner}/{repo}/milestones?state=open&per_page=100',
+      '--paginate',
+      '--jq',
+      '.[].title',
+    );
+    if (!milestones.split('\n').includes(`v${version}`)) {
+      run('gh', 'api', 'repos/{owner}/{repo}/milestones', '-f', `title=v${version}`);
+    }
     const filed = run(
       'gh',
       'issue',
       'create',
       '--title',
       `Release v${version}`,
+      '--type',
+      'Task',
+      '--milestone',
+      `v${version}`,
       '--label',
       'infra',
       '--body',

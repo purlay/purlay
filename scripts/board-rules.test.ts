@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  blockersOf,
+  byPriority,
   claimRefusal,
   idleDays,
   isEpic,
@@ -8,73 +8,65 @@ import {
   stageOf,
   type BoardIssue,
 } from './board-rules';
-
-const issue = (over: Partial<BoardIssue> & { number: number }): BoardIssue => ({
-  title: `issue ${String(over.number)}`,
-  body: '',
-  state: 'OPEN',
-  milestone: null,
-  labels: [],
-  assignees: [],
-  closingPullRequests: [],
-  updatedAt: '2026-11-18T00:00:00Z',
-  ...over,
-});
+import { boardIssue as issue } from './testing/board-issue';
 
 const world = (...issues: BoardIssue[]): ReadonlyMap<number, BoardIssue> =>
   new Map(issues.map((i) => [i.number, i]));
 
-describe('blockersOf', () => {
-  test('reads every number on the Blocked by line', () => {
-    expect(blockersOf(issue({ number: 1, body: '> **Blocked by** #4 · #12\nmore' }))).toEqual([
-      4, 12,
-    ]);
-  });
-  test('is empty without the line', () => {
-    expect(blockersOf(issue({ number: 1, body: 'see #4' }))).toEqual([]);
-  });
-});
-
 describe('isEpic', () => {
-  test('is an issue whose body starts with the epic banner', () => {
-    expect(isEpic(issue({ number: 1, body: '> **Epic** · Ships in `v1.0.0`' }))).toBe(true);
-    expect(isEpic(issue({ number: 2, body: 'not an > **Epic**' }))).toBe(false);
+  test("is the issue's type, not its labels or its title", () => {
+    expect(isEpic(issue({ number: 1, type: 'Epic' }))).toBe(true);
+    expect(isEpic(issue({ number: 2, type: 'Feature', title: 'Epic: x', labels: ['epic'] }))).toBe(
+      false,
+    );
+    expect(isEpic(issue({ number: 3 }))).toBe(false);
   });
 });
 
 describe('stageOf', () => {
-  const blocker = issue({ number: 9 });
-  const closedBlocker = issue({ number: 9, state: 'CLOSED' });
-  const blockedBody = '> **Blocked by** #9';
-
   test('an open pull request that closes it is In review, even assigned and blocked', () => {
-    const i = issue({
-      number: 1,
-      body: blockedBody,
-      assignees: ['a'],
-      closingPullRequests: [50],
-    });
-    expect(stageOf(i, world(i, blocker))).toBe('In review');
+    const i = issue({ number: 1, waitsOn: [9], assignees: ['a'], closingPullRequests: [50] });
+    expect(stageOf(i)).toBe('In review');
   });
   test('an assignee makes it In progress, even when blocked', () => {
-    const i = issue({ number: 1, body: blockedBody, assignees: ['a'] });
-    expect(stageOf(i, world(i, blocker))).toBe('In progress');
+    expect(stageOf(issue({ number: 1, waitsOn: [9], assignees: ['a'] }))).toBe('In progress');
   });
   test('an open blocker makes it Backlog', () => {
-    const i = issue({ number: 1, body: blockedBody });
-    expect(stageOf(i, world(i, blocker))).toBe('Backlog');
+    expect(stageOf(issue({ number: 1, waitsOn: [9] }))).toBe('Backlog');
   });
-  test('a closed blocker no longer blocks', () => {
-    const i = issue({ number: 1, body: blockedBody });
-    expect(stageOf(i, world(i, closedBlocker))).toBe('Ready');
+  test('an issue that waits on nothing is Ready', () => {
+    expect(stageOf(issue({ number: 1 }))).toBe('Ready');
   });
-  test('an issue with no blocker is Ready', () => {
-    const i = issue({ number: 1 });
-    expect(stageOf(i, world(i))).toBe('Ready');
+});
+
+describe('byPriority', () => {
+  const order = (...issues: BoardIssue[]): number[] => issues.sort(byPriority).map((i) => i.number);
+
+  test('the most urgent comes first, and an issue with no priority last', () => {
+    expect(
+      order(
+        issue({ number: 1 }),
+        issue({ number: 2, priority: 'Low' }),
+        issue({ number: 3, priority: 'Medium' }),
+        issue({ number: 4, priority: 'High' }),
+        issue({ number: 5, priority: 'Urgent' }),
+      ),
+    ).toEqual([5, 4, 3, 2, 1]);
   });
-  test('a blocker that is not in the list counts as open', () => {
-    const i = issue({ number: 1, body: blockedBody });
-    expect(stageOf(i, world(i))).toBe('Backlog');
+  test('issues of one priority keep the order they were opened in', () => {
+    expect(
+      order(
+        issue({ number: 12, priority: 'High' }),
+        issue({ number: 7, priority: 'High' }),
+        issue({ number: 3 }),
+        issue({ number: 2 }),
+      ),
+    ).toEqual([7, 12, 2, 3]);
+  });
+  test('a value the organization adds later sorts after the known ones, not before', () => {
+    expect(
+      order(issue({ number: 1, priority: 'Someday' }), issue({ number: 2, priority: 'Low' })),
+    ).toEqual([2, 1]);
   });
 });
 
@@ -92,7 +84,7 @@ describe('claimRefusal', () => {
     expect(claimRefusal(i, world(i), 'me')?.reason).toContain('closed');
   });
   test('an epic is refused', () => {
-    const i = issue({ number: 1, body: '> **Epic** · x' });
+    const i = issue({ number: 1, type: 'Epic' });
     expect(claimRefusal(i, world(i), 'me')?.reason).toContain('epic');
   });
   test('an issue held by someone else is refused and names them', () => {
@@ -103,9 +95,9 @@ describe('claimRefusal', () => {
     const i = issue({ number: 1, closingPullRequests: [77] });
     expect(claimRefusal(i, world(i), 'me')?.reason).toContain('#77');
   });
-  test('an issue blocked by an open issue is refused and names it', () => {
-    const i = issue({ number: 1, body: '> **Blocked by** #9' });
-    expect(claimRefusal(i, world(i, issue({ number: 9 })), 'me')?.reason).toContain('#9');
+  test('an issue that waits on open issues is refused and names them', () => {
+    const i = issue({ number: 1, waitsOn: [9, 12] });
+    expect(claimRefusal(i, world(i), 'me')?.reason).toContain('#9, #12');
   });
   test('a second database issue is refused while one is in progress', () => {
     const running = issue({ number: 2, labels: ['database'], assignees: ['gorke'] });
@@ -155,8 +147,8 @@ describe('sameAreaInProgress', () => {
     ]);
   });
   test('a label that is not an area does not make two issues neighbours', () => {
-    const self = issue({ number: 1, labels: ['enhancement'] });
-    const other = issue({ number: 2, labels: ['enhancement'], assignees: ['gorke'] });
+    const self = issue({ number: 1, labels: ['chat'] });
+    const other = issue({ number: 2, labels: ['chat'], assignees: ['gorke'] });
     expect(sameAreaInProgress(self, world(self, other))).toEqual([]);
   });
 });

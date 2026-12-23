@@ -1,6 +1,7 @@
 name: Task
 description: A unit of work that already has a decision behind it.
 title: 'Short imperative title, 50–70 characters'
+type: Task
 body:
   - type: markdown
     attributes:
@@ -32,9 +33,32 @@ body:
   - type: dropdown
     id: area
     attributes:
-      label: Area
-      description: Apply the matching label after opening.
-      options: [api, web, database, realtime, contracts, infra, docs]
+      label: What it touches
+      description: One to three. A maintainer turns them into labels.
+      multiple: true
+      options:
+        [
+          ui,
+          ux,
+          web,
+          api,
+          database,
+          realtime,
+          contracts,
+          security,
+          performance,
+          accessibility,
+          testing,
+          ci,
+          infra,
+          docs,
+          dependencies,
+          chat,
+          projects,
+          ideas,
+          desktop,
+          mobile,
+        ]
     validations: { required: true }
   - type: checkboxes
     id: dod

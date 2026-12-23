@@ -1,35 +1,54 @@
-# The project board's Status, kept in step with the work (bun run queue --apply).
+# The project board's Status, kept in step with the work (bun run queue --apply), and what an open issue
+# still lacks, said in one comment on it (bun run issues:check).
 #
 # Status is derived, not moved by hand: an assignee makes an issue In progress, an open pull request
 # that closes it makes it In review, an open blocker keeps it in the Backlog. A pull request that closes
-# an issue nobody holds assigns its author first, so work started on the web is not invisible.
+# an issue nobody holds assigns its author first, so work started on the web is not invisible. GitHub
+# starts no workflow when a "blocked by" link changes: the next event, or the daily run, catches up.
 #
 # Two things matter for safety. The scripts run from the default branch, never from the pull request's
-# own code, because this job holds a token that can write the board. And GITHUB_TOKEN cannot write a
-# user-owned Project, so BOARD_TOKEN (a fine-grained token with Projects read and write) is a secret
-# the owner adds; without it the apply step is skipped and `bun run queue -- --apply` is run locally.
+# own code, because this job holds a token that can write the board; an issue's text is data, and no
+# expression of it is written into a shell. And GITHUB_TOKEN cannot see an organization's Project, so
+# BOARD_TOKEN is a secret the owner adds (docs/runbooks/board-token.md); without it the apply step is
+# skipped and `bun run queue -- --apply` is run locally. Everything else here uses the workflow's own token.
 # The scripts import nothing but each other and Bun, so nothing is installed: the token is in the one step
 # that writes the board and in no step that runs a package's code.
 name: board
 
 on:
   issues:
-    types: [assigned, unassigned, closed, reopened]
+    types:
+      - opened
+      - edited
+      - assigned
+      - unassigned
+      - closed
+      - reopened
+      - labeled
+      - unlabeled
+      - milestoned
+      - demilestoned
+      - typed
+      - untyped
   pull_request:
     types: [opened, reopened, closed, ready_for_review, edited]
   schedule:
     # Daily, after the night's merges and releases. Events cover the rest.
     - cron: '41 4 * * *'
 
-concurrency:
-  group: board
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
   stages:
+    if: >-
+      github.event_name != 'issues' ||
+      contains(fromJSON('["opened","assigned","unassigned","closed","reopened","typed","untyped"]'), github.event.action)
+    # One at a time over the whole board. A run waiting its turn gives way to a newer one, which reads
+    # the same board later.
+    concurrency:
+      group: board
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -41,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Never the pull request's own code: this job is given the secret.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -63,5 +83,39 @@ jobs:
       - name: Write the stages to the board
         if: env.HAS_BOARD_TOKEN == 'true'
         env:
-          GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          # The issues are read with the workflow's token; the secret is used on the board's calls alone.
+          GH_TOKEN: ${{ github.token }}
+          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
         run: bun run queue -- --apply
+
+  # What the issue of the event lacks, or once a day what any open issue does (one made with the
+  # workflow's token, as the weekly mutation run's is, starts no event).
+  complete:
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'issues' &&
+       !contains(fromJSON('["assigned","unassigned","closed"]'), github.event.action))
+    # A group for each issue: in one for all, an issue's run waiting its turn would give way to another
+    # issue's. Of one issue's runs the newest reads what the others would have.
+    concurrency:
+      group: issue-complete-${{ github.event.issue.number || 'daily' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Say what the issue still lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: bun run issues:check -- --comment ${ISSUE:+"$ISSUE"}

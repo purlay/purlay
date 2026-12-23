@@ -1,5 +1,7 @@
 # D-32. Work is tracked in GitHub Issues and Projects
 
+*Amended by D-474: the board is the organization's, and an issue's type, priority, version, parent and blockers are each one GitHub field.*
+
 **Decided: GitHub Issues for the unit of work, a GitHub Project board for the view.** One issue
 per task; the milestone is the version it ships in, and carries that version's exit criterion.
 

@@ -7,13 +7,8 @@
  * assigning and backs off if anyone else is there; both may back off, and then
  * one claims again. It never reports a claim it cannot see.
  */
-import {
-  AREA_LABELS,
-  blockersOf,
-  claimRefusal,
-  sameAreaInProgress,
-  type BoardIssue,
-} from './board-rules';
+import { claimRefusal, sameAreaInProgress, type BoardIssue } from './board-rules';
+import { AREA_LABELS } from './issue-labels';
 
 export interface ClaimPorts {
   readonly me: string;
@@ -32,22 +27,10 @@ const SLUG_MAX = 40;
 
 const fail = (reason: string): ClaimResult => ({ ok: false, reason });
 
-/** The list the script holds, with the issue and its still-open blockers read again. */
-const freshWorld = (
-  number: number,
-  ports: ClaimPorts,
-): { issue: BoardIssue; world: Map<number, BoardIssue> } => {
-  const world = new Map(ports.all());
-  const issue = ports.one(number);
-  world.set(number, issue);
-  for (const blocker of blockersOf(issue)) {
-    if (world.get(blocker)?.state !== 'CLOSED') world.set(blocker, ports.one(blocker));
-  }
-  return { issue, world };
-};
-
 export const claim = (number: number, ports: ClaimPorts): ClaimResult => {
-  const { issue, world } = freshWorld(number, ports);
+  const world = ports.all();
+  // Read after the list, so what it waits on and who holds it are as of now.
+  const issue = ports.one(number);
   const refusal = claimRefusal(issue, world, ports.me);
   if (refusal) return fail(refusal.reason);
 
@@ -97,15 +80,15 @@ const slugOf = (title: string): string =>
     .slice(0, SLUG_MAX)
     .replace(/-+$/, '');
 
-/** `feat/…`, `fix/…`, `docs/…` or `chore/…`, in the vocabulary of `check:branch` (no issue number). */
-export const branchHint = (issue: BoardIssue): string => {
-  const touchesCode = issue.labels.some((label) => AREA_LABELS.includes(label));
-  const type = issue.labels.includes('bug')
-    ? 'fix'
-    : !touchesCode && issue.labels.includes('docs')
-      ? 'docs'
-      : !touchesCode && issue.labels.includes('infra')
-        ? 'chore'
-        : 'feat';
-  return `${type}/${slugOf(issue.title)}`;
+const branchPrefix = (issue: BoardIssue): string => {
+  if (issue.type === 'Bug') return 'fix';
+  if (issue.type === 'Feature') return 'feat';
+  if (issue.labels.some((label) => AREA_LABELS.includes(label))) return 'feat';
+  if (issue.labels.includes('docs')) return 'docs';
+  if (issue.labels.some((label) => ['infra', 'ci'].includes(label))) return 'chore';
+  return 'feat';
 };
+
+/** `feat/…`, `fix/…`, `docs/…` or `chore/…`, in the vocabulary of `check:branch` (no issue number). */
+export const branchHint = (issue: BoardIssue): string =>
+  `${branchPrefix(issue)}/${slugOf(issue.title)}`;

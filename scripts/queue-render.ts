@@ -3,7 +3,10 @@
  *
  * Pure: `queue.ts` fetches, prints this and applies it.
  */
-import { blockersOf, idleDays, isEpic, stageOf, type BoardIssue, type Stage } from './board-rules';
+import { byPriority, idleDays, isEpic, stageOf, type BoardIssue, type Stage } from './board-rules';
+
+/** Milestones are versions (D-32), written as their release's tag is. */
+const isVersion = (milestone: string): boolean => /^v\d+\.\d+\.\d+$/.test(milestone);
 
 /** A claim nobody has touched for this long is flagged: it may be abandoned, not just slow. */
 const IDLE_FLAG_DAYS = 14;
@@ -11,36 +14,32 @@ const IDLE_FLAG_DAYS = 14;
 const open = (issues: readonly BoardIssue[]): BoardIssue[] =>
   issues.filter((i) => i.state === 'OPEN' && !isEpic(i));
 
-const world = (issues: readonly BoardIssue[]): ReadonlyMap<number, BoardIssue> =>
-  new Map(issues.map((i) => [i.number, i]));
-
 /** Issue number → the stage the board should show, for every open issue that is not an epic. */
-export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage> => {
-  const all = world(issues);
-  return new Map(open(issues).map((i) => [i.number, stageOf(i, all)]));
-};
+export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage> =>
+  new Map(open(issues).map((i) => [i.number, stageOf(i)]));
 
-/** The lowest version that still has open work. Milestones are versions (D-32). */
+/** The lowest version that still has open work. A milestone that is not a version ("v0.x later") is no turn's. */
 const currentMilestone = (issues: readonly BoardIssue[]): string => {
-  const titles = [
+  const versions = [
     ...new Set(open(issues).flatMap((i) => (i.milestone === null ? [] : [i.milestone]))),
-  ];
-  titles.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-  return titles[0] ?? '';
+  ].filter(isVersion);
+  versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return versions[0] ?? '';
 };
 
 const head = (i: BoardIssue): string => `  #${String(i.number).padEnd(4)} ${i.title}`;
 const labelsOf = (i: BoardIssue): string => i.labels.join(' ');
+const priorityAndLabels = (i: BoardIssue): string =>
+  [i.priority ?? '', labelsOf(i)].filter((part) => part !== '').join(' · ');
 
 const section = (title: string, rows: readonly string[]): string[] =>
   rows.length === 0 ? [] : ['', `${title} (${String(rows.length / 2)})`, ...rows];
 
 export const render = (issues: readonly BoardIssue[], now: Date): string => {
-  const all = world(issues);
   const mine = open(issues).sort((a, b) => a.number - b.number);
   const milestone = currentMilestone(issues);
   const stage = (s: Stage, keep: (i: BoardIssue) => boolean = () => true): BoardIssue[] =>
-    mine.filter((i) => stageOf(i, all) === s && keep(i));
+    mine.filter((i) => stageOf(i) === s && keep(i));
 
   const inReview = stage('In review').flatMap((i) => [
     head(i),
@@ -57,17 +56,16 @@ export const render = (issues: readonly BoardIssue[], now: Date): string => {
   const ready = (title: string, keep: (i: BoardIssue) => boolean): string[] =>
     section(
       title,
-      stage('Ready', keep).flatMap((i) => [head(i), `        ${labelsOf(i)}`]),
+      stage('Ready', keep)
+        .sort(byPriority)
+        .flatMap((i) => [head(i), `        ${priorityAndLabels(i)}`]),
     );
   const blocked = (title: string, keep: (i: BoardIssue) => boolean): string[] =>
     section(
       title,
       stage('Backlog', keep).flatMap((i) => [
         head(i),
-        `        waiting on ${blockersOf(i)
-          .filter((n) => all.get(n)?.state !== 'CLOSED')
-          .map((n) => `#${String(n)}`)
-          .join(', ')}`,
+        `        waiting on ${i.waitsOn.map((n) => `#${String(n)}`).join(', ')}`,
       ]),
     );
 

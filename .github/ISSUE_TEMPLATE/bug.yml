@@ -1,13 +1,42 @@
 name: Bug
 description: Something behaves differently from what the documents specify.
 title: 'What breaks, in 50–70 characters'
-labels: []
+type: Bug
 body:
   - type: markdown
     attributes:
       value: |
         **A cross-tenant or cross-channel leak is critical severity.** If a user can see data from
-        a workspace or a channel they are not in, say so in the title and label it `security`.
+        a workspace or a channel they are not in, say so in the title and choose `security` below.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What it touches
+      description: One to three. A maintainer turns them into labels.
+      multiple: true
+      options:
+        [
+          ui,
+          ux,
+          web,
+          api,
+          database,
+          realtime,
+          contracts,
+          security,
+          performance,
+          accessibility,
+          testing,
+          ci,
+          infra,
+          docs,
+          dependencies,
+          chat,
+          projects,
+          ideas,
+          desktop,
+          mobile,
+        ]
   - type: textarea
     id: expected
     attributes:

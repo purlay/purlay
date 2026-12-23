@@ -67,11 +67,12 @@ rests on the gate holding.
 
 *Amended 2026-12-23 (#2331): the deadline has a check. On 2026-12-22 fifteen flaky tests were open, the oldest since
 7 November, because the paragraph above was held by nothing. A known flaky test is an open Bug under #2313. Its working day is
-the 24 hours after it was opened, by UTC and without the hours of a weekend (`scripts/flaky.ts`).*
+the 24 hours after it was opened, by UTC and without the hours of a weekend; a public holiday is counted as any other day
+(`scripts/flaky.ts`). One opened again is as old as its last opening, because it failed again then, and is told anew.*
 
 - *The board workflow's daily run (`bun run flaky:check`) warns of the ones past their day that nobody holds and no open pull
   request closes, and says it once on the issue. It does not fail for them, because a job that is red every day is soon read by
-  nobody; it fails when it cannot look. It gives no owner and changes no priority: both are a person's to say.*
+  nobody; it fails when it cannot look, a list of issues shorter than GitHub's own count included. It gives no owner and changes no priority: both are a person's to say.*
 - *`bun run queue` lists those first, whatever their version and priority.*
 - *`bun run release` is refused while one is older than seven days, held or not, and when GitHub cannot be read.
   `--despite-flaky "<why>"` is the exception; the reason stands in the release's pull request and in its issue.*

@@ -1113,9 +1113,8 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'flaky-check-hides-what-it-could-not-read',
     why: 'the daily look for flaky tests past their day ends green when GitHub refused it, and nobody learns that nothing is looked at (D-46)',
     file: 'scripts/flaky-check.ts',
-    find: 'const overdue = fetchIssues().filter(',
-    replace:
-      "const overdue = (process.env['GITHUB_ACTIONS'] === 'true' ? [] : fetchIssues()).filter(",
+    find: 'const overdue = everyOpenIssue({ count: fetchOpenIssueCount, issues: fetchIssues }).filter(',
+    replace: 'const overdue = fetchIssues().filter(',
     tests: ['scripts/flaky-check.test.ts'],
   },
   {
@@ -1127,11 +1126,19 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/flaky.test.ts'],
   },
   {
+    id: 'flaky-test-is-as-old-as-its-first-opening',
+    why: 'a flaky test that comes back after a month stops a release the same hour, before anybody could look at it (D-46)',
+    file: 'scripts/board-nodes.ts',
+    find: 'openedAt: reopenedAt ?? row.createdAt',
+    replace: 'openedAt: row.createdAt',
+    tests: ['scripts/board-nodes.test.ts', 'scripts/flaky-check.test.ts'],
+  },
+  {
     id: 'flaky-test-is-said-every-day',
     why: 'the same comment is added to an issue every day until somebody takes it, and is soon read by nobody (D-46)',
     file: 'scripts/flaky.ts',
-    find: '!ports.comments(number).some(({ body }) => body.startsWith(DEADLINE_MARK))',
-    replace: 'number > 0',
+    find: '!ports.comments(issue.number).some(({ body }) => body.startsWith(markOf(issue)))',
+    replace: 'issue.number > 0',
     tests: ['scripts/flaky.test.ts'],
   },
   {

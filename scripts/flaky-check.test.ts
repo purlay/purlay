@@ -17,6 +17,7 @@ const row = (number: number, over: object = {}): string =>
     number,
     title: '##[error]anybody writes a title',
     state: 'open',
+    stateReason: null,
     createdAt: '2026-11-10T00:00:00Z',
     updatedAt: '2026-11-10T00:00:00Z',
     type: 'Bug',
@@ -41,6 +42,8 @@ const STUB = `#!/usr/bin/env bash
 set -eu
 case "$*" in
   *"issues?state=open"*) [ -z "\${REFUSAL:-}" ] || { echo "gh: $REFUSAL" >&2; exit 1; }; cat "$ANSWERS/issues" ;;
+  *"issues(states:OPEN){totalCount}"*) cat "$ANSWERS/count.json" ;;
+  *"REOPENED_EVENT"*) cat "$ANSWERS/reopened.json" ;;
   *"pullRequests("*) cat "$ANSWERS/pulls.json" ;;
   *"comments("*) cat "$ANSWERS/comments.json" ;;
   "issue comment"*) echo "$*" >> "$ANSWERS/writes" ;;
@@ -62,6 +65,7 @@ beforeEach(() => {
     row(5) + row(6, { assignees: ['a'] }) + row(7, { parentUrl: null }),
   );
   writeFileSync(join(folder, 'writes'), '');
+  answer('count', { issues: { totalCount: 3 } });
   answer('comments', { issue: { comments: page([]) } });
 });
 
@@ -98,7 +102,7 @@ describe('flaky:check', () => {
   });
 
   test('the next day warns again and writes nothing', () => {
-    said('<!-- flaky:check -->\nsaid yesterday');
+    said('<!-- flaky:check 2026-11-11T00:00:00.000Z -->\nsaid yesterday');
     expect(run().out).toBe('::warning::past their working day, and nobody looks after them: #5\n');
     expect(writes()).toBe('');
   });
@@ -109,6 +113,31 @@ describe('flaky:check', () => {
       expect(code).toBe(1);
       expect(err).toContain(REFUSAL);
     }
+  });
+
+  test('one opened again is as old as that, by the history of it', () => {
+    const reopenedAt = (createdAt: string): void => {
+      answer('reopened', { i5: { timelineItems: { nodes: [{ createdAt }] } } });
+    };
+    writeFileSync(
+      join(folder, 'issues'),
+      row(5, { stateReason: 'reopened' }) + row(6, { assignees: ['a'] }) + row(7, { type: null }),
+    );
+    reopenedAt(new Date().toISOString());
+    expect(run().out).toBe('no flaky test is past its day without an owner\n');
+    said('<!-- flaky:check 2026-11-11T00:00:00.000Z -->\nsaid before it was closed');
+    reopenedAt('2026-12-01T10:00:00Z');
+    expect(run().out).toContain('#5 is told');
+    expect(writes()).toContain('(2026-12-02 10:00 UTC)');
+  });
+
+  test('a list cut short fails it, and nothing is written', () => {
+    answer('count', { issues: { totalCount: 4 } });
+    const { code, out, err } = run();
+    expect(code).toBe(1);
+    expect(out).toBe('');
+    expect(err).toContain('GitHub counts 4 open issues and lists 3');
+    expect(writes()).toBe('');
   });
 
   test('by hand it lists them and writes nothing', () => {
@@ -123,6 +152,7 @@ describe('flaky:check', () => {
 
   test('with none it says so', () => {
     writeFileSync(join(folder, 'issues'), row(6, { assignees: ['a'] }));
+    answer('count', { issues: { totalCount: 1 } });
     expect(run().out).toBe('no flaky test is past its day without an owner\n');
   });
 });

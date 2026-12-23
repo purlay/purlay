@@ -637,11 +637,28 @@ describe('the command', () => {
     [['--despite-flaky', '--dry-run'], 'usage: bun run release'],
     [['--despite-flaky', 'one', '--despite-flaky', 'two'], 'usage: bun run release'],
     [['--despite-flaky', 'the next version fixes #5'], 'in other words'],
+    [['--despite-flaky', 'Fixes: #5'], 'in other words'],
+    [['--despite-flaky', 'it closes purlay/purlay#5'], 'in other words'],
+    [['--despite-flaky', 'it closes purlay/purlay-apple#5'], 'in other words'],
+    [['--despite-flaky', 'RESOLVED https://github.com/purlay/purlay/issues/5'], 'in other words'],
   ])('no reason, or one that would close the issue, is refused: %p', (argv, why) => {
     const place = checkout(PR);
     const said = io(place, () => [flaky(5, OLD)]);
     expect(cli(['minor', ...argv], said.io)).toBe(2);
     expect(said.err.join('\n')).toContain(why);
+    expect(place.calls).toEqual([]);
+  });
+
+  test.each([
+    [['--despite-flaky', 'minor']],
+    [['--despite-flaky', 'Major', '--dry-run']],
+    [['patch', '--despite-flaky', 'patch']],
+    [['--despite-flaky', '1.2.3']],
+  ])('a kind of version taken for the reason is refused, not released as a patch: %p', (argv) => {
+    const place = checkout(PR);
+    const said = io(place, () => [flaky(5, OLD)]);
+    expect(cli(argv, said.io)).toBe(2);
+    expect(said.err.join('\n')).toContain('usage: bun run release');
     expect(place.calls).toEqual([]);
   });
 

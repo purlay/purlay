@@ -38,7 +38,7 @@ import {
   unrecorded,
 } from './changelog';
 import type { BoardIssue } from './board-rules';
-import { linkedIssues } from './check-pull-request';
+import { namedIssues } from './check-pull-request';
 import { numbersOf, RECORD } from './decisions';
 import { completeIssue, createIssue, openMilestones, type Gh } from './file-issue-run';
 import { holdingTheRelease } from './flaky';
@@ -341,6 +341,9 @@ export interface CliIo {
 
 const DESPITE = '--despite-flaky';
 
+/** `--despite-flaky minor` left its reason out: taken as one, it would release a patch where a minor was asked for. */
+const A_VERSION = /^(?:patch|minor|major|v?\d+\.\d+\.\d+)$/i;
+
 /** The reason taken out of the arguments: `null` when it is asked for and none is given. */
 const reasonIn = (
   argv: readonly string[],
@@ -350,7 +353,7 @@ const reasonIn = (
   const said = (argv[at + 1] ?? '').replace(/\s+/g, ' ').trim();
   return {
     rest: argv.toSpliced(at, 2),
-    reason: said === '' || said.startsWith('--') ? null : said,
+    reason: said === '' || said.startsWith('--') || A_VERSION.test(said) ? null : said,
   };
 };
 
@@ -373,7 +376,7 @@ export const cli = (argv: readonly string[], io: CliIo): number => {
     return 2;
   }
   // GitHub closes what a merged pull request says it fixes, and the flaky test would be closed unmended.
-  if (linkedIssues(reason ?? '').length > 0) {
+  if (namedIssues(reason ?? '').length > 0) {
     io.err('FAIL: the reason reads as "this closes #n" to GitHub; name the issue in other words');
     return 2;
   }

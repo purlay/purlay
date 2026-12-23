@@ -31,6 +31,8 @@ export interface IssueRow {
   readonly number: number;
   readonly title: string;
   readonly state: 'open' | 'closed';
+  /** `reopened` for one that is open again. */
+  readonly stateReason: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly type: string | null;
@@ -56,6 +58,8 @@ export const issueOf = (
   waitsOn: readonly string[],
   closing: readonly number[],
   own: string,
+  /** When it was last opened again, if it ever was. */
+  reopenedAt?: string,
 ): BoardIssue => {
   const field = (name: string): string | null =>
     row.fields.find((candidate) => candidate.name === name)?.value ?? null;
@@ -74,6 +78,7 @@ export const issueOf = (
     parent: parentOf(row.parentUrl, own),
     closingPullRequests: closing,
     createdAt: row.createdAt,
+    openedAt: reopenedAt ?? row.createdAt,
     updatedAt: row.updatedAt,
   };
 };

@@ -10,8 +10,8 @@ import {
   isFree,
   mayHold,
   orLater,
-  OWN,
 } from './board-github';
+import { OWN } from './repository';
 import { applyRepairs, mostRepairs, say } from './repairs';
 
 orLater(() => {

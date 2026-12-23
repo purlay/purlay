@@ -42,6 +42,21 @@ describe('a pull request names its task', () => {
     ).toEqual([1, 2, 3, 4]);
   });
 
+  test.each([
+    ['Fixes: #5', [5]],
+    ['CLOSED : #5', [5]],
+    ['closes purlay/purlay#5', [5]],
+    ['resolves: Purlay/Purlay#5', [5]],
+    ['resolves https://github.com/purlay/purlay/issues/5', [5]],
+    ['fixes GH-5', [5]],
+    // Another repository's number is none of ours: its labels would be asked of the wrong issue.
+    ['closes purlay/purlay-apple#5', []],
+    ['closes https://github.com/purlay/purlay-apple/issues/5', []],
+    ['hotfix #5, prefixes #6', []],
+  ])('every form GitHub links is read: %s', (body, numbers) => {
+    expect(linkedIssues(body)).toEqual(numbers);
+  });
+
   test('one that names none is refused', () => {
     expect(judge(aPull({ body: `Mentions #7 in passing.\n\n${answered}` }), labelled({}))).toEqual([
       expect.stringContaining('names no issue') as string,

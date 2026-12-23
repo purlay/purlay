@@ -4,7 +4,7 @@ import type { BoardIssue } from './board-rules';
 import {
   dayOver,
   deadlineRepairs,
-  DEADLINE_MARK,
+  everyOpenIssue,
   holdingTheRelease,
   isFlakyTest,
   isPastItsDay,
@@ -67,12 +67,68 @@ test('a release is held by those older than seven days, weekends counted, whoeve
   expect(holdingTheRelease(issues, now).map(({ number }) => number)).toEqual([4, 9]);
 });
 
+test('one that came back is as old as its last opening: the days before it were kept', () => {
+  const back = flaky({ createdAt: '2026-11-07T00:00:00Z', openedAt: '2026-12-21T09:30:00Z' });
+  expect(isPastItsDay(back, new Date('2026-12-22T09:30:00Z'))).toBe(false);
+  expect(isPastItsDay(back, new Date('2026-12-22T09:30:01Z'))).toBe(true);
+  expect(holdingTheRelease([back], new Date('2026-12-28T09:30:00Z'))).toEqual([]);
+  expect(holdingTheRelease([back], new Date('2026-12-28T09:30:01Z'))).toEqual([back]);
+});
+
+describe('the open issues, read whole', () => {
+  const whole = [flaky(), flaky({ number: 6, type: 'Task', parent: null })];
+  const read = (
+    counts: readonly number[],
+    lists: readonly (readonly BoardIssue[])[],
+  ): { readonly issues: () => readonly BoardIssue[]; readonly reads: () => number } => {
+    let counted = 0;
+    let listed = 0;
+    return {
+      issues: () =>
+        everyOpenIssue({
+          count: () => counts[counted++] ?? -1,
+          issues: () => lists[listed++] ?? [],
+        }),
+      reads: () => listed,
+    };
+  };
+
+  test('are taken as they are when GitHub counts as many', () => {
+    const { issues, reads } = read([2], [whole]);
+    expect(issues()).toEqual(whole);
+    expect(reads()).toBe(1);
+    expect(read([0], [[]]).issues()).toEqual([]);
+  });
+
+  test('are read once more when the count differs: one may have been opened or closed in between', () => {
+    expect(read([2, 2], [whole.slice(1), whole]).issues()).toEqual(whole);
+    expect(read([1, 2], [whole, whole]).issues()).toEqual(whole);
+  });
+
+  test('stop the caller when they differ again, and say by how many', () => {
+    const { issues, reads } = read([3, 3, 3], [whole, whole, whole]);
+    expect(issues).toThrow('GitHub counts 3 open issues and lists 2');
+    expect(reads()).toBe(2);
+  });
+
+  test.each([
+    ['type', whole.map((issue) => ({ ...issue, type: null }))],
+    ['parent', whole.map((issue) => ({ ...issue, parent: null }))],
+  ])('without a %s on any of them they hide every flaky test, and count as not read', (_, bare) => {
+    expect(read([2, 2], [bare, whole]).issues()).toEqual(whole);
+    expect(read([2, 2], [bare, bare]).issues).toThrow('no open issue has a type or none a parent');
+  });
+});
+
 describe('what is said on the issue', () => {
-  const said = (before: readonly string[]): (readonly [number, string])[] => {
+  const said = (
+    before: readonly string[],
+    issue: BoardIssue = flaky(),
+  ): (readonly [number, string])[] => {
     const added: (readonly [number, string])[] = [];
-    const repairs = deadlineRepairs([flaky()], {
+    const repairs = deadlineRepairs([issue], {
       comments: () => before.map((body, at) => ({ id: String(at), body })),
-      add: (issue, body) => added.push([issue, body]),
+      add: (number, body) => added.push([number, body]),
     });
     expect(added).toEqual([]);
     expect(repairs.map(({ run }) => run())).toEqual(repairs.map(() => true));
@@ -82,14 +138,21 @@ describe('what is said on the issue', () => {
   test('is when its day was over, how to take it, and what it holds up', () => {
     const [note] = said(['another comment']);
     expect(note?.[0]).toBe(5);
-    expect(note?.[1]).toStartWith(`${DEADLINE_MARK}\n`);
+    expect(note?.[1]).toStartWith('<!-- flaky:check ');
     expect(note?.[1]).toContain('(2026-12-22 09:30 UTC)');
     expect(note?.[1]).toContain('bun run claim 5');
     expect(note?.[1]).toContain('older than 7 days');
   });
 
   test('is said once, and a quote of it is not it', () => {
-    expect(said([`${DEADLINE_MARK}\nsaid before, in other words`])).toEqual([]);
-    expect(said([`> ${DEADLINE_MARK}`])).toHaveLength(1);
+    const before = said([])[0]?.[1] ?? '';
+    expect(said([before])).toEqual([]);
+    expect(said([`> ${before}`])).toHaveLength(1);
+  });
+
+  test('is said again when the issue was closed and opened again: it failed again', () => {
+    const before = said([])[0]?.[1] ?? '';
+    const [note] = said([before], flaky({ openedAt: '2026-12-28T09:30:00Z' }));
+    expect(note?.[1]).toContain('(2026-12-29 09:30 UTC)');
   });
 });

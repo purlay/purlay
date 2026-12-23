@@ -18,14 +18,12 @@
  *
  * The call is also what `dom-preload.ts` looks for: a file that makes it gets its
  * DOM before its imports run, because React and Radix decide at import time whether
- * there is one. A run without `--isolate` still registers it here, after the
- * imports; `radix-preload.ts` keeps Radix working even then.
+ * there is one. A file whose DOM is not there by then is refused (`askForEarlyDom`).
  */
 import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { cleanup } from '@testing-library/react';
 import { createRequire } from 'node:module';
-import { TEST_DOM_OPTIONS } from './dom-first';
 
 interface Scheduler {
   readonly unstable_scheduleCallback: (priority: number, callback: () => void) => unknown;
@@ -55,20 +53,28 @@ export const settleScheduler = async (): Promise<void> => {
 };
 
 /**
- * Registered **in a lifecycle hook**, not when called.
+ * Said by every component test file after the first in a run without `--isolate`: the preloads ran once, for the first
+ * file alone, and the files after it share its modules, mocks and stores. Hundreds of their tests then fail for no reason
+ * of the code's (#2180), so the file says what is wrong instead.
+ */
+export const askForEarlyDom = (): void => {
+  if (!GlobalRegistrator.isRegistered)
+    throw new Error(
+      'This file has no DOM from before its imports. Run component tests with --isolate, from the repository root (CONTRIBUTING.md §2), and call installDom() on a line of its own.',
+    );
+};
+
+/**
+ * Asked **in a lifecycle hook**, not when called.
  *
  * `bun test` imports every file it selects, including ones whose tests are all
- * filtered out — so a top-level `register()` fires even when nothing in this file
- * runs, and the matching `afterAll` never does. That is how a component test file
- * broke six API tests in another package during `test:integration`, a run in
- * which it executed nothing at all.
+ * filtered out — so what a file does at its top level happens even when nothing in
+ * it runs. A top-level `register()` in a component test file broke six API tests in
+ * another package that way, during `test:integration`, a run in which it executed
+ * nothing at all.
  */
 export const installDom = (): void => {
-  beforeAll(() => {
-    // Registered already before the file's imports (`dom-preload.ts`), in every run with `--isolate`; here only
-    // for a run without it. The origin is there so an `<img src="/api/…">` does not fail the moment it is drawn.
-    if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(TEST_DOM_OPTIONS);
-  });
+  beforeAll(askForEarlyDom);
 
   /**
    * What a test rendered is removed when the test ends. Testing Library does this
@@ -92,6 +98,8 @@ export const installDom = (): void => {
    * passed alone. A green run of one file is not a green run.
    */
   afterAll(async () => {
+    // Refused above: there is none to take away, and one reason is enough to read.
+    if (!GlobalRegistrator.isRegistered) return;
     // An unmount leaves effects for React to run later; they read `window`, so they run first.
     await settleScheduler();
     await GlobalRegistrator.unregister();

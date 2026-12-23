@@ -24,6 +24,15 @@ const focusedHead = (page: Page): Promise<string | null> =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['headCol'] ?? null);
 
 /**
+ * The menu is gone and the focus is on its head again. The menu gives the focus back a turn after it leaves the page, so a key
+ * pressed, or the focus read, between the two is not the head's (#2087).
+ */
+const menuClosedOnto = async (page: Page, menu: Locator, column: string): Promise<void> => {
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => focusedHead(page)).toBe(column);
+};
+
+/**
  * The columns whose name is cut short, or lies under its menu's button: one that is seen, and for a finger one that answers
  * there whether it is seen or not.
  */
@@ -257,12 +266,11 @@ test.describe('the List’s column heads (D-440)', () => {
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Sort ascending' })).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
-    expect(await focusedHead(page)).toBe('due');
+    await menuClosedOnto(page, menu, 'due');
     await page.keyboard.press('ContextMenu');
     await expect(menu).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
+    await menuClosedOnto(page, menu, 'due');
     // Alt+↓ is the next unread channel elsewhere: on a head it opens the menu and the screen stays.
     const here = page.url();
     await page.keyboard.press('Alt+ArrowDown');
@@ -270,8 +278,7 @@ test.describe('the List’s column heads (D-440)', () => {
     expect(page.url()).toBe(here);
     // Width…: the arrows widen the column on the screen, Enter keeps it.
     await menu.getByRole('menuitem', { name: 'Width…' }).press('Enter');
-    await expect(menu).toHaveCount(0);
-    await expect.poll(() => focusedHead(page)).toBe('due');
+    await menuClosedOnto(page, menu, 'due');
     const before = (await head(page, 'Due').boundingBox())?.width ?? 0;
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');

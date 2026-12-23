@@ -13,10 +13,8 @@
  * Only for a file that calls `installDom()`, judged from its source: the API, database and script suites still
  * get no DOM, which is why this is not a plain DOM preload (`dom.ts`). `bun test --isolate` (every run the
  * repository makes) runs the preloads for each file in a global of its own, with `Bun.main` the file, so the
- * DOM goes with that file; `dom.ts` takes it away when the file ends. The repository never runs without
- * `--isolate`: such a run would run the preloads once, with `Bun.main` the first file, so a DOM that file asks for
- * would stay in the process until that file's `afterAll`, and every later file would get its own from `dom.ts`'s
- * `beforeAll`, after its imports (D-414).
+ * DOM goes with that file; `dom.ts` takes it away when the file ends. A run without `--isolate` runs the preloads
+ * once, with `Bun.main` the first file: every later file that asks for a DOM is refused by `dom.ts` (D-414).
  *
  * Listed in `bunfig.toml`.
  */

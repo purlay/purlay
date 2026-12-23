@@ -38,6 +38,9 @@ const SOME_ID = '00000000-0000-4000-8000-000000000000';
  */
 const MAX_EMPTY_FOR_THE_SEED = 1;
 
+/** Built once for the file: building it for every endpoint took a second and more, and grew with the list (#2101). */
+const app = createApp(testDependencies());
+
 /**
  * Whether the application has a route for this endpoint.
  *
@@ -46,7 +49,7 @@ const MAX_EMPTY_FOR_THE_SEED = 1;
  * routed one is anything else — `401` here, almost always.
  */
 const isServed = async (endpoint: DocumentedEndpoint): Promise<boolean> => {
-  const response = await createApp(testDependencies()).handle(
+  const response = await app.handle(
     // Any id routes; which id it is matters only to a crossing.
     new Request(`https://purlay.test${endpoint.path.replace(/:\w+/g, SOME_ID)}`, {
       method: endpoint.method,

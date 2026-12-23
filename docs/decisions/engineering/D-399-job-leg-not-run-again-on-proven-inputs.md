@@ -6,6 +6,8 @@
 
 *Amended by D-469: a queue entry whose tree is its pull request's own is proved by that pull request's run, read from GitHub's record of it and never from the cache. Item 3 and the first rejection below hold for every other entry, and for every proof kept in the cache.*
 
+*Amended by D-472: main's push of the commit the queue measured takes the queue's measurements, and the queue's run is believed once `verify` passed, while a job outside it still runs (item 5). The last rejection below stands: what is taken is the measurement of the same commit, not the proof of an earlier one.*
+
 *Amended by D-442: the api-measurements family also leaves out the tokens, the module templates, the browser budget and the top-level documents, and a test walks the measured processes' imports to hold that.*
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-12)**, from the request to stop

@@ -79,6 +79,22 @@ export const API_CLI: readonly Mutation[] = [
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
   {
+    id: 'browser-promotes-past-the-limit',
+    why: 'numbers of a slow machine join main’s history when they are promoted, and loosen the line for the next changes (D-472, D-443)',
+    file: 'apps/api/src/cli/budget-browser.ts',
+    find: 'if (keepFile !== undefined && !regressed) {',
+    replace: "if (keepFile !== undefined && (!regressed || args.includes('--promote'))) {",
+    tests: ['apps/api/src/cli/budget-browser.test.ts'],
+  },
+  {
+    id: 'browser-promotes-with-a-number-missing',
+    why: 'a number the queue did not take leaves main’s history without anyone being told (D-472)',
+    file: 'apps/api/src/cli/budget-browser.ts',
+    find: 'if (!regressed || last.missing) return',
+    replace: "if (!regressed || (last.missing && !args.includes('--promote'))) return",
+    tests: ['apps/api/src/cli/budget-browser.test.ts'],
+  },
+  {
     id: 'browser-regression-passes-once-measured-again',
     why: 'a browser regression measured again passes whatever the second measurement says, so a slowdown that repeats merges (D-227)',
     file: 'apps/api/src/cli/budget-browser.ts',

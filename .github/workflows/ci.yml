@@ -28,7 +28,7 @@ jobs:
   # What this run has to prove (D-332, `scripts/ci-scope.ts`): whether the change is light — documents, or a version
   # bump — and, on main, whether the commit's content was already verified, by the queue's run of that very commit
   # (D-399) or by the pull request that brought it; and, in the queue, whether the entry is its pull request's very tree,
-  # proved by that pull request's own run (D-469). It reads GitHub and installs nothing, so the heavy jobs wait on it
+  # proved by that pull request's own run (D-469), and whether main's push is of a commit the queue measured (D-472). It reads GitHub and installs nothing, so the heavy jobs wait on it
   # for seconds, not minutes. Within a job, a leg proven on exactly its inputs is not run again (D-399, `ci:proof`).
   # Every job here names its runner's version: a run stands for another of the same tree only if the system is in the tree.
   scope:
@@ -43,6 +43,9 @@ jobs:
       light: ${{ steps.scope.outputs.light }}
       reuse: ${{ steps.scope.outputs.reuse }}
       measured: ${{ steps.scope.outputs.measured }}
+      settled: ${{ steps.scope.outputs.settled }}
+      promote: ${{ steps.scope.outputs.promote }}
+      legs: ${{ steps.scope.outputs.legs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +62,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
-          # The switch: the repository variable CI_PROOF_REUSE=off makes a queue entry run everything (D-469).
+          # The switch: CI_PROOF_REUSE=off makes a queue entry run everything (D-469) and main measure for itself (D-472).
           REUSE: ${{ vars.CI_PROOF_REUSE }}
         run: bun run ci:scope
 
@@ -242,8 +245,9 @@ jobs:
   # every cell from the database the last release tag's own migrator made (`bun run modules:upgrade`), which needs the
   # tags: the checkout fetches them.
   modules:
-    needs: changes
-    if: needs.changes.outputs.modules == 'true'
+    needs: [changes, scope]
+    # Not again on main for a commit the queue ran it on (D-472).
+    if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.settled != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -426,10 +430,11 @@ jobs:
   # (`CONTRIBUTING.md` §5). `mutations.test.ts` only sees that an entry still applies; an equivalent or broken
   # mutant — one no test fails on — passed it, and was found months later (#1180). The ids come from diffing
   # `scripts/mutations/` against the merge-base, so the history is fetched. The whole list is the weekly
-  # `mutations.yml`'s, not this job's. A change that touches no mutation file skips it, and the gate allows only that skip.
+  # `mutations.yml`'s, not this job's. A change that touches no mutation file skips it, and so does main's push of a commit
+  # the queue ran it on (D-472); the gate allows only those skips.
   mutations-changed:
-    needs: changes
-    if: needs.changes.outputs.mutations == 'true'
+    needs: [changes, scope]
+    if: needs.changes.outputs.mutations == 'true' && needs.scope.outputs.settled != 'true'
     name: mutations-changed (${{ matrix.index }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
@@ -486,8 +491,8 @@ jobs:
   # repository's required checks until its first week of runs has been read.
   browser:
     needs: [changes, scope]
-    # On main, content already verified leaves the suite's steps out and still measures; a queue entry its pull request's
-    # run proved leaves the measurements out too, and so the whole job (D-469).
+    # On main, content already verified leaves the suite's steps out and still measures, unless the queue measured this very
+    # commit (D-472); a queue entry its pull request's run proved leaves the measurements out too (D-469). Then the whole job is.
     if: needs.changes.outputs.browser == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
@@ -591,8 +596,8 @@ jobs:
 
       # Everything but the files that write a measurement: those run in the other part, alone (D-227).
       - name: the browser tests
-        # The suite is not run again for content a pull request already ran it on; the measurements are,
-        # on every commit of main, as the baselines are made there (D-332).
+        # The suite is not run again for content a pull request already ran it on; the measurements are, on a commit of
+        # main the queue did not measure, as the baselines are made there (D-332, D-472).
         if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
         # The total is the suite's two shards; with the measurements excluded and included, `strategy.job-total` is not it.
         run: bun run test:e2e -- --shard=${{ matrix.shard }}/2
@@ -709,6 +714,16 @@ jobs:
       - name: the browser budgets hold against main measured on this runner
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main .budget/main-source/apps/web/test-results/performance
+      # The numbers themselves, when they held: main's push of the commit a queue entry measured takes them from here (D-472).
+      # Not those of a machine so slow that main was measured beside it, which no history holds (D-443).
+      - name: keep the numbers this leg took
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-measurements-${{ matrix.project }}-${{ matrix.shard }}
+          path: apps/web/test-results/performance
+          if-no-files-found: error
+          retention-days: 7
       - name: keep this measurement as main's baseline
         if: matrix.part == 'measurements' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.unchanged.outputs.unchanged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1200,6 +1215,91 @@ jobs:
         run: bun run ci:latency-reference -- --passed
       - name: keep this commit as main's reference
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/main-passed
+          key: budget-latency-passed-${{ github.sha }}
+
+  # Main's push of a commit the merge queue measured: a commit is measured once, and the queue's numbers become main's
+  # (D-472). A job a leg, for GitHub writes one cache a step; each does what the leg's own steps would have after measuring.
+  # `scope` has seen that every leg kept its numbers. Not in `verify`'s `needs`, which holds no push: a promotion that fails
+  # reddens the run, so main did not pass this commit, and the next push measures for itself.
+  promote-browser:
+    needs: scope
+    if: needs.scope.outputs.promote != '' && needs.scope.outputs.legs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.scope.outputs.legs) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The queue run's artifacts.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: the numbers the queue took on this commit
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-measurements-${{ matrix.leg.project }}-${{ matrix.leg.shard }}
+          path: apps/web/test-results/performance
+          run-id: ${{ needs.scope.outputs.promote }}
+          github-token: ${{ github.token }}
+      # Main's history as it is now, not as the queue read it: another commit may have joined it since.
+      - name: the last browser measurement on main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-${{ matrix.leg.project }}.json
+          key: budget-browser-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-${{ github.sha }}
+          restore-keys: |
+            budget-browser-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-
+            budget-browser-${{ matrix.leg.project }}-
+            budget-browser-s2-${{ matrix.leg.project }}-
+      - name: the numbers join main’s history if they hold against it
+        run: bun run budget:browser -- --project ${{ matrix.leg.project }} --shard ${{ matrix.leg.shard }} --keep .budget/browser-${{ matrix.leg.project }}.json --promote
+      - name: keep this measurement as main's baseline
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-${{ matrix.leg.project }}.json
+          key: budget-browser-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-${{ github.sha }}
+      - name: write this commit as the last whose push passed these measurements
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/browser-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as the last whose push passed these measurements
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/browser-passed
+          key: budget-browser-passed-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-${{ github.sha }}
+
+  # The API's latency is compared with main measured on the same runner (#1439), so no number is promoted: only which commit
+  # passed, which is what the next push that measures compares with.
+  promote-latency:
+    needs: scope
+    if: needs.scope.outputs.promote != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: write this commit as main's reference
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/main-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as main's reference
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .budget/main-passed

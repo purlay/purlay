@@ -1,5 +1,7 @@
 # D-410. The merge queue's commit is light too, when it only adds documents or a version line to a commit main has proved — amends D-409
 
+*Amended by D-472: until then the push of a release also measured the browser, the API and the cohort again, which the third point below left out. It measures nothing now, as no code moved.*
+
 **Decided (the owner, 2026-12-14: "verimliliği arttır, süreleri düşür, sürümü çıkart").** D-409 let a light pull request skip the
 jobs that run the code, and left the merge queue's run of the same commit as the full proof. For a release that is the whole
 cost: v0.11.0's pull request and its queue run each re-ran the suite that had passed on main minutes before, because the version
@@ -17,7 +19,8 @@ in a row also fell to the registry stalls the heavy jobs bring with them.
   `verify` accepts the skips only because `scope` succeeded and said so (D-409's gate lines, unchanged).
 - **The push of that commit reuses the queue's run** (`reuses`): its `verify` and `light-suite` succeeded, `schema` was skipped,
   and its parent is proved on main (the same test as for the base), so main's own run skips the heavy jobs as it does for content
-  already verified. A release is then `light-suite` and the cheap checks in the queue and again on main.
+  already verified. A release is then `light-suite` and the cheap checks in the queue. On main it was the cheap checks and every
+  measurement; since D-472 it is `documents` and `changes` alone.
 - **A stalled image pull gives up after 60 seconds, not 150** (D-409's three attempts): a pull ordinarily ends in about thirty, and
   a stalled connection stayed stalled for the three attempts on the same runner.
 

@@ -353,8 +353,8 @@ describe('the lines CI reads', () => {
       { EVENT: 'push', BRANCH: 'main', REPOSITORY: 'o/r', COMMIT: 'C' },
       github(world(FULL)),
     );
-    // Main's own measurements are the next baseline: a push never leaves them out.
-    expect(lines).toBe('light=false\nreuse=true\nmeasured=false');
+    // Proved by a pull request's run alone: its numbers are nobody's baseline, so main measures.
+    expect(lines).toBe('light=false\nreuse=true\nmeasured=false\nsettled=false\npromote=\nlegs=[]');
   });
 
   test('say neither for any other event, a push to another branch included', () => {
@@ -464,6 +464,190 @@ describe('the merge queue’s commit (D-410)', () => {
           false,
         );
       }
+    });
+  });
+});
+
+/**
+ * A push to main of the very commit the merge queue ran takes the queue's measurements instead of measuring again (D-472).
+ * Every case that is not certain measures: `measured=false`, and nothing is promoted.
+ */
+describe('the push of the commit the merge queue measured (D-472)', () => {
+  const push = { EVENT: 'push', BRANCH: 'main', REPOSITORY: 'o/r', COMMIT: 'Q' };
+  const base = 'b'.repeat(40);
+  const MEASURED = 'success\tfalse\ttrue';
+  const JOBS = [
+    'static\tsuccess',
+    'schema\tsuccess',
+    'module-suites (chat)\tsuccess',
+    'browser (chromium-dark, suite, 1)\tsuccess',
+    `browser (chromium-dark, measurements, 1)\t${MEASURED}`,
+    `browser (chromium-dark, measurements, 2)\t${MEASURED}`,
+    'api-measurements\tsuccess',
+    'cohort-measurements\tsuccess',
+    'modules\tsuccess',
+    'mutations-changed (1/2)\tsuccess',
+    'mutations-changed (2/2)\tsuccess',
+    'light-suite\tskipped',
+    'verify\tsuccess',
+  ];
+  const ARTIFACTS = [
+    'area-api\tfalse',
+    'browser-measurements-chromium-dark-1\tfalse',
+    'browser-measurements-chromium-dark-2\tfalse',
+  ];
+  const LEGS = '[{"project":"chromium-dark","shard":1},{"project":"chromium-dark","shard":2}]';
+  const PROMOTED = `light=false\nreuse=true\nmeasured=true\nsettled=true\npromote=88\nlegs=${LEGS}`;
+  const saying = (settled: boolean, reuse = true): string =>
+    `light=false\nreuse=${String(reuse)}\nmeasured=false\nsettled=${String(settled)}\npromote=\nlegs=[]`;
+
+  const queued = (
+    over: { jobs?: string[]; artifacts?: string[]; answers?: Record<string, string> } = {},
+  ): Record<string, string> => ({
+    'head_sha=Q&event=merge_group': '88',
+    'runs/88/jobs': (over.jobs ?? JOBS).join('\n'),
+    'runs/88/artifacts': [
+      String((over.artifacts ?? ARTIFACTS).length),
+      ...(over.artifacts ?? ARTIFACTS),
+    ].join('\n'),
+    'runs/88': `gh-readonly-queue/main/pr-7-${base}`,
+    [`head_sha=${base}&event=push`]: '1',
+    ...over.answers,
+  });
+  const verdict = (
+    answers: Record<string, string>,
+    environment: Record<string, string> = {},
+  ): string => main({ ...push, ...environment }, github(answers));
+  const withJob = (name: string, outcome: string): string[] =>
+    JOBS.map((line) => (line.startsWith(`${name}\t`) ? `${name}\t${outcome}` : line));
+
+  test('measures nothing, and says whose measurements main’s are and of which legs', () => {
+    expect(verdict(queued())).toBe(PROMOTED);
+  });
+
+  test('promotes only the legs that measured: one whose base had its very inputs has nothing to promote', () => {
+    const jobs = withJob('browser (chromium-dark, measurements, 2)', 'success\tfalse\tfalse');
+    const artifacts = ARTIFACTS.slice(0, 2);
+    expect(verdict(queued({ jobs, artifacts }))).toBe(
+      PROMOTED.replace(LEGS, '[{"project":"chromium-dark","shard":1}]'),
+    );
+  });
+
+  test('measures when the numbers a leg took are not there: cleared by main on a slow machine, expired or not listed', () => {
+    const missing = ARTIFACTS.slice(0, 2);
+    const expired = [...missing, 'browser-measurements-chromium-dark-2\ttrue'];
+    expect(verdict(queued({ artifacts: missing }))).toBe(saying(true));
+    expect(verdict(queued({ artifacts: expired }))).toBe(saying(true));
+    for (const total of ['4', '0', '', 'null']) {
+      const answers = { 'runs/88/artifacts': [total, ...ARTIFACTS].join('\n') };
+      expect(verdict(queued({ answers })), total).toBe(saying(true));
+    }
+  });
+
+  test('measures when the queue’s base did not pass on main: its regression would become the baseline (#73)', () => {
+    const answers = { [`head_sha=${base}&event=push`]: '0' };
+    expect(verdict(queued({ answers }))).toBe(saying(true));
+  });
+
+  test('measures when the queue did not: the pull request’s run stood for the entry (D-469)', () => {
+    const left = /^(static|schema|module-suites|browser|api-measurements|cohort-measurements)\b/;
+    const jobs = JOBS.map((line) =>
+      left.test(line) ? `${line.split('\t')[0] ?? ''}\tskipped` : line,
+    );
+    const answers = {
+      'git/commits/Q': 'treeQ',
+      'commits/Q/pulls': '7 H B',
+      'git/commits/H': 'treeQ',
+      'head_sha=H': '99',
+      'runs/99/jobs': FULL,
+    };
+    // The heavy jobs are the pull request's run's, the cheap ones the queue's own, and the numbers nobody's: main's to take.
+    expect(verdict(queued({ jobs, answers }))).toBe(saying(true));
+  });
+
+  test('measures when any measuring job of the queue was skipped, cancelled or failed', () => {
+    for (const name of [
+      'api-measurements',
+      'cohort-measurements',
+      'browser (chromium-dark, measurements, 1)',
+    ]) {
+      for (const outcome of ['skipped', 'cancelled', 'failure']) {
+        const said = verdict(queued({ jobs: withJob(name, outcome) }));
+        expect(said, `${name} ${outcome}`).toContain('measured=false\nsettled=true\npromote=\n');
+      }
+    }
+  });
+
+  test('leaves out the modules’ and the mutations’ jobs only when the queue ran every one of them', () => {
+    for (const name of ['modules', 'mutations-changed (2/2)']) {
+      const said = verdict(queued({ jobs: withJob(name, 'skipped') }));
+      expect(said, name).toContain('measured=true\nsettled=false\npromote=88\n');
+    }
+  });
+
+  test('runs everything when the queue’s run did not pass, or there is none', () => {
+    expect(verdict(queued({ jobs: withJob('verify', 'failure') }))).toBe(saying(false, false));
+    expect(verdict(queued({ answers: { 'head_sha=Q&event=merge_group': '' } }))).toBe(
+      saying(false, false),
+    );
+  });
+
+  test('believes the queue’s verdict while a job outside it still runs: main moves on `verify`, not on the whole run', () => {
+    const asked: string[] = [];
+    const answer = github(queued());
+    main(push, (command) => {
+      asked.push(command.join(' '));
+      return answer(command);
+    });
+    const runs = asked.filter((command) => command.includes('event=merge_group'));
+    expect(runs.length).toBeGreaterThan(0);
+    for (const command of runs) expect(command).not.toContain('completed');
+
+    const running = [...withJob('verify', 'success'), 'webkit (3)\tnull'];
+    expect(verdict(queued({ jobs: running }))).toBe(PROMOTED);
+    expect(verdict(queued({ jobs: withJob('verify', 'null') }))).toBe(saying(false, false));
+  });
+
+  test('measures when the queue’s branch does not say what the entry was built on', () => {
+    for (const branch of ['', 'main', 'gh-readonly-queue/main/pr-7', `x/pr-7-${base}`]) {
+      expect(verdict(queued({ answers: { 'runs/88': branch } })), branch).toContain(
+        'measured=false',
+      );
+    }
+  });
+
+  test('measures when GitHub does not answer any one of the questions, and never throws', () => {
+    for (const key of Object.keys(queued())) {
+      const answers = Object.fromEntries(Object.entries(queued()).filter(([name]) => name !== key));
+      expect(verdict(answers), key).toContain('measured=false');
+    }
+  });
+
+  test('measures and runs everything when the switch is off', () => {
+    expect(verdict(queued(), { REUSE: 'off' })).toBe(saying(false));
+  });
+
+  describe('when it was light: a release, or documents (D-410)', () => {
+    const jobs = [
+      'static\tskipped',
+      'schema\tskipped',
+      'browser\tskipped',
+      'light-suite\tsuccess',
+      'modules\tsuccess',
+      'mutations-changed (1/1)\tsuccess',
+      'verify\tsuccess',
+    ];
+    const answers = { 'git/commits/Q': base };
+
+    test('measures nothing and promotes nothing: no code moved, and main’s baseline is its base’s', () => {
+      expect(verdict(queued({ jobs, answers }))).toBe(
+        'light=false\nreuse=true\nmeasured=true\nsettled=true\npromote=\nlegs=[]',
+      );
+    });
+
+    test('measures when its base’s own run on main did not succeed: nobody measured what it adds nothing to', () => {
+      const unproved = { ...answers, [`head_sha=${base}&event=push`]: '0' };
+      expect(verdict(queued({ jobs, answers: unproved }))).toContain('measured=false');
     });
   });
 });

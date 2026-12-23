@@ -7,17 +7,21 @@
  * as a deadlock's victim while a sweep took its items in the order it scanned them, and nothing on a request retries one: the
  * client read it as a 500.
  *
- * The window is held open as it would be by any other writer: a third transaction holds the item in no project for a moment,
- * so the sweep stops there, between two of its rows, while the delete arrives. On a cloned database, because commit order is
- * the behaviour under test and the harness's one rolled-back transaction has none (D-46).
+ * No race is left to chance or to a clock: each order two writers can meet in is forced once. A writer is stopped where it
+ * holds some of its rows and not the rest, by a third transaction that holds the next one (`queueBehind`) or by keeping its
+ * own transaction open (`inTurn`), and goes on when PostgreSQL itself says that the other waits for a lock. A round where
+ * the second did not have to wait proved nothing, so `queued` is asserted with what each one answered. On a cloned
+ * database, because commit order is the behaviour under test and the harness's one rolled-back transaction has none (D-46);
+ * and because the waits counted are then this file's alone.
  *
  * @needs-modules projects
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
+  sql,
   type ClonedDatabase,
   type Transaction,
 } from '@purlay/db';
@@ -58,13 +62,8 @@ let tick = 0;
 const nextClock = (): ReturnType<typeof fixedClock> =>
   fixedClock(new Date(NOW.getTime() + (tick += 5)));
 
-/** How long the third transaction holds the loose item: long enough that the delete has taken what it takes first by then. */
-const HOLD_MS = 150;
-const ROUNDS = 15;
-
-const pause = async (ms: number): Promise<void> => {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-};
+/** Each test makes a workspace's rows for every round; and a writer that never comes to wait is named before this ends it. */
+setDefaultTimeout(60_000);
 
 let cloned: ClonedDatabase;
 
@@ -183,6 +182,85 @@ const asOwner = async (
     await write(transaction, context);
   });
 
+/** How many of this database's connections wait for a lock now. */
+const waitingForALock = async (): Promise<number> => {
+  const { rows } = await sql<{ waiting: number }>`
+    select count(*)::int as waiting from pg_stat_activity
+    where datname = current_database() and wait_event_type = 'Lock'
+  `.execute(cloned.db);
+  return rows[0]?.waiting ?? 0;
+};
+
+/** Only a test that is broken gets here: a writer that neither waits nor ends. */
+const GIVE_UP_AFTER_MS = 10_000;
+
+/** True once `count` writers wait for a lock, false when `writer` ended without having had to. */
+const comesToWait = async (count: number, writer: Promise<string>): Promise<boolean> => {
+  const ends = writer.then(() => true);
+  const deadline = performance.now() + GIVE_UP_AFTER_MS;
+  while (performance.now() < deadline) {
+    if ((await waitingForALock()) >= count) return true;
+    if (await Promise.race([ends, Bun.sleep(2).then(() => false)])) return false;
+  }
+  throw new Error(`fewer than ${String(count)} writers wait for a lock, and none ended`);
+};
+
+interface Met {
+  /** The second writer had to wait: the two did meet. */
+  readonly queued: boolean;
+  readonly first: string;
+  readonly second: string;
+}
+
+/** The rows a third transaction holds, as any other write of them would. */
+interface HeldRows {
+  readonly table: 'work_items' | 'project_types';
+  readonly column: 'id' | 'project_id';
+  readonly value: string;
+}
+
+/** `first` stopped at `rows`, between two of its own; then `second` started and waiting; then `rows` let go. */
+const queueBehind = async (
+  rows: HeldRows,
+  first: () => Promise<string>,
+  second: () => Promise<string>,
+): Promise<Met> => {
+  const met = await atomicallyOn(cloned.db)(async (transaction) => {
+    await transaction
+      .selectFrom(rows.table)
+      .select('id')
+      .where(rows.column, '=', rows.value)
+      .forUpdate()
+      .execute();
+    const running = first();
+    const stopped = await comesToWait(1, running);
+    const arriving = second();
+    return { queued: stopped && (await comesToWait(2, arriving)), running, arriving };
+  });
+  return { queued: met.queued, first: await met.running, second: await met.arriving };
+};
+
+/** Called by a writer once it holds what it takes: comes back when the other one waits for it. */
+type Hold = () => Promise<void>;
+
+/** `first` up to where it calls its `Hold`; then `second` started and waiting; then `first` to its end. */
+const inTurn = async (
+  first: (hold: Hold) => Promise<string>,
+  second: () => Promise<string>,
+): Promise<Met> => {
+  const holding = Promise.withResolvers<undefined>();
+  const arriving = holding.promise.then(second);
+  let queued = false;
+  const running = first(async () => {
+    holding.resolve(undefined);
+    queued = await comesToWait(1, arriving);
+  }).finally(() => {
+    holding.resolve(undefined);
+  });
+  const [firstDone, secondDone] = await Promise.all([running, arriving]);
+  return { queued, first: firstDone, second: secondDone };
+};
+
 type Writer = (people: People, round: Round) => Promise<string>;
 
 const sweepFor = projectsFactConsumers[CORE_MEMBER_LEFT.type];
@@ -225,65 +303,72 @@ const stageDeleteOf = async (people: People, stageId: string): Promise<string> =
 
 const stageDelete: Writer = async (people, round) => await stageDeleteOf(people, round.stageId);
 
-/** Holds the loose item as any write of it would, for `HOLD_MS`: the sweep that reaches it waits there. */
-const holdTheLooseItem = async (round: Round): Promise<string> =>
-  await settled('held', async (transaction) => {
-    await transaction
-      .selectFrom('work_items')
-      .select('id')
-      .where('id', '=', round.looseId)
-      .forUpdate()
-      .execute();
-    await pause(HOLD_MS);
-  });
+/** The item each writer is stopped at, the last in the one order of those it takes: it holds the others by then. */
+const stoppedAt = (writer: Writer, round: Round): HeldRows => ({
+  table: 'work_items',
+  column: 'id',
+  value: writer === projectDelete || writer === stageDelete ? round.stageId : round.looseId,
+});
+
+/** Every order two writers can meet in: either of them first, over items made in either order. */
+const meetings = (
+  one: Writer,
+  other: Writer,
+): readonly { readonly first: Writer; readonly second: Writer; readonly childFirst: boolean }[] =>
+  [false, true].flatMap((childFirst) => [
+    { first: one, second: other, childFirst },
+    { first: other, second: one, childFirst },
+  ]);
 
 const RACES: readonly {
   readonly name: string;
-  readonly first: Writer;
-  readonly second: Writer;
+  readonly one: Writer;
+  readonly other: Writer;
 }[] = [
   {
     name: 'the departure sweep against a project’s delete',
-    first: memberLeftSweep,
-    second: projectDelete,
+    one: memberLeftSweep,
+    other: projectDelete,
   },
   {
     name: 'the departure sweep against a stage’s delete',
-    first: memberLeftSweep,
-    second: stageDelete,
+    one: memberLeftSweep,
+    other: stageDelete,
   },
-  {
-    name: 'the erasure hook against a project’s delete',
-    first: erasureHook,
-    second: projectDelete,
-  },
-  { name: 'the erasure hook against a stage’s delete', first: erasureHook, second: stageDelete },
+  { name: 'the erasure hook against a project’s delete', one: erasureHook, other: projectDelete },
+  { name: 'the erasure hook against a stage’s delete', one: erasureHook, other: stageDelete },
   {
     name: 'a stage’s delete against its project’s delete',
-    first: stageDelete,
-    second: projectDelete,
+    one: stageDelete,
+    other: projectDelete,
   },
 ];
 
+/** What a writer says when it was not failed. Second to a delete, a stage's delete finds its stage gone: told, never failed. */
+const answerOf = (writer: Writer): unknown => {
+  if (writer === memberLeftSweep) return 'swept';
+  if (writer === erasureHook) return 'erased';
+  if (writer === workspacePurge) return 'purged';
+  return expect.stringMatching(/^(?:deleted|WORK_ITEM_NOT_FOUND)$/);
+};
+
 describe('integration: writers that hold many items take them in one order', () => {
-  for (const { name, first, second } of RACES) {
-    test(`${name}: in ${String(ROUNDS)} races with the window held open, both finish and neither meets a deadlock`, async () => {
+  for (const { name, one, other } of RACES) {
+    test(`${name}: whoever is first, both finish and neither meets a deadlock`, async () => {
       const people = await somePeople();
-      for (let round = 0; round < ROUNDS; round += 1) {
-        const rows = await aRound(people, round % 2 === 1);
-        const [, firstDone, secondDone] = await Promise.all([
-          holdTheLooseItem(rows),
-          pause(HOLD_MS / 10).then(() => first(people, rows)),
-          pause(HOLD_MS / 2).then(() => second(people, rows)),
-        ]);
-        // Second to a delete, a stage's delete finds its stage gone: told, never failed.
-        expect({ name, round, firstDone, secondDone }).toEqual({
+      for (const [round, { first, second, childFirst }] of meetings(one, other).entries()) {
+        const rows = await aRound(people, childFirst);
+        const met = await queueBehind(
+          stoppedAt(first, rows),
+          () => first(people, rows),
+          () => second(people, rows),
+        );
+        expect({ name, round, ...met }).toEqual({
           name,
           round,
-          firstDone: expect.stringMatching(
-            /^(?:swept|erased|deleted|WORK_ITEM_NOT_FOUND)$/,
-          ) as string,
-          secondDone: expect.stringMatching(/^(?:deleted|WORK_ITEM_NOT_FOUND)$/) as string,
+          queued: true,
+          first: answerOf(first) as string,
+          second: answerOf(second) as string,
         });
         const left = await cloned.db
           .selectFrom('work_items')
@@ -291,7 +376,7 @@ describe('integration: writers that hold many items take them in one order', () 
           .where('id', 'in', [rows.stageId, rows.looseId, rows.childId])
           .orderBy('id')
           .execute();
-        const swept = first === memberLeftSweep || first === erasureHook;
+        const swept = one === memberLeftSweep || one === erasureHook;
         expect(left).toEqual([
           {
             id: rows.looseId,
@@ -299,15 +384,12 @@ describe('integration: writers that hold many items take them in one order', () 
           },
         ]);
       }
-    }, 60_000);
+    });
   }
 });
 
-/** The purge's steps before its items are several transactions: the item is held long enough for it to reach them. */
-const PURGE_HOLD_MS = 600;
-
 /** The real purge of the round's workspace, with every bundled module's contribution, as `purge:workspaces` runs it. */
-const workspacePurge = async (people: People): Promise<string> =>
+const workspacePurge: Writer = async (people) =>
   await purgeWorkspaceContent(
     { database: cloned.db, clock, log: NO_LOG, storage: aMemoryStore() },
     people.workspaceId,
@@ -317,43 +399,34 @@ const workspacePurge = async (people: People): Promise<string> =>
     (error: unknown) => String(error),
   );
 
-const holdTheLooseItemFor = async (round: Round, ms: number): Promise<string> =>
-  await settled('held', async (transaction) => {
-    await transaction
-      .selectFrom('work_items')
-      .select('id')
-      .where('id', '=', round.looseId)
-      .forUpdate()
-      .execute();
-    await pause(ms);
-  });
-
 describe('integration: a deleted workspace’s purge takes its items in the same order', () => {
   for (const { name, sweep } of [
     { name: 'the departure sweep', sweep: memberLeftSweep },
     { name: 'the erasure hook', sweep: erasureHook },
   ]) {
-    test(`${name} against the workspace’s purge: in ${String(ROUNDS)} races with the window held open, both finish and neither meets a deadlock`, async () => {
-      for (let round = 0; round < ROUNDS; round += 1) {
+    test(`${name} against the workspace’s purge: whoever is first, both finish and neither meets a deadlock`, async () => {
+      for (const [round, meeting] of meetings(sweep, workspacePurge).entries()) {
+        const { first, second, childFirst } = meeting;
         // A workspace of its own each round: once purged, a second purge of it takes nothing.
         const people = await somePeople();
-        const rows = await aRound(people, round % 2 === 1);
+        const rows = await aRound(people, childFirst);
         // Deleted and claimed once its items are made: the tenancy guard refuses a deleted workspace's writes.
         await cloned.db
           .updateTable('workspaces')
           .set({ deleted_at: NOW, purge_started_at: NOW })
           .where('id', '=', people.workspaceId)
           .execute();
-        const [, sweepDone, purgeDone] = await Promise.all([
-          holdTheLooseItemFor(rows, PURGE_HOLD_MS),
-          pause(PURGE_HOLD_MS / 20).then(() => sweep(people, rows)),
-          pause(PURGE_HOLD_MS / 10).then(() => workspacePurge(people)),
-        ]);
-        expect({ name, round, sweepDone, purgeDone }).toEqual({
+        const met = await queueBehind(
+          stoppedAt(first, rows),
+          () => first(people, rows),
+          () => second(people, rows),
+        );
+        expect({ name, round, ...met }).toEqual({
           name,
           round,
-          sweepDone: expect.stringMatching(/^(?:swept|erased)$/) as string,
-          purgeDone: 'purged',
+          queued: true,
+          first: answerOf(first) as string,
+          second: answerOf(second) as string,
         });
         const left = await cloned.db
           .selectFrom('work_items')
@@ -367,14 +440,9 @@ describe('integration: a deleted workspace’s purge takes its items in the same
           .executeTakeFirstOrThrow();
         expect({ left, purged: workspace.purged_at !== null }).toEqual({ left: [], purged: true });
       }
-    }, 120_000);
+    });
   }
 });
-
-/** Fifty rounds a race, as the plan's concurrency suites run when lock code changes (D-366). */
-const BRANCH_ROUNDS = 50;
-/** Long enough that the other side has asked for what it waits on by then; short enough for fifty rounds of three races. */
-const BRANCH_HOLD_MS = 40;
 
 interface Branch {
   readonly projectId: string;
@@ -426,28 +494,8 @@ const aBranch = async (people: People): Promise<Branch> =>
     return { projectId: made.id, stageId, taskId, subId, otherStageId };
   });
 
-/**
- * Starts `second` once `first` holds what it takes (it calls `holding`), or once it has ended. A head start in time is lost on
- * a busy machine: under load the second writer took its rows first, and a race that names its winner failed with no deadlock
- * in it (the sub-task's write, or the move, told its item was gone).
- */
-const inTurn = async (
-  first: (holding: () => void) => Promise<string>,
-  second: () => Promise<string>,
-): Promise<[string, string]> => {
-  const held = Promise.withResolvers<undefined>();
-  const holding = (): void => {
-    held.resolve(undefined);
-  };
-  return await Promise.all([first(holding).finally(holding), held.promise.then(second)]);
-};
-
-/** The sub-task reopened as its own write does: its row held first, a moment, then the change that asks for its parent. */
-const reopenTheSubItem = async (
-  people: People,
-  branch: Branch,
-  holding?: () => void,
-): Promise<string> =>
+/** The sub-task reopened as its own write does: its row held first, then the change that asks for its parent. */
+const reopenTheSubItem = async (people: People, branch: Branch, hold?: Hold): Promise<string> =>
   await asOwner(people, 'written', async (transaction, context) => {
     await transaction
       .selectFrom('work_items')
@@ -455,8 +503,7 @@ const reopenTheSubItem = async (
       .where('id', '=', branch.subId)
       .forUpdate()
       .execute();
-    holding?.();
-    await pause(BRANCH_HOLD_MS);
+    await hold?.();
     await updateWorkItem(
       transaction,
       clock,
@@ -469,7 +516,7 @@ const reopenTheSubItem = async (
     );
   });
 
-const moveTheTask = async (people: People, branch: Branch, holding?: () => void): Promise<string> =>
+const moveTheTask = async (people: People, branch: Branch, hold?: Hold): Promise<string> =>
   await asOwner(people, 'moved', async (transaction, context) => {
     await updateWorkItem(
       transaction,
@@ -481,8 +528,7 @@ const moveTheTask = async (people: People, branch: Branch, holding?: () => void)
       noInbox,
       () => Promise.resolve(),
     );
-    holding?.();
-    await pause(BRANCH_HOLD_MS);
+    await hold?.();
   });
 
 /** Rows whose depth is not their parent's plus one: none, whatever won. */
@@ -498,50 +544,43 @@ const brokenDepths = async (workspaceId: string): Promise<number> =>
   ).length;
 
 describe('integration: three levels, written, moved and deleted at once (D-366, design §6.11)', () => {
-  test(`a sub-task written while its stage is deleted: in ${String(BRANCH_ROUNDS)} races the delete waits for it, and neither meets a deadlock`, async () => {
+  test('a sub-task written while its stage is deleted: the delete waits for it, and neither meets a deadlock', async () => {
     const people = await somePeople();
-    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
-      const branch = await aBranch(people);
-      const [written, deleted] = await inTurn(
-        (holding) => reopenTheSubItem(people, branch, holding),
-        () => stageDeleteOf(people, branch.stageId),
-      );
-      expect({ round, written, deleted }).toEqual({
-        round,
-        written: 'written',
-        deleted: 'deleted',
-      });
-      const left = await cloned.db
-        .selectFrom('work_items')
-        .select('id')
-        .where('id', 'in', [branch.stageId, branch.taskId, branch.subId])
-        .execute();
-      expect(left).toEqual([]);
-    }
-  }, 120_000);
+    const branch = await aBranch(people);
+    const met = await inTurn(
+      (hold) => reopenTheSubItem(people, branch, hold),
+      () => stageDeleteOf(people, branch.stageId),
+    );
+    expect(met).toEqual({ queued: true, first: 'written', second: 'deleted' });
+    const left = await cloned.db
+      .selectFrom('work_items')
+      .select('id')
+      .where('id', 'in', [branch.stageId, branch.taskId, branch.subId])
+      .execute();
+    expect(left).toEqual([]);
+  });
 
-  test(`a branch moved while its project is deleted: in ${String(BRANCH_ROUNDS)} races, whoever starts first, they take turns and neither meets a deadlock`, async () => {
+  test('a branch moved while its project is deleted: whoever starts first, they take turns and neither meets a deadlock', async () => {
     const people = await somePeople();
-    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
+    for (const moveFirst of [true, false]) {
       const branch = await aBranch(people);
-      const remove = async (holding?: () => void): Promise<string> =>
+      const remove = async (hold?: Hold): Promise<string> =>
         await asOwner(people, 'deleted', async (transaction, context) => {
           await deleteProject(transaction, clock, context, permissions, branch.projectId);
-          holding?.();
-          await pause(BRANCH_HOLD_MS);
+          await hold?.();
         });
-      const outcomes =
-        round % 2 === 0
-          ? await inTurn(
-              (holding) => moveTheTask(people, branch, holding),
-              () => remove(),
-            )
-          : await inTurn(remove, () => moveTheTask(people, branch));
+      const met = moveFirst
+        ? await inTurn(
+            (hold) => moveTheTask(people, branch, hold),
+            () => remove(),
+          )
+        : await inTurn(remove, () => moveTheTask(people, branch));
       // A move that comes second finds its item gone: told, never failed.
-      expect({ round, outcomes: outcomes.sort() }).toEqual({
-        round,
-        outcomes: round % 2 === 0 ? ['deleted', 'moved'] : ['WORK_ITEM_NOT_FOUND', 'deleted'],
-      });
+      expect(met).toEqual(
+        moveFirst
+          ? { queued: true, first: 'moved', second: 'deleted' }
+          : { queued: true, first: 'deleted', second: 'WORK_ITEM_NOT_FOUND' },
+      );
       expect(
         await cloned.db
           .selectFrom('work_items')
@@ -550,17 +589,26 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
           .execute(),
       ).toEqual([]);
     }
-  }, 120_000);
+  });
 
-  test(`a sub-task written while its branch moves: in ${String(BRANCH_ROUNDS)} races the move waits for it, and the depths agree after`, async () => {
+  test('a sub-task written while its branch moves: whoever starts first, the other waits, and the depths agree after', async () => {
     const people = await somePeople();
-    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
+    for (const moveFirst of [true, false]) {
       const branch = await aBranch(people);
-      const [written, moved] = await Promise.all([
-        reopenTheSubItem(people, branch),
-        pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, branch)),
-      ]);
-      expect({ round, written, moved }).toEqual({ round, written: 'written', moved: 'moved' });
+      const met = moveFirst
+        ? await inTurn(
+            (hold) => moveTheTask(people, branch, hold),
+            () => reopenTheSubItem(people, branch),
+          )
+        : await inTurn(
+            (hold) => reopenTheSubItem(people, branch, hold),
+            () => moveTheTask(people, branch),
+          );
+      expect(met).toEqual({
+        queued: true,
+        first: moveFirst ? 'moved' : 'written',
+        second: moveFirst ? 'written' : 'moved',
+      });
       const rows = await cloned.db
         .selectFrom('work_items')
         .select(['id', 'parent_id', 'depth', 'state'])
@@ -573,28 +621,11 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
       ]);
     }
     expect(await brokenDepths(people.workspaceId)).toBe(0);
-  }, 120_000);
+  });
 });
 
 /** How many items are made into one project at once, each in its own transaction. */
 const MAKES_AT_ONCE = 20;
-const NUMBER_ROUNDS = 30;
-
-/** A row held for update by a third transaction for `ms`: whoever reaches it waits there, between two of its own rows. */
-const holdRow = async (
-  table: 'work_items' | 'project_types',
-  where: { readonly column: 'id' | 'project_id'; readonly value: string },
-  ms: number,
-): Promise<string> =>
-  await settled('held', async (transaction) => {
-    await transaction
-      .selectFrom(table)
-      .select('id')
-      .where(where.column, '=', where.value)
-      .forUpdate()
-      .execute();
-    await pause(ms);
-  });
 
 describe('integration: items numbered under their project’s row (design §6.26)', () => {
   test(`${String(MAKES_AT_ONCE)} items made into one project at once take ${String(MAKES_AT_ONCE)} numbers, one each, none skipped`, async () => {
@@ -633,50 +664,60 @@ describe('integration: items numbered under their project’s row (design §6.26
       .where('id', '=', branch.projectId)
       .executeTakeFirstOrThrow();
     expect(project.last_item_number).toBe(4 + MAKES_AT_ONCE);
-  }, 60_000);
+  });
 
-  test(`an item made under a parent while the project’s types change: in ${String(NUMBER_ROUNDS)} races with the window held open, neither meets a deadlock`, async () => {
+  test('an item made under a parent while the project’s types change: whoever is first, neither meets a deadlock', async () => {
     const people = await somePeople();
-    for (let round = 0; round < NUMBER_ROUNDS; round += 1) {
+    for (const makeFirst of [true, false]) {
       const branch = await aBranch(people);
+      const shape = await cloned.db
+        .selectFrom('project_types')
+        .select(['id', 'name', 'glyph', 'contains'])
+        .where('project_id', '=', branch.projectId)
+        .orderBy('position')
+        .$narrowType<{ glyph: 'task' | 'stage' }>()
+        .execute();
       const rename = async (): Promise<string> =>
         await asOwner(people, 'renamed', async (transaction, context) => {
-          const shape = await cloned.db
-            .selectFrom('project_types')
-            .select(['id', 'name', 'glyph', 'contains'])
-            .where('project_id', '=', branch.projectId)
-            .orderBy('position')
-            .$narrowType<{ glyph: 'task' | 'stage' }>()
-            .execute();
           await replaceProjectTypes(transaction, clock, context, branch.projectId, {
-            types: shape.map((type) => ({ ...type, name: `${type.name} ${String(round)}` })),
+            types: shape.map((type) => ({ ...type, name: `${type.name} 2` })),
           });
         });
-      // The make holds the project and its types, then waits at the parent the holder keeps; the change of the types arrives.
-      const [, made, renamed] = await Promise.all([
-        holdRow('work_items', { column: 'id', value: branch.taskId }, BRANCH_HOLD_MS * 2),
-        pause(BRANCH_HOLD_MS / 4).then(
-          async () =>
-            await asOwner(people, 'made', async (transaction, context) => {
-              await createWorkItem(
-                transaction,
-                nextClock(),
-                context,
-                permissions,
-                { title: 'Alt iş', projectId: branch.projectId, parentId: branch.taskId },
-                noInbox,
-              );
-            }),
-        ),
-        pause(BRANCH_HOLD_MS).then(rename),
-      ]);
-      expect({ round, made, renamed }).toEqual({ round, made: 'made', renamed: 'renamed' });
+      const make = async (): Promise<string> =>
+        await asOwner(people, 'made', async (transaction, context) => {
+          await createWorkItem(
+            transaction,
+            nextClock(),
+            context,
+            permissions,
+            { title: 'Alt iş', projectId: branch.projectId, parentId: branch.taskId },
+            noInbox,
+          );
+        });
+      // The make holds the project and its types and is stopped at the parent; the change holds the project and is stopped at
+      // the types.
+      const met = makeFirst
+        ? await queueBehind(
+            { table: 'work_items', column: 'id', value: branch.taskId },
+            make,
+            rename,
+          )
+        : await queueBehind(
+            { table: 'project_types', column: 'project_id', value: branch.projectId },
+            rename,
+            make,
+          );
+      expect(met).toEqual({
+        queued: true,
+        first: makeFirst ? 'made' : 'renamed',
+        second: makeFirst ? 'renamed' : 'made',
+      });
     }
-  }, 120_000);
+  });
 
-  test(`an item moved into a project its leaver led while the departure sweep runs: in ${String(NUMBER_ROUNDS)} races with the window held open, neither meets a deadlock`, async () => {
+  test('an item moved into a project its leaver led while the departure sweep runs: whoever is first, neither meets a deadlock', async () => {
     const people = await somePeople();
-    for (let round = 0; round < NUMBER_ROUNDS; round += 1) {
+    for (const moveFirst of [true, false]) {
       const branch = await aBranch(people);
       // The leaver leads the project and holds an item in no project: the sweep takes the project, then the item.
       await cloned.db
@@ -719,17 +760,20 @@ describe('integration: items numbered under their project’s row (design §6.26
             () => Promise.resolve(),
           );
         });
-      // The move holds its item and waits at the project's types the holder keeps; the sweep takes the project meanwhile.
-      const [, moved, swept] = await Promise.all([
-        holdRow(
-          'project_types',
-          { column: 'project_id', value: branch.projectId },
-          BRANCH_HOLD_MS * 2,
-        ),
-        pause(BRANCH_HOLD_MS / 4).then(move),
-        pause(BRANCH_HOLD_MS).then(() => memberLeftSweep(people, {} as Round)),
-      ]);
-      expect({ round, moved, swept }).toEqual({ round, moved: 'moved', swept: 'swept' });
+      const sweep = (): Promise<string> => memberLeftSweep(people, {} as Round);
+      // The move holds its item and is stopped at the project's types; the sweep holds the project and is stopped at the item.
+      const met = moveFirst
+        ? await queueBehind(
+            { table: 'project_types', column: 'project_id', value: branch.projectId },
+            move,
+            sweep,
+          )
+        : await queueBehind({ table: 'work_items', column: 'id', value: loose }, sweep, move);
+      expect(met).toEqual({
+        queued: true,
+        first: moveFirst ? 'moved' : 'swept',
+        second: moveFirst ? 'swept' : 'moved',
+      });
       const item = await cloned.db
         .selectFrom('work_items')
         .select(['project_id', 'number', 'assignee_id'])
@@ -737,21 +781,24 @@ describe('integration: items numbered under their project’s row (design §6.26
         .executeTakeFirstOrThrow();
       expect(item).toEqual({ project_id: branch.projectId, number: 5, assignee_id: null });
     }
-  }, 120_000);
+  });
 });
 
-/** Rounds a manual-order race runs: the plan's fifty, as for every change of lock code (D-366). */
-const ORDER_ROUNDS = 50;
-
-/** A branch, two more tasks under its stage after its own, and a third item at the project's top. */
+/**
+ * A branch, two more tasks under its stage after its own, a third item at the project's top, and two under the other stage,
+ * where the branch may move.
+ */
 interface Siblings extends Branch {
   readonly taskB: string;
   readonly taskC: string;
   readonly third: string;
+  readonly landingX: string;
+  readonly landingY: string;
 }
 
 const someSiblings = async (people: People): Promise<Siblings> => {
   const branch = await aBranch(people);
+  const { otherStageId } = branch;
   return await asOwnerAnswer(people, async (transaction, context) => {
     const make = async (input: Parameters<typeof createWorkItem>[4]): Promise<string> =>
       (await createWorkItem(transaction, nextClock(), context, permissions, input, noInbox)).item
@@ -761,6 +808,8 @@ const someSiblings = async (people: People): Promise<Siblings> => {
       taskB: await make({ title: 'İş B', projectId: branch.projectId, parentId: branch.stageId }),
       taskC: await make({ title: 'İş C', projectId: branch.projectId, parentId: branch.stageId }),
       third: await make({ title: 'Üçüncü', projectId: branch.projectId }),
+      landingX: await make({ title: 'X', projectId: branch.projectId, parentId: otherStageId }),
+      landingY: await make({ title: 'Y', projectId: branch.projectId, parentId: otherStageId }),
     };
   });
 };
@@ -782,25 +831,25 @@ const asOwnerAnswer = async <Answer>(
     return await write(transaction, context);
   });
 
-/** A reorder as the owner, held open `holdMs` after it wrote, so whatever arrives meanwhile waits on what it holds. */
+/** A reorder as the owner, which calls `hold` after it wrote. */
 const reorder = async (
   people: People,
   itemId: string,
   after: string | null,
-  holdMs = 0,
+  hold?: Hold,
 ): Promise<string> =>
   await asOwner(people, 'reordered', async (transaction, context) => {
     await updateWorkItem(transaction, clock, context, permissions, itemId, { after }, noInbox, () =>
       Promise.resolve(),
     );
-    await pause(holdMs);
+    await hold?.();
   });
 
-/** The renumber a reorder at the length bound runs (`rank.ts`), held open `holdMs` once it holds its set. */
-const renumber = async (people: People, siblings: SiblingSet, holdMs = 0): Promise<string> =>
+/** The renumber a reorder at the length bound runs (`rank.ts`), which calls `hold` once it holds its set. */
+const renumber = async (people: People, siblings: SiblingSet, hold?: Hold): Promise<string> =>
   await asOwner(people, 'renumbered', async (transaction, context) => {
     await renumberSiblings(transaction, context, siblings);
-    await pause(holdMs);
+    await hold?.();
   });
 
 /** The keys of a sibling set: never two alike, whoever won. */
@@ -816,154 +865,204 @@ const keysUnder = async (projectId: string, parentId: string | null): Promise<st
       .execute()
   ).map((row) => row.rank ?? '');
 
-describe('integration: manual order, two people at once (design §6.28)', () => {
-  test(`two reorders into one gap at once: in ${String(ORDER_ROUNDS)} rounds, at the top and under a stage, never one key twice`, async () => {
-    const people = await somePeople();
-    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
-      const set = await someSiblings(people);
-      const [underA, underB, topA, topB] = await Promise.all([
-        reorder(people, set.taskB, null),
-        reorder(people, set.taskC, null),
-        reorder(people, set.otherStageId, null),
-        reorder(people, set.third, null),
-      ]);
-      expect({ round, underA, underB, topA, topB }).toEqual({
-        round,
-        underA: 'reordered',
-        underB: 'reordered',
-        topA: 'reordered',
-        topB: 'reordered',
-      });
-      for (const parent of [set.stageId, null]) {
-        const keys = await keysUnder(set.projectId, parent);
-        expect({ round, parent, distinct: new Set(keys).size }).toEqual({
-          round,
-          parent,
-          distinct: keys.length,
-        });
-      }
-    }
-  }, 180_000);
+/** A writer of the order's races, over a round's own siblings. */
+interface OrderWriter {
+  readonly name: string;
+  /** What it says when it was not failed. */
+  readonly answer: unknown;
+  /** The last row it takes: stopped there, it holds the others. */
+  readonly stopsAt: (set: Siblings) => string;
+  readonly write: (people: People, set: Siblings, hold?: Hold) => Promise<string>;
+}
 
-  test(`a renumber racing a plain reorder of a sibling, at the top and under a stage, either first: in ${String(ORDER_ROUNDS)} rounds neither meets a deadlock`, async () => {
-    const people = await somePeople();
-    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
-      const set = await someSiblings(people);
-      const under: SiblingSet = { projectId: set.projectId, parentId: set.stageId };
-      const top: SiblingSet = { projectId: set.projectId, parentId: null };
-      const renumberFirst = round % 2 === 0;
-      const outcomes = renumberFirst
-        ? await Promise.all([
-            renumber(people, under, BRANCH_HOLD_MS),
-            renumber(people, top, BRANCH_HOLD_MS),
-            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskC, null)),
-            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.third, null)),
-          ])
-        : await Promise.all([
-            reorder(people, set.taskC, null, BRANCH_HOLD_MS),
-            reorder(people, set.third, null, BRANCH_HOLD_MS),
-            pause(BRANCH_HOLD_MS / 4).then(() => renumber(people, under)),
-            pause(BRANCH_HOLD_MS / 4).then(() => renumber(people, top)),
-          ]);
-      expect({ round, outcomes: outcomes.toSorted() }).toEqual({
-        round,
-        outcomes: ['renumbered', 'renumbered', 'reordered', 'reordered'],
-      });
-      expect(new Set(await keysUnder(set.projectId, set.stageId)).size).toBe(3);
-      expect(new Set(await keysUnder(set.projectId, null)).size).toBe(3);
-    }
-  }, 180_000);
+const reorderOf = (
+  name: string,
+  item: (set: Siblings) => string,
+  after: (set: Siblings) => string | null = () => null,
+): OrderWriter => ({
+  name: `a reorder of ${name}`,
+  answer: 'reordered',
+  stopsAt: item,
+  write: async (people, set, hold) => await reorder(people, item(set), after(set), hold),
+});
 
-  test(`a reorder under a stage racing the stage’s close: in ${String(ORDER_ROUNDS)} rounds they take turns and neither meets a deadlock`, async () => {
-    const people = await somePeople();
-    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
-      const set = await someSiblings(people);
-      // Every item under the stage done, so the stage may close.
-      const done = await cloned.db
-        .selectFrom('project_statuses')
-        .select('id')
-        .where('project_id', '=', set.projectId)
-        .where('category', '=', 'done')
-        .executeTakeFirstOrThrow();
-      await cloned.db
-        .updateTable('work_items')
-        .set({ state: 'done', status_id: done.id, completed_at: new Date() })
-        .where('project_id', '=', set.projectId)
-        .where('depth', '>', 1)
-        .execute();
-      const close = async (): Promise<string> =>
-        await asOwner(people, 'closed', async (transaction, context) => {
-          await updateWorkItem(
-            transaction,
-            clock,
-            context,
-            permissions,
-            set.stageId,
-            { state: 'done' },
-            noInbox,
-            () => Promise.resolve(),
-          );
-          await pause(BRANCH_HOLD_MS);
-        });
-      const outcomes =
-        round % 2 === 0
-          ? await Promise.all([
-              reorder(people, set.taskC, null, BRANCH_HOLD_MS),
-              pause(BRANCH_HOLD_MS / 4).then(close),
-            ])
-          : await Promise.all([
-              close(),
-              pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskC, null)),
-            ]);
-      expect({ round, outcomes: outcomes.toSorted() }).toEqual({
-        round,
-        outcomes: ['closed', 'reordered'],
-      });
-    }
-  }, 180_000);
+const REORDER_B = reorderOf('B under the stage', (set) => set.taskB);
+const REORDER_C = reorderOf('C under the stage', (set) => set.taskC);
+const REORDER_STAGE = reorderOf('the other stage at the top', (set) => set.otherStageId);
+const REORDER_THIRD = reorderOf('the third at the top', (set) => set.third);
 
-  test(`a reorder racing a branch move, into the set the branch lands in and of the moved item itself: in ${String(ORDER_ROUNDS)} rounds neither meets a deadlock`, async () => {
-    const people = await somePeople();
-    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
+const RENUMBER_UNDER: OrderWriter = {
+  name: 'a renumber under the stage',
+  answer: 'renumbered',
+  stopsAt: (set) => set.taskC,
+  write: async (people, set, hold) =>
+    await renumber(people, { projectId: set.projectId, parentId: set.stageId }, hold),
+};
+const RENUMBER_TOP: OrderWriter = {
+  name: 'a renumber at the top',
+  answer: 'renumbered',
+  stopsAt: (set) => set.third,
+  write: async (people, set, hold) =>
+    await renumber(people, { projectId: set.projectId, parentId: null }, hold),
+};
+
+const MOVE: OrderWriter = {
+  name: 'the move',
+  answer: 'moved',
+  stopsAt: (set) => set.otherStageId,
+  write: moveTheTask,
+};
+
+const CLOSE: OrderWriter = {
+  name: 'the stage’s close',
+  answer: 'closed',
+  stopsAt: (set) => set.stageId,
+  write: async (people, set, hold) =>
+    await asOwner(people, 'closed', async (transaction, context) => {
+      await updateWorkItem(
+        transaction,
+        clock,
+        context,
+        permissions,
+        set.stageId,
+        { state: 'done' },
+        noInbox,
+        () => Promise.resolve(),
+      );
+      await hold?.();
+    }),
+};
+
+/** Every two of a few writers that can meet, each of the two first once. */
+const everyTwoOf = (
+  ...writers: readonly OrderWriter[]
+): readonly (readonly [OrderWriter, OrderWriter])[] =>
+  writers.flatMap((first) =>
+    writers
+      .filter((second) => second !== first)
+      .map((second): readonly [OrderWriter, OrderWriter] => [first, second]),
+  );
+
+/**
+ * Each pair twice, over siblings of its own: the second comes while the first still wants a row, and once it has written
+ * and not committed. `meets` says that the second waits for the first; two that share no row do not, and then the second
+ * runs to its end inside the first.
+ */
+const takeTurns = async (
+  pairs: readonly (readonly [OrderWriter, OrderWriter])[],
+  { meets, prepare }: { meets: boolean; prepare?: (set: Siblings) => Promise<unknown> },
+): Promise<void> => {
+  const people = await somePeople();
+  for (const [first, second] of pairs) {
+    for (const when of ['between its rows', 'before its commit'] as const) {
       const set = await someSiblings(people);
-      const [x, y] = await asOwnerAnswer(people, async (transaction, context) => {
-        const make = async (title: string): Promise<string> =>
-          (
-            await createWorkItem(
-              transaction,
-              nextClock(),
-              context,
-              permissions,
-              { title, projectId: set.projectId, parentId: set.otherStageId },
-              noInbox,
+      await prepare?.(set);
+      const met =
+        when === 'between its rows'
+          ? await queueBehind(
+              { table: 'work_items', column: 'id', value: first.stopsAt(set) },
+              () => first.write(people, set),
+              () => second.write(people, set),
             )
-          ).item.id;
-        return [await make('X'), await make('Y')];
+          : await inTurn(
+              (hold) => first.write(people, set, hold),
+              () => second.write(people, set),
+            );
+      const pair = `${second.name} comes to ${first.name}, ${when}`;
+      expect({ pair, ...met }).toEqual({
+        pair,
+        queued: meets,
+        first: first.answer as string,
+        second: second.answer as string,
       });
-      const moveFirst = round % 2 === 0;
-      const outcomes = moveFirst
-        ? await Promise.all([
-            moveTheTask(people, set),
-            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, y, null)),
-            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskId, set.taskB)),
-          ])
-        : await Promise.all([
-            reorder(people, y, null, BRANCH_HOLD_MS),
-            reorder(people, set.taskId, set.taskB, BRANCH_HOLD_MS),
-            pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, set)),
-          ]);
-      // A reorder of the moved item that comes second finds it gone from its set: told to read it again, never failed.
-      expect({
-        round,
-        failed: outcomes.filter(
-          (outcome) =>
-            !['moved', 'reordered', 'WORK_ITEM_CHANGED', 'VALIDATION_FAILED'].includes(outcome),
-        ),
-        moved: outcomes.includes('moved'),
-      }).toEqual({ round, failed: [], moved: true });
-      expect(new Set(await keysUnder(set.projectId, set.otherStageId)).size).toBe(3);
-      expect(x).not.toBe(y);
+      const moved = first === MOVE || second === MOVE;
+      expect({ pair, ...(await distinctKeys(set)) }).toEqual({
+        pair,
+        stage: moved ? 2 : 3,
+        otherStage: moved ? 3 : 2,
+        top: 3,
+      });
     }
-    expect(await brokenDepths(people.workspaceId)).toBe(0);
-  }, 180_000);
+  }
+  expect(await brokenDepths(people.workspaceId)).toBe(0);
+};
+
+/** How many different keys each sibling set holds: as many as it has items, never two alike, whoever won. */
+const distinctKeys = async (
+  set: Siblings,
+): Promise<{ readonly stage: number; readonly otherStage: number; readonly top: number }> => ({
+  stage: new Set(await keysUnder(set.projectId, set.stageId)).size,
+  otherStage: new Set(await keysUnder(set.projectId, set.otherStageId)).size,
+  top: new Set(await keysUnder(set.projectId, null)).size,
+});
+
+describe('integration: manual order, two people at once (design §6.28)', () => {
+  test('two reorders into one gap at once: at the top and under a stage, whoever is first, never one key twice', async () => {
+    await takeTurns(
+      [...everyTwoOf(REORDER_B, REORDER_C), ...everyTwoOf(REORDER_STAGE, REORDER_THIRD)],
+      { meets: true },
+    );
+  });
+
+  test('four reorders at once, two into each gap: each is done, never one key twice', async () => {
+    const people = await somePeople();
+    const set = await someSiblings(people);
+    const four = [REORDER_B, REORDER_C, REORDER_STAGE, REORDER_THIRD];
+    expect(await Promise.all(four.map(async (writer) => await writer.write(people, set)))).toEqual(
+      four.map(() => 'reordered'),
+    );
+    expect(await distinctKeys(set)).toEqual({ stage: 3, otherStage: 2, top: 3 });
+  });
+
+  test('a renumber racing a plain reorder of a sibling, at the top and under a stage, whoever is first: neither meets a deadlock', async () => {
+    await takeTurns(everyTwoOf(RENUMBER_UNDER, RENUMBER_TOP, REORDER_C, REORDER_THIRD), {
+      meets: true,
+    });
+  });
+
+  test('a reorder under a stage racing the stage’s close: whoever is first, both finish and neither meets a deadlock', async () => {
+    await takeTurns(everyTwoOf(REORDER_C, CLOSE), {
+      meets: false,
+      // Every item under the stage done, so the stage may close.
+      prepare: async (set) => {
+        const done = await cloned.db
+          .selectFrom('project_statuses')
+          .select('id')
+          .where('project_id', '=', set.projectId)
+          .where('category', '=', 'done')
+          .executeTakeFirstOrThrow();
+        await cloned.db
+          .updateTable('work_items')
+          .set({ state: 'done', status_id: done.id, completed_at: new Date() })
+          .where('project_id', '=', set.projectId)
+          .where('depth', '>', 1)
+          .execute();
+      },
+    });
+  });
+
+  test('a reorder of the moved item racing its branch’s move: whoever is first, neither meets a deadlock', async () => {
+    // One that comes second finds it gone from its set: told to read it again, never failed.
+    const ofTheMoved: OrderWriter = {
+      ...reorderOf(
+        'the moved item',
+        (set) => set.taskId,
+        (set) => set.taskB,
+      ),
+      answer: expect.stringMatching(/^(?:reordered|WORK_ITEM_CHANGED|VALIDATION_FAILED)$/),
+    };
+    await takeTurns(everyTwoOf(ofTheMoved, MOVE), { meets: true });
+  });
+
+  test('a reorder racing a branch move into the set the branch lands in: whoever is first, neither meets a deadlock', async () => {
+    await takeTurns(
+      everyTwoOf(
+        reorderOf('Y where it lands', (set) => set.landingY),
+        MOVE,
+      ),
+      {
+        meets: false,
+      },
+    );
+  });
 });

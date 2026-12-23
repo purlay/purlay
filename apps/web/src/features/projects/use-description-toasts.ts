@@ -1,12 +1,23 @@
 /** What the item panel's description says of a save that did not land (`use-description-draft.ts`), each in the Projects toast. */
+import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
+import { isPersonHere, isPersonLast, watchPerson } from '../../data/person-here';
 import { useI18n } from '../../i18n/i18n-provider';
+import { useSession } from '../session/session';
 import type { DescriptionText } from './description-editor';
-import { ACTION_TOAST_MS, requestDetail, useWorkToast } from './parts/work-toast';
+import {
+  ACTION_TOAST_MS,
+  requestDetail,
+  useWorkToast,
+  type WorkToastInput,
+} from './parts/work-toast';
 import { useDescribeWorkFailure } from './projects-api';
 import { characters } from './work-item-text';
 
-/** How long the toast saying somebody else's change stays: long enough to read it and reach Use mine. */
+/** What puts away each toast that holds a text which gave way to somebody else's, by item: a save of the description does. */
+const offered = new Map<string, readonly (() => void)[]>();
+
+/** How long the toast saying somebody else's change of a field stays: long enough to read it and reach Use mine. */
 export const CONFLICT_TOAST_MS = 7000;
 
 export const useDescriptionToasts = (
@@ -18,14 +29,55 @@ export const useDescriptionToasts = (
   /** Refused as stale until it was given up (#2490): kept, with a way to copy it out of the page. */
   readonly stale: (written: DescriptionText, failure: unknown) => void;
   readonly failed: (failure: unknown) => void;
-  /** Somebody else's description is shown: who wrote it, and Use mine. */
+  /** Somebody else's description is shown: who wrote it, and Use mine, until the person closes it or saves (#2490). */
   readonly theirs: (current: WorkItem, useMine: () => void) => void;
+  /** The person's description landed: what was offered before it is not theirs to choose any more. */
+  readonly saved: () => void;
 } => {
   const { t } = useI18n();
-  const { show } = useWorkToast();
+  const { show, dismiss, whenGone } = useWorkToast();
+  const client = useQueryClient();
+  const userId = useSession().user.id;
   const describe = useDescribeWorkFailure();
+  /** Shows a toast whose action holds what the person wrote, while they are here. */
+  const showTheirs = (input: WorkToastInput): void => {
+    if (!isPersonHere(client, userId)) return;
+    const toast = show(input);
+    const putAway = (): void => {
+      dismiss(toast);
+    };
+    whenGone(toast, watchPerson(client, userId, { away: putAway, gone: putAway }));
+  };
+  /** The same for a text that is nowhere else: taken away with a session that ends, and shown again when they are back. */
+  const offer = (input: WorkToastInput): void => {
+    if (!isPersonLast(client, userId)) return;
+    let drawn: number | null = null;
+    const hide = (): void => {
+      const toast = drawn;
+      drawn = null;
+      if (toast !== null) dismiss(toast);
+    };
+    const end = (): void => {
+      stopWatching();
+      hide();
+      const left = (offered.get(itemId) ?? []).filter((each) => each !== end);
+      if (left.length === 0) offered.delete(itemId);
+      else offered.set(itemId, left);
+    };
+    const draw = (): void => {
+      const toast = show(input);
+      drawn = toast;
+      // Gone by its Close or its action, not hidden while they are away.
+      whenGone(toast, () => {
+        if (drawn === toast) end();
+      });
+    };
+    const stopWatching = watchPerson(client, userId, { away: hide, back: draw, gone: end });
+    offered.set(itemId, [...(offered.get(itemId) ?? []), end]);
+    if (isPersonHere(client, userId)) draw();
+  };
   const kept = (written: DescriptionText, message: string, failure?: unknown): void => {
-    show({
+    showTheirs({
       tone: 'error',
       message,
       ...requestDetail(t, failure),
@@ -57,16 +109,20 @@ export const useDescriptionToasts = (
     },
     theirs: (current, useMine): void => {
       const by = people.find((person) => person.id === current.updatedBy);
-      show({
+      offer({
         message: t('projects.panel.conflict', {
           name: by?.displayName ?? t('projects.comments.former'),
           fields: t('projects.work.field.description'),
         }),
         ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
-        durationMs: CONFLICT_TOAST_MS,
+        // The only place the text is now, so no time takes it away.
+        closeLabel: t('common.close'),
         actionLabel: t('projects.panel.useMine'),
         onAction: useMine,
       });
+    },
+    saved: (): void => {
+      for (const putAway of offered.get(itemId) ?? []) putAway();
     },
   };
 };

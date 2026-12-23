@@ -344,6 +344,41 @@ describe('the Projects toast', () => {
       expect(shownNow(container, 'BriefUndo')).toBe(false);
     });
 
+    test('one that waits stays until it is closed: no time, no focus come and gone and no later toast takes it away', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({
+          message: 'Theirs',
+          actionLabel: 'Use mine',
+          onAction: () => undefined,
+          closeLabel: 'Close',
+        });
+      });
+      const waiting = (): Element | undefined =>
+        stack(container).find(
+          (each) => each.textContent.startsWith('Theirs') && !each.className.includes('-out'),
+        );
+      const [useMine, close] = waiting()?.querySelectorAll('button') ?? [];
+      act(() => {
+        useMine?.focus();
+      });
+      act(() => {
+        useMine?.blur();
+      });
+      act(() => {
+        for (const n of [2, 3, 4, 5]) toast().show({ message: `Toast ${String(n)}` });
+      });
+      await tick(3_600_000);
+      expect(shownNow(container, 'Toast 5')).toBe(false);
+      expect(waiting()).toBeDefined();
+      expect(close?.getAttribute('aria-label')).toBe('Close');
+      act(() => {
+        close?.click();
+      });
+      expect(waiting()).toBeUndefined();
+    });
+
     test('the keyboard focus in an action toast holds it past its time, and it runs again from the full time once focus leaves', async () => {
       jest.useFakeTimers();
       const { container, toast } = mount();

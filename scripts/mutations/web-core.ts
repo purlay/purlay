@@ -1076,6 +1076,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/toast.test.tsx'],
   },
   {
+    id: 'toast-that-waits-times-out',
+    why: 'the text that gave way to somebody else’s description goes with its toast after a few seconds',
+    file: 'apps/web/src/ui/toast.tsx',
+    find: '      if (toast.closeLabel !== undefined) return;',
+    replace: '',
+    tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
+  },
+  {
     id: 'unreads-route-is-no-module-screen',
     why: "the unreads screen is no longer chat's, so a server that does not run chat still shows it instead of 'nothing here' (D-250)",
     file: 'apps/web/src/router/routes.ts',

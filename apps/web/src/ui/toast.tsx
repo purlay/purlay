@@ -64,6 +64,11 @@ interface ToastInput {
   readonly firstActionLabel?: string;
   readonly onFirstAction?: () => void;
   readonly durationMs?: number;
+  /**
+   * The name of its Close, for a toast that waits until the person closes it or takes its action, whatever its duration: what
+   * it offers is nowhere else (#2490). Only the Projects toaster draws it; the shell's has a Close on every toast.
+   */
+  readonly closeLabel?: string;
 }
 
 interface ToastAction {
@@ -89,6 +94,7 @@ export interface Toast {
   readonly action: ToastAction | null;
   readonly firstAction: ToastAction | null;
   readonly durationMs: number;
+  readonly closeLabel?: string;
 }
 
 const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>
@@ -161,6 +167,8 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
       if (allHeld) return;
       const toast = get().toasts.find((candidate) => candidate.id === id);
       if (toast === undefined || paused.has(id)) return;
+      // It waits to be closed: no time takes it away.
+      if (toast.closeLabel !== undefined) return;
       timers.set(
         id,
         schedule(() => {

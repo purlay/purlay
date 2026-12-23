@@ -1089,6 +1089,52 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     await leave(world);
   });
 
+  test('a stage whose open item the server will not move stays open: its close is not asked for', async () => {
+    const world = await open({ refuse: () => true });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(dialog.getByRole('button', { name: 'Move them to “Hazırlık” and close' }));
+    await settle();
+    // The task alone was asked for: the stage's own change is never sent.
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(4)]);
+    expect(world.view.queryByText('Closed Plan')).toBeNull();
+    await leave(world);
+  });
+
+  test('a stage whose rest the server will not mark stays open: nothing above the refused item is asked for', async () => {
+    const project: ProjectDetail = {
+      ...PROJECT,
+      statuses: [
+        ...PROJECT.statuses,
+        {
+          id: id(803),
+          name: 'Not needed',
+          position: 3,
+          category: 'done',
+          tone: 'neutral',
+          glyph: 'check',
+          wipLimit: null,
+          wipMode: 'soft',
+        },
+      ],
+    };
+    const world = await open({ project, refuse: () => true });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(
+      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    );
+    await settle();
+    // The deepest alone: neither its parent's change nor the stage's own is sent.
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(5)]);
+    expect(world.view.queryByText('Closed Plan')).toBeNull();
+    await leave(world);
+  });
+
   test('Show open items lets the dialog go and opens the stage down to them (G0c)', async () => {
     localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
     const world = await open();

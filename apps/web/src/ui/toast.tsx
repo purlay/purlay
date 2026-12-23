@@ -243,9 +243,11 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
             onPointerLeave={(event) => {
               if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
             }}
-            // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser.
+            // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser. Its
+            // words are left to the mouse, to be selected.
             onMouseDown={(event) => {
-              event.preventDefault();
+              if (event.target instanceof Element && event.target.closest('button') !== null)
+                event.preventDefault();
             }}
             onFocus={(event) => {
               const from = event.relatedTarget;

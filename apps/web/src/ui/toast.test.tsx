@@ -68,6 +68,14 @@ describe('a toast', () => {
     expect(fireEvent.mouseDown(getByRole('button', { name: 'Undo' }))).toBe(false);
   });
 
+  test('a press on its words is left alone, so they can be selected', async () => {
+    const { getByRole, getByText } = await renderApp(<Page onUndo={mock()} />);
+    await person().click(getByRole('button', { name: 'paste' }));
+    const words = getByText('Undo', { selector: 'button' }).closest('[id]')?.querySelector('span');
+    expect(words).toBeDefined();
+    expect(fireEvent.mouseDown(words as Element)).toBe(true);
+  });
+
   test.each(['Undo', 'Dismiss'])(
     '%s gives the focus back to where it came from, never to the page',
     async (name) => {

@@ -4,9 +4,10 @@
  * somebody made meanwhile is read and said, with no Undo; digits in the open panel build its score, sent once; a note being
  * written stays with its idea when J and K walk on.
  */
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import { ideaKey, type Idea, type IdeaChange } from '@purlay/types';
+import { claimFor, forgetPersonalData } from '../../../data/browser-storage';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
 import { installDom } from '../../../testing/dom';
@@ -18,6 +19,8 @@ import { aDecision, anIdea } from '../testing/idea-world';
 import { clearToasts, must, settle } from '../testing/project-world';
 
 installDom();
+
+const draftKey = (ideaId: string): string => `purlay.decision.${meAs('owner').user.id}.${ideaId}`;
 
 afterEach(async () => {
   await clearToasts();
@@ -390,11 +393,10 @@ describe('Fikirler, when the server answers otherwise', () => {
           fireEvent.change(reasonOf(), { target: { value: 'Yeni gerekçe' } });
         fireEvent.click(within(panelOf()).getByRole('button', { name: end }));
         await settle();
-        expect(
-          view.world.client.getQueryData(keys.ideaDecisionDraft(meAs('owner').user.id, idea.id)) !==
-            undefined,
-          // A save refused again keeps the words just sent, never the earlier ones.
-        ).toBe(end === 'Save decision');
+        // A save refused again keeps the words just sent, never the earlier ones.
+        expect(view.world.storage.getItem(draftKey(idea.id)) !== null).toBe(
+          end === 'Save decision',
+        );
         expect(panelOf().textContent).not.toContain('Benim gerekçem');
         view.unmount();
       });
@@ -436,13 +438,13 @@ describe('Fikirler, when the server answers otherwise', () => {
 
     test('says nothing once nobody is signed in', async () => {
       const { view, answer } = await sentThenAt('/w/acme/elsewhere');
-      // What a sign-out does to the cache, before the answer comes: the words sent go with it.
-      const draft = keys.ideaDecisionDraft(meAs('owner').user.id, idea.id);
-      expect(view.world.client.getQueryData(draft)).toBeDefined();
+      // What a sign-out does before the answer comes: the words sent go with the person's other ones.
+      expect(view.world.storage.getItem(draftKey(idea.id))).not.toBeNull();
       act(() => {
         view.world.client.clear();
+        forgetPersonalData(view.world.storage);
       });
-      expect(view.world.client.getQueryData(draft)).toBeUndefined();
+      expect(view.world.storage.getItem(draftKey(idea.id))).toBeNull();
       answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
       await settle();
       expect(view.queryByText(/^The decision was not saved/)).toBeNull();
@@ -454,6 +456,70 @@ describe('Fikirler, when the server answers otherwise', () => {
       answer.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'));
       await settle();
       expect(view.queryByText(/^The decision was not saved/)).toBeNull();
+      view.unmount();
+    });
+  });
+
+  describe('a session that ended under a person’s act (#2367)', () => {
+    const over = (): Promise<never> =>
+      Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'));
+    const idea = anIdea({ title: 'Oturumu düşen', number: 11 });
+
+    /** The identity read again is what brings the sign-in screen up, as after every act refused this way. */
+    const expectSignInAsked = async (
+      api: Parameters<typeof open>[1],
+      act_: () => Promise<void>,
+      said: RegExp,
+    ): Promise<Awaited<ReturnType<typeof open>>['view']> => {
+      await clearToasts();
+      const { view } = await open([idea], api, `?idea=${idea.id}`);
+      const asked = spyOn(view.world.client, 'invalidateQueries');
+      await act_();
+      await settle();
+      expect(asked).toHaveBeenCalledWith({ queryKey: keys.me });
+      expect(view.queryByText(said)).toBeNull();
+      return view;
+    };
+
+    const decideNo = async (): Promise<void> => {
+      await press('h');
+      fireEvent.change(reasonOf(), { target: { value: 'Kalacak gerekçe' } });
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+    };
+
+    test('a decision asks for a sign-in, and its words wait for the same person', async () => {
+      const view = await expectSignInAsked({ decideIdea: over }, decideNo, /was not saved/);
+      // In the browser's storage: it outlives a sign-in that loads the page again.
+      expect(view.world.storage.getItem(draftKey(idea.id))).toContain('Kalacak gerekçe');
+      // Somebody else signing in here finds nothing of it.
+      claimFor(view.world.storage, 'somebody-else');
+      expect(view.world.storage.getItem(draftKey(idea.id))).toBeNull();
+      view.unmount();
+    });
+
+    test('an Undo asks for a sign-in', async () => {
+      const view = await expectSignInAsked(
+        { undoIdea: over },
+        async () => {
+          await decideNo();
+          await settle();
+          fireEvent.click(within(document.body).getByRole('button', { name: 'Undo' }));
+        },
+        /could not be undone/i,
+      );
+      view.unmount();
+    });
+
+    test('a score asks for a sign-in', async () => {
+      const view = await expectSignInAsked(
+        { scoreIdea: over },
+        async () => {
+          await press('3');
+          await press('4');
+          await press('7');
+        },
+        /^The score was not saved/,
+      );
       view.unmount();
     });
   });

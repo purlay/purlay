@@ -53,9 +53,6 @@ export interface IdeaActions {
   readonly addNote: (idea: Idea, note: AddIdeaNoteRequest) => Promise<IdeaNote | null>;
 }
 
-/** A refusal that is the end of the session: the sign-in screen says that, and nothing is said of what was asked. */
-const endsSession = (failure: unknown): boolean => isApiError(failure) && failure.status === 401;
-
 export const useIdeaActions = (): IdeaActions => {
   const api = useIdeasApi();
   const client = useQueryClient();
@@ -69,6 +66,27 @@ export const useIdeaActions = (): IdeaActions => {
   const userId = useSession().user.id;
   const workspaceId = workspace.id;
   const { slug, name } = workspace;
+
+  /**
+   * Whether a refusal is the end of the session. Then nothing is said of what was asked: the identity is read again, as after
+   * every act refused this way, and the sign-in screen takes over and says so.
+   */
+  const endedSession = useCallback(
+    (failure: unknown): boolean => {
+      if (!isApiError(failure) || failure.status !== 401) return false;
+      describe(failure);
+      return true;
+    },
+    [describe],
+  );
+  /** For what the caller says the failure of: the session's end is seen to first. */
+  const refused = useCallback(
+    (failure: unknown): never => {
+      endedSession(failure);
+      throw failure;
+    },
+    [endedSession],
+  );
 
   /**
    * Whether an answer asked for now still has anybody to be said to: a sign-out forgets who the page holds, and the sign-in
@@ -134,9 +152,10 @@ export const useIdeaActions = (): IdeaActions => {
   );
   const failed = useCallback(
     (message: string, failure: unknown): void => {
+      if (endedSession(failure)) return;
       toast.show({ message, tone: 'error', ...requestDetail(t, failure) });
     },
-    [toast, t],
+    [toast, t, endedSession],
   );
 
   const undo = useCallback(
@@ -150,23 +169,23 @@ export const useIdeaActions = (): IdeaActions => {
         announce('polite', t('projects.ideas.toast.undone'));
         onUndone?.(back);
       } catch (failure) {
-        if (!stillHere() || endsSession(failure)) return;
+        if (!stillHere() || endedSession(failure)) return;
         sayOfDecision(idea, { message: t('projects.ideas.toast.undoFailed'), failure });
         void readAgain();
       }
     },
-    [api, client, workspaceId, readAgain, t, sayOfDecision, askedByThisPerson],
+    [api, client, workspaceId, readAgain, t, sayOfDecision, askedByThisPerson, endedSession],
   );
 
   return useMemo<IdeaActions>(
     () => ({
       capture: async (input): Promise<Idea> => {
-        const idea = await api.captureIdea(workspaceId, input);
+        const idea = await api.captureIdea(workspaceId, input).catch(refused);
         void readAgain();
         return idea;
       },
       update: async (idea, input): Promise<Idea> => {
-        const updated = await api.updateIdea(workspaceId, idea.id, input);
+        const updated = await api.updateIdea(workspaceId, idea.id, input).catch(refused);
         putIdea(client, workspaceId, updated);
         void readAgain();
         return updated;
@@ -192,7 +211,7 @@ export const useIdeaActions = (): IdeaActions => {
           });
           return true;
         } catch (failure) {
-          if (!stillHere() || endsSession(failure)) return false;
+          if (!stillHere() || endedSession(failure)) return false;
           if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
             // Decided meanwhile: that decision is read and shown, and this one is not sent over it. Whose it is is read too:
             // a person who sent twice is not told of somebody else.
@@ -323,6 +342,8 @@ export const useIdeaActions = (): IdeaActions => {
       sayOfDecision,
       askedByThisPerson,
       userId,
+      endedSession,
+      refused,
     ],
   );
 };

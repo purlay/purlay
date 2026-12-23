@@ -15,8 +15,8 @@ import {
   type IdeaDecision,
   type RevisitIn,
 } from '@purlay/types';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useClientStorage } from '../../../data/storage-provider';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
@@ -141,7 +141,7 @@ export const DecisionBar = ({
   const { shown } = useSingleKeys();
   const fieldId = useId();
   const decided = decisionOf(idea);
-  const drafts = decisionDraftsOf(useQueryClient(), useSession().user.id, idea.id);
+  const drafts = decisionDraftsOf(useClientStorage(), useSession().user.id, idea.id);
   const basedOn = basedOnOf(idea);
   // Words written over the decision the idea still holds fill the field; over another one they are only shown, so nobody
   // overwrites a decision they have not read with what they wrote before it (#2367).

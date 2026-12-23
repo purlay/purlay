@@ -138,13 +138,10 @@ export const TraceBar = ({
             <li
               key={step}
               {...(mark === 'current' ? { 'aria-current': 'step' as const } : {})}
-              // A sixth of the width each; the current step is never narrower than its name, and the others give way.
-              // On a phone the name overflows into the next steps' room instead, so the six bars stay level.
-              className={
-                mark === 'current'
-                  ? 'min-w-max flex-none basis-1/6 max-phone:min-w-0 max-phone:flex-1'
-                  : 'min-w-0 flex-1'
-              }
+              // A sixth of the width each, and no step narrower than its name: a long one takes room from the short ones.
+              // On a phone, where the current step alone is named, the name overflows into the next steps' room instead,
+              // so the six bars stay level.
+              className="min-w-max flex-1 max-phone:min-w-0"
             >
               <span
                 data-mark={mark}

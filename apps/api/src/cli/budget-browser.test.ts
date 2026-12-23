@@ -23,6 +23,9 @@ const folderWith = (files: Record<string, unknown>): string => {
   return folder;
 };
 
+/** What a run on a machine like main's says first. */
+const MACHINE = 'this machine: 1.00 times as slow as main’s, by 4 numbers (D-473)';
+
 const wide = (project: string): Record<string, unknown> => ({
   [`cold-load-${project}.json`]: { elapsed: 400 },
   [`keystroke-to-paint-${project}.json`]: { toDocument: { p50: 6 }, toNextFrame: { p50: 18 } },
@@ -168,6 +171,105 @@ describe('the judgement', () => {
     ]);
     expect(verdict.regressed).toBe(true);
     expect(verdict.lines).toContain('channel switch, median: not measured, was 140.0 ms — MISSING');
+  });
+});
+
+/** A machine's speed is what all the numbers of a run share, so it is taken out of each before it is judged (D-473). */
+describe('the judgement, with the machine taken out', () => {
+  const LIST = 'projects List scroll at 4× CPU, frame mean';
+  const BRANCH = 'projects branch at 4× CPU, to the frame, median';
+  const BOARD = 'projects Board column scroll at 4× CPU, frame mean';
+  const DRAG = 'projects card drag at 4× CPU, frame mean';
+  const world = {
+    [LIST]: 40,
+    [BRANCH]: 120,
+    'projects status change at 4× CPU, to the frame, median': 40,
+    'projects panel at 4× CPU, to the frame, median': 140,
+    'projects cached view switch at 4× CPU, median': 170,
+    [BOARD]: 16.7,
+    [DRAG]: 16.7,
+  };
+  /** The world on a machine this many times slower; a frame that keeps up with the display takes the display's time. */
+  const on = (slower: number, change: Record<string, number> = {}): Record<string, number> =>
+    Object.fromEntries(
+      Object.entries(world).map(([name, value]) => [
+        name,
+        value * (value === 16.7 ? 1 : slower) * (change[name] ?? 1),
+      ]),
+    );
+  const ORDINARY = [0.8, 1, 1.3, 0.9, 1].map((slower) => on(slower));
+  const past = (now: Record<string, number>, history = ORDINARY): readonly string[] =>
+    judge(now, history).pastLimit;
+
+  test('holds the same code on a machine slower or faster than main’s', () => {
+    for (const slower of [0.7, 1, 1.4]) expect(past(on(slower)), String(slower)).toEqual([]);
+  });
+
+  test('catches a number twice as slow on any of them, a fast one that hid it under main’s slowest run too', () => {
+    // 120 × 2 × 0.7 = 168 ms, within 1.5 times the 156 ms main measured on its slowest machine.
+    for (const slower of [0.7, 1, 1.4]) {
+      expect(past(on(slower, { [BRANCH]: 2 })), String(slower)).toContain(BRANCH);
+      expect(past(on(slower, { [LIST]: 2 })), String(slower)).toContain(LIST);
+    }
+  });
+
+  test('says what was measured, what it is without the machine, and how slow the machine was', () => {
+    const { lines } = judge(on(0.7, { [BRANCH]: 2 }), ORDINARY);
+    expect(lines[0]).toBe('this machine: 0.70 times as slow as main’s, by 4 numbers (D-473)');
+    expect(lines).toContain(
+      `${BRANCH}: 168.0 ms, was 156.0 ms; with the machine taken out 240.0 ms, was 120.0 ms — REGRESSED`,
+    );
+  });
+
+  test('does not take a frame that keeps up with the display for one a fast machine made', () => {
+    // 16.7 ms is the display's own time: divided by a machine's speed it would be a slowdown nobody made.
+    expect(past(on(0.4))).toEqual([]);
+  });
+
+  test('takes a change that slows everything for a change, not for a slow machine', () => {
+    const every = Object.fromEntries(Object.keys(world).map((name) => [name, 2]));
+    for (const slower of [0.8, 1, 1.3]) {
+      expect(past(on(slower, every)).length, String(slower)).toBeGreaterThan(1);
+    }
+    expect(judge(on(0.8, every), ORDINARY).lines).toContain(
+      `${BRANCH}: 192.0 ms, was 156.0 ms; every number is slower than a machine makes them — REGRESSED`,
+    );
+  });
+
+  test('takes two numbers past the slowest main ever measured for a change, whatever the machine seems to be', () => {
+    // Twice as slow on a fast machine reads as one machine 1.4 times as slow, which is ordinary; the frames tell.
+    const every = Object.fromEntries(Object.keys(world).map((name) => [name, 2]));
+    expect(past(on(0.7, every))).toEqual([BOARD, DRAG]);
+    expect(past(on(0.7, { ...every, [DRAG]: 1 }))).toEqual([]);
+  });
+
+  test('catches a keystroke twice as slow, which is under the 20 ms a machine’s own swing asks for', () => {
+    const key = 'keystroke to the document, median';
+    const run = { [key]: 9, 'cold load, median of five': 160, 'channel switch, median': 100 };
+    expect(judge({ ...run, [key]: 18 }, [run, run, run]).pastLimit).toEqual([key]);
+    // Half as slow again is under 5 ms: not one anybody feels, nor one a run can be told from noise by.
+    expect(judge({ ...run, [key]: 13.5 }, [run, run, run]).pastLimit).toEqual([]);
+  });
+
+  test('tells the machine by the other numbers, so a slowdown takes none of itself away', () => {
+    const back = 'channel switch back after 2000 messages were read, median';
+    const run = { 'cold load, median of five': 400, 'channel switch, median': 140, [back]: 100 };
+    // The others say 1.2; with its own 1.9 among them they would say 1.4, and hide it.
+    const now = { 'cold load, median of five': 560, 'channel switch, median': 140, [back]: 190 };
+    expect(judge(now, [run, run, run]).pastLimit).toEqual([back]);
+  });
+
+  test('is by the numbers alone when there are too few to tell the machine from a change', () => {
+    const run = { 'cold load, median of five': 400, 'channel switch, median': 140 };
+    const slower = { 'cold load, median of five': 560, 'channel switch, median': 205 };
+    expect(judge(slower, [run, run, run]).pastLimit).toEqual([]);
+    expect(judge(slower, [run, run, run]).lines[0]).toStartWith('cold load');
+  });
+
+  test('is wider while there are fewer than three runs to see the spread of', () => {
+    const slowed = on(1, { [BRANCH]: 1.9 });
+    expect(past(slowed, [on(1), on(1)])).toEqual([]);
+    expect(past(slowed, [on(1), on(1), on(1)])).toEqual([BRANCH]);
   });
 });
 
@@ -362,11 +464,13 @@ describe('a regression, measured again alone (D-227)', () => {
     );
     expect(result.code).toBe(0);
     expect(result.lines).toEqual([
+      MACHINE,
       'cold load, median of five: 400.0 ms, was 400.0 ms',
       'keystroke to the document, median: 6.0 ms, was 6.0 ms',
       'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
       'channel switch, median: 300.0 ms, was 140.0 ms — REGRESSED',
       'first measurement regressed; measured again alone:',
+      MACHINE,
       'cold load, median of five: 400.0 ms, was 400.0 ms',
       'keystroke to the document, median: 6.0 ms, was 6.0 ms',
       'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
@@ -502,6 +606,7 @@ describe('a regression measured twice, judged against main on the same runner (D
     );
     expect(result.code).toBe(0);
     expect(result.lines).toEqual([
+      MACHINE,
       'cold load, median of five: 400.0 ms, was 400.0 ms',
       'keystroke to the document, median: 6.0 ms, was 6.0 ms',
       'keystroke to the next frame, median: 18.0 ms, was 18.0 ms',
@@ -536,9 +641,9 @@ describe('a regression measured twice, judged against main on the same runner (D
         .regressed;
     expect(verdict(150, 100)).toBe(false);
     expect(verdict(151, 100)).toBe(true);
-    // Under the floor a jump is noise, however many times main's number it is.
-    expect(verdict(20, 5)).toBe(false);
-    expect(verdict(26, 15)).toBe(true);
+    // Under the floor a jump is noise, however many times main's number it is; one machine needs less of it (D-473).
+    expect(verdict(10, 4)).toBe(false);
+    expect(verdict(18, 9)).toBe(true);
   });
 
   test('does not clear a number that main did not measure on the runner', () => {

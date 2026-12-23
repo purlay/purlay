@@ -90,7 +90,11 @@ queue**; the workflows need no other change.
   that pull request's run for the heavy jobs, and runs everything if GitHub has not linked the commit to it yet.
   A promotion that failed leaves main's run red and the next push measuring. Running the job again does not promote: it is
   skipped on every attempt but the first, so that an older commit never replaces what a newer push wrote. The run turns green
-  and the commit's numbers are only missing from the history. `deploy` waits for the run.
+  and the commit's numbers are only missing from the history. So read the log before running it again: a promotion red for a
+  number that is missing says a measurement stopped, and the green run after it does not. `deploy` waits for the run.
+- **A push of `main` red in its own measurements: use "Re-run failed jobs", never "Re-run all jobs".** The first measures
+  again. The second asks `scope` again too, and if the base's run has turned green since, `scope` takes the queue's
+  measurements in place of the red ones, promotes nothing (it is not the first attempt), and the run is green with nothing measured.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
 - The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first

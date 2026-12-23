@@ -85,7 +85,8 @@ export const limitOf = (
   before: number,
   factor: number = REGRESSION_FACTOR,
   spread: number = FLOOR_SPREAD_MS,
-): number => Math.max(before * factor, before + spread, NOISE_FLOOR_MS);
+  floor: number = NOISE_FLOOR_MS,
+): number => Math.max(before * factor, before + spread, floor);
 
 /** D-49's one rule for a noisy number: it regressed when it is past what `limitOf` allows. */
 export const jumped = (
@@ -93,7 +94,8 @@ export const jumped = (
   before: number | undefined,
   factor: number = REGRESSION_FACTOR,
   spread: number = FLOOR_SPREAD_MS,
-): boolean => before !== undefined && value > limitOf(before, factor, spread);
+  floor: number = NOISE_FLOOR_MS,
+): boolean => before !== undefined && value > limitOf(before, factor, spread, floor);
 
 /**
  * What is measured with a module busy is connections held, not requests served: the people are closed-loop clients

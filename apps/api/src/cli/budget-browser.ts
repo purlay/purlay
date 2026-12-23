@@ -13,6 +13,9 @@
  * a number main measured that this run did not is a failure too: a measurement that quietly stopped
  * is not a pass. A run that measured nothing at all is refused.
  *
+ * **The machine is taken out first** (D-473): most of what a number swings between runs is the machine's speed, which all of a
+ * run's numbers share, so it is read from them and divided out of the run and of main's (`budget-browser-machine.ts`).
+ *
  * **A regression must happen twice** (D-227): with `--remeasure`, a run that regressed is measured again,
  * alone — the measuring tests by themselves, on one worker — and fails only if that regresses too. A real
  * slowdown shows again on the next measurement; a runner's bad minute does not. Measuring again that
@@ -33,6 +36,7 @@
 import { appendFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { machineOf, type Machine } from './budget-browser-machine';
 import { jumped, optionOf, REGRESSION_FACTOR } from './budget-latency';
 
 /**
@@ -281,7 +285,7 @@ export const MEASURES = [
 const ownedBy = (shard: Shard | undefined): typeof MEASURES =>
   shard === undefined ? MEASURES : MEASURES.filter((measure) => measure.shard === shard);
 
-type Measured = Readonly<Record<string, number>>;
+export type Measured = Readonly<Record<string, number>>;
 
 const FROM = 'apps/web/test-results/performance';
 
@@ -339,6 +343,18 @@ export const HISTORY_LENGTH = 5;
 const STEADY_FROM = 3;
 const STEADY_FACTOR = REGRESSION_FACTOR;
 const UNSTEADY_FACTOR = 2;
+/**
+ * What a jump must clear besides the factor when no difference between machines is in it (D-473): 10 and 20 ms are that
+ * difference's, and hid a keystroke gone from 9 to 18 ms. Without it a number of 10 ms swings by about one.
+ */
+const SAME_MACHINE_SPREAD_MS = 5;
+const SAME_MACHINE_FLOOR_MS = 10;
+const jumpedOnOneMachine = (value: number, before: number, factor: number): boolean =>
+  jumped(value, before, factor, SAME_MACHINE_SPREAD_MS, SAME_MACHINE_FLOOR_MS);
+/** A run slower than this in all its numbers is not put down to the machine: a change can slow everything. */
+const SLOWEST_MACHINE = 1.5;
+/** So many numbers past the slowest main measured are not put down to it either. */
+const TOO_MANY_FOR_THE_MACHINE = 2;
 
 const slowest = (values: readonly number[]): number => Math.max(...values);
 
@@ -347,6 +363,78 @@ export const historyOf = (kept: unknown): readonly Measured[] => {
   if (typeof kept !== 'object' || kept === null) return [];
   const found = (kept as { readonly history?: unknown }).history;
   return Array.isArray(found) ? (found as Measured[]) : [kept as Measured];
+};
+
+/** A number judged against the history: past the line as measured, and past it with the machines taken out of both. */
+interface Judged {
+  readonly plain: boolean;
+  readonly alone: { readonly past: boolean; readonly value: number; readonly before: number };
+}
+
+/** What a line says of a number past the limit when the number as measured does not show it. */
+const whyBeyond = (judged: Judged | undefined): string => {
+  if (judged === undefined || judged.plain) return '';
+  const { past, value, before } = judged.alone;
+  return past
+    ? `; with the machine taken out ${value.toFixed(1)} ms, was ${before.toFixed(1)} ms`
+    : '; every number is slower than a machine makes them';
+};
+
+/** Whether a number moves with the machine: the frames of a movement are the display's as well. */
+const framesOf = (measure: { readonly at: readonly string[] }): boolean =>
+  measure.at.includes('frames');
+
+/**
+ * Which numbers of a run are past the line (D-473). A number is judged with the machine taken out of it and out of the
+ * history's. Two things are never put down to the machine, for a change can look like a slow one: a run slower in all of
+ * its numbers than main's machines differ, and several numbers past the slowest main ever measured. A run with too few
+ * numbers to tell the machine by is judged as measured.
+ */
+const pastTheLine = (
+  now: Measured,
+  history: readonly Measured[],
+  shard: Shard | undefined,
+): {
+  readonly machine: Machine | undefined;
+  readonly judged: ReadonlyMap<string, Judged>;
+  readonly past: ReadonlySet<string>;
+} => {
+  const numbers = ownedBy(shard)
+    .filter((measure) => measure.context !== true)
+    .map((measure) => ({ name: measure.name, frames: framesOf(measure) }));
+  const machine = machineOf(now, history, numbers);
+  const machines = history.map((run) => machineOf(run, history, numbers));
+  const judged = new Map<string, Judged>();
+  for (const { name, frames } of numbers) {
+    const value = now[name];
+    const past = history.flatMap((run) => run[name] ?? []);
+    if (value === undefined || past.length === 0) continue;
+    const factor = past.length >= STEADY_FROM ? STEADY_FACTOR : UNSTEADY_FACTOR;
+    const free = machine?.without(name, frames, value) ?? value;
+    const before = slowest(
+      history.flatMap((run, at) => {
+        const one = run[name];
+        return one === undefined ? [] : [machines[at]?.without(name, frames, one) ?? one];
+      }),
+    );
+    judged.set(name, {
+      plain: jumped(value, slowest(past), factor),
+      alone: {
+        value: free,
+        before,
+        past: machine !== undefined && jumpedOnOneMachine(free, before, factor),
+      },
+    });
+  }
+  const plain = [...judged.values()].filter((one) => one.plain);
+  const byThemselves = machine === undefined || plain.length >= TOO_MANY_FOR_THE_MACHINE;
+  const everything = machine !== undefined && machine.slower > SLOWEST_MACHINE;
+  const past = numbers.filter(({ name, frames }) => {
+    const one = judged.get(name);
+    if (one === undefined) return false;
+    return one.alone.past || (byThemselves && one.plain) || (everything && !frames);
+  });
+  return { machine, judged, past: new Set(past.map(({ name }) => name)) };
 };
 
 /**
@@ -366,8 +454,14 @@ export const judge = (
 } => {
   const pastLimit: string[] = [];
   let missing = false;
-  const lines: string[] = [];
   const newest = history?.at(-1);
+  const { machine, judged, past: beyond } = pastTheLine(now, history ?? [], shard);
+  const lines: string[] =
+    machine === undefined
+      ? []
+      : [
+          `this machine: ${machine.slower.toFixed(2)} times as slow as main’s, by ${String(machine.by)} numbers (D-473)`,
+        ];
   for (const { name, context } of ownedBy(shard)) {
     const value = now[name];
     const past = (history ?? []).flatMap((run) => (run[name] === undefined ? [] : [run[name]]));
@@ -391,13 +485,10 @@ export const judge = (
       );
       continue;
     }
-    const worse = jumped(
-      value,
-      before,
-      past.length >= STEADY_FROM ? STEADY_FACTOR : UNSTEADY_FACTOR,
-    );
+    const worse = beyond.has(name);
     if (worse) pastLimit.push(name);
-    lines.push(`${name}: ${value.toFixed(1)} ms${was}${worse ? ' — REGRESSED' : ''}`);
+    const why = worse ? whyBeyond(judged.get(name)) : '';
+    lines.push(`${name}: ${value.toFixed(1)} ms${was}${why}${worse ? ' — REGRESSED' : ''}`);
   }
   return { regressed: missing || pastLimit.length > 0, pastLimit, missing, lines };
 };
@@ -432,7 +523,7 @@ export const againstMain = (
       lines.push(`${name}: ${value.toFixed(1)} ms, main did not measure it here — REGRESSED`);
       continue;
     }
-    const worse = jumped(value, mainValue, STEADY_FACTOR);
+    const worse = jumpedOnOneMachine(value, mainValue, STEADY_FACTOR);
     if (worse) regressed = true;
     lines.push(
       `${name}: ${value.toFixed(1)} ms, main ${mainValue.toFixed(1)} ms${worse ? ' — REGRESSED' : ''}`,

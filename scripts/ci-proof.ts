@@ -140,7 +140,7 @@ export const FAMILIES = {
       why: 'the files `module:new` copies into a new module; only the generator reads them',
     },
     {
-      glob: 'apps/api/src/cli/budget-browser.ts',
+      glob: 'apps/api/src/cli/budget-browser{,-machine}.ts',
       why: 'the browser measurement’s budget, run by the browser legs; nothing the latency job starts imports it',
     },
     MUTATIONS,

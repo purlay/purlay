@@ -23,6 +23,24 @@ const param = (page: Page, name: string): string | null =>
 const focusedHead = (page: Page): Promise<string | null> =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['headCol'] ?? null);
 
+/** The columns whose name is cut short, or lies under a chevron that is seen. */
+const unreadNames = (page: Page): Promise<(string | null)[]> =>
+  page.locator('[role="columnheader"]:has([data-head-menu])').evaluateAll((heads) =>
+    heads.flatMap((head) => {
+      const word = head.querySelector('span.truncate');
+      const chevron = head.querySelector('[data-head-menu]');
+      if (word === null || chevron === null) return [];
+      const words = document.createRange();
+      words.selectNodeContents(word);
+      const text = words.getBoundingClientRect();
+      const mark = chevron.getBoundingClientRect();
+      const cut = word.scrollWidth > word.clientWidth;
+      const seen = getComputedStyle(chevron).opacity !== '0';
+      const covered = seen && text.right > mark.left && text.left < mark.right;
+      return cut || covered ? [word.textContent] : [];
+    }),
+  );
+
 test.describe('the List’s column heads (D-440)', () => {
   const aProject = async ({
     signIn,
@@ -211,26 +229,46 @@ test.describe('the List’s column heads (D-440)', () => {
       expect(
         Math.round((await tablet.locator('[data-grip]').first().boundingBox())?.width ?? 0),
       ).toBe(24);
-      // The chevron that always stands there leaves every column's name whole (#2245).
-      const unread = await tablet
-        .locator('[role="columnheader"]:has([data-head-menu])')
-        .evaluateAll((heads) =>
-          heads.flatMap((head) => {
-            const word = head.querySelector('span.truncate');
-            const chevron = head.querySelector('[data-head-menu]');
-            if (word === null || chevron === null) return [];
-            const words = document.createRange();
-            words.selectNodeContents(word);
-            const text = words.getBoundingClientRect();
-            const mark = chevron.getBoundingClientRect();
-            const cut = word.scrollWidth > word.clientWidth;
-            const covered = text.right > mark.left && text.left < mark.right;
-            return cut || covered ? [word.textContent] : [];
-          }),
-        );
-      expect(unread).toEqual([]);
+      // The chevron that always stands there leaves every column's name whole (#2245), a sorted column's too: its arrow
+      // stands where the chevron does.
+      expect(await unreadNames(tablet)).toEqual([]);
+      // One sort, and a chain of two, whose arrows carry their places.
+      for (const sort of ['due', 'priority', 'estimate', 'due,priority']) {
+        const sorted = sort.split(',').length;
+        await tablet.goto(`${path}${path.includes('?') ? '&' : '?'}sort=${sort}`);
+        await projectReady(tablet, name);
+        await expect(tablet.locator('[role="columnheader"][data-sorted]')).toHaveCount(sorted);
+        expect(await unreadNames(tablet)).toEqual([]);
+        await expect(
+          tablet.locator('[role="columnheader"][data-sorted] [data-sort-mark]:visible'),
+        ).toHaveCount(sorted);
+      }
     } finally {
       await context.close();
     }
+  });
+
+  test('a hovered head covers no part of its column’s name', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    // A column narrowed until its name and the chevron have nothing to spare between them.
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}w=priority.80`);
+    await projectReady(page, name);
+    await head(page, 'Priority').hover();
+    await expect(head(page, 'Priority').locator('[data-head-menu]')).toHaveCSS('opacity', '1');
+    expect(await unreadNames(page)).toEqual([]);
+
+    // A mouse's sorted column says its direction once: the arrow after the name, the chevron a chevron.
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}sort=priority`);
+    await projectReady(page, name);
+    await head(page, 'Priority').hover();
+    await expect(head(page, 'Priority').locator('[data-sort-mark]:visible')).toHaveCount(1);
   });
 });

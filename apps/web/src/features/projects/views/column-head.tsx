@@ -50,7 +50,7 @@ import {
   type OwnWidths,
 } from './list-columns';
 import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
-import { HeadGlyph, SortHead } from './sort-head';
+import { HeadGlyph, SortHead, SortMark } from './sort-head';
 import { PINNED_ITEM } from './tree-row';
 
 /** A head that is no sort: its words, the ring inside it. */
@@ -76,7 +76,12 @@ const YIELDS =
   // whose selector weighs more, takes it back where the pointer can hover. Width…'s is important too, and wins by weight.
   'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12! group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12! coarse:pl-9!';
 /** Where the chevron and Width…'s width stand: clear of the grips, a coarse pointer's too. */
-const CHEVRON_AT = { start: 'left-1-5 coarse:left-4', end: 'right-1-5 coarse:right-4' } as const;
+const CHEVRON_AT = {
+  start: 'left-1-5 coarse:left-4',
+  end: 'right-1-5 coarse:right-4',
+  // A narrow column's words reach where a mouse's chevron would stand: it stands over the type's glyph instead.
+  overGlyph: 'left-1-5 coarse:left-auto coarse:right-4',
+} as const;
 /** Where the grip stands: across the edge that moves, or just inside the last column's end, which the frame clips. */
 const GRIP_AT = {
   start: '-left-1 coarse:-left-3',
@@ -436,6 +441,11 @@ export const ColumnHeads = ({
     const from = carry === null ? -1 : shown.indexOf(carry.key);
     const lands = carry !== null && carry.gap !== from && carry.gap !== from + 1;
     const side = CHEVRON_AT[end ? 'start' : 'end'];
+    // A column that shows its type's glyph before words: not Item, and not a person's column narrowed to its faces.
+    const worded = key !== ITEM_COLUMN && !facesOnly.has(key);
+    // No wider than a dated column as it comes: its words leave no room for a chevron after them.
+    const tight = worded && !end && widthOf(widths, key, shown) <= standardWidthOf('due', shown);
+    const sortKey = SORT_KEY_OF_COLUMN.get(key);
     return (
       <>
         {widthMode?.key === key ? (
@@ -452,9 +462,19 @@ export const ColumnHeads = ({
               const head = headOf(key);
               if (head !== null) menu.openUnder(head, key);
             }}
-            className={cn(CHEVRON, side)}
+            className={cn(CHEVRON, tight ? CHEVRON_AT.overGlyph : side)}
           >
-            <WorkGlyph name="chevron" size="xs" />
+            {worded && sortKey !== undefined && placeInChain(chain, sortKey) !== null ? (
+              // A finger's chevron always stands: a sorted column's arrow stands in it, so the name keeps its room.
+              <>
+                <WorkGlyph name="chevron" size="xs" className="coarse:hidden" />
+                <span className="hidden coarse:contents">
+                  <SortMark chain={chain} sortKey={sortKey} />
+                </span>
+              </>
+            ) : (
+              <WorkGlyph name="chevron" size="xs" />
+            )}
           </span>
         )}
         {grip === null || columnsBy === undefined ? null : (
@@ -493,15 +513,14 @@ export const ColumnHeads = ({
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
     // A finger's chevron always stands, and in a column of the standard narrow width it would lie over the word: the type's
-    // glyph gives the word its room (#2245). Not where the glyph is all the head shows, nor in a sorted one, whose arrow
-    // would then slide under the chevron.
-    const bare = !faces && !chain.some((link) => link.key === sortKey);
+    // glyph gives the word its room, and a sorted column's arrow moves into the chevron (#2245). Not where the glyph is all
+    // the head shows.
     // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge.
     const words = item
       ? 'pl-8 pr-2'
       : cn(
           'px-2',
-          bare && 'coarse:[&>svg]:hidden',
+          !faces && 'coarse:[&>[data-sort-mark]]:hidden coarse:[&>svg]:hidden',
           end && cn('justify-end pr-4 coarse:pr-2', YIELDS),
         );
     const shared = {

@@ -356,8 +356,9 @@ describe('sorting from the heads (D-432)', () => {
     const priority = headNamed(world, 'Priority, sorted 2nd, descending');
     expect(due.getAttribute('aria-sort')).toBe('ascending');
     expect(priority.hasAttribute('aria-sort')).toBe(false);
-    expect(due.textContent).toBe('Due1');
-    expect(priority.textContent).toBe('Priority2');
+    // The sort's own zone: the chevron holds a second mark, which only a coarse pointer is shown (#2245).
+    expect(due.querySelector('[data-sort-zone]')?.textContent).toBe('Due1');
+    expect(priority.querySelector('[data-sort-zone]')?.textContent).toBe('Priority2');
     expect(said(world, 'Sorted by Due, ascending, then Priority, descending')).toBeDefined();
     // Shift on a column in the chain turns it where it stands.
     shiftClick(headNamed(world, 'Due, sorted 1st, ascending'));

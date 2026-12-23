@@ -127,9 +127,8 @@ export const runTests = async (
     [
       'bun',
       '--no-env-file',
-      'x',
-      'playwright',
-      'test',
+      // This tree's, whichever side is measured: main's may be from before it ended a run that does not exit (D-499).
+      join(import.meta.dir, '../../../web/scripts/e2e-run.ts'),
       '--workers=1',
       '--pass-with-no-tests',
       '--grep',

@@ -232,7 +232,11 @@ export default defineConfig({
   forbidOnly: ci,
   // Never: a test that passes the second time is a flaky test the first failure would have shown (`CONTRIBUTING.md` §5).
   retries: 0,
-  reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // The first of them says how far the run got (`scripts/e2e-run.ts`, #2504), before another can keep it from being said.
+  reporter: [
+    ['./scripts/e2e-ended.ts'],
+    ...(ci ? ([['github'], ['html', { open: 'never' }]] as const) : ([['list']] as const)),
+  ],
   timeout: 30_000,
   use: {
     // A failure keeps its trace, since there is no second run to take one on. Not in the run that measures

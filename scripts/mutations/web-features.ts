@@ -1612,7 +1612,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-list-phone-hold-chooses-gone-item',
     why: 'a row whose item left the List under the finger is chosen half a second later, and shows as chosen when it comes back (D-415)',
-    file: 'apps/web/src/features/projects/views/tree-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-list-choice.ts',
     find: '    if (tree.byId.has(id)) choose(id);',
     replace: '    choose(id);',
     tests: ['apps/web/src/features/projects/views/list-phone-choose.test.tsx'],

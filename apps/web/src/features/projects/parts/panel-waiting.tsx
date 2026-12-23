@@ -4,6 +4,7 @@
  * the project's screen and the item's own address draw it before the panel's chunk or the item has come.
  */
 import { useContext, useEffect, useId, useRef } from 'react';
+import type { ProjectDetail } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
@@ -82,11 +83,52 @@ const PROP_BARS = [
   'w-20',
 ] as const;
 
-/** The panel's body while its item is read: the title's line, the property rows, the description. */
+/**
+ * The project's fields while the items that carry their definitions are read (#2179): the section's heading and a row for each,
+ * as many as the project's answer counts, at the height a value of one line takes.
+ */
+const FieldsWaiting = ({ count }: { readonly count: number }): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div data-fields-waiting="" aria-hidden="true" className="mt-6">
+      <div className="text-row font-semibold text-ink">{t('projects.fields.panel.title')}</div>
+      <div className="mt-2 flex flex-col gap-0-5 text-control">
+        {Array.from({ length: count }, (_, at) => (
+          <div key={String(at)} className="flex">
+            <span
+              className={cn(
+                'flex w-props-label shrink-0 items-center max-phone:w-props-label-narrow',
+                PROP_LABEL_HEIGHT,
+              )}
+            >
+              <SkeletonBar className="w-20" />
+            </span>
+            <span className={cn('flex flex-1 items-center', PROP_VALUE_HEIGHT)}>
+              <SkeletonBar className="w-16" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** `PanelBodyWaiting`'s `fields` for a project: its counted fields, `null` until its answer has come. */
+export const fieldRoomOf = (
+  project: Pick<ProjectDetail, 'fieldCount'> | undefined,
+): number | null => (project === undefined ? null : (project.fieldCount ?? 0));
+
+/** The panel's body while its item is read: the title's line, the property rows, the project's fields, the description. */
 export const PanelBodyWaiting = ({
   readOnly = false,
+  fields,
 }: {
   readonly readOnly?: boolean;
+  /**
+   * How many fields the project has; `null` until its answer has come, when what stands under the properties is not drawn:
+   * drawn before the count, the description would move once the count was known.
+   */
+  readonly fields: number | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
@@ -111,8 +153,9 @@ export const PanelBodyWaiting = ({
           ))}
         </div>
       </LoadingStatus>
+      {fields === null || fields === 0 ? null : <FieldsWaiting count={fields} />}
       {/* Beside the status, not in it: its heading is the section's own, not words the status says. */}
-      <DescriptionWaiting readOnly={readOnly} />
+      {fields === null ? null : <DescriptionWaiting readOnly={readOnly} />}
     </>
   );
 };
@@ -125,9 +168,12 @@ export const PanelBodyWaiting = ({
  */
 export const PanelWaiting = ({
   onClose,
+  fields = null,
 }: {
   /** What the panel's Close does where it waits: back to the project, or out of an item route. */
   readonly onClose: () => void;
+  /** `PanelBodyWaiting`'s; `null` before the project is known. */
+  readonly fields?: number | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const phone = usePhone(useContext(NarrowPortContext));
@@ -162,7 +208,7 @@ export const PanelWaiting = ({
         <SkeletonBar className="w-16" />
       </div>
       <div className={PANEL_BODY}>
-        <PanelBodyWaiting />
+        <PanelBodyWaiting fields={fields} />
       </div>
     </div>
   );

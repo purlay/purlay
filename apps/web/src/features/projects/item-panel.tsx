@@ -60,6 +60,7 @@ import {
   PANEL_BODY,
   PANEL_FRAME,
   PanelBodyWaiting,
+  fieldRoomOf,
 } from './parts/panel-waiting';
 import { tabRound } from '../../ui/toast-round';
 import { WorkGlyph } from './parts/work-glyph';
@@ -211,7 +212,7 @@ const ItemPanel = ({
           {t('projects.opened.gone')}
         </p>
       ) : (
-        <PanelBodyWaiting readOnly={!canEdit} />
+        <PanelBodyWaiting readOnly={!canEdit} fields={fieldRoomOf(work.project)} />
       );
   } else {
     const key = itemKeyOf(work.project.key, row.number);

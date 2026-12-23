@@ -121,7 +121,9 @@ const WorkScreen = ({
     );
   }
 
-  const panel = <PanelHost opened={opened} work={work} actions={actions} order={order} />;
+  const panel = (
+    <PanelHost opened={opened} project={project} work={work} actions={actions} order={order} />
+  );
   // While it loads the screen is drawn in its own shape (UX §9): the head's lines, the views' bar and the toolbar as they will
   // be, the summary's frame and the view's skeleton under them, so nothing moves when the project lands (D-369).
   if (project === undefined || (work === null && screen.itemsFailed === null)) {

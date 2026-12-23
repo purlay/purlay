@@ -6,9 +6,13 @@
  * bottom border showed over a dialog's scrim) rather than
  * hidden (`display: none` would take it out of the tab order too) and slides into
  * view on focus, over everything (`z-toast`), with the same ring as any control.
+ *
+ * It opens over whatever stands in the window's corner, the workspace's blue tile among them, so it lies on a plate of its
+ * own: the ring is drawn on the plate, never against what is under it.
  */
-const skipClasses =
-  'absolute -top-full left-4 z-toast focus:top-2 rounded-md border-hairline border-border-strong bg-surface-100 px-3 py-1 text-label text-ink';
+const plateClasses =
+  'absolute -top-full left-3 z-toast rounded-lg border-hairline border-border-strong bg-surface-100 p-1 focus-within:top-1';
+const linkClasses = 'block rounded-md px-3 py-1 text-label text-ink';
 
 interface SkipLinkProps {
   /** The `id` of the element that holds the page's main content. */
@@ -17,7 +21,9 @@ interface SkipLinkProps {
 }
 
 export const SkipLink = ({ target, children }: SkipLinkProps): React.JSX.Element => (
-  <a href={`#${target}`} className={skipClasses}>
-    {children}
-  </a>
+  <div className={plateClasses}>
+    <a href={`#${target}`} className={linkClasses}>
+      {children}
+    </a>
+  </div>
 );

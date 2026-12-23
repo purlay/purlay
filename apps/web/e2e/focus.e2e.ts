@@ -77,6 +77,19 @@ test.describe('focus', () => {
     await link.focus();
     const shown = await link.boundingBox();
     expect(shown === null ? -1 : shown.y).toBeGreaterThanOrEqual(0);
+    // It opens over the workspace's blue tile: the 2px ring round it lies whole on the link's own plate.
+    const around = await link.evaluate((element) => {
+      const plate = element.parentElement?.getBoundingClientRect();
+      const own = element.getBoundingClientRect();
+      if (plate === undefined) return 0;
+      return Math.min(
+        own.left - plate.left,
+        own.top - plate.top,
+        plate.right - own.right,
+        plate.bottom - own.bottom,
+      );
+    });
+    expect(around).toBeGreaterThan(2);
   });
 
   test('every Tab stop in a channel with a thread open shows a ring', async ({

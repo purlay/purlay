@@ -83,7 +83,7 @@ const OPEN_LOOK = 'aria-expanded:bg-button-press aria-expanded:text-ink';
 const TIER: Readonly<Record<Tier, string>> = {
   primary: cn(
     PRIMARY_FILL,
-    'not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
+    'not-disabled:not-focus-visible:hover:bg-primary-hover not-disabled:not-focus-visible:active:bg-primary-press',
   ),
   // Its hover is its own, lighter fill in light; the ghost's stays `button-hover` (D-435).
   secondary: cn(
@@ -98,7 +98,7 @@ const TIER: Readonly<Record<Tier, string>> = {
     'aria-expanded:border-button-edge',
   ),
   danger:
-    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-disabled:not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
     'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };
@@ -174,7 +174,7 @@ export const splitPartClasses = (part: SplitPart): string =>
   cn(
     FRAME,
     PRIMARY_FILL,
-    'group-not-has-focus-visible/split:hover:bg-primary-hover group-not-has-focus-visible/split:active:bg-primary-press',
+    'not-disabled:group-not-has-focus-visible/split:hover:bg-primary-hover not-disabled:group-not-has-focus-visible/split:active:bg-primary-press',
     'relative h-control rounded-md focus-visible:z-raised max-phone:h-touch',
     SPLIT_PART[part],
   );

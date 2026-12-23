@@ -107,7 +107,7 @@ const Card = ({
         {where !== null && <span className="truncate text-ink-muted">#{where}</span>}
         <time
           dateTime={message.createdAt}
-          className="ml-auto shrink-0 font-mono text-caption text-ink-muted"
+          className="ml-auto shrink-0 text-caption tabular-nums text-ink-muted"
         >
           {format.absolute(message.createdAt)}
         </time>

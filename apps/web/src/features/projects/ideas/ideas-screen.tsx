@@ -14,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -161,6 +162,14 @@ const IdeasPlace = (): React.JSX.Element => {
   const [focusNext, setFocusNext] = useState<string | null>(null);
   const newIdea = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  /** Where the person is now, null once they have left: what is answered late reads this, not where it was asked from. */
+  const addressNow = useRef<IdeasAddress | null>(address);
+  useLayoutEffect(() => {
+    addressNow.current = address;
+    return (): void => {
+      addressNow.current = null;
+    };
+  }, [address]);
 
   const open = useCallback(
     (ideaId: string): void => {
@@ -459,10 +468,13 @@ const IdeasPlace = (): React.JSX.Element => {
             onClose={closePanel}
             onDecided={(idea: Idea) => {
               // Decided from Bekleyen, it leaves the tab: the focus goes on to the next idea; in Kararlar it stays.
-              if (address.tab !== 'awaiting') return;
+              // Answered late, it moves nobody who has left Ideas or opened another idea (#2248).
+              const now = addressNow.current;
+              if (now?.tab !== 'awaiting') return;
+              if (now.ideaId !== null && now.ideaId !== idea.id) return;
               const next = neighbourOf(order, idea.id);
               setAskedStep(null);
-              go({ ...address, ideaId: null });
+              go({ ...now, ideaId: null });
               focusAfter(next, idea.id);
             }}
             onUndone={(idea: Idea) => {

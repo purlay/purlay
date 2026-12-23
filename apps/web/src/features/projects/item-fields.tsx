@@ -144,8 +144,11 @@ export const TitleField = ({
   );
 };
 
-/** The design's quiet value button that opens a field in its place, and gives focus back when the field closes. */
-const usePropEditor = (): {
+/**
+ * The design's quiet value button that opens a field in its place, and gives focus back when the field closes: once the closing
+ * is drawn, however late (a select's is a transition), since until then the field still holds the focus.
+ */
+export const usePropEditor = (): {
   readonly editing: boolean;
   readonly open: () => void;
   readonly close: () => void;

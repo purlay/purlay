@@ -61,6 +61,13 @@ const boxOf = (element: Element): MenuAnchor => {
   return { x: box.left, y: box.top, width: box.width, height: box.height };
 };
 
+/** Whether what a menu was opened from is no longer where it was then: moved by a scroll, or gone from the page with its row. */
+const hasLeft = (opener: Element, was: MenuAnchor): boolean => {
+  if (!opener.isConnected) return true;
+  const now = boxOf(opener);
+  return Math.abs(now.x - was.x) >= 1 || Math.abs(now.y - was.y) >= 1;
+};
+
 export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
   const [target, setTarget] = useState<ContextTarget<S> | null>(null);
   const touched = useRef(false);
@@ -68,18 +75,24 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
   const latest = useRef(0);
   // The opening a scroll closed: the focus is not taken back to its item, which would scroll the page back to it.
   const scrolledShut = useRef(0);
-  const show = (subject: S, box: MenuAnchor): void => {
+  // The element the latest was opened from, and where it was then.
+  const openedFrom = useRef<{ readonly opener: Element; readonly was: MenuAnchor } | null>(null);
+  const show = (subject: S, box: MenuAnchor, opener: Element): void => {
+    openedFrom.current = { opener, was: boxOf(opener) };
     latest.current += 1;
     const n = latest.current;
     setTarget({ subject, box, open: true, n });
   };
   // The page scrolled under an open menu would leave it beside nothing: it closes, as a desk's menus do. Its own list scrolling
-  // is not the page's.
+  // is not the page's. Nor is a scroll that leaves the item where it was the menu's: another part of the page, or one made before
+  // the menu opened, which a browser tells only at its next frame (#1852).
   const openNow = target?.open === true ? target.n : null;
   useEffect(() => {
     if (openNow === null) return undefined;
     const scrolled = (event: Event): void => {
       if (event.target instanceof Element && event.target.closest('[role="menu"]') !== null) return;
+      const from = openedFrom.current;
+      if (from !== null && !hasLeft(from.opener, from.was)) return;
       scrolledShut.current = openNow;
       setTarget((was) => (was?.n !== openNow ? was : { ...was, open: false }));
     };
@@ -101,15 +114,16 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
       if (event.target.closest(OWN_MENU) !== null) return false;
       event.preventDefault();
       // A keyboard's `contextmenu` has no point of its own (0, 0): under the item.
+      const opener = item ?? event.currentTarget;
       const box =
         event.clientX === 0 && event.clientY === 0
-          ? boxOf(item ?? event.currentTarget)
+          ? boxOf(opener)
           : { x: event.clientX, y: event.clientY, width: 0, height: 0 };
-      show(subject, box);
+      show(subject, box, opener);
       return true;
     },
     openUnder: (element, subject): void => {
-      show(subject, boxOf(element));
+      show(subject, boxOf(element), element);
     },
     close: (n): void => {
       setTarget((was) => (was?.n !== n ? was : { ...was, open: false }));

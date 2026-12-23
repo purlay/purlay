@@ -303,6 +303,69 @@ test.describe('an item’s context menu', () => {
     await expect(row).not.toBeFocused();
   });
 
+  test('a scroll that was over before the menu opened does not close it; one that moves its row does (#1852)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Geç kaydırma');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Boya rengi seç', {
+      parentId: plan.id,
+    });
+    // Enough rows below that the list has something to scroll at any row height.
+    for (let at = 1; at <= 16; at++)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Dolgu ${String(at)}`, {
+        parentId: plan.id,
+      });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Boya rengi seç');
+    const menu = page.getByRole('menu', { name: `More for ${keyOf(made.detail, first)}` });
+    await row.focus();
+    // A browser tells a scroll at its next frame, so the page moved and the menu asked for within one frame are told in the
+    // other order: the menu opens where the row is, and then hears of the scroll that brought the row there.
+    const told = await row.evaluate(async (element) => {
+      let scrolls = 0;
+      const count = (): void => {
+        scrolls += 1;
+      };
+      window.addEventListener('scroll', count, { capture: true });
+      element.scrollIntoView({ block: 'end' });
+      element.scrollIntoView({ block: 'start' });
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'F10',
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      const before = scrolls;
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      window.removeEventListener('scroll', count, { capture: true });
+      return { before, after: scrolls };
+    });
+    expect(told.before).toBe(0);
+    expect(told.after).toBeGreaterThan(0);
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem', { name: /^Copy ID/ })).toBeVisible();
+
+    await row.evaluate((element) => {
+      element.scrollIntoView({ block: 'center' });
+    });
+    await expect(menu).toBeHidden();
+  });
+
   test('an item someone else deletes while its menu is open: the menu goes, the focus to the next row, said as removed (#1812)', async ({
     page,
     signIn,

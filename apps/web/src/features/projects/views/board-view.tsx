@@ -86,6 +86,7 @@ import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
+import { useEdgeScroll } from './use-edge-scroll';
 import {
   boardGroupingOf,
   boardLanes,
@@ -1388,6 +1389,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     return { over: null, at: 0 };
   };
 
+  // A card held by the board's edge brings the columns past it, and is then over the one now under the pointer.
+  useEdgeScroll(boardRef, drag?.x ?? null, () => {
+    setDrag((held) =>
+      held === null ? null : { ...held, ...placeAt(held.x, held.y, held.itemId) },
+    );
+  });
+
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
   useEffect(() => {
     const onMove = (event: PointerEvent): void => {
@@ -1848,7 +1856,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           // The board clips sideways, so it gives a collapsed column's strip and a button at its edge 8px of room, cancelled by a
           // margin so nothing moves: a column's well starts where the page's text does (D-418). On a phone it snaps the columns that
           // far in (UX §7).
-          'relative -mx-2 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+          'relative -mx-2 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-2 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-2 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4 max-phone:data-board-dragging:snap-none',
           drag !== null && 'cursor-grabbing select-none',
         )}
       >

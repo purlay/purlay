@@ -83,8 +83,12 @@ queue**; the workflows need no other change.
   The documents-only shortcut (`light`) applies when the entry's base is proved on `main` (D-410). Plan runner minutes accordingly.
 - **After the merge, `ci` runs again on the push to `main`**, and reuses the queue's run of that very commit: the queue
   moves main to the commit it tested, so `static`, the suite, the browser suites and the suites per cell are not run
-  again; the measurements are, as main's next baselines, unless their base has exactly the same inputs (D-399). When the queue left the heavy jobs out because the pull request's run proved the
-  entry (D-469), main reuses that pull request's run instead, and runs everything if GitHub has not linked the commit to it yet. `deploy` waits for it.
+  again. Nor is what the queue measured (D-472): `promote-browser` and `promote-latency` put the queue's numbers where main's
+  own would go, and a release or a documents entry measures nothing. Main measures for itself when it cannot be certain:
+  `scope` prints `main measures:` and why. The common reasons are a base whose own push run had not passed yet (merges
+  close together), and an entry its pull request's run proved (D-469), which the queue did not measure; there main reuses
+  that pull request's run for the heavy jobs, and runs everything if GitHub has not linked the commit to it yet.
+  A promotion that failed leaves main's run red and the next push measuring; run the failed job again. `deploy` waits for the run.
 - Budgets: the browser measurements read `main`'s last measurement from the Actions cache, which a queue ref may
   not restore the way a pull request does. If a queue run reports "no baseline", the first merge to `main` writes one.
 - The repository is public, so `analyze` uploads its results on every run, queue entries included. Watch the first
@@ -104,4 +108,4 @@ queue**; the workflows need no other change.
   `bun run release` again, which gathers it.
 - **Proofs.** To make every leg run for real (after a fingerprint missed an input, say), set the repository variable
   `CI_PROOF_REUSE` to `off`; delete it to reuse again. It also stops a pull request's run standing for its queue entry
-  (D-469). Proofs expire with the ISO week in their key.
+  (D-469), and main taking the queue's measurements (D-472). Proofs expire with the ISO week in their key.

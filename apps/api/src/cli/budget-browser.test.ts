@@ -245,6 +245,84 @@ describe('the command', () => {
   });
 });
 
+describe('the queue’s numbers taken into main’s history (D-472)', () => {
+  const runOf = (channelSwitch: number): Record<string, number> => ({
+    'cold load, median of five': 400,
+    'keystroke to the document, median': 6,
+    'keystroke to the next frame, median': 18,
+    'channel switch, median': channelSwitch,
+  });
+  const keptWith = async (values: readonly number[]): Promise<string> => {
+    const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');
+    await Bun.write(keep, JSON.stringify({ history: values.map(runOf) }));
+    return keep;
+  };
+  const promoted = (channelSwitch: number, keep: string): ReturnType<typeof main> =>
+    main([
+      '--project',
+      'chromium-dark',
+      '--from',
+      folderWith({
+        ...wide('chromium-dark'),
+        'channel-switch-chromium-dark.json': { p50: channelSwitch },
+      }),
+      '--keep',
+      keep,
+      '--promote',
+    ]);
+  const switchesIn = async (keep: string): Promise<(number | undefined)[]> =>
+    (JSON.parse(await Bun.file(keep).text()) as { history: Record<string, number>[] }).history.map(
+      (run) => run['channel switch, median'],
+    );
+
+  test('are added as main’s own would be, after whatever main has kept since the queue read it', async () => {
+    const keep = await keptWith([140, 150, 145]);
+    const result = await promoted(160, keep);
+    expect(result.code).toBe(0);
+    expect(await switchesIn(keep)).toEqual([140, 150, 145, 160]);
+  });
+
+  test('from a machine too slow for the history are left out of it, and fail nothing: the queue judged them', async () => {
+    const keep = await keptWith([140, 150, 145]);
+    const result = await promoted(300, keep);
+    expect(result.code).toBe(0);
+    expect(result.lines.at(-1)).toBe(
+      'not kept: past the limit of the history, which stays what ordinary runners measured (D-443)',
+    );
+    expect(await switchesIn(keep)).toEqual([140, 150, 145]);
+  });
+
+  test('with one of them missing are a failure: the history has a number the queue did not take', async () => {
+    const keep = await keptWith([140]);
+    const result = await main([
+      '--project',
+      'chromium-dark',
+      '--from',
+      folderWith({ 'channel-switch-chromium-dark.json': { p50: 140 } }),
+      '--keep',
+      keep,
+      '--promote',
+    ]);
+    expect(result.code).toBe(1);
+    expect(await switchesIn(keep)).toEqual([140]);
+  });
+
+  test('that are not there are a failure, never a history that quietly stopped', async () => {
+    const keep = await keptWith([140, 150, 145]);
+    const result = await main([
+      '--project',
+      'chromium-dark',
+      '--from',
+      folderWith({}),
+      '--keep',
+      keep,
+      '--promote',
+    ]);
+    expect(result.code).toBe(1);
+    expect(await switchesIn(keep)).toEqual([140, 150, 145]);
+  });
+});
+
 describe('a regression, measured again alone (D-227)', () => {
   const keptWith = async (channelSwitch: number): Promise<string> => {
     const keep = join(mkdtempSync(join(tmpdir(), 'purlay-budget-keep-')), 'browser.json');

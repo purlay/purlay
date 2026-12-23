@@ -139,8 +139,11 @@ describe('the module matrix job', () => {
   const job = workflow.jobs['modules'];
 
   test('runs the smoke on a database of its own and only when the change can move an answer', () => {
-    expect(job?.needs).toBe('changes');
-    expect(job?.if).toBe("needs.changes.outputs.modules == 'true'");
+    expect(job?.needs).toEqual(['changes', 'scope']);
+    // Or when the queue ran it on this very commit (D-472).
+    expect(job?.if).toBe(
+      "needs.changes.outputs.modules == 'true' && needs.scope.outputs.settled != 'true'",
+    );
     expect(job?.env?.['DATABASE_URL']).toBeTruthy();
     expect(job?.steps.filter((step) => step.run === 'bun run modules:smoke')).toHaveLength(1);
   });

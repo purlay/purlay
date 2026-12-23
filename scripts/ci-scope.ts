@@ -18,10 +18,11 @@
  *   proof for main, since a pull request's own proofs are its code's to write; the queue's run may have reused one,
  *   since the queue believes only main's and its own (`scripts/ci-proof.ts`).
  * - **reuse** and **measured** (the merge queue): the entry's tree is its pull request's own, and that pull request's one
- *   run proved it (`pullRequestProof`, D-469). `measured` leaves the measurements out too, which main never does: its
- *   own are the next baselines.
+ *   run proved it (`pullRequestProof`, D-469). `measured` leaves the measurements out too.
+ * - **measured**, **settled**, **promote** and **legs** (pushes to main): the queue's run of this very commit measured it, so
+ *   it is not measured again and the queue's numbers become main's baselines (`queueMeasurements`, D-472).
  *
- *   bun run ci:scope        in CI: writes `light=…`, `reuse=…` and `measured=…` to its output
+ *   bun run ci:scope        in CI: writes `light=…`, `reuse=…`, `measured=…` and, for main, the rest to its output
  */
 import { appendFileSync } from 'node:fs';
 import { run, type Run } from './ci-changes';
@@ -36,6 +37,13 @@ const climbs = (name: string): boolean =>
 
 /** The jobs that must have *run* — not been skipped for a path — for a pull request to be proof of its tree. */
 export const HEAVY = ['static', 'schema', 'browser', 'module-suites'] as const;
+
+/** The step of a browser measuring leg that takes its numbers: one it skipped had its base's very inputs (D-399). */
+export const MEASURING_STEP = 'the browser measurements, alone';
+
+/** The artifact a measuring leg keeps its numbers in when they held, and only then (`ci.yml`). */
+export const measurementsOf = (leg: MeasuringLeg): string =>
+  `browser-measurements-${leg.project}-${String(leg.shard)}`;
 
 /** How far a light change may be traced back to a verified base: a release on a tested tree is one. */
 export const DEPTH = 3;
@@ -175,10 +183,14 @@ const pullsOf = (
 const treeOfCommit = (repository: string, commit: string, spawn: Run): string =>
   ask(spawn, [`repos/${repository}/git/commits/${commit}`, '--jq', '.tree.sha']);
 
-/** A job of a run as GitHub reports it: how it ended, and whether it only reused a proof (`REUSED_STEP` succeeded). */
+/**
+ * A job of a run as GitHub reports it: how it ended, whether it only reused a proof (`REUSED_STEP` succeeded), and
+ * whether it took browser measurements (`MEASURING_STEP` succeeded).
+ */
 interface Job {
   readonly conclusion: string;
   readonly reused: boolean;
+  readonly measured: boolean;
 }
 
 /**
@@ -190,29 +202,46 @@ const ran = (jobs: ReadonlyMap<string, Job>, name: string): boolean => {
   return legs.length > 0 && legs.every(([, job]) => job.conclusion === 'success');
 };
 
-/** The newest finished `ci` run of `event` on `head`, or '' when there is none. */
-const newestRun = (repository: string, head: string, event: string, spawn: Run): string =>
+/** Whether a run was a light one that passed its suite: only then does it skip the coverage run and run the light suite. */
+const wasLight = (jobs: ReadonlyMap<string, Job>): boolean =>
+  jobs.get('light-suite')?.conclusion === 'success' && jobs.get('schema')?.conclusion === 'skipped';
+
+/**
+ * The newest `ci` run of `event` on `head`, or '' when there is none. A pull request's must be finished. The queue's need
+ * not be: the queue moves main when `verify` passes, while a job `verify` does not wait for (WebKit) still runs, and who
+ * reads the run asks whether `verify` succeeded, which is after every job it judges ended.
+ */
+const newestRun = (
+  repository: string,
+  head: string,
+  event: 'merge_group' | 'pull_request',
+  spawn: Run,
+): string =>
   ask(spawn, [
     `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${head}&event=${event}&per_page=20`,
     '--jq',
-    '[.workflow_runs[] | select(.status == "completed")] | sort_by(.created_at) | last | .id // empty',
+    `[.workflow_runs[]${event === 'pull_request' ? ' | select(.status == "completed")' : ''}] | sort_by(.created_at) | last | .id // empty`,
   ]);
 
 /** The jobs of a run, or of one attempt of it (`<run>/attempts/<n>`), by name. */
 const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> => {
-  const marker = JSON.stringify(REUSED_STEP);
+  const succeeded = (step: string): string =>
+    `\\([.steps[]? | select(.name == ${JSON.stringify(step)} and .conclusion == "success")] | length > 0)`;
   return new Map(
     ask(spawn, [
       `repos/${repository}/actions/runs/${id}/jobs`,
       '--paginate',
       '--jq',
-      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t\\([.steps[]? | select(.name == ${marker} and .conclusion == "success")] | length > 0)"`,
+      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t${succeeded(MEASURING_STEP)}"`,
     ])
       .split('\n')
       .filter(Boolean)
       .map((line) => {
-        const [name = '', conclusion = '', reused = 'false'] = line.split('\t');
-        return [name, { conclusion, reused: reused === 'true' }] as const;
+        const [name = '', conclusion = '', reused = '', measured = ''] = line.split('\t');
+        return [
+          name,
+          { conclusion, reused: reused === 'true', measured: measured === 'true' },
+        ] as const;
       }),
   );
 };
@@ -248,13 +277,7 @@ const evidenceOf = (
   // it did not run itself is no proof for main.
   if ([...jobs.values()].some((job) => job.reused)) return null;
   if (HEAVY.every((name) => ran(jobs, name))) return { kind: 'full', base };
-  if (
-    jobs.get('light-suite')?.conclusion === 'success' &&
-    jobs.get('schema')?.conclusion === 'skipped'
-  ) {
-    return { kind: 'light', base };
-  }
-  return null;
+  return wasLight(jobs) ? { kind: 'light', base } : null;
 };
 
 /** Whether `commit` was pushed to main and its own `ci` run succeeded: what is on it was run, in full or by a proof. */
@@ -288,12 +311,7 @@ const queueLightProved = (
     const id = newestRun(repository, commit, 'merge_group', spawn);
     if (id === '') return false;
     const jobs = jobsOf(repository, id, spawn);
-    if (
-      jobs.get('verify')?.conclusion !== 'success' ||
-      jobs.get('light-suite')?.conclusion !== 'success' ||
-      jobs.get('schema')?.conclusion !== 'skipped'
-    )
-      return false;
+    if (jobs.get('verify')?.conclusion !== 'success' || !wasLight(jobs)) return false;
     const parent = ask(spawn, [
       `repos/${repository}/git/commits/${commit}`,
       '--jq',
@@ -366,7 +384,7 @@ const queueIsLight = (repository: string, base: string, commit: string, spawn: R
 };
 
 /** The queue's branch for a pull request into main, and nothing longer or shorter: `…/main/pr-<number>-<base>`. */
-const QUEUE_BRANCH = /^gh-readonly-queue\/main\/pr-(\d+)-[0-9a-f]{40,64}$/;
+const QUEUE_BRANCH = /^gh-readonly-queue\/main\/pr-(\d+)-([0-9a-f]{40,64})$/;
 
 /** What a queue entry leaves out when it is proved: each must have run and succeeded in the run that stands for it. */
 const LEFT_OUT = [...HEAVY, 'schema-area', 'api-measurements', 'cohort-measurements'] as const;
@@ -532,6 +550,94 @@ export const pullRequestProof = (
   }
 };
 
+export interface MeasuringLeg {
+  readonly project: string;
+  readonly shard: number;
+}
+
+/** What the queue's run of a commit settles for main's push of it. */
+export interface QueueMeasurements {
+  /** The queue ran the modules' smoke and the changed mutations: neither compares with anything of main's. */
+  readonly settled: boolean;
+  /** The run that stands for main's measurements, whether it took any (a light one does not) and the legs that did; or why main measures. */
+  readonly verdict:
+    | { readonly run: string; readonly measured: boolean; readonly legs: readonly MeasuringLeg[] }
+    | { readonly refused: string };
+}
+
+const MEASURING_LEG = /^browser \(([a-z-]+), measurements, (\d+)\)$/;
+
+/** The unexpired artifacts of a run; a list GitHub cut short is an error. */
+const artifactsOf = (repository: string, id: string, spawn: Run): ReadonlySet<string> => {
+  const [total, ...listed] = ask(spawn, [
+    `repos/${repository}/actions/runs/${id}/artifacts?per_page=100`,
+    '--jq',
+    '.total_count, (.artifacts[] | "\\(.name)\\t\\(.expired)")',
+  ]).split('\n');
+  if (total !== String(listed.length)) throw new Error('the artifacts are not all listed');
+  return new Set(
+    listed.flatMap((line) => {
+      const [name = '', expired] = line.split('\t');
+      return expired === 'false' ? [name] : [];
+    }),
+  );
+};
+
+/**
+ * Whether main's push of `commit` can take the measurements of the queue's run of it instead of its own (D-472): the same
+ * commit, measured once. The queue compared it with the commit the entry was built on, so that commit must have passed on
+ * main itself: promoted over a base that did not, the base's regression would become what the next change is held to (#73).
+ * Every leg that took numbers must have kept them, and a leg keeps them only when they held against main's history: a
+ * machine so slow that main had to be measured beside it (D-443) feeds no history, and main measures.
+ *
+ * A light entry was not measured and has no code to be: main keeps its base's baseline. Whatever is not certain is measured.
+ */
+export const queueMeasurements = (
+  environment: Readonly<Record<string, string | undefined>>,
+  spawn: Run,
+): QueueMeasurements => {
+  let settled = false;
+  const refused = (why: string): QueueMeasurements => ({ settled, verdict: { refused: why } });
+  if (environment['REUSE'] === 'off') return refused('the switch CI_PROOF_REUSE is off');
+  const repository = environment['REPOSITORY'] ?? '';
+  try {
+    const run = newestRun(repository, environment['COMMIT'] ?? '', 'merge_group', spawn);
+    if (run === '') return refused('the queue has no run of this commit');
+    const jobs = jobsOf(repository, run, spawn);
+    if (jobs.get('verify')?.conclusion !== 'success') {
+      return refused(`the queue's run ${run} did not pass`);
+    }
+    settled = ran(jobs, 'modules') && ran(jobs, 'mutations-changed');
+    const branch = ask(spawn, [`repos/${repository}/actions/runs/${run}`, '--jq', '.head_branch']);
+    const base = QUEUE_BRANCH.exec(branch)?.[2];
+    if (base === undefined) return refused(`the queue's run ${run} does not say its base`);
+    if (!provedOnMain(repository, base, spawn)) {
+      return refused(`the commit the queue compared with, ${base}, did not pass on main`);
+    }
+    if (wasLight(jobs)) return { settled, verdict: { run, measured: false, legs: [] } };
+    const missing = ['browser', 'api-measurements', 'cohort-measurements'].find(
+      (name) => !ran(jobs, name),
+    );
+    if (missing !== undefined) {
+      return refused(`${missing} did not run and pass in the queue's run ${run}`);
+    }
+    const legs = [...jobs].flatMap(([name, job]) => {
+      const [, project, shard] = MEASURING_LEG.exec(name) ?? [];
+      return project !== undefined && job.measured ? [{ project, shard: Number(shard) }] : [];
+    });
+    const kept = artifactsOf(repository, run, spawn);
+    const lost = legs.find((leg) => !kept.has(measurementsOf(leg)));
+    if (lost !== undefined) {
+      return refused(`the queue's run ${run} kept no ${measurementsOf(lost)}`);
+    }
+    return { settled, verdict: { run, measured: true, legs } };
+  } catch (error) {
+    return refused(
+      `GitHub could not be read: ${error instanceof Error ? error.message : 'unknown'}`,
+    );
+  }
+};
+
 /** The lines CI reads: written to `GITHUB_OUTPUT` when there is one, and returned. */
 export const main = (
   environment: Readonly<Record<string, string | undefined>>,
@@ -543,6 +649,7 @@ export const main = (
   let light = false;
   let reuse = false;
   let measured = false;
+  const forMain: string[] = [];
   if (event === 'pull_request') {
     light = isLight(filesWithPatches(repository, environment['NUMBER'] ?? '', spawn));
   } else if (event === 'merge_group') {
@@ -564,11 +671,26 @@ export const main = (
     }
   } else if (event === 'push' && environment['BRANCH'] === 'main') {
     reuse = reuses(repository, environment['COMMIT'] ?? '', spawn);
+    const { settled, verdict } = queueMeasurements(environment, spawn);
+    // A light entry has a run and nothing to promote: main's baseline stays its base's.
+    const promoted = 'run' in verdict && verdict.measured ? verdict : { run: '', legs: [] };
+    measured = 'run' in verdict;
+    forMain.push(
+      `settled=${String(settled)}`,
+      `promote=${promoted.run}`,
+      `legs=${JSON.stringify(promoted.legs)}`,
+    );
+    console.error(
+      'run' in verdict
+        ? `scope — the queue's run ${verdict.run} ${verdict.measured ? 'measured this commit' : 'found no code to measure in this commit'}: main does not measure it`
+        : `scope — main measures: ${verdict.refused}`,
+    );
   }
   const lines = [
     `light=${String(light)}`,
     `reuse=${String(reuse)}`,
     `measured=${String(measured)}`,
+    ...forMain,
   ].join('\n');
   const output = environment['GITHUB_OUTPUT'];
   if (output !== undefined) appendFileSync(output, `${lines}\n`);

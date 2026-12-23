@@ -3,6 +3,7 @@
 *Amended by D-399: main also reuses the merge queue's run of its very commit, and a pull request run in which a job only reused a proof is no proof for main.*
 *Amended by D-409: a light pull request also skips the browser, module-cell and measurement jobs; the merge queue runs them.*
 *Amended by D-469: a merge queue entry with the very tree of its pull request is proved by that pull request's run, on stricter terms than main's.*
+*Amended by D-472: main does not measure a commit the merge queue measured, nor run its module matrix and mutations again; the queue's numbers become main's baselines.*
 
 **Decided under the owner's standing instruction to decide and proceed**, from the request that a merge take minutes and a release ten, without raising the risk. A pull request took 26 minutes, all of it the `schema` job's coverage run of 29,889 tests (the browser suites, 10–12 minutes, ran beside it); main then ran the same 26 minutes again on a commit whose content a pull request had just passed, and the release's own pull request, which changes a version and some notes, paid it a third time. Measured, not guessed: there is no single slow test (the largest file is 6% of the time); the suite is simply large.
 

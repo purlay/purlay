@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--remeasure] [--needs-main | --main <folder>]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--remeasure] [--needs-main | --main <folder> | --promote]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -24,6 +24,10 @@
  * verdict (`--main <folder>`) fails a number only if it is also past the limit of main's own number there: a slow machine
  * slows main as much, a slower change is slower than main wherever it runs. Main measured nothing there is a failure, and a
  * run cleared by main is never kept, so the history stays what normal runners measure.
+ *
+ * **Main does not measure again a commit the merge queue measured** (D-472): `--promote` takes the queue's numbers into
+ * main's history as main's own would be, after whatever main has kept since. It is no verdict, the queue gave that: numbers
+ * past the limit of the history by now are left out of it and fail nothing.
  */
 import { appendFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
@@ -534,6 +538,11 @@ export const main = async (
       : [];
   lines = [...said, ...lines];
   if (!regressed || last.missing) return { lines, code: regressed ? 1 : 0 };
+  if (args.includes('--promote')) {
+    const left =
+      'not kept: past the limit of the history, which stays what ordinary runners measured (D-443)';
+    return { lines: [...lines, left], code: 0 };
+  }
   if (asking) {
     const next = 'the numbers regressed: main is measured on this runner next, and judges them';
     return { lines: [...lines, next], code: 0, outputs: { main: 'true' } };

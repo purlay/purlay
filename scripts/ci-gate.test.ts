@@ -15,7 +15,10 @@ const results = (
   touched = 'true',
   touchedModules = 'true',
   touchedMutations = 'true',
-  scoped: { light: string; reuse: string; measured?: string } = { light: 'false', reuse: 'false' },
+  scoped: { light: string; reuse: string; measured?: string; settled?: string } = {
+    light: 'false',
+    reuse: 'false',
+  },
 ): string =>
   JSON.stringify({
     scope: { result: over.scope ?? 'success', outputs: scoped },
@@ -258,6 +261,42 @@ describe('the gate', () => {
     }
   });
 
+  describe('main’s push of a commit the queue ran (D-472)', () => {
+    const settled = { light: 'false', reuse: 'true', measured: 'true', settled: 'true' };
+    const left = {
+      static: 'skipped',
+      schema: 'skipped',
+      'schema-area': 'skipped',
+      'module-suites': 'skipped',
+      browser: 'skipped',
+      'api-measurements': 'skipped',
+      'cohort-measurements': 'skipped',
+      modules: 'skipped',
+      'mutations-changed': 'skipped',
+    };
+
+    test('passes with everything the queue ran left out', () => {
+      expect(judge(results(left, 'true', 'true', 'true', settled))).toEqual([]);
+    });
+
+    test('refuses the modules’ and the mutations’ jobs left out without that word, or by a scope that failed', () => {
+      for (const job of ['modules', 'mutations-changed'] as const) {
+        for (const said of ['false', '']) {
+          expect(
+            judge(results(left, 'true', 'true', 'true', { ...settled, settled: said })),
+            `${job} '${said}'`,
+          ).toContain(`${job} ended skipped`);
+        }
+        expect(
+          judge(results({ ...left, scope: 'failure' }, 'true', 'true', 'true', settled)),
+        ).toContain(`${job} ended skipped`);
+        expect(
+          judge(results({ ...left, [job]: 'failure' }, 'true', 'true', 'true', settled)),
+        ).toEqual([`${job} ended failure`]);
+      }
+    });
+  });
+
   describe('a queue entry its pull request’s run proved (D-469)', () => {
     const proved = { light: 'false', reuse: 'true', measured: 'true' };
     const left = {
@@ -404,11 +443,13 @@ describe('the verify job in ci.yml', () => {
     expect(job.match(/^\s+if:/gm)).toHaveLength(1);
   });
 
-  test('the mutations job is skipped by the output of `changes` the gate reads, and by nothing else', () => {
+  test('the mutations job is skipped by the outputs of `changes` and `scope` the gate reads, and by nothing else', () => {
     const mutations =
       /^ {2}mutations-changed:\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/m.exec(workflow)?.[1] ?? '';
-    expect(mutations).toMatch(/^ {4}needs: changes$/m);
-    expect(mutations).toMatch(/^ {4}if: needs\.changes\.outputs\.mutations == 'true'$/m);
+    expect(mutations).toMatch(/^ {4}needs: \[changes, scope\]$/m);
+    expect(mutations).toMatch(
+      /^ {4}if: needs\.changes\.outputs\.mutations == 'true' && needs\.scope\.outputs\.settled != 'true'$/m,
+    );
     expect(workflow).toContain('mutations: ${{ steps.paths.outputs.mutations }}');
   });
 

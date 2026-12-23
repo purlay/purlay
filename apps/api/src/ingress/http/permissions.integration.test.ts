@@ -1,12 +1,21 @@
 /**
- * Every role-gated action, as every role (`ARCHITECTURE.md` §7.4, #74). Each request is made in a
- * workspace of its own with an owner, an admin, a member and the person or message acted on, so no
- * case depends on another's outcome. The table is `testing/permissions.ts`; this is its proof.
+ * Every role-gated action, as every role (`ARCHITECTURE.md` §7.4, #74). The workspace, with an owner,
+ * an admin, a member and the person and message acted on, is made once; each case acts on it in
+ * a transaction that is rolled back, so no case depends on another's outcome. The table is
+ * `testing/permissions.ts`; this is its proof.
  *
  * @needs-modules chat
  */
-import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import {
+  CLONE_HOOK_MS,
+  DROP_HOOK_MS,
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  withRollback,
+  type ClonedDatabase,
+  type Executor,
+} from '@purlay/db';
 import { messageId, type UserRole } from '@purlay/types';
 import { createApp } from './app';
 import { fixedClock } from '../../platform/clock';
@@ -22,10 +31,6 @@ import {
   companyCatalogueDns,
   type CompanyCatalogueIds,
 } from '../../testing/company-catalogue';
-
-afterAll(async () => {
-  await closeIntegrationDatabase();
-});
 
 const clock = fixedClock(NOW);
 
@@ -105,6 +110,27 @@ const aWorld = async (db: Executor): Promise<World> => {
   });
   expect(sent.status).toBe(201);
   return { ...world, channelId, messageId: id };
+};
+
+// A database of its own (D-228): the world is committed there once, and no other file sees it or waits for it.
+let own: ClonedDatabase;
+let made: Omit<World, 'db'>;
+
+beforeAll(async () => {
+  own = await cloneIntegrationDatabase();
+  made = await own.db.transaction().execute(aWorld);
+}, CLONE_HOOK_MS);
+
+afterAll(async () => {
+  await own.drop();
+  await closeIntegrationDatabase();
+}, DROP_HOOK_MS);
+
+/** Runs a case on the world as it was made, in a transaction that is rolled back. */
+const inTheWorld = async (body: (world: World) => Promise<void>): Promise<void> => {
+  await withRollback(async (db) => {
+    await body({ ...made, db });
+  }, own.db);
 };
 
 /** The owner's mailed invitation; delivery is complete so this test judges permission to retry it. */
@@ -655,8 +681,7 @@ describe('integration: every role-gated action, as every role', () => {
     for (const role of ['owner', 'admin', 'member'] as const) {
       const allowed = entry.allowed[role];
       test(`${name}: ${role} is ${allowed ? 'allowed' : 'refused, 403'}`, async () => {
-        await withRollback(async (db) => {
-          const world = await aWorld(db);
+        await inTheWorld(async (world) => {
           const act = ACTIONS[name];
           if (act === undefined) throw new Error(`no request for ${name}`);
           const response = await act(world, world.people[role]);
@@ -728,16 +753,15 @@ describe('integration: every administrative write is on the trail, once', () => 
       name === 'resend an invitation recipient' || name === 'create a named guest invitation';
     const expected = twoRows ? 2 : reads ? 0 : 1;
     test(`${name}: ${twoRows ? 'two rows' : reads ? 'no row' : 'one row'}`, async () => {
-      await withRollback(async (db) => {
-        const world = await aWorld(db);
+      await inTheWorld(async (world) => {
         const act = ACTIONS[name];
         if (act === undefined) throw new Error(`no request for ${name}`);
-        const before = await rows(db, world.workspaceId);
+        const before = await rows(world.db, world.workspaceId);
         const response = await act(world, world.people.owner);
         expect(response.ok).toBe(true);
         // What an action does on the way (making a link to revoke it) is counted by the action's own case.
         const setUp = SET_UP_ROWS[name] ?? 0;
-        expect((await rows(db, world.workspaceId)) - before - setUp).toBe(expected);
+        expect((await rows(world.db, world.workspaceId)) - before - setUp).toBe(expected);
       });
     });
   }
@@ -749,12 +773,11 @@ describe('integration: every administrative write is on the trail, once', () => 
  */
 describe('integration: the trail names the session that acted', () => {
   test('an administrative write over HTTP records the caller’s session', async () => {
-    await withRollback(async (db) => {
-      const world = await aWorld(db);
+    await inTheWorld(async (world) => {
       const act = ACTIONS['make an invitation link'];
       if (act === undefined) throw new Error('no request');
       expect((await act(world, world.people.admin)).ok).toBe(true);
-      const [row] = await db
+      const [row] = await world.db
         .selectFrom('audit_log')
         .select(['action', 'session_id'])
         .where('workspace_id', '=', world.workspaceId)

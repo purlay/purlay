@@ -7,18 +7,18 @@ import {
   closeIntegrationDatabase,
   type ClonedDatabase,
 } from '@purlay/db';
-import { systemClock } from '../../platform/clock';
-import { withoutRequest } from '../../platform/logging';
-import { CLIENT_ADDRESS_HEADER } from '../../modules/auth/better-auth';
-import { createCompanyConnection } from '../../modules/workspaces/identity/connections';
-import { aTestAuth } from '../../testing/signed-in';
-import { countStatements } from '../../testing/statement-counter';
-import { aUserRow } from '../../testing/users';
-import { testDependencies } from '../../testing/doubles';
-import { signInCompanyNative, enableCompanyNative } from '../../testing/company-native-auth';
-import { OIDC_STUB_CREDENTIALS } from '../../testing/oidc-stub';
-import { measureCompanySocketLatency } from '../../testing/company-volume-sockets';
-import { createApp } from './app';
+import { systemClock } from '../platform/clock';
+import { withoutRequest } from '../platform/logging';
+import { CLIENT_ADDRESS_HEADER } from '../modules/auth/better-auth';
+import { createCompanyConnection } from '../modules/workspaces/identity/connections';
+import { aTestAuth } from '../testing/signed-in';
+import { countStatements } from '../testing/statement-counter';
+import { aUserRow } from '../testing/users';
+import { testDependencies } from '../testing/doubles';
+import { signInCompanyNative, enableCompanyNative } from '../testing/company-native-auth';
+import { OIDC_STUB_CREDENTIALS } from '../testing/oidc-stub';
+import { measureCompanySocketLatency } from '../testing/company-volume-sockets';
+import { createApp } from '../ingress/http/app';
 
 let clone: ClonedDatabase;
 beforeAll(async () => {

@@ -4,13 +4,13 @@ export const ANNOUNCEMENT_TESTS = 'apps/api/src/ingress/http/announcement.integr
 
 export const SEARCH_TESTS = ['apps/api/src/features/chat/search/search.integration.test.ts'];
 
-export const SOCKET_TESTS = ['apps/api/src/realtime/sockets.integration.test.ts'];
+export const SOCKET_TESTS = ['apps/api/src/ingress/ws/sockets.integration.test.ts'];
 
 export const SESSIONS_TESTS = 'apps/api/src/modules/auth/sessions.integration.test.ts';
 
 export const AUTH_TESTS = 'apps/api/src/ingress/http/auth.integration.test.ts';
 
-export const BOOT_TESTS = 'apps/api/src/platform/migrate-on-start.integration.test.ts';
+export const BOOT_TESTS = 'apps/api/src/system/migrate-on-start.integration.test.ts';
 
 export const RUNTIME_UNIT_TESTS = 'apps/api/src/modules/setup/runtime.test.ts';
 

@@ -899,10 +899,10 @@ jobs:
   # installed. The database comes from docker-compose.yml so the image is
   # declared in exactly one place. (D-45)
   #
-  # The suite runs as three areas, side by side, each in one process on a runner of its own (D-341): the whole of it
+  # The suite runs as four areas, side by side, each in one process on a runner of its own (D-341): the whole of it
   # on one runner took sixteen minutes, almost all of them tests, and coverage cannot be added up across
-  # processes, so it is divided by area and not by file. Each area's tests are those of `apps/web`, of `scripts`, or
-  # of `apps/api` and `packages` (`scripts/test-area.ts`); `web` needs no service, so its job starts none. An area
+  # processes, so it is divided by area and not by file. Each area's tests are those of `apps/web`, of `scripts`, or of
+  # one part of `apps/api` and `packages` (`scripts/test-area.ts`); `web` needs no service, so its job starts none. An area
   # writes its coverage, and `schema` below holds every file to the floor in the process of the area that owns it.
   schema-area:
     needs: scope
@@ -915,15 +915,13 @@ jobs:
       actions: read
       # The pinned database images, from this repository's registry (D-430).
       packages: read
-    # The `api` area takes 21 to 24 minutes, and on a slow runner 30 cut it off while its tests still ran (2026-12-23).
-    # Back to 30 or below once #2328 has made the area faster. Test timeouts, coverage and performance budgets are not
-    # this limit's business and stay as they are.
-    timeout-minutes: 40
+    # An area takes 13 minutes at most (#2328), and a slow runner has needed half as much again.
+    timeout-minutes: 30
     strategy:
       # Every area says what it found: a failed area must not hide the failures of the others.
       fail-fast: false
       matrix:
-        area: [web, scripts, api]
+        area: [web, scripts, api, projects]
     # Declared once for the job. The development credentials are the compose
     # file's; a test fails if this, the schema check's default and the compose
     # file stop agreeing. The `web` area has no database and is given none.
@@ -948,7 +946,7 @@ jobs:
           bun-version-file: package.json
 
       # The `web` area is not run again on inputs a run GitHub vouches for already passed it on (D-399, `scripts/ci-proof.ts`);
-      # its coverage is then that run's, which `schema` judges as it judges this one's. `api` and `scripts` read the whole
+      # its coverage is then that run's, which `schema` judges as it judges this one's. The others read the whole
       # repository (`module-new.integration.test.ts` copies it, the `scripts` tests read every document), so they always run.
       - id: proof
         if: matrix.area == 'web'

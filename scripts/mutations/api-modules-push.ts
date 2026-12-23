@@ -604,7 +604,7 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     file: 'apps/api/src/modules/push/workspace-access.ts',
     find: 'if (decision.allowed) allowed.add(`${workspaceId}:${id}`);',
     replace: 'if (true) allowed.add(`${workspaceId}:${id}`);',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/modules/push/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-push-final-leased-policy-check-ignored',
@@ -612,6 +612,6 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     file: 'apps/api/src/modules/push/delivery.ts',
     find: "    if (\n      (await currentPushDevice(dependencies, claim)) === undefined ||\n      !(await currentPushSource(dependencies, claim))\n    )\n      return { kind: 'canceled' };",
     replace: '',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/modules/push/workspace-access.integration.test.ts'],
   },
 ];

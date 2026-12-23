@@ -144,7 +144,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and company_proof.directory_id is not distinct from ${directoryId ?? sql<string | null>`(select origin.directory_id from sessions as origin where origin.id = ${sessionId} and origin.user_id = ${userId})`}\n',
     replace: '',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'company-directory-captured-proof-treated-as-manual',
@@ -160,7 +160,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: 'manual_control.blocked_at is not null or not exists (',
     replace: 'false or not exists (',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'company-manual-admission-source-state-ignored',
@@ -168,7 +168,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: "and manual_source.kind = 'manual' and manual_source.state = 'active'",
     replace: "and manual_source.kind = 'manual'",
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'company-membership-inherits-other-workspaces',
@@ -224,7 +224,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and ${sql.ref(`${person}.deleted_at`)} is null\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-domain-retirement-ignored',
@@ -232,7 +232,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and company_domain.revoked_at is null\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-guest-retirement-ignored',
@@ -240,7 +240,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: "    and ${sql.ref(`${member}.access_kind`)} = 'member'\n",
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-pending-retirement-ignored',
@@ -248,7 +248,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: "    and ${sql.ref(`${person}.admission_state`)} = 'approved'\n",
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-proof-retirement-ignored',
@@ -256,7 +256,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and company_proof.revoked_at is null\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-provider-retirement-ignored',
@@ -265,7 +265,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: '    and company_connection.enabled\n',
     replace: '',
     tests: [
-      'apps/api/src/realtime/company-session.integration.test.ts',
+      'apps/api/src/ingress/ws/company-delivery.integration.test.ts',
       'apps/api/src/modules/workspaces/security/company-proof-batch.integration.test.ts',
     ],
   },
@@ -275,7 +275,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and company_connection.authentication_revision = company_proof.authentication_revision\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-suspended-retirement-ignored',
@@ -283,7 +283,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and ${sql.ref(`${person}.suspended_at`)} is null\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-verification-retirement-ignored',
@@ -291,7 +291,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and (not ${sql.ref(`${person}.admission_requires_verified_email`)} or ${sql.ref(`${person}.email_verified`)})\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-workspace-retirement-ignored',
@@ -299,7 +299,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/company-session.ts',
     find: '    and ${sql.ref(`${workspace}.deleted_at`)} is null\n',
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'config-contract-ceiling-gone',

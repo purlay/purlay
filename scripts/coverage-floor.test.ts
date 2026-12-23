@@ -86,8 +86,8 @@ describe('what an area answers for', () => {
     ]);
   });
 
-  test('the same files are the api area’s to answer for only when they are its own', () => {
-    const { judged, elsewhere } = judgeArea('api', files, FLOOR);
+  test('the same files are the projects area’s to answer for only when they are its own', () => {
+    const { judged, elsewhere } = judgeArea('projects', files, FLOOR);
     expect(elsewhere.sort()).toEqual(['apps/web/src/a.ts', 'apps/web/src/weak.ts']);
     expect(judged.shortfalls.map((shortfall) => shortfall.path)).toContain(
       'packages/markdown/src/m.ts',
@@ -106,18 +106,18 @@ describe('a file cannot escape the floor by being loaded only by another area', 
   test('is named when an area loaded it and its owner did not', () => {
     const loaded = new Map<Area, ReadonlySet<string>>([
       ['web', new Set(['apps/web/a.ts', 'packages/markdown/src/m.ts'])],
-      ['api', new Set(['apps/api/src/x.ts'])],
+      ['projects', new Set(['packages/db/src/x.ts'])],
     ]);
     const elsewhere = new Map<Area, readonly string[]>([['web', ['packages/markdown/src/m.ts']]]);
     expect(unjudged(loaded, elsewhere)).toEqual([
-      'packages/markdown/src/m.ts: loaded by the web tests and not by the api tests that own it, so it is judged nowhere',
+      'packages/markdown/src/m.ts: loaded by the web tests and not by the projects tests that own it, so it is judged nowhere',
     ]);
   });
 
   test('is not named when its owner loaded it too', () => {
     const loaded = new Map<Area, ReadonlySet<string>>([
       ['web', new Set(['packages/markdown/src/m.ts'])],
-      ['api', new Set(['packages/markdown/src/m.ts'])],
+      ['projects', new Set(['packages/markdown/src/m.ts'])],
     ]);
     expect(unjudged(loaded, new Map([['web', ['packages/markdown/src/m.ts']]]))).toEqual([]);
   });
@@ -128,6 +128,7 @@ describe('the areas are the whole suite', () => {
     'apps/web/a.test.ts',
     'apps/web/b.test.ts',
     'apps/api/c.test.ts',
+    'apps/api/d.test.ts',
     'packages/d.test.ts',
     'scripts/e.test.ts',
   ];
@@ -142,9 +143,10 @@ describe('the areas are the whole suite', () => {
       ['web', summary('web', web)],
       ['scripts', summary('scripts', scripts)],
       ['api', summary('api', api)],
+      ['projects', summary('projects', 1)],
     ]);
 
-  test('three areas that each ran exactly the files they own are whole', () => {
+  test('areas that each ran exactly the files they own are whole', () => {
     expect(checkAreas(all(), tests)).toEqual([]);
   });
 
@@ -228,10 +230,11 @@ describe('the command, which is what CI runs', () => {
   const whole = (): Partial<Record<Area, Handed>> => ({
     web: good('web', 1, covered('apps/web/src/a.ts')),
     scripts: good('scripts', 1, covered('scripts/d.ts')),
-    api: good('api', 2, covered('apps/api/src/b.ts') + covered('packages/markdown/src/m.ts')),
+    api: good('api', 1, covered('apps/api/src/b.ts')),
+    projects: good('projects', 1, covered('packages/markdown/src/m.ts')),
   });
 
-  test('passes three whole areas over the floor', () => {
+  test('passes the whole areas over the floor', () => {
     expect(run(checkout(whole()))).toBe(0);
   });
 
@@ -245,7 +248,7 @@ describe('the command, which is what CI runs', () => {
     expect(run(checkout(whole()), undefined)).toBe(0);
   });
 
-  test('passes a file the web tests load and the api tests, which own it, cover', () => {
+  test('passes a file the web tests load and the projects tests, which own it, cover', () => {
     const areas = whole();
     areas.web = good(
       'web',
@@ -257,11 +260,7 @@ describe('the command, which is what CI runs', () => {
 
   test('fails a doctored report whose file is under the floor in its own area', () => {
     const areas = whole();
-    areas.api = good(
-      'api',
-      2,
-      covered('apps/api/src/b.ts') + record('packages/markdown/src/m.ts', [1, 0, 0, 0], 2, 2),
-    );
+    areas.projects = good('projects', 1, record('packages/markdown/src/m.ts', [1, 0, 0, 0], 2, 2));
     expect(run(checkout(areas))).toBe(1);
   });
 
@@ -273,7 +272,7 @@ describe('the command, which is what CI runs', () => {
 
   test('fails a file only another area’s tests loaded, which its own area never ran', () => {
     const areas = whole();
-    areas.api = good('api', 2, covered('apps/api/src/b.ts'));
+    areas.projects = good('projects', 1, covered('packages/db/src/c.ts'));
     areas.web = good(
       'web',
       1,
@@ -284,7 +283,7 @@ describe('the command, which is what CI runs', () => {
 
   test('fails when an area dropped a file, even though everything it did run is covered', () => {
     const areas = whole();
-    areas.api = good('api', 1, covered('apps/api/src/b.ts'));
+    areas.api = good('api', 0, covered('apps/api/src/b.ts'));
     expect(run(checkout(areas))).toBe(1);
   });
 

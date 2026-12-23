@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { NOW } from '../testing/doubles';
 import { aWorkspaceRow } from '../testing/facts';
+import { endAccessToA, governedWorkspaces } from '../testing/governed-workspaces';
 import { enableTestPush } from '../testing/push-config';
 import { KEYS } from '../testing/push-service';
 import { aSession, aSignedInUser } from '../testing/signed-in';
@@ -95,6 +96,38 @@ describe('integration: capturing APNs push work', () => {
           apns_session_id: recipient.sessionId,
         },
       ]);
+    });
+  });
+
+  test('a workspace with an access policy has a push only for the devices whose session it has admitted', async () => {
+    await withRollback(async (db) => {
+      const f = await governedWorkspaces(db);
+      const elsewhere = await aSession(db, f.clock, f.userId);
+      await register(db, f.source.sessionId, 'cc01');
+      await register(db, elsewhere.sessionId, 'cc02');
+      const devicesOf = async (work: PushWork): Promise<readonly (string | null)[]> => {
+        const rows = await db
+          .selectFrom('push_deliveries')
+          .innerJoin('push_intents', 'push_intents.id', 'push_deliveries.intent_id')
+          .select('push_deliveries.apns_session_id')
+          .where('push_intents.source_id', '=', work.sourceId)
+          .orderBy('push_deliveries.apns_session_id')
+          .execute();
+        return rows.map((row) => row.apns_session_id);
+      };
+      const now = f.clock.now();
+      const governed = notice(f.userId, f.a.workspaceId, now);
+      const open = notice(f.userId, await aWorkspaceRow(db), now);
+      await enqueuePush(db, now, [governed, open], undefined, scope);
+      expect(await devicesOf(governed)).toEqual([f.source.sessionId]);
+      expect(await devicesOf(open)).toEqual([f.source.sessionId, elsewhere.sessionId].sort());
+
+      await endAccessToA(f);
+      const ended = notice(f.userId, f.a.workspaceId, now);
+      const other = notice(f.userId, f.b.workspaceId, now);
+      await enqueuePush(db, now, [ended, other], undefined, scope);
+      expect(await devicesOf(ended)).toEqual([]);
+      expect(await devicesOf(other)).toEqual([f.source.sessionId]);
     });
   });
 

@@ -16,9 +16,9 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
-import { systemClock } from './platform/clock';
-import { publishFact } from './platform/outbox';
-import { redisUrlForTests } from './testing/redis';
+import { systemClock } from '../platform/clock';
+import { publishFact } from '../platform/outbox';
+import { redisUrlForTests } from '../testing/redis';
 import {
   aClusterNamespace,
   eventually,
@@ -27,8 +27,8 @@ import {
   startClusterNode,
   untilReady,
   type ClusterNode,
-} from './testing/cluster-node';
-import { aPublishWorld, aWorkspaceRow, NOTE_CREATED, NOTES, WIKI } from './testing/facts';
+} from '../testing/cluster-node';
+import { aPublishWorld, aWorkspaceRow, NOTE_CREATED, NOTES, WIKI } from '../testing/facts';
 
 /**
  * A process boots (config, pool, Redis, the module set and migration check) in a couple of seconds on an idle machine; the budget

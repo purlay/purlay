@@ -9,20 +9,20 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId, type RevokedReason, type ServerFrame } from '@purlay/types';
-import { createApp } from '../ingress/http/app';
-import { fixedClock } from '../platform/clock';
-import { createLogger } from '../platform/logging';
-import { nobodyActive } from '../platform/attention';
-import { atomicallyOn } from '../platform/transactions';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
-import { testDependencies, NOW } from '../testing/doubles';
-import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
-import { aUniqueSlug } from '../testing/users';
-import { inProcessEventBus } from './bus';
-import { inMemoryPresenceRegistry } from './presence';
-import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from './rate-limiter';
-import { routeFrame } from './router';
-import { chatFrameHandlers } from '../features/chat/frames';
+import { createApp } from '../http/app';
+import { fixedClock } from '../../platform/clock';
+import { createLogger } from '../../platform/logging';
+import { nobodyActive } from '../../platform/attention';
+import { atomicallyOn } from '../../platform/transactions';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import { testDependencies, NOW } from '../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { aUniqueSlug } from '../../testing/users';
+import { inProcessEventBus } from '../../realtime/bus';
+import { inMemoryPresenceRegistry } from '../../realtime/presence';
+import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { routeFrame } from '../../realtime/router';
+import { chatFrameHandlers } from '../../features/chat/frames';
 
 afterAll(async () => {
   await closeIntegrationDatabase();

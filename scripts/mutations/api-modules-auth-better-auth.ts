@@ -739,7 +739,7 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     find: '    await sessionsEnded(ended);\n  };\n\n  /**\n   * After a route on which',
     replace:
       '    await sessionsEnded([...ended, keeping.sessionId]);\n  };\n\n  /**\n   * After a route on which',
-    tests: ['apps/api/src/realtime/sockets.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
   },
   {
     id: 'password-change-ends-others-though-refused',

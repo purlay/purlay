@@ -8,20 +8,20 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { CLOSE_CODES, messageId, parseServerMessage, type ServerFrame } from '@purlay/types';
-import { systemClock } from '../platform/clock';
-import { NO_LOG, userTopic } from '../platform/events';
-import { signInCompanyNative } from '../testing/company-native-auth';
-import { aRoom } from '../testing/rooms';
-import { inProcessEventBus } from './bus';
-import { createSocketHub, OUTBOUND_HIGH_WATER_MARK } from './hub';
-import { companyFrameProjector } from '../features/chat/channels/company-delivery';
-import { startLivenessSweep } from './liveness';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
-import { channelFor } from '../features/chat/channels/channels';
-import { requireChannelById } from '../features/chat/channels/guard';
-import { sendMessage } from '../features/chat/messages/messages';
-import { workspaceAccessStatus } from '../modules/workspaces/security/access';
-import { requireWorkspaceSecurityMembership } from '../platform/tenancy';
+import { systemClock } from '../../platform/clock';
+import { NO_LOG, userTopic } from '../../platform/events';
+import { signInCompanyNative } from '../../testing/company-native-auth';
+import { aRoom } from '../../testing/rooms';
+import { inProcessEventBus } from '../../realtime/bus';
+import { createSocketHub, OUTBOUND_HIGH_WATER_MARK } from '../../realtime/hub';
+import { companyFrameProjector } from '../../features/chat/channels/company-delivery';
+import { startLivenessSweep } from '../../realtime/liveness';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import { channelFor } from '../../features/chat/channels/channels';
+import { requireChannelById } from '../../features/chat/channels/guard';
+import { sendMessage } from '../../features/chat/messages/messages';
+import { workspaceAccessStatus } from '../../modules/workspaces/security/access';
+import { requireWorkspaceSecurityMembership } from '../../platform/tenancy';
 
 let clone: ClonedDatabase;
 beforeAll(async () => {

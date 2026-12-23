@@ -51,7 +51,7 @@ export const API_INGRESS_WS: readonly Mutation[] = [
     file: 'apps/api/src/ingress/ws/socket.ts',
     find: '                  push: dependencies.push,\n',
     replace: '',
-    tests: ['apps/api/src/realtime/sockets.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
   },
   {
     id: 'redis-bus-gap-not-acted-on',
@@ -67,7 +67,7 @@ export const API_INGRESS_WS: readonly Mutation[] = [
     file: 'apps/api/src/ingress/ws/socket.ts',
     find: '    total: dependencies.config.SOCKET_MAX_CONNECTIONS,\n',
     replace: '    total: 2_000,\n',
-    tests: ['apps/api/src/realtime/socket-limits.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/socket-limits.integration.test.ts'],
   },
   {
     id: 'socket-cap-only-at-the-door',
@@ -75,7 +75,7 @@ export const API_INGRESS_WS: readonly Mutation[] = [
     file: 'apps/api/src/ingress/ws/socket.ts',
     find: '      if (identity !== undefined && hub.connectionsOf(identity.userId) > limits.perUser) {\n',
     replace: '      if (identity !== undefined && false) {\n',
-    tests: ['apps/api/src/realtime/socket-limits.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/socket-limits.integration.test.ts'],
   },
   {
     id: 'socket-presence-kept-without-chat',

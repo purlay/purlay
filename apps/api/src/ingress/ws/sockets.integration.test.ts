@@ -36,9 +36,9 @@ import {
   ServerFrame,
   TYPING_TTL_MS,
 } from '@purlay/types';
-import { createApp, type Dependencies, type HttpApplication } from '../ingress/http/app';
-import { SOCKET_FRAME_BUDGET } from './rate-limiter';
-import { REPLAY_BYTES_MAX } from '../features/chat/messages/replay';
+import { createApp, type Dependencies, type HttpApplication } from '../http/app';
+import { SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { REPLAY_BYTES_MAX } from '../../features/chat/messages/replay';
 import { createConnection } from 'node:net';
 import {
   aManualTimers,
@@ -46,17 +46,17 @@ import {
   aRecordingOutbox,
   testConfig,
   testDependencies,
-} from '../testing/doubles';
-import { tokenDigest } from '../platform/tokens';
-import { fixedClock } from '../platform/clock';
-import { requireWorkspaceMembership } from '../platform/tenancy';
-import { atomicallyOn } from '../platform/transactions';
-import { storeUpload } from '../modules/attachments/uploads';
-import { aMemoryStore } from '../testing/storage';
-import { SESSION_COOKIE } from '../platform/cookies';
-import { aSession, aSignedInUser } from '../testing/signed-in';
-import { aUniqueSlug } from '../testing/users';
-import type { PushSender } from '../modules/push/sender';
+} from '../../testing/doubles';
+import { tokenDigest } from '../../platform/tokens';
+import { fixedClock } from '../../platform/clock';
+import { requireWorkspaceMembership } from '../../platform/tenancy';
+import { atomicallyOn } from '../../platform/transactions';
+import { storeUpload } from '../../modules/attachments/uploads';
+import { aMemoryStore } from '../../testing/storage';
+import { SESSION_COOKIE } from '../../platform/cookies';
+import { aSession, aSignedInUser } from '../../testing/signed-in';
+import { aUniqueSlug } from '../../testing/users';
+import type { PushSender } from '../../modules/push/sender';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);

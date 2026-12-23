@@ -84,7 +84,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: '        socket?.company !== undefined &&\n        (await auth.sessionAuthority',
     replace: '        false &&\n        (await auth.sessionAuthority',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-socket-delivery-source-unfenced',
@@ -92,7 +92,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: "                if (authority?.companyWorkspaceId !== identity.workspaceId) return 'ended';",
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-socket-live-before-replay-ack',
@@ -100,7 +100,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: '      socket?.company !== undefined &&\n      socket.holding !== undefined &&',
     replace: '      false &&\n      socket.holding !== undefined &&',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-socket-projection-bypassed',
@@ -108,7 +108,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: "    if (identity === undefined || frame.event === 'SESSION_ENDED') {",
     replace: '    if (true) {',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-socket-projection-bytes-unbounded',
@@ -116,7 +116,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: '    if (queue.bytes + bytes + (socket.projected?.bytes ?? 0) > OUTBOUND_HIGH_WATER_MARK) {',
     replace: '    if (false) {',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-socket-sweep-retirement-ignored',
@@ -124,7 +124,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/liveness.ts',
     find: "        .where(\n          companySessionAllowsWorkspace('sessions', sql<string>`sessions.company_workspace_id`),\n        )\n",
     replace: '',
-    tests: ['apps/api/src/realtime/company-session.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'door-names-a-chat-table',
@@ -537,18 +537,18 @@ export const API_REALTIME: readonly Mutation[] = [
   {
     id: 'module-set-fixture-shares-its-control-cluster',
     why: 'The unrelated control API enters the tested cluster, so its presence contaminates mismatch and cleanup assertions.',
-    file: 'apps/api/src/realtime/module-set.redis.integration.test.ts',
+    file: 'apps/api/src/system/module-set.redis.integration.test.ts',
     find: "`mset-other-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`",
     replace: 'testNamespace',
-    tests: ['apps/api/src/realtime/module-set.redis.integration.test.ts'],
+    tests: ['apps/api/src/system/module-set.redis.integration.test.ts'],
   },
   {
     id: 'module-set-fixture-uses-the-developers-namespace',
     why: 'Spawned fixture APIs enter the default Redis cluster instead of the fixture-owned namespace and interfere with unrelated nodes.',
-    file: 'apps/api/src/realtime/module-set.redis.integration.test.ts',
+    file: 'apps/api/src/system/module-set.redis.integration.test.ts',
     find: '      REDIS_KEY_PREFIX: namespace,\n',
     replace: '',
-    tests: ['apps/api/src/realtime/module-set.redis.integration.test.ts'],
+    tests: ['apps/api/src/system/module-set.redis.integration.test.ts'],
   },
   {
     id: 'module-set-ignored-fields-unsaid',
@@ -687,7 +687,7 @@ export const API_REALTIME: readonly Mutation[] = [
     find: '          byUser.delete(socket.userId);\n          presence?.left(socket.userId);\n        } else byUser.set(socket.userId, remaining);\n',
     replace:
       '          byUser.delete(socket.userId);\n        } else byUser.set(socket.userId, remaining);\n        presence?.left(socket.userId);\n',
-    tests: ['apps/api/src/realtime/sockets.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
   },
   {
     id: 'presence-stop-keeps-claims',
@@ -797,7 +797,7 @@ export const API_REALTIME: readonly Mutation[] = [
     replace: "        code: 'INTERNAL',\n",
     tests: [
       'apps/api/src/realtime/replay-gate.test.ts',
-      'apps/api/src/realtime/replay-concurrency.integration.test.ts',
+      'apps/api/src/ingress/ws/replay-concurrency.integration.test.ts',
     ],
   },
   {
@@ -808,7 +808,7 @@ export const API_REALTIME: readonly Mutation[] = [
     replace: '    const result = await work();\n    turns.release();\n    return result;\n',
     tests: [
       'apps/api/src/realtime/replay-gate.test.ts',
-      'apps/api/src/realtime/replay-concurrency.integration.test.ts',
+      'apps/api/src/ingress/ws/replay-concurrency.integration.test.ts',
     ],
   },
   {
@@ -830,7 +830,7 @@ export const API_REALTIME: readonly Mutation[] = [
   {
     id: 'scratch-fixture-drops-unowned',
     why: 'A fixture whose creation failed drops the pre-existing database in teardown.',
-    file: 'apps/api/src/realtime/module-set.redis.integration.test.ts',
+    file: 'apps/api/src/system/module-set.redis.integration.test.ts',
     find: 'if (created.length > 0) await dropDatabases(created);',
     replace: 'await dropDatabases([NAME, OUTSIDE_NAME]);',
     tests: ['apps/api/src/testing/scratch-ownership.integration.test.ts'],
@@ -880,7 +880,7 @@ export const API_REALTIME: readonly Mutation[] = [
     replace: '    if (false) {',
     tests: [
       'apps/api/src/realtime/hub.test.ts',
-      'apps/api/src/realtime/sockets.integration.test.ts',
+      'apps/api/src/ingress/ws/sockets.integration.test.ts',
     ],
   },
   {
@@ -892,7 +892,7 @@ export const API_REALTIME: readonly Mutation[] = [
       "    if (queue.bytes + bytes > OUTBOUND_HIGH_WATER_MARK) {\n      socket.ending = true;\n      socket.connection.close(CLOSE_CODES.SESSION_ENDED, 'resync');",
     tests: [
       'apps/api/src/realtime/hub.test.ts',
-      'apps/api/src/realtime/sockets.integration.test.ts',
+      'apps/api/src/ingress/ws/sockets.integration.test.ts',
     ],
   },
   {
@@ -929,7 +929,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/router.ts',
     find: '          await recordWorkspaceActivity(\n            { database, clock, lifetime: dependencies.sessionLifetime },\n            {\n              context: await requireWorkspaceSecurityMembership(\n                database,\n                identity.userId,\n                parsed.payload.workspaceId,\n              ),\n              sessionId: identity.sessionId,\n            },\n          );',
     replace: '          void 0;',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/realtime/active-workspace.integration.test.ts'],
   },
   {
     id: 'workspace-live-denial-retires-other-workspaces',
@@ -938,7 +938,7 @@ export const API_REALTIME: readonly Mutation[] = [
     find: '    releaseChannels(socketId, retired);\n    for (const id of retired) {',
     replace:
       '    releaseChannels(socketId, [...(socket.channels?.keys() ?? [])]);\n    for (const id of retired) {',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-final-source-check-ignored',
@@ -946,7 +946,7 @@ export const API_REALTIME: readonly Mutation[] = [
     file: 'apps/api/src/realtime/hub.ts',
     find: 'if (workspaceFrame !== undefined && content) {',
     replace: 'if (false) {',
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
     id: 'workspace-live-hint-closes-other-workspaces',
@@ -955,6 +955,6 @@ export const API_REALTIME: readonly Mutation[] = [
     find: "    if (frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true) {\n      if (workspaceFrame !== undefined) {",
     replace:
       "    if (frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true) {\n      if (false) {",
-    tests: ['apps/api/src/realtime/workspace-access.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
 ];

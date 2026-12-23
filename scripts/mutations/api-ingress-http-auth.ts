@@ -157,7 +157,7 @@ export const API_INGRESS_HTTP_AUTH: readonly Mutation[] = [
     file: 'apps/api/src/ingress/http/auth.ts',
     find: "    [publication('SESSION_ENDED', () => publishUserDeleted(bus, clock, erased.userId))],\n",
     replace: '    [],\n',
-    tests: ['apps/api/src/realtime/sockets.integration.test.ts'],
+    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
   },
   {
     id: 'erasure-never-revokes-github-authorization',

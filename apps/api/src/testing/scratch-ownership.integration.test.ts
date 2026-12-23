@@ -121,7 +121,7 @@ describe('integration: scratch database ownership', () => {
             '--isolate',
             '--preload',
             preload,
-            new URL('../realtime/module-set.redis.integration.test.ts', import.meta.url).pathname,
+            new URL('../system/module-set.redis.integration.test.ts', import.meta.url).pathname,
           ],
           {
             cwd: root,

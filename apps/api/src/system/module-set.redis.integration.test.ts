@@ -20,7 +20,7 @@ import { bunRedisClient, connectRedis } from '../platform/redis';
 import { createLogger } from '../platform/logging';
 import { redisNames } from '../platform/redis-names';
 import { redisUrlForTests } from '../testing/redis';
-import { NODE_TTL_MS } from './module-set';
+import { NODE_TTL_MS } from '../realtime/module-set';
 
 const testNamespace = `mset-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const outsideNamespace = `mset-other-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;

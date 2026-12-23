@@ -22,7 +22,12 @@ import {
 } from '../../testing/doubles';
 import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
 import { offlinePresence } from '../../realtime/online';
+import type { Auth } from '../../modules/auth/better-auth';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import type { FrameProjection } from '../../platform/ports/channel-delivery';
 import type { PresenceAnnouncer } from '../../platform/ports/presence';
+import { inProcessBackplane, type Backplane, type InspectableEventBus } from '../../realtime/bus';
+import { channelTopic } from '../../platform/events';
 import { createSocketLifecycle, type SocketDependencies } from './socket';
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
@@ -122,6 +127,124 @@ describe('a socket whose identity cannot be read when it opens', () => {
     expect(Value.Check(ServerFrame, sent[0])).toBe(true);
     expect(sent[0]).toMatchObject({ event: 'ERROR', data: { code: 'DATABASE_UNAVAILABLE' } });
     expect(closed).toEqual([{ code: CLOSE_CODES.TOO_BUSY, reason: 'failed-to-open' }]);
+  });
+});
+
+describe('an open socket', () => {
+  /** A connection whose session was signed out between the upgrade and the read that opens it. */
+  const signedOut = async (
+    more: Partial<Pick<SocketDependencies, 'backplane' | 'frameProjection'>> = {},
+  ): Promise<{
+    readonly lifecycle: ReturnType<typeof createSocketLifecycle>;
+    readonly socket: Parameters<ReturnType<typeof createSocketLifecycle>['open']>[0];
+    readonly sent: unknown[];
+    readonly closed: { code: number; reason: string }[];
+  }> => {
+    const auth = {
+      api: { getSession: () => Promise.resolve(null) },
+      sessionHeaders: (headers: Headers) => Promise.resolve(headers),
+      sessionLifetime: NO_SESSION_LIFETIME,
+    } as unknown as Auth;
+    const lifecycle = createSocketLifecycle({
+      config: testConfig(),
+      auth,
+      database: aDatabaseThatMustNotBeTouched(),
+      clock,
+      log: aRecordingLogger().log,
+      userWrites: inProcessRateLimiter(clock, SOCKET_FRAME_BUDGET),
+      attention: nobodyActive,
+      frameProjection: undefined,
+      ...more,
+    });
+    const sent: unknown[] = [];
+    const closed: { code: number; reason: string }[] = [];
+    const socket = {
+      id: 's1',
+      raw: Object.assign(
+        {
+          send: (payload: string): number => {
+            sent.push(JSON.parse(payload));
+            return payload.length;
+          },
+        },
+        { getBufferedAmount: (): number => 0 },
+      ),
+      data: { request: new Request('https://purlay.test/ws') },
+      close: (code: number, reason: string): void => {
+        closed.push({ code, reason });
+      },
+    };
+    await lifecycle.open(socket);
+    return { lifecycle, socket, sent, closed };
+  };
+
+  test('whose session has ended is served no frame: it is closed as signed out, and nothing is read for it', async () => {
+    const { lifecycle, socket, sent, closed } = await signedOut();
+    const told = sent.length;
+    const before = closed.length;
+    lifecycle.message(socket, { id: crypto.randomUUID(), op: 'PING', payload: {} });
+    await lifecycle.settled();
+    expect(sent).toHaveLength(told);
+    expect(closed.slice(before)).toEqual([
+      { code: CLOSE_CODES.SESSION_ENDED, reason: 'signed-out' },
+    ]);
+    lifecycle.closeAll();
+  });
+
+  test('is told to come back when the shared bus may have missed frames, so it replays them from its cursors', async () => {
+    let missed: (() => void) | undefined;
+    const shared = inProcessBackplane();
+    const backplane: Backplane = {
+      ...shared,
+      node: (deliver, log, onGap) => {
+        missed = onGap;
+        return shared.node(deliver, log, onGap);
+      },
+    };
+    const { lifecycle, closed } = await signedOut({ backplane });
+    const before = closed.length;
+    missed?.();
+    expect(closed.slice(before)).toEqual([{ code: CLOSE_CODES.RESTARTING, reason: 'resync' }]);
+    lifecycle.closeAll();
+  });
+
+  test('hears nothing more of a channel once its access to it is revoked, whichever node said so', async () => {
+    let bus: InspectableEventBus | undefined;
+    const shared = inProcessBackplane();
+    const backplane: Backplane = {
+      node: (deliver, log, onGap) => {
+        bus = shared.node(deliver, log, onGap);
+        return bus;
+      },
+    };
+    const { lifecycle } = await signedOut({ backplane });
+    const [kept, revoked] = [crypto.randomUUID(), crypto.randomUUID()];
+    bus?.subscribe(channelTopic(kept), 's1');
+    bus?.subscribe(channelTopic(revoked), 's1');
+    const before = bus?.size().topics ?? 0;
+    const elsewhere = shared.node(() => undefined, aRecordingLogger().log);
+    await elsewhere.publish(channelTopic(revoked), {
+      event: 'ACCESS_REVOKED',
+      data: { channelIds: [revoked] },
+      ts: clock.now().getTime(),
+    });
+    expect(bus?.size().topics).toBe(before - 1);
+    // The one that went is the revoked one: listening to the other again adds nothing.
+    expect(bus?.subscribe(channelTopic(kept), 's1')).toBe(false);
+    expect(bus?.subscribe(channelTopic(revoked), 's1')).toBe(true);
+    lifecycle.closeAll();
+  });
+
+  test('has its frames checked by how long a session lives now, not when the server started', async () => {
+    let lifetime: Parameters<FrameProjection>[0]['lifetime'] | undefined;
+    const frameProjection: FrameProjection = (source) => {
+      lifetime = source.lifetime;
+      const unasked = (): Promise<never> => Promise.reject(new Error('no frame was sent'));
+      return { companyFrame: unasked, workspaceFrame: unasked };
+    };
+    const { lifecycle } = await signedOut({ frameProjection });
+    expect(lifetime?.()).toEqual(NO_SESSION_LIFETIME);
+    lifecycle.closeAll();
   });
 });
 

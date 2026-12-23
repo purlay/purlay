@@ -7,26 +7,26 @@
  * message at the exact point the old order lost one, rather than sleeping and
  * hoping to land there.
  */
-import { nobodyActive } from '../platform/attention';
+import { nobodyActive } from '../../platform/attention';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
-import { createApp } from '../ingress/http/app';
-import { aTestAuth, aSignedInUser, type SignedInUser } from '../testing/signed-in';
-import { testDependencies } from '../testing/doubles';
-import { missedIn } from '../features/chat/messages/messages';
-import { fixedClock } from '../platform/clock';
-import { channelTopic, publishAccessRevoked, userTopic } from '../platform/events';
-import { createLogger } from '../platform/logging';
-import { atomicallyOn } from '../platform/transactions';
-import { aUniqueSlug } from '../testing/users';
-import { inProcessEventBus, type InspectableEventBus } from './bus';
-import { createSocketHub, type SocketHub } from './hub';
-import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from './rate-limiter';
-import { inMemoryPresenceRegistry } from './presence';
-import { routeFrame, type RouterDependencies } from './router';
-import { chatFrameHandlers, chatFrames } from '../features/chat/frames';
-import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
+import { createApp } from '../http/app';
+import { aTestAuth, aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { testDependencies } from '../../testing/doubles';
+import { missedIn } from '../../features/chat/messages/messages';
+import { fixedClock } from '../../platform/clock';
+import { channelTopic, publishAccessRevoked, userTopic } from '../../platform/events';
+import { createLogger } from '../../platform/logging';
+import { atomicallyOn } from '../../platform/transactions';
+import { aUniqueSlug } from '../../testing/users';
+import { inProcessEventBus, type InspectableEventBus } from '../../realtime/bus';
+import { createSocketHub, type SocketHub } from '../../realtime/hub';
+import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
+import { inMemoryPresenceRegistry } from '../../realtime/presence';
+import { routeFrame, type RouterDependencies } from '../../realtime/router';
+import { chatFrameHandlers, chatFrames } from '../../features/chat/frames';
+import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
 
 afterAll(async () => {
   await closeIntegrationDatabase();

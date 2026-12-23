@@ -1,5 +1,7 @@
 # D-341. The suite runs as three areas, side by side, and each file is held to the floor in the process of its own area — amends D-228
 
+*Amended by D-493: the `api` area is two, `api` and `projects`, divided by folder.*
+
 **Decided (the owner, 2026-11-26).** `schema` was the long pole of every pull request again: 1,425 s for 30,222 tests in
 1,081 files on 2026-11-26, in a run that took 17 minutes from the push, with 15 s of setup and 2–12 s of queue around
 it. D-228 measured 460 s on 2026-10-31 and rejected sharding because the per-file coverage floor needs the merged

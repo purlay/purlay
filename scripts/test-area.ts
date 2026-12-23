@@ -2,8 +2,9 @@
  * What `scripts/test-all.ts` and `scripts/coverage-floor.ts` share about running the suite by area (D-341): which
  * area a test file and a source file belong to, which area a run is, and the coverage floor `bunfig.toml` holds.
  *
- * CI runs the suite as three areas side by side, each in one `bun test` process: `web` (`apps/web`), `scripts`
- * (`scripts`, and the files that belong to no area) and `api` (`apps/api` and `packages`). A file's tests are
+ * CI runs the suite as four areas side by side, each in one `bun test` process: `web` (`apps/web`), `scripts`
+ * (`scripts`, and the files that belong to no area), and the API with the packages as two, `projects` and `api`
+ * (`OWNERS` says which folder is whose, and nothing else does). A file's tests are
  * those of its own area, and the floor is judged on the one process that ran them, where Bun merges what its
  * workers measured: lcov from different processes cannot be added up (no function identity, and what a process
  * counts as found depends on what it ran), which is why the suite is divided by area and not by file.
@@ -18,16 +19,31 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The areas the suite is divided into, in the order CI lists them. */
-export const AREAS = ['web', 'scripts', 'api'] as const;
+export const AREAS = ['web', 'scripts', 'api', 'projects'] as const;
 export type Area = (typeof AREAS)[number];
 
-/** Which area owns a path, by its first directories. A path outside every prefix is not owned: see `ownerOf`. */
+/**
+ * Which area owns a path: the first folder here that holds it. A path outside every folder is not owned: see `ownerOf`.
+ *
+ * The API and the packages take twice as long as one job should, so they are two areas of about the same time (D-493). The
+ * line is drawn by folder, so that a new test file has its area by where it is, and a folder nobody named is `api`'s. Each file
+ * meets the floor on the tests of its own area: a folder moves only with the tests its files need. So chat and the server's own
+ * code stay with the HTTP and socket tests that cover them (`ingress/`), and what is covered by the tests beside it is here:
+ * projects, push, the socket hub (`realtime/`), and the tests of the whole server that are about no one file (`system/`:
+ * several processes, or a volume).
+ */
 const OWNERS: readonly { readonly prefix: string; readonly area: Area }[] = [
   { prefix: 'apps/web/', area: 'web' },
+  { prefix: 'apps/api/src/features/projects/', area: 'projects' },
+  { prefix: 'apps/api/src/modules/push/', area: 'projects' },
+  { prefix: 'apps/api/src/realtime/', area: 'projects' },
+  { prefix: 'apps/api/src/system/', area: 'projects' },
+  { prefix: 'apps/api/src/testing/', area: 'projects' },
+  { prefix: 'apps/api/src/cli/', area: 'projects' },
   { prefix: 'apps/api/', area: 'api' },
-  // The shared packages are tested with the API: the API's tests are what exercise `packages/db`, the contract
+  // The shared packages are tested with a part of the API: its tests are what exercise `packages/db`, the contract
   // types and the Markdown engine as they are used, and each file of them meets the floor on those and its own.
-  { prefix: 'packages/', area: 'api' },
+  { prefix: 'packages/', area: 'projects' },
   { prefix: 'scripts/', area: 'scripts' },
 ];
 

@@ -1,9 +1,9 @@
 /**
  * The areas of a run by area put together, and every file held to the floor in the process of its own area (D-341).
  *
- * CI runs the suite as three areas (`PURLAY_TEST_AREA`, `scripts/test-all.ts`), each in one process on a runner of
+ * CI runs the suite as four areas (`PURLAY_TEST_AREA`, `scripts/test-all.ts`), each in one process on a runner of
  * its own, under a configuration with the floor at zero. Each writes lcov and a `summary.json` to
- * `coverage/area-<name>/`. This reads all three and does what one run did by itself, without adding any lcov
+ * `coverage/area-<name>/`. This reads them all and does what one run did by itself, without adding any lcov
  * up (lcov from different processes cannot be: Bun's says how many functions a file has and how many ran, not which,
  * and what a process counts as found depends on what it ran):
  *

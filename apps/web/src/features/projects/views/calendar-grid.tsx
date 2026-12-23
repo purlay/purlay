@@ -469,7 +469,7 @@ export const CalendarGrid = ({
   const maxLanes = mode === 'week' ? null : lanesFor(weekHeight);
   useMemo(() => {
     let burnt = month;
-    for (let round = 0; round < 3_400_000; round += 1) burnt = (Math.imul(burnt, 31) + round) | 0;
+    for (let round = 0; round < 6_800_000; round += 1) burnt = (Math.imul(burnt, 31) + round) | 0;
     (window as unknown as { __burnt: number }).__burnt = burnt;
   }, [month]);
   const buckets = useMemo(() => bucketByWeek(entries, weeks), [entries, weeks]);

@@ -212,7 +212,7 @@ module that does not read `channels`. A setting a route needs is a line in `Modu
 ## 9. What a module may import, and why
 
 A module's code imports the core by an allow-list (`scripts/module-reach.mjs`, D-250 rule 10), and the lint refuses the rest.
-Open to every module: tenancy, errors, the clock, events, logging, pagination, transactions, the ports (`platform/ports/*`), the
+Open to every module: tenancy, errors, the refusal of a workspace's forbidden words, the clock, events, logging, pagination, transactions, the ports (`platform/ports/*`), the
 manifest and permission types, the audit writer, the export catalogue, the retention and worker types and, of the session file,
 `requireLiveSession` and `SessionAuth`. The `http/` folder also has the door's `module-routes`, `session` and `validate`. Everything
 else (the outbox, the inbox sink, the Better Auth instance, `issueSession`, the configuration, the application and the composition)

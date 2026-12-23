@@ -40,6 +40,8 @@ import {
   type ChannelContext,
 } from './guard';
 import { AppError } from '../../../platform/errors';
+import { refuseForbiddenWords } from '../../../platform/forbidden-words';
+import { forbiddenWordsIn } from './forbidden-words';
 import {
   requireFullMembership,
   requireWorkspaceMembership,
@@ -124,6 +126,11 @@ export const updateChannel = async (
       update: null,
     };
   }
+  // What is new alone: a topic written before its word was forbidden does not hold up a rename (D-480).
+  refuseForbiddenWords(await forbiddenWordsIn(executor, context.workspaceId), {
+    name: name === current.name ? null : name,
+    topic: topic === current.topic ? null : topic,
+  });
   let delegatedPosting = false;
   if (onlyAdminsPost !== current.onlyAdminsPost) {
     const currentMember = await requireWorkspaceMembership(

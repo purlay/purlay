@@ -16,6 +16,8 @@ const BASE = [
   ['platform/errors'],
   ['platform/events'],
   ['platform/fact-consumers'],
+  // A module holds what its people write for others to the workspace's list (D-480); how a word is found is the core's.
+  ['platform/forbidden-words', ['refuseForbiddenWords']],
   ['platform/like-pattern'],
   ['platform/logging'],
   ['platform/module-budget'],

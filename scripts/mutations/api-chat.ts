@@ -341,6 +341,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/http/followed.integration.test.ts'],
   },
   {
+    id: 'forbidden-word-scheduled',
+    why: 'a scheduled message with a forbidden word is refused only when it is due (D-480 §3)',
+    file: 'apps/api/src/features/chat/scheduled/scheduled.ts',
+    find: '  refuseForbiddenWords(forbidden, { content: input.content });\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/messages/forbidden-words.integration.test.ts'],
+  },
+  {
     id: 'github-token-checked-before-the-role',
     why: 'a member makes this server ask GitHub about any token they type (#884)',
     file: 'apps/api/src/features/chat/http/github-integration.ts',

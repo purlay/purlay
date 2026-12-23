@@ -18,6 +18,8 @@ import {
   updateMemberRole,
   readWorkspace,
   updateWorkspace,
+  readForbiddenWordList,
+  updateForbiddenWords,
   updateUrgentMessages,
   updateWorkspaceTimeZone,
   readRetentionSetting,
@@ -82,6 +84,16 @@ export const workspaceRoutes = (
       '/api/workspaces/:workspaceId',
       async ({ request, params, body }) =>
         await updateWorkspace(sending, request, params.workspaceId, body),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/forbidden-words',
+      async ({ request, params }) =>
+        await readForbiddenWordList(dependencies, request, params.workspaceId),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/forbidden-words',
+      async ({ request, params, body }) =>
+        await updateForbiddenWords(dependencies, request, params.workspaceId, body),
     )
     .put(
       '/api/workspaces/:workspaceId/urgent-messages',

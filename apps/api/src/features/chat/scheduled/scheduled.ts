@@ -9,6 +9,8 @@ import {
   type ScheduledMessageList,
 } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
+import { refuseForbiddenWords } from '../../../platform/forbidden-words';
+import { forbiddenWordsOf } from '../channels/forbidden-words';
 import type { Clock } from '../../../platform/clock';
 import { requireWithinScheduleWindow } from '../schedule-window';
 import {
@@ -94,9 +96,9 @@ export const scheduleMessage = async (
   if (!Value.Check(Uuid, scheduledId)) throw scheduledNotFound();
   await requireChannelMember(transaction, context, 'Join the channel before scheduling a message.');
   // Serializes the per-person, per-workspace bound, including creates with different ids.
-  await transaction
+  const { forbidden_words: forbidden } = await transaction
     .selectFrom('workspace_members')
-    .select('user_id')
+    .select(forbiddenWordsOf('workspace_members').as('forbidden_words'))
     .where('workspace_id', '=', context.workspaceId)
     .where('user_id', '=', userId)
     .forUpdate()
@@ -121,6 +123,8 @@ export const scheduleMessage = async (
       details: { fields: { content: 'words or an attachment' } },
     });
   }
+  // Now, and again when its time comes, by the send itself (D-480).
+  refuseForbiddenWords(forbidden, { content: input.content });
   readBody(input.content);
   if (input.parentId !== undefined) {
     const parent = await requireThreadContextById(transaction, userId, input.parentId);

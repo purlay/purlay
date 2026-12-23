@@ -133,6 +133,15 @@ const aTenant = async (
   const channelId = await created(
     await call(db, 'POST', `/api/workspaces/${workspaceId}/channels`, cookie, { name: 'ops' }),
   );
+  // Its own id is the word it does not allow, so a list that answered another workspace's would be seen to.
+  const forbidding = await call(
+    db,
+    'PATCH',
+    `/api/workspaces/${workspaceId}/forbidden-words`,
+    cookie,
+    { add: [workspaceId] },
+  );
+  if (!forbidding.ok) throw new Error(`the seeded word was refused: ${await forbidding.text()}`);
   // A root with one reply, so every message endpoint the owner crosses has something to
   // succeed on: a thread to read, one that can be resolved, one that can be reopened.
   // An image the root carries, and an upload not sent yet: every attachment endpoint has one to

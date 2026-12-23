@@ -264,7 +264,7 @@ the browser's own learns the structure from two places and nothing else.
 - **Which modules this server runs: `GET /api/me`.** `modules` is the ids the server runs, `[]` for the core alone; it is
   `ModuleId[]`, the ids the bundle's server knew. `GET /api/client`, before sign-in, names none (D-255 §5) and has no `modules` field: a
   signed-out screen needs none. Its `capabilities` flags `scheduledMessages`, `messageReminders`, `personalMessageDeletion`, `personBlocking` and `contentReports`
-  are true only where chat runs, and are all it says before a session exists.
+  are true only where chat runs, and are all it says before a session exists. So is `forbiddenWords` (D-480).
 
 **Ignore what you do not know.** A server may run a module this client was built before, so `modules` may hold an id that is not
 in the client's `ModuleId`, and the socket may send an event the client has no case for. Decode `modules` element by element and
@@ -488,6 +488,8 @@ an instance-administrator role this product does not have.
 | ○ | `GET` | `/api/workspaces/:workspaceId` | member |
 | ○ | `PATCH` | `/api/workspaces/:workspaceId` | admin — `{ name }` (`UpdateWorkspaceRequest`); answers the `Workspace`. The name only: the slug is its address and stays (D-124). The same name is `200` and changes nothing; a member is `403 FORBIDDEN`. On the audit trail with the name before and after; each member's sockets are told `WORKSPACE_UPDATED` and read their memberships again |
 | ○ | `PUT` | `/api/workspaces/:workspaceId/urgent-messages` | owner/admin — `SetUrgentMessagesRequest { enabled }` → `UrgentMessagesSetting { enabled }` (D-337). Defaults to enabled. Members receive `403 FORBIDDEN`; outsiders receive `404 WORKSPACE_NOT_FOUND`. A change records `workspace.urgent_messages_changed` with the previous and new values and sends `WORKSPACE_UPDATED` to members after commit so they read their memberships again. Repeating the same value returns it without writing or sending an event |
+| ○ | `GET` | `/api/workspaces/:workspaceId/forbidden-words` | owner/admin — `ForbiddenWords { words }`, the words the workspace does not allow (D-480), as they were spelled, in alphabetical order; at most `FORBIDDEN_WORDS_MAX`, so not paged. Members receive `403 FORBIDDEN`; outsiders `404 WORKSPACE_NOT_FOUND`. *Forbidden words*, below |
+| ○ | `PATCH` | `/api/workspaces/:workspaceId/forbidden-words` | owner/admin — `ChangeForbiddenWordsRequest { add?, remove?, starter? }` → `ForbiddenWords`, the whole list after it. What is taken off goes first; a word already there, in any spelling that is the same word, is not added twice, and one that is not there is taken off without a word. `starter: true` adds the server's own short list in Turkish and English. An entry of fewer than two letters is `400 VALIDATION_FAILED` on `add`; past the bound `409 FORBIDDEN_WORDS_LIMIT`; either changes nothing. A change records `workspace.forbidden_words_changed`, with how many and never which |
 | ○ | `PUT` | `/api/workspaces/:workspaceId/time-zone` | owner/admin — `SetWorkspaceTimeZoneRequest { timeZone }` → `WorkspaceTimeZoneSetting { timeZone, effectiveTimeZone }` (D-375): the zone the workspace's days are read in (the day a project's change is recorded on, a finish's days late, the daily date check). An IANA name the server's runtime knows, answered as it spells it (`europe/istanbul` is `Europe/Istanbul`); `null` clears it, and the days are read in UTC; `effectiveTimeZone` is the zone they are read in now, as the server resolved it. Anything else is `400 VALIDATION_FAILED` on `timeZone`. Members and guests receive `403 FORBIDDEN`; outsiders receive `404 WORKSPACE_NOT_FOUND`. A change takes the workspace's row first, records `workspace.time_zone_changed` with `from` and `to` (a side left out is no zone) and sends `WORKSPACE_UPDATED` to members after commit; each `Membership` carries the setting as `timeZone` (`null` when unset) and the zone the workspace's days are read in, resolved by the server, as `effectiveTimeZone` (the setting, else UTC; a client never works it out from a viewer's or a browser's zone, r5 O1). Repeating the same zone returns it without writing or sending an event |
 | ○ | `POST` | `/api/workspaces/:workspaceId/deletion` | owner — `DeleteWorkspaceRequest`, `{ confirm }`, the workspace's name typed exactly (compared in one Unicode form) → `WorkspaceDeletion`, `{ workspace, purgeAt }` (D-242). From that moment the workspace is gone for everybody: every route of it is `404 WORKSPACE_NOT_FOUND`, it leaves `memberships`, every socket watching one of its channels is sent `ACCESS_REVOKED` and each member `WORKSPACE_UPDATED`; sessions are untouched. Its owners see it in `/api/me`'s `scheduledDeletions` until `purgeAt`, `WORKSPACE_DELETION_GRACE_DAYS` later, when `purge:workspaces` erases its content. Recorded as `workspace.deletion_requested` with `purgeAt`. Asked again, the same answer and nothing recorded. Another name is `400 VALIDATION_FAILED` on `confirm`; an admin or a member `403 FORBIDDEN`; once the erasure has begun `409 WORKSPACE_DELETION_STARTED` |
 | ○ | `DELETE` | `/api/workspaces/:workspaceId/deletion` | owner, any of them — `204`: the deletion taken back within the grace period, the workspace as it was for everybody; recorded as `workspace.deletion_cancelled`, and each member is sent `WORKSPACE_UPDATED`. Nothing to take back is `204` again, recording nothing. An admin or a member `403 FORBIDDEN`; once the erasure has begun `409 WORKSPACE_DELETION_STARTED`; once it is done, `404 WORKSPACE_NOT_FOUND` (D-242) |
@@ -1063,6 +1065,23 @@ Health endpoints expose no version, no dependency detail and no counts — they 
    that decides its channel-visibility test. (D-21, D-34, D-63, D-64)
 4. The handler validates, calls exactly one service, and serializes. No business logic in
    ingress. (`ARCHITECTURE.md` §1)
+
+### Forbidden words
+
+`capabilities.forbiddenWords` says the server does this (D-480). It holds a write of a person's to their workspace's list:
+
+- **What it covers.** `POST /api/channels/:channelId/messages` and `MESSAGE_SEND`, a direct message's too; an edit;
+  `PUT …/scheduled-messages/:id`; a channel's `name` and `topic`, when it is made and when they change.
+- **The refusal** is `400 FORBIDDEN_WORD` with `details: { field, word }`: `field` is `content`, `name` or `topic`, and `word`
+  the entry as the list spells it, which may not be how the writer wrote it. Over the socket it is the `ERROR` answering the
+  send. Nothing is written. Tell the writer which word it was and give them their text back: the same text is refused again.
+- **A scheduled message** whose word was forbidden after it was written fails when it is due, with the code as its `failureCode`.
+- **What was written before stays**, its retry with the same id is answered as ever, and an edit of it has to leave the word out.
+- **A match** is a whole word, or for a phrase its words one after the other, in any case and through look-alike letters, digits
+  and signs, stretched or spelled-out letters and Markdown's marks. `i` and `ı` are two letters, as `o` and `ö` are; a bare
+  capital `I` is either.
+
+A client need not hold the list, and cannot unless its person keeps it: only the server decides.
 
 ### Scheduled messages
 

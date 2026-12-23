@@ -17,6 +17,7 @@ import {
   CreateWorkspaceRequest,
   DeleteWorkspaceRequest,
   SetDeepWorkRequest,
+  ChangeForbiddenWordsRequest,
   SetUrgentMessagesRequest,
   SetWorkspaceTimeZoneRequest,
   type AuditPage,
@@ -27,6 +28,7 @@ import {
   type ModuleId,
   type Membership,
   type Workspace,
+  type ForbiddenWords,
   type UrgentMessagesSetting,
   type WorkspaceTimeZoneSetting,
   type WorkspaceDeletion,
@@ -47,6 +49,7 @@ import {
   renameWorkspace,
   workspaceIn,
 } from '../../modules/workspaces/workspaces';
+import { changeForbiddenWords, readForbiddenWords } from '../../modules/workspaces/forbidden-words';
 import { setUrgentMessages } from '../../modules/workspaces/urgent-messages';
 import { setWorkspaceTimeZone } from '../../modules/workspaces/time-zone';
 import { requireLiveSession } from '../../modules/auth/sessions';
@@ -274,6 +277,34 @@ export const updateWorkspace = async (
     ],
   ]);
   return workspace;
+};
+
+/** `GET /api/workspaces/:workspaceId/forbidden-words` — the words it does not allow, for whoever keeps the list (D-480). */
+export const readForbiddenWordList = async (
+  dependencies: WorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<ForbiddenWords> => {
+  const { userId } = await requireSession(dependencies.auth, request);
+  const context = await requireWorkspaceMembership(dependencies.database, userId, workspaceId);
+  return await readForbiddenWords(dependencies.database, context);
+};
+
+/** `PATCH /api/workspaces/:workspaceId/forbidden-words` — told to nobody's socket: it changes nothing already written. */
+export const updateForbiddenWords = async (
+  dependencies: WorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+  body: unknown,
+): Promise<ForbiddenWords> => {
+  const { database, clock } = dependencies;
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  const change = validated(ChangeForbiddenWordsRequest, body);
+  return await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await changeForbiddenWords(transaction, clock, context, change);
+  });
 };
 
 /** Updates which priorities members may use and refreshes their workspace memberships. */

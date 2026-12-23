@@ -964,6 +964,9 @@ CREATE TABLE workspaces (
     -- The zone its days are read in, an IANA name an owner or admin set or its creator's kept at creation (0139, D-375);
     -- NULL: UTC. The server sends the result with each membership (`effectiveTimeZone`).
     time_zone   VARCHAR(64) CONSTRAINT workspaces_time_zone_named CHECK (time_zone IS NULL OR btrim(time_zone) <> ''),
+    -- What its owners and admins do not allow in a message or a channel's name or topic, as they spelled it; empty until
+    -- they add one. Read by the statement that writes the message, so a send asks nothing more. (0140, D-480)
+    forbidden_words TEXT[] NOT NULL DEFAULT '{}' CONSTRAINT workspaces_forbidden_words_bounded CHECK (cardinality(forbidden_words) <= 500),
 
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -5540,6 +5543,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0137_validate_push_repeat_source.sql  validates the repeat source check after releasing the column-add lock (D-358)
 0138_projects_absorb_issues.sql  the stored id issues becomes projects in grants, suspensions, guests' modules, undelivered facts, notices, push intents and budgets, and the quota kind `projects:items`; history and GitHub's issues untouched  (D-364)
 0139_workspace_time_zone.sql  workspaces.time_zone: the zone the workspace's days are read in, its creator's when made since D-375's r5 amendment, else NULL (UTC) until an owner or admin sets it  (D-375)
+0140_workspace_forbidden_words.sql  workspaces.forbidden_words: the words a workspace does not allow, empty by default; undone by dropping the column  (D-480)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

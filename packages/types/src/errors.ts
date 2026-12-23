@@ -28,6 +28,12 @@ export const ErrorCode = Type.Union([
   // Validation
   Type.Literal('VALIDATION_FAILED'),
   Type.Literal('INVALID_MESSAGE_ID'),
+  /**
+   * What was written holds a word the workspace does not allow (D-480): a message sent, edited or scheduled, or a channel's
+   * name or topic. `details` says in which field and which word of the list it is. Nothing was written; the same request
+   * without the word is accepted. For a scheduled message whose time came, this is its `failureCode`.
+   */
+  Type.Literal('FORBIDDEN_WORD'),
   /** A request body that is not `application/json`. Refused before it is read. (D-80) */
   Type.Literal('UNSUPPORTED_MEDIA_TYPE'),
   /**
@@ -113,6 +119,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('REPORTS_LIMIT'),
   Type.Literal('SCHEDULED_MESSAGE_SENT'),
   Type.Literal('SCHEDULED_MESSAGE_LIMIT'),
+  /** The workspace's list of forbidden words would hold more than `FORBIDDEN_WORDS_MAX` (D-480); nothing was changed. */
+  Type.Literal('FORBIDDEN_WORDS_LIMIT'),
   /** A bookmark that is not there, or in a channel the caller cannot see (D-218, D-34). */
   Type.Literal('BOOKMARK_NOT_FOUND'),
   /** An earlier version of a message that is not there, or not this message's (D-135). */
@@ -479,6 +487,7 @@ export type ErrorCode = Static<typeof ErrorCode>;
 export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   VALIDATION_FAILED: 400,
   INVALID_MESSAGE_ID: 400,
+  FORBIDDEN_WORD: 400,
 
   UNAUTHENTICATED: 401,
   WEBHOOK_SIGNATURE_INVALID: 401,
@@ -522,6 +531,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   REPORTS_LIMIT: 409,
   SCHEDULED_MESSAGE_SENT: 409,
   SCHEDULED_MESSAGE_LIMIT: 409,
+  FORBIDDEN_WORDS_LIMIT: 409,
   BOOKMARK_NOT_FOUND: 404,
   MESSAGE_VERSION_NOT_FOUND: 404,
   INCIDENT_NOT_FOUND: 404,
@@ -872,6 +882,10 @@ export type BlockingLeadRequiredDetails = Static<typeof BlockingLeadRequiredDeta
 export const IdeaDecisionChangedDetails = Type.Object({ eventId: Type.Union([Uuid, Type.Null()]) });
 export type IdeaDecisionChangedDetails = Static<typeof IdeaDecisionChangedDetails>;
 
+/** The field that holds a word the workspace does not allow, and the word as its list spells it (D-480). */
+export const ForbiddenWordDetails = Type.Object({ field: Type.String(), word: Type.String() });
+export type ForbiddenWordDetails = Static<typeof ForbiddenWordDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -883,6 +897,11 @@ export const AppErrorBody = Type.Union([
     code: Type.Literal('VALIDATION_FAILED'),
     message: Type.String(),
     details: ValidationDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('FORBIDDEN_WORD'),
+    message: Type.String(),
+    details: ForbiddenWordDetails,
   }),
   Type.Object({
     code: Type.Literal('LAST_OWNER'),
@@ -972,6 +991,7 @@ export const AppErrorBody = Type.Union([
       Type.Union([
         Type.Literal('VALIDATION_FAILED'),
         Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
+        Type.Literal('FORBIDDEN_WORD'),
         Type.Literal('LAST_OWNER'),
         Type.Literal('STORAGE_QUOTA_EXCEEDED'),
         Type.Literal('SETUP_STEP_REFUSED'),

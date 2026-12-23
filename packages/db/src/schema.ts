@@ -1885,6 +1885,7 @@ export interface Workspaces {
   created_at: Generated<Timestamp>;
   created_by: string | null;
   deleted_at: Timestamp | null;
+  forbidden_words: Generated<string[]>;
   id: Generated<string>;
   name: string;
   purge_started_at: Timestamp | null;

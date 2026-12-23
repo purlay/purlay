@@ -57,6 +57,7 @@ export * from './projects-tree';
 export * from './projects-views';
 export * from './time-zone';
 export * from './find';
+export * from './forbidden-words';
 export * from './releases';
 export * from './server-administration';
 export * from './channel-groups';

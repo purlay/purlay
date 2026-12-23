@@ -30,6 +30,7 @@ const head = [
       time_zone: 'export',
       // Workspace policy for future delivery, managed in settings.
       urgent_messages_enabled: 'omit',
+      forbidden_words: 'omit',
       // The deletion's job (D-242): null in every workspace that can still be exported.
       access_policy_epoch: 'omit',
       purge_started_at: 'omit',

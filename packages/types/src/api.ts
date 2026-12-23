@@ -944,6 +944,8 @@ export const AUDIT_ACTIONS = [
   'message.removed_by_moderator',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  /** The words the workspace does not allow changed (D-480): how many were added and taken off, never which. */
+  'workspace.forbidden_words_changed',
   'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
@@ -1093,6 +1095,7 @@ export const CORE_AUDIT_ACTIONS = [
   'invitation.revoked',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  'workspace.forbidden_words_changed',
   'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
@@ -2185,6 +2188,12 @@ export const ClientCapabilities = Type.Object({
     Type.Boolean({
       description:
         'The server serves /api/me/blocks and marks a blocked person’s messages (D-478).',
+    }),
+  ),
+  forbiddenWords: Type.Optional(
+    Type.Boolean({
+      description:
+        'A workspace may keep a list of words it does not allow, and a write that holds one is FORBIDDEN_WORD.',
     }),
   ),
   notificationTypeFilters: Type.Optional(

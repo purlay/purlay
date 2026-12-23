@@ -23,6 +23,8 @@ import { sql } from '@purlay/db';
 import type { ChatDb, ChatTx } from '../schema';
 import type { Channel } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
+import { refuseForbiddenWords } from '../../../platform/forbidden-words';
+import { forbiddenWordsIn } from './forbidden-words';
 import type { Clock } from '../../../platform/clock';
 import type { ChannelContext } from './guard';
 import { visibleChannelIds } from './guard';
@@ -299,6 +301,10 @@ export const createChannel = async (
   input: NewChannel,
 ): Promise<Channel> => {
   requireFullMembership(context, 'Only a full member can create a channel.');
+  refuseForbiddenWords(await forbiddenWordsIn(executor, context.workspaceId), {
+    name: input.name,
+    topic: input.topic,
+  });
   const taken = await executor
     .selectFrom('channels')
     .select('id')

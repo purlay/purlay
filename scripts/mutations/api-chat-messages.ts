@@ -629,6 +629,22 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/notification-level.integration.test.ts'],
   },
   {
+    id: 'forbidden-word-edited-in',
+    why: 'a message is edited into a forbidden word (D-480 §3)',
+    file: 'apps/api/src/features/chat/messages/edit.ts',
+    find: '  refuseForbiddenWords(row.forbidden_words, { content });\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/messages/forbidden-words.integration.test.ts'],
+  },
+  {
+    id: 'forbidden-word-sent',
+    why: 'a message with a forbidden word is written (D-480 §3)',
+    file: 'apps/api/src/features/chat/messages/messages.ts',
+    find: '  refuseForbiddenWords(inserted.forbidden_words, { content: input.content });\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/messages/forbidden-words.integration.test.ts'],
+  },
+  {
     id: 'fresh-send-attachments-lost',
     why: 'The initial response and publication omit uploads that were linked by this send.',
     file: 'apps/api/src/features/chat/messages/reader.ts',

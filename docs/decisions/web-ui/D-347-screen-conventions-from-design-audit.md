@@ -1,5 +1,7 @@
 # D-347. Screen conventions from the design audit — amends D-209, D-317, D-218
 
+*Amended by D-489: the inbox's, Saved's and Shared's parts are tabs, as a project's views are.*
+
 **Decided (the owner, 2026-11-26).** The design audit of every screen (D-346) changed what several screens show, and
 the auditors asked for each pattern to be written down so the next screen follows it. The owner's own request among
 them: the workspace switcher at the top of the sidebar sat too tight against the edge and the row below.

@@ -87,7 +87,7 @@ interface ListFilterChoice<V extends string> {
   readonly glyph?: GlyphName;
 }
 
-interface ListFilterProps<V extends string> {
+export interface ListFilterProps<V extends string> {
   /** What the choice is about, said as the group is entered; also the name the sliding mark is kept by. */
   readonly label: string;
   readonly value: V;
@@ -100,9 +100,9 @@ interface ListFilterProps<V extends string> {
  * filters, in every list screen alike: the chosen one raised on a sunk track, the raised mark sliding to a
  * new choice as the header's Feed | Open questions does (D-247). On a phone it is the column's width, each
  * choice a finger tall, and the chosen one carries its own fill, as the sliding mark is not drawn there.
- * There the choices share the width and say only their words: a glyph is dropped, the chosen one's word is
- * whole, and a word too long for its share is cut short, rather than the track scrolling sideways with its last
- * choices out of sight (the whole word is still the button's name).
+ * There the choices say only their words, each as wide as its word needs and the rest of the width shared out; a word is
+ * cut short only where the words together are wider than the column (the whole word is still the button's name). A page's own
+ * parts, which may be many, are `PageTabs`, a strip that slides.
  *
  * The segments' corner and the track's add up: a `rounded-md` segment, 4px in on a `rounded-xl` track,
  * is the track's corner drawn again — as the sliding mark is, here and in the header's views.
@@ -128,7 +128,7 @@ export const ListFilter = <V extends string>({
           onChange(choice.value);
         }}
         className={cn(
-          'relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:flex-1 max-narrow:px-2',
+          'relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:flex-auto max-narrow:px-2',
           value === choice.value
             ? 'text-ink max-narrow:min-w-fit max-narrow:border-border-default max-narrow:bg-surface-100 max-narrow:shadow-card'
             : 'text-ink-muted hover:text-ink max-narrow:min-w-0',

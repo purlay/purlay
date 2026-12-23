@@ -57,7 +57,7 @@ test('Shared finds files and links in conversations and follows their live sourc
   const received = page.waitForEvent('download');
   await download.click();
   expect((await received).suggestedFilename()).toBe(filename);
-  await page.getByRole('button', { name: 'Links', exact: true }).click();
+  await page.getByRole('tab', { name: 'Links', exact: true }).click();
   await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
   await expect(page.getByText(`${made.name} confidential`, { exact: true })).toHaveCount(0);
   // One inspection batch covers the existing two themes and a true phone-width composition.

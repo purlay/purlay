@@ -105,8 +105,8 @@ describe('sent', () => {
         },
       },
     );
-    const tabs = within(view.getByRole('group', { name: 'Show' }));
-    await person().click(tabs.getByRole('button', { name: 'Sent' }));
+    const tabs = within(view.getByRole('tablist', { name: 'Show' }));
+    await person().click(tabs.getByRole('tab', { name: 'Sent' }));
     await settle();
     expect(asked).toEqual([{ q: '', senderId: ME.id, before: undefined }]);
     await person().click(view.getByRole('button', { name: /shipped it/ }));
@@ -115,8 +115,8 @@ describe('sent', () => {
 
   const openSent = async (api: Partial<Api>): Promise<Awaited<ReturnType<typeof visit>>> => {
     const view = await visit({}, api);
-    const tabs = within(view.getByRole('group', { name: 'Show' }));
-    await person().click(tabs.getByRole('button', { name: 'Sent' }));
+    const tabs = within(view.getByRole('tablist', { name: 'Show' }));
+    await person().click(tabs.getByRole('tab', { name: 'Sent' }));
     await settle();
     return view;
   };

@@ -99,7 +99,7 @@ test.describe('send later', () => {
     await page.getByRole('button', { name: 'View scheduled' }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${world.slug}/drafts\\?tab=scheduled`));
     const main = page.getByRole('main');
-    await expect(main.getByRole('button', { name: 'Scheduled (1)' })).toBeVisible();
+    await expect(main.getByRole('tab', { name: 'Scheduled (1)' })).toBeVisible();
     await expect(main.getByText(words)).toBeVisible();
     await expect(main.getByText('#ops', { exact: true })).toBeVisible();
 

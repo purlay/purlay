@@ -333,7 +333,7 @@
     {
       "id": "drag-thresholds",
       "gate": "constant",
-      "sites": ["EDGE_PX = 2 in view-bar.tsx", "DRAG_FROM_PX = 4 in view-bar.tsx"],
+      "sites": ["EDGE_PX = 2 in sliding-strip.ts", "DRAG_FROM_PX = 4 in view-bar.tsx"],
       "value": "2, 4 px",
       "reason": "How far a pointer moves before a drag starts, and the edge it reads: thresholds, not drawn lengths.",
       "decision": "D-401"

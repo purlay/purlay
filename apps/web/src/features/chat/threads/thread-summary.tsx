@@ -76,8 +76,9 @@ export const ThreadStatus = ({
     );
   const whenLast =
     summary?.lastReplyAt == null ? '' : format.time(summary.lastReplyAt, new Date(nowMinute));
+  // Replies are news, not a warning: that colour is kept for the question nobody has answered (above).
   return (
-    <span className={cn(PILL, 'bg-warning-subtle text-warning-text')}>
+    <span className={cn(PILL, 'bg-surface-200 text-ink-muted')}>
       <Icon name="open-question" size="sm" />
       <span className="truncate">{t('thread.open', { replies: counted, when: whenLast })}</span>
     </span>
@@ -170,7 +171,7 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
           // As wide as what it says, under the message it belongs to: a full-width row put the status and
           // Show thread at the feed's two edges, a window's width apart (D-177). Its padding hangs in the
           // gutter (`-ml-2`), so it is the pill that starts under the words, not the button round it.
-          '-ml-2 mt-2 flex h-control w-fit max-w-full items-center gap-3 rounded-md px-2 text-label font-medium text-accent-text transition-colors duration-hover ease-standard hover:bg-accent-subtle',
+          'group/thread -ml-2 mt-2 flex h-control w-fit max-w-full items-center gap-3 rounded-md px-2 text-label font-medium text-accent-text transition-colors duration-hover ease-standard hover:bg-accent-subtle',
           // The one open in the panel is marked as such, so the eye finds where it came from.
           open && 'bg-accent-subtle',
         )}
@@ -178,7 +179,12 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
         <ThreadStatus root={root} nowMinute={nowMinute} />
         <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
           {t(open ? 'thread.shown' : 'thread.show')}
-          {threadKey === undefined ? null : <Kbd>{threadKey}</Kbd>}
+          {/* The key is said while the line is in use, not under every message at once; its room is kept. */}
+          {threadKey === undefined ? null : (
+            <span className="inline-flex opacity-0 transition-opacity duration-hover ease-standard group-hover/thread:opacity-100 group-focus-visible/thread:opacity-100">
+              <Kbd>{threadKey}</Kbd>
+            </span>
+          )}
         </span>
       </button>
       {live}

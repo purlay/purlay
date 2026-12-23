@@ -127,7 +127,7 @@ describe('Shared workspace catalogue', () => {
     await person().keyboard('{Enter}');
     await settle();
     expect(asked.at(-1)).toMatchObject({ view: 'files', type: 'pdf', q: 'Policy' });
-    await person().click(view.getByRole('button', { name: /^Links$/ }));
+    await person().click(view.getByRole('tab', { name: /^Links$/ }));
     await settle();
     expect(asked.at(-1)).toMatchObject({ view: 'links', q: 'Policy' });
     expect(asked.at(-1)?.type).toBeUndefined();

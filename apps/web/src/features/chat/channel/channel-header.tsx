@@ -274,7 +274,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
             {/* A space the eye does not need but the text does: what is shown reads as its name. */}
             {openText !== null && ' '}
             {openText !== null && (
-              <span className="text-caption text-warning-text tabular-nums">{openText}</span>
+              <span className="text-caption text-ink-muted tabular-nums">{openText}</span>
             )}
           </Link>
         </SlideTrack>

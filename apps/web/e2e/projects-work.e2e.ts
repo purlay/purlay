@@ -292,7 +292,7 @@ test.describe('work inside a project', () => {
     const alice = await asPerson('alice');
     await alice.goto(`/w/${tenant.slug}/inbox`);
     await shellReady(alice);
-    await alice.getByRole('main').getByRole('button', { name: 'Updates', exact: true }).click();
+    await alice.getByRole('main').getByRole('tab', { name: 'Updates', exact: true }).click();
     const line = alice
       .getByRole('main')
       .getByRole('button', { name: new RegExp(`Doğancan mentioned you on “${title}”`) });

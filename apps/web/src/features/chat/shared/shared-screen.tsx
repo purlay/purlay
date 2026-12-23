@@ -9,7 +9,8 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
-import { ListFilter, listRowClasses } from '../../../ui/list-column';
+import { listRowClasses } from '../../../ui/list-column';
+import { PageTabs } from '../../../ui/page-tabs';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { TextField } from '../../../ui/text-field';
@@ -142,7 +143,7 @@ const SharedView = ({
     );
   return (
     <ListPage title={t('shared.title')}>
-      <ListFilter
+      <PageTabs
         label={t('shared.show')}
         value={filters.view}
         choices={[
@@ -153,75 +154,79 @@ const SharedView = ({
           const { type, ...rest } = filters;
           change({ ...rest, view, ...(view === 'files' && type !== undefined ? { type } : {}) });
         }}
-      />
-      <form
-        role="search"
-        className="flex flex-col gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 px-5 py-4 shadow-card max-narrow:px-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change(filters);
-        }}
       >
-        <TextField
-          label={t('shared.search')}
-          type="search"
-          maxLength={SHARED_SEARCH_MAX}
-          autoComplete="off"
-          value={draft}
-          hint={t(filters.view === 'files' ? 'shared.search.files' : 'shared.search.links')}
-          onChange={(event) => {
-            setDraft(event.target.value);
+        <form
+          role="search"
+          className="flex flex-col gap-3 rounded-xl border-hairline border-border-subtle bg-surface-100 px-5 py-4 shadow-card max-narrow:px-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            change(filters);
           }}
-        />
-        <SharedControls value={filters} onChange={change} />
-        <div className="flex flex-wrap justify-end gap-2">
-          {narrowed && (
+        >
+          <TextField
+            label={t('shared.search')}
+            type="search"
+            maxLength={SHARED_SEARCH_MAX}
+            autoComplete="off"
+            value={draft}
+            hint={t(filters.view === 'files' ? 'shared.search.files' : 'shared.search.links')}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          <SharedControls value={filters} onChange={change} />
+          <div className="flex flex-wrap justify-end gap-2">
+            {narrowed && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  show({ view: filters.view });
+                }}
+              >
+                {t('shared.clear')}
+              </Button>
+            )}
+            <Button type="submit" variant="primary">
+              {t('shared.apply')}
+            </Button>
+          </div>
+        </form>
+        {indexing && (
+          <p role="status" className="text-label text-ink-muted">
+            {t('shared.indexing')}
+          </p>
+        )}
+        {query.data !== undefined && (query.isError || query.isPaused) && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-label text-ink-muted"
+          >
+            <p>{t(query.isPaused ? 'shared.offline' : 'shared.stale')}</p>
             <Button
               variant="ghost"
               onClick={() => {
-                show({ view: filters.view });
+                void query.refetch();
               }}
             >
-              {t('shared.clear')}
+              {t('common.retry')}
             </Button>
-          )}
-          <Button type="submit" variant="primary">
-            {t('shared.apply')}
-          </Button>
-        </div>
-      </form>
-      {indexing && (
-        <p role="status" className="text-label text-ink-muted">
-          {t('shared.indexing')}
-        </p>
-      )}
-      {query.data !== undefined && (query.isError || query.isPaused) && (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-label text-ink-muted">
-          <p>{t(query.isPaused ? 'shared.offline' : 'shared.stale')}</p>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        </div>
-      )}
-      {body}
-      {query.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="secondary"
-            busy={query.isFetchingNextPage}
-            onClick={() => {
-              void query.fetchNextPage();
-            }}
-          >
-            {t('shared.more')}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+        {body}
+        {query.hasNextPage && (
+          <div className="flex justify-center">
+            <Button
+              variant="secondary"
+              busy={query.isFetchingNextPage}
+              onClick={() => {
+                void query.fetchNextPage();
+              }}
+            >
+              {t('shared.more')}
+            </Button>
+          </div>
+        )}
+      </PageTabs>
     </ListPage>
   );
 };

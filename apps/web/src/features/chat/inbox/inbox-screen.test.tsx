@@ -404,14 +404,14 @@ describe('categories on the page (D-208)', () => {
         return Promise.resolve(page(at.types === undefined ? [told(1, 'mention')] : []));
       },
     });
-    const categories = within(view.getByRole('group', { name: 'Category' }));
-    await person().click(categories.getByRole('button', { name: 'Direct' }));
+    const categories = within(view.getByRole('tablist', { name: 'Category' }));
+    await person().click(categories.getByRole('tab', { name: 'Direct' }));
     await settle();
     expect(asked.at(-1)?.types).toBe('direct_message');
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/inbox?category=direct');
     expect(view.getByText('No direct messages')).toBeDefined();
     // Back to All is the bare address, as it always was.
-    await person().click(categories.getByRole('button', { name: 'All' }));
+    await person().click(categories.getByRole('tab', { name: 'All' }));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/inbox');
     expect(view.getByText('words 1')).toBeDefined();
@@ -664,8 +664,8 @@ describe('reading, hardened', () => {
         return Promise.resolve();
       },
     });
-    const categories = within(view.getByRole('group', { name: 'Category' }));
-    await person().click(categories.getByRole('button', { name: 'Mentions' }));
+    const categories = within(view.getByRole('tablist', { name: 'Category' }));
+    await person().click(categories.getByRole('tab', { name: 'Mentions' }));
     await settle();
     await person().click(view.getByRole('button', { name: 'Mark all read' }));
     await settle();

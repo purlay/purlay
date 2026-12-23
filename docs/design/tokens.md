@@ -445,7 +445,7 @@ record that allows it and names it.
 
 ### `drag-thresholds`
 
-- `EDGE_PX = 2 in view-bar.tsx`
+- `EDGE_PX = 2 in sliding-strip.ts`
 - `DRAG_FROM_PX = 4 in view-bar.tsx`
 
 ### `svg-user-units`

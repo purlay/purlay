@@ -576,9 +576,9 @@
     {
       "id": "page-title-under-the-bar",
       "gate": "raw-value",
-      "sites": ["raw-value max-narrow:sr-only in PageTitle"],
+      "sites": ["raw-value not-print:max-narrow:sr-only in PageTitle"],
       "value": "a page's title out of sight on a narrow window",
-      "reason": "Below 900 px the bar over the page says its name; the heading stays the page's one h1 for a screen reader and takes the focus a screen gives it, so it is clipped, not removed.",
+      "reason": "Below 900 px the bar over the page says its name; the heading stays the page's one h1 for a screen reader and takes the focus a screen gives it, so it is clipped, not removed; paper has no bar and shows it.",
       "decision": "D-487"
     },
     {

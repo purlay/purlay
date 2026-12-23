@@ -265,7 +265,7 @@ record that allows it and names it.
 | `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 | `list-key-on-phone` | raw-value | an item's key out of sight on a phone's List row | The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk. | D-458 | 1 |
-| `page-title-under-the-bar` | raw-value | a page's title out of sight on a narrow window | Below 900 px the bar over the page says its name; the heading stays the page's one h1 for a screen reader and takes the focus a screen gives it, so it is clipped, not removed. | D-487 | 1 |
+| `page-title-under-the-bar` | raw-value | a page's title out of sight on a narrow window | Below 900 px the bar over the page says its name; the heading stays the page's one h1 for a screen reader and takes the focus a screen gives it, so it is clipped, not removed; paper has no bar and shows it. | D-487 | 1 |
 | `moment-shares` | constant | when each stage of a moment starts and how long it takes, as shares of the moment | A moment's length is its token (duration-moment-*); a stage is a part of it, 0 to 1, so a change of the token stretches the whole choreography and no stage has a length of its own. | D-468 | 15 |
 | `moment-geometry` | constant | a moment's shapes, scales and opacities | Shapes drawn for under a second on a layer or in a glyph's own box, taking no room in any layout: the mark's artwork box, the fan the pieces fly on, what a shape grows from and shrinks to. | D-468 | 35 |
 
@@ -594,7 +594,7 @@ record that allows it and names it.
 
 ### `page-title-under-the-bar`
 
-- `raw-value max-narrow:sr-only in PageTitle`
+- `raw-value not-print:max-narrow:sr-only in PageTitle`
 
 ### `moment-shares`
 

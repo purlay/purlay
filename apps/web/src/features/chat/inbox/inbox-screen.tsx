@@ -21,6 +21,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
+import { PageAction } from '../../../ui/page-head';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ListPage } from '../../shell/list-page';
@@ -221,11 +222,8 @@ export const InboxScreen = (): React.JSX.Element => {
         <>
           {category === 'updates' && <LazyUpdatesReadAll />}
           {category !== 'updates' && newest !== undefined && anyUnread && (
-            <Button
-              variant="ghost"
+            <PageAction
               glyph="confirm"
-              // On a phone's bar its words end where the page's do: its own padding took the name's room.
-              className="max-narrow:-mr-4"
               onClick={() => {
                 // "Up to the newest" is the whole inbox's; in a category it would also read what the
                 // other categories hold, unseen. There, what is read is what is shown.
@@ -234,7 +232,7 @@ export const InboxScreen = (): React.JSX.Element => {
               }}
             >
               {t('inbox.readAll')}
-            </Button>
+            </PageAction>
           )}
         </>
       }

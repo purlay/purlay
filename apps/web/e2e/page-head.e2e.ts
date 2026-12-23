@@ -161,6 +161,71 @@ test.describe('the page head', () => {
       }
   });
 
+  test('is drawn on paper, which has no bar to say the name', async ({ page, signIn, world }) => {
+    test.skip(!isNarrow(page), 'a wide window draws it everywhere');
+    await signIn();
+    // An A4 page's width: under the narrow line, as every sheet held upright is.
+    await page.setViewportSize({ width: 794, height: 1123 });
+    for (const path of [...LISTS, 'questions', ...WORK]) {
+      await page.emulateMedia({ media: 'screen' });
+      await page.goto(`/w/${world.workspace.slug}/${path}`);
+      await shellReady(page);
+      const heading = page.getByRole('main').getByRole('heading', { level: 1 });
+      await expect(heading, path).toHaveCount(1);
+      await page.emulateMedia({ media: 'print' });
+      const box = await heading.boundingBox();
+      expect(box?.width, path).toBeGreaterThan(24);
+      expect(box?.height, path).toBeGreaterThan(20);
+    }
+  });
+
+  test('leaves a phone’s bar room for the whole name, and for the whole ring of what stands beside it', async ({
+    page,
+    signIn,
+    room,
+    api,
+    world,
+  }) => {
+    test.skip(!isNarrow(page), 'a wide window has no bar over the page');
+    // The longest words the bar holds: the Turkish inbox with something unread in it.
+    const made = await room({ members: ['dogancan', 'carol'] });
+    await api('carol').say(made.id, '@dogancan bakar mısın?');
+    await signIn();
+    await page.addInitScript(() => {
+      localStorage.setItem('purlay.locale', 'tr');
+    });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/w/${world.workspace.slug}/inbox`);
+      const main = page.getByRole('main');
+      const read = main.getByRole('button', { name: 'Tümünü okundu yap' });
+      await expect(read).toBeVisible();
+      const cut = await main
+        .getByRole('heading', { level: 1, name: 'Gelen kutusu' })
+        .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
+      expect(cut, `${String(width)}: the name`).toBe(0);
+
+      // Focused as by the keyboard, so its ring is drawn.
+      await page.keyboard.press('Tab');
+      await read.focus();
+      const stands = await read.evaluate((button) => {
+        const style = getComputedStyle(button);
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        return {
+          drawn: style.outlineStyle,
+          ringLeft: innerWidth - button.getBoundingClientRect().right - ring,
+          wordsLeft: Math.round(innerWidth - words.getBoundingClientRect().right),
+        };
+      });
+      expect(stands.drawn).toBe('solid');
+      expect(stands.ringLeft, `${String(width)}: the ring`).toBeGreaterThanOrEqual(2);
+      // The page's 16, and the button's own hairline.
+      expect(stands.wordsLeft, `${String(width)}: the words`).toBe(17);
+    }
+  });
+
   test('waits for a screen’s code under the bar the screen will have', async ({
     page,
     signIn,

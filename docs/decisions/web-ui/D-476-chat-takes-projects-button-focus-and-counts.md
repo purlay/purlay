@@ -19,6 +19,9 @@ on the control) and two faces for a time.
 4. **Times, dates, sizes and counts are Inter with tabular figures** everywhere, as D-362 made them in the message list. The mono
    face marks code, a key, a hash, an address: what is copied or typed as it stands.
 5. **A field's hint takes `ink-placeholder`** and a check box's edge `check-edge`, the tokens Projects' own take.
+6. **A button that cannot be pressed does not answer the pointer**, in Projects too. The ring's rule (`not-focus-visible:hover:`)
+   outranks `disabled:`, so a disabled primary took the hover's blue under its grey words: 1.35:1 in light, 2.76:1 in dark. The
+   hover and the press now name `not-disabled:`, which holds on a link as well; `enabled:` does not.
 
 The rail is not touched.
 

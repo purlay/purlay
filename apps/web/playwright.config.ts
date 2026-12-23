@@ -8,37 +8,22 @@
  * and serves it all on one origin. A test signs in by carrying the genuine session cookie
  * the seed issued (`e2e/fixtures.ts`).
  *
- * **Every screen is photographed in every theme and at two widths** — the four projects
- * below — because a screen that only works in one theme is the failure D-53 names, and a
- * narrow window is a thing `UX.md` §2 promises not to break.
+ * **Every screen is photographed in every theme and at two widths** — the four projects of
+ * `browser-projects.ts` — because a screen that only works in one theme is the failure D-53 names, and a
+ * narrow window is a thing `UX.md` §2 promises not to break. A test that does not look at the screen runs
+ * in two of the four, which hold both widths and both themes between them (D-495).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
+import { BROWSER_PROJECTS as projects, LOOK_ONLY } from './browser-projects';
 import { SUITE } from './screenshot-tolerance';
 
 type Project = NonNullable<PlaywrightTestConfig['projects']>[number];
 
 const ci = process.env['CI'] !== undefined;
-
-/**
- * **One world per project: its own server, its own port, its own database, its own people.**
- * The four projects used to share one: the write budget is per person (`RATE_LIMITED`, 10 a second
- * from each), so one project's history writers starved another project's page of the budget it sends
- * with, and one project's reading changed the unread counts another asserted on. Isolating by room
- * and persona inside one world cannot remove the first (the people are the same four) and only
- * hides the second; separate worlds remove both by construction, and cost one more process and one
- * more scratch database each — seconds, once, against flakes forever. Within a project the specs
- * still make a room of their own (`support.ts`), because they run in parallel.
- */
-const projects = [
-  { name: 'chromium-dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
-  { name: 'chromium-light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
-  { name: 'chromium-dark-narrow', colorScheme: 'dark', viewport: { width: 820, height: 900 } },
-  { name: 'chromium-light-narrow', colorScheme: 'light', viewport: { width: 820, height: 900 } },
-] as const;
 
 /**
  * One project alone: `PURLAY_E2E_PROJECT=chromium-dark bun run test:e2e`. The pipeline runs the four
@@ -129,8 +114,15 @@ const BASE_PORT = Number(
 // A harness uses its port for the web origin and the next one for the API: a hundred apart keeps clear of whatever else is listening nearby.
 const portOf = (index: number): number => BASE_PORT + index * 100;
 
+/**
+ * The measuring files run whole in each project, since each keeps budgets of its own, and so do the two specs of a server
+ * with fewer modules.
+ */
+const divided = moduleSet === null && performanceMode !== 'only';
+
 const project = (definition: (typeof projects)[number], index: number): Project => ({
   name: definition.name,
+  ...(divided && definition.takes === 'look' ? { grep: LOOK_ONLY } : {}),
   use: {
     ...devices['Desktop Chrome'],
     colorScheme: definition.colorScheme,
@@ -160,6 +152,16 @@ const engines = [
     }
     return name;
   });
+/**
+ * **One world per project: its own server, its own port, its own database, its own people.**
+ * The four projects used to share one: the write budget is per person (`RATE_LIMITED`, 10 a second
+ * from each), so one project's history writers starved another project's page of the budget it sends
+ * with, and one project's reading changed the unread counts another asserted on. Isolating by room
+ * and persona inside one world cannot remove the first (the people are the same four) and only
+ * hides the second; separate worlds remove both by construction, and cost one more process and one
+ * more scratch database each — seconds, once, against flakes forever. Within a project the specs
+ * still make a room of their own (`support.ts`), because they run in parallel.
+ */
 const servers = [...chosen.map((definition) => definition.name), ...engines];
 
 /**

@@ -497,14 +497,14 @@ jobs:
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
     # suite rather than after it, so measuring alone adds no time to the run.
-    # Each project's suite is two shards (#1713): on one runner its 505 tests took 16 to 18.7 minutes on two
-    # workers, and the job was cancelled at 20 with nothing failing. Two runners keep two workers each, so a
-    # test competes for a runner exactly as before. The measurements are two shards too, by file and not by test
-    # (`MEASURING_SHARDS`, `playwright.config.ts`): one pass of them took 10 to 11.6 minutes, and a regression measured
+    # A project's suite is one to three shards (#1713, `SUITE_SHARDS`), by how much of it the project takes (D-495): the
+    # two that take everything have three and two, those that take only the tests that look have two and one. Each runner
+    # keeps two workers, so a test competes for a runner exactly as before. The measurements are two shards too, by file and
+    # not by test (`MEASURING_SHARDS`, `playwright.config.ts`): one pass of them took 10 to 11.6 minutes, and a regression measured
     # again a second pass, which cancelled the job at 20. The second and third shards are the projects' 5 000-item world,
     # in two files because its one file was the longest leg of the run (7.7 minutes of measuring against 4.5 for the
-    # first shard); the narrow projects do not measure it, so they keep one leg, as `exclude` says. The suite has two
-    # shards (`matrix.shard`), the third is a measuring leg only and so is `include`d, not listed. A measuring leg whose
+    # first shard); the narrow projects do not measure it, so they keep one leg, as `exclude` says. A third
+    # shard is `include`d, not listed. A measuring leg whose
     # numbers regressed twice measures main's code as a third pass (D-443): a shard-2 pass took 4.4 to 5.3 minutes, so on the
     # slow runner that needs it three passes and main's install come to about 18 minutes, and the measuring legs get 25.
     strategy:
@@ -515,12 +515,18 @@ jobs:
         shard: [1, 2]
         exclude:
           - project: chromium-dark-narrow
+            part: suite
+            shard: 2
+          - project: chromium-dark-narrow
             part: measurements
             shard: 2
           - project: chromium-light-narrow
             part: measurements
             shard: 2
         include:
+          - project: chromium-dark
+            part: suite
+            shard: 3
           - project: chromium-dark
             part: measurements
             shard: 3
@@ -537,6 +543,8 @@ jobs:
       packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
+      # How many shards each project's suite is. The matrix lists them: `scripts/browser-measurement.test.ts` holds the two together.
+      SUITE_SHARDS: '{"chromium-dark":3,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":2}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -599,8 +607,7 @@ jobs:
         # The suite is not run again for content a pull request already ran it on; the measurements are, on a commit of
         # main the queue did not measure, as the baselines are made there (D-332, D-472).
         if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true' && steps.proof.outputs.reused != 'true'
-        # The total is the suite's two shards; with the measurements excluded and included, `strategy.job-total` is not it.
-        run: bun run test:e2e -- --shard=${{ matrix.shard }}/2
+        run: bun run test:e2e -- --shard=${{ matrix.shard }}/${{ fromJSON(env.SUITE_SHARDS)[matrix.project] }}
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
           PURLAY_E2E_PERFORMANCE: skip

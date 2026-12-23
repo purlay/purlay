@@ -9,7 +9,7 @@
  * component tests' (`features/setup/*.test.tsx`); the full acceptance — including the invitee, the
  * sign-out and the password sign-in again — is the end-to-end spec that closes the setup work.
  *
- * Its own server and database, outside the four projects' worlds; it runs once, in the light wide
+ * Its own server and database, outside the four projects' worlds; it runs once, in the dark wide
  * project, since a second run in each of the others would only repeat what one proves.
  */
 import { expect, test } from '@playwright/test';
@@ -23,7 +23,7 @@ let fresh: FreshServer | null = null;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({}, info) => {
-  test.skip(info.project.name !== 'chromium-light', 'one run proves the path');
+  test.skip(info.project.name !== 'chromium-dark', 'one run proves the path');
   test.setTimeout(240_000);
   fresh = await startFresh(PORT);
 });

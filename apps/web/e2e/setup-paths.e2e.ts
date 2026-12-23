@@ -8,8 +8,8 @@
  * - the invitation by email, and the invited person's whole way in on an invite-only server: the
  *   invitation link, an email sign-in link from the mailbox, *Join*, the workspace.
  *
- * Run narrow and dark: the first walk is wide and light, so together they hold both widths and both
- * themes of the wizard through to the end.
+ * Run narrow: the first walk is wide, so together they hold both widths of the wizard through to the
+ * end. Both are dark: what a walk asserts does not depend on the theme (D-495).
  */
 import { expect, test } from '@playwright/test';
 import { letterWith, linkIn, portFor, startFresh, type FreshServer } from './fresh';

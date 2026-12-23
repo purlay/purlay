@@ -22,7 +22,7 @@ let fresh: FreshServer | null = null;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({}, info) => {
-  test.skip(info.project.name !== 'chromium-light', 'one run proves the path');
+  test.skip(info.project.name !== 'chromium-dark', 'one run proves the path');
   test.setTimeout(240_000);
   fresh = await startFresh(PORT);
 });

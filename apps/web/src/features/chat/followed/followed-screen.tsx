@@ -97,7 +97,11 @@ const Row = ({
             </time>
           </span>
           <span className="line-clamp-2 text-body text-ink break-words">
-            {root.deletedAt !== null ? t('message.deleted') : preview}
+            {root.blockedSender === true
+              ? t('message.blockedSender')
+              : root.deletedAt !== null
+                ? t('message.deleted')
+                : preview}
           </span>
           <span className="flex flex-wrap gap-x-2 gap-y-1 text-label text-ink-muted">
             <span>{t('thread.replies', { count: replies })}</span>

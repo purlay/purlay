@@ -26,6 +26,7 @@ import {
 import { createServerApi, type ServerApi } from './endpoints/server';
 import { createWorkspacesApi, type WorkspacesApi } from './endpoints/workspaces';
 import { createInvitationsApi, type InvitationsApi } from './endpoints/invitations';
+import { createBlocksApi, type BlocksApi } from './endpoints/blocks';
 import { createChannelsApi, type ChannelsApi } from './endpoints/channels';
 import { createMessagesApi, type MessagesApi } from './endpoints/messages';
 import { createScheduledApi, type ScheduledApi } from './endpoints/scheduled';
@@ -49,6 +50,7 @@ export interface ShellApi
     ServerApi,
     WorkspacesApi,
     InvitationsApi,
+    BlocksApi,
     ChannelsApi,
     MessagesApi,
     ScheduledApi,
@@ -72,6 +74,7 @@ export const createApi = (http: Http): ShellApi => ({
   ...createServerApi(http),
   ...createWorkspacesApi(http),
   ...createInvitationsApi(http),
+  ...createBlocksApi(http),
   ...createChannelsApi(http),
   ...createMessagesApi(http),
   ...createScheduledApi(http),

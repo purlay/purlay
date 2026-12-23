@@ -250,6 +250,8 @@ const uploadRefusal = (
     // Membership is the send's to judge (D-156): an upload is the workspace's, before any channel.
     case 'NOT_A_CHANNEL_MEMBER':
     case 'ONLY_ADMINS_POST':
+    case 'PERSON_BLOCKED':
+    case 'CONVERSATION_UNAVAILABLE':
     case 'DATABASE_UNAVAILABLE':
     case 'FACT_BACKLOG_FULL':
     case 'INTERNAL':

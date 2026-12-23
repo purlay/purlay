@@ -74,6 +74,8 @@ export type FailureKey =
   | 'failure.incidentRespondersLimit'
   | 'failure.incidentPostmortemChanged'
   | 'failure.onlyAdminsPost'
+  | 'failure.personBlocked'
+  | 'failure.conversationUnavailable'
   | 'failure.channelGroupName'
   | 'failure.channelGroupLimit'
   | 'failure.workspaceAccess'
@@ -147,6 +149,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
     // A new message in an announcement channel from a member: the way on is a thread (D-243).
     case 'ONLY_ADMINS_POST':
       return 'failure.onlyAdminsPost';
+    case 'PERSON_BLOCKED':
+      return 'failure.personBlocked';
+    case 'CONVERSATION_UNAVAILABLE':
+      return 'failure.conversationUnavailable';
     case 'FORBIDDEN':
     case 'ROUTE_NOT_FOUND':
     case 'WORKSPACE_NOT_FOUND':

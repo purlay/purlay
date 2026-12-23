@@ -10,6 +10,7 @@ import { Avatar } from '../../../ui/avatar';
 import { PanelFrame, StaleBanner, usePanelFocus } from '../channel/panel-frame';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useSidePanel } from '../channel/side-panel';
+import { BlockPersonControl } from './block-person';
 import { useMember, useMinute, useTimeAt } from './local-time';
 import { statusLineAt, untilText } from '../../../lib/status-line';
 import { usePresence } from '../../../realtime/realtime-provider';
@@ -105,6 +106,7 @@ const ProfilePanelView = ({ person }: { readonly person: User }): React.JSX.Elem
             )}
           </>
         )}
+        <BlockPersonControl person={person} />
       </section>
     </PanelFrame>
   );

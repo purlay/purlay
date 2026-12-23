@@ -25,6 +25,7 @@ import {
   channelsRevoked,
   channelStateChanged,
   messageCreated,
+  blocksChanged,
   messageHidden,
   messageRevised,
   keepNewestPage,
@@ -1011,6 +1012,27 @@ describe('private deletion', () => {
       mentions: [],
     });
     expect(held?.find((item) => item.id === id(3))?.content).toBe('m3');
+  });
+});
+
+describe('a block', () => {
+  const read = (client: QueryClient): Message[] =>
+    client.getQueryData<Pages>(keys.messages(CH))?.pages.flatMap((page) => page.data) ?? [];
+
+  test('blanks every message of theirs that is held, and nobody else’s', () => {
+    const client = seeded();
+    const [first] = read(client);
+    if (first?.sender == null) throw new Error('nobody wrote it');
+    const stranger = { ...first.sender, id: '00000000-0000-4000-8000-0000000000d7' };
+    messageCreated(client, { ...message(4), sender: stranger });
+    blocksChanged(client, first.sender.id, true);
+    for (const held of read(client))
+      if (held.sender?.id === stranger.id) expect(held).toMatchObject({ content: 'm4' });
+      else expect(held).toMatchObject({ blockedSender: true, content: '' });
+    expect(read(client).length).toBeGreaterThan(1);
+    // Their message is not kept blank against what the server says later, as a private deletion is.
+    messageCreated(client, message(2));
+    expect(read(client).find((held) => held.id === id(2))).toMatchObject({ content: 'm2' });
   });
 });
 

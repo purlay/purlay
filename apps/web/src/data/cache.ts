@@ -791,3 +791,69 @@ export const messageHidden = (
     readAgain(client, family);
   }
 };
+
+/** A blocked person's message as the server draws it for the one who blocks them: who and when, never what (D-478). */
+const blockedMessage = (message: Message): Message => ({
+  ...message,
+  blockedSender: true,
+  deletedAt: message.deletedAt ?? message.createdAt,
+  content: '',
+  editedAt: null,
+  githubEvent: null,
+  attachments: [],
+  mentions: [],
+  reactions: [],
+});
+
+/**
+ * Who the caller blocks changed, here or on another device (D-478). On a block their words leave the screen at once,
+ * wherever they are held; what a block means for each list, and what comes back when it is lifted, is the server's
+ * answer, so every list with messages in it is read again.
+ */
+export const blocksChanged = (client: QueryClient, userId: string, blocked: boolean): void => {
+  void client.invalidateQueries({ queryKey: keys.blocks });
+  if (blocked) {
+    const hide = (message: Message): Message =>
+      message.sender?.id === userId && message.blockedSender !== true
+        ? blockedMessage(message)
+        : message;
+    const theirs = new Set<string>();
+    for (const [key, data] of messageLists(client)) {
+      for (const page of data.pages)
+        for (const message of page.data) if (message.sender?.id === userId) theirs.add(message.id);
+      client.setQueryData<Pages>(key, mapMessages(data, hide));
+      void askAgainIfOnItsWay(client, key);
+    }
+    for (const id of theirs) {
+      forgetWebPreviews(client, id);
+      forgetSharedSource(client, id);
+      patchCatchUpMessage(client, id, hide);
+    }
+    for (const [key, pins] of client.getQueriesData<PinList>({ queryKey: families.pins }))
+      if (pins !== undefined)
+        client.setQueryData<PinList>(
+          key,
+          pins.filter((pin) => pin.message.sender?.id !== userId),
+        );
+    editFollowed(
+      client,
+      (row) => (row.root.sender?.id === userId ? { ...row, root: hide(row.root) } : row),
+      true,
+    );
+  }
+  for (const family of [
+    families.messages,
+    families.thread,
+    families.unresolved,
+    families.followedThreads,
+    families.unreads,
+    families.search,
+    families.shared,
+    families.saved,
+    families.reminders,
+    families.notifications,
+    families.pins,
+    families.files,
+  ])
+    readAgain(client, family);
+};

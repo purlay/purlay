@@ -1817,6 +1817,19 @@ export const tr = {
   'profile.localTime': 'yerel saatle {time}',
   'profile.zone': 'Saat dilimi',
   'profile.noProfile': 'Henüz bir şey yok',
+
+  // Birini engellemek (D-478): sunulduğu her yerde aynı sözlerle.
+  'block.menu': '{name} kişisini engelle',
+  'block.confirm': 'Engelle',
+  'block.undo': 'Engeli kaldır',
+  'block.title': '{name} engellensin mi?',
+  'block.body':
+    'Bu sunucudaki hiçbir çalışma alanında yazdıklarını görmezsiniz ve doğrudan mesajda birbirinize yazamazsınız. Ona haber verilmez. Engeli istediğiniz zaman kaldırabilirsiniz; her şey geri gelir.',
+  'block.standing': 'Bu kişiyi engellediniz. Yazdıklarını görmüyorsunuz.',
+  'block.done': '{name} engellendi.',
+  'block.undone': '{name} artık engelli değil.',
+  'block.failed': 'Kişi engellenmedi.',
+  'block.undoFailed': 'Engel kaldırılmadı.',
   'incident.open': 'Olay',
   'incident.unknown': 'Burada açık bir olay olup olmadığı okunamadı.',
   'incident.staleFailed': 'Olay güncellenemedi.',
@@ -1970,6 +1983,7 @@ export const tr = {
   'deferred.unavailable': 'Açılmadı. Bağlantınızı kontrol edip tekrar deneyin.',
   'viewer.unavailable': 'Görüntüleyici açılmadı. Bağlantınızı kontrol edip tekrar deneyin.',
   'message.deleted': 'Bu mesaj silindi.',
+  'message.blockedSender': 'Engellediğiniz birinin mesajı.',
   'message.incomingWebhook': 'webhook',
   'message.edit': 'Düzenle',
   'message.delete': 'Sil',
@@ -4293,6 +4307,8 @@ export const tr = {
   'scheduled.reason.channel': 'kanal artık yok ya da göremiyorsunuz',
   'scheduled.reason.member': 'artık kanalda değilsiniz',
   'scheduled.reason.admins': 'bu kanala artık yalnızca yöneticiler yazabiliyor',
+  'scheduled.reason.blocked': 'bu kişiyi engellediniz',
+  'scheduled.reason.closed': 'bu konuşma kullanılamıyor',
   'scheduled.reason.parent': 'yanıtladığınız mesaj artık yok',
   'scheduled.reason.file': 'bir dosya artık yok',
   'scheduled.reason.access': 'artık erişiminiz yok',
@@ -4357,6 +4373,8 @@ export const tr = {
   'failure.notAMember': 'Bu kanalda değilsiniz. Buraya yazmak için katılın, sonra tekrar deneyin.',
   'failure.onlyAdminsPost':
     'Bu kanala yalnızca sahipler ve yöneticiler yazar. Bunun yerine bir konuya yanıt yazın.',
+  'failure.personBlocked': 'Bu kişiyi engellediniz. Yazmak için engeli kaldırın.',
+  'failure.conversationUnavailable': 'Bu kişi şu anda bu konuşmada mesaj alamıyor.',
   'failure.gone':
     'Bu artık kullanılamıyor. Kaldırılmış olabilir ya da erişiminizi kaybetmiş olabilirsiniz.',
   'failure.slow': 'Çok hızlı gidiyorsunuz. Biraz bekleyip tekrar deneyin.',
@@ -4446,6 +4464,7 @@ export const tr = {
   'settings.group.workspace': '{workspace}',
   'settings.profile.nav': 'Profil',
   'settings.preferences.nav': 'Tercihler',
+  'settings.blocked.nav': 'Engellenen kişiler',
   'settings.notifications.nav': 'Bildirimler',
   'settings.shortcuts.nav': 'Klavye kısayolları',
   'settings.account.nav': 'Oturumlar ve hesap',
@@ -4510,6 +4529,15 @@ export const tr = {
   'missedMail.hint':
     'Biri 15 dakika okunmadan beklediğinde gönderilir — Odak Modunda ya da sessiz saatlerinizde asla — ve yalnızca hâlâ okuyabildiğiniz mesajlardan alıntı yapar.',
   'missedMail.failed': 'E-posta ayarı değiştirilmedi.',
+  'settings.blocked.title': 'Engellenen kişiler',
+  'settings.blocked.description': 'Bu sunucunun her çalışma alanında engellediğiniz kişiler.',
+  'settings.blocked.list': 'Engellediğiniz kişiler',
+  'settings.blocked.how':
+    'Bu listeyi yalnızca siz görürsünüz. Birini, bir mesajının menüsünden ya da profilinden engelleyebilirsiniz.',
+  'settings.blocked.none': 'Kimseyi engellemediniz.',
+  'settings.blocked.since': 'Engellendiği zaman: {date}',
+  'settings.blocked.undoFor': '{name} için engeli kaldır',
+  'settings.blocked.loading': 'Engellediğiniz kişiler yükleniyor…',
   'mailStop.title': 'Bu e-postalar dursun mu?',
   'mailStop.body':
     'Okumadığınız doğrudan mesajlar ve bahsetmeler için artık e-posta almayacaksınız. İstediğinizde Ayarlar → Bildirimler’den yeniden açabilirsiniz.',

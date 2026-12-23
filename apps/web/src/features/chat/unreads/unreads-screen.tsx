@@ -37,6 +37,7 @@ import { useSession } from '../../session/session';
 import { NavToggle } from '../../shell/nav';
 import { useWorkspace } from '../../shell/workspace';
 import { waitingChannels } from './waiting';
+import { BlockedMessageNote } from '../profile/block-person';
 import { Attachments } from '../messages/attachments';
 import { GitHubEventCard } from '../../content/github-event';
 import { GitHubCards } from '../../content/github-cards';
@@ -80,7 +81,9 @@ const Line = ({
             {format.time(message.createdAt, clock.now())}
           </time>
         </div>
-        {message.deletedAt !== null ? (
+        {message.blockedSender === true ? (
+          <BlockedMessageNote person={message.sender} />
+        ) : message.deletedAt !== null ? (
           <p className="text-body text-ink-muted">{t('message.deleted')}</p>
         ) : (
           <>

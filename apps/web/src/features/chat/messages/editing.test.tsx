@@ -99,7 +99,7 @@ describe('the menu (D-150)', () => {
     view.unmountAll();
   });
 
-  test("is on every message: Copy link, Copy text, Quote reply, Mark unread, Save, Pin and Remind me on anybody's, Edit and Delete on one's own", async () => {
+  test("is on every message: Copy link, Copy text, Quote reply, Mark unread, Save, Pin and Remind me on anybody's, Block on somebody else's, Edit and Delete on one's own", async () => {
     const view = await mountChannel({ messages: page([mine, theirs]), api: asMember });
     open(view);
     await openMenu(view, mine);
@@ -129,6 +129,7 @@ describe('the menu (D-150)', () => {
       'Save for later',
       'Pin',
       'Remind me…',
+      'Block Bob',
     ]);
     view.unmountAll();
   });

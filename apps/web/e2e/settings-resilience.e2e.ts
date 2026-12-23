@@ -136,6 +136,7 @@ const SECTIONS = [
   ['profile', 'Profile'],
   ['preferences', 'Preferences'],
   ['notifications', 'Notifications'],
+  ['blocked', 'Blocked people'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['account', 'Sessions & account'],
   ['about', 'About'],

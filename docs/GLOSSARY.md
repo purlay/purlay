@@ -34,6 +34,8 @@ their platform does. The word is the same.
 | Workspace | Workspace | Çalışma alanı | |
 | Channel | Channel | Kanal | |
 | Channel topic | Topic | Açıklama | *Kanal açıklaması*; never *konu*, which is a thread (product owner, 2026-11-29) |
+| Block (a person) | Block, Unblock; Blocked people | Engelle, Engeli kaldır; Engellenen kişiler | For the whole server, seen by nobody else (D-478). In the place of a message: *A message from somebody you blocked.*, *Engellediğiniz birinin mesajı.* Never *mute* nor *sessize al* |
+| Conversation closed to somebody | This person cannot receive messages in this conversation right now | Bu kişi şu anda bu konuşmada mesaj alamıyor | Said to whoever cannot write in a direct message, whatever the reason; it never names a block (D-478) |
 | Thread | Thread | Konu | *Konuyu aç*, *konuda yanıtla*, *Konular*; never *Thread* in Turkish (product owner, 2026-11-29; replaces D-348's *Thread*) |
 | Deep Work | Deep Work | Odak Modu | *Odak Modunu başlat*, *Odak Modu açık*; never *Derin Çalışma* nor *Deep Work* in Turkish (product owner, 2026-11-29; replaces D-348's *Deep Work*) |
 | Projects (rail door) | Projects | Projeler | The product name stays *Purlay Projects* |

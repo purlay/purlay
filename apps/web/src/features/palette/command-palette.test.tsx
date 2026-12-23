@@ -168,6 +168,7 @@ describe('what is on offer before anything is typed', () => {
       'Profile',
       'Preferences',
       'Notifications',
+      'Blocked people',
       'Keyboard shortcuts',
       'Sessions & account',
       'About',

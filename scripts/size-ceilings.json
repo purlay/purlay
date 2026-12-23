@@ -672,7 +672,7 @@
     },
     "apps/web/src/features/projects/item-panel.tsx": {
       "functions": [350],
-      "complexity": [36]
+      "complexity": [35]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
       "functions": [185]
@@ -757,9 +757,9 @@
       "complexity": [32]
     },
     "apps/web/src/features/projects/project-screen.tsx": {
-      "lines": [1750],
+      "lines": [1700],
       "functions": [1200],
-      "complexity": [122, 38]
+      "complexity": [116, 38]
     },
     "apps/web/src/features/projects/project-work.ts": {
       "lines": [675],

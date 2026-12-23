@@ -7,10 +7,10 @@ import { itemInSearch, projectItemHref, withoutItem } from '../../router/project
 import { useLocationNow, useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { itemMoveOf, setItemMove } from './moves-under-way';
-import { focusAfterClosing } from './panel-focus';
+import { focusAfterClosing, takingItsPlace } from './panel-focus';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
-import { ancestorsOf, linksOf, moveRefusalWords, takingItsPlace } from './project-work';
+import { ancestorsOf, linksOf, moveRefusalWords } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import type { ProjectWork, WorkActions } from './views/project-views';
 

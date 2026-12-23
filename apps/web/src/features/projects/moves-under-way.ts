@@ -65,3 +65,18 @@ export const useItemMove = (projectId: string, itemId: string | null): ItemMove 
     itemId === null ? undefined : itemMoveOf(client, projectId, itemId),
   );
 };
+
+/**
+ * The row the panel draws its item from: the project's own, else, for one on its way to another project, the row as it was when
+ * the move was asked, as the items may be read again without it before the move is answered.
+ */
+export const useRowOrMoving = (
+  projectId: string,
+  items: readonly SnapshotItem[],
+  itemId: string,
+): SnapshotItem | undefined => {
+  const move = useItemMove(projectId, itemId);
+  return (
+    items.find((each) => each.id === itemId) ?? (move?.state === 'moving' ? move.row : undefined)
+  );
+};

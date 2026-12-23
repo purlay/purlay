@@ -33,6 +33,8 @@ const PERSONAL_PREFIXES = [
   'purlay.draft.',
   // A comment begun on a work item and not sent (`features/projects/comment-drafts.ts`).
   'purlay.comment.',
+  // The words of an idea's decision sent and not taken (`features/projects/ideas/decision-drafts.ts`).
+  'purlay.decision.',
   // A Weekly review's meeting notes and discussed marks (`features/projects/dashboard/overview-dashboard.tsx`).
   'purlay.projects.review.',
   'purlay.lastChannel.',

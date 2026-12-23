@@ -207,9 +207,6 @@ export const keys = {
     ['ideas', workspaceId, 'list', view, sort, kind, source] as const,
   idea: (workspaceId: string, ideaId: string) => ['ideas', workspaceId, 'idea', ideaId] as const,
   ideaSummary: (workspaceId: string) => ['ideas', workspaceId, 'summary'] as const,
-  /** A decision's words, sent and not taken: never fetched, and no part of the ideas family, which is read again. */
-  ideaDecisionDraft: (userId: string, ideaId: string) =>
-    ['idea-decision-draft', userId, ideaId] as const,
   /** The idea a chat message became, or `null` (D-460): under the family, so a change to the ideas reads it again. */
   ideaOfMessage: (workspaceId: string, messageId: string) =>
     ['ideas', workspaceId, 'message', messageId] as const,

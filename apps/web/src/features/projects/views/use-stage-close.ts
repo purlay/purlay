@@ -1,14 +1,16 @@
 /**
  * A stage closed or reopened from the List (G0 M1, G0c): at once when nothing in it is open, else after asking what becomes of
- * the rest — shown, marked with the project's second done status, or moved to the next stage. The server decides; a refusal is
- * said under the heading.
+ * the rest — shown, marked with the project's second done status, or moved to the next stage. The server decides; a refusal of
+ * the stage is said under its heading, and one of an item moved on with the move.
  */
 import { useMemo, useRef, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
 import { isContainer, stageType } from '../project-work';
+import { moveStep, useBulkChange, type BulkEnd } from './bulk-changes';
 import type { CloseStageDialog } from './close-stage-dialog';
+import { inManualOrder } from './manual-order';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
 import type { StageActions } from './stage-cell';
 import type { ListFolds } from './use-list-folds';
@@ -92,6 +94,7 @@ const useStageChanges = ({
 } => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const bulk = useBulkChange(work, actions);
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -101,19 +104,26 @@ const useStageChanges = ({
   const restStatus = doneStatuses.length > 1 ? doneStatuses.at(-1) : undefined;
   /**
    * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
-   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed.
+   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed. A close that first moved the
+   * rest on (`moved`) says so in the one toast, whose Undo puts them back once the stage is open again to take them; refused,
+   * the move is said on its own, as it stands.
    */
-  const setStage = (stage: SnapshotItem, to: 'done' | 'open'): void => {
+  const setStage = (stage: SnapshotItem, to: 'done' | 'open', moved?: BulkEnd): void => {
     const status = to === 'done' ? doneStatus : reopenStatus;
     const back = to === 'done' ? reopenStatus : doneStatus;
     if (status === undefined) return;
     actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
-      if (end !== 'accepted') return;
+      if (end !== 'accepted') {
+        moved?.say();
+        return;
+      }
       show({
         glyph: to === 'done' ? 'check' : 'refresh',
         message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
           stage: stage.title,
         }),
+        ...(moved === undefined ? {} : { tag: moved.tag }),
+        ...(moved?.words == null ? {} : { detail: moved.words }),
         ...(back === undefined
           ? {}
           : {
@@ -124,6 +134,9 @@ const useStageChanges = ({
                   now ?? { ...stage, statusId: status.id, state: to },
                   { statusId: back.id, state: back.category },
                   { status: back.id },
+                  (undone) => {
+                    if (undone === 'accepted') void moved?.undo();
+                  },
                 );
               },
             }),
@@ -167,14 +180,20 @@ const useStageChanges = ({
       }
       setStage(stage, 'done');
     },
-    /** Its open items one level under it moved to the next stage, with what is under them; then the stage closes. */
+    /**
+     * Its open items one level under it moved to the next stage in their order, with what is under them; then the stage closes.
+     * One refused is named with the move, the rest go on past it, and the stage stays open, as the server would keep it.
+     */
     moveRestAndClose: async (stage, next): Promise<void> => {
+      const all = work.allItems ?? work.items;
       const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
-      const taken = await pacedChanges(open, (item) =>
-        changed(item, { parentId: next.id }, { parentId: next.id }),
+      const moved = await bulk(
+        inManualOrder(open),
+        (item) => moveStep(all, item, next.id),
+        (count) => t('projects.bulk.movedUnder', { count, place: next.title }),
+        { inOrder: true, saidWithNext: true },
       );
-      if (!taken) return;
-      setStage(stage, 'done');
+      if (moved.refused === 0) setStage(stage, 'done', moved);
     },
   };
 };

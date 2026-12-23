@@ -234,16 +234,22 @@ export const usePacedRun = (): (<T>(
   };
 };
 
-/** How a run ended: how many were refused, the toast it was said in, and what puts back those it kept. */
+/** How a run ended, for a caller that says it with what comes next (`saidWithNext`), in the run's own toast (`tag`). */
 export interface BulkEnd {
   readonly refused: number;
   readonly tag: string;
+  /** What was kept, in words; null where nothing was. */
+  readonly words: string | null;
+  /** Says it on its own after all, with its Undo: what was to come next did not. */
+  readonly say: () => void;
+  /** Puts back what was kept. */
   readonly undo: () => Promise<void>;
 }
 
 /**
  * The bar's way of changing the chosen items, said once with one Undo. `inOrder` sends them, and puts them back, one after
- * another in the order given: a move, where each item goes after the one before it.
+ * another in the order given: a move, where each item goes after the one before it. `saidWithNext` leaves a run with nothing
+ * refused to its caller to say, so one press is not said twice.
  */
 export const useBulkChange = (
   work: ProjectWork,
@@ -252,7 +258,7 @@ export const useBulkChange = (
   items: readonly SnapshotItem[],
   step: (item: SnapshotItem) => BulkStep,
   said: (count: number) => string,
-  options?: { readonly inOrder?: boolean },
+  options?: { readonly inOrder?: boolean; readonly saidWithNext?: boolean },
 ) => Promise<BulkEnd>) => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
@@ -313,7 +319,7 @@ export const useBulkChange = (
       detail: t('projects.bulk.notUndone', { items: listed(notBack) }),
     });
   };
-  return async (items, step, said, { inOrder = false } = {}) => {
+  return async (items, step, said, { inOrder = false, saidWithNext = false } = {}) => {
     runs += 1;
     const tag = `bulk:${String(runs)}`;
     const planned = items.map((item) => ({ item, step: step(item) }));
@@ -335,32 +341,33 @@ export const useBulkChange = (
       ...sent.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item)),
     ];
     const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
-    const end: BulkEnd = {
-      refused: refused.length,
-      tag,
-      undo: () => undo(kept, tag, itemsNow, inOrder),
+    const words = kept.length === 0 ? null : said(kept.length);
+    const putBack = (): Promise<void> => undo(kept, tag, itemsNow, inOrder);
+    const say = (): void => {
+      // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
+      if (words === null && refused.length === 0) {
+        show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
+        return;
+      }
+      show({
+        tag,
+        ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
+        message: words ?? t('projects.bulk.noneChanged'),
+        ...(refused.length === 0
+          ? {}
+          : { detail: t('projects.bulk.refused', { items: listed(refused) }) }),
+        ...(words === null
+          ? {}
+          : {
+              actionLabel: t('projects.board.undo'),
+              onAction: (): void => {
+                void putBack();
+              },
+            }),
+      });
     };
-    // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
-    if (kept.length === 0 && refused.length === 0) {
-      show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
-      return end;
-    }
-    const named = listed(refused);
-    show({
-      tag,
-      ...(kept.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
-      message: kept.length === 0 ? t('projects.bulk.noneChanged') : said(kept.length),
-      ...(refused.length === 0 ? {} : { detail: t('projects.bulk.refused', { items: named }) }),
-      ...(kept.length === 0
-        ? {}
-        : {
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              void end.undo();
-            },
-          }),
-    });
-    return end;
+    if (!saidWithNext || refused.length > 0) say();
+    return { refused: refused.length, tag, words, say, undo: putBack };
   };
 };
 

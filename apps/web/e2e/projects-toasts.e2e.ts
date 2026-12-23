@@ -3,7 +3,7 @@
  * being filled in and the "created" of the item before stand over the sheet's buttons, one above the other, and what is being
  * written in stays in view.
  */
-import type { Locator, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import { expect, test, workspaceFor } from './fixtures';
 import { makeProject } from './projects-world';
 import { shellReady, uniqueName } from './support';
@@ -52,6 +52,31 @@ const atRest = (sheet: Locator): Promise<number> =>
       }),
   );
 
+/** What a finger moves before the browser takes it for a scroll and not a press: it scrolls nothing. */
+const SLOP = 15;
+
+/**
+ * A finger put down, drawn down and lifted, sent as the events themselves: `Input.synthesizeScrollGesture` scrolls on a Mac
+ * and moved nothing in CI's Chromium on Linux.
+ */
+const drawnDown = async (
+  session: CDPSession,
+  sheet: Locator,
+  x: number,
+  y: number,
+  by: number,
+): Promise<void> => {
+  const finger = (type: 'touchStart' | 'touchMove', to: number): Promise<unknown> =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: to }] });
+  await finger('touchStart', y);
+  for (let moved = 0; moved < by; moved += 10) await finger('touchMove', y + SLOP + moved);
+  // Held where it is before it is lifted: lifted on the move, it would throw the sheet on.
+  await finger('touchMove', y + SLOP + by);
+  await atRest(sheet);
+  await finger('touchMove', y + SLOP + by);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+
 /** Scrolled up by hand, step by step, the sheet stays at each: the toasts move with its buttons, and that moves nothing back. */
 const scrollsUpByHand = async (
   page: Page,
@@ -62,27 +87,22 @@ const scrollsUpByHand = async (
   if (box === null) throw new Error('not drawn');
   const [x, y] = [Math.round(box.x + box.width / 2), Math.round(box.y + 160)];
   const session = by === 'touch' ? await page.context().newCDPSession(page) : null;
+  await session?.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await page.mouse.move(x, y);
   let at = await atRest(sheet);
   expect(at, 'the sheet stands scrolled').toBeGreaterThan(STEP);
   for (let step = 0; step < STEPS && at > 0; step += 1) {
-    if (session === null) await page.mouse.wheel(0, -STEP);
-    else
-      await session.send('Input.synthesizeScrollGesture', {
-        x,
-        y,
-        yDistance: STEP,
-        gestureSourceType: 'touch',
-        preventFling: true,
-      });
     const before = at;
+    if (session === null) await page.mouse.wheel(0, -STEP);
+    else await drawnDown(session, sheet, x, y, STEP);
     await expect
       .poll(() => sheet.evaluate((part) => part.scrollTop), {
         message: `${by} from ${String(before)}`,
       })
       .toBeLessThan(before);
     at = await atRest(sheet);
-    expect(at, `${by} from ${String(before)}`).toBeLessThan(before);
+    // The whole step, but for a rounded pixel: slid back by a part of it, the sheet is taken from the hand too.
+    expect(at, `${by} from ${String(before)}`).toBeLessThanOrEqual(Math.max(0, before - STEP) + 1);
   }
 };
 

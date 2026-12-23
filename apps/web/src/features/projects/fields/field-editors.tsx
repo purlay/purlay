@@ -7,7 +7,7 @@
  * takes it; how it ended goes back too, so the focus returns to the cell or walks on.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { startTransition, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { startTransition, useId, useMemo, useRef, useState } from 'react';
 import {
   FIELD_OPTIONS_MAX,
   FIELD_TEXT_MAX,
@@ -21,6 +21,7 @@ import {
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
+import { useActiveOption } from '../parts/active-option';
 import { DayPicker } from '../parts/day-picker';
 import { LabelDot } from '../parts/label-chip';
 import { LabelPicker } from '../parts/label-picker';
@@ -211,7 +212,6 @@ const SearchedSelectEditor = ({
   const menuCard = useWorkMenuContentClasses();
   const listId = useId();
   const [typed, setTyped] = useState('');
-  const [active, setActive] = useState(0);
   const management = useFieldManagement();
   const manages = management?.canManage === true;
   const ended = useRef<EditEnd>('away');
@@ -228,8 +228,11 @@ const SearchedSelectEditor = ({
       ...(manages ? [{ kind: 'manage' } as const] : []),
     ];
   }, [field.options, typed, value, manages]);
-  const shown = Math.min(active, Math.max(rows.length - 1, 0));
   const rowId = (at: number): string => `${listId}-${String(at)}`;
+  const { active, activeId, setActive, walk } = useActiveOption({
+    count: rows.length,
+    idOf: rowId,
+  });
   // The List's end of it in a transition, as the menu's (D-369): the value chosen is drawn first.
   const end = (): void => {
     if (over.current) return;
@@ -254,11 +257,9 @@ const SearchedSelectEditor = ({
     end();
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    const last = rows.length - 1;
-    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
-    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
-    else if (event.key === 'Enter') {
-      const row = rows[shown];
+    if (walk(event)) return;
+    if (event.key === 'Enter') {
+      const row = rows[active];
       if (row !== undefined) take(row);
     } else if (event.key === 'Tab') {
       ended.current = event.shiftKey ? 'shift-tab' : 'tab';
@@ -266,10 +267,6 @@ const SearchedSelectEditor = ({
     } else return;
     event.preventDefault();
   };
-  useEffect(() => {
-    const row = document.getElementById(rowId(shown));
-    if (typeof row?.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
-  }, [shown]);
   return (
     <Popover.Root
       open
@@ -301,7 +298,7 @@ const SearchedSelectEditor = ({
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={rows.length === 0 ? undefined : rowId(shown)}
+            aria-activedescendant={activeId}
             placeholder={t('projects.fields.editor.find')}
             value={typed}
             autoComplete="off"
@@ -329,9 +326,9 @@ const SearchedSelectEditor = ({
                   id={rowId(at)}
                   role="option"
                   aria-selected={checked}
-                  data-highlighted={at === shown ? '' : undefined}
+                  data-highlighted={at === active ? '' : undefined}
                   onPointerMove={() => {
-                    if (at !== shown) setActive(at);
+                    if (at !== active) setActive(at);
                   }}
                   // The field keeps the focus: a press chooses without taking it.
                   onPointerDown={(event) => {

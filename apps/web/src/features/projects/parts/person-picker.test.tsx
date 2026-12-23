@@ -4,7 +4,7 @@
  * cleared by No one; the field keeps the focus and the arrows, Enter and Escape do the rest.
  */
 import { describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { WorkspaceMember } from '@purlay/types';
 import { setCollationLocale } from '../../../lib/collation';
@@ -154,6 +154,16 @@ describe('the keys', () => {
     await person().keyboard('{Enter}');
     expect(changed).toEqual([ME.user.id]);
     expect(within(document.body).queryByRole('listbox')).toBeNull();
+  });
+
+  test('an Enter that ends a composition takes nobody, and the list stays open', async () => {
+    const changed: (string | null)[] = [];
+    const view = await renderApp(<Harness onChange={(next) => changed.push(next)} />);
+    await person().click(await view.findByRole('button', { name: /^Assignee:/ }));
+    const field = await within(document.body).findByRole('combobox', { name: 'Assignee' });
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(changed).toEqual([]);
+    expect(within(document.body).getByRole('listbox')).toBeDefined();
   });
 
   test('typed letters then Enter take the best match; Escape closes and gives nothing', async () => {

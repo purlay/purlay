@@ -28,6 +28,7 @@ import { Kbd } from '../../../ui/kbd';
 import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
+import { useActiveOption } from './active-option';
 import { LabelDot } from './label-chip';
 import { hueOfTone } from './pill';
 import { WorkButton } from './work-button';
@@ -100,7 +101,6 @@ export const LabelPicker = ({
   const alertId = useId();
   const [open, setOpen] = useState(true);
   const [typed, setTyped] = useState('');
-  const [active, setActive] = useState(0);
   const [chosen, setChosen] = useState<readonly string[]>(worn);
   const [making, setMaking] = useState<string | null>(null);
   const [said, setSaid] = useState<{ readonly words: string; readonly alert: boolean } | null>(
@@ -141,6 +141,11 @@ export const LabelPicker = ({
       ? found
       : [...found, { kind: 'create', name }];
   }, [labels, key, name, make]);
+  const optionId = (at: number): string => `${listId}-${String(at)}`;
+  const { active, activeId, setActive, walk } = useActiveOption({
+    count: choices.length,
+    idOf: optionId,
+  });
 
   const full = chosen.length >= most;
   /** Why a choice is off, or null where it may be taken. */
@@ -206,18 +211,12 @@ export const LabelPicker = ({
     if (choice.kind === 'label') tick(choice.label.id);
     else void create(choice.name);
   };
-  const optionId = (at: number): string => `${listId}-${String(at)}`;
-  const shown = Math.min(active, Math.max(choices.length - 1, 0));
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    const last = choices.length - 1;
-    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
-    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
-    else if (event.key === 'Home') setActive(0);
-    else if (event.key === 'End') setActive(last);
-    else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) close('enter');
+    if (walk(event)) return;
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) close('enter');
     else if (event.key === 'Enter') {
-      const choice = choices[shown];
+      const choice = choices[active];
       if (choice !== undefined) take(choice);
     } else if (event.key === 'Tab') {
       // A cell's picker has one place for the focus: Tab saves and leaves it, to the cell the List walks to next (spec §5).
@@ -228,14 +227,9 @@ export const LabelPicker = ({
   useEffect(() => {
     if (!open) tell(ended.current);
   }, [open]);
-  // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
-  useEffect(() => {
-    const option = document.getElementById(optionId(shown));
-    if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
-  }, [shown]);
 
   const firstId = chosen[0];
-  const activeChoice = choices[shown];
+  const activeChoice = choices[active];
   const failed = said?.alert === true ? said.words : '';
   const noted =
     said !== null && !said.alert
@@ -278,7 +272,7 @@ export const LabelPicker = ({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-describedby={`${sayId} ${alertId}`}
-            aria-activedescendant={choices.length === 0 ? undefined : optionId(shown)}
+            aria-activedescendant={activeId}
             placeholder={picks?.find ?? t('projects.labels.find')}
             value={typed}
             autoComplete="off"
@@ -311,10 +305,10 @@ export const LabelPicker = ({
                   aria-selected={choice.kind === 'label' ? ticked : undefined}
                   aria-disabled={why === null ? undefined : true}
                   data-disabled={why === null ? undefined : ''}
-                  data-highlighted={at === shown ? '' : undefined}
+                  data-highlighted={at === active ? '' : undefined}
                   {...(why === null ? {} : { title: why })}
                   onPointerMove={() => {
-                    if (at !== shown) setActive(at);
+                    if (at !== active) setActive(at);
                   }}
                   // The field keeps the focus: a press ticks without taking it.
                   onPointerDown={(event) => {

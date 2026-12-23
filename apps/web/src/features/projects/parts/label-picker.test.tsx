@@ -4,7 +4,7 @@
  * save what is ticked, Escape leaves it.
  */
 import { describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { ProjectLabel } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
@@ -127,6 +127,17 @@ describe('finding and ticking', () => {
     await waitFor(() => {
       expect(ended).toEqual([{ chosen: [SUPPLY.id, ISTANBUL.id, URGENT.id], how: 'enter' }]);
     });
+  });
+
+  test('an Enter that ends a composition ticks nothing', async () => {
+    await open({ worn: [] });
+    const field = within(document.body).getByRole('combobox');
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
   });
 
   test('a tick taken off is left out; Escape ends it as it was', async () => {

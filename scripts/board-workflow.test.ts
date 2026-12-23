@@ -19,14 +19,43 @@ const keysUnder = (key: string, indent: number): string[] => {
   return found;
 };
 
+/** The text of one job, from its name to the next one or the end. */
+const job = (name: string): string => {
+  const start = text.indexOf(`\n  ${name}:\n`);
+  expect(start, `no job ${name}`).toBeGreaterThan(-1);
+  const rest = text.slice(start + 1);
+  const next = /\n {2}[\w-]+:\n/.exec(rest);
+  return next === null ? rest : rest.slice(0, next.index);
+};
+
 describe('board workflow', () => {
   test('runs on issue and pull request events and once a day, and on nothing else', () => {
     expect(keysUnder('on', 2)).toEqual(['issues', 'pull_request', 'schedule']);
   });
 
-  test('watches exactly the issue and pull request events that move a stage', () => {
-    expect(text).toContain('types: [assigned, unassigned, closed, reopened]');
+  test('watches the issue events that move a stage or change what an issue lacks, and no other', () => {
+    const issues = text.slice(text.indexOf('  issues:'), text.indexOf('  pull_request:'));
+    expect([...issues.matchAll(/^ {6}- (\w+)$/gm)].map((match) => match[1])).toEqual([
+      'opened',
+      'edited',
+      'assigned',
+      'unassigned',
+      'closed',
+      'reopened',
+      'labeled',
+      'unlabeled',
+      'milestoned',
+      'demilestoned',
+      'typed',
+      'untyped',
+    ]);
     expect(text).toContain('types: [opened, reopened, closed, ready_for_review, edited]');
+  });
+
+  test('a label or an edited text does not start a write of the whole board', () => {
+    expect(job('stages')).toContain(
+      `contains(fromJSON('["opened","assigned","unassigned","closed","reopened","typed","untyped"]'), github.event.action)`,
+    );
   });
 
   test('every action is pinned to a commit, with its version in a comment', () => {
@@ -35,22 +64,38 @@ describe('board workflow', () => {
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40} # v\d/);
   });
 
-  test('the token reads by default, and only the job that assigns issues may write them', () => {
+  test('the token reads by default, and each job may write issues and nothing else', () => {
     expect(text).toMatch(/\npermissions:\n {2}contents: read\n\n/);
-    expect(text).toMatch(
-      /timeout-minutes: 10\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n/,
-    );
+    for (const name of ['stages', 'complete']) {
+      expect(job(name)).toMatch(
+        /timeout-minutes: 10\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n/,
+      );
+    }
   });
 
   test('scripts run from the default branch, never from the pull request', () => {
-    expect(text).toContain('ref: ${{ github.event.repository.default_branch }}');
+    const checkouts = text.match(/uses: actions\/checkout@/g) ?? [];
+    expect(text.split('ref: ${{ github.event.repository.default_branch }}')).toHaveLength(
+      checkouts.length + 1,
+    );
+    expect(text.split('persist-credentials: false')).toHaveLength(checkouts.length + 1);
     expect(text).not.toContain('github.event.pull_request.head.sha');
     expect(text).not.toContain('github.head_ref');
   });
 
   test('the board is written only when the secret exists', () => {
     expect(text).toContain("if: env.HAS_BOARD_TOKEN == 'true'");
-    expect(text).toContain('GH_TOKEN: ${{ secrets.BOARD_TOKEN }}');
+    expect(text).toContain(' BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}');
+  });
+
+  test('the secret is not the token the issues are read with, so it needs none of the repository', () => {
+    expect(text).not.toContain('GH_TOKEN: ${{ secrets.');
+    const calls = readFileSync(join(import.meta.dir, 'board-github.ts'), 'utf8');
+    const touchesTheBoard = calls
+      .split(/(?=graphql\(|connection<)/)
+      .filter((call) => /\$\{PROJECT_REF\}|ProjectV2Item\w*\(input/.test(call));
+    expect(touchesTheBoard).toHaveLength(4);
+    for (const call of touchesTheBoard) expect(call).toContain('boardEnv()');
   });
 
   test('the token itself is in the one step that writes the board, not in the job or in an install', () => {
@@ -72,8 +117,38 @@ describe('board workflow', () => {
     expect(script).not.toContain('${{');
   });
 
-  test('runs one at a time, and a run that is going finishes', () => {
-    expect(text).toContain('group: board');
-    expect(text).toContain('cancel-in-progress: false');
+  test('nothing an outsider writes reaches a workflow expression: an issue gives its number and no more', () => {
+    const read = [...text.matchAll(/github\.event\.issue\.([\w.]+)/g)].map((match) => match[1]);
+    expect(read.length).toBeGreaterThan(0);
+    expect(new Set(read)).toEqual(new Set(['number']));
+    for (const line of lines.filter((l) => /^\s*(- )?run: /.test(l)))
+      expect(line).not.toContain('${{');
+  });
+
+  test('the board is written by one run at a time, and a run that is going finishes', () => {
+    expect(job('stages')).toContain('group: board\n      cancel-in-progress: false');
+  });
+
+  describe('what an issue lacks', () => {
+    test('is looked at when the issue changes and once a day, not when it is taken or closed', () => {
+      expect(job('complete')).toContain("github.event_name == 'schedule'");
+      expect(job('complete')).toContain(
+        `!contains(fromJSON('["assigned","unassigned","closed"]'), github.event.action)`,
+      );
+    });
+
+    test("waits behind its own issue's runs only: another issue's would drop it from the queue", () => {
+      expect(job('complete')).toContain(
+        "group: issue-complete-${{ github.event.issue.number || 'daily' }}",
+      );
+    });
+
+    test("is said with the workflow's own token", () => {
+      expect(job('complete')).toContain('GH_TOKEN: ${{ github.token }}');
+      expect(job('complete')).not.toContain('secrets.');
+      expect(job('complete')).toContain(
+        'run: bun run issues:check -- --comment ${ISSUE:+"$ISSUE"}',
+      );
+    });
   });
 });

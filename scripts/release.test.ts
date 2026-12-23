@@ -330,6 +330,25 @@ describe('preparing a release', () => {
     expect(create).toContain('Closes #12');
   });
 
+  const MILESTONES = 'gh api repos/{owner}/{repo}/milestones?state=open&per_page=100 --paginate';
+  const NEW_MILESTONE = 'gh api repos/{owner}/{repo}/milestones -f title=v0.1.0';
+
+  test("the release's issue is complete: a task, in the version's own milestone (D-474)", () => {
+    const place = checkout({ ...PR, [MILESTONES]: { stdout: 'v0.2.0\nv0.1.0\n' } });
+    prepare(options(place));
+    const issue = place.calls.find((call) => call.startsWith('gh issue create')) ?? '';
+    expect(issue).toContain('--type Task');
+    expect(issue).toContain('--milestone v0.1.0');
+    expect(at(place, NEW_MILESTONE)).toBe(-1);
+  });
+
+  test('a version nobody planned, as a patch is, gets its milestone first', () => {
+    const place = checkout({ ...PR, [MILESTONES]: { stdout: 'v0.10.0\nv0.1.0 later\n' } });
+    prepare(options(place));
+    expect(at(place, NEW_MILESTONE)).toBeGreaterThan(at(place, 'git push -u'));
+    expect(at(place, NEW_MILESTONE)).toBeLessThan(at(place, 'gh issue create'));
+  });
+
   test('a commit message with no assistant in it and no project-management word', () => {
     const place = checkout({ 'gh pr create': { stdout: 'x\n' } });
     prepare(options(place));

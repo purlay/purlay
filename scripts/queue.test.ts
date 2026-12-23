@@ -1,18 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { BoardIssue } from './board-rules';
 import { render, stagesFor } from './queue-render';
-
-const issue = (over: Partial<BoardIssue> & { number: number }): BoardIssue => ({
-  title: `title ${String(over.number)}`,
-  body: '',
-  state: 'OPEN',
-  milestone: null,
-  labels: [],
-  assignees: [],
-  closingPullRequests: [],
-  updatedAt: '2026-11-18T00:00:00Z',
-  ...over,
-});
+import { boardIssue as issue } from './testing/board-issue';
 
 const NOW = new Date('2026-11-18T12:00:00Z');
 
@@ -22,8 +10,8 @@ describe('stagesFor', () => {
       issue({ number: 1 }),
       issue({ number: 2, assignees: ['a'] }),
       issue({ number: 3, closingPullRequests: [9] }),
-      issue({ number: 4, body: '> **Blocked by** #1' }),
-      issue({ number: 5, body: '> **Epic** · x' }),
+      issue({ number: 4, waitsOn: [1] }),
+      issue({ number: 5, type: 'Epic' }),
       issue({ number: 6, state: 'CLOSED' }),
     ]);
     expect([...stages]).toEqual([
@@ -71,16 +59,13 @@ describe('render', () => {
   });
 
   test('shows open issues with no milestone as unscheduled, ready and blocked apart', () => {
-    const text = render(
-      [issue({ number: 1 }), issue({ number: 2, body: '> **Blocked by** #1' })],
-      NOW,
-    );
+    const text = render([issue({ number: 1 }), issue({ number: 2, waitsOn: [1, 14] })], NOW);
     expect(text).toContain('UNSCHEDULED READY (1)');
     expect(text).toContain('UNSCHEDULED BLOCKED (1)');
-    expect(text).toContain('waiting on #1');
+    expect(text).toContain('waiting on #1, #14');
   });
 
-  test('puts the lowest open milestone first and calls it current', () => {
+  test('puts the lowest open version first and calls it current', () => {
     const text = render(
       [issue({ number: 1, milestone: 'v0.10.0' }), issue({ number: 2, milestone: 'v0.4.0' })],
       NOW,
@@ -90,9 +75,35 @@ describe('render', () => {
     expect(text).not.toContain('#1 ');
   });
 
+  test.each(['v0.x later', 'v0.4', 'v0.4.0 leftovers', 'Someday'])(
+    'a milestone that is not a version (%s) is never the current one',
+    (milestone) => {
+      const later = issue({ number: 1, milestone });
+      expect(render([later, issue({ number: 2, milestone: 'v0.20.0' })], NOW)).toContain(
+        'Milestone v0.20.0 ',
+      );
+      expect(render([later], NOW)).toContain('Milestone (none)');
+    },
+  );
+
+  test('lists what is ready with the most urgent first, and says the priority', () => {
+    const text = render(
+      [
+        issue({ number: 1, milestone: 'v0.4.0', labels: ['web'] }),
+        issue({ number: 2, milestone: 'v0.4.0', priority: 'Low' }),
+        issue({ number: 3, milestone: 'v0.4.0', priority: 'Urgent', labels: ['api', 'ci'] }),
+      ],
+      NOW,
+    );
+    const rows = [...text.matchAll(/^ {2}#(\d+)/gm)].map((match) => Number(match[1]));
+    expect(rows).toEqual([3, 2, 1]);
+    expect(text).toContain('Urgent · api ci');
+    expect(text).toMatch(/^ {8}web$/m);
+  });
+
   test('leaves out epics and closed issues', () => {
     const text = render(
-      [issue({ number: 5, body: '> **Epic** · x' }), issue({ number: 6, state: 'CLOSED' })],
+      [issue({ number: 5, type: 'Epic' }), issue({ number: 6, state: 'CLOSED' })],
       NOW,
     );
     expect(text).not.toContain('#5');

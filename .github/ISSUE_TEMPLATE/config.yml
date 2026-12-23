@@ -1,3 +1,4 @@
+# A blank issue would have no type, which only a form can set for somebody who may not (D-474).
 blank_issues_enabled: false
 contact_links:
   - name: Why was it built this way?

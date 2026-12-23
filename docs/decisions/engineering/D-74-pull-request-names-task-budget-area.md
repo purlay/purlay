@@ -1,5 +1,7 @@
 # D-74. A pull request names its task, fits a measured budget, and stays in its area
 
+*Amended by D-474: `ci` is cross-cutting too, and the `large-change` label is retired.*
+
 Scope creep inside a task is how debt arrives unreviewed: asked to fix X, a change also reworks Y, and
 the review that would have caught Y is now too large to do properly (#126). CONTRIBUTING said *one
 issue, one pull request*; nothing checked it.

@@ -27,6 +27,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/point-in-time-recovery.test.ts'],
   },
   {
+    id: 'board-puts-an-issue-with-no-priority-first',
+    why: 'an issue nobody weighed is offered before the urgent ones (D-474)',
+    file: 'scripts/board-rules.ts',
+    find: '  return at === -1 ? PRIORITIES.length : at;',
+    replace: '  return at;',
+    tests: ['scripts/board-rules.test.ts'],
+  },
+  {
     id: 'board-stage-ignores-an-open-pull-request',
     why: 'an issue whose pull request is open still shows In progress, so review is invisible on the board',
     file: 'scripts/board-rules.ts',
@@ -646,8 +654,8 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'claim-lets-a-blocked-issue-through',
     why: 'an issue still waiting on an open issue is started, and its work lands on code that is not there yet',
     file: 'scripts/board-rules.ts',
-    find: '  if (blockers.length > 0) {',
-    replace: '  if (blockers.length > 99) {',
+    find: '  if (issue.waitsOn.length > 0) {',
+    replace: '  if (issue.waitsOn.length > 99) {',
     tests: ['scripts/board-rules.test.ts'],
   },
   {
@@ -918,6 +926,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/install-browser-attempts.test.ts'],
   },
   {
+    id: 'issues-check-rewrites-its-note-on-every-look',
+    why: 'every open issue with a note is written to every day though nothing about it changed (D-474)',
+    file: 'scripts/issues-check-run.ts',
+    find: '  } else if (note.body !== body) {',
+    replace: '  } else {',
+    tests: ['scripts/issues-check.test.ts'],
+  },
+  {
+    id: 'issues-check-takes-a-quote-for-its-note',
+    why: "a reply that quotes the note is taken for it, and a person's own words are overwritten (D-474)",
+    file: 'scripts/issues-check-run.ts',
+    find: 'body.startsWith(NOTE_MARK)',
+    replace: 'body.includes(NOTE_MARK)',
+    tests: ['scripts/issues-check.test.ts'],
+  },
+  {
     id: 'keyset-sweep-strips-everything',
     why: 'the keyset sweep reads empty files and passes for a reason that is not the code',
     file: 'scripts/enforcement.test.ts',
@@ -1126,6 +1150,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release-publish.test.ts'],
   },
   {
+    id: 'queue-takes-any-milestone-for-a-version',
+    why: '"v0.x later" becomes the current version, and work nobody planned is offered as the next to start (D-474)',
+    file: 'scripts/queue-render.ts',
+    find: '/^v\\d+\\.\\d+\\.\\d+$/.test(milestone)',
+    replace: "milestone !== ''",
+    tests: ['scripts/queue.test.ts'],
+  },
+  {
     id: 'release-accepts-a-changelog-in-prose',
     why: 'a release is cut from entries that are not in the standard shape, and its notes are the transcript the standard exists to prevent',
     file: 'scripts/release-prepare.ts',
@@ -1164,6 +1196,14 @@ export const SCRIPTS: readonly Mutation[] = [
     find: 'git archive --format=tar "$SHA" | tar -x -C "$CONTEXT"',
     replace: 'cp -R . "$CONTEXT"',
     tests: ['scripts/release-image.test.ts'],
+  },
+  {
+    id: 'release-closes-a-milestone-with-open-issues',
+    why: "a released version's milestone is closed over work still open in it, and nobody is told to move it (D-474)",
+    file: 'scripts/release-milestone-run.ts',
+    find: 'openIssues === 0',
+    replace: 'openIssues >= 0',
+    tests: ['scripts/release-milestone.test.ts'],
   },
   {
     id: 'release-deletes-entries-it-did-not-gather',

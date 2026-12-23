@@ -1,6 +1,7 @@
 name: Feature
 description: User-visible capability. Must displace something, not merely add.
 title: 'Short imperative title, 50–70 characters'
+type: Feature
 body:
   - type: markdown
     attributes:
@@ -27,15 +28,34 @@ body:
       description: How it behaves, including the loading, error and empty states. An unhandled empty state is an incomplete feature.
     validations: { required: true }
   - type: dropdown
-    id: phase
+    id: area
     attributes:
-      label: Which phase does this belong to?
+      label: What it touches
+      description: One to three. A maintainer turns them into labels, and chooses the version as the milestone.
+      multiple: true
       options:
-        - 'v0.1.0 — Walking Skeleton'
-        - 'v0.2.0 — MVP'
-        - 'v0.3.0 — Community-ready'
-        - 'v1.0.0 — Complete'
-        - 'Not yet decided — needs a PRD change'
+        [
+          ui,
+          ux,
+          web,
+          api,
+          database,
+          realtime,
+          contracts,
+          security,
+          performance,
+          accessibility,
+          testing,
+          ci,
+          infra,
+          docs,
+          dependencies,
+          chat,
+          projects,
+          ideas,
+          desktop,
+          mobile,
+        ]
     validations: { required: true }
   - type: checkboxes
     id: gates

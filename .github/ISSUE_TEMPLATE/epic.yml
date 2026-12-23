@@ -1,6 +1,7 @@
 name: Epic
 description: A group of issues that finish one coherent thing.
 title: 'The capability this epic delivers, 50–70 characters'
+type: Epic
 body:
   - type: markdown
     attributes:

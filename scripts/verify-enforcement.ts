@@ -11,6 +11,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
+import { readList } from './size-ceilings.mjs';
 
 interface Violation {
   readonly rule: string;
@@ -721,6 +722,35 @@ const VIOLATIONS: readonly Violation[] = [
     source: `declare const tone: string;\nexport const view = (): React.JSX.Element => ${jsx};\n`,
     allowed: true as const,
   })),
+  // A file or a function has a limit, and only what was over it when the limits came may be. (D-475)
+  ...(
+    ['apps/web/src/__enforcement__.tsx', 'apps/api/src/platform/__enforcement__.ts'] as const
+  ).map((path) => ({
+    rule: `a new file in ${path.split('/src/')[0] ?? path} may not be over the limit on lines (D-475)`,
+    ruleId: 'purlay/size-ceiling',
+    path,
+    source: `export const rows = [\n${'  1,\n'.repeat(readList().limits.lines - 1)}];\n`,
+  })),
+  {
+    rule: 'a file at the limit on lines, comments and blank lines not counted, is accepted (D-475)',
+    ruleId: 'purlay/size-ceiling',
+    path: 'packages/types/src/__enforcement__.ts',
+    source: `// Why.\n\nexport const rows = [\n${'  1,\n'.repeat(readList().limits.lines - 2)}];\n`,
+    allowed: true,
+  },
+  {
+    rule: 'a test file has no limit on lines (D-475)',
+    ruleId: 'purlay/size-ceiling',
+    path: 'apps/web/src/__enforcement__.test.tsx',
+    source: `export const rows = [\n${'  1,\n'.repeat(readList().limits.lines)}];\n`,
+    allowed: true,
+  },
+  {
+    rule: 'a screen may not import test-only code, which has no size limit (D-475)',
+    ruleId: 'purlay/no-test-code-import',
+    path: 'apps/web/src/__enforcement__.tsx',
+    source: "import { anApi } from './testing/fake-api';\n\nexport const api = anApi;\n",
+  },
   // One set of icons, reached one way. (D-97)
   {
     rule: 'a screen may not import the icon library: it asks Icon for a glyph (D-97)',

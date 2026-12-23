@@ -11,7 +11,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { ESLint } from 'eslint';
+import { readFileSync } from 'node:fs';
 import tseslint from 'typescript-eslint';
+import { silencers } from './lint-silencers';
 
 const eslint = new ESLint();
 // The configuration and its plugins are loaded here, not inside the first test's limit: seconds on a slow runner (#2119).
@@ -60,6 +62,16 @@ describe('a disable must account for itself', () => {
     expect(
       await verdict('/* eslint-disable no-console -- all of it (#136) */\nconsole.log(1);\n'),
     ).toContain('purlay/accountable-disable');
+  });
+
+  test('one for the size ceiling is refused, explained and linked or not (D-475)', async () => {
+    const [result] = await eslint.lintText(
+      '// eslint-disable-next-line purlay/size-ceiling -- it is long for a reason (#136)\nexport const a = 1;\n',
+      { filePath: 'eslint.config.mjs' },
+    );
+    expect(result?.messages.map((message) => message.message).join()).toContain(
+      'A size ceiling has no exception',
+    );
   });
 
   test('one that suppresses nothing fails', async () => {
@@ -125,8 +137,23 @@ describe('production code does not import test-only code', () => {
     expect(await refused("await import('../../testing/users');\n", PRODUCTION)).toBe(true);
   });
 
+  test('a test, a testing file with its extension and a testing.tsx are test-only too', async () => {
+    for (const path of [
+      './x.test',
+      './x.test.tsx',
+      './testing.tsx',
+      './x.testing.tsx',
+      './testing',
+    ])
+      expect({ path, refused: await refused(`import '${path}';\n`, PRODUCTION) }).toEqual({
+        path,
+        refused: true,
+      });
+  });
+
   test('a path that merely holds the word, an export with no source and a computed import are not', async () => {
     expect(await refused("import { a } from './attesting';\nvoid a;\n", PRODUCTION)).toBe(false);
+    expect(await refused("import './latest';\nimport './x.tests';\n", PRODUCTION)).toBe(false);
     expect(await refused('export const a = 1;\n', PRODUCTION)).toBe(false);
     expect(await refused('await import(String(1));\n', PRODUCTION)).toBe(false);
   });
@@ -135,5 +162,79 @@ describe('production code does not import test-only code', () => {
     const code = "import { a } from '../../testing/doubles';\nvoid a;\n";
     expect(await refused(code, 'apps/api/src/ingress/http/app.test.ts')).toBe(false);
     expect(await refused(code, 'apps/api/src/testing/doubles.ts')).toBe(false);
+  });
+
+  // The size ceilings do not hold test-only code, so a screen may not be put there. (D-475)
+  test('the client’s code neither, but for its own tests and test-only files', async () => {
+    const held = async (path: string): Promise<boolean> => {
+      const config = (await eslint.calculateConfigForFile(path)) as {
+        rules: Record<string, unknown>;
+      };
+      return config.rules['purlay/no-test-code-import'] !== undefined;
+    };
+    expect(await held('apps/web/src/main.tsx')).toBe(true);
+    expect(await held('apps/web/src/features/projects/item-panel.tsx')).toBe(true);
+    expect(await held('apps/web/src/features/projects/item-panel.test.tsx')).toBe(false);
+    expect(await held('apps/web/src/features/setup/testing.tsx')).toBe(false);
+    expect(await held('apps/web/src/testing/render.tsx')).toBe(false);
+  });
+});
+
+/**
+ * A disable that names no rule, one that names the judge of disables, and a comment that configures a rule silence the very
+ * rules that would refuse them, so the source is read as text instead of linted. (D-475)
+ */
+describe('no comment turns the rules off from inside', () => {
+  // Written in pieces, so that this file has none of its own.
+  const block = (body: string): string => `/*${body}*/`;
+  const line = (body: string): string => `//${body}`;
+
+  for (const [what, comment] of [
+    ['a disable of every rule for the file', block(' eslint-disable ')],
+    ['one with nothing between its words and its end', block('eslint-disable')],
+    ['one that gives a reason and no rule', block(' eslint-disable -- all of it (#136) ')],
+    ['one for its line', `const a = 1; ${line(' eslint-disable-line')}`],
+    ['one for its line, with a reason', line('eslint-disable-line -- quiet (#136)')],
+    ['one for the next line', line(' eslint-disable-next-line')],
+    ['a block for the next line', block(' eslint-disable-next-line\n ')],
+    ['one for the judge of disables', line(' eslint-disable-line a, purlay/accountable-disable')],
+    ['its names on lines of their own', block(' eslint-disable\n  a,\n  purlay/size-ceiling\n')],
+    ['a rule configured', block(' eslint purlay/size-ceiling: "off" ')],
+    ['a rule configured on the next line', block('\n  eslint a: 0 ')],
+    [
+      'one after a quoted directive',
+      `'${line(' eslint-disable-line a')}'; ${block(' eslint-disable ')}`,
+    ],
+  ] as const) {
+    test(`${what} is seen`, () => {
+      expect(silencers(`const b = 2;\n${comment}\n`)).toEqual([2]);
+    });
+  }
+
+  test('a disable that names other rules is left to the linter, and prose is not a directive', () => {
+    for (const comment of [
+      line(' eslint-disable-next-line no-console -- its job (#136)'),
+      block(' eslint-disable\n  no-console,\n  no-alert\n'),
+      line(' eslint-disabled long ago'),
+      block('* eslint-disable is explained here '),
+    ])
+      expect(silencers(`${comment}\n`)).toEqual([]);
+  });
+
+  test('no file here has one', () => {
+    const files = ['*.{js,mjs,cjs}', '{apps,packages,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}']
+      .flatMap((pattern) => [...new Bun.Glob(pattern).scanSync('.')])
+      .filter(
+        (path) =>
+          !/(?:^|\/)(?:node_modules|dist)\//.test(path) &&
+          path !== 'scripts/escape-hatches.test.ts',
+      );
+    expect(files).toContain('eslint.config.mjs');
+    expect(files.length).toBeGreaterThan(1000);
+    expect(
+      files.flatMap((path) =>
+        silencers(readFileSync(path, 'utf8')).map((at) => `${path}:${String(at)}`),
+      ),
+    ).toEqual([]);
   });
 });

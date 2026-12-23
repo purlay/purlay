@@ -57,6 +57,13 @@ the first four drafts of this project ended up contradicting each other at the s
     build when one is left. What it cannot see is named in `knip.jsonc`, each entry with its reason
     and issue. **The target is not zero
     exceptions — it is zero exceptions nobody can count.** (D-48)
+14. **A file or function over its size limit may shrink and never grow.** A source file has at most 500 lines of
+    code, a function 150, a complexity of 20 and 3 levels of nesting. What was over a limit when the rule came is
+    frozen in `scripts/size-ceilings.json`, its lines rounded up by less than 5% so that a small fix fits: a change that
+    would pass a ceiling moves out at least as much as it adds, and lowers the ceiling when the file ends a step smaller
+    (`bun run size:lower`). A file that moves takes its entry along under the new path. Nothing raises a ceiling or
+    adds one, except a revert to exactly what `main` had: lint and `bun run size:ratchet` refuse it, and a disable of
+    the rule too. (D-475)
 
 ---
 
@@ -183,6 +190,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run db:generate` | Regenerate the database types from the applied migrations |
 | `bun run config:example` | Regenerate `.env.example` from the configuration loader |
 | `bun run lint` · `bun run lint:fix` | The same whole-repository ESLint rules, in serial workspace processes so TypeScript project-service heaps are released between them; `lint:fix` fixes what the linter can fix on its own. The wrapper accepts only `--fix`; custom report options use ESLint directly |
+| `bun run size:lower` · `bun run size:ratchet [<branch>]` | The size ceilings (§1.14, D-475). `size:lower` writes into `scripts/size-ceilings.json` the ceilings of the files that shrank past a step; it never raises a ceiling or adds a file. `size:ratchet` refuses a list that grew, but for a plain revert, against its base: the commit HEAD was built on, as CI reads it, or where this branch left the one named (`verify` names `origin/main`) |
 | `python3 scripts/check-docs.py -v` | Every cross-document reference, with the title of the section it lands on |
 | `python3 scripts/check-docs.py --write-sections` | Re-lock the section numbering after deliberately renumbering a document |
 

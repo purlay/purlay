@@ -507,6 +507,20 @@ describe("the documents job tells the check the base's decision numbers (D-423)"
   });
 });
 
+describe('the static job holds the size ceilings to the base (D-475)', () => {
+  const steps = load('ci.yml').jobs['static']?.steps ?? [];
+  const ratchet = steps.find((step) => step.run?.startsWith('bun run size:ratchet') === true);
+
+  test('on a pull request and in the queue alike, judged against the commit the tree was built on', () => {
+    expect(ratchet?.if).toBe(
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
+    );
+    // Named nothing, the command reads HEAD's first parent; a branch named here would be read as it is by then.
+    expect(ratchet?.run).toBe('bun run size:ratchet');
+    expect(ratchet?.env).toBeUndefined();
+  });
+});
+
 describe('the documents job fails a release that left an entry behind (D-424)', () => {
   const steps = load('ci.yml').jobs['documents']?.steps ?? [];
   const leftovers = steps.find((step) => step.run === 'bun run release:leftovers');

@@ -1,4 +1,4 @@
-/** The List's rows (`tree-view.tsx`): what a tree or its groups draw, in order, derived from the project's work. */
+/** The List's rows (`use-list-lines.ts`): what a tree or its groups draw, in order, derived from the project's work. */
 import {
   DUE_BUCKETS,
   PRIORITY_GROUPS,

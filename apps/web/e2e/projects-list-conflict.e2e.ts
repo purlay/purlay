@@ -96,8 +96,8 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     await expect(dialog).toContainText('Your change to Low wasn’t saved.');
     await expect(dialog.getByRole('button', { name: 'Keep theirs' })).toBeFocused();
     await expectNoAxe(dialog);
-    // One line of words at a desk: the line is as tall as the List places it before it is measured (`tree-view.tsx`), so its
-    // first measure sets nothing and the List is not drawn a second time before the dialog's frame (D-458).
+    // One line of words at a desk: the line is as tall as the List places it before it is measured (`use-line-heights.ts`), so
+    // its first measure sets nothing and the List is not drawn a second time before the dialog's frame (D-458).
     const guess = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
       const px = (name: string): number => Number.parseFloat(root.getPropertyValue(name));

@@ -227,6 +227,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   });
 
   useMeasuredFrame(listBox, phone, listColumns.setFrame);
+  // Before the carry on purpose: a new row is tinted before a drag's end places the focus; the drag's own effects are passive, so
+  // they run after both either way.
   useNewRowTint(work.allItems ?? work.items, inner, user.id, reduced);
   const { drag, carrying, shown } = useListCarry({
     work,

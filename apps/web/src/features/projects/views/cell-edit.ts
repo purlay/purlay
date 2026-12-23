@@ -1,7 +1,7 @@
 /**
  * What edits in place in the List's cells (D-448, spec §7), as pure steps: which columns a person may edit there, where Tab goes
  * from an editor, and what a typed title or estimate reads as. The editors (`cell-editor.tsx`, `cell-choice-editors.tsx`) and the
- * List (`tree-view.tsx`) ask these.
+ * List (`use-cell-editing.ts`) ask these.
  */
 import {
   isFieldRef,

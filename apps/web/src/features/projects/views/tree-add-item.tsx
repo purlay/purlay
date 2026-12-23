@@ -1,5 +1,5 @@
 /**
- * An add line in the List (`tree-view.tsx`): a stage's, or the one a row's quick add opens under an item.
+ * An add line in the List (`list-spanning-rows.tsx`): a stage's, or the one a row's quick add opens under an item.
  *
  * It is a draft the person settles by leaving it (D-383): Enter adds the title and keeps the line open for the
  * next; a click elsewhere adds what was typed and closes it, or just closes it when nothing was; Escape closes it and adds

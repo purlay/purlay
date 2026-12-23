@@ -1304,6 +1304,10 @@ do Chat's, Settings', the sign-in's and the setup's filled buttons, which keep t
 D-476); the composer's Send, packed in its card, draws it inward over its fill. `focus.e2e.ts` holds Send's to 3:1 on its fill
 and a checked box's on its fill and on the ground around it.
 
+A button that cannot be pressed (`disabled`, `busy`, Send with nothing to send) does not answer the pointer: hovered or held it
+looks as it does at rest, in every module (`unavailable-buttons.e2e.ts`). The skip link opens over the workspace's tile, so it
+lies on a plate of its own and its ring is drawn on the plate.
+
 **Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
 `polish-spec-20261201-1945.md`), in the tokens and nowhere else:
 

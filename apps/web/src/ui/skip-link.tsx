@@ -11,7 +11,7 @@
  * own: the ring is drawn on the plate, never against what is under it.
  */
 const plateClasses =
-  'absolute -top-full left-3 z-toast rounded-lg border-hairline border-border-strong bg-surface-100 p-1 focus-within:top-1';
+  'absolute -top-full left-3 z-toast rounded-xl border-hairline border-border-strong bg-surface-100 p-1 focus-within:top-1';
 const linkClasses = 'block rounded-md px-3 py-1 text-label text-ink';
 
 interface SkipLinkProps {

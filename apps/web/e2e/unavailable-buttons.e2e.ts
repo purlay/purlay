@@ -38,10 +38,16 @@ const expectNoAnswer = async (page: Page, button: Locator, what: string): Promis
   await page.mouse.up();
 };
 
-/** The page's own button, made unavailable where it stands: its look is all that is asked. */
+/**
+ * The page's own button, made unavailable where it stands: its look is all that is asked. React did not disable it, so it
+ * would still hand the press to a menu's trigger; one that React disables does not.
+ */
 const disable = (button: Locator): Promise<void> =>
   button.evaluate((element) => {
     element.setAttribute('disabled', '');
+    element.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+    });
   });
 
 test.describe('a button that cannot be pressed', () => {

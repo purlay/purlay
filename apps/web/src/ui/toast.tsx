@@ -18,7 +18,7 @@
  * time by calling a function, and the store is created by the provider, not at
  * import, so the build can prerender without a clock.
  */
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useId, useRef, useState } from 'react';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Schedule } from '../lib/schedule';
@@ -77,6 +77,8 @@ export interface ToastState {
   readonly toasts: readonly Toast[];
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
+  /** Takes every toast away: what was said to a person who has left is not said to whoever comes next (#2367). */
+  readonly clear: () => void;
   /** Stops the clock on a toast being read; `resume` starts it again from the full duration. */
   readonly pause: (id: number) => void;
   readonly resume: (id: number) => void;
@@ -131,6 +133,9 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         paused.delete(id);
         set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
       },
+      clear: (): void => {
+        for (const { id } of get().toasts) get().dismiss(id);
+      },
       pause: (id): void => {
         paused.add(id);
         stop(id);
@@ -165,13 +170,15 @@ const useToastStore = (): StoreApi<ToastState> => {
 export interface UseToast {
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
+  readonly clear: () => void;
 }
 
 export const useToast = (): UseToast => {
   const store = useToastStore();
   const show = useStore(store, (state) => state.show);
   const dismiss = useStore(store, (state) => state.dismiss);
-  return { show, dismiss };
+  const clear = useStore(store, (state) => state.clear);
+  return { show, dismiss, clear };
 };
 
 const toastClasses =
@@ -204,7 +211,11 @@ interface ToasterProps {
 export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const store = useToastStore();
   const toasts = useStore(store, (state) => state.toasts);
+  const stackId = useId();
+  const idOf = (toast: Toast): string => `${stackId}-${String(toast.id)}`;
   const { dismiss, pause, resume } = store.getState();
+  // Where focus was before it came into a toast: it goes back there when that toast leaves, never to the page (#2367).
+  const cameFrom = useRef<HTMLElement | null>(null);
   return (
     <div
       role="status"
@@ -212,12 +223,19 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
     >
       {toasts.map((toast) => {
         const done = (): void => {
+          const from = cameFrom.current;
+          if (
+            document.getElementById(idOf(toast))?.contains(document.activeElement) &&
+            from?.isConnected === true
+          )
+            from.focus();
           dismiss(toast.id);
         };
         const close = <IconButton label={dismissLabel} glyph="close" onClick={done} />;
         return (
           <div
             key={toast.id}
+            id={idOf(toast)}
             className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
             onPointerEnter={() => {
               pause(toast.id);
@@ -225,7 +243,10 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
             onPointerLeave={(event) => {
               if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
             }}
-            onFocus={() => {
+            onFocus={(event) => {
+              const from = event.relatedTarget;
+              if (from instanceof HTMLElement && !event.currentTarget.parentElement?.contains(from))
+                cameFrom.current = from;
               pause(toast.id);
             }}
             onBlur={(event) => {
@@ -236,7 +257,7 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
                 resume(toast.id);
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') dismiss(toast.id);
+              if (event.key === 'Escape') done();
             }}
           >
             <span

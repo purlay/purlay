@@ -112,6 +112,7 @@ export const ideasTr: Words = {
   'projects.ideas.decision.reconsider': 'Şimdi yeniden değerlendir',
   'projects.ideas.decision.return': 'Dönüş',
   'projects.ideas.decision.reason': 'Gerekçe',
+  'projects.ideas.decision.unsent': 'Bu karardan önce yazıldı, gönderilmedi:',
   'projects.ideas.decision.placeholder.do': 'Neden yapalım? (isteğe bağlı)',
   'projects.ideas.decision.placeholder.later': 'Önce ne olmalı?',
   'projects.ideas.decision.placeholder.no': 'Neden değil?',
@@ -164,6 +165,7 @@ export const ideasTr: Words = {
   'projects.ideas.toast.undoFailed': 'Karar artık geri alınamıyor',
   'projects.ideas.toast.changedMeanwhile':
     'Bu arada başka biri karar verdi: güncel karar gösteriliyor',
+  'projects.ideas.toast.alreadyDecided': 'Önceki kararınız kaydedilmişti: şimdi o gösteriliyor',
   'projects.ideas.toast.decidersOnly': 'Kararı yalnız sahipler ve yöneticiler verir',
   'projects.ideas.toast.decideFailed': 'Karar kaydedilmedi',
   'projects.ideas.toast.reconsidered': '{key} Bekleyen’e döndü',

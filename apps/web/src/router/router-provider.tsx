@@ -50,6 +50,9 @@ export const useRoute = (): UseRoute => {
   return useMemo(() => ({ ...location, navigate: router.navigate }), [location, router]);
 };
 
+/** Where the page is when asked: for an answer that comes back after its screen has gone. */
+export const useLocationNow = (): Router['getSnapshot'] => useRouter().getSnapshot;
+
 type LinkProps<N extends RouteName> = Omit<React.ComponentPropsWithoutRef<'a'>, 'href'> & {
   readonly to: N;
   /** A query for the address, without its `?` (`narrowedTo` in `routes.ts`). */

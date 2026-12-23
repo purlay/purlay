@@ -21,14 +21,15 @@ import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { ideaPath } from '../../../router/project-addresses';
-import { useRoute } from '../../../router/router-provider';
+import { useLocationNow, useRoute } from '../../../router/router-provider';
 import { announce } from '../../../ui/announcer';
 import { useToast } from '../../../ui/toast';
+import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { ACTION_TOAST_MS, requestDetail, useWorkToast, workToastDrawn } from '../parts/work-toast';
 import { scoreWords } from './idea-marks';
 import { useIdeasApi } from './ideas-api';
-import { scoreValueOf } from './ideas-model';
+import { decisionOf, scoreValueOf } from './ideas-model';
 import { putIdea } from './ideas-queries';
 
 export interface IdeaActions {
@@ -51,6 +52,9 @@ export interface IdeaActions {
   readonly addNote: (idea: Idea, note: AddIdeaNoteRequest) => Promise<IdeaNote | null>;
 }
 
+/** A refusal that is the end of the session: the sign-in screen says that, and nothing is said of what was asked. */
+const endsSession = (failure: unknown): boolean => isApiError(failure) && failure.status === 401;
+
 export const useIdeaActions = (): IdeaActions => {
   const api = useIdeasApi();
   const client = useQueryClient();
@@ -60,14 +64,25 @@ export const useIdeaActions = (): IdeaActions => {
   const { show: showInShell } = useToast();
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
+  const locationNow = useLocationNow();
+  const userId = useSession().user.id;
   const workspaceId = workspace.id;
-  const { slug } = workspace;
+  const { slug, name } = workspace;
 
   /**
-   * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one is drawn, else the
-   * shell's. There a notice with no action of its own leads with the idea and gives a way to it, and a failure is worded as
-   * the shell words one, its cause after what failed. Asked of the drawn stack and not of the route, which a closure left
-   * behind by its screen cannot read.
+   * Whether an answer asked for now still has anybody to be said to: a sign-out forgets who the page holds, and the sign-in
+   * screen hears nothing of the last person's decision (#2367).
+   */
+  const askedByThisPerson = useCallback((): (() => boolean) => {
+    const held = (): unknown => client.getQueryCache().find({ queryKey: keys.me });
+    const asked = held();
+    return () => held() === asked;
+  }, [client]);
+
+  /**
+   * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one of this workspace is
+   * drawn, else the shell's. There a notice with no action of its own leads with the idea and gives a way to it, a failure is
+   * worded as the shell words one, its cause after what failed, and from another workspace it names its own (#2367).
    */
   const sayOfDecision = useCallback(
     (
@@ -82,7 +97,9 @@ export const useIdeaActions = (): IdeaActions => {
       },
     ): void => {
       const { failure, glyph, ...said } = notice;
-      if (workToastDrawn()) {
+      const { params } = locationNow().match;
+      const away = 'slug' in params && params.slug !== slug;
+      if (!away && workToastDrawn()) {
         toast.show({
           ...said,
           ...(glyph === undefined ? {} : { glyph }),
@@ -90,10 +107,12 @@ export const useIdeaActions = (): IdeaActions => {
         });
         return;
       }
+      const key = ideaKey(idea.number);
       showInShell({
+        ...(away ? { title: `${name} · ${key}` } : {}),
         ...(said.actionLabel === undefined
           ? {
-              title: ideaKey(idea.number),
+              ...(away ? {} : { title: key }),
               actionLabel: t('projects.ideas.capture.open'),
               onAction: (): void => {
                 navigate(`/w/${slug}/${ideaPath(idea.id)}`);
@@ -105,7 +124,7 @@ export const useIdeaActions = (): IdeaActions => {
         durationMs: ACTION_TOAST_MS,
       });
     },
-    [toast, showInShell, navigate, slug, t, describe],
+    [toast, showInShell, navigate, locationNow, slug, name, t, describe],
   );
 
   const readAgain = useCallback(
@@ -125,18 +144,21 @@ export const useIdeaActions = (): IdeaActions => {
 
   const undo = useCallback(
     async (idea: Idea, eventId: string, onUndone?: (idea: Idea) => void): Promise<void> => {
+      const stillHere = askedByThisPerson();
       try {
         const back = await api.undoIdea(workspaceId, idea.id, eventId);
+        if (!stillHere()) return;
         putIdea(client, workspaceId, back);
         void readAgain();
         announce('polite', t('projects.ideas.toast.undone'));
         onUndone?.(back);
       } catch (failure) {
+        if (!stillHere() || endsSession(failure)) return;
         sayOfDecision(idea, { message: t('projects.ideas.toast.undoFailed'), failure });
         void readAgain();
       }
     },
-    [api, client, workspaceId, readAgain, t, sayOfDecision],
+    [api, client, workspaceId, readAgain, t, sayOfDecision, askedByThisPerson],
   );
 
   return useMemo<IdeaActions>(
@@ -153,8 +175,10 @@ export const useIdeaActions = (): IdeaActions => {
         return updated;
       },
       decide: async (idea, request, onUndone): Promise<boolean> => {
+        const stillHere = askedByThisPerson();
         try {
           const change = await api.decideIdea(workspaceId, idea.id, request);
+          if (!stillHere()) return true;
           putIdea(client, workspaceId, change.idea);
           void readAgain();
           sayOfDecision(idea, {
@@ -171,11 +195,22 @@ export const useIdeaActions = (): IdeaActions => {
           });
           return true;
         } catch (failure) {
+          if (!stillHere() || endsSession(failure)) return false;
           if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
-            // Somebody decided meanwhile: their decision is read and shown, and this one is not sent over it.
+            // Decided meanwhile: that decision is read and shown, and this one is not sent over it. Whose it is is read too:
+            // a person who sent twice is not told of somebody else.
             void readAgain();
+            const own = await api.idea(workspaceId, idea.id).then(
+              (held) => decisionOf(held.idea)?.decidedBy === userId,
+              () => false,
+            );
+            if (!stillHere()) return false;
             sayOfDecision(idea, {
-              message: t('projects.ideas.toast.changedMeanwhile'),
+              message: t(
+                own
+                  ? 'projects.ideas.toast.alreadyDecided'
+                  : 'projects.ideas.toast.changedMeanwhile',
+              ),
               glyph: 'info',
             });
             return false;
@@ -289,6 +324,8 @@ export const useIdeaActions = (): IdeaActions => {
       failed,
       undo,
       sayOfDecision,
+      askedByThisPerson,
+      userId,
     ],
   );
 };

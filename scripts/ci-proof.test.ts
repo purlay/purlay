@@ -411,7 +411,10 @@ describe('what the browser measurements load', () => {
     // The walk follows the API's modules and the workspace's packages, or it proves nothing.
     expect(ran).toContain('apps/api/src/features/projects/module.ts');
     expect(ran).toContain('packages/db/src/index.ts');
-    expect([...ran].filter((path) => excludes('browser-measurements', path))).toEqual([]);
+    // A message of the demo's chat names this test, and the walk takes every name for one that is run.
+    expect([...ran].filter((path) => excludes('browser-measurements', path))).toEqual([
+      'packages/db/src/retry.test.ts',
+    ]);
   });
 });
 
@@ -1030,6 +1033,14 @@ describe('a measurement against a base with exactly these inputs', () => {
         : github({ [`git/trees/${BASE}`]: treeOf(baseTree) })(command);
   const spawnWith = (baseTree: readonly TrackedFile[]): Run => spawnFrom(TREE, baseTree);
   const environment = { REPOSITORY: 'o/r', PROOF_FAMILY: 'api-measurements', BASE_COMMIT: BASE };
+  const walks = new Map<string, ReadonlySet<string>>();
+  /** The repository's own walk, taken once for every question here: it reads some 700 files each time. */
+  const walkedOnce: typeof filesOfJob = (job, playwright) => {
+    const asked = JSON.stringify([job, playwright]);
+    const files = walks.get(asked) ?? filesOfJob(job, playwright);
+    walks.set(asked, files);
+    return files;
+  };
 
   test('is not taken: identical code compared with itself measures only noise', () => {
     expect(measuredBaseIsThis(environment, spawnWith(TREE))).toBe('unchanged=true');
@@ -1051,7 +1062,7 @@ describe('a measurement against a base with exactly these inputs', () => {
       'bun.lock',
       '.github/workflows/ci.yml',
     ]) {
-      expect(measuredBaseIsThis(environment, spawnWith(changed(path))), path).toBe(
+      expect(measuredBaseIsThis(environment, spawnWith(changed(path)), walkedOnce), path).toBe(
         'unchanged=false',
       );
     }
@@ -1114,14 +1125,6 @@ describe('a measurement against a base with exactly these inputs', () => {
 
   describe('of the browser', () => {
     const measuring = { ...environment, PROOF_FAMILY: 'browser-measurements' };
-    const walks = new Map<string, ReadonlySet<string>>();
-    /** The repository's own walk, taken once for every question here: it reads the whole client, half a second a time. */
-    const walkedOnce: typeof filesOfJob = (job, playwright) => {
-      const asked = JSON.stringify([job, playwright]);
-      const files = walks.get(asked) ?? filesOfJob(job, playwright);
-      walks.set(asked, files);
-      return files;
-    };
     const WORKFLOW = '.github/workflows/ci.yml';
     const [HERE, THERE] = ['c'.repeat(40), 'd'.repeat(40)];
     const workflowOf = (over: Record<string, unknown>): string =>

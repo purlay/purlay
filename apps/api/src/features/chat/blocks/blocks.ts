@@ -43,18 +43,21 @@ const asBlocked = (row: {
   blockedAt: isoInstant(row.created_at),
 });
 
-/** What the caller's sign-in is limited to: one company's workspace, or nothing. */
-interface SignInLimit {
-  readonly companyWorkspaceId?: string | undefined;
+/**
+ * What the caller's sign-in is limited to: one company's workspace, or nothing. Every read and change of the list is given it,
+ * and one that is not limited says so, so a call that forgets it does not compile.
+ */
+export interface SignInLimit {
+  readonly companyWorkspaceId: string | undefined;
 }
 
 /**
- * Whether the caller's sign-in reaches this person, for every read and change of the list: one limited to a company's
- * workspace reaches the people of that workspace. Who is in the others is not that sign-in's to read or to change.
+ * Whether the caller's sign-in reaches this person on the list, to read or to take off: one limited to a company's workspace
+ * reaches the people of that workspace, and who is in the others is not its business. Whom it may add is `canSee`'s.
  */
 const reaches = (
   { companyWorkspaceId }: SignInLimit,
-  personId: 'users.id' | 'other.id' | 'person_blocks.blocked_user_id',
+  personId: 'users.id' | 'person_blocks.blocked_user_id',
 ): RawBuilder<boolean> =>
   companyWorkspaceId === undefined
     ? sql<boolean>`true`
@@ -67,7 +70,7 @@ const reaches = (
 export const blockedPeople = async (
   executor: ChatDb,
   userId: string,
-  only: SignInLimit & { readonly personId?: string } = {},
+  only: SignInLimit & { readonly personId?: string },
 ): Promise<BlockList> => {
   const { personId } = only;
   const rows = await executor
@@ -92,13 +95,14 @@ export const blockedPeople = async (
 
 /**
  * Whether the caller can see this person at all: a workspace they are both in, and for a guest a channel they are both in,
- * since a guest is not told who else the workspace has (D-300). Anybody else is not found, exactly as nobody is.
+ * since a guest is not told who else the workspace has (D-300). For a limited sign-in that is its own workspace and no other
+ * the two share. Anybody else is not found, exactly as nobody is.
  */
 const canSee = async (
   executor: ChatDb,
   userId: string,
   otherId: string,
-  limit: SignInLimit,
+  { companyWorkspaceId }: SignInLimit,
 ): Promise<boolean> =>
   (await executor
     .selectFrom('workspaces')
@@ -111,7 +115,9 @@ const canSee = async (
     .where(activeWorkspaceMembership())
     .where('theirs.user_id', '=', otherId)
     .where('other.deleted_at', 'is', null)
-    .where(reaches(limit, 'other.id'))
+    .$if(companyWorkspaceId !== undefined, (query) =>
+      query.where('workspaces.id', '=', companyWorkspaceId ?? ''),
+    )
     .where((eb) =>
       eb.or([
         eb('workspace_members.access_kind', '=', 'member'),
@@ -197,7 +203,7 @@ export const blockPerson = async (
   clock: Clock,
   userId: string,
   otherId: string,
-  limit: SignInLimit = {},
+  limit: SignInLimit,
 ): Promise<BlockChange & { readonly person: BlockedPerson }> => {
   if (userId === otherId) {
     throw new AppError({
@@ -243,7 +249,7 @@ export const unblockPerson = async (
   executor: ChatTx,
   userId: string,
   otherId: string,
-  limit: SignInLimit = {},
+  limit: SignInLimit,
 ): Promise<BlockChange> => {
   const gone = await executor
     .deleteFrom('person_blocks')

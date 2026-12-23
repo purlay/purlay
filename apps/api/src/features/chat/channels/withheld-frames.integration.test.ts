@@ -13,7 +13,7 @@ import { fixedClock } from '../../../platform/clock';
 import { atomicallyOn } from '../../../platform/transactions';
 import { aRoom } from '../../../testing/rooms';
 import { aSession } from '../../../testing/signed-in';
-import { blockPerson, unblockPerson } from '../blocks/blocks';
+import { blockPerson, unblockPerson } from '../blocks/blocks.testing';
 import { sendMessage } from '../messages/messages';
 import { wordsWithheld, withoutWords } from './withheld-frames';
 import { workspaceFrameProjector } from './workspace-delivery';

@@ -21,7 +21,7 @@ import { inboxOf } from '../notifications/notifications';
 import { chatPushNotices } from '../notifications/push-notices';
 import { deliverReminders } from '../reminders/delivery';
 import { setReminder } from '../reminders/reminders';
-import { blockedPeople, blockPerson, unblockPerson } from './blocks';
+import { blockedPeople, blockPerson, unblockPerson } from './blocks.testing';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -147,9 +147,9 @@ describe('integration: the list of blocked people', () => {
         .execute();
       await blockPerson(tx, clock, bob.userId, alice.userId);
       await blockPerson(tx, clock, bob.userId, mallory.userId);
-      const seenFrom = async (companyWorkspaceId?: string): Promise<string[]> =>
+      const seenFrom = async (companyWorkspaceId: string | undefined): Promise<string[]> =>
         (await blockedPeople(tx, bob.userId, { companyWorkspaceId })).map(({ user }) => user.id);
-      expect((await seenFrom()).sort()).toEqual([alice.userId, mallory.userId].sort());
+      expect((await seenFrom(undefined)).sort()).toEqual([alice.userId, mallory.userId].sort());
       expect(await seenFrom(alice.context.workspaceId)).toEqual([alice.userId]);
       expect(await seenFrom(mallory.context.workspaceId)).toEqual([mallory.userId]);
     });
@@ -184,6 +184,38 @@ describe('integration: the list of blocked people', () => {
       expect((await blockedPeople(tx, bob.userId)).map(({ user }) => user.id)).toEqual([
         mallory.userId,
       ]);
+    });
+  });
+
+  test('from a session limited to one workspace, whom the caller can see is decided in that workspace', async () => {
+    await withRollback(async (tx) => {
+      const room = await aRoom(tx, ['alice', 'guest'], { outsiders: ['carol'] });
+      const guest = member(room, 'guest');
+      const carol = room.outsiders['carol']?.userId ?? '';
+      await tx
+        .updateTable('workspace_members')
+        .set({ access_kind: 'guest', guest_since: new Date('2026-01-01'), guest_modules: ['chat'] })
+        .where('user_id', '=', guest.userId)
+        .execute();
+      const elsewhere = await aRoom(tx, ['mallory']);
+      await tx
+        .insertInto('workspace_members')
+        .values(
+          [guest.userId, carol].map((userId) => ({
+            workspace_id: elsewhere.workspaceId,
+            user_id: userId,
+            role: 'member' as const,
+          })),
+        )
+        .execute();
+      const limit = { companyWorkspaceId: room.workspaceId };
+      expect(await refusalOf(blockPerson(tx, clock, guest.userId, carol, limit))).toEqual(
+        await refusalOf(blockPerson(tx, clock, guest.userId, crypto.randomUUID(), limit)),
+      );
+      expect(await blockedPeople(tx, guest.userId)).toEqual([]);
+      const alice = member(room, 'alice').userId;
+      expect((await blockPerson(tx, clock, guest.userId, alice, limit)).changed).toBe(true);
+      expect((await blockPerson(tx, clock, guest.userId, carol)).changed).toBe(true);
     });
   });
 

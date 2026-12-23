@@ -11,7 +11,10 @@ import { judge } from './ci-gate';
 import { main as scope } from './ci-scope';
 
 interface Step {
+  id?: string;
   name?: string;
+  'working-directory'?: string;
+  'continue-on-error'?: boolean;
   uses?: string;
   if?: string;
   env?: Record<string, string>;
@@ -304,6 +307,30 @@ describe('what a queue entry judges against', () => {
     expect(latency.run).toContain('--baseline .budget/main-latency.json');
     expect(latency.run).not.toContain('--keep');
     expect(JSON.stringify(jobSteps)).not.toContain('.budget/latency.json');
+  });
+
+  test('a latency number that regressed twice is judged against main measured again, before main keeps the commit (D-477)', () => {
+    const jobSteps = ci.jobs['api-measurements']?.steps ?? [];
+    const latency = step('api-measurements', /latency budgets hold/);
+    expect(latency.id).toBe('latency');
+    expect(latency.run).toEndWith('--record .budget/latency-current.json --needs-main');
+    const first = step('api-measurements', /^measure main on the same runner/);
+    const again = step('api-measurements', /^measure main again/);
+    const verdict = step('api-measurements', /regressed twice hold/);
+    for (const asked of [again, verdict]) {
+      expect(asked.if).toBe("steps.latency.outputs.main == 'true'");
+      expect(asked['continue-on-error']).toBeUndefined();
+    }
+    // Main's own code and database, as the first time, and a file of its own.
+    expect(again['working-directory']).toBe(first['working-directory']);
+    expect(again.env).toEqual(first.env);
+    expect(again.run).toBe(first.run?.replace('main-latency.json', 'main-latency-again.json'));
+    expect(verdict.run).toBe(
+      'bun run budget:latency -- --against-main .budget/main-latency-again.json --record .budget/latency-current.json',
+    );
+    const keep = step('api-measurements', /write this commit as main's reference/);
+    const order = [latency, again, verdict, keep].map((each) => jobSteps.indexOf(each));
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
   });
 
   test('only a push to main that passed keeps its commit as the next push’s reference', () => {

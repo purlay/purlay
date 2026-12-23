@@ -12,7 +12,7 @@ import {
   scratchDatabaseName,
   sql,
 } from '@purlay/db';
-import { BUDGETS } from '../cli/budget-latency';
+import { BUDGETS } from '../cli/budget-latency-verdict';
 import { bundledModules } from '../composition';
 import { moduleCells, type ModuleCell } from './module-cells';
 import { needsReader } from './module-needs';

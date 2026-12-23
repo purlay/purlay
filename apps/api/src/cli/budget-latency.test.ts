@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledModules } from '../composition';
 import {
-  BUDGETS,
   HOT_PATHS,
   type LoadedMeasure,
   STARVATION_FACTOR,
@@ -18,18 +17,22 @@ import {
   describeSendTiming,
   busyWith,
   lowestOf,
-  REGRESSION_FACTOR,
-  FLOOR_SPREAD_MS,
-  LOADED_FLOOR_SPREAD_MS,
-  judge,
-  limitOf,
   spreadOf,
   main,
   p95,
   summarizeTrials,
   withProjectsBusy,
-  type Latency,
 } from './budget-latency';
+import {
+  BUDGETS,
+  againstMain,
+  REGRESSION_FACTOR,
+  FLOOR_SPREAD_MS,
+  LOADED_FLOOR_SPREAD_MS,
+  judge,
+  limitOf,
+  type Latency,
+} from './budget-latency-verdict';
 
 const run = (ack: number, fanOut: number): Latency => ({
   ackP95Ms: ack,
@@ -351,6 +354,199 @@ describe('a regression, measured again (D-227)', () => {
     const { measure, calls } = measuring([steady, steady, steady, slow, slow, slow]);
     expect((await main(['--keep', file], measure)).code).toBe(0);
     expect(calls()).toBe(3);
+  });
+});
+
+describe('the same number twice, then against main measured again (D-477)', () => {
+  /** Chat's p95s and projects' two, one entry a trial, and which side each trial asked for. */
+  const answering = (
+    chat: readonly Latency[],
+    projects: readonly { readonly list: number; readonly linkWrite: number }[],
+  ): {
+    readonly quiet: () => Promise<Latency>;
+    readonly loaded: LoadedMeasure;
+    readonly asked: string[];
+  } => {
+    const asked: string[] = [];
+    let sent = 0;
+    let read = 0;
+    return {
+      asked,
+      quiet: (): Promise<Latency> => {
+        asked.push('chat');
+        return Promise.resolve(chat[sent++] ?? run(999, 999));
+      },
+      loaded: (): ReturnType<LoadedMeasure> => {
+        asked.push('projects');
+        return Promise.resolve({
+          p95: { ...(projects[read++] ?? { list: 999, linkWrite: 999 }) },
+          busy: { chat: { answered: 1, refused: 0 } },
+        });
+      },
+    };
+  };
+  const three = <T>(value: T): readonly T[] => [value, value, value];
+  const steady = { list: 30, linkWrite: 60 };
+  const recordOf = async (list: number, linkWrite: number, ack = 30): Promise<string> => {
+    const file = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
+    const loaded = {
+      'projects/list': { p95Ms: list, trials: [] },
+      'projects/linkWrite': { p95Ms: linkWrite, trials: [] },
+    };
+    await Bun.write(file, JSON.stringify({ ...run(ack, 30), loaded }));
+    return file;
+  };
+  const thrown = async (work: Promise<unknown>): Promise<string> =>
+    await work.then(
+      () => 'accepted',
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+
+  test('one number over on the first look and another on the second is no regression, and is not kept', async () => {
+    const file = await recordOf(30, 60);
+    const original = await Bun.file(file).text();
+    const { quiet, loaded } = answering(three(run(30, 30)), [
+      ...three({ ...steady, list: 80 }),
+      ...three({ ...steady, linkWrite: 150 }),
+    ]);
+    const result = await main(['--keep', file], quiet, loaded);
+    expect(result.code).toBe(0);
+    expect(result.lines).toContain('regressed on both looks: no number');
+    expect(result.lines.filter((line) => line.endsWith('— REGRESSED'))).toHaveLength(2);
+    // A number past its limit on the look judged last is no baseline, though the run passed.
+    expect(await Bun.file(file).text()).toBe(original);
+  });
+
+  test('the same number over on both looks fails and is named', async () => {
+    const file = await recordOf(30, 60);
+    const { quiet, loaded } = answering(three(run(30, 30)), [
+      ...three({ list: 80, linkWrite: 150 }),
+      ...three({ ...steady, linkWrite: 150 }),
+    ]);
+    const result = await main(['--baseline', file], quiet, loaded);
+    expect(result.code).toBe(1);
+    expect(result.lines.at(-1)).toBe('regressed on both looks: projects/linkWrite');
+  });
+
+  test('only the module whose number regressed is measured again, and the record keeps the other as it was', async () => {
+    const file = await recordOf(30, 60);
+    const record = `${file}.current`;
+    const forProjects = answering(
+      [run(31, 32), run(33, 34), run(35, 36)],
+      [...three({ ...steady, list: 80 }), ...three(steady)],
+    );
+    const args = ['--baseline', file, '--record', record];
+    expect((await main(args, forProjects.quiet, forProjects.loaded)).code).toBe(0);
+    expect(forProjects.asked).toEqual([
+      ...three('chat'),
+      ...three('projects'),
+      ...three('projects'),
+    ]);
+    expect(await Bun.file(record).json()).toMatchObject({
+      ackP95Ms: 31,
+      loaded: { 'projects/list': { p95Ms: 30 } },
+    });
+    const forChat = answering(
+      [...three(run(100, 30)), ...three(run(32, 30))],
+      [...three({ list: 31, linkWrite: 61 })],
+    );
+    expect((await main(args, forChat.quiet, forChat.loaded)).code).toBe(0);
+    expect(forChat.asked).toEqual([...three('chat'), ...three('projects'), ...three('chat')]);
+    expect(await Bun.file(record).json()).toMatchObject({
+      ackP95Ms: 32,
+      loaded: { 'projects/list': { p95Ms: 31 } },
+    });
+  });
+
+  test('--needs-main asks for main instead of failing, and records which numbers it is to judge', async () => {
+    const file = await recordOf(30, 60);
+    const record = `${file}.current`;
+    const slow = { ...steady, linkWrite: 150 };
+    const { quiet, loaded } = answering(three(run(30, 30)), [...three(slow), ...three(slow)]);
+    const args = ['--baseline', file, '--record', record, '--needs-main'];
+    const result = await main(args, quiet, loaded);
+    expect(result.code).toBe(0);
+    expect(result.outputs).toEqual({ main: 'true' });
+    expect(await Bun.file(record).json()).toMatchObject({
+      regressedTwice: ['projects/linkWrite'],
+      loaded: { 'projects/linkWrite': { p95Ms: 150 } },
+    });
+    const held = answering(three(run(30, 30)), three(steady));
+    const passed = await main(args, held.quiet, held.loaded);
+    expect(passed.outputs).toBeUndefined();
+    expect(await Bun.file(record).json()).not.toHaveProperty('regressedTwice');
+    // Without a record the third look would have nothing to judge, and the regression would pass.
+    expect(await thrown(main(['--baseline', file, '--needs-main'], held.quiet))).toBe(
+      '--needs-main needs --record',
+    );
+  });
+
+  test('the gate hands the ask on, and still fails chat starved in the same run', async () => {
+    const file = await recordOf(30, 60);
+    const args = ['--baseline', file, '--record', `${file}.current`, '--needs-main'];
+    for (const [busyAck, code] of [
+      [40, 0],
+      [900, 1],
+    ] as const) {
+      const result = await gate(
+        args,
+        (_count, projectsBusy) =>
+          Promise.resolve(
+            projectsBusy
+              ? { ...run(busyAck, 30), projects: { answered: 1, refused: 0 } }
+              : run(30, 30),
+          ),
+        () =>
+          Promise.resolve({
+            p95: { ...steady, linkWrite: 150 },
+            busy: { chat: { answered: 1, refused: 0 } },
+          }),
+      );
+      expect(result.code).toBe(code);
+      expect(result.outputs).toEqual({ main: 'true' });
+    }
+  });
+
+  test('against main measured again: a number past main’s limit there fails, one within it passes, and nothing is measured', async () => {
+    const measured = (): Promise<never> => Promise.reject(new Error('measured'));
+    const record = await recordOf(80, 100);
+    const ask = async (regressedTwice: unknown): Promise<string> => {
+      const file = `${record}.asked`;
+      await Bun.write(file, JSON.stringify({ ...(await Bun.file(record).json()), regressedTwice }));
+      return file;
+    };
+    const judged = async (file: string, main: string): ReturnType<typeof gate> =>
+      await gate(['--against-main', main, '--record', file], measured, measured);
+    const linkWrite = await ask(['projects/linkWrite']);
+    // 1.5 times 66 is 99, and 1.5 times 67 is past 100.
+    const past = await judged(linkWrite, await recordOf(80, 66));
+    expect(past.code).toBe(1);
+    expect(past.lines.join('\n')).toContain('was 66.0 ms, limit 99.0 ms) — REGRESSED');
+    // The list is far past main's too, but it did not regress on both looks: it is not asked about.
+    expect((await judged(linkWrite, await recordOf(10, 67))).code).toBe(0);
+    expect(
+      (await judged(await ask(['projects/list', 'projects/linkWrite']), await recordOf(10, 67)))
+        .code,
+    ).toBe(1);
+  });
+
+  test('main that did not measure the number, or a record that names none, is a failure and not a pass', async () => {
+    const record = await recordOf(30, 150);
+    const file = `${record}.asked`;
+    const asking = async (regressedTwice: unknown): Promise<void> => {
+      await Bun.write(file, JSON.stringify({ ...(await Bun.file(record).json()), regressedTwice }));
+    };
+    await asking(['projects/linkWrite']);
+    const without = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
+    await Bun.write(without, JSON.stringify(run(30, 30)));
+    const unmeasured = await againstMain(file, without);
+    expect(unmeasured.code).toBe(1);
+    expect(unmeasured.lines).toContain('projects/linkWrite: not measured on both sides');
+    for (const names of [undefined, [], 'projects/linkWrite', [1]]) {
+      await asking(names);
+      expect(await thrown(againstMain(file, record))).toContain('names no number');
+    }
+    expect(await thrown(gate(['--against-main', record]))).toBe('--against-main needs --record');
   });
 });
 

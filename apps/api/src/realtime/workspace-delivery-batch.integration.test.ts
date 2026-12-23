@@ -24,7 +24,7 @@ import { activeWorkspaceMembership, requireWorkspaceSecurityMembership } from '.
 import { readWorkspaceContentPermits } from '../platform/workspace-content-fence';
 import { credentialCipher } from '../platform/crypto';
 import { DEFAULT_DEADLINE_MS } from '../platform/request-deadline';
-import { BUDGETS } from '../cli/budget-latency';
+import { BUDGETS } from '../cli/budget-latency-verdict';
 import { recordPrimaryAuthentication } from '../modules/auth/authentication-evidence';
 import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
 import { workspaceAccessStatus } from '../modules/workspaces/security/access';

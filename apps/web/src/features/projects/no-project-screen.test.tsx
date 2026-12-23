@@ -27,6 +27,7 @@ import { IDS, WHEN, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
+import { OTHER_PROJECT_ID, PROJECT, ROW, TASK, TODO } from './testing/project-world';
 
 installDom();
 
@@ -513,6 +514,36 @@ describe('the items with no project, drawn as a project', () => {
     expect(within(panel).queryByRole('button', { name: /Add sub-item/ })).toBeNull();
     await person().click(within(panel).getByRole('button', { name: 'More' }));
     expect(view.queryByRole('menuitem', { name: /Move under/ })).toBeNull();
+    view.unmount();
+  });
+
+  test('an item moved into a project from its panel is said as moved, with its type and status there; the list stays, without it', async () => {
+    const landed = anItem(1, { projectId: OTHER_PROJECT_ID, typeId: TASK, statusId: TODO });
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1), anItem(2)])),
+        workItem: () => Promise.resolve(landed),
+        updateWorkItem: () => Promise.resolve({ ...landed, previousUpdatedBy: null }),
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [{ ...ROW, projectId: OTHER_PROJECT_ID, name: 'Depo taşınması' }],
+            noProjectCount: 2,
+            myOpenCount: 0,
+          }),
+        project: () =>
+          Promise.resolve({ ...PROJECT, id: OTHER_PROJECT_ID, name: 'Depo taşınması' }),
+      },
+      { path: `/w/acme/projects/none?item=${landed.id}` },
+    );
+    const panel = view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    await person().click(within(panel).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Depo taşınması' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    expect(await view.findByText('Moved to Depo taşınması, as Task in To do.')).toBeDefined();
+    expect(view.container.querySelector('[data-item-panel]')).toBeNull();
     view.unmount();
   });
 });

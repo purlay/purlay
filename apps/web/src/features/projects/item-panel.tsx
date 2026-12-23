@@ -36,7 +36,7 @@ import { Description } from './item-description';
 import { TitleField } from './item-fields';
 import { ItemLinks } from './item-links';
 import { ItemMentions } from './item-mentions';
-import { MovedAway, useMoveToProject } from './item-move-to-project';
+import { useMoveToProject } from './item-move-to-project';
 import { useMoveUnder } from './item-moves';
 import { ItemMore, ItemPanelHead, ItemPlaceLine, useNeighbours } from './item-panel-head';
 import {
@@ -150,6 +150,10 @@ const ItemPanel = ({
   const finish = (): void => {
     closeTo(upward());
   };
+  /** The item has left the project, deleted or moved: focus goes to the row that takes its place, else to its parent's. */
+  const closeAsLeft = (siblings: readonly string[]): void => {
+    closeTo([...siblings, ...upward()]);
+  };
   const close = (): void => {
     if (reduced) finish();
     else setLeaving(true);
@@ -162,7 +166,7 @@ const ItemPanel = ({
     if (!statusOpen) edits.end('statusId');
   }, [statusOpen]);
 
-  const { moved, moveTo } = useMoveToProject(work, row);
+  const moveTo = useMoveToProject(work, row, closeAsLeft);
   /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
   const moveStatus = useStatusMove(
     work,
@@ -201,9 +205,7 @@ const ItemPanel = ({
   const stage = top !== undefined && isContainer(work.project, top) ? top : undefined;
 
   let body: React.ReactNode;
-  if (moved !== null) {
-    body = <MovedAway moved={moved} />;
-  } else if (row === undefined) {
+  if (row === undefined) {
     body =
       gone || full.data !== undefined ? (
         <p role="status" className="m-0 text-row text-ink-tertiary">
@@ -361,9 +363,7 @@ const ItemPanel = ({
           item={row}
           open={asking}
           onOpenChange={setAsking}
-          onDeleted={(siblings) => {
-            closeTo([...siblings, ...upward()]);
-          }}
+          onDeleted={closeAsLeft}
         />
       </>
     );

@@ -2036,58 +2036,22 @@ describe('what More does', () => {
     await clearToasts();
   });
 
-  test('moves the item to another project and says where it went, with a way there; a refusal is said', async () => {
+  // Where a move that is made is said is the screen's to hold (`item-move-to-project.test.tsx`): the panel closes with it.
+  test('a move to another project that is refused is said, and the panel stays on the item', async () => {
     const other = { projectId: id(701), name: 'Ofis taşıma' } as OverviewRow;
-    let refuse = false;
     const { view } = await draw({
       api: {
         projectOverview: () =>
           Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
-        updateWorkItem: () =>
-          refuse
-            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
-            : Promise.resolve({
-                ...answerOf(ROW, THEIRS_AT),
-                projectId: other.projectId,
-                typeId: id(911),
-                statusId: id(811),
-              }),
-        project: () =>
-          Promise.resolve({
-            ...PROJECT,
-            id: other.projectId,
-            name: other.name,
-            types: [{ id: id(911), name: 'İş', position: 0, glyph: 'task', contains: false }],
-            statuses: [
-              {
-                id: id(811),
-                name: 'Yapılacak',
-                position: 0,
-                category: 'open',
-                tone: 'neutral',
-                glyph: 'dashed',
-                wipLimit: null,
-                wipMode: 'soft',
-              },
-            ],
-          }),
+        updateWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
       },
     });
-    refuse = true;
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
     await person().click(view.getByRole('menuitem', { name: 'Ofis taşıma' }));
     await settle();
     expect(view.getByText(/^The change was not saved\./)).toBeDefined();
-    await clearToasts();
-    refuse = false;
-    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
-    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
-    await person().click(view.getByRole('menuitem', { name: 'Ofis taşıma' }));
-    await settle();
-    const panel = within(panelOf(view));
-    expect(panel.getByText('Moved to Ofis taşıma, as İş in Yapılacak.')).toBeDefined();
-    expect(panel.getByRole('link', { name: 'Open Ofis taşıma' })).toBeDefined();
+    expect(within(panelOf(view)).getAllByText(ROW.title).length).toBeGreaterThan(0);
   });
 
   test('a blocked item’s move refused to a member, in a project with no lead, names an owner or an admin alone, once; the item stays here and the panel open', async () => {

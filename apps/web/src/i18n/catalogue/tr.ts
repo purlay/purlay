@@ -3326,7 +3326,6 @@ export const tr = {
   'projects.panel.moveToProject.hasChildren':
     'Altında iş olan bir iş, onlar çıkarıldıktan sonra başka projeye taşınabilir.',
   'projects.panel.moved': '{project} projesine taşındı: {type}, {status}.',
-  'projects.panel.openProject': '{project} projesini aç',
   'projects.panel.children': 'Alt işler',
   'projects.panel.addChild': 'Alt iş ekle',
   'projects.panel.addChild.placeholder': 'Alt işin başlığı',

@@ -3396,7 +3396,6 @@ export const en = {
   'projects.panel.moveToProject.hasChildren':
     'An item that holds others moves to another project once they are out of it.',
   'projects.panel.moved': 'Moved to {project}, as {type} in {status}.',
-  'projects.panel.openProject': 'Open {project}',
   'projects.panel.children': 'Sub-items',
   'projects.panel.addChild': 'Add sub-item',
   'projects.panel.addChild.placeholder': 'Title of the sub-item',

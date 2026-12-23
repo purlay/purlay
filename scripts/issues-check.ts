@@ -12,6 +12,7 @@ import {
   addComment,
   fetchIssue,
   fetchIssues,
+  orLater,
   rewriteComment,
   workflowComments,
 } from './board-github';
@@ -31,20 +32,22 @@ if (comment && process.env['GITHUB_ACTIONS'] !== 'true') {
   process.exit(2);
 }
 
-const issues = number === undefined ? fetchIssues() : [fetchIssue(Number(number))];
-const open = issues.filter((issue) => issue.state === 'OPEN').sort((a, b) => a.number - b.number);
+orLater(() => {
+  const issues = number === undefined ? fetchIssues() : [fetchIssue(Number(number))];
+  const open = issues.filter((issue) => issue.state === 'OPEN').sort((a, b) => a.number - b.number);
 
-const notes = comment
-  ? { comments: workflowComments(), add: addComment, rewrite: rewriteComment }
-  : null;
+  const notes = comment
+    ? { comments: workflowComments(), add: addComment, rewrite: rewriteComment }
+    : null;
 
-let lacking = 0;
-for (const issue of open) {
-  const missing = missingFrom(issue);
-  // The number and not the title: anybody can write a title, and a runner reads commands in its log.
-  if (missing.length > 0) console.log(`#${String(issue.number)} needs ${missing.join('; ')}`);
-  if (missing.length > 0) lacking += 1;
-  if (notes !== null) keepNote(issue, notes);
-}
-console.log(`${String(lacking)} of ${String(open.length)} open issues lack something`);
-if (lacking > 0 && !comment) process.exit(1);
+  let lacking = 0;
+  for (const issue of open) {
+    const missing = missingFrom(issue);
+    // The number and not the title: anybody can write a title, and a runner reads commands in its log.
+    if (missing.length > 0) console.log(`#${String(issue.number)} needs ${missing.join('; ')}`);
+    if (missing.length > 0) lacking += 1;
+    if (notes !== null) keepNote(issue, notes);
+  }
+  console.log(`${String(lacking)} of ${String(open.length)} open issues lack something`);
+  if (lacking > 0 && !comment) process.exitCode = 1;
+});

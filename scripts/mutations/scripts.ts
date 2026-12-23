@@ -35,6 +35,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/board-nodes.test.ts'],
   },
   {
+    id: 'board-hides-every-refusal',
+    why: 'a run that may not write the board ends green as if it were only too early, and nobody learns that the board stopped (D-474)',
+    file: 'scripts/board-github.ts',
+    find: "if (!(error instanceof TooEarly) || process.env['GITHUB_ACTIONS'] !== 'true') throw error;",
+    replace: "if (process.env['GITHUB_ACTIONS'] !== 'true') throw error;",
+    tests: ['scripts/queue-apply.test.ts'],
+  },
+  {
     id: 'board-leaves-an-epic-its-old-stage',
     why: 'an issue made an epic keeps the stage its card showed, and nothing ever changes it again (D-474)',
     file: 'scripts/board-nodes.ts',
@@ -46,7 +54,7 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'board-lets-an-unreadable-blocker-go',
     why: 'an issue whose blocker GitHub does not show is Ready, and is started before what it waits on (D-474)',
     file: 'scripts/board-nodes.ts',
-    find: "return ['a blocker that cannot be read'];",
+    find: 'return [UNREADABLE_BLOCKER];',
     replace: 'return [];',
     tests: ['scripts/board-nodes.test.ts'],
   },
@@ -89,6 +97,14 @@ export const SCRIPTS: readonly Mutation[] = [
     find: "  if (issue.closingPullRequests.length > 0) return 'In review';\n",
     replace: '',
     tests: ['scripts/board-rules.test.ts'],
+  },
+  {
+    id: 'board-starts-an-issue-whose-blocker-is-not-named',
+    why: 'GitHub counts an open blocker and does not say which, and the issue is Ready before what it waits on (D-474)',
+    file: 'scripts/board-nodes.ts',
+    find: 'waitsOn: waitsOn.length === 0 && row.openBlockers > 0 ? [UNREADABLE_BLOCKER] : waitsOn,',
+    replace: 'waitsOn,',
+    tests: ['scripts/board-nodes.test.ts'],
   },
   {
     id: 'board-writes-another-repositorys-card',

@@ -12,15 +12,16 @@
  * In a workflow `--apply` does not print it: anybody can write a title, and a
  * runner reads commands in its log.
  */
-import { fetchIssues, writeStages } from './board-github';
+import { fetchIssues, orLater, writeStages } from './board-github';
 import { render, stagesFor } from './queue-render';
 
 const apply = process.argv.includes('--apply');
-const issues = fetchIssues();
-if (!apply || process.env['GITHUB_ACTIONS'] !== 'true') console.log(render(issues, new Date()));
-
-if (!apply) {
-  console.log('(--apply also writes Status back to the board)');
-  process.exit(0);
-}
-console.log(`board updated: ${String(writeStages(stagesFor(issues)))} items`);
+orLater(() => {
+  const issues = fetchIssues();
+  if (!apply || process.env['GITHUB_ACTIONS'] !== 'true') console.log(render(issues, new Date()));
+  console.log(
+    apply
+      ? `board updated: ${String(writeStages(stagesFor(issues)))} items`
+      : '(--apply also writes Status back to the board)',
+  );
+});

@@ -9,9 +9,11 @@
 import {
   cardChanges,
   closersOf,
+  issueOf,
   waitsOnOf,
   type BlockerNode,
   type Card,
+  type IssueRow,
   type PullNode,
 } from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
@@ -29,20 +31,43 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /**
  * The environment of the calls that touch the board. In CI the workflow's own token reads the issues and
- * cannot see an organization's project, so BOARD_TOKEN stands in for it on these calls and on no other:
- * it needs the project and nothing of the repository. By hand one `gh` sign-in does both.
+ * cannot see an organization's project, so BOARD_TOKEN, the organization's App's, stands in for it on these
+ * calls and on no other. By hand one `gh` sign-in does both.
  */
 const boardEnv = (): Env => {
   const token = process.env['BOARD_TOKEN'];
   return token === undefined || token === '' ? process.env : { ...process.env, GH_TOKEN: token };
 };
 
+/** GitHub refused a call because the hour's allowance is used up: nothing is wrong, it is only too early. */
+class TooEarly extends Error {}
+
 const gh = (args: readonly string[], env: Env = process.env): string => {
   const result = Bun.spawnSync(['gh', ...args], { stdout: 'pipe', stderr: 'pipe', env });
   if (result.exitCode !== 0) {
-    throw new Error(`gh ${args.join(' ')} failed: ${result.stderr.toString()}`);
+    const said = result.stderr.toString();
+    const message = `gh ${args.join(' ')} failed: ${said}`;
+    // Only the refusal is believed: what `rate_limit` says is left was wrong by the whole hour's (D-474).
+    const refused =
+      /rate limit/i.test(said) || /"type":\s*"RATE_LIMIT/.test(result.stdout.toString());
+    throw refused ? new TooEarly(message) : new Error(message);
   }
   return result.stdout.toString();
+};
+
+/**
+ * Runs what the board workflow repeats at every event and once a day. There, a used-up allowance ends the run
+ * well and says so: what was left is derived again by the next run. For a person it is an error like any other.
+ */
+export const orLater = (work: () => void): void => {
+  try {
+    work();
+  } catch (error) {
+    if (!(error instanceof TooEarly) || process.env['GITHUB_ACTIONS'] !== 'true') throw error;
+    console.log(
+      "::warning::GitHub's hourly allowance is used up. The next event or the daily run does what is left.",
+    );
+  }
 };
 
 export const currentUser = (): string => gh(['api', 'user', '--jq', '.login']).trim();
@@ -85,49 +110,49 @@ const connection = <T>(query: string, pick: (data: unknown) => Page<T>, env?: En
   }
 };
 
-interface IssueNode {
-  readonly number: number;
-  readonly title: string;
-  readonly state: 'OPEN' | 'CLOSED';
-  readonly updatedAt: string;
-  readonly issueType: { readonly name: string } | null;
-  readonly milestone: { readonly title: string } | null;
-  readonly labels: { readonly nodes: readonly { readonly name: string }[] };
-  readonly assignees: { readonly nodes: readonly { readonly login: string }[] };
-  readonly blockedBy: { readonly nodes: readonly (BlockerNode | null)[] };
-  /** A value of a field that is not a single choice comes back as an empty object. */
-  readonly issueFieldValues: {
-    readonly nodes: readonly {
-      readonly name?: string;
-      readonly field?: { readonly name?: string };
-    }[];
-  } | null;
-}
+/** `IssueRow`, one a line. */
+const ISSUE_ROW = `{number, title, state, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
+  labels: [.labels[].name], assignees: [.assignees[].login],
+  fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
+  openBlockers: .issue_dependencies_summary.blocked_by}`;
+
+const rowsOf = (lines: string): IssueRow[] =>
+  lines
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as IssueRow);
 
 /** GitHub allows an issue at most 50 blockers. */
-const ISSUE_FIELDS = `number title state updatedAt issueType{name} milestone{title}
-  labels(first:30){nodes{name}} assignees(first:10){nodes{login}}
-  blockedBy(first:50){nodes{number state repository{nameWithOwner}}}
-  issueFieldValues(first:20){nodes{... on IssueFieldSingleSelectValue{name field{... on IssueFieldSingleSelect{name}}}}}`;
+const BLOCKED_BY = 'blockedBy(first:50){nodes{number state repository{nameWithOwner}}}';
 
-/** By the field's name: Priority and Effort both have a High, a Medium and a Low. */
-const fieldOf = (node: IssueNode, field: 'Priority' | 'Effort'): string | null =>
-  node.issueFieldValues?.nodes.find((value) => value.field?.name === field)?.name ?? null;
+/** Issue number → what it waits on, asked in one query for the issues that have an open blocker at all. */
+const openBlockers = (rows: readonly IssueRow[]): Map<number, string[]> => {
+  const blocked = rows.filter((row) => row.openBlockers > 0).map((row) => row.number);
+  if (blocked.length === 0) return new Map();
+  const { data } = graphql(
+    `query{${REPOSITORY_REF}{${blocked
+      .map((number) => `i${String(number)}:issue(number:${String(number)}){${BLOCKED_BY}}`)
+      .join(' ')}}}`,
+  ) as {
+    data: {
+      repository: Record<string, { blockedBy: { nodes: (BlockerNode | null)[] } } | undefined>;
+    };
+  };
+  return new Map(
+    blocked.map((number) => [
+      number,
+      waitsOnOf(data.repository[`i${String(number)}`]?.blockedBy.nodes ?? [], OWN),
+    ]),
+  );
+};
 
-const toBoardIssue = (node: IssueNode, closing: readonly number[]): BoardIssue => ({
-  number: node.number,
-  title: node.title,
-  state: node.state,
-  type: node.issueType?.name ?? null,
-  priority: fieldOf(node, 'Priority'),
-  effort: fieldOf(node, 'Effort'),
-  milestone: node.milestone?.title ?? null,
-  labels: node.labels.nodes.map((l) => l.name),
-  assignees: node.assignees.nodes.map((a) => a.login),
-  waitsOn: waitsOnOf(node.blockedBy.nodes, OWN),
-  closingPullRequests: closing,
-  updatedAt: node.updatedAt,
-});
+const toIssues = (rows: readonly IssueRow[]): BoardIssue[] => {
+  const blockers = openBlockers(rows);
+  const closers = openClosers();
+  return rows.map((row) =>
+    issueOf(row, blockers.get(row.number) ?? [], closers.get(row.number) ?? []),
+  );
+};
 
 /** Issue number → the open pull requests that would close it. */
 const openClosers = (): Map<number, number[]> =>
@@ -143,27 +168,30 @@ const openClosers = (): Map<number, number[]> =>
     OWN,
   );
 
-/** Every open issue. A closed one is on no list: GitHub says beside each blocker whether it is still open. */
-export const fetchIssues = (): BoardIssue[] => {
-  const closers = openClosers();
-  const nodes = connection<IssueNode>(
-    `query($after:String){${REPOSITORY_REF}{
-      issues(states:OPEN,first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
-      nodes{${ISSUE_FIELDS}}}}}`,
-    (data) =>
-      (data as { data: { repository: { issues: Page<IssueNode> } } }).data.repository.issues,
+/**
+ * Every open issue. A closed one is on no list: GitHub says beside each blocker whether it is still open.
+ * By REST, a request for a hundred: the same by GraphQL cost 4 of the hour's 5,000 points a page (D-474).
+ */
+export const fetchIssues = (): BoardIssue[] =>
+  toIssues(
+    rowsOf(
+      gh([
+        'api',
+        '--paginate',
+        `repos/${OWN}/issues?state=open&per_page=${String(PAGE)}`,
+        '--jq',
+        `.[] | select(has("pull_request") | not) | ${ISSUE_ROW}`,
+      ]),
+    ),
   );
-  return nodes.map((node) => toBoardIssue(node, closers.get(node.number) ?? []));
-};
 
 /** A fresh read of one issue: a claim decides on this, not on the list it fetched earlier. */
 export const fetchIssue = (number: number): BoardIssue => {
-  const data = graphql(
-    `query{${REPOSITORY_REF}{issue(number:${String(number)}){${ISSUE_FIELDS}}}}`,
-  ) as { data: { repository: { issue: IssueNode | null } } };
-  const node = data.data.repository.issue;
-  if (node === null) throw new Error(`there is no issue #${String(number)}`);
-  return toBoardIssue(node, openClosers().get(number) ?? []);
+  const [issue] = toIssues(
+    rowsOf(gh(['api', `repos/${OWN}/issues/${String(number)}`, '--jq', ISSUE_ROW])),
+  );
+  if (issue === undefined) throw new Error(`there is no issue #${String(number)}`);
+  return issue;
 };
 
 export const assign = (number: number, user: string): void => {
@@ -383,7 +411,10 @@ export const writeStages = (stages: ReadonlyMap<number, Stage | null>): number =
   for (const change of changes) {
     if (change.kind === 'clear') clear(change.item);
     else if (change.kind === 'set') set(change.item, change.want);
-    else set(addToBoard(projectId, change.number), change.want);
+    else {
+      const item = addToBoard(projectId, change.number);
+      if (change.want !== null) set(item, change.want);
+    }
   }
   return changes.length;
 };

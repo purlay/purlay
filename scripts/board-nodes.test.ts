@@ -1,6 +1,14 @@
 /** Issue numbers repeat between the organization's repositories; only this repository's are ours to act on. */
 import { describe, expect, test } from 'bun:test';
-import { cardChanges, closersOf, waitsOnOf, type Card } from './board-nodes';
+import {
+  cardChanges,
+  closersOf,
+  issueOf,
+  UNREADABLE_BLOCKER,
+  waitsOnOf,
+  type Card,
+  type IssueRow,
+} from './board-nodes';
 
 const OWN = 'purlay/purlay';
 const APPLE = 'purlay/purlay-apple';
@@ -24,6 +32,52 @@ describe('waitsOnOf', () => {
     expect(
       waitsOnOf([null, { number: 5, state: 'OPEN', repository: { nameWithOwner: OWN } }], OWN),
     ).toEqual(['a blocker that cannot be read', '#5']);
+  });
+});
+
+describe('issueOf', () => {
+  const row: IssueRow = {
+    number: 5,
+    title: 'A title',
+    state: 'open',
+    updatedAt: '2026-12-23T00:00:00Z',
+    type: 'Task',
+    milestone: 'v0.20.0',
+    labels: ['ci'],
+    assignees: ['a'],
+    fields: [
+      { name: 'Start date', value: null },
+      { name: 'Effort', value: 'High' },
+      { name: 'Priority', value: 'Low' },
+    ],
+    openBlockers: 0,
+  };
+
+  test('takes each field by its name: Priority and Effort share the names of their values', () => {
+    expect(issueOf(row, [], [50])).toEqual({
+      number: 5,
+      title: 'A title',
+      state: 'OPEN',
+      type: 'Task',
+      priority: 'Low',
+      effort: 'High',
+      milestone: 'v0.20.0',
+      labels: ['ci'],
+      assignees: ['a'],
+      waitsOn: [],
+      closingPullRequests: [50],
+      updatedAt: '2026-12-23T00:00:00Z',
+    });
+  });
+
+  test('a field nobody set is none, and a closed issue is closed', () => {
+    const issue = issueOf({ ...row, state: 'closed', fields: [] }, [], []);
+    expect([issue.priority, issue.effort, issue.state]).toEqual([null, null, 'CLOSED']);
+  });
+
+  test('an issue GitHub counts an open blocker of waits, even if the blocker is not named', () => {
+    expect(issueOf({ ...row, openBlockers: 1 }, [], []).waitsOn).toEqual([UNREADABLE_BLOCKER]);
+    expect(issueOf({ ...row, openBlockers: 1 }, ['#9'], []).waitsOn).toEqual(['#9']);
   });
 });
 
@@ -79,13 +133,17 @@ describe('cardChanges', () => {
       { kind: 'set', item: 'card', want: 'Done' },
     ]);
   });
-  test('an issue made an epic loses the stage its card still shows, and gets no card for being one', () => {
+  test('an issue made an epic loses the stage its card still shows', () => {
     const stages = new Map([[5, null]]);
     expect(cardChanges([card({ status: 'In progress' })], stages, OWN)).toEqual([
       { kind: 'clear', item: 'card' },
     ]);
     expect(cardChanges([card({ status: null })], stages, OWN)).toEqual([]);
-    expect(cardChanges([], stages, OWN)).toEqual([]);
+  });
+  test('an epic the board does not hold is added too, with no stage', () => {
+    expect(cardChanges([], new Map([[5, null]]), OWN)).toEqual([
+      { kind: 'add', number: 5, want: null },
+    ]);
   });
   test('a card of an issue opened after the issues were read is left for the next run', () => {
     expect(cardChanges([card({ number: 9, status: 'Ready' })], new Map(), OWN)).toEqual([]);

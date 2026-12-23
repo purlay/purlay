@@ -1,6 +1,6 @@
 /**
  * The header's ways to the panels beside the conversation (D-129, D-130), and on a narrow window
- * the channel's star with them (D-132).
+ * the channel's star with them (D-132), how it notifies and adding people to it (D-500).
  *
  * On a wide window each is its own button, pressed while its panel is open. On a narrow one a
  * phone's width cannot give a button to each and keep the channel's name readable, so they are one
@@ -10,12 +10,13 @@
 import { useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { IconButton } from '../../../ui/icon-button';
-import { Menu, MenuItem } from '../../../ui/menu';
+import { Menu, MenuItem, MenuSeparator } from '../../../ui/menu';
 import { PINS_PANEL_ID } from '../pins/pins-panel';
 import { INCIDENT_PANEL_ID } from '../incidents/panel-id';
 import { FILES_PANEL_ID } from './files-panel';
 import { useSidePanel } from './side-panel';
 import { useStar } from './star-toggle';
+import { NotificationLevelItem } from './notification-level-menu';
 import type { Channel } from '@purlay/types';
 
 /** A panel's button while its panel is open: pressed, as a toolbar's toggle is. */
@@ -24,9 +25,12 @@ const toggleClasses = 'aria-pressed:bg-surface-200 aria-pressed:text-ink max-nar
 export const PanelControls = ({
   direct,
   channel,
+  onAddPeople,
 }: {
   readonly direct: boolean;
   readonly channel: Channel;
+  /** Opens Add people; null where nobody can be added by this person. */
+  readonly onAddPeople: (() => void) | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const side = useSidePanel();
@@ -40,8 +44,8 @@ export const PanelControls = ({
   // A panel chosen from the menu opens once the menu has closed, and takes focus itself: opened
   // while the menu still held focus, the menu took it back, then handed it to its trigger — which
   // the panel covers on a narrow window — and Esc reached nothing.
-  const chosen = useRef<'files' | 'pins' | 'incident' | null>(null);
-  const choose = (panel: 'files' | 'pins' | 'incident'): void => {
+  const chosen = useRef<'files' | 'pins' | 'incident' | 'people' | null>(null);
+  const choose = (panel: 'files' | 'pins' | 'incident' | 'people'): void => {
     chosen.current = panel;
   };
   return (
@@ -92,6 +96,11 @@ export const PanelControls = ({
             const panel = chosen.current;
             chosen.current = null;
             if (panel === null) return true;
+            // A dialog gives the focus back to what had it as it opened: this menu's button, first.
+            if (panel === 'people') {
+              onAddPeople?.();
+              return true;
+            }
             side.open(panel);
             return false;
           }}
@@ -137,6 +146,18 @@ export const PanelControls = ({
               }}
             >
               {t(channel.starred ? 'star.unstar' : 'star.label')}
+            </MenuItem>
+          )}
+          {(channel.notificationLevel !== null || onAddPeople !== null) && <MenuSeparator />}
+          <NotificationLevelItem channel={channel} />
+          {onAddPeople !== null && (
+            <MenuItem
+              glyph="add"
+              onSelect={() => {
+                choose('people');
+              }}
+            >
+              {t('people.add')}
             </MenuItem>
           )}
         </Menu>

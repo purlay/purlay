@@ -4,4 +4,4 @@
 export const titleClasses = '-m-0-5 min-w-0 truncate p-0-5 text-title text-ink';
 
 export const titleButtonClasses =
-  'max-w-full truncate rounded-sm transition-colors duration-hover ease-standard hover:text-accent-text aria-pressed:text-accent-text';
+  'max-w-full truncate rounded-sm transition-colors duration-hover ease-standard hover:text-accent-text aria-pressed:text-accent-text max-narrow:h-touch max-narrow:min-w-touch max-narrow:text-left';

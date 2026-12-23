@@ -4295,6 +4295,7 @@ export const en = {
   'level.mutedUntil': 'Muted until {time}',
   'level.until': '{level} until {time}',
   'level.muteFor': 'Mute for…',
+  'level.muteHeading': 'Mute',
   'level.mute.15m': 'For 15 minutes ({time})',
   'level.mute.1h': 'For 1 hour ({time})',
   'level.mute.8h': 'For 8 hours ({time})',

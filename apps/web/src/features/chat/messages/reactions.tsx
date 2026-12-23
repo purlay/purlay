@@ -145,7 +145,10 @@ const Chip = ({
         // A soft pill, as Slack's, Discord's and Linear's are (D-209): no frame at rest, the accent's
         // tint under the pointer — what a click would make it — and yours in it, and in the heavier weight.
         className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-pill px-2 text-caption font-medium transition-colors duration-hover ease-standard data-arrived:animate-arrive',
+          'relative inline-flex h-6 touch-only:h-control items-center gap-1 rounded-pill px-2 text-caption font-medium transition-colors duration-hover ease-standard data-arrived:animate-arrive',
+          // A finger's press is 44 high and wide, in the room between the chips and never over a neighbour's (D-500).
+          // Raised, as the next message's row is drawn later and would take the press's foot; its bar stays over it.
+          'touch-only:z-raised touch-only:after:absolute touch-only:after:-inset-x-1 touch-only:after:-inset-y-1-5',
           mine
             ? // Yours answers the pointer too, in the accent's ink, so a click to take it back is invited.
               'bg-accent-subtle font-semibold text-ink hover:text-accent-text'
@@ -177,7 +180,7 @@ export const ReactionBar = ({
   const arrival = useArrivals(message.reactions.map((reaction) => reaction.emoji));
   if (message.reactions.length === 0) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="mt-2 flex flex-wrap items-center gap-2 touch-only:gap-y-3">
       {message.reactions.map((reaction) => (
         <Chip
           key={reaction.emoji}

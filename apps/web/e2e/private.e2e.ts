@@ -3,7 +3,7 @@
  * brings them in, and the person brought in sees it at once, without a reload.
  */
 import { expect, test } from './fixtures';
-import { navLink, openNav } from './support';
+import { navLink, openAddPeople, openNav } from './support';
 
 test('a private channel is made, a member brings Alice in, and it appears in her sidebar @look', async ({
   page,
@@ -26,7 +26,7 @@ test('a private channel is made, a member brings Alice in, and it appears in her
   await page.getByRole('button', { name: 'Create channel' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add people' }).click();
+  await openAddPeople(page);
   const dialog = page.getByRole('dialog', { name: `Add people to #${name}` });
   await dialog.getByLabel('Find a person').fill(world.personas.alice.username);
   await dialog.getByRole('button', { name: 'Add' }).click();

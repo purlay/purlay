@@ -1,5 +1,7 @@
 # D-181. The composer's formatting row, emoji picker and preview — extends D-110 (keys amended by D-188)
 
+*Amended by D-500: On a phone the formatting row is behind a button, closed at first and kept as it was left.*
+
 **Decided (the owner, 2026-10-23).** The owner called the message box "very weak" next to the competition's.
 D-110 allowed three inserting buttons (bold, code block, mention); the renderer draws far more than that
 (`packages/markdown/src/tree.ts`: bold, italic, strike, inline code, link, bulleted and numbered lists,

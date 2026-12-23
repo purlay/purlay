@@ -4217,6 +4217,7 @@ export const tr = {
   'level.mutedUntil': '{time} saatine kadar sessiz',
   'level.until': '{time} saatine kadar: {level}',
   'level.muteFor': 'Sessize al…',
+  'level.muteHeading': 'Sessize al',
   'level.mute.15m': '15 dakika ({time})',
   'level.mute.1h': '1 saat ({time})',
   'level.mute.8h': '8 saat ({time})',

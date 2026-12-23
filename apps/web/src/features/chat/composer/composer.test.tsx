@@ -326,6 +326,42 @@ describe('what it shows', () => {
     expect(view.getByRole('toolbar', { name: 'Formatting' })).toBeDefined();
   });
 
+  test('a phone’s formatting row is closed until asked for, and stays as this browser left it (D-500)', async () => {
+    const storage = drafted('');
+    const { view, user } = await mount({ storage });
+    const toggle = view.getByRole('button', { name: 'Formatting' });
+    const row = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(row?.contains(view.getByRole('toolbar', { name: 'Formatting' }))).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(row?.className).toContain('max-phone:hidden');
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(row?.className).not.toContain('max-phone:hidden');
+    expect(storage.items.get('purlay.composerFormatting')).toBe('true');
+    view.unmount();
+
+    const again = await mount({ storage });
+    const kept = again.view.getByRole('button', { name: 'Formatting' });
+    expect(kept.getAttribute('aria-expanded')).toBe('true');
+    await again.user.click(kept);
+    expect(storage.items.get('purlay.composerFormatting')).toBe('false');
+  });
+
+  test('a row closed with the focus inside it hands the focus to its button (D-500)', async () => {
+    const { view } = await mount();
+    const toggle = view.getByRole('button', { name: 'Formatting' });
+    act(() => {
+      toggle.click();
+    });
+    act(() => {
+      view.getByRole('button', { name: 'Bold' }).focus();
+    });
+    act(() => {
+      toggle.click();
+    });
+    expectFocusOn(toggle);
+  });
+
   test('pressing a formatting tool keeps the focus in the box, so the row stays for the click', async () => {
     const { view, box } = await mount();
     act(() => {

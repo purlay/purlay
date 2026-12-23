@@ -84,6 +84,7 @@ import { browserPorts, ComposerPortsContext, type ComposerPorts } from './compos
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { useClientStorage } from '../../../data/storage-provider';
 import { draftKey, readDraft, useDraftWriter, writeDraft } from './drafts';
+import { keepChoice, readChoice, useFormattingRow } from './formatting-row';
 import { useMentionCandidates } from './mention-candidates';
 import { shortcodeQuery } from './emoji-shortcodes';
 import { useEmojiNames } from './use-emoji-names';
@@ -131,13 +132,6 @@ const LinkDialog = lazy(() =>
 );
 
 const SOURCE_MODE_KEY = 'purlay.composerSource';
-const readSourceMode = (storage: ComposerPorts['storage']): boolean => {
-  try {
-    return storage?.getItem(SOURCE_MODE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
 
 export interface ComposerProps {
   readonly channelId: string;
@@ -187,9 +181,10 @@ const Inner = ({
   const priority = mayPrioritise ? choice : 'normal';
   // Whether focus is anywhere in the card: the formatting row is drawn only then.
   const [focused, setFocused] = useState(false);
+  const formatting = useFormattingRow(ports.storage);
   const picker = useRef<HTMLInputElement>(null);
   const [sourceMode, setSourceMode] = useState(
-    () => readSourceMode(ports.storage) || unitsOver(text) > 0,
+    () => readChoice(ports.storage, SOURCE_MODE_KEY) || unitsOver(text) > 0,
   );
   /** The formatted editor's code did not arrive (a stale deploy, no network): the Markdown box is there, so write in it. */
   const leaveFormatted = useCallback((): void => {
@@ -879,11 +874,7 @@ const Inner = ({
     modeSelection.current =
       box === null ? null : { start: box.selectionStart, end: box.selectionEnd };
     modeChanged.current = true;
-    try {
-      ports.storage?.setItem(SOURCE_MODE_KEY, String(!sourceMode));
-    } catch {
-      /* Writing remains available when storage is blocked. */
-    }
+    keepChoice(ports.storage, SOURCE_MODE_KEY, !sourceMode);
     setSourceMode((now) => !now);
   };
   const left = unitsLeft(text);
@@ -1064,10 +1055,12 @@ const Inner = ({
                   ? t('shortcode.results', { count: shortcodeChoices.length })
                   : ''}
           </VisuallyHidden>
-          {/* Always drawn: a person finds the formatting where it is, not after clicking into the box. A press on a
-              tool must not take the focus from the box: Safari and Firefox on a Mac do not focus a button they
-              click, so the box would blur and the click would land on a field that had lost its place. */}
+          {/* Always drawn on a window wide enough: a person finds the formatting where it is, not after clicking into the
+              box. On a phone it is behind `Aa` (D-500), its keys working either way. A press on a tool must not take the
+              focus from the box: Safari and Firefox on a Mac do not focus a button they click, so the box would blur and
+              the click would land on a field that had lost its place. */}
           <div
+            {...formatting.row}
             onMouseDown={(event) => {
               event.preventDefault();
             }}
@@ -1218,9 +1211,11 @@ const Inner = ({
           />
           {/* The same buttons in a thread as in the channel (D-164): a reply is a message like any other. */}
           {/* On a phone the targets are finger-sized and touch one another: with the row's desktop gaps the
-              delivery choice pushed Send past the card's edge in a direct message at 390px. */}
-          <div className="flex items-center gap-3 px-2 pb-2 pt-1 max-narrow:gap-1">
+              delivery choice pushed Send past the card's edge in a direct message at 390px. Narrower than 360 seven
+              of them have no line between them, so what sends takes a second one, at its end (D-500). */}
+          <div className="flex items-center gap-3 px-2 pb-2 pt-1 max-narrow:gap-1 max-phone:flex-wrap max-phone:justify-end max-phone:gap-0">
             <span className="flex items-center gap-1 max-narrow:gap-0">
+              {formatting.button}
               <IconButton
                 label={t('composer.mention')}
                 glyph="mention"
@@ -1246,7 +1241,7 @@ const Inner = ({
             {!compact && <TypingLine channelId={channelId} />}
             {counter}
             {/* What decides how the message goes, one group beside the button that sends it. */}
-            <span className="flex shrink-0 items-center gap-2 max-narrow:gap-1">
+            <span className="flex shrink-0 items-center gap-2 max-narrow:gap-1 max-phone:gap-0">
               {canSchedule && <SendLater onSchedule={scheduleLater} />}
               {mayPrioritise && (
                 <PriorityChoice

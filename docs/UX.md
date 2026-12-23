@@ -1305,8 +1305,8 @@ never by a component:
 
 `apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
 the field's border and its unblurred inset edge, 3:1 for both, a filled button's ring on it with no gap
-and the toolbar's one height; and a Tab walk of the Overview, its export dialog and its Table at 1440, 1280 and 390 that
-fails when any box that clips cuts a ring.
+and the toolbar's one height. `whole-rings.e2e.ts` walks the Overview and its export dialog with Tab at 1440, 1280 and 390,
+`keyboard-rings-table.e2e.ts` its Table, and they fail when any box that clips cuts a ring.
 
 A filled control — the primary, a destructive button, a checked checkbox, a status bar's segment, a calendar day — takes
 the outline on it too, with no gap (owner, 2026-12-03: "on the control, no gap, and never spilling onto a neighbour or

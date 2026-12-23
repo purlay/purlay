@@ -104,6 +104,7 @@ import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { StageCell, type StageActions } from './stage-cell';
 import { GroupCell, groupSpoken } from './group-head';
 import { ListTotalsRow } from './list-totals';
+import { closedAbove, itemBeside, itemRowBeside, rowAfterGone, treeStep } from './list-moves';
 import { headingAt, headingsOf } from './sticky-group';
 import { DEFAULT_DENSITY } from './view-state';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
@@ -765,15 +766,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
     const at = lineIndex.get(itemId);
     if (at === undefined) return false;
-    const way = event.key === 'ArrowUp' ? -1 : 1;
-    let to = at + way;
-    while (lines[to] !== undefined && lines[to]?.kind !== 'item') to += way;
-    const line = lines[to];
+    const next = itemRowBeside(lines, at, event.key === 'ArrowUp' ? -1 : 1);
     event.preventDefault();
     event.stopPropagation();
-    if (line?.kind !== 'item') return true;
-    extend(itemId, line.item.id);
-    handle.current?.focusRow(to);
+    if (next === null) return true;
+    extend(itemId, next.itemId);
+    handle.current?.focusRow(next.at);
     return true;
   };
 
@@ -914,24 +912,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // J and K in the panel: the next or the previous row drawn, a stage's heading among them.
       actions.stepItem.current = (itemId, by): string | null => {
         const at = indexOf.current.get(itemId);
-        if (at === undefined) return null;
-        for (let next = at + by; next >= 0 && next < lines.length; next += by) {
-          const line = lines[next];
-          if (line?.kind === 'item' || line?.kind === 'stage') return line.item.id;
-        }
-        return null;
+        return at === undefined ? null : itemBeside(lines, at, by);
       };
     }
     if (actions.showItem !== undefined) {
       actions.showItem.current = (itemId, parentId): void => {
         // Its branch opened from the parent it was made under: the item itself may not be drawn yet.
-        const all = work.allItems ?? work.items;
-        const closed: string[] = [];
-        for (let at: string | null = parentId; at !== null;) {
-          if (!expanded.has(at)) closed.push(at);
-          const id: string = at;
-          at = all.find((each) => each.id === id)?.parentId ?? null;
-        }
+        const closed = closedAbove(work.allItems ?? work.items, parentId, expanded);
         if (closed.length > 0) {
           measure();
           for (const id of closed) toggle(id, true);
@@ -946,13 +933,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     // An item moved elsewhere is shown where it went: every branch above it opens.
     actions.revealItem.current = (itemId): void => {
       const all = work.allItems ?? work.items;
-      let parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
-      const closed: string[] = [];
-      while (parentId !== null) {
-        if (!expanded.has(parentId)) closed.push(parentId);
-        const id: string = parentId;
-        parentId = all.find((each) => each.id === id)?.parentId ?? null;
-      }
+      const parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
+      const closed = closedAbove(all, parentId, expanded);
       if (closed.length === 0) return;
       measure();
       for (const id of closed) toggle(id, true);
@@ -2045,55 +2027,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
           cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
           moveFrom={(key, at) => {
-            const line = shown[at];
-            // A group's heading folds on ←, opens on →, and → on an open one goes to its first item (spec §5, D-445).
-            if (line?.kind === 'group') {
-              if (key === 'ArrowRight') {
-                if (!line.expanded) {
-                  toggleGroup(line, true);
-                  return at;
-                }
-                return shown[at + 1]?.kind === 'item' ? at + 1 : null;
-              }
-              if (key === 'ArrowLeft' && line.expanded) {
-                toggleGroup(line, false);
-                return at;
-              }
-              return null;
-            }
-            if (line?.kind !== 'item' && line?.kind !== 'stage') return null;
-            // ← on an item at a group's top level, its own branch closed, goes up to the group's heading.
-            const heading = headingAt(headings, at);
-            if (
-              key === 'ArrowLeft' &&
-              line.kind === 'item' &&
-              line.level === 1 &&
-              !line.expanded &&
-              heading !== null &&
-              shown[heading]?.kind === 'group'
-            )
-              return heading;
-            if (view.grouping !== null) return null;
-            if (key === 'ArrowRight') {
-              if (!line.hasChildren) return null;
-              if (!line.expanded) {
-                open(line, true);
-                return at;
-              }
-              // An open item's → enters its cells (the grid's own, D-446, amending D-366); a stage's heading, one cell
-              // across, and a phone's row, which has no cells, still go to the first line under it.
-              return line.kind === 'item' && cellColumns !== null ? null : at + 1;
-            }
-            if (key === 'ArrowLeft') {
-              if (line.expanded) {
-                open(line, false);
-                return at;
-              }
-              const parent =
-                line.item.parentId === null ? undefined : indexOf.current.get(line.item.parentId);
-              return parent ?? null;
-            }
-            return null;
+            const { to, turn } = treeStep(key, at, {
+              lines: shown,
+              headings,
+              grouped: view.grouping !== null,
+              hasCells: cellColumns !== null,
+              index: indexOf.current,
+            });
+            if (turn?.line.kind === 'group') toggleGroup(turn.line, turn.open);
+            else if (turn !== undefined) open(turn.line, turn.open);
+            return to;
           }}
           renderRow={(drawn, attributes, index, stopCell) => {
             // A carried row's place is that row, faint and inert, its branch folded, with the drop line on its top edge: kept
@@ -2747,21 +2690,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         open={deleting}
         onOpenChange={setDeleting}
         onConfirm={() => {
-          // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the
-          // page's start.
-          const gone = (line: Line): boolean =>
-            (line.kind === 'item' || line.kind === 'stage') &&
-            (selected.has(line.item.id) ||
-              (line.item.parentId !== null && selected.has(line.item.parentId)));
-          const at = lines.findIndex(gone);
-          const stays = (line: Line | undefined): line is Line & { kind: 'item' | 'stage' } =>
-            line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
-          // None of them drawn any more (deleted by someone else while the question was open): there is no place here to
-          // count from, and the place the question kept takes the focus (`useKeptPlace`).
-          const next =
-            at === -1
-              ? undefined
-              : (lines.slice(at + 1).find(stays) ?? lines.slice(0, at).findLast(stays));
+          // With none of them drawn any more, the place the question kept takes the focus (`useKeptPlace`).
+          const next = rowAfterGone(lines, selected);
           void deleteMany(selected).then(() => {
             clearChosen();
             if (next !== undefined) actions.focusItem.current?.(next.item.id);

@@ -24,6 +24,7 @@ import { characters } from './work-item-text';
  */
 export const Description = ({
   item,
+  itemKey,
   people,
   readOnly,
   onEscape,
@@ -32,6 +33,7 @@ export const Description = ({
   /** The screen's one way of writing an item, which the save goes through. */
   readonly changes: OptimisticChanges;
   readonly item: WorkItem;
+  readonly itemKey: string;
   readonly people: readonly User[];
   readonly readOnly: boolean;
   /** Escape in the text closes the panel, as Escape anywhere in it does; what was written is saved as it closes. */
@@ -41,6 +43,7 @@ export const Description = ({
   const id = useId();
   const { draft, busy, tooLong, change, save, leave } = useDescriptionDraft({
     item,
+    itemKey,
     people,
     readOnly,
     changes,

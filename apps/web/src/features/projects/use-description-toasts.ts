@@ -20,10 +20,19 @@ const offered = new Map<string, readonly (() => void)[]>();
 /** How long the toast saying somebody else's change of a field stays: long enough to read it and reach Use mine. */
 export const CONFLICT_TOAST_MS = 7000;
 
-export const useDescriptionToasts = (
-  itemId: string,
-  people: readonly User[],
-): {
+export const useDescriptionToasts = ({
+  item: { id: itemId, title },
+  itemKey,
+  people,
+  now,
+}: {
+  readonly item: WorkItem;
+  /** The item's key, or none where its project has none. */
+  readonly itemKey: string;
+  readonly people: readonly User[];
+  /** What the field holds as it is asked. */
+  readonly now: () => DescriptionText | null;
+}): {
   /** Over the limit, not sent: kept, with a way to copy it out of the page. */
   readonly tooLong: (written: DescriptionText) => void;
   /** Refused as stale until it was given up (#2490): kept, with a way to copy it out of the page. */
@@ -86,7 +95,7 @@ export const useDescriptionToasts = (
       durationMs: ACTION_TOAST_MS,
       actionLabel: t('projects.panel.description.copy'),
       onAction: (): void => {
-        void navigator.clipboard.writeText(written.text).catch(() => undefined);
+        void navigator.clipboard.writeText((now() ?? written).text).catch(() => undefined);
       },
     });
   };
@@ -110,6 +119,8 @@ export const useDescriptionToasts = (
     theirs: (current, useMine): void => {
       const by = people.find((person) => person.id === current.updatedBy);
       offer({
+        // It waits, so it may stand beside another item's.
+        title: itemKey === '' ? title : `${itemKey} · ${title}`,
         message: t('projects.panel.conflict', {
           name: by?.displayName ?? t('projects.comments.former'),
           fields: t('projects.work.field.description'),

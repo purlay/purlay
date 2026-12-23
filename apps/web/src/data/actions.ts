@@ -83,6 +83,8 @@ export interface Actions {
   readonly joinWorkspace: (token: string) => Promise<Membership>;
   /** This session, or — `everywhere` — every session the person holds, this one with them. */
   readonly signOut: (scope?: 'here' | 'everywhere') => Promise<void>;
+  /** Signed out by a route that is not sign-out's, as the server console's is: what this page holds of them goes too. */
+  readonly signedOutBy: (end: () => Promise<void>) => Promise<void>;
   /** Erases the person's own account (D-139 §5), and forgets them here as signing out does. */
   readonly eraseAccount: (confirm: string) => Promise<void>;
   /**
@@ -102,6 +104,19 @@ export const createActions = (
   // The guess painted before the server answers is replaced by the server's own time.
   clock: Clock = systemClock,
 ): Actions => {
+  /** `end` ends the session this page was signed in with; refused, the person and what is kept of them stay. */
+  const leaving = async <Answer>(end: () => Promise<Answer>): Promise<Answer> => {
+    // A write held for an Undo goes now, under the person who made it, never under the next one.
+    await settleHeldWrites(client);
+    const answer = await end();
+    // Nothing cached belongs to the next person to sign in on this page — nor does anything
+    // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so
+    // the next person opening the same conversation would otherwise find it.
+    client.clear();
+    advanceAccessRevision(client);
+    forgetPersonalData(storage);
+    return answer;
+  };
   const settled = (updated: Message): void => {
     // The root as the server now has it, in every list that shows it; and the
     // summary is what the open-questions view filters on.
@@ -306,32 +321,18 @@ export const createActions = (
       return membership;
     },
     signOut: async (scope = 'here'): Promise<void> => {
-      // A write held for an Undo goes now, under the person who made it, never under the next one.
-      await settleHeldWrites(client);
-      await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());
-      // Nothing cached belongs to the next person to sign in on this page — nor does anything
-      // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so
-      // the next person opening the same conversation would otherwise find it.
-      client.clear();
-      advanceAccessRevision(client);
-      forgetPersonalData(storage);
+      await leaving(async () => {
+        await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());
+      });
     },
+    signedOutBy: leaving,
     eraseAccount: async (confirm): Promise<void> => {
-      await settleHeldWrites(client);
-      await api.eraseAccount(confirm);
-      client.clear();
-      advanceAccessRevision(client);
-      forgetPersonalData(storage);
+      await leaving(async () => {
+        await api.eraseAccount(confirm);
+      });
     },
-    signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> => {
-      await settleHeldWrites(client);
-      const reached = await api.consumeEmailSignIn(token, invitation);
-      // The person may not be who was signed in on this page a moment ago: what is cached and what
-      // was kept are theirs, for the same reasons as on sign-out.
-      client.clear();
-      advanceAccessRevision(client);
-      forgetPersonalData(storage);
-      return reached;
-    },
+    // The person may not be who was signed in on this page a moment ago.
+    signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> =>
+      await leaving(async () => await api.consumeEmailSignIn(token, invitation)),
   };
 };

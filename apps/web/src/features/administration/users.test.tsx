@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import type { ServerUser } from '@purlay/types';
+import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { aSession } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import {
   ADMIN_STAMP,
@@ -326,6 +328,51 @@ describe('server account operations', () => {
       view.unmount();
     },
   );
+  test('one’s own sessions: the dialog says this browser is signed out too, and the page goes to sign-in', async () => {
+    let refuse = true;
+    let ended = false;
+    const view = await renderAdministration(
+      'users',
+      (call) => {
+        if (call.method === 'GET' && call.path.startsWith('/api/server/users?'))
+          return adminJson({ data: [{ ...ADMIN_USER, isServerAdmin: true }], nextCursor: null });
+        if (!call.path.endsWith('/revoke-sessions')) return undefined;
+        if (refuse) return adminError();
+        ended = true;
+        return undefined;
+      },
+      {
+        api: {
+          me: () =>
+            ended
+              ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'x'))
+              : Promise.resolve({ ...aSession(), isServerAdmin: true, memberships: [] }),
+        },
+      },
+    );
+    await person().click(await view.findByRole('button', { name: 'Sign out everywhere' }));
+    const dialog = within(view.getByRole('dialog'));
+    expect(
+      dialog.getByText(
+        'Every active session of yours will end, this browser’s too. You will need to sign in again.',
+      ),
+    ).toBeDefined();
+    // Refused, nothing is forgotten: the dialog says so and stays.
+    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    expect(await dialog.findByRole('alert')).toBeDefined();
+    expect(view.world.history.stack).toEqual(['/server/users']);
+    refuse = false;
+    const before = view.calls.length;
+    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await waitFor(() => {
+      expect(view.world.history.stack).toEqual(['/sign-in']);
+    });
+    // Nothing of the console is asked for with a session that is gone.
+    expect(view.calls.slice(before).map((call) => call.path)).toEqual([
+      `/api/server/users/${ADMIN_USER.id}/revoke-sessions`,
+    ]);
+    view.unmount();
+  });
   test('restoring is immediate; a refused suspension stays open for retry, and cancel takes nothing', async () => {
     let suspended = true;
     let fail = true;

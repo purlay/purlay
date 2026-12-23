@@ -5,8 +5,17 @@
  * waiting in `docs/changelog/unreleased/` and every release's notes are read by the same judge `bun run release`
  * uses, so a changelog that drifts back into prose fails the build on the change that did it.
  */
-import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, spyOn, test } from 'bun:test';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CATEGORIES,
@@ -15,13 +24,14 @@ import {
   type Fragment,
   fragmentProblems,
   gather,
+  main,
   NOTES_HEADING,
   problemsIn,
   TRANSLATION_LINE,
   UNRELEASED,
   unrecorded,
+  waitingProblems,
 } from './changelog';
-import { numbersOf } from './decisions';
 
 const CHANGELOG = join(import.meta.dir, '../docs/changelog');
 
@@ -337,33 +347,76 @@ describe('gathering the entries into notes', () => {
   });
 });
 
-describe('the files', () => {
-  const waiting = join(import.meta.dir, '..', UNRELEASED);
-  const fragments: readonly Fragment[] = existsSync(waiting)
-    ? readdirSync(waiting).map((name) => ({
-        name,
-        text: readFileSync(join(waiting, name), 'utf8'),
-      }))
-    : [];
+describe('the entries waiting in a checkout', () => {
+  /** What `read` makes of a checkout that holds these entries and one decision, D-12. */
+  const inCheckout = <T>(
+    entries: Readonly<Record<string, string>>,
+    read: (root: string) => T,
+  ): T => {
+    const root = mkdtempSync(join(tmpdir(), 'purlay-changelog-'));
+    try {
+      mkdirSync(join(root, 'docs/decisions/product'), { recursive: true });
+      writeFileSync(join(root, 'docs/decisions/product/D-12-search.md'), '');
+      for (const [name, text] of Object.entries(entries)) {
+        mkdirSync(join(root, UNRELEASED), { recursive: true });
+        writeFileSync(join(root, UNRELEASED, name), text);
+      }
+      return read(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const saidOf = (entries: Readonly<Record<string, string>>): readonly string[] =>
+    inCheckout(entries, waitingProblems);
 
-  test.each(fragments.map((each) => [each.name, each] as const))(
-    'unreleased/%s is one entry in the standard shape',
-    (_name, each) => {
-      expect(fragmentProblems(each)).toEqual([]);
-    },
-  );
-
-  test('the entries waiting gather into notes in the standard shape: Featured holds three at most', () => {
-    expect(problemsIn(gather(fragments))).toEqual([]);
+  test('none is said of a checkout with none, as after a release, nor of one in the shape', () => {
+    expect(saidOf({})).toEqual([]);
+    expect(saidOf({ 'feat-x.md': ENTRY })).toEqual([]);
   });
 
-  test('every decision an entry waiting names is in the record', () => {
-    const recorded = new Set(
-      numbersOf(
-        readdirSync(join(import.meta.dir, '../docs/decisions'), { recursive: true }).map(String),
-      ),
-    );
-    expect(unrecorded(fragments, recorded)).toEqual([]);
+  test('an entry that ends with no decision is named, and so is one whose decision is not in the record', () => {
+    const said = saidOf({
+      'fix-x.md': '### Fixed\n\n- **Search** — finds more, #7\n',
+      'fix-y.md': `### Fixed\n\n- **Search** — finds more (${MISSING})\n`,
+    });
+    expect(said).toHaveLength(2);
+    expect(said[0]).toStartWith('fix-x.md: the bullet does not end with the decision');
+    expect(said[1]).toBe(`fix-y.md names ${MISSING}, which the decision record does not hold`);
+  });
+
+  test('entries each in the shape are still judged together: Featured holds three at most', () => {
+    const featured =
+      '### Featured\n\n- **Search** — finds more (D-12)\n  <!-- tr: **Arama** — Daha çok bulur -->\n';
+    const names = Array.from({ length: FEATURED_MAX + 1 }, (_, at) => `feat-${String(at)}.md`);
+    expect(saidOf(Object.fromEntries(names.map((name) => [name, featured])))).toHaveLength(1);
+  });
+
+  test('the command passes entries in the shape, and fails on one that is not, naming its file', () => {
+    const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    const error = spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(inCheckout({ 'feat-x.md': ENTRY }, main)).toBe(0);
+      expect(error).not.toHaveBeenCalled();
+      const wrong = { 'fix-x.md': '### Fixed\n\n- **Search** — finds more, #7\n' };
+      expect(inCheckout(wrong, main)).toBe(1);
+      expect(String(error.mock.calls[0]?.[0])).toContain('  - fix-x.md: the bullet does not end');
+    } finally {
+      out.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  test('`check:docs`, which is run before a push, reads them', () => {
+    const { scripts } = JSON.parse(
+      readFileSync(join(import.meta.dir, '../package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    expect(scripts['check:docs']?.split(' && ')).toContain('bun run scripts/changelog.ts');
+  });
+});
+
+describe('the files', () => {
+  test('every entry waiting is in the standard shape, and names decisions the record holds', () => {
+    expect(waitingProblems(join(import.meta.dir, '..'))).toEqual([]);
   });
 
   test('changes.md holds the rules and no entry: entries are files, so two of them never edit one line', () => {

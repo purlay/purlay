@@ -637,7 +637,8 @@ what let it through, not who.
    branch's name with `/` written as `-`), in the shape `docs/changelog/changes.md` describes: one category, one
    bullet, ending with the decision that explains it; a fix with no decision of its own names the one that governs
    its area, or takes one with `bun run decision:new`. Two pull requests add two files, so their entries merge in
-   either order (D-424). A change nobody would notice adds none.
+   either order (D-424). `bun run check:docs` says what is wrong with an entry before you push. A change nobody
+   would notice adds none.
 
 **Running it.** `bun run dev` starts both processes; `bun run dev:api` and `bun run dev:web` start
 one. They read the root `.env` (each passes it with `--env-file`, since each runs from its own

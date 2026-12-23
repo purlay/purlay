@@ -391,9 +391,8 @@ describe('Fikirler, when the server answers otherwise', () => {
         fireEvent.click(within(panelOf()).getByRole('button', { name: end }));
         await settle();
         expect(
-          view.world.client.getQueryData(
-            keys.ideaDecisionDraft(meAs('owner').user.id, idea.id),
-          ) !== undefined,
+          view.world.client.getQueryData(keys.ideaDecisionDraft(meAs('owner').user.id, idea.id)) !==
+            undefined,
           // A save refused again keeps the words just sent, never the earlier ones.
         ).toBe(end === 'Save decision');
         expect(panelOf().textContent).not.toContain('Benim gerekçem');

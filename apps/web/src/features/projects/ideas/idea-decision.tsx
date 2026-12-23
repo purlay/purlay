@@ -389,7 +389,6 @@ export const DecisionBar = ({
               <div
                 role="group"
                 aria-labelledby={`${fieldId}-unsent-label`}
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region is reached to be scrolled
                 tabIndex={0}
                 className="max-h-20 overflow-y-auto break-words whitespace-pre-wrap text-ink-secondary select-text"
               >

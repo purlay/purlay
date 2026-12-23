@@ -7,6 +7,9 @@
  *
  * On a cloned database, because the undoing is the spend's own transaction, which a test's rolled-back
  * transaction cannot hold (D-46).
+ *
+ * An account suspended or erased between that check and the spend is refused by the session's own hook (D-233), and
+ * comes back the same way.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -15,7 +18,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { aRecordingOutbox, testDependencies } from '../../testing/doubles';
+import { aRecordingLogger, aRecordingOutbox, testDependencies } from '../../testing/doubles';
 
 let cloned: ClonedDatabase;
 
@@ -129,5 +132,39 @@ describe('integration: a link spent past every check, on an account never proven
       accounts: [],
       sessions: [`before-${userId}`],
     });
+  });
+});
+
+describe('integration: a link spent past every check, on an account suspended or erased just then', () => {
+  test('it opens nothing and is left as it was, and nothing is said to have broken', async () => {
+    for (const lost of ['suspended_at', 'deleted_at'] as const) {
+      const mail = aRecordingOutbox();
+      const { log, lines } = aRecordingLogger();
+      const links = testDependencies({ database: cloned.db, mail, log }).auth.signInLinks;
+      if (links === undefined) throw new Error('sign-in by link is not on');
+      const email = `${lost.replace('_', '-')}-${crypto.randomUUID().slice(0, 8)}@example.test`;
+      const { id } = await cloned.db
+        .insertInto('users')
+        .values({
+          email,
+          username: email.slice(0, email.indexOf('@')),
+          display_name: 'Ada',
+          email_verified: true,
+          [lost]: new Date(),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await links.issue(email, { locale: 'en' });
+      const token = /#([0-9a-f]{64})/.exec(mail.posted[0]?.text ?? '')?.[1] ?? '';
+      expect(await links.spend(token, new Headers())).toBeUndefined();
+      expect(await whatIsLeft(id)).toMatchObject({ sessions: [] });
+      const kept = await cloned.db
+        .selectFrom('verifications')
+        .select('id')
+        .where('value', 'like', `%${email}%`)
+        .execute();
+      expect(kept).toHaveLength(1);
+      expect(lines.filter((line) => line['level'] === 'error')).toEqual([]);
+    }
   });
 });

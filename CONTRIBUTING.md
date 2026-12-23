@@ -331,7 +331,9 @@ What belongs here is the discipline around them:
   `apps/api/src/testing/preview/`): every role, a member who left, an erased account, ~300 work items of every shape, a
   workspace at its limit, one without projects; it prints where to sign in and what each workspace shows.
   `bun run test:e2e:install` fetches Chromium once (CI runs it too); `bun run test:e2e` runs Playwright against the same harness in a database named
-  `purlay_e2e`, in both themes and at two widths; `bun run test:e2e:update` rewrites the
+  `purlay_e2e`, in both themes and at two widths. A test that looks at the screen (a screenshot, axe, a computed style, a
+  colour scheme) ends its title with `@look` and runs in all four projects; any other runs in two, which hold both themes and
+  both widths (`apps/web/browser-projects.ts`, D-495), and `scripts/browser-look.test.ts` refuses a wrong tag. `bun run test:e2e:update` rewrites the
   screenshots, which you then look at before committing (they depend on the machine's fonts).
   CI's Linux baselines come from a failed run's `playwright-report-*` artifact: each `*-actual.png` over its baseline.
   Every picture is compared at a colour distance that sees a token step, and one in which nothing moves with the day to

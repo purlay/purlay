@@ -178,8 +178,8 @@ describe('the development environment', () => {
 
   /** The pipeline runs each browser project as a job of its own; a project added to one is run by both. */
   test('the browser job runs every project the browser tests define, and no other', () => {
-    const config = readFileSync('apps/web/playwright.config.ts', 'utf8');
-    const block = /const projects = \[([\s\S]*?)\] as const;/.exec(config)?.[1] ?? '';
+    const projects = readFileSync('apps/web/browser-projects.ts', 'utf8');
+    const block = /BROWSER_PROJECTS = \[([\s\S]*?)\] as const;/.exec(projects)?.[1] ?? '';
     const defined = [...block.matchAll(/name: '([^']+)'/g)].map((match) => match[1] ?? '');
     const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
     const listed = /^ {8}project: \[([^\]]*)\]$/m

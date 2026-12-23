@@ -10,6 +10,7 @@
   "files": [
     "vite.config.ts",
     "playwright.config.ts",
+    "browser-projects.ts",
     "screenshot-tolerance.ts",
     "screenshot-tolerance.test.ts",
     "package.json"

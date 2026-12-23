@@ -1,5 +1,7 @@
 # D-53. "Production-ready" is a per-screen definition of done, not a phase
 
+*Amended by D-495: a test that looks at the screen runs in every theme, any other in two of the four projects.*
+
 The requirement was stated directly: no output that feels like a prototype, production quality from
 the beginning. Read as scope that would contradict D-4's phasing and sink the project. Read
 correctly it is a **quality bar per unit of work**: phase order decides *what* ships, this decides

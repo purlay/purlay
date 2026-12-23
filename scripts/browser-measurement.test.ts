@@ -183,7 +183,12 @@ interface Matrix {
 const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
   jobs: Record<
     string,
-    { steps: Step[]; 'timeout-minutes'?: number | string; strategy?: { matrix?: Matrix } }
+    {
+      steps: Step[];
+      env?: Record<string, string>;
+      'timeout-minutes'?: number | string;
+      strategy?: { matrix?: Matrix };
+    }
   >;
 };
 
@@ -229,24 +234,31 @@ describe('the browser job', () => {
 
   // #1713: one project's suite on one runner took 16 to 18.7 of its 20 minutes and was cancelled with nothing failing; its
   // measurements, 10 to 11.6 minutes a pass and a second pass when one regressed, were cancelled the same way. A measuring
-  // leg that regressed twice measures main as a third pass (D-443), so it has 25.
-  test('runs each project’s suite as two shards, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 40', () => {
+  // leg that regressed twice measures main as a third pass (D-443), so it has 25. A project that takes only the tests that
+  // look has less to run (D-495), so each says how many shards its suite is.
+  test('runs each project’s suite as every shard of its total, and its measurements as three where there is a 5 000-item world to measure, the suite inside 20 minutes and the measurements 40', () => {
     const matrix = job?.strategy?.matrix ?? {};
     const legs = legsOf(matrix);
     const shards = matrix.shard ?? [];
     expect(shards).toEqual([1, 2]);
+    const totals = JSON.parse(job?.env?.['SUITE_SHARDS'] ?? '{}') as Record<string, number>;
+    expect(Object.keys(totals)).toEqual([...(matrix.project ?? [])]);
     for (const project of matrix.project ?? []) {
       const of = (part: string): Leg[] =>
         legs.filter((leg) => leg.project === project && leg.part === part);
-      expect(of('suite').map((leg) => leg.shard)).toEqual([...shards]);
+      const total = totals[project] ?? 0;
+      expect(total, project).toBeGreaterThan(0);
+      expect(of('suite').map((leg) => leg.shard)).toEqual(
+        Array.from({ length: total }, (_, index) => index + 1),
+      );
       // The projects' specs measure at the wide width only (`isNarrow`): a narrow project has nothing in the second and third
-      // shards. The third is a measuring leg only: the suite is two shards.
+      // shards.
       expect(of('measurements').map((leg) => leg.shard)).toEqual(
         project.endsWith('-narrow') ? [1] : [...shards, 3],
       );
     }
     expect(steps[suite]?.run).toBe(
-      `bun run test:e2e -- --shard=\${{ matrix.shard }}/${String(shards.length)}`,
+      'bun run test:e2e -- --shard=${{ matrix.shard }}/${{ fromJSON(env.SUITE_SHARDS)[matrix.project] }}',
     );
     expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 40 || 20 }}");
   });

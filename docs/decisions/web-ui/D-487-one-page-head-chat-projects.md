@@ -18,7 +18,7 @@ right under it.
    name is centred on that line, 16px above the other pages' names, and the head holds still while the list scrolls.
 4. **On a narrow window the bar says the name, once.** Chat's head becomes the bar and keeps its actions in it. A Projects page
    has the bar over it, so its heading stays for a screen reader and is not drawn, and the bar's words are hidden from one.
-   There is one `h1` at every width. The clipped heading is a named exception of the design gate (`page-title-under-the-bar`).
+   There is one `h1` at every width, and on paper, which has no bar, it is drawn. The clipped heading is a named exception of the design gate (`page-title-under-the-bar`).
 5. **What waits has the bar that comes.** While a screen's code loads on a narrow window, the stand-in draws the bar the screen
    will have, with the menu button in its place: a page's (`narrowBarClasses`), or a conversation's header for the routes a
    module names in `conversations`. Before, one 56px bar stood in for all of Chat's screens and Projects' and Updates had none,

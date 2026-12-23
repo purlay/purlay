@@ -30,6 +30,7 @@ import { noticesOf } from '../../modules/registry';
 import { useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
 import { Button } from '../../ui/button';
+import { PageAction } from '../../ui/page-head';
 import { useToast } from '../../ui/toast';
 import { cn } from '../../ui/cn';
 import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../ui/list-column';
@@ -130,9 +131,9 @@ export const UpdatesReadAll = (): React.JSX.Element | null => {
   const first = useUpdates().data?.pages[0];
   if (first === undefined || first.unreadCount === 0) return null;
   return (
-    <Button variant="ghost" glyph="confirm" className="max-narrow:-mr-4" onClick={readAll}>
+    <PageAction glyph="confirm" onClick={readAll}>
       {t('inbox.readAll')}
-    </Button>
+    </PageAction>
   );
 };
 

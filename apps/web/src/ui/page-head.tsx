@@ -5,6 +5,7 @@
  * name, and the page does not say it again: it has one heading, drawn or not, at every width.
  */
 import type { Ref } from 'react';
+import { Button, type ButtonProps } from './button';
 import { cn } from './cn';
 
 const titleClasses = 'm-0 text-page-title text-ink outline-none';
@@ -37,13 +38,31 @@ export const PageTitle = ({
   children,
 }: {
   readonly titleRef?: Ref<HTMLHeadingElement> | undefined;
-  /** The narrow window's bar says this very name: there the heading is a screen reader's alone. */
+  /** The narrow window's bar says this very name: there the heading is a screen reader's alone. Paper has no bar, and shows it. */
   readonly barred?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <h1 ref={titleRef} tabIndex={-1} className={cn(pageTitleClasses, barred && 'max-narrow:sr-only')}>
+  <h1
+    ref={titleRef}
+    tabIndex={-1}
+    className={cn(pageTitleClasses, barred && 'not-print:max-narrow:sr-only')}
+  >
     {children}
   </h1>
+);
+
+/**
+ * What a list page can do, in its head. On a narrow window's bar its words end where the page's do and its ring is whole beside
+ * the window's edge; on a phone it leaves its glyph out, so the name beside it is not cut short.
+ */
+export const PageAction = (
+  props: Omit<ButtonProps, 'variant' | 'className'>,
+): React.JSX.Element => (
+  <Button
+    {...props}
+    variant="ghost"
+    className="max-narrow:-mx-2 max-narrow:px-2 max-phone:*:hidden"
+  />
 );
 
 interface PageHeadProps {

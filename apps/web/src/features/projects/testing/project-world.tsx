@@ -10,7 +10,6 @@ import type {
   BlockedByOpenItemDetails,
   LinkedItem,
   WorkItemLink,
-  ChangedWorkItem,
   CreateWorkItemRequest,
   MeResponse,
   ProjectDetail,
@@ -21,7 +20,7 @@ import type {
   WorkItem,
   WorkspaceMember,
 } from '@purlay/types';
-import { compareBy, rankBetween } from '@purlay/types';
+import { compareBy, rankAfter, rankBetween } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
@@ -307,6 +306,15 @@ const rankAfterSibling = (
   return rankBetween(siblings[at]?.rank ?? null, siblings[at + 1]?.rank ?? null);
 };
 
+/** The key the server gives an item moved under another parent with no place named: after every sibling there (`rankLast`). */
+const rankLastUnder = (items: readonly SnapshotItem[], parentId: string | null): string =>
+  rankAfter(
+    items
+      .filter((each) => each.parentId === parentId)
+      .toSorted(compareBy([], { compareTitles: () => 0 }))
+      .at(-1)?.rank ?? null,
+  );
+
 export const open = async ({
   path = '',
   project = PROJECT,
@@ -315,6 +323,7 @@ export const open = async ({
   role = 'owner',
   over = {},
   refuse = (): boolean => false,
+  arrives,
   links = [],
   linkedItems = [],
   onCommit,
@@ -327,6 +336,8 @@ export const open = async ({
   readonly over?: Partial<Api>;
   /** A change the server refuses, after it is recorded in `updated`: with its own failure, or a validation one when `true`. */
   readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean | ApiError;
+  /** How long a change is on its way: the server takes changes in the order they arrive, not the order they were sent in. */
+  readonly arrives?: (itemId: string) => Promise<void>;
   /** The snapshot's links and the items of other projects at their far ends (plan G2.4). */
   readonly links?: readonly WorkItemLink[];
   readonly linkedItems?: readonly LinkedItem[];
@@ -402,11 +413,12 @@ export const open = async ({
           snapshot = [...snapshot, made];
           return Promise.resolve(recordOf(made));
         },
-        updateWorkItem: (_workspace, itemId, request) => {
+        updateWorkItem: async (_workspace, itemId, request) => {
           updated.push({ itemId, request });
+          if (arrives !== undefined) await arrives(itemId);
           const refused = refuse(itemId, request);
-          if (refused instanceof ApiError) return Promise.reject(refused);
-          if (refused) return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
+          if (refused instanceof ApiError) throw refused;
+          if (refused) throw new ApiError(400, 'VALIDATION_FAILED', 'Refused.');
           const was = snapshot.find((each) => each.id === itemId) ?? item(99);
           // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
           const lands = request.parentId === undefined ? was.parentId : request.parentId;
@@ -415,9 +427,7 @@ export const open = async ({
             request.after !== null &&
             snapshot.find((each) => each.id === request.after)?.parentId !== lands
           )
-            return Promise.reject(
-              new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.'),
-            );
+            throw new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.');
           const status = project.statuses.find((each) => each.id === request.status);
           const now: SnapshotItem = {
             ...was,
@@ -430,7 +440,9 @@ export const open = async ({
               ? {}
               : { estimateMinutes: request.estimateMinutes }),
             ...(request.after === undefined
-              ? {}
+              ? lands === was.parentId
+                ? {}
+                : { rank: rankLastUnder(snapshot, lands) }
               : {
                   // Among the siblings where it lands: a move with a place names its new parent too.
                   rank: rankAfterSibling(
@@ -446,7 +458,7 @@ export const open = async ({
                 : '2026-12-01T09:00:00.000Z',
           };
           snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
-          return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
+          return { ...recordOf(now), previousUpdatedBy: null };
         },
         deleteWorkItem: (_workspace, itemId) => {
           deleted.push(itemId);

@@ -278,6 +278,32 @@ describe('the bar over chosen cards', () => {
     await leave(world);
   });
 
+  test('Move puts the chosen cards in the order they stood in, though the first change is slow to arrive', async () => {
+    const world = await board({
+      items: [...ITEMS, item(8, { typeId: STAGE, title: 'Hazırlık' })],
+      // Sent beside the others, it would reach the server after them.
+      arrives: async (itemId) => {
+        if (itemId === id(2))
+          for (let turn = 0; turn < 3; turn += 1)
+            await new Promise((resolve) => {
+              setTimeout(resolve, 0);
+            });
+      },
+    });
+    const three = ['Kira sözleşmesi', 'Raf montajı', 'Tabela tasarımı'];
+    for (const title of three) await click(world, title, { metaKey: true });
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    expect(await world.view.findByText('Moved 3 items to Hazırlık')).toBeDefined();
+    const cards = [...world.main().querySelectorAll('[data-board-card]')].flatMap(
+      (card) => three.find((title) => card.textContent.includes(title)) ?? [],
+    );
+    expect(cards).toEqual(three);
+    await leave(world);
+  });
+
   test('Clear ends the choice and gives the focus back to a chosen card', async () => {
     const world = await board();
     focusOn(world, 'Raf montajı');

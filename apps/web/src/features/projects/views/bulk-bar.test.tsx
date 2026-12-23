@@ -415,6 +415,37 @@ describe('the bar, round 3', () => {
     await clearToasts();
   });
 
+  test('a move puts the chosen in the order they stood in, though the first change is slow to arrive', async () => {
+    const three = ['B', 'D', 'F'].map((rank, at) =>
+      item(20 + at, { parentId: id(1), depth: 2, rank, title: `Sıra ${String(at + 1)}` }),
+    );
+    const world = await open({
+      items: [
+        item(1, { typeId: STAGE, title: 'Plan' }),
+        item(2, { typeId: STAGE, title: 'Hazırlık' }),
+        ...three,
+      ],
+      // Sent beside the others, it would reach the server after them.
+      arrives: async (itemId) => {
+        if (itemId === id(20))
+          for (let turn = 0; turn < 3; turn += 1)
+            await new Promise((resolve) => {
+              setTimeout(resolve, 0);
+            });
+      },
+    });
+    for (const each of three) await person().click(box(world, each.title));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    expect(await world.view.findByText('Moved 3 items to Hazırlık')).toBeDefined();
+    const order = [...world.main().querySelectorAll('[data-item-row]')]
+      .map((row) => /Sıra \d/.exec(row.textContent)?.[0])
+      .filter((title) => title !== undefined);
+    expect(order).toEqual(['Sıra 1', 'Sıra 2', 'Sıra 3']);
+    await leave(world);
+  });
+
   test('Undo of a move puts the chosen back in their places and order, one after another (M8)', async () => {
     const five = ['B', 'D', 'F', 'H', 'K'].map((rank, at) =>
       item(20 + at, { parentId: id(1), depth: 2, rank, title: `Sıra ${String(at + 1)}` }),

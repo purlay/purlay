@@ -1,7 +1,7 @@
 /**
  * A change of many items at once, from the List's bar (design §6.34, G1.8): one change per item through the screen's optimistic
  * helper, sent ten at a time and a batch a second at most (the server's ten writes a second, `WRITE_BUDGET`), so twelve items are
- * twelve requests and never one refused for the pace. What the server or the rules refuse is listed with its reason where it is
+ * twelve requests and never one refused for the pace; a move's go one after another, which keeps their order. What the server or the rules refuse is listed with its reason where it is
  * known; the rest are kept. One toast says what was done, with one Undo, which puts back what each kept item had before: each
  * as far as it can, one refused never stopping the rest, and what it could not put back named (r4 F4).
  *
@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../../../i18n/i18n-provider';
 import { withShown } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
+import { placeAfter, siblingBefore } from './manual-order';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
 
 /** How many changes go at once, and how often a batch may start: the server's ten writes a second. */
@@ -36,7 +37,7 @@ type Shown = Parameters<ItemChange>[1];
 type Request = Parameters<ItemChange>[2];
 
 /** What puts an item back: as it was planned, or worked out when Undo is pressed from the items as they are then. */
-export interface BulkBack {
+interface BulkBack {
   readonly shown: Shown;
   readonly request: Request;
 }
@@ -46,9 +47,13 @@ interface Changing {
   readonly kind: 'change';
   readonly shown: Shown;
   readonly request: Request;
-  /** Worked out at Undo, from the items then and the ids this Undo has put back so far (one after another, in order). */
+  /**
+   * Worked out at Undo, from the items then and the ids this Undo has put back so far (one after another, in order); `null` for
+   * an item somebody has changed since, which is left as they put it.
+   */
   readonly back:
-    BulkBack | ((itemsNow: readonly SnapshotItem[], putBack: ReadonlySet<string>) => BulkBack);
+    | BulkBack
+    | ((itemsNow: readonly SnapshotItem[], putBack: ReadonlySet<string>) => BulkBack | null);
 }
 
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
@@ -99,6 +104,38 @@ export const priorityStep =
           request: { priority },
           back: { shown: { priority: item.priority }, request: { priority: item.priority } },
         };
+
+/**
+ * An item moved under `parentId` (the project's top for `null`), where the server puts it last, and back to its place. Many keep
+ * their order only when sent one after another (`inOrder`): side by side, each is last as its change arrives (#2411).
+ */
+export const moveStep = (
+  all: readonly SnapshotItem[],
+  item: SnapshotItem,
+  parentId: string | null,
+): Changing => {
+  const was = item.parentId;
+  const before = siblingBefore(all, item);
+  return {
+    kind: 'change',
+    shown: { parentId },
+    request: { parentId },
+    // Back after the sibling it followed. One moved with it is put back first, as Undo goes in this order, and is followed at
+    // once (the items shown may not have it back yet); one that could not be put back is not asked for, which the server would
+    // refuse, and the place is worked out from the items as they are.
+    back: (itemsNow, putBack): BulkBack | null => {
+      if (itemsNow.find((each) => each.id === item.id)?.parentId !== parentId) return null;
+      const place =
+        before !== null && putBack.has(before)
+          ? { after: before, rank: null }
+          : placeAfter(itemsNow, item.id, was, before);
+      return {
+        shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
+        request: { parentId: was, ...(place.after === undefined ? {} : { after: place.after }) },
+      };
+    },
+  };
+};
 
 /** Runs still sending, module-wide: while any is, the browser asks before the page is left. */
 let sending = 0;
@@ -197,9 +234,16 @@ export const usePacedRun = (): (<T>(
   };
 };
 
+/** How a run ended: how many were refused, the toast it was said in, and what puts back those it kept. */
+export interface BulkEnd {
+  readonly refused: number;
+  readonly tag: string;
+  readonly undo: () => Promise<void>;
+}
+
 /**
- * The bar's way of changing the chosen items, said once with one Undo. `undoInOrder` puts them back one after another, in the
- * order given: a move's Undo, where each item goes back after the one before it.
+ * The bar's way of changing the chosen items, said once with one Undo. `inOrder` sends them, and puts them back, one after
+ * another in the order given: a move, where each item goes after the one before it.
  */
 export const useBulkChange = (
   work: ProjectWork,
@@ -208,8 +252,8 @@ export const useBulkChange = (
   items: readonly SnapshotItem[],
   step: (item: SnapshotItem) => BulkStep,
   said: (count: number) => string,
-  options?: { readonly undoInOrder?: boolean },
-) => Promise<void>) => {
+  options?: { readonly inOrder?: boolean },
+) => Promise<BulkEnd>) => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
   const run = usePacedRun();
@@ -246,6 +290,7 @@ export const useBulkChange = (
         const now = itemsNow();
         const back =
           typeof each.step.back === 'function' ? each.step.back(now, putBack) : each.step.back;
+        if (back === null) return false;
         const done = await changed(
           // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
           withShown(now.find((one) => one.id === each.item.id) ?? each.item, each.step.shown),
@@ -268,7 +313,7 @@ export const useBulkChange = (
       detail: t('projects.bulk.notUndone', { items: listed(notBack) }),
     });
   };
-  return async (items, step, said, { undoInOrder = false } = {}) => {
+  return async (items, step, said, { inOrder = false } = {}) => {
     runs += 1;
     const tag = `bulk:${String(runs)}`;
     const planned = items.map((item) => ({ item, step: step(item) }));
@@ -278,7 +323,7 @@ export const useBulkChange = (
     const taken = await run(
       sent,
       (each) => changed(each.item, each.step.shown, each.step.request),
-      { tag },
+      { tag, inOrder },
     );
     const kept = sent.filter((_, at) => taken[at] === true);
     const refused = [
@@ -289,13 +334,18 @@ export const useBulkChange = (
       ),
       ...sent.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item)),
     ];
+    const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
+    const end: BulkEnd = {
+      refused: refused.length,
+      tag,
+      undo: () => undo(kept, tag, itemsNow, inOrder),
+    };
     // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
     if (kept.length === 0 && refused.length === 0) {
       show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
-      return;
+      return end;
     }
     const named = listed(refused);
-    const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
     show({
       tag,
       ...(kept.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
@@ -306,10 +356,11 @@ export const useBulkChange = (
         : {
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
-              void undo(kept, tag, itemsNow, undoInOrder);
+              void end.undo();
             },
           }),
     });
+    return end;
   };
 };
 

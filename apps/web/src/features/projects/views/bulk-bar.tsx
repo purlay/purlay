@@ -44,14 +44,14 @@ import {
 } from '../project-work';
 import {
   assigneeStep,
+  moveStep,
   outermostChosen,
   priorityStep,
   statusStep,
   useBulkChange,
-  type BulkBack,
   type BulkStep,
 } from './bulk-changes';
-import { inManualOrder, placeAfter, siblingBefore } from './manual-order';
+import { inManualOrder } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
@@ -159,32 +159,10 @@ export const BulkBar = ({
                 ? t('projects.bulk.placeDone')
                 : t('projects.bulk.tooDeep'),
           };
-        const was = item.parentId;
-        const before = siblingBefore(all, item);
-        return {
-          kind: 'change',
-          shown: { parentId },
-          request: { parentId },
-          // Back after the sibling it followed. One moved with it is put back first, as Undo goes in this order, and is followed
-          // at once (the items shown may not have it back yet); one that could not be put back is not asked for, which the
-          // server would refuse, and the place is worked out from the items as they are.
-          back: (itemsNow, putBack): BulkBack => {
-            const place =
-              before !== null && putBack.has(before)
-                ? { after: before, rank: null }
-                : placeAfter(itemsNow, item.id, was, before);
-            return {
-              shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
-              request: {
-                parentId: was,
-                ...(place.after === undefined ? {} : { after: place.after }),
-              },
-            };
-          },
-        };
+        return moveStep(all, item, parentId);
       },
       (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
-      { undoInOrder: true },
+      { inOrder: true },
     ).then(() => {
       if (parentId !== null) actions.revealItem?.current?.(moved[0]?.id ?? parentId);
     });

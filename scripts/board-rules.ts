@@ -1,12 +1,12 @@
 /**
- * What the project board shows and what a claim may do, as pure rules.
+ * What the project board shows, what every issue has to have and what a claim may do, as pure rules.
  *
  * Status is derived rather than kept by hand (CONTRIBUTING §7): an issue is in
  * review when an open pull request closes it, in progress when somebody holds
  * it, backlog while something it waits on is open, ready otherwise. Nothing here
  * reads GitHub or the clock; `board-github.ts` fetches, callers pass `now`.
  */
-import { AREA_LABELS } from './issue-labels';
+import { AREA_LABELS, ISSUE_LABELS } from './issue-labels';
 
 export type Stage = 'Backlog' | 'Ready' | 'In progress' | 'In review';
 
@@ -18,6 +18,8 @@ export interface BoardIssue {
   readonly type: string | null;
   /** The organization's Priority field. */
   readonly priority: string | null;
+  /** The organization's Effort field: how big the work is (CONTRIBUTING §7). */
+  readonly effort: string | null;
   readonly milestone: string | null;
   readonly labels: readonly string[];
   readonly assignees: readonly string[];
@@ -35,20 +37,77 @@ export const ISSUE_TYPES: readonly string[] = ['Epic', 'Feature', 'Task', 'Bug']
 /** The organization's Priority values, the most urgent first. */
 const PRIORITIES: readonly string[] = ['Urgent', 'High', 'Medium', 'Low'];
 
+/** The organization's Effort values, the smallest first. */
+const EFFORTS: readonly string[] = ['Low', 'Medium', 'High'];
+
+const MOST_LABELS = 3;
 const ONE_AT_A_TIME_LABEL = 'database';
 const DAY_MS = 86_400_000;
 
 export const isEpic = (issue: BoardIssue): boolean => issue.type === 'Epic';
 
-/** No priority, or one this list does not know, comes after every known one. */
-const urgency = (issue: BoardIssue): number => {
-  const at = PRIORITIES.indexOf(issue.priority ?? '');
-  return at === -1 ? PRIORITIES.length : at;
+/** No value, or one the list does not know, comes after every known one. */
+const placeIn = (values: readonly string[], value: string | null): number => {
+  const at = values.indexOf(value ?? '');
+  return at === -1 ? values.length : at;
 };
 
-/** The most urgent first; the older issue first among equals. */
+/** The most urgent first, of those the smallest; the older issue first among equals. */
 export const byPriority = (a: BoardIssue, b: BoardIssue): number =>
-  urgency(a) - urgency(b) || a.number - b.number;
+  placeIn(PRIORITIES, a.priority) - placeIn(PRIORITIES, b.priority) ||
+  placeIn(EFFORTS, a.effort) - placeIn(EFFORTS, b.effort) ||
+  a.number - b.number;
+
+/** `a, b or c`, for a sentence that names the choices. */
+const eitherOf = (values: readonly string[]): string =>
+  `${values.slice(0, -1).join(', ')} or ${values.slice(-1).join('')}`;
+
+/** What of its priority and its effort the issue still needs. A value the list does not know is as good as none. */
+const unweighed = (issue: BoardIssue): string[] => [
+  ...(PRIORITIES.includes(issue.priority ?? '') ? [] : [`a priority (${eitherOf(PRIORITIES)})`]),
+  ...(EFFORTS.includes(issue.effort ?? '') ? [] : [`an effort (${eitherOf(EFFORTS)})`]),
+];
+
+/** Every issue is planned for a version (D-32), and its milestone is written as that release's tag is. */
+const isVersion = (milestone: string | null): milestone is string =>
+  milestone !== null && /^v\d+\.\d+\.\d+$/.test(milestone);
+
+/** The lowest version among the milestones, whatever else they hold. */
+export const lowestVersion = (milestones: readonly (string | null)[]): string | undefined =>
+  milestones
+    .filter(isVersion)
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    .at(0);
+
+const WEIGHTS = new Set([...PRIORITIES, ...EFFORTS].map((value) => value.toLowerCase()));
+
+/** A label that says how urgent or how big the issue is: a second place for what a field says (D-474). */
+const isWeight = (label: string): boolean =>
+  /priority|effort/i.test(label) || WEIGHTS.has(label.toLowerCase());
+
+const quoted = (labels: readonly string[]): string =>
+  labels.map((label) => `\`${label}\``).join(', ');
+
+/** What an open issue still lacks of the facts every issue has (D-474), each as a phrase after "needs". */
+export const missingFrom = (issue: BoardIssue): string[] => {
+  const known = issue.labels.filter((label) => ISSUE_LABELS.includes(label));
+  const others = issue.labels.filter((label) => !ISSUE_LABELS.includes(label));
+  const weights = others.filter(isWeight);
+  const unknown = others.filter((label) => !isWeight(label));
+  return [
+    ...(ISSUE_TYPES.includes(issue.type ?? '') ? [] : [`a type (${eitherOf(ISSUE_TYPES)})`]),
+    ...unweighed(issue),
+    ...(isVersion(issue.milestone) ? [] : ['a milestone that is a version (`v1.2.3`)']),
+    ...(known.length === 0 ? ['a label (one to three)'] : []),
+    ...(known.length > MOST_LABELS
+      ? [`at most three labels (it has ${String(known.length)})`]
+      : []),
+    ...(weights.length === 0
+      ? []
+      : [`no label for its priority or its effort, which are fields (${quoted(weights)})`]),
+    ...(unknown.length === 0 ? [] : [`no label outside the set (${quoted(unknown)})`]),
+  ];
+};
 
 type World = ReadonlyMap<number, BoardIssue>;
 
@@ -97,6 +156,11 @@ export const claimRefusal = (issue: BoardIssue, all: World, me: string): Refusal
 
   if (issue.waitsOn.length > 0) {
     return refusal(`#${String(issue.number)} waits on ${issue.waitsOn.join(', ')}`);
+  }
+
+  const lacks = unweighed(issue);
+  if (lacks.length > 0) {
+    return refusal(`#${String(issue.number)} still needs ${lacks.join(' and ')}`);
   }
 
   if (hasLabel(issue, ONE_AT_A_TIME_LABEL)) {

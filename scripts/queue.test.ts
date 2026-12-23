@@ -105,6 +105,23 @@ describe('render', () => {
     expect(text).toMatch(/^ {8}web$/m);
   });
 
+  test('says the effort beside the priority, the smallest first among equals', () => {
+    const text = render(
+      [
+        issue({ number: 1, priority: 'High', effort: 'High', labels: ['web'] }),
+        issue({ number: 2, priority: 'High', effort: 'Low', labels: ['api', 'ci'] }),
+        issue({ number: 3, effort: 'Medium' }),
+      ],
+      NOW,
+    );
+    const rows = [...text.matchAll(/^ {8}(.*)$/gm)].map((match) => match[1]);
+    expect(rows).toEqual([
+      'High · Low effort · api ci',
+      'High · High effort · web',
+      'Medium effort',
+    ]);
+  });
+
   test('leaves out epics and closed issues', () => {
     const text = render(
       [issue({ number: 5, type: 'Epic' }), issue({ number: 6, state: 'CLOSED' })],

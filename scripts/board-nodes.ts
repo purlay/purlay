@@ -23,13 +23,18 @@ export interface PullNode {
   };
 }
 
-/** The open blockers as a person writes them: `#5`, or `purlay/purlay-apple#5` for another repository's. */
-export const waitsOnOf = (blockers: readonly BlockerNode[], own: string): string[] =>
-  blockers
-    .filter(({ state }) => state === 'OPEN')
-    .map(({ number, repository: { nameWithOwner } }) =>
-      nameWithOwner === own ? `#${String(number)}` : `${nameWithOwner}#${String(number)}`,
-    );
+/**
+ * The open blockers as a person writes them: `#5`, or `purlay/purlay-apple#5` for another repository's. GitHub gives
+ * null for one the token may not see: whether that one is open is not known, so the issue waits.
+ */
+export const waitsOnOf = (blockers: readonly (BlockerNode | null)[], own: string): string[] =>
+  blockers.flatMap((blocker) => {
+    if (blocker === null) return ['a blocker that cannot be read'];
+    if (blocker.state !== 'OPEN') return [];
+    const { nameWithOwner } = blocker.repository;
+    const number = `#${String(blocker.number)}`;
+    return [nameWithOwner === own ? number : `${nameWithOwner}${number}`];
+  });
 
 /** Issue number → the pull requests that would close it. */
 export const closersOf = (pulls: readonly PullNode[], own: string): Map<number, number[]> => {

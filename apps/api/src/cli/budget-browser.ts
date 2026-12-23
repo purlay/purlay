@@ -326,6 +326,8 @@ export const measured = async (
     const value = dig(content, measure.at);
     if (value === undefined && olderBuild) continue;
     if (typeof value !== 'number') throw new Error(`${file} has no ${measure.at.join('.')}`);
+    // Nothing takes no time. Kept, it would make the machine of every later run look wrong (D-473).
+    if (value <= 0) throw new Error(`${file} has ${String(value)} for ${measure.at.join('.')}`);
     found[measure.name] = value;
   }
   return found;

@@ -1,0 +1,71 @@
+/** An issue a script opens has everything every issue has (D-474). */
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createIssue, currentVersion, weighIssue, type Gh } from './file-issue-run';
+import { fieldsAnswer } from './testing/issue-fields';
+
+const recorder = (answer: string): { readonly gh: Gh; readonly calls: string[][] } => {
+  const calls: string[][] = [];
+  return {
+    calls,
+    gh: (...args): string => {
+      calls.push([...args]);
+      return answer;
+    },
+  };
+};
+
+describe('createIssue', () => {
+  const issue = { title: 'A title', milestone: 'v0.20.0', labels: ['testing', 'infra'], body: 'B' };
+
+  test('opens a task in its version with every label, and says its number', () => {
+    const { gh, calls } = recorder('https://github.com/acme/purlay/issues/12\n');
+    expect(createIssue(gh, issue)).toBe('12');
+    expect(calls.map((args) => args.join(' '))).toEqual([
+      'issue create --title A title --type Task --milestone v0.20.0 --label testing --label infra --body B',
+    ]);
+  });
+
+  test('an answer with no number in it is an error', () => {
+    expect(() => createIssue(recorder('created\n').gh, issue)).toThrow('did not say which issue');
+  });
+});
+
+describe('weighIssue', () => {
+  test("sets both fields in one call, by the field's own options", () => {
+    const { gh, calls } = recorder(fieldsAnswer());
+    weighIssue(gh, '12', { Priority: 'Low', Effort: 'High' });
+    expect(calls).toHaveLength(2);
+    // Both fields have a High and a Low: the option has to be the right field's.
+    expect(calls[1]?.at(-1)).toBe(
+      'query=mutation{setIssueFieldValue(input:{issueId:"I_12",issueFields:[{fieldId:"Priority",singleSelectOptionId:"Priority Low"},{fieldId:"Effort",singleSelectOptionId:"Effort High"}]}){issue{number}}}',
+    );
+  });
+
+  test('a value the field does not have is an error, and nothing is set', () => {
+    const { gh, calls } = recorder(fieldsAnswer());
+    expect(() => {
+      weighIssue(gh, '12', { Priority: 'Low', Effort: 'Urgent' });
+    }).toThrow('no issue field Effort with the value Urgent');
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('currentVersion', () => {
+  test('is the lowest open version, read as numbers', () => {
+    expect(currentVersion(['v1.0.0', 'v0.21.0', 'v0.4.0', 'Someday'])).toBe('v0.4.0');
+    expect(currentVersion(['v0.10.0', 'v0.9.0'])).toBe('v0.9.0');
+  });
+  test('without one there is no version to guess', () => {
+    expect(() => currentVersion(['Someday'])).toThrow('no version has an open milestone');
+  });
+});
+
+test('no workflow opens an issue by itself: file-issue.ts gives it every field', () => {
+  const folder = join(import.meta.dir, '../.github/workflows');
+  const opening = readdirSync(folder).filter((name) =>
+    readFileSync(join(folder, name), 'utf8').includes('gh issue create'),
+  );
+  expect(opening).toEqual([]);
+});

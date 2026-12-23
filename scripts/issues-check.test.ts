@@ -1,17 +1,19 @@
-/** Which open issues lack a type, a milestone or their labels, and the one comment that says so. */
+/** Which open issues lack one of the fields every issue has, or their labels, and the one comment that says so. */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ISSUE_TYPES, type BoardIssue } from './board-rules';
+import { ISSUE_TYPES, missingFrom, type BoardIssue } from './board-rules';
 import { ISSUE_LABELS } from './issue-labels';
-import { keepNote, missingFrom, NOTE_MARK, type Note, type NotePorts } from './issues-check-run';
-import { boardIssue } from './testing/board-issue';
+import { keepNote, NOTE_MARK, type Note, type NotePorts } from './issues-check-run';
+import { boardIssue, weighedIssue } from './testing/board-issue';
 
 const complete = (over: Partial<BoardIssue> = {}): BoardIssue =>
-  boardIssue({ number: 1, type: 'Task', milestone: 'v0.20.0', labels: ['web', 'ui'], ...over });
+  weighedIssue({ number: 1, type: 'Task', milestone: 'v0.20.0', labels: ['web', 'ui'], ...over });
+
+const A_VERSION = 'a milestone that is a version (`v1.2.3`)';
 
 describe('missingFrom', () => {
-  test('an issue with a type, a milestone and one to three labels lacks nothing', () => {
+  test('an issue with every field and one to three labels lacks nothing', () => {
     expect(missingFrom(complete())).toEqual([]);
     expect(missingFrom(complete({ labels: ['ci'] }))).toEqual([]);
     expect(missingFrom(complete({ labels: ['web', 'ui', 'chat'] }))).toEqual([]);
@@ -21,27 +23,50 @@ describe('missingFrom', () => {
   });
   test('each thing that is not there is named', () => {
     expect(missingFrom(complete({ type: null }))).toEqual(['a type (Epic, Feature, Task or Bug)']);
-    expect(missingFrom(complete({ milestone: null }))).toEqual(['a milestone']);
+    expect(missingFrom(complete({ priority: null }))).toEqual([
+      'a priority (Urgent, High, Medium or Low)',
+    ]);
+    expect(missingFrom(complete({ effort: null }))).toEqual(['an effort (Low, Medium or High)']);
+    expect(missingFrom(complete({ milestone: null }))).toEqual([A_VERSION]);
     expect(missingFrom(complete({ labels: [] }))).toEqual(['a label (one to three)']);
-    expect(missingFrom(boardIssue({ number: 1 }))).toHaveLength(3);
+    expect(missingFrom(boardIssue({ number: 1 }))).toHaveLength(5);
+  });
+  test('an epic is weighed like any other issue', () => {
+    expect(missingFrom(complete({ type: 'Epic', priority: null, effort: null }))).toHaveLength(2);
   });
   test('a type that is none of the four is as good as none', () => {
     expect(missingFrom(complete({ type: 'Spike' }))).toEqual([
       'a type (Epic, Feature, Task or Bug)',
     ]);
   });
-  test('a milestone that is not a version is a milestone', () => {
-    expect(missingFrom(complete({ milestone: 'v0.x later' }))).toEqual([]);
-  });
+  test.each(['v0.x later', 'v0.4', 'v0.4.0 leftovers', 'Someday'])(
+    'a milestone that is not a version (%s) is as good as none',
+    (milestone) => {
+      expect(missingFrom(complete({ milestone }))).toEqual([A_VERSION]);
+    },
+  );
   test('a fourth label is one too many', () => {
     expect(missingFrom(complete({ labels: ['web', 'ui', 'chat', 'ux'] }))).toEqual([
       'at most three labels (it has 4)',
     ]);
   });
   test('a label outside the set is named, and does not count as one of the three', () => {
-    expect(missingFrom(complete({ labels: ['enhancement', 'priority: low'] }))).toEqual([
+    expect(missingFrom(complete({ labels: ['enhancement', 'large-change'] }))).toEqual([
       'a label (one to three)',
-      'no label outside the set (`enhancement`, `priority: low`)',
+      'no label outside the set (`enhancement`, `large-change`)',
+    ]);
+  });
+  test.each(['priority: low', 'high-priority', 'Effort/High', 'urgent', 'High', 'medium', 'low'])(
+    'a label that says how urgent or how big it is (%s) is sent to the fields',
+    (label) => {
+      expect(missingFrom(complete({ labels: ['ci', label] }))).toEqual([
+        `no label for its priority or its effort, which are fields (\`${label}\`)`,
+      ]);
+    },
+  );
+  test('a label that only holds such a word is an unknown label like any other', () => {
+    expect(missingFrom(complete({ labels: ['ci', 'follow-up'] }))).toEqual([
+      'no label outside the set (`follow-up`)',
     ]);
   });
 });
@@ -79,7 +104,7 @@ describe('keepNote', () => {
     expect(p.calls).toEqual(['add 1']);
     const body = p.notes[0]?.body ?? '';
     expect(body.startsWith(NOTE_MARK)).toBe(true);
-    expect(body).toContain('- a milestone');
+    expect(body).toContain(`- ${A_VERSION}`);
     expect(body).toContain('maintainer');
     expect(body).toContain('nothing to do');
     expect(body).not.toContain('@');

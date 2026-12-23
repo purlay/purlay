@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { BoardIssue } from './board-rules';
 import { branchHint, claim, release, type ClaimPorts, type ClaimResult } from './claim-run';
-import { boardIssue as issue } from './testing/board-issue';
+import { weighedIssue as issue } from './testing/board-issue';
 
 const reasonOf = (result: ClaimResult): string => (result.ok ? '' : result.reason);
 const noticesOf = (result: ClaimResult): string[] => (result.ok ? result.notices : []);
@@ -62,6 +62,12 @@ describe('claim', () => {
     const result = claim(1, p);
     expect(result.ok).toBe(false);
     expect(reasonOf(result)).toContain('@gorke');
+    expect(p.calls).toEqual([]);
+  });
+
+  test('an issue nobody weighed is refused, and assigned to nobody', () => {
+    const p = fake([issue({ number: 1, effort: null })]);
+    expect(reasonOf(claim(1, p))).toContain('an effort');
     expect(p.calls).toEqual([]);
   });
 

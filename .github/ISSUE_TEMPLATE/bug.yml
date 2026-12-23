@@ -12,7 +12,7 @@ body:
     id: area
     attributes:
       label: What it touches
-      description: One to three. A maintainer turns them into labels.
+      description: One to three. A maintainer turns them into labels, and sets the version, the priority and the effort (`CONTRIBUTING.md` §7).
       multiple: true
       options:
         [

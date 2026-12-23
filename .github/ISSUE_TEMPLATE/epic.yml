@@ -10,6 +10,8 @@ body:
         true when every child closes. If you cannot write that sentence, these are just issues.
 
         Link children with GitHub sub-issues so progress is tracked automatically.
+
+        A maintainer sets its labels, its version, its priority and its effort (`CONTRIBUTING.md` §7).
   - type: textarea
     id: outcome
     attributes:

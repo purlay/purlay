@@ -86,6 +86,14 @@ export const API_CLI: readonly Mutation[] = [
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
   {
+    id: 'browser-budget-takes-a-zero',
+    why: 'a measurement of 0 ms joins main’s history, and the machine it is divided by hides a slowdown (D-473)',
+    file: 'apps/api/src/cli/budget-browser.ts',
+    find: 'if (value <= 0) throw',
+    replace: 'if (value < 0) throw',
+    tests: ['apps/api/src/cli/budget-browser.test.ts'],
+  },
+  {
     id: 'browser-budget-trusts-one-run',
     why: 'with one run to compare to, the gate is as tight as with five, and a single measurement decides what is normal',
     file: 'apps/api/src/cli/budget-browser.ts',

@@ -155,6 +155,38 @@ describe('integration: the list of blocked people', () => {
     });
   });
 
+  test('changed by a session limited to one company’s workspace: for the people of that workspace alone', async () => {
+    await withRollback(async (tx) => {
+      const room = await aRoom(tx, ['alice', 'bob']);
+      const elsewhere = await aRoom(tx, ['mallory']);
+      const [alice, bob] = [member(room, 'alice'), member(room, 'bob')];
+      const mallory = member(elsewhere, 'mallory');
+      await tx
+        .insertInto('workspace_members')
+        .values({ workspace_id: elsewhere.workspaceId, user_id: bob.userId, role: 'member' })
+        .execute();
+      const limit = { companyWorkspaceId: room.workspaceId };
+      const nobody = await refusalOf(
+        blockPerson(tx, clock, bob.userId, crypto.randomUUID(), limit),
+      );
+      const outside = async (): Promise<unknown> =>
+        await refusalOf(blockPerson(tx, clock, bob.userId, mallory.userId, limit));
+      expect(nobody).toMatchObject({ code: 'USER_NOT_FOUND' });
+      expect(await outside()).toEqual(nobody);
+      await blockPerson(tx, clock, bob.userId, mallory.userId);
+      expect(await outside()).toEqual(nobody);
+      expect(await unblockPerson(tx, bob.userId, mallory.userId, limit)).toEqual({
+        changed: false,
+        states: [],
+      });
+      expect((await blockPerson(tx, clock, bob.userId, alice.userId, limit)).changed).toBe(true);
+      expect((await unblockPerson(tx, bob.userId, alice.userId, limit)).changed).toBe(true);
+      expect((await blockedPeople(tx, bob.userId)).map(({ user }) => user.id)).toEqual([
+        mallory.userId,
+      ]);
+    });
+  });
+
   test('holds at most its bound, and somebody on it can still be asked for', async () => {
     await withRollback(async (tx) => {
       const room = await aRoom(tx, ['alice', 'bob', 'carol']);

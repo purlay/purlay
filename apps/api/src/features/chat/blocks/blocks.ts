@@ -7,7 +7,7 @@
  * writer takes them (channel, then person): a message being sent is either counted before and taken back here, or waits,
  * and finds the block when it counts (`countArrival`).
  */
-import { sql } from '@purlay/db';
+import { sql, type RawBuilder } from '@purlay/db';
 import type { ChatDb, ChatTx } from '../schema';
 import { BLOCKS_MAX, type BlockedPerson, type BlockList } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
@@ -43,16 +43,33 @@ const asBlocked = (row: {
   blockedAt: isoInstant(row.created_at),
 });
 
+/** What the caller's sign-in is limited to: one company's workspace, or nothing. */
+interface SignInLimit {
+  readonly companyWorkspaceId?: string | undefined;
+}
+
 /**
- * The caller's own list, the latest first; bounded by `BLOCKS_MAX`. A session limited to one company's workspace is shown
- * those of that workspace: who is in the others is not that sign-in's to read. `personId` asks for one of them.
+ * Whether the caller's sign-in reaches this person, for every read and change of the list: one limited to a company's
+ * workspace reaches the people of that workspace. Who is in the others is not that sign-in's to read or to change.
  */
+const reaches = (
+  { companyWorkspaceId }: SignInLimit,
+  personId: 'users.id' | 'other.id' | 'person_blocks.blocked_user_id',
+): RawBuilder<boolean> =>
+  companyWorkspaceId === undefined
+    ? sql<boolean>`true`
+    : sql<boolean>`exists (
+        select 1 from workspace_members reached
+        where reached.user_id = ${sql.ref(personId)} and reached.workspace_id = ${companyWorkspaceId}
+      )`;
+
+/** The caller's own list, the latest first; bounded by `BLOCKS_MAX`. `personId` asks for one of them. */
 export const blockedPeople = async (
   executor: ChatDb,
   userId: string,
-  only: { readonly companyWorkspaceId?: string | undefined; readonly personId?: string } = {},
+  only: SignInLimit & { readonly personId?: string } = {},
 ): Promise<BlockList> => {
-  const { companyWorkspaceId, personId } = only;
+  const { personId } = only;
   const rows = await executor
     .selectFrom('person_blocks')
     .innerJoin('users', 'users.id', 'person_blocks.blocked_user_id')
@@ -65,17 +82,7 @@ export const blockedPeople = async (
     ])
     .where('person_blocks.user_id', '=', userId)
     .$if(personId !== undefined, (query) => query.where('users.id', '=', personId ?? ''))
-    .$if(companyWorkspaceId !== undefined, (query) =>
-      query.where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom('workspace_members')
-            .select('workspace_members.user_id')
-            .whereRef('workspace_members.user_id', '=', 'users.id')
-            .where('workspace_members.workspace_id', '=', companyWorkspaceId ?? ''),
-        ),
-      ),
-    )
+    .where(reaches(only, 'users.id'))
     .orderBy('person_blocks.created_at', 'desc')
     .orderBy('person_blocks.blocked_user_id')
     .limit(BLOCKS_MAX)
@@ -87,7 +94,12 @@ export const blockedPeople = async (
  * Whether the caller can see this person at all: a workspace they are both in, and for a guest a channel they are both in,
  * since a guest is not told who else the workspace has (D-300). Anybody else is not found, exactly as nobody is.
  */
-const canSee = async (executor: ChatDb, userId: string, otherId: string): Promise<boolean> =>
+const canSee = async (
+  executor: ChatDb,
+  userId: string,
+  otherId: string,
+  limit: SignInLimit,
+): Promise<boolean> =>
   (await executor
     .selectFrom('workspaces')
     .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
@@ -99,6 +111,7 @@ const canSee = async (executor: ChatDb, userId: string, otherId: string): Promis
     .where(activeWorkspaceMembership())
     .where('theirs.user_id', '=', otherId)
     .where('other.deleted_at', 'is', null)
+    .where(reaches(limit, 'other.id'))
     .where((eb) =>
       eb.or([
         eb('workspace_members.access_kind', '=', 'member'),
@@ -184,6 +197,7 @@ export const blockPerson = async (
   clock: Clock,
   userId: string,
   otherId: string,
+  limit: SignInLimit = {},
 ): Promise<BlockChange & { readonly person: BlockedPerson }> => {
   if (userId === otherId) {
     throw new AppError({
@@ -199,9 +213,9 @@ export const blockPerson = async (
     .where('id', '=', userId)
     .forNoKeyUpdate()
     .execute();
-  const [known] = await blockedPeople(executor, userId, { personId: otherId });
+  const [known] = await blockedPeople(executor, userId, { ...limit, personId: otherId });
   if (known !== undefined) return { person: known, changed: false, states: [] };
-  if (!(await canSee(executor, userId, otherId))) throw personNotFound();
+  if (!(await canSee(executor, userId, otherId, limit))) throw personNotFound();
   const { held } = await executor
     .selectFrom('person_blocks')
     .select((eb) => eb.fn.countAll<string>().as('held'))
@@ -219,21 +233,23 @@ export const blockPerson = async (
     .values({ user_id: userId, blocked_user_id: otherId, created_at: clock.now() })
     .execute();
   const states = await recount(executor, userId, otherId);
-  const [person] = await blockedPeople(executor, userId, { personId: otherId });
+  const [person] = await blockedPeople(executor, userId, { ...limit, personId: otherId });
   if (person === undefined) throw personNotFound();
   return { person, changed: true, states };
 };
 
-/** Takes a person off the caller's list; somebody not on it is the same answer. */
+/** Takes a person off the caller's list; somebody not on it, or out of the sign-in's reach, is the same answer. */
 export const unblockPerson = async (
   executor: ChatTx,
   userId: string,
   otherId: string,
+  limit: SignInLimit = {},
 ): Promise<BlockChange> => {
   const gone = await executor
     .deleteFrom('person_blocks')
     .where('user_id', '=', userId)
     .where('blocked_user_id', '=', otherId)
+    .where(reaches(limit, 'person_blocks.blocked_user_id'))
     .returning('blocked_user_id')
     .executeTakeFirst();
   if (gone === undefined) return { changed: false, states: [] };

@@ -99,8 +99,12 @@ describe('a finish refused over an open blocker', () => {
     const finish = within(dialog).getByRole('button', { name: 'Finish anyway' });
     expect((finish as HTMLButtonElement).disabled).toBe(true);
     const reason = within(dialog).getByRole('textbox', { name: /Why it can finish now/ });
-    // Over 500 (the user's own keys: a paste is not heard as typing by the test DOM): the counter turns red, the primary stays grey.
-    await person().type(reason, 'x'.repeat(501));
+    // At 500 it can be sent; over it the counter turns red and the primary is grey. The limit is reached by a paste, one event,
+    // and crossed by a key: 501 typed keys cost 501 renders of the dialog (#1851).
+    await person().click(reason);
+    await person().paste('x'.repeat(500));
+    expect((finish as HTMLButtonElement).disabled).toBe(false);
+    await person().keyboard('x');
     expect((finish as HTMLButtonElement).disabled).toBe(true);
     expect(dialog.textContent).toContain('501/500');
     await person().clear(reason);

@@ -338,7 +338,10 @@ describe('what the New project dialog is told and says', () => {
     const dialog = within(dialogOf(view));
     const name = dialog.getByLabelText('Name');
     await person().click(name);
-    await person().type(name, 'a'.repeat(PROJECT_NAME_MAX + 1));
+    // The limit is reached by a paste, one event, and crossed by a key.
+    await person().paste('a'.repeat(PROJECT_NAME_MAX));
+    expect(dialog.queryByText(/^A name is at most/)).toBeNull();
+    await person().keyboard('a');
     expect(
       dialog.getByText(
         `A name is at most ${String(PROJECT_NAME_MAX)} characters; this one has 121.`,

@@ -219,7 +219,10 @@ describe('making a label', () => {
         return Promise.resolve({ made: label(9, name) });
       },
     });
-    await person().keyboard('x'.repeat(41));
+    // The limit is reached by a paste, one event, and crossed by a key.
+    await person().paste('x'.repeat(40));
+    expect(optionNamed('Create label').getAttribute('aria-disabled')).toBeNull();
+    await person().keyboard('x');
     expect(optionNamed('Create label').getAttribute('aria-disabled')).toBe('true');
     expect(within(document.body).getByRole('status').textContent).toBe(
       'A label’s name is at most 40 characters',

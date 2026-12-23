@@ -123,7 +123,10 @@ describe('the forbidden words', () => {
 
   test('an entry longer than one may be is said before anything is sent, and a full list takes no more', async () => {
     const view = await open({});
-    await person().type(cardOf(view).getByLabelText('Words to add'), `${'x'.repeat(65)}{Enter}`);
+    // The limit is reached by a paste, one event, and crossed by a key.
+    await person().click(cardOf(view).getByLabelText('Words to add'));
+    await person().paste('x'.repeat(64));
+    await person().keyboard('x{Enter}');
     expect(cardOf(view).getByRole('alert').textContent).toContain('64 characters at most');
     view.unmount();
     const words = Array.from({ length: 500 }, (_, at) => `word ${String(at)}`);

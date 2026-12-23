@@ -742,9 +742,6 @@
     "apps/web/src/features/projects/parts/person-picker.tsx": {
       "functions": [210]
     },
-    "apps/web/src/features/projects/parts/phone-cycle.ts": {
-      "complexity": [21]
-    },
     "apps/web/src/features/projects/parts/place-picker.tsx": {
       "functions": [170]
     },

@@ -32,6 +32,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { EmptyState } from '../../../ui/states';
+import { composerAtFoot } from '../../../ui/window-foot';
 import { EditingProvider } from '../messages/editing';
 import { Composer } from '../composer/composer';
 import { href, messageInSearch, threadInSearch } from '../../../router/routes';
@@ -62,7 +63,10 @@ const JoinBar = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t-hairline border-border-subtle px-4 py-3">
+    <div
+      ref={composerAtFoot}
+      className="flex flex-wrap items-center gap-3 border-t-hairline border-border-subtle px-4 py-3"
+    >
       <p className="text-body text-ink-muted">
         {t('channel.join.notice', { name: channel.name ?? '' })}
       </p>
@@ -97,7 +101,10 @@ const JoinBar = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
 const AnnouncementNotice = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <p className="flex items-center gap-2 border-t-hairline border-border-subtle px-4 py-3 text-body text-ink-muted">
+    <p
+      ref={composerAtFoot}
+      className="flex items-center gap-2 border-t-hairline border-border-subtle px-4 py-3 text-body text-ink-muted"
+    >
       <Icon name="announcement" />
       {t('channel.announcement.notice')}
     </p>

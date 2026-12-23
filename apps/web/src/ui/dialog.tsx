@@ -27,6 +27,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
+import { coversFoot } from './window-foot';
 
 /**
  * The scrim, and what scrolls when a dialog is taller than the window (Radix's scrollable overlay): the
@@ -133,6 +134,7 @@ export const Dialog = ({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={cn(overlayClasses, sizeClasses[size].overlay)}>
           <RadixDialog.Content
+            ref={coversFoot}
             className={cn(contentClasses, sizeClasses[size].content)}
             onOpenAutoFocus={(event) => {
               // Fired before Radix moves focus in, so the active element is still the opener.

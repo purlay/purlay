@@ -4158,6 +4158,10 @@ export const tr = {
   // Arka plandaki açık bir sekmenin söyledikleri (D-148).
   'alerts.many': '{count} konuşma sizi bekliyor',
   'alerts.open': 'Sohbeti aç',
+  'alerts.brief.mention': 'Sizden bahsetti',
+  'alerts.brief.direct': 'Size yazdı',
+  'alerts.brief.reply': 'Konunuza yanıt verdi',
+  'alerts.brief.replyIn': 'Dahil olduğunuz bir konuya yanıt verdi',
   'alerts.delivery': 'Mesajlardan nasıl haberdar olursunuz',
   'alerts.deliveryHint':
     'Bu seçimler bu tarayıcı için geçerlidir. Kanal tercihleri, Odak Modu ve sessiz saatler hangi mesajın uyarı vereceğini belirlemeye devam eder.',

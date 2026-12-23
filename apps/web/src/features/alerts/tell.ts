@@ -12,7 +12,7 @@ import type { ShellApi } from '../../data/api';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
-import { targetOf, whyOf } from '../../lib/notification-why';
+import { targetOf, whyOf, whyUnderName } from '../../lib/notification-why';
 import type { Notifier } from '../push/notifier';
 import { placeOf } from '../shell/tab-title';
 import { newestFor, summaryTag, tagOf, type Plan } from './decide';
@@ -63,12 +63,14 @@ export const tell = async (telling: Telling): Promise<void> => {
   const { channelId } = plan;
   const channel = telling.channels.find((c) => c.id === channelId);
   const said = newestFor(await newest(telling), channelId, me);
+  const brief = said === null ? null : whyUnderName(t, said, channel, me);
   notices.show({
     eventId:
       said?.id ??
       `conversation:${channelId}:${channel?.lastMessageAt ?? ''}:${String(channel?.state?.unreadMentionCount ?? 0)}`,
     title: (channel === undefined ? null : placeOf(t, channel, me)) ?? workspace.name,
     body: said === null ? t('alerts.waiting') : whyOf(t, said, channel, me),
+    ...(brief === null ? {} : { brief }),
     tag: tagOf(channelId),
     onOpen: () => {
       open(

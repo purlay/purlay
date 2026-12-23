@@ -5,7 +5,7 @@
  * source adds rows above it (#1795). A place is played by a component publishing as a List does (`usePaletteActions`).
  */
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { FindHit, ProjectOverview } from '@purlay/types';
 import type { Api } from '../../data/api';
@@ -203,10 +203,9 @@ describe('the item in focus', () => {
     expect(palette.view.queryByText('open')).toBeNull();
     // Its key is printed as a cap at its end, never read as part of its name.
     expect(palette.view.getAllByRole('option')[1]?.querySelector('kbd')?.textContent).toBe('I');
-    // The page under the open palette is hidden from assistive technology: the row is found among the hidden.
-    expect(asked.at(-1)).toBe(
-      palette.view.getByRole('button', { name: 'KMY-7 row', hidden: true }),
-    );
+    // The page under the open palette is hidden from assistive technology, each part by itself (the toasts are not, D-494), so the
+    // row has no name there: it is found by its words.
+    expect(asked.at(-1)).toBe(palette.view.getByText('KMY-7 row', { selector: 'button' }));
   });
 
   test('typing narrows the actions as it narrows everything else', async () => {
@@ -418,7 +417,9 @@ describe('a second step', () => {
     expect(
       palette.view.getAllByRole('option').map((option) => option.getAttribute('aria-checked')),
     ).toEqual(['true', null, null]);
-    expect(palette.view.getByRole('status').textContent).toBe('Move to stage…: 3 choices');
+    expect(within(palette.view.getByRole('dialog')).getByRole('status').textContent).toBe(
+      'Move to stage…: 3 choices',
+    );
     expect(palette.view.getByText('back')).toBeDefined();
     // Enter chooses here: the foot says so.
     expect(palette.view.getByText('choose')).toBeDefined();
@@ -571,7 +572,7 @@ describe('a place that changes while the palette is open', () => {
     expect(palette.options()).toContain('Copy ID');
     // The place draws anew without the item (here: any render of it), with the palette still open.
     offered = false;
-    fireEvent.click(palette.view.getByRole('button', { name: 'take the row away', hidden: true }));
+    fireEvent.click(palette.view.getByText('take the row away', { selector: 'button' }));
     await settle();
     expect(palette.options()).not.toContain('Copy ID');
   });

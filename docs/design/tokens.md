@@ -392,8 +392,8 @@ record that allows it and names it.
 ### `toasts-foot`
 
 - `unresolved bottom var(--toasts-foot) bottom-(--toasts-foot) in stackClasses`
-- `unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in stackClasses`
-- `unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in Toaster`
+- `unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in stackClasses`
+- `unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in Toaster`
 
 ### `toasts-room`
 

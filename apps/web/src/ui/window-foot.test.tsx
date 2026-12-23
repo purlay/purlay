@@ -3,18 +3,22 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
 import {
-  A_TOAST,
+  aToast,
   barAtFoot,
+  composerAtFoot,
+  coversFoot,
   keepFocusClearSoon,
   SHEET_BUTTONS,
   sheetAtFoot,
   toastsAtFoot,
   useAboveFoot,
+  useToastsPlace,
 } from './window-foot';
 
 installDom();
 
 const HEIGHT = 844;
+const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
 const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
 
 /** Each element is fixed, its top where its `data-top` says. */
@@ -29,16 +33,25 @@ beforeEach(() => {
       return Number(this.dataset['top']);
     },
   });
+  // Laid out, each reaches the window's foot, as a phone's do.
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get(this: HTMLElement): number {
+      return HEIGHT - Number(this.dataset['top']);
+    },
+  });
 });
 
 afterEach(() => {
   Reflect.deleteProperty(document.documentElement, 'clientHeight');
   if (offsetTop !== undefined) Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+  if (offsetHeight !== undefined)
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeight);
 });
 
 const Desk = (): React.JSX.Element => <output>{useAboveFoot(['bar'], 'rest')}</output>;
 const Phone = (): React.JSX.Element => (
-  <output>{useAboveFoot(['bar', 'sheet', 'toasts'], 'rest')}</output>
+  <output>{useAboveFoot(['bar', 'composer', 'sheet', 'toasts'], 'rest')}</output>
 );
 const said = (container: HTMLElement): readonly (string | null)[] =>
   [...container.querySelectorAll('output')].map((each) => each.textContent);
@@ -97,7 +110,7 @@ describe('a sheet that leaves the toasts no room over it', () => {
           <button type="button">Create</button>
         </div>
       </div>
-      {toast && <div {...A_TOAST} style={fixed} />}
+      {toast && <div {...aToast(1)} style={fixed} />}
     </>
   );
   /** A sheet from `top` to the foot with 100 of scrolling left, its buttons 100 tall, and a toast from 600 to 736. */
@@ -268,6 +281,66 @@ describe('what stands at the window’s foot', () => {
     view.rerender(<Page />);
     expect(said(view.container)).toEqual(['rest', 'rest']);
   });
+
+  test('Chat’s composer lifts a phone’s toasts alone, and nothing under a dialog does', () => {
+    const Channel = ({ dialog }: { readonly dialog: boolean }): React.JSX.Element => (
+      <>
+        <Desk />
+        <Phone />
+        <div ref={composerAtFoot} data-top={744} style={fixed} />
+        {dialog && <div ref={coversFoot} data-top={0} style={fixed} />}
+      </>
+    );
+    const view = render(<Channel dialog={false} />);
+    expect(said(view.container)).toEqual(['rest', 'calc(var(--space-2) + 100px)']);
+    view.rerender(<Channel dialog />);
+    expect(said(view.container)).toEqual(['rest', 'rest']);
+  });
+
+  test('a sheet in the middle of a wider window lifts nothing, and the bar behind it counts no more', () => {
+    const view = render(<Page bar={744} sheet={300} />);
+    const sheet = view.container.querySelector<HTMLElement>('[data-top="300"]');
+    if (sheet === null) throw new Error('no sheet');
+    place(sheet, 300, 244);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(said(view.container)[1]).toBe('rest');
+  });
+
+  test('is read again as the first toast comes: what was pushed down since does not hold it up', () => {
+    const view = render(<Page bar={644} />);
+    const bar = view.container.querySelector<HTMLElement>('[data-bar]');
+    if (bar === null) throw new Error('no bar');
+    bar.dataset['top'] = '744';
+    view.rerender(<Page bar={744} toasts={700} />);
+    expect(said(view.container)[0]).toBe('calc(var(--space-2) + 100px)');
+  });
+
+  test.each([
+    { width: 844, height: 844, top: 744, fits: 3 },
+    { width: 360, height: 400, top: 214, fits: 2 },
+    { width: 360, height: 400, top: 60, fits: 1 },
+    { width: 900, height: 400, top: 214, fits: Infinity },
+  ])(
+    '$width by $height with its foot at $top has room for $fits',
+    ({ width, height, top, fits }) => {
+      const Stack = (): React.JSX.Element => (
+        <output>{useToastsPlace(['composer'], 'rest').fits}</output>
+      );
+      const root = document.documentElement;
+      Object.defineProperty(root, 'clientHeight', { configurable: true, value: height });
+      Object.defineProperty(root, 'clientWidth', { configurable: true, value: width });
+      const view = render(
+        <>
+          <Stack />
+          <div ref={composerAtFoot} data-top={top} style={fixed} />
+        </>,
+      );
+      Reflect.deleteProperty(root, 'clientWidth');
+      expect(said(view.container)).toEqual([String(fits)]);
+    },
+  );
 
   test('is read again as the window changes, and is nothing below the window or where nothing is laid out', () => {
     const view = render(<Page bar={744} />);

@@ -9,15 +9,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
-import { createToastStore, type Toast } from '../../../ui/toast';
-import { A_TOAST, keepFocusClearSoon, useAboveFoot } from '../../../ui/window-foot';
+import { createToastStore, type Toast, type ToastState } from '../../../ui/toast';
+import { TOASTS, useToastStack } from '../../../ui/toast-round';
+import {
+  aToast,
+  isNarrow,
+  keepFocusClearSoon,
+  useAboveFoot,
+  TOASTS_MAX,
+  useToastsPlace,
+} from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { isApiError } from '../../../data/errors';
 import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
-import { MODAL_PANEL, tabRound } from './phone-cycle';
 
 interface WorkToastInput {
   readonly message: string;
@@ -45,7 +52,10 @@ export interface WorkToast {
 }
 
 const whenGone = (id: number, then: () => void): void => {
-  const there = (): boolean => workStore.getState().toasts.some((toast) => toast.id === id);
+  const there = (): boolean => {
+    const { toasts, waiting } = workStore.getState();
+    return [...toasts, ...waiting].some((toast) => toast.id === id);
+  };
   if (!there()) {
     then();
     return;
@@ -79,6 +89,14 @@ export const ACTION_TOAST_MS = 12_000;
 /** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
 const workStore = createToastStore(browserSchedule);
 
+/** At most three at once at a desk: the oldest goes when a fourth comes. On a narrow window what is drawn stays, and more wait. */
+const say = (input: Parameters<ToastState['show']>[0]): number => {
+  const id = workStore.getState().show(input);
+  const { toasts, dismiss } = workStore.getState();
+  if (!isNarrow()) for (const old of toasts.slice(0, -TOASTS_MAX)) dismiss(old.id);
+  return id;
+};
+
 /**
  * The quieter line of a toast that says a failed request: the request's id, for the person to quote (design §6.34); nothing
  * where the failure carries none. Spread into the toast's input.
@@ -107,7 +125,7 @@ const workToast: WorkToast = {
       ) : glyph === undefined ? undefined : (
         <WorkGlyph name={glyph} />
       );
-    return workStore.getState().show({
+    return say({
       ...(input.actionLabel === undefined ? {} : { durationMs: ACTION_TOAST_MS }),
       ...(lead === undefined ? {} : { lead }),
       ...(tone === undefined ? {} : { tone }),
@@ -134,13 +152,12 @@ export const useWorkCopier = (): ((text: string, copied: string) => void) => {
   const { t } = useI18n();
   return useCallback(
     (text: string, copied: string): void => {
-      const { show } = workStore.getState();
       copy(text).then(
         () => {
-          show({ message: copied, lead: <WorkGlyph name="link" /> });
+          say({ message: copied, lead: <WorkGlyph name="link" /> });
         },
         () => {
-          show({ message: t('failure.copy'), tone: 'error', lead: <WorkGlyph name="alert" /> });
+          say({ message: t('failure.copy'), tone: 'error', lead: <WorkGlyph name="alert" /> });
         },
       );
     },
@@ -148,8 +165,6 @@ export const useWorkCopier = (): ((text: string, copied: string) => void) => {
   );
 };
 
-/** At most three at once: the oldest goes when a fourth comes. */
-const WORK_TOAST_MAX = 3;
 /** How long a toast takes to sink away (`duration-opening`). */
 const LEAVE_MS = 150;
 /**
@@ -159,7 +174,7 @@ const LEAVE_MS = 150;
 const HOVER_HOLD_MS = 10_000;
 
 const stackClasses =
-  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) z-toast mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-phone:bottom-(--toasts-foot-phone)';
+  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) z-toast mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
@@ -172,15 +187,20 @@ export const WorkToaster = ({
 } = {}): React.JSX.Element => {
   const live = useStore(workStore, (state) => state.toasts);
   const foot = useAboveFoot(['bar'], 'var(--space-6)');
-  // A phone is as wide as one toast: the shell's stand in the same place, and these stand above them.
-  const footPhone = useAboveFoot(['bar', 'sheet', 'toasts'], 'var(--space-6)');
+  // A narrow window has no room beside the shell's toasts: these stand above them.
+  const { foot: footNarrow, fits } = useToastsPlace(
+    ['bar', 'composer', 'sheet', 'toasts'],
+    'var(--space-6)',
+  );
+  const { dismiss, pause, resume, release, fit } = workStore.getState();
   useEffect(() => {
     drawnStacks += 1;
     return (): void => {
       drawnStacks -= 1;
+      release();
     };
-  }, []);
-  const { dismiss, pause, resume } = workStore.getState();
+  }, [release]);
+  const { ref: stack, act } = useToastStack(dismiss);
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
   const endHold = (id: number): void => {
@@ -218,30 +238,27 @@ export const WorkToaster = ({
     };
   }, []);
   useEffect(() => {
-    for (const old of live.slice(0, Math.max(0, live.length - WORK_TOAST_MAX))) dismiss(old.id);
-  }, [live, dismiss]);
-  useEffect(keepFocusClearSoon, [live, leaving, footPhone]);
+    fit(fits);
+  }, [fit, fits]);
+  useEffect(keepFocusClearSoon, [live, leaving, footNarrow]);
   const drawn = [
     ...leaving.map((toast) => ({ toast, out: true })),
     ...live.map((toast) => ({ toast, out: false })),
   ];
   return (
     <div
+      ref={stack}
       aria-live="polite"
       data-work-toasts=""
+      {...TOASTS}
       // Its foot is where the toasts end; they fill it upwards, and stop at the window's top where a tall sheet leaves too little.
       className={stackClasses}
-      style={{ '--toasts-foot': foot, '--toasts-foot-phone': footPhone } as React.CSSProperties}
-      onKeyDown={(event) => {
-        // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
-        const panel = document.querySelector(MODAL_PANEL);
-        if (panel !== null) tabRound(event, panel);
-      }}
+      style={{ '--toasts-foot': foot, '--toasts-foot-narrow': footNarrow } as React.CSSProperties}
     >
-      {drawn.map(({ toast, out }) => (
+      {drawn.map(({ toast, toast: { action }, out }) => (
         <div
           key={toast.id}
-          {...A_TOAST}
+          {...aToast(toast.id)}
           {...(toast.tone === 'error' ? { role: 'alert' } : {})}
           className={cn(toastClasses, out ? 'animate-work-toast-out' : 'animate-work-toast-in')}
           onPointerEnter={(event) => {
@@ -271,9 +288,6 @@ export const WorkToaster = ({
             )
               resume(toast.id);
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') dismiss(toast.id);
-          }}
         >
           {toast.lead === undefined ? null : (
             <span
@@ -286,23 +300,22 @@ export const WorkToaster = ({
               {toast.lead}
             </span>
           )}
-          <span className="min-w-0 flex-1 break-words">
+          <span key={toast.said} className="min-w-0 flex-1 break-words">
             {toast.message}
             {toast.detail === undefined ? null : (
               <span className="block text-toast-ink-muted">{toast.detail}</span>
             )}
           </span>
-          {toast.action === null || out ? null : (
+          {action === null || out ? null : (
             <button
               type="button"
-              // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24).
-              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline"
+              // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24), and on a phone 44 by 44 at least.
+              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
               onClick={() => {
-                toast.action?.run();
-                dismiss(toast.id);
+                act(toast.id, action.run);
               }}
             >
-              {toast.action.label}
+              {action.label}
             </button>
           )}
         </div>

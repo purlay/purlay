@@ -7,7 +7,7 @@
  * its history, as the panel writes it); Esc drops an open decision first, then ends. The summary says what was looked at,
  * decided and skipped, and leads to the Yap decisions or back to Bekleyen.
  *
- * A dialog of its own: Tab goes round it and the toasts (`phone-cycle.ts`), so a decision's Undo is reached from the keyboard.
+ * A dialog of its own: Tab goes round it and the toasts (`ui/toast-round`), so a decision's Undo is reached from the keyboard.
  */
 import {
   ideaKey,
@@ -30,7 +30,7 @@ import { useShortcutsDoor } from '../../shell/overlay';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt } from '../keys';
 import { Face } from '../parts/face';
-import { TOAST_STACK, tabRound } from '../parts/phone-cycle';
+import { TOAST_STACK, tabRound } from '../../../ui/toast-round';
 import { pillLook } from '../parts/pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';

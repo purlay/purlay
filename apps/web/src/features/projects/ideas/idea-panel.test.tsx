@@ -694,7 +694,7 @@ describe('walking the list from the panel', () => {
         const idea = anIdea({ title: 'Telefon' });
         const { view } = await openIdeas([idea], {}, `?idea=${idea.id}`);
         const toasts = must(document.querySelector<HTMLElement>('[data-work-toasts]'));
-        const foot = (): string => toasts.style.getPropertyValue('--toasts-foot-phone');
+        const foot = (): string => toasts.style.getPropertyValue('--toasts-foot-narrow');
         expect(foot()).toBe('calc(var(--space-2) + 54px)');
         fireEvent.keyDown(panelOf(), { key: 'Escape' });
         await settle();

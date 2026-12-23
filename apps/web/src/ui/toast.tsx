@@ -13,12 +13,16 @@
  * both leave: an action that disappears as the cursor reaches it is worse than no
  * action. Escape dismisses the toast that has focus.
  *
+ * **One that is drawn stays until its time is up or it is put away; one there is no room for waits its turn** (D-494): not drawn,
+ * so not said, its time not begun. An error waits for nothing; where room is counted, no more than `TOASTS_MAX` are drawn for
+ * all that, the oldest going.
+ *
  * No library: this is a list in a store, a timer per entry and a region. The timer
  * is an argument (`Schedule`, the realtime client's own type) so a test advances
  * time by calling a function, and the store is created by the provider, not at
  * import, so the build can prerender without a clock.
  */
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Schedule } from '../lib/schedule';
@@ -26,7 +30,8 @@ import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
-import { A_TOAST, toastsAtFoot, useAboveFoot } from './window-foot';
+import { TOASTS, useToastStack } from './toast-round';
+import { aToast, TOASTS_MAX, toastsAtFoot, useToastsPlace } from './window-foot';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */
 export const TOAST_DURATION_MS = 6_000;
@@ -42,6 +47,13 @@ interface ToastInput {
   readonly title?: string;
   readonly tag?: string;
   readonly message: string;
+  /**
+   * It says where something is and its action goes there: on a narrow window the whole toast is that action, its words one line for
+   * the title and one for the message, cut with an ellipsis (#2474). Never an Undo, nor words that must be read whole.
+   */
+  readonly opens?: boolean;
+  /** The message on a narrow window, where it is shorter for standing right under the title. */
+  readonly brief?: string;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
   /**
@@ -66,6 +78,13 @@ export interface Toast {
   readonly tag?: string;
   readonly id: number;
   readonly message: string;
+  readonly opens?: boolean;
+  readonly brief?: string;
+  /**
+   * An error's, new each time it is said: the key of its words. The same words written in place change nothing in the live
+   * region, so a screen reader would not hear an error again.
+   */
+  readonly said?: number;
   readonly action: ToastAction | null;
   readonly firstAction: ToastAction | null;
   readonly durationMs: number;
@@ -74,8 +93,42 @@ export interface Toast {
 const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>
   label === undefined || run === undefined ? null : { label, run };
 
+/** How many that can be missed wait: the newest. One with an action (an Undo) is not dropped before it was seen. */
+const WAITING_MAX = 3;
+/** Plain words, or a message the inbox keeps too. */
+const canBeMissed = ({ action, opens }: Toast): boolean => action === null || opens === true;
+const newestWaiting = (waiting: readonly Toast[]): readonly Toast[] => {
+  const dropped = waiting.filter(canBeMissed).slice(0, -WAITING_MAX);
+  return waiting.filter((toast) => !dropped.includes(toast));
+};
+
+/**
+ * Whether what is asked is the toast already there: by its tag, or else an error with no way on, said in the same words. One
+ * with an action is its own, as each takes a different thing back or tries it again.
+ */
+const sameAs =
+  (input: ToastInput) =>
+  (there: Toast): boolean =>
+    input.tag !== undefined
+      ? there.tag === input.tag
+      : input.tone === 'error' &&
+        there.tone === 'error' &&
+        there.tag === undefined &&
+        input.onAction === undefined &&
+        input.onFirstAction === undefined &&
+        there.action === null &&
+        there.firstAction === null &&
+        there.message === input.message &&
+        there.title === input.title &&
+        there.detail === input.detail;
+
 export interface ToastState {
+  /** Those drawn. */
   readonly toasts: readonly Toast[];
+  /** Those there is no room for yet, in the order they came. */
+  readonly waiting: readonly Toast[];
+  /** The stack says how many it has room for. With less than before, those drawn stay. */
+  readonly fit: (room: number) => void;
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
   /** Takes every toast away: what was said to a person who has left is not said to whoever comes next (#2367). */
@@ -83,12 +136,16 @@ export interface ToastState {
   /** Stops the clock on a toast being read; `resume` starts it again from the full duration. */
   readonly pause: (id: number) => void;
   readonly resume: (id: number) => void;
+  /** Resumes every toast held: their stack left the page, and a held one would keep the next waiting for good. */
+  readonly release: () => void;
 }
 
 export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
   let next = 1;
+  let said = 0;
   const timers = new Map<number, () => void>();
   const paused = new Set<number>();
+  let room = Infinity;
 
   const store = createStore<ToastState>()((set, get) => {
     const stop = (id: number): void => {
@@ -106,35 +163,68 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         }, toast.durationMs),
       );
     };
+    const fillRoom = (): void => {
+      for (;;) {
+        const { toasts, waiting } = get();
+        const [first, ...others] = waiting;
+        if (first === undefined || toasts.length >= room) return;
+        set({ toasts: [...toasts, first], waiting: others });
+        start(first.id);
+      }
+    };
+    /** An error is drawn at once, so where room is counted the oldest make way for it: never one being read. */
+    const makeWay = (newest: number): void => {
+      if (room === Infinity) return;
+      for (;;) {
+        const { toasts } = get();
+        const oldest = toasts.find((toast) => toast.id !== newest && !paused.has(toast.id));
+        if (toasts.length <= TOASTS_MAX || oldest === undefined) return;
+        get().dismiss(oldest.id);
+      }
+    };
     return {
       toasts: [],
+      waiting: [],
+      fit: (now): void => {
+        room = now;
+        fillRoom();
+      },
       show: (input): number => {
-        const id =
-          (input.tag === undefined
-            ? undefined
-            : get().toasts.find((toast) => toast.tag === input.tag)?.id) ?? next++;
+        const id = [...get().toasts, ...get().waiting].find(sameAs(input))?.id ?? next++;
         // What was asked, whole (its words, title, tag and a product's own fields), with the actions and duration settled.
         const toast: Toast = {
           ...input,
           id,
+          ...(input.tone === 'error' ? { said: ++said } : {}),
           action: actionOf(input.actionLabel, input.onAction),
           firstAction: actionOf(input.firstActionLabel, input.onFirstAction),
           durationMs: input.durationMs ?? TOAST_DURATION_MS,
         };
-        set((state) => ({
-          toasts: state.toasts.some((entry) => entry.id === id)
-            ? state.toasts.map((entry) => (entry.id === id ? toast : entry))
-            : [...state.toasts, toast],
-        }));
+        const { toasts, waiting } = get();
+        const inPlace = (entry: Toast): Toast => (entry.id === id ? toast : entry);
+        if (toasts.some((entry) => entry.id === id)) set({ toasts: toasts.map(inPlace) });
+        else if (toast.tone === 'error') {
+          set({
+            toasts: [...toasts, toast],
+            waiting: waiting.filter((entry) => entry.id !== id),
+          });
+          makeWay(id);
+        } else if (waiting.some((entry) => entry.id === id)) set({ waiting: waiting.map(inPlace) });
+        else set({ waiting: newestWaiting([...waiting, toast]) });
+        fillRoom();
         start(id);
         return id;
       },
       dismiss: (id): void => {
         stop(id);
         paused.delete(id);
-        set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
+        const without = (list: readonly Toast[]): readonly Toast[] =>
+          list.filter((toast) => toast.id !== id);
+        set((state) => ({ toasts: without(state.toasts), waiting: without(state.waiting) }));
+        fillRoom();
       },
       clear: (): void => {
+        set({ waiting: [] });
         for (const { id } of get().toasts) get().dismiss(id);
       },
       pause: (id): void => {
@@ -144,6 +234,9 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
       resume: (id): void => {
         paused.delete(id);
         start(id);
+      },
+      release: (): void => {
+        for (const id of [...paused]) get().resume(id);
       },
     };
   });
@@ -185,24 +278,69 @@ export const useToast = (): UseToast => {
 const toastClasses =
   'pointer-events-auto flex max-w-toast items-center gap-3 rounded-overlay border-hairline border-border-subtle bg-surface-100 py-2 pl-3 pr-2 text-body text-ink shadow-float animate-rise-in';
 
+/** On a narrow window, one that `opens`: as wide as the window lets it, and what the finger is on answers it. */
+const opensClasses =
+  'max-narrow:relative max-narrow:w-full max-narrow:has-data-opens:active:bg-surface-200';
+/** Its button lies over the whole toast, its label not drawn but still its name; the close, drawn after it, stays on top. */
+const wholeToastClasses =
+  'max-narrow:absolute max-narrow:inset-0 max-narrow:h-auto max-narrow:rounded-overlay max-narrow:hover:bg-transparent max-narrow:active:bg-transparent';
+
 /** An action runs, and its toast leaves: what it said is done. */
 const ToastButton = ({
   action,
-  onDone,
+  onRun,
+  whole = false,
 }: {
   readonly action: ToastAction;
-  readonly onDone: () => void;
+  readonly onRun: (run: () => void) => void;
+  readonly whole?: boolean;
 }): React.JSX.Element => (
   <Button
     variant="ghost"
+    {...(whole
+      ? { 'data-opens': '', 'aria-label': action.label, className: wholeToastClasses }
+      : {})}
     onClick={() => {
-      action.run();
-      onDone();
+      onRun(action.run);
     }}
   >
-    {action.label}
+    {whole ? <span className="max-narrow:hidden">{action.label}</span> : action.label}
   </Button>
 );
+
+/** What a toast says. One that `opens` takes a line for each part on a narrow window; what is cut is cut to the eye alone. */
+const Words = ({ toast }: { readonly toast: Toast }): React.JSX.Element => {
+  const { title, message, brief, opens = false } = toast;
+  if (!opens)
+    return (
+      <span
+        key={toast.said}
+        className={
+          toast.firstAction === null ? 'min-w-0 break-words' : 'min-w-0 flex-1 break-words'
+        }
+      >
+        {title !== undefined && <strong className="block text-label">{title}</strong>}
+        {message}
+      </span>
+    );
+  return (
+    <span key={toast.said} className="min-w-0 break-words max-narrow:flex-1">
+      {title !== undefined && (
+        <strong className="block text-label max-narrow:truncate">{title}</strong>
+      )}
+      <span
+        className={
+          brief === undefined ? 'max-narrow:block max-narrow:truncate' : 'max-narrow:hidden'
+        }
+      >
+        {message}
+      </span>
+      {brief === undefined ? null : (
+        <span className="hidden truncate max-narrow:block">{brief}</span>
+      )}
+    </span>
+  );
+};
 
 interface ToasterProps {
   /** The dismiss button's name, in the interface's language. */
@@ -212,57 +350,60 @@ interface ToasterProps {
 export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const store = useToastStore();
   const toasts = useStore(store, (state) => state.toasts);
-  const stackId = useId();
-  const idOf = (toast: Toast): string => `${stackId}-${String(toast.id)}`;
-  const { dismiss, pause, resume } = store.getState();
-  // On a phone what stands along its foot is as wide as a toast: these stand above it, never over its buttons (#2433).
-  const footPhone = useAboveFoot(['bar', 'sheet'], 'var(--space-4)');
-  // Where focus was before it came into a toast: it goes back there when that toast leaves, never to the page (#2367).
-  const cameFrom = useRef<HTMLElement | null>(null);
+  const { dismiss, pause, resume, fit } = store.getState();
+  const { ref: stack, leave, act } = useToastStack(dismiss);
+  // On a narrow window, with no sidebar for the corner to be over, these stand above what is at its foot (#2433, #2474).
+  const { foot, fits } = useToastsPlace(['bar', 'composer', 'sheet'], 'var(--space-4)');
+  useEffect(() => {
+    fit(fits);
+  }, [fit, fits]);
   return (
     <div
+      ref={stack}
       role="status"
-      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 z-toast flex flex-col items-start justify-end-safe max-narrow:bottom-4 max-phone:bottom-(--toasts-foot-phone)"
-      style={{ '--toasts-foot-phone': footPhone } as React.CSSProperties}
+      // Said beside the role: a dialog hides from a screen reader whatever is outside it but what says so (#2474).
+      aria-live="polite"
+      {...TOASTS}
+      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 z-toast flex flex-col items-start justify-end-safe max-narrow:bottom-(--toasts-foot-narrow)"
+      style={{ '--toasts-foot-narrow': foot } as React.CSSProperties}
     >
       {toasts.length === 0 ? null : (
-        <div ref={toastsAtFoot} className="flex max-w-full flex-col items-start gap-2">
+        <div
+          ref={toastsAtFoot}
+          className="flex max-w-full flex-col items-start gap-2 max-narrow:w-full"
+        >
           {toasts.map((toast) => {
             const done = (): void => {
-              const from = cameFrom.current;
-              if (
-                document.getElementById(idOf(toast))?.contains(document.activeElement) &&
-                from?.isConnected === true
-              )
-                from.focus();
-              dismiss(toast.id);
+              leave(toast.id);
             };
-            const close = <IconButton label={dismissLabel} glyph="close" onClick={done} />;
+            const run = (action: () => void): void => {
+              act(toast.id, action);
+            };
+            const opens = toast.opens === true;
+            const close = (
+              <IconButton
+                label={dismissLabel}
+                glyph="close"
+                onClick={done}
+                className={cn(opens && 'max-narrow:relative')}
+              />
+            );
             return (
               <div
                 key={toast.id}
-                id={idOf(toast)}
-                {...A_TOAST}
-                className={cn(toastClasses, toast.firstAction !== null && 'flex-wrap gap-y-0')}
+                {...aToast(toast.id)}
+                className={cn(
+                  toastClasses,
+                  toast.firstAction !== null && 'flex-wrap gap-y-0',
+                  opens && opensClasses,
+                )}
                 onPointerEnter={() => {
                   pause(toast.id);
                 }}
                 onPointerLeave={(event) => {
                   if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
                 }}
-                // A click on its buttons takes the focus from nowhere: a field being written in keeps it, in every browser. Its
-                // words are left to the mouse, to be selected.
-                onMouseDown={(event) => {
-                  if (event.target instanceof Element && event.target.closest('button') !== null)
-                    event.preventDefault();
-                }}
-                onFocus={(event) => {
-                  const from = event.relatedTarget;
-                  if (
-                    from instanceof HTMLElement &&
-                    !event.currentTarget.parentElement?.contains(from)
-                  )
-                    cameFrom.current = from;
+                onFocus={() => {
                   pause(toast.id);
                 }}
                 onBlur={(event) => {
@@ -272,34 +413,20 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
                   )
                     resume(toast.id);
                 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') done();
-                }}
               >
-                <span
-                  className={
-                    toast.firstAction === null
-                      ? 'min-w-0 break-words'
-                      : 'min-w-0 flex-1 break-words'
-                  }
-                >
-                  {toast.title !== undefined && (
-                    <strong className="block text-label">{toast.title}</strong>
-                  )}
-                  {toast.message}
-                </span>
+                <Words toast={toast} />
                 {toast.firstAction === null ? null : (
                   // Two ways on take a row of their own under the words, which keep their one line; the close stays beside
                   // the words, and last in the order the keyboard reads, as in every toast.
                   <div className="order-last flex basis-full justify-end gap-1">
-                    <ToastButton action={toast.firstAction} onDone={done} />
+                    <ToastButton action={toast.firstAction} onRun={run} />
                     {toast.action === null ? null : (
-                      <ToastButton action={toast.action} onDone={done} />
+                      <ToastButton action={toast.action} onRun={run} />
                     )}
                   </div>
                 )}
                 {toast.firstAction !== null || toast.action === null ? null : (
-                  <ToastButton action={toast.action} onDone={done} />
+                  <ToastButton action={toast.action} onRun={run} whole={opens} />
                 )}
                 {close}
               </div>

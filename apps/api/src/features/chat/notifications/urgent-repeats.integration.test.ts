@@ -18,7 +18,7 @@ import { aRoom, type Room } from '../../../testing/rooms';
 import { setNotificationLevel } from '../channels/notification-level';
 import { reviseMessage } from '../messages/edit';
 import { sendMessage, type OutgoingMessage } from '../messages/messages';
-import { deliverUrgentRepeats } from './urgent-repeats';
+import { armUrgentRepeats, deliverUrgentRepeats } from './urgent-repeats';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const at = (minutes: number): Date => new Date(NOW.getTime() + minutes * 60_000);
@@ -85,6 +85,15 @@ describe('integration: scheduling a repeat with an original urgent notice', () =
       await db.selectFrom('notifications').select('id').where('message_id', '=', id).execute(),
     ).toEqual([]);
     expect(await db.selectFrom('messages').select('id').where('id', '=', id).execute()).toEqual([]);
+  });
+
+  test('a repeat is not armed outside the transaction of its notification', async () => {
+    const failure = await armUrgentRepeats(cloned.db, NOW, [messageId(NOW)]).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({
+      message: 'Urgent repeats must commit with their notifications',
+    });
   });
 
   test('only an original directed notification repeats, even if the original was quiet', async () => {

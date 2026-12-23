@@ -21,7 +21,7 @@
     "@radix-ui/react-tooltip": "1.4.1",
     "@radix-ui/react-visually-hidden": "1.2.13",
     "@sinclair/typebox": "0.34.52",
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.9",
     "diff": "9.0.0",
     "lean-qr": "2.7.4",
     "lucide-react": "1.81.0",
@@ -38,7 +38,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shiki": "4.6.0",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -47,7 +47,7 @@
     "@radix-ui/react-use-layout-effect": "1.1.4",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.13",
+    "@testing-library/user-event": "14.6.15",
     "@types/mdast": "4.0.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

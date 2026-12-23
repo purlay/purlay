@@ -19,13 +19,14 @@ export const armUrgentRepeats = async (
   notificationIds: readonly string[],
 ): Promise<void> => {
   if (notificationIds.length === 0) return;
+  const nextAt = new Date(at.getTime() + INTERVAL_MS);
+  // Built on chat's own tables, before the check below narrows the executor to the whole database's.
+  const cursors = database
+    .insertInto('urgent_message_repeats')
+    .values(notificationIds.map((id) => ({ notification_id: id, next_at: nextAt })));
   if (!isTransaction(database))
     throw new Error('Urgent repeats must commit with their notifications');
-  const nextAt = new Date(at.getTime() + INTERVAL_MS);
-  await database
-    .insertInto('urgent_message_repeats')
-    .values(notificationIds.map((id) => ({ notification_id: id, next_at: nextAt })))
-    .execute();
+  await cursors.execute();
 };
 
 /** A deterministic version 8 UUID identifies a slot across retries and racing workers. */

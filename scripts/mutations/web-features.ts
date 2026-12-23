@@ -1994,9 +1994,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'release-scrollbar-is-always-drawn',
     why: "the release window's scrollbar is drawn all the time again, and the quiet window is not quiet",
     file: 'apps/web/src/features/about/release-notes-dialog.tsx',
-    find: 'className="scrollbar-hover flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none',
+    find: 'className="scrollbar-hover relative flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none',
     replace:
-      'className="scrollbar-thin flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none',
+      'className="scrollbar-thin relative flex max-h-inbox-panel-list flex-col gap-6 overflow-y-auto max-narrow:max-h-none',
     tests: ['apps/web/src/features/about/release-notes-once.test.tsx'],
   },
   {

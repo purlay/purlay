@@ -87,7 +87,6 @@ export const ReportDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             onClick={() => {
               close(false);
             }}

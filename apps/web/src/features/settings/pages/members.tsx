@@ -439,7 +439,8 @@ export const MembersPage = (): React.JSX.Element => {
                           {removable && (
                             <span className="flex justify-end">
                               <Button
-                                variant="dangerQuiet"
+                                // Quiet on every row; the step that takes it, just below, is the red one.
+                                variant="ghost"
                                 aria-label={t('members.removeLabel', { name })}
                                 disabled={working.has(member.user.id) || members.isError}
                                 busy={working.get(member.user.id) === 'remove'}

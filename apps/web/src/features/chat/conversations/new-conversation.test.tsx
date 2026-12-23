@@ -10,6 +10,7 @@ import { ApiError } from '../../../data/errors';
 import { Outlet } from '../../../app/outlet';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import {
   ALICE,
   BOB,
@@ -215,6 +216,26 @@ describe('New message', () => {
         .getAttribute('aria-pressed'),
     ).toBe('false');
     expect(view.queryByRole('button', { name: `Take ${ALICE.displayName} off` })).toBeNull();
+    view.unmount();
+  });
+
+  test('Cancel starts nothing, forgets who was picked and gives the focus back to New message', async () => {
+    let asked = 0;
+    const view = await open({
+      openConversation: () => {
+        asked += 1;
+        return Promise.resolve(aGroup());
+      },
+    });
+    await startNew(view);
+    await person().click(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) }));
+    await person().click(view.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'New message' }));
+    expect(asked).toBe(0);
+    await startNew(view);
+    expect(view.getByRole('dialog').textContent).toContain('To: nobody yet');
     view.unmount();
   });
 

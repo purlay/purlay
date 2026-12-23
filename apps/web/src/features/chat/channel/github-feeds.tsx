@@ -27,11 +27,10 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
 import { useCopier } from '../../content/content-ports';
 import { Checkbox } from '../../../ui/checkbox';
+import { IntegrationCard } from './integration-card';
 
 /** `CreateGitHubFeedRequest`'s rule, so the common slip is answered before a round trip. */
 const REPOSITORY = new RegExp(GITHUB_REPOSITORY_PATTERN);
-
-const sectionTitle = 'text-label font-semibold text-ink';
 
 /** The address GitHub posts to: this server's own origin and the path the feed was given. */
 const addressOf = (created: CreatedGitHubFeed): string =>
@@ -66,7 +65,7 @@ const Setup = ({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-row border-hairline border-border-subtle bg-surface-050 p-3"
+      className="flex flex-col gap-2 rounded-md border-hairline border-border-subtle bg-surface-050 p-4"
     >
       <h3 id={titleId} ref={heading} tabIndex={-1} className="text-label font-semibold text-ink">
         {t(regenerated ? 'feeds.setup.regeneratedTitle' : 'feeds.setup.title', {
@@ -130,7 +129,10 @@ const Feed = ({
     }
   }, [asking]);
   return (
-    <li ref={box} className="flex flex-col gap-1 rounded-row px-2 py-2 hover:bg-surface-200">
+    <li
+      ref={box}
+      className="flex min-w-0 flex-col gap-1 border-border-subtle py-4 first:pt-0 not-last:border-b-hairline last:pb-0"
+    >
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-mono text-body text-ink">
           {feed.repository}
@@ -148,7 +150,8 @@ const Feed = ({
               {t('feeds.regenerate')}
             </Button>
             <Button
-              variant="dangerQuiet"
+              // Quiet on every row; the step that takes it, just below, is the red one.
+              variant="ghost"
               data-ask="disconnect"
               aria-label={t('feeds.disconnectOne', { repository: feed.repository })}
               onClick={() => {
@@ -183,7 +186,6 @@ const Feed = ({
           </p>
           <div className="flex justify-end gap-2">
             <Button
-              variant="ghost"
               data-answer="cancel"
               onClick={() => {
                 setAsking(null);
@@ -220,7 +222,6 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const formId = useId();
-  const titleId = useId();
   const [repository, setRepository] = useState('');
   const [events, setEvents] = useState<readonly GitHubFeedEventName[]>(['push']);
   const [problem, setProblem] = useState<{ field: 'repository' | 'form'; message: string } | null>(
@@ -296,10 +297,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
   };
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <h3 id={titleId} className={sectionTitle}>
-        {t('feeds.title')}
-      </h3>
+    <IntegrationCard glyph="github" title={t('feeds.title')} body={t('feeds.body')}>
       {feeds.isError ? (
         <div className="flex items-center gap-3">
           <p className="text-body text-ink-muted">{describe(feeds.error)}</p>
@@ -316,7 +314,9 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
           <Skeleton />
         </LoadingStatus>
       ) : feeds.data.length === 0 ? (
-        <p className="text-body text-ink-muted">{t('feeds.empty')}</p>
+        <p className="border-t-hairline border-border-subtle pt-3 text-label text-ink-muted">
+          {t('feeds.empty')}
+        </p>
       ) : (
         <ul className="flex flex-col">
           {feeds.data.map((feed) => (
@@ -332,7 +332,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
       {created === null ? (
         <form
           id={formId}
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-4 border-t-hairline border-border-subtle pt-4"
           onSubmit={(event) => {
             void connect(event);
           }}
@@ -369,7 +369,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
             ))}
           </fieldset>
           <div className="flex justify-end">
-            <Button type="submit" variant="primary" busy={busy}>
+            <Button type="submit" busy={busy}>
               {t('feeds.connect')}
             </Button>
           </div>
@@ -383,6 +383,6 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
           }}
         />
       )}
-    </section>
+    </IntegrationCard>
   );
 };

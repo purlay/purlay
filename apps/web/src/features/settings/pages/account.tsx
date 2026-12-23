@@ -306,7 +306,6 @@ const IndependentAccountPage = (): React.JSX.Element => {
         footer={
           <>
             <Button
-              variant="ghost"
               disabled={leaving}
               onClick={() => {
                 setLeavingAsk(false);

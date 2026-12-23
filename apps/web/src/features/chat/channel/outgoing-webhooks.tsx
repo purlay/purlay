@@ -1,8 +1,9 @@
 /** Outgoing hooks: explicit content sharing, one-time secrets and delivery evidence (D-312). */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CreatedOutgoingWebhook, OutgoingWebhook, WebhookEventType } from '@purlay/types';
 import { acceptWebhook } from './webhook-cache';
+import { IntegrationCard } from './integration-card';
 import { isApiError } from '../../../data/errors';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
@@ -278,7 +279,8 @@ const Hook = ({
           {t('outHooks.rotate')}
         </Button>
         <Button
-          variant="dangerQuiet"
+          // Quiet on every row; the step that takes it, just below, is the red one.
+          variant="ghost"
           disabled={busy}
           onClick={() => {
             setConfirm('revoke');
@@ -303,7 +305,7 @@ const Hook = ({
             </Button>
             <Button
               busy={busy}
-              variant="dangerQuiet"
+              variant={confirm === 'revoke' ? 'danger' : 'dangerQuiet'}
               onClick={() => {
                 void run(async () => {
                   if (confirm === 'rotate') {
@@ -341,7 +343,6 @@ const ChannelOutgoingWebhooks = ({
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const ports = useContentPorts();
-  const title = useId();
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -402,21 +403,7 @@ const ChannelOutgoingWebhooks = ({
     }
   };
   return (
-    <section
-      aria-labelledby={title}
-      className="flex min-w-0 flex-col gap-4 rounded-row border-hairline border-border-subtle bg-surface-100 p-4 max-narrow:p-3"
-    >
-      <header className="flex items-start gap-3">
-        <span className="flex size-control shrink-0 items-center justify-center rounded-md bg-surface-200 text-ink-muted">
-          <Icon name="send" />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 id={title} className="text-body font-semibold text-ink">
-            {t('outHooks.title')}
-          </h3>
-          <p className="text-label text-ink-muted">{t('outHooks.body')}</p>
-        </div>
-      </header>
+    <IntegrationCard glyph="send" title={t('outHooks.title')} body={t('outHooks.body')}>
       {query.isPending ? (
         <p role="status">{t('common.loading')}</p>
       ) : query.data === undefined ? (
@@ -574,7 +561,6 @@ const ChannelOutgoingWebhooks = ({
           <div className="flex flex-wrap justify-end gap-2">
             {adding && (
               <Button
-                variant="ghost"
                 disabled={busy}
                 onClick={() => {
                   setAdding(false);
@@ -583,7 +569,7 @@ const ChannelOutgoingWebhooks = ({
                 {t('common.cancel')}
               </Button>
             )}
-            <Button type="submit" variant="primary" glyph="add" busy={busy}>
+            <Button type="submit" glyph="add" busy={busy}>
               {t('outHooks.make')}
             </Button>
           </div>
@@ -594,7 +580,7 @@ const ChannelOutgoingWebhooks = ({
           {failure}
         </p>
       )}
-    </section>
+    </IntegrationCard>
   );
 };
 

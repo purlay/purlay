@@ -61,10 +61,15 @@ describe('a channel’s repositories, as an owner sees them', () => {
     const dialog = await openDetails(view);
     const feeds = feedsOf(dialog);
     expect(within(feeds).getByText(/went wrong/i)).toBeDefined();
+    // What the card is for is said whatever the list came to (D-501).
+    const brings =
+      'Bring a repository’s pushes, pull requests, issues and releases into this channel.';
+    expect(within(feeds).getByText(brings)).toBeDefined();
     mended = true;
     await person().click(within(feeds).getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(within(feeds).getByText(/No repository is connected/)).toBeDefined();
+    expect(within(feeds).getByText('No repository is connected.')).toBeDefined();
+    expect(within(feeds).getByText(brings)).toBeDefined();
     await expectNoAxeViolations(dialog);
     view.unmountAll();
   });

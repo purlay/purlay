@@ -41,7 +41,6 @@ export const ConfirmDialog = ({
       footer={
         <>
           <Button
-            variant="ghost"
             onClick={() => {
               onOpenChange(false);
             }}

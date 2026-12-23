@@ -80,6 +80,40 @@ describe('its tabs', () => {
     view.unmountAll();
   });
 
+  test('one button of the screen is the primary one: the name’s Save, and none of the three integrations (D-501)', async () => {
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        channelMembers: () => Promise.resolve(inChannel(ME, ALICE)),
+        channelRetention: () =>
+          Promise.resolve({ keepsAtLeast: null, workspaceDays: 30, effectiveDays: 30 }),
+        githubFeeds: () => Promise.resolve([]),
+        incomingWebhooks: () => Promise.resolve([]),
+        outgoingWebhooks: () => Promise.resolve([]),
+      },
+    });
+    const dialog = await openDetails(view);
+    const primaries = (): (string | null)[] =>
+      within(dialog)
+        .getAllByRole('button')
+        .filter((button) => button.classList.contains('bg-primary'))
+        .map((button) => button.textContent);
+    await within(dialog).findByRole('button', { name: 'Save history setting' });
+    expect(primaries()).toEqual(['Save']);
+    await showTab(dialog, /^Integrations/);
+    // Each of the three is a card named by its title, with its own way to make one.
+    for (const [card, make] of [
+      ['GitHub repositories', 'Connect'],
+      ['Incoming webhooks', 'Make webhook'],
+      ['Outgoing webhooks', 'Create outgoing webhook'],
+    ] as const) {
+      const region = within(dialog).getByRole('region', { name: card });
+      expect(within(region).getByRole('button', { name: make })).toBeDefined();
+    }
+    expect(primaries()).toEqual([]);
+    view.unmountAll();
+  });
+
   test('every button in an owner’s About says what it does: no two share a name', async () => {
     const view = await mountChannel({
       messages: page([]),

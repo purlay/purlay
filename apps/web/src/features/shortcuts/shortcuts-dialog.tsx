@@ -145,9 +145,10 @@ export const ShortcutList = ({
                 .filter((sequence) => on || !isSingleKeySequence(sequence));
               const off = sequences.length === 0;
               return (
-                // A row is a cap's height and a line's; a long label wraps beside its keys, which never do.
-                <li key={row.label} className="flex min-h-6 items-center justify-between gap-4">
-                  <span className="flex flex-col">
+                // A row is a cap's height and a line's. Where the keys would leave the label less than its column, as four
+                // chords do on a phone, they go under it, still at the row's end; and they wrap rather than scroll it sideways.
+                <li key={row.label} className="flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="flex min-w-0 grow basis-props-label flex-col">
                     <span
                       data-shortcut-label=""
                       className={cn('text-body', off ? 'text-ink-muted' : 'text-ink')}
@@ -158,7 +159,7 @@ export const ShortcutList = ({
                       <span className="text-caption text-ink-muted">{t(row.scope)}</span>
                     )}
                   </span>
-                  <span className="flex shrink-0 items-center gap-2">
+                  <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {off ? (
                       // "Off" alone, read after the row's words, would say the act is off: a reader hears that its key is.
                       <span className="whitespace-nowrap text-caption text-ink-muted">

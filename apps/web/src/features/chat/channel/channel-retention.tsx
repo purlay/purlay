@@ -194,7 +194,8 @@ export const ChannelRetentionSection = ({
           )}
           <Button
             type="submit"
-            variant={shortenTo === null ? 'primary' : 'danger'}
+            // The tab's one primary is the name's Save, above it.
+            variant={shortenTo === null ? 'secondary' : 'danger'}
             busy={busy}
             disabled={next === keepsAtLeast}
           >

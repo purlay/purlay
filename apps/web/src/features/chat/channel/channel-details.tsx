@@ -431,7 +431,8 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
                       )}
                       {removable && asking !== person.id && (
                         <Button
-                          variant="dangerQuiet"
+                          // Quiet on every row; the step that takes it, just below, is the red one.
+                          variant="ghost"
                           data-remove={person.id}
                           aria-label={t('details.removeLabel', { name: person.displayName })}
                           onClick={() => {
@@ -459,7 +460,6 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
                         </p>
                         <span className="flex justify-end gap-2">
                           <Button
-                            variant="ghost"
                             data-answer="cancel"
                             onClick={() => {
                               setAsking(null);
@@ -615,7 +615,6 @@ const Farewell = ({ channel }: { readonly channel: Channel }): React.JSX.Element
             </p>
             <div className="flex justify-end gap-2">
               <Button
-                variant="ghost"
                 data-answer="cancel"
                 onClick={() => {
                   setAsking(null);

@@ -1,5 +1,7 @@
 # D-154. A channel's details are a wide dialog with tabs, not one long column
 
+*Amended by D-501: the dialog scrolls under its own title and Close, both sizes; a tab has at most one primary button, and the three integrations are one card.*
+
 **Context.** D-123's details were one 480px dialog holding everything: the name and topic, the
 members with Add people, the notification level drawn only as a bell that did not say the level, an
 owner's whole GitHub connect form (D-134), and Leave and Archive at the foot. At 900px it was 886px

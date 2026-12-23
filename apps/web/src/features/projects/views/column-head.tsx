@@ -74,7 +74,7 @@ const GRIP =
 const YIELDS =
   // A coarse pointer's chevron always stands, further in: its room is important, or a hover's or a focus's narrower one,
   // whose selector weighs more, takes it back where the pointer can hover. Width…'s is important too, and wins by weight.
-  'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12! group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12! coarse:pl-10!';
+  'hover:pl-7 focus-visible:pl-7 data-[menu-open]:pl-7 data-[width-mode]:pl-12! group-hover/head:pl-7 group-focus-visible/head:pl-7 group-data-[menu-open]/head:pl-7 group-data-[width-mode]/head:pl-12! coarse:pl-9!';
 /** Where the chevron and Width…'s width stand: clear of the grips, a coarse pointer's too. */
 const CHEVRON_AT = { start: 'left-1-5 coarse:left-4', end: 'right-1-5 coarse:right-4' } as const;
 /** Where the grip stands: across the edge that moves, or just inside the last column's end, which the frame clips. */
@@ -492,8 +492,18 @@ export const ColumnHeads = ({
     const sortKey = SORT_KEY_OF_COLUMN.get(key);
     const item = key === ITEM_COLUMN;
     const end = column.end === true;
+    // A finger's chevron always stands, and in a column of the standard narrow width it would lie over the word: the type's
+    // glyph gives the word its room (#2245). Not where the glyph is all the head shows, nor in a sorted one, whose arrow
+    // would then slide under the chevron.
+    const bare = !faces && !chain.some((link) => link.key === sortKey);
     // Where the words sit: Item's type icon over the rows' key (D-458), a number's at the end edge.
-    const words = item ? 'pl-8 pr-2' : cn('px-2', end && cn('justify-end pr-4', YIELDS));
+    const words = item
+      ? 'pl-8 pr-2'
+      : cn(
+          'px-2',
+          bare && 'coarse:[&>svg]:hidden',
+          end && cn('justify-end pr-4 coarse:pr-2', YIELDS),
+        );
     const shared = {
       ...cell(key),
       'data-head-col': key,

@@ -181,7 +181,7 @@ describe('the coarse-pointer variant (D-440)', () => {
     const css = await built(classes);
     const important = classes.filter((_, index) => css[index]?.includes('!important') === true);
     expect(important.toSorted()).toEqual([
-      'coarse:pl-10!',
+      'coarse:pl-9!',
       'data-[width-mode]:pl-12!',
       'group-data-[width-mode]/head:pl-12!',
     ]);

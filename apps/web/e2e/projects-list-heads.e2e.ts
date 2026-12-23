@@ -211,6 +211,24 @@ test.describe('the List’s column heads (D-440)', () => {
       expect(
         Math.round((await tablet.locator('[data-grip]').first().boundingBox())?.width ?? 0),
       ).toBe(24);
+      // The chevron that always stands there leaves every column's name whole (#2245).
+      const unread = await tablet
+        .locator('[role="columnheader"]:has([data-head-menu])')
+        .evaluateAll((heads) =>
+          heads.flatMap((head) => {
+            const word = head.querySelector('span.truncate');
+            const chevron = head.querySelector('[data-head-menu]');
+            if (word === null || chevron === null) return [];
+            const words = document.createRange();
+            words.selectNodeContents(word);
+            const text = words.getBoundingClientRect();
+            const mark = chevron.getBoundingClientRect();
+            const cut = word.scrollWidth > word.clientWidth;
+            const covered = text.right > mark.left && text.left < mark.right;
+            return cut || covered ? [word.textContent] : [];
+          }),
+        );
+      expect(unread).toEqual([]);
     } finally {
       await context.close();
     }

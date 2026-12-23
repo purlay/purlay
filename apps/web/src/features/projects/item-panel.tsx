@@ -14,41 +14,29 @@
  * A chunk of its own: the project screen asks for it the first time an item is opened.
  */
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  itemKeyOf,
-  type ProjectField,
-  type SnapshotItem,
-  type UpdateWorkItemRequest,
-  type WorkItemPriority,
-} from '@purlay/types';
+import { useQuery } from '@tanstack/react-query';
+import { itemKeyOf, type WorkItemPriority } from '@purlay/types';
 import { codeOf, failureKey } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey, Translate } from '../../i18n/types';
-import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { Skeleton } from '../../ui/skeleton';
-import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf, fieldsAsked, type ConflictField } from './conflict';
-import {
-  isValueField,
-  placeKey,
-  placeOfValueField,
-  valueField,
-  type ValueField,
-  type ValuesPatch,
-} from './fields/field-values';
+import { placeKey, valueField } from './fields/field-values';
 import { fieldColumnOf } from './fields/field-text';
 import { ItemFieldsInvite, ItemFieldsSection } from './fields/item-fields-section';
 import { valueSave } from './views/cell-saves';
 import { FollowButton } from './follow-button';
-import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
+import { ItemDeleteDialog } from './item-delete-dialog';
+import { MovedAway, useMoveToProject } from './item-move-to-project';
+import { focusAfterClosing, typingInList } from './panel-focus';
+import { useItemEdits } from './use-item-edits';
+import { useItemPlaces } from './use-item-places';
+import { usePanelRefusal } from './use-panel-refusal';
 import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { StatusGlyph } from '../../ui/status-glyph';
@@ -63,21 +51,7 @@ import {
   WorkMenuSub,
 } from './parts/work-menu';
 import { daysFrom } from './health-words';
-import { removeFromSnapshot } from './project-store';
-import {
-  allowedParents,
-  branchOf,
-  isContainer,
-  deleteRefusalWords,
-  linksOf,
-  useUnlinkRights,
-  moveRefusalWords,
-  noContainerWords,
-  placesInPlanOrder,
-  refusalWords,
-  statusOfKey,
-  type Place,
-} from './project-work';
+import { ancestorsOf, isContainer, statusOfKey, useUnlinkRights } from './project-work';
 import { PlacePicker } from './parts/place-picker';
 import {
   knownPeople,
@@ -88,20 +62,18 @@ import {
 import { PersonPicker } from './parts/person-picker';
 import { STATUS_PILL } from './views/done-moment';
 import type { ListDrag } from './views/manual-order';
-import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
+import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
 import { ItemLinks } from './item-links';
 import { ItemMentions } from './item-mentions';
 import { BlockedChip, BlocksChip } from './parts/blocked-chip';
-import { isApiError } from '../../data/errors';
-import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
 import { tabRound } from './parts/phone-cycle';
 import { typingAt } from './keys';
 import { useMoveUnder } from './item-moves';
 import { usePanelActions } from './palette-places';
 import { useStatusMove } from './status-moves';
-import { CONFLICT_TOAST_MS, Description } from './item-description';
+import { Description } from './item-description';
 import {
   DescriptionWaiting,
   PANEL_BODY,
@@ -109,78 +81,14 @@ import {
   PANEL_HEAD,
   PanelBodyWaiting,
 } from './parts/panel-waiting';
-import {
-  ChangedChip,
-  DayField,
-  EstimateField,
-  Prop,
-  TitleField,
-  focusFell,
-  propButtonClasses,
-} from './item-fields';
+import { DayField, EstimateField, Prop, TitleField, propButtonClasses } from './item-fields';
 import { timeWords } from './estimate';
 import { SubItems, statusLook } from './item-sub-items';
 import { useCloseOnEmptySpace } from './panel-outside';
-import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 import { useSingleKeys } from '../shortcuts/single-keys-context';
 
 const ItemComments = lazy(() => import('./item-comments'));
 const ItemIdea = lazy(() => import('./ideas/item-idea'));
-
-/** The words for an item's own field another person changed; a project's field is named by its name (`fieldWord`). */
-const FIELD_WORDS: Readonly<Record<Exclude<ConflictField, ValueField>, PlainKey>> = {
-  title: 'projects.work.field.title',
-  statusId: 'projects.work.field.status',
-  assigneeId: 'projects.work.field.assignee',
-  parentId: 'projects.work.field.place',
-  startsOn: 'projects.work.field.start',
-  dueOn: 'projects.work.field.due',
-  estimateMinutes: 'projects.work.field.estimate',
-  priority: 'projects.work.field.priority',
-  labelRefs: 'projects.work.field.labels',
-};
-
-/** A field another person changed, in words: an item's own by its word, a project's field by its name (D-457). */
-const fieldWord = (t: Translate, fields: readonly ProjectField[], field: ConflictField): string => {
-  if (!isValueField(field)) return t(FIELD_WORDS[field]);
-  return fields[placeOfValueField(field)]?.name ?? t('projects.work.field.fields');
-};
-
-/** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
-const VIEW_TAB_STOP =
-  '[data-screen="project"] [role="row"][tabindex="0"], [data-screen="project"] [data-board-column] [tabindex="0"]';
-
-/** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
-const focusLost = (): boolean =>
-  focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
-
-/**
- * The focus is where the List is being typed in: a cell's editor (`cell-editor.tsx`) or its add line (`tree-add-item.tsx`, whose
- * form is marked `data-draft-row`). Both save what they hold when the focus leaves them.
- */
-const typingInList = (): boolean =>
-  (document.activeElement?.closest(`[${CELL_EDITOR}], [${DRAFT_ROW}]`) ?? null) !== null;
-
-/** The ancestors of an item, top first. */
-const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
-  const chain: SnapshotItem[] = [];
-  let parentId = item.parentId;
-  while (parentId !== null) {
-    const parent = items.find((each) => each.id === parentId);
-    if (parent === undefined) break;
-    chain.unshift(parent);
-    parentId = parent.parentId;
-  }
-  return chain;
-};
-
-const NO_PLACES: readonly Place[] = [];
-
-/** Where an item may go: the items it may go under, and the same as a picker lists them. */
-interface Placing {
-  readonly parents: readonly SnapshotItem[];
-  readonly places: readonly Place[];
-}
 
 /**
  * More's Move under…, offered where the item may go under another item. A component of its own so the places are asked for
@@ -201,31 +109,6 @@ const MoveUnderOpener = ({
     </ItemMenuOpener>
   );
 };
-
-/** What a change made in the panel shows on the item's row before its answer. */
-type Shown = Partial<
-  Pick<
-    SnapshotItem,
-    | 'title'
-    | 'statusId'
-    | 'state'
-    | 'assigneeId'
-    | 'dueOn'
-    | 'startsOn'
-    | 'estimateMinutes'
-    | 'priority'
-    | 'parentId'
-  >
-> & {
-  /** The project's fields it sets, by their places (D-457). */
-  readonly values?: ValuesPatch;
-};
-
-interface Conflict {
-  readonly itemId: string;
-  readonly fields: readonly ConflictField[];
-  readonly by: { readonly name: string; readonly username: string };
-}
 
 const ItemPanel = ({
   itemId,
@@ -252,14 +135,12 @@ const ItemPanel = ({
   const { shown } = useSingleKeys();
   const { workspace, access } = useWorkspace();
   const api = useProjectsApi();
-  const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const reduced = useReducedMotion();
   const phone = usePhone(useContext(NarrowPortContext));
   // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const { user } = useSession();
-  const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   // Its neighbours in the view's order, read once the view has drawn (it sets the step), and again as the items change.
@@ -277,26 +158,7 @@ const ItemPanel = ({
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  // A refused finish over open blockers: its banner offers Open and, for the one who may, Finish anyway… (G2 design §3.2).
-  const [blockedRefusal, setBlockedRefusal] = useState<BlockedRefusal | null>(null);
-  // Whether the refusal said is the connection's: once it is back, the words are no longer true and go (as a row's, G0a B6).
-  const offline = useRef(false);
-  useEffect(() => {
-    const back = (): void => {
-      if (!offline.current) return;
-      offline.current = false;
-      setRefusal(null);
-    };
-    window.addEventListener('online', back);
-    return (): void => {
-      window.removeEventListener('online', back);
-    };
-  }, []);
-  const [conflict, setConflict] = useState<Conflict | null>(null);
-  const [moved, setMoved] = useState<{ words: string; projectId: string; name: string } | null>(
-    null,
-  );
+  const refusal = usePanelRefusal();
   const row = work.items.find((each) => each.id === itemId);
   const full = useQuery({
     queryKey: [...keys.workItems(workspace.id), 'one', itemId],
@@ -304,46 +166,25 @@ const ItemPanel = ({
   });
   const overview = useProjectOverview();
   const unlink = useUnlinkRights();
-  const changes = work.changes;
   // Everyone the panel may name: the members, and the people the project's answer tells, whom a guest's members list lacks.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? [],
     [work.members, work.project.people],
   );
+  const edits = useItemEdits({ itemId, row, work, people, unlink, refusal });
+  const { begin, end, change, changedBy } = edits;
   useEffect(() => {
     // A List field holds it when the panel's code came after the person went on to type there: a cell's field a double-click's
     // second press opened (#2014), or the add line opened right after the click (#2039). Taken, the field would save the words
     // typed so far and the rest would fall to the panel's keys.
     if (!typingInList()) heading.current?.focus({ preventScroll: true });
-    setConflict(null);
-    setRefusal(null);
+    edits.forgetConflict();
+    refusal.unsay();
   }, [itemId]);
 
-  /**
-   * Closes the panel, then makes sure focus is somewhere: the screen gives it to the item's row; when that row is not on
-   * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
-   * stop.
-   */
   const closeTo = (candidates: readonly string[]): void => {
     onClose();
-    // A view draws, scrolls to and focuses a row a frame after it is asked: each candidate is given that frame to take it.
-    const frame = (): Promise<void> =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            resolve();
-          });
-        });
-      });
-    void (async (): Promise<void> => {
-      await frame();
-      for (const candidate of candidates) {
-        if (!focusLost()) return;
-        actions.focusItem.current?.(candidate);
-        await frame();
-      }
-      if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
-    })();
+    void focusAfterClosing(actions.focusItem, candidates);
   };
   /** Its ancestors, nearest first: where focus goes when its own row is folded away. */
   const upward = (): readonly string[] =>
@@ -361,145 +202,13 @@ const ItemPanel = ({
   };
   // Beside the page, a click on the view's empty space closes it; on a phone it covers the page and has no outside.
   useCloseOnEmptySpace(panel, !phone, close);
-  // Where the item may go, worked out the first time something asks (a picker opening, More's Move under…), as the item menu and
-  // the bulk bar do: two walks of every item, done on each opening of the panel for pickers that were closed.
-  const placesOf = useMemo(() => {
-    let made: Placing | null = null;
-    return (): Placing => {
-      if (made !== null) return made;
-      const parents =
-        row === undefined || work.noProject !== undefined
-          ? []
-          : allowedParents(work.project, work.items, row);
-      made = { parents, places: placesInPlanOrder(work.project, work.items, parents) };
-      return made;
-    };
-  }, [row, work.project, work.items, work.noProject]);
-  // A project with stages calls the way out of them No stage; one without, the top of the project.
-  const staged = work.project.types.some((type) => type.contains);
-  const outLabel = staged
-    ? noContainerWords(
-        t,
-        locale,
-        work.project.types.find((type) => type.contains),
-      )
-    : t('projects.panel.parent.none');
-  const [placing, setPlacing] = useState(false);
-  // Once a picker has opened, its places stay worked out: a list emptied as it closes would shrink during its closing motion.
-  const [placesAsked, setPlacesAsked] = useState(false);
-  if (placing && !placesAsked) setPlacesAsked(true);
-  const shownPlaces = placesAsked ? placesOf().places : NO_PLACES;
-  const placeById = (id: string): SnapshotItem | undefined =>
-    placesOf().places.find((place) => place.item.id === id)?.item;
-
-  // The item as the person saw it when they began each field's edit (a field focused, a menu or picker opened): its change is
-  // sent against that, not against the snapshot as it is when the change leaves, which a write landed since would have updated
-  // (#1980). Taken by the change, so a change sent again (a conflict's, Use mine) is sent against the item as it then is; and
-  // let go when the field closes without one, so a change that was no part of that edit is never sent against it.
-  const begun = useRef(new Map<ConflictField, SnapshotItem>());
-  const begin = (field: ConflictField): void => {
-    if (row !== undefined) begun.current.set(field, row);
-  };
-  const end = (field: ConflictField): void => {
-    begun.current.delete(field);
-  };
-  const takeBegun = (
-    item: SnapshotItem,
-    request: UpdateWorkItemRequest,
-    shown: Shown,
-  ): SnapshotItem | undefined => {
-    const fields = fieldsAsked(request, shown);
-    const seen = fields
-      .map((field) => begun.current.get(field))
-      .find((each) => each?.id === item.id);
-    for (const field of fields) begun.current.delete(field);
-    return seen;
-  };
+  const places = useItemPlaces(work, row);
   // The status menu is closed by a number key as by a press: its edit is over when it is shut, whichever way.
   useEffect(() => {
     if (!statusOpen) end('statusId');
   }, [statusOpen]);
 
-  /**
-   * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
-   * write somebody else made since is never overwritten unseen: the server refuses the change, the panel shows their values
-   * with "Changed by …" on each field they changed and a toast naming those fields; where the person had changed the same
-   * field, the toast offers Use mine, which sends the person's value again against the item as it now is. A change that
-   * touched none of their fields is sent again at once.
-   */
-  const change = (
-    item: SnapshotItem,
-    shown: Shown,
-    request: UpdateWorkItemRequest,
-    accepted?: () => void,
-  ): void => {
-    setRefusal(null);
-    setBlockedRefusal(null);
-    offline.current = false;
-    const seen = takeBegun(item, request, shown);
-    const guard: ChangeGuard = seen === undefined ? 'now' : { seen };
-    void changes.change(item.id, shown, request, guard).then((outcome: ChangeOutcome) => {
-      if (outcome.kind === 'settled') accepted?.();
-      if (outcome.kind === 'refused') {
-        setRefusal(
-          refusalWords(t, describe, outcome.failure, work.project, work.items, item, {
-            ...linksOf(work),
-            unlink,
-          }),
-        );
-        if (isApiError(outcome.failure) && outcome.failure.blocked !== null)
-          setBlockedRefusal({ ...outcome.failure.blocked, shown, request });
-        offline.current = failureKey(codeOf(outcome.failure)) === 'failure.network';
-      } else if (outcome.kind === 'conflict') {
-        const { theirs, both } = conflictOf(outcome.shown, outcome.current, request, shown);
-        if (both.length === 0) change(outcome.current, shown, request, accepted);
-        if (theirs.length > 0)
-          said(outcome.current, theirs, both.length === 0 ? null : { shown, request });
-      }
-      // A finish or a reopen can change the project's health: the overview, which the header and sidebar read, is asked again.
-      void client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'overview'] });
-    });
-  };
-
-  /** Another person's write, said: who, on each field they changed, and Use mine when the person's change was refused. */
-  const said = (
-    current: SnapshotItem,
-    theirs: readonly ConflictField[],
-    mine: { readonly shown: Shown; readonly request: UpdateWorkItemRequest } | null,
-  ): void => {
-    const by = people.find((person) => person.id === current.updatedBy);
-    const name = by?.displayName ?? t('projects.comments.former');
-    setConflict({
-      itemId: current.id,
-      fields: theirs,
-      by: { name, username: by?.username ?? name },
-    });
-    show({
-      message: t('projects.panel.conflict', {
-        name,
-        fields: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-          theirs.map((field) => fieldWord(t, work.fields, field)),
-        ),
-      }),
-      ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
-      durationMs: CONFLICT_TOAST_MS,
-      ...(mine === null
-        ? {}
-        : {
-            actionLabel: t('projects.panel.useMine'),
-            onAction: (): void => {
-              setConflict(null);
-              // Sent against the item as the snapshot now holds it, their write included.
-              change(current, mine.shown, mine.request);
-            },
-          }),
-    });
-  };
-
-  const changedBy = (field: ConflictField): React.JSX.Element | null =>
-    conflict !== null && conflict.itemId === itemId && conflict.fields.includes(field) ? (
-      <ChangedChip name={conflict.by.name} username={conflict.by.username} />
-    ) : null;
+  const { moved, moveTo } = useMoveToProject(work, row);
 
   const gone = full.isError && failureKey(codeOf(full.error)) === 'failure.gone';
   const ancestors = row === undefined ? [] : ancestorsOf(work.items, row);
@@ -511,18 +220,7 @@ const ItemPanel = ({
 
   let body: React.ReactNode;
   if (moved !== null) {
-    body = (
-      <div role="status" className="flex flex-col items-start gap-3">
-        <p className="m-0 text-row text-ink">{moved.words}</p>
-        <Link
-          to="project"
-          params={{ slug: workspace.slug, projectId: moved.projectId }}
-          className="text-control text-accent-text hover:underline"
-        >
-          {t('projects.panel.openProject', { project: moved.name })}
-        </Link>
-      </div>
-    );
+    body = <MovedAway moved={moved} />;
   } else if (row === undefined) {
     body =
       gone || full.data !== undefined ? (
@@ -533,7 +231,6 @@ const ItemPanel = ({
         <PanelBodyWaiting readOnly={!canEdit} />
       );
   } else {
-    const branch = branchOf(work.items, row.id).size - 1;
     const look = statusLook(work, row.statusId);
     const assignee = people.find((person) => person.id === row.assigneeId);
     const overdue =
@@ -583,15 +280,15 @@ const ItemPanel = ({
           <p className="m-0 text-panel-title text-ink">{row.title}</p>
         )}
         {changedBy('title')}
-        {refusal !== null && (
+        {refusal.words !== null && (
           <p
             role="alert"
             className="mt-2 flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink"
           >
             <WorkGlyph name="lock" className="mt-hair" />
-            <span className="min-w-0 flex-1">{refusal}</span>
-            {blockedRefusal === null ? null : (
-              <RefusalActions itemId={row.id} refusal={blockedRefusal} actions={actions} />
+            <span className="min-w-0 flex-1">{refusal.words}</span>
+            {refusal.blocked === null ? null : (
+              <RefusalActions itemId={row.id} refusal={refusal.blocked} actions={actions} />
             )}
           </p>
         )}
@@ -734,7 +431,7 @@ const ItemPanel = ({
               }}
               onChange={(dueOn) => {
                 if (dueOn !== null && row.startsOn !== null && dueOn < row.startsOn) {
-                  setRefusal(t('projects.panel.startAfterDue'));
+                  refusal.say(t('projects.panel.startAfterDue'));
                   return;
                 }
                 change(row, { dueOn }, { dueOn });
@@ -761,7 +458,7 @@ const ItemPanel = ({
               }}
               onChange={(startsOn) => {
                 if (startsOn !== null && row.dueOn !== null && startsOn > row.dueOn) {
-                  setRefusal(t('projects.panel.startAfterDue'));
+                  refusal.say(t('projects.panel.startAfterDue'));
                   return;
                 }
                 change(row, { startsOn }, { startsOn });
@@ -837,22 +534,25 @@ const ItemPanel = ({
             {changedBy('priority')}
           </Prop>
           <Prop glyph="flag" label={t('projects.panel.stage')}>
-            {canEdit && staged && !isContainer(work.project, row) && ancestors.length <= 1 ? (
+            {canEdit &&
+            places.staged &&
+            !isContainer(work.project, row) &&
+            ancestors.length <= 1 ? (
               <PlacePicker
                 label={t('projects.panel.stage')}
                 projectKey={work.project.key}
-                places={shownPlaces.filter((place) => place.stage)}
+                places={places.listed.filter((place) => place.stage)}
                 onOpenChange={(open) => {
                   if (open) {
-                    setPlacesAsked(true);
+                    places.ask();
                     begin('parentId');
                   } else end('parentId');
                 }}
-                outLabel={outLabel}
+                outLabel={places.outLabel}
                 value={stage?.id ?? null}
                 onChange={(parentId) => {
                   if (parentId === row.parentId) return;
-                  moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
+                  moveUnder(row, parentId === null ? null : (places.placeById(parentId) ?? null));
                 }}
                 trigger={
                   <button
@@ -963,43 +663,13 @@ const ItemPanel = ({
             />
           </Suspense>
         </section>
-        <WorkConfirmDialog
+        <ItemDeleteDialog
+          work={work}
+          item={row}
           open={asking}
           onOpenChange={setAsking}
-          title={t('projects.items.deleteTitle')}
-          description={
-            branch === 0
-              ? t('projects.items.deleteBody', { title: row.title })
-              : t('projects.panel.deleteBranch', { title: row.title, count: branch })
-          }
-          confirmLabel={t('projects.items.delete')}
-          confirmGlyph="trash"
-          onConfirm={() => {
-            const ids = [...branchOf(work.items, row.id)];
-            // Focus goes to the row that takes its place: the next of its siblings, else the one before, else its parent.
-            // In the order they were made, as the List draws them by default.
-            const siblings = work.items
-              .filter((each) => each.parentId === row.parentId)
-              .toSorted((a, b) => a.number - b.number);
-            const at = siblings.findIndex((each) => each.id === row.id);
-            const after = [siblings[at + 1], siblings[at - 1]].flatMap((each) =>
-              each === undefined ? [] : [each.id],
-            );
-            void api
-              .deleteWorkItem(workspace.id, row.id)
-              .then(async () => {
-                for (const id of ids) removeFromSnapshot(client, workspace.id, work.project.id, id);
-                closeTo([...after, ...upward()]);
-                await client.invalidateQueries({
-                  queryKey: [...keys.workItems(workspace.id), 'overview'],
-                });
-              })
-              .catch((failure: unknown) => {
-                show({
-                  message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, row, linksOf(work))}`,
-                  ...requestDetail(t, failure),
-                });
-              });
+          onDeleted={(siblings) => {
+            closeTo([...siblings, ...upward()]);
           }}
         />
       </>
@@ -1008,31 +678,6 @@ const ItemPanel = ({
 
   const others = (overview.data?.rows ?? []).filter((each) => each.projectId !== work.project.id);
   const holds = row !== undefined && work.items.some((each) => each.parentId === row.id);
-  const moveTo = (to: { readonly projectId: string; readonly name: string }): void => {
-    if (row === undefined) return;
-    void (async (): Promise<void> => {
-      try {
-        const done = await api.updateWorkItem(workspace.id, row.id, { projectId: to.projectId });
-        removeFromSnapshot(client, workspace.id, work.project.id, row.id);
-        const there = await api.project(workspace.id, to.projectId);
-        setMoved({
-          words: t('projects.panel.moved', {
-            project: to.name,
-            type: there.types.find((type) => type.id === done.typeId)?.name ?? '',
-            status: there.statuses.find((status) => status.id === done.statusId)?.name ?? '',
-          }),
-          projectId: to.projectId,
-          name: to.name,
-        });
-        await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-      } catch (failure) {
-        show({
-          message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, row, linksOf(work))}`,
-          ...requestDetail(t, failure),
-        });
-      }
-    })();
-  };
   /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
   const moveStatus = useStatusMove(
     work,
@@ -1159,18 +804,18 @@ const ItemPanel = ({
           <PlacePicker
             label={t('projects.panel.moveUnder')}
             projectKey={work.project.key}
-            places={shownPlaces}
-            outLabel={outLabel}
+            places={places.listed}
+            outLabel={places.outLabel}
             value={row.parentId}
-            open={placing}
+            open={places.placing}
             onOpenChange={(open) => {
               if (open) begin('parentId');
               else end('parentId');
-              setPlacing(open);
+              places.setPlacing(open);
             }}
             onChange={(parentId) => {
               if (parentId === row.parentId) return;
-              moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
+              moveUnder(row, parentId === null ? null : (places.placeById(parentId) ?? null));
             }}
             trigger={
               <ItemMenu
@@ -1191,12 +836,12 @@ const ItemPanel = ({
                 }}
               >
                 {/* Under another item, where the shared Move to stage… lists the stages alone. */}
-                {canEdit && staged && (
+                {canEdit && places.staged && (
                   <MoveUnderOpener
-                    anywhere={() => placesOf().parents.length > 0}
+                    anywhere={places.anywhere}
                     onOpen={() => {
                       begin('parentId');
-                      setPlacing(true);
+                      places.setPlacing(true);
                     }}
                   />
                 )}

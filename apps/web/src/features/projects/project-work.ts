@@ -316,6 +316,22 @@ export const branchHeight = (items: readonly SnapshotItem[], itemId: string): nu
   return height(itemId);
 };
 
+/** The ancestors of an item, top first. */
+export const ancestorsOf = (
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): readonly SnapshotItem[] => {
+  const chain: SnapshotItem[] = [];
+  let parentId = item.parentId;
+  while (parentId !== null) {
+    const parent = items.find((each) => each.id === parentId);
+    if (parent === undefined) break;
+    chain.unshift(parent);
+    parentId = parent.parentId;
+  }
+  return chain;
+};
+
 /** The item and every item under it. */
 export const branchOf = (items: readonly SnapshotItem[], itemId: string): Set<string> => {
   const branch = new Set([itemId]);

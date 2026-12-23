@@ -1,0 +1,47 @@
+/** Where the focus is as the item panel (`item-panel.tsx`) arrives, and where it goes once the panel has closed. */
+import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
+import { focusFell } from './item-fields';
+import type { WorkActions } from './views/project-views';
+
+/** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
+const VIEW_TAB_STOP =
+  '[data-screen="project"] [role="row"][tabindex="0"], [data-screen="project"] [data-board-column] [tabindex="0"]';
+
+/** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
+const focusLost = (): boolean =>
+  focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
+
+/**
+ * The focus is where the List is being typed in: a cell's editor (`cell-editor.tsx`) or its add line (`tree-add-item.tsx`, whose
+ * form is marked `data-draft-row`). Both save what they hold when the focus leaves them.
+ */
+export const typingInList = (): boolean =>
+  (document.activeElement?.closest(`[${CELL_EDITOR}], [${DRAFT_ROW}]`) ?? null) !== null;
+
+/** A view draws, scrolls to and focuses a row a frame after it is asked: each candidate is given that frame to take it. */
+const frame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+  });
+
+/**
+ * Makes sure focus is somewhere once the panel is closed: the screen gives it to the item's row; when that row is not on
+ * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
+ * stop.
+ */
+export const focusAfterClosing = async (
+  focusItem: WorkActions['focusItem'],
+  candidates: readonly string[],
+): Promise<void> => {
+  await frame();
+  for (const candidate of candidates) {
+    if (!focusLost()) return;
+    focusItem.current?.(candidate);
+    await frame();
+  }
+  if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
+};

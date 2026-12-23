@@ -330,7 +330,7 @@ const ThreadPanelView = ({
             </>
           )}
           {/* Wraps rather than widening the panel: on a narrow window the button takes a line of its own. */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 px-2 pt-2">
             {replyCount > 0 && <ThreadStatus root={root} nowMinute={nowMinute} />}
             {replyCount > 0 && root.historyHidden !== true && (
               <Button

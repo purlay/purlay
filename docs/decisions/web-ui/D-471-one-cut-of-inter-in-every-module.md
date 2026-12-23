@@ -31,4 +31,4 @@ The sign-in has no left menu, so it fetched only the static cut and now takes 27
 - **Keeping `font-work` as an alias.** Two names for one family is how the two cuts drifted apart.
 - **A smaller subset of the variable files.** It would need a build step for fonts, for a saving on one screen.
 
-**Cost of reversing.** One family in `tokens.json`, two lines in `index.css`, and the six files from the history.
+**Cost of reversing.** One family in `tokens.json`, one line in `index.css`, and the six files from the history.

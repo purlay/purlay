@@ -1,6 +1,7 @@
 /** Which row a line of the List is drawn as; and a carried row: its place among the rows, and its copy under the pointer. */
 import { cssVar } from '@purlay/tokens';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
+import { LiftedRow } from './lifted-row';
 import type { ListDragState } from './list-drag';
 import { GroupRow, StageRow } from './list-heading-rows';
 import { ItemRow } from './list-item-row';
@@ -9,7 +10,6 @@ import { AddRow, AddStageRow, NoteRow, QuickAddRow, RefusalRow } from './list-sp
 import type { ProjectWork } from './project-views';
 import { headingAt } from './sticky-group';
 import type { Line } from './tree-lines';
-import { LiftedRow } from './tree-row';
 
 /** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card and My work's row). */
 const LEFT_BEHIND = cssVar('opacity-carried');

@@ -65,7 +65,7 @@ export const ListGrid = ({
       ref={listBox}
       data-list-frame=""
       data-choosing={choice.choosing ? '' : undefined}
-      // Where some row of a phone's List opens, every row keeps a chevron's room before its title (`tree-row.tsx`, D-458).
+      // Where some row of a phone's List opens, every row keeps a chevron's room before its title (`list-title-cell.tsx`, D-458).
       data-nested={nested ? '' : undefined}
       // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
       data-pinned={pinnedWidth === null ? undefined : ''}

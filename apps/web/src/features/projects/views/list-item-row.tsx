@@ -1,4 +1,5 @@
 /** An item's row in the List: what its box takes of the pointer and the keys. What it shows is `tree-row.tsx`'s. */
+import type { SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 import { CELL_ATTRIBUTE, ownRowOf } from '../../../ui/grid-focus';
 import { blockedProps } from '../blocking';
@@ -8,9 +9,11 @@ import { chosenSubject } from './chosen-menu';
 import { onItemRowKey } from './list-row-keys';
 import type { ListRowParts, RowAttributes } from './list-row-parts';
 import type { Line } from './tree-lines';
-import { NO_ITEMS, RowBody } from './tree-row';
+import { RowBody } from './tree-row';
 
 type ItemLine = Line & { kind: 'item' };
+
+const NO_ITEMS: readonly SnapshotItem[] = [];
 
 const onRowPointerDown = (
   event: React.PointerEvent<HTMLElement>,

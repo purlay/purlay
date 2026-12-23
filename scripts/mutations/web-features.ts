@@ -1612,7 +1612,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-list-phone-boxes-never-drawn',
     why: 'on a phone the List’s boxes stay hidden while rows are chosen, so nothing shows which rows the bar will change, and a screen reader cannot reach them at rest (D-415)',
-    file: 'apps/web/src/features/projects/views/tree-row.tsx',
+    file: 'apps/web/src/features/projects/views/list-cells.tsx',
     find: "const phoneChooseCellClasses =\n  'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';",
     replace: "const phoneChooseCellClasses = 'max-phone:hidden';",
     tests: ['apps/web/src/features/projects/views/list-phone-choose.test.tsx'],

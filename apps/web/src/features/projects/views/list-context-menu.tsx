@@ -14,7 +14,7 @@ import { ItemMenu } from '../parts/item-menu';
 import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, type ChosenSubject } from './chosen-menu';
 import type { ProjectWork } from './project-views';
-import type { RowContext } from './tree-row';
+import type { RowContext } from './row-context';
 
 interface ListContextMenuProps {
   readonly menu: ItemContextMenu<ChosenSubject>;

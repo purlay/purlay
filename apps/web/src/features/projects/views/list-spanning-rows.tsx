@@ -10,10 +10,10 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { addContainerWords, stageType } from '../project-work';
 import { NoteLine } from './cell-conflict';
 import { onRowEnter, type ListRowParts, type RowAttributes } from './list-row-parts';
+import { SPANNING } from './row-look';
 import { RefusalActions } from './row-parts';
 import { AddItem } from './tree-add-item';
 import type { Line } from './tree-lines';
-import { SPANNING } from './tree-row';
 
 interface SpanningProps<Kind extends Line['kind']> {
   readonly line: Line & { kind: Kind };

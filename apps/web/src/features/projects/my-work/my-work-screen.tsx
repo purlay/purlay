@@ -54,7 +54,7 @@ import { WorkPage } from '../parts/work-page';
 import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { tokenPixels } from '../views/row-parts';
-import { chooseBoxClasses } from '../views/tree-row';
+import { chooseBoxClasses } from '../views/row-look';
 import { AddItem } from '../views/tree-add-item';
 import {
   DoneHeadCells,

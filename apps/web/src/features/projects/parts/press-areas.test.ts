@@ -15,7 +15,7 @@ const root = new URL('../../../', import.meta.url).pathname;
 
 /** The files allowed small buttons drawn as they are, how many, and why. */
 const DRAWN_AS_IS: Readonly<Record<string, { readonly count: number; readonly why: string }>> = {
-  'features/projects/views/tree-row.tsx': {
+  'features/projects/views/list-title-cell.tsx': {
     count: 4,
     why: 'the List’s rows: their targets are the List’s own PRs (5c, 6, 10); its quick add grows its own',
   },

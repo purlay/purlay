@@ -14,8 +14,8 @@ import { PriorityGlyph, pillLook, priorityGroupLook } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import { lookOf } from './row-parts';
 import type { ProjectWork } from './project-views';
+import { SPANNING } from './row-look';
 import type { GroupLine } from './tree-lines';
-import { SPANNING } from './tree-row';
 
 /**
  * The row every group and stage heading is at a desk (D-458, was a grey shelf on `table-group`): white as the rows, parted from
@@ -184,7 +184,7 @@ export const GroupCell = memo(function GroupCell({
         }}
         className="group/fold inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-pill"
       >
-        {/* An item row's chevron ground under the pointer (`tree-row.tsx`), on the band or the chevron and pill; its margin
+        {/* An item row's chevron ground under the pointer (`list-title-cell.tsx`), on the band or the chevron and pill; its margin
             keeps the glyph where it stood. */}
         <span
           aria-hidden="true"

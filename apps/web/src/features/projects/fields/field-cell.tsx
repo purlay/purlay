@@ -222,7 +222,7 @@ export interface FieldCellOptions {
   readonly field: ProjectField;
   readonly value: SnapshotFieldValue | undefined;
   readonly colIndex: number | undefined;
-  /** What the grid gives the cell: its column, its share of the tab stop, its edit marks (`walked`, `tree-row.tsx`). */
+  /** What the grid gives the cell: its column, its share of the tab stop, its edit marks (`walked`, `row-cell.ts`). */
   readonly cell: Readonly<Record<string, unknown>>;
   /** Whether this person fills it here: its hint shows. */
   readonly edits: boolean;

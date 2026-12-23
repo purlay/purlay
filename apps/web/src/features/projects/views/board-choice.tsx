@@ -25,7 +25,7 @@ import { fieldStep } from './field-move';
 import { knownPeople } from '../projects-api';
 import type { ProjectWork, WorkActions } from './project-views';
 import { useRowHold, type RowHold } from './row-hold';
-import { chooseBoxClasses } from './tree-row';
+import { chooseBoxClasses } from './row-look';
 
 const NO_CARDS: readonly SnapshotItem[] = [];
 const NO_CHOICE: ReadonlySet<string> = new Set();

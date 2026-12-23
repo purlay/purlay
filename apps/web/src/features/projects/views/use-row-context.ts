@@ -12,7 +12,7 @@ import type { StatusMove } from '../status-moves';
 import { useWorkspaceDays } from '../workspace-days';
 import type { ListDrag } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
-import type { RowContext } from './tree-row';
+import type { RowContext } from './row-context';
 import { addPlaceOf, type AddLines } from './use-add-lines';
 import type { CellEditing } from './use-cell-editing';
 import type { ListChoice } from './use-list-choice';

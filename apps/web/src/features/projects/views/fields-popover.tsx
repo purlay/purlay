@@ -38,7 +38,7 @@ import {
   withWidth,
   type ListColumnsState,
 } from './list-columns';
-import { chooseBoxClasses } from './tree-row';
+import { chooseBoxClasses } from './row-look';
 import { useFieldManagement } from '../fields/field-management';
 import { ProjectFieldsSection } from '../fields/project-fields-section';
 import { fieldColumnOf } from '../fields/field-text';

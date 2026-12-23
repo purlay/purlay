@@ -1,5 +1,5 @@
 /**
- * A row of My work (design spec v1 §2): the List's row in its look and parts (`views/tree-row.tsx`: the columns, the box that
+ * A row of My work (design spec v1 §2): the List's row in its look and parts (`views/list-cells.tsx`: the columns, the box that
  * chooses, the floating quick actions, the status pill, the priority mark) over an item of any project, which the List's row,
  * bound to one project's snapshot, cannot draw. Its cells: a grip under the pointer, the box (a member's), the glyph, key and
  * title, the project with its health, the status, the due date with Overdue or Today by the workspace's day, the priority.
@@ -23,7 +23,7 @@ import { HealthGlyph, PriorityMark, hueOfTone, pillLook, type HealthShape } from
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { chooseBoxClasses } from '../views/tree-row';
+import { chooseBoxClasses } from '../views/row-look';
 import { KEY_TEXT } from './key-probe';
 import type { RowProject } from './my-work-data';
 import { dueMarkOf, type SectionKey } from './model';

@@ -9,8 +9,8 @@ import { pillLook, type Hue } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { DoneBar, HEAD_BAND, HEAD_META_GAP } from './group-head';
+import { SPANNING } from './row-look';
 import type { Line } from './tree-lines';
-import { SPANNING } from './tree-row';
 
 /** What a stage's heading does, the same functions for every render, so the heading is drawn again only when it changes. */
 export interface StageActions {

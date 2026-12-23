@@ -4,6 +4,8 @@
  * then standard views that are not current show their icon only, from the end; then they leave, from the end. The first step
  * of that order that fits is taken, so the room left over is at most the next view's width, and the current view never leaves.
  */
+import { firstThatFits, rowWidth } from '../parts/measured-fit';
+
 export interface BarMeasures {
   /** The room the bar has. */
   readonly width: number;
@@ -46,16 +48,17 @@ const widthOf = (m: BarMeasures, fit: BarFit): number => {
   if (fit.hidden.size > 0) parts.push(m.more);
   if (m.add > 0) parts.push(m.add);
   if (m.cluster !== null) parts.push(fit.tight ? m.cluster.tight : m.cluster.full);
-  return parts.reduce((sum, part) => sum + part, 0) + m.gap * Math.max(0, parts.length - 1);
+  return rowWidth(parts, m.gap);
 };
 
-/** Each step of the order, from the roomiest; the caller takes the first that fits. */
-function* steps(m: BarMeasures): Generator<BarFit> {
+const ALL_SHOWN: BarFit = { hidden: new Set(), compact: new Set(), tight: false };
+
+/** Each step of the order after everything shown, from the roomiest. */
+function* narrower(m: BarMeasures): Generator<BarFit> {
   const hidden = new Set<string>();
   const compact = new Set<string>();
   let tight = false;
   const step = (): BarFit => ({ hidden: new Set(hidden), compact: new Set(compact), tight });
-  yield step();
   if (m.cluster !== null) {
     tight = true;
     yield step();
@@ -78,12 +81,5 @@ function* steps(m: BarMeasures): Generator<BarFit> {
   }
 }
 
-export const fitBar = (m: BarMeasures): BarFit => {
-  let last: BarFit | undefined;
-  for (const fit of steps(m)) {
-    if (widthOf(m, fit) <= m.width) return fit;
-    last = fit;
-  }
-  // `steps` always yields at least the roomiest step; the narrowest is what is left when nothing fits.
-  return last ?? { hidden: new Set(), compact: new Set(), tight: false };
-};
+export const fitBar = (m: BarMeasures): BarFit =>
+  firstThatFits(ALL_SHOWN, narrower(m), (fit) => widthOf(m, fit), m.width);

@@ -1,18 +1,17 @@
 /**
  * The List's bar for the chosen items (`tree-view.tsx`, design §6.34): how many, their status, their assignee, their priority
- * (addendum Q1), their due date, where they go, deleting them, letting them go. Each change is one per item, paced to the server's writes (`bulk-changes.ts`),
- * said once with one Undo; what is refused is listed with its reason, the rest kept. Escape lets the chosen rows go.
+ * (addendum Q1), their due date, where they go (`bulk-move.tsx`), deleting them, letting them go. Each change is one per item,
+ * paced to the server's writes (`bulk-changes.ts`), said once with one Undo; what is refused is listed with its reason, the rest
+ * kept. Escape lets the chosen rows go.
  *
- * - **A branch moves whole** (r3 M7): a sub-item chosen with the item above it goes with it, not on its own; a move's Undo puts
- *   each back in its place among its siblings, one after another (r3 M8).
+ * - **Status and Assignee stay on the bar**; the rest go into its "⋯" from the end where the list has no room for them (#2520).
  * - **Delete is offered as the item menu offers it** (r3 M16): only where every chosen item is the person's to delete, a stage
  *   only to its lead or an admin.
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment } from 'react';
 import type { ProjectStatus, SnapshotItem, TreeSort, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
 import {
   DOT_TEXT,
@@ -27,71 +26,153 @@ import { useSession } from '../../session/session';
 import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
 import { assignableMembers } from '../parts/person-picker';
-import { PlacePicker } from '../parts/place-picker';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
-import { BAR_ACTION, OPEN_PRESSED, SelectionBar } from '../parts/selection-bar';
-import { WorkButton } from '../parts/work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import {
-  allowedParents,
-  branchOf,
-  isContainer,
-  noContainerWords,
-  placesInPlanOrder,
-  stageType,
-  statusOfKey,
-  type Place,
-} from '../project-work';
+import type { BarAction } from '../parts/selection-actions';
+import { SelectionBar } from '../parts/selection-bar';
+import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { isContainer, statusOfKey } from '../project-work';
 import {
   assigneeStep,
-  moveStep,
-  outermostChosen,
   priorityStep,
   statusStep,
   useBulkChange,
   type BulkStep,
 } from './bulk-changes';
-import { inListOrder } from './manual-order';
+import { BulkMove } from './bulk-move';
 import type { ProjectWork, WorkActions } from './project-views';
 
-/** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
-const NOWHERE = '';
+type Bulk = ReturnType<typeof useBulkChange>;
 
-export const BulkBar = ({
-  work,
-  actions,
-  selected,
-  sort,
-  onClear,
-  onDelete,
-  above,
-}: {
-  readonly work: ProjectWork;
-  readonly actions: WorkActions;
-  readonly selected: ReadonlySet<string>;
-  /** The view's sort, which says how its stages stand: a move of items from several keeps that order. */
-  readonly sort: TreeSort;
-  readonly onClear: () => void;
-  readonly onDelete: () => void;
-  /** Over the List's totals, by their height (`SelectionBar`). */
-  readonly above?: number | undefined;
-}): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const { user } = useSession();
-  const all = work.allItems ?? work.items;
-  const items = all.filter((item) => selected.has(item.id));
-  const bulk = useBulkChange(work, actions);
-  const canDelete = useCanDelete();
-  // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
-  const mayDelete = items.every(
-    (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
-  );
-  const [statusOpen, setStatusOpen] = useState(false);
+/** Runs `choose` for a key that names one of a menu's choices, as the menu shows beside each; says whether it did. */
+const chosenByKey =
+  <Choice,>(ofKey: (key: string) => Choice | undefined, choose: (choice: Choice) => void) =>
+  (key: string): boolean => {
+    const choice = ofKey(key);
+    if (choice === undefined) return false;
+    choose(choice);
+    return true;
+  };
+
+const useStatusAction = (
+  work: ProjectWork,
+  items: readonly SnapshotItem[],
+  bulk: Bulk,
+): BarAction => {
+  const { t } = useI18n();
   const setStatus = (status: ProjectStatus): void => {
     void bulk(items, statusStep(status), (count) =>
       t('projects.bulk.moved', { count, status: status.name }),
     );
   };
+  return {
+    kind: 'menu',
+    id: 'status',
+    label: t('projects.list.column.status'),
+    glyph: 'task',
+    keeps: true,
+    onPhone: true,
+    // A status's number chooses it, as a row's menu does.
+    onKey: chosenByKey((key) => statusOfKey(work.project.statuses, key), setStatus),
+    entries: (
+      <>
+        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
+        {work.project.statuses.map((status, at) => (
+          <WorkMenuChoice
+            key={status.id}
+            checked={items.every((item) => item.statusId === status.id)}
+            shortcut={String(at + 1)}
+            mark={
+              <span className={DOT_TEXT[hueOfTone(status.tone)]}>
+                <StatusGlyph shape={status.glyph} size="sm" />
+              </span>
+            }
+            onSelect={() => {
+              setStatus(status);
+            }}
+          >
+            {status.name}
+          </WorkMenuChoice>
+        ))}
+      </>
+    ),
+  };
+};
+
+const useAssigneeAction = (
+  work: ProjectWork,
+  items: readonly SnapshotItem[],
+  bulk: Bulk,
+): BarAction => {
+  const { t } = useI18n();
+  const { user } = useSession();
+  return {
+    kind: 'menu',
+    id: 'assignee',
+    label: t('projects.list.column.assignee'),
+    glyph: 'user',
+    keeps: true,
+    onPhone: true,
+    // The people an item may be given to, as every picker lists them: the person first, then by name (r5 Coord 4).
+    entries: assignableMembers(work.members, user.id).map((member) => (
+      <WorkMenuChoice
+        key={member.user.id}
+        checked={items.every((item) => item.assigneeId === member.user.id)}
+        mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
+        onSelect={() => {
+          void bulk(items, assigneeStep(member.user.id), (count) =>
+            t('projects.bulk.assigned', { count, name: member.user.displayName }),
+          );
+        }}
+      >
+        {member.user.displayName}
+      </WorkMenuChoice>
+    )),
+  };
+};
+
+const usePriorityAction = (items: readonly SnapshotItem[], bulk: Bulk): BarAction => {
+  const { t } = useI18n();
+  const setPriority = (priority: WorkItemPriority): void => {
+    void bulk(items, priorityStep(priority), (count) =>
+      priority === 'none'
+        ? t('projects.bulk.unprioritized', { count })
+        : t('projects.bulk.prioritized', {
+            count,
+            priority: t(`projects.priority.${priority}`),
+          }),
+    );
+  };
+  return {
+    kind: 'menu',
+    id: 'priority',
+    label: t('projects.list.column.priority'),
+    glyph: 'signal',
+    // A priority's key chooses it: 1 urgent to 4 low, 0 none.
+    onKey: chosenByKey(priorityOfKey, setPriority),
+    entries: PRIORITIES_MOST_FIRST.map((priority) => (
+      <Fragment key={priority}>
+        {priority === 'none' ? <WorkMenuSeparator /> : null}
+        <WorkMenuChoice
+          checked={items.every((item) => item.priority === priority)}
+          shortcut={priorityKey(priority)}
+          mark={
+            <span className="inline-grid w-4 shrink-0 place-items-center">
+              <PriorityGlyph priority={priority} />
+            </span>
+          }
+          onSelect={() => {
+            setPriority(priority);
+          }}
+        >
+          {t(`projects.priority.${priority}`)}
+        </WorkMenuChoice>
+      </Fragment>
+    )),
+  };
+};
+
+const useDueAction = (items: readonly SnapshotItem[], bulk: Bulk): BarAction => {
+  const { t, locale } = useI18n();
   const setDue = (day: string | null): void => {
     void bulk(
       items,
@@ -112,67 +193,70 @@ export const BulkBar = ({
           : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
     );
   };
-  const [priorityOpen, setPriorityOpen] = useState(false);
-  const setPriority = (priority: WorkItemPriority): void => {
-    void bulk(items, priorityStep(priority), (count) =>
-      priority === 'none'
-        ? t('projects.bulk.unprioritized', { count })
-        : t('projects.bulk.prioritized', {
-            count,
-            priority: t(`projects.priority.${priority}`),
-          }),
-    );
+  return {
+    kind: 'picker',
+    id: 'due',
+    label: t('projects.bulk.due'),
+    glyph: 'calendar',
+    picker: (trigger, from) => <BulkDuePicker onDue={setDue} trigger={trigger} from={from} />,
   };
-  const staged = stageType(work.project) !== undefined;
-  const outLabel = staged
-    ? noContainerWords(t, locale, stageType(work.project))
-    : t('projects.panel.parent.none');
-  const [placing, setPlacing] = useState(false);
-  // Every place some chosen item may go, in the plan's order; each item is held to its own rules when it is moved.
-  const places = useMemo((): readonly Place[] => {
-    if (!placing) return [];
-    const may = new Map<string, SnapshotItem>();
-    for (const item of all.filter((each) => selected.has(each.id)))
-      for (const parent of allowedParents(work.project, all, item)) may.set(parent.id, parent);
-    return placesInPlanOrder(work.project, all, [...may.values()]);
-  }, [placing, all, selected, work.project]);
-  const moveUnder = (parentId: string | null): void => {
-    const parent = parentId === null ? null : (all.find((each) => each.id === parentId) ?? null);
-    const placeWords = parent === null ? outLabel : parent.title;
-    // A stage stays where it is, so what is under a chosen stage moves on its own; under a chosen item, it goes with that item.
-    const branchHeads = new Set(
-      items.filter((item) => !isContainer(work.project, item)).map((item) => item.id),
-    );
-    const heads = new Set(outermostChosen(all, branchHeads).map((item) => item.id));
-    const isStage = (item: SnapshotItem): boolean => isContainer(work.project, item);
-    const moved = inListOrder(
-      all,
-      items.filter((item) => heads.has(item.id) || isStage(item)),
-      sort,
-      isStage,
-    );
-    void bulk(
-      moved,
-      (item): BulkStep => {
-        if (item.parentId === parentId) return { kind: 'skip' };
-        if (isContainer(work.project, item))
-          return { kind: 'refuse', reason: t('projects.bulk.stageStays') };
-        if (parent !== null && !allowedParents(work.project, all, item).includes(parent))
-          return {
-            kind: 'refuse',
-            reason: branchOf(all, item.id).has(parent.id)
-              ? t('projects.bulk.underItself')
-              : parent.state === 'done'
-                ? t('projects.bulk.placeDone')
-                : t('projects.bulk.tooDeep'),
-          };
-        return moveStep(all, item, parentId);
-      },
-      (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
-      { inOrder: true },
-    ).then(() => {
-      if (parentId !== null) actions.revealItem?.current?.(moved[0]?.id ?? parentId);
-    });
+};
+
+export const BulkBar = ({
+  work,
+  actions,
+  selected,
+  sort,
+  onClear,
+  onDelete,
+  above,
+}: {
+  readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly selected: ReadonlySet<string>;
+  /** The view's sort, for the order a move keeps (`BulkMove`). */
+  readonly sort: TreeSort;
+  readonly onClear: () => void;
+  readonly onDelete: () => void;
+  /** Over the List's totals, by their height (`SelectionBar`). */
+  readonly above?: number | undefined;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const items = (work.allItems ?? work.items).filter((item) => selected.has(item.id));
+  const bulk = useBulkChange(work, actions);
+  const canDelete = useCanDelete();
+  // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
+  const mayDelete = items.every(
+    (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
+  );
+  const status = useStatusAction(work, items, bulk);
+  const assignee = useAssigneeAction(work, items, bulk);
+  const priority = usePriorityAction(items, bulk);
+  const due = useDueAction(items, bulk);
+  const move: BarAction = {
+    kind: 'picker',
+    id: 'move',
+    label: t('projects.bulk.move'),
+    glyph: 'arrow-right',
+    picker: (trigger, from) => (
+      <BulkMove
+        work={work}
+        actions={actions}
+        selected={selected}
+        sort={sort}
+        bulk={bulk}
+        trigger={trigger}
+        from={from}
+      />
+    ),
+  };
+  const remove: BarAction = {
+    kind: 'press',
+    id: 'delete',
+    label: t('projects.list.delete'),
+    glyph: 'trash',
+    danger: true,
+    onPress: onDelete,
   };
   return (
     <SelectionBar
@@ -180,146 +264,14 @@ export const BulkBar = ({
       label={t('projects.list.bulk')}
       onClear={onClear}
       above={above}
-    >
-      <WorkMenu
-        side="top"
-        open={statusOpen}
-        onOpenChange={setStatusOpen}
-        label={t('projects.work.status')}
-        onKeyDown={(event) => {
-          // A status's number chooses it, as the menu shows beside each and as a row's menu does.
-          const status = statusOfKey(work.project.statuses, event.key);
-          if (status === undefined) return;
-          event.preventDefault();
-          setStatus(status);
-          setStatusOpen(false);
-        }}
-        trigger={
-          <WorkButton
-            tier="ghost"
-            glyph="task"
-            phone="touch"
-            className={cn(OPEN_PRESSED, BAR_ACTION)}
-          >
-            {t('projects.list.column.status')}
-          </WorkButton>
-        }
-      >
-        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
-        {work.project.statuses.map((status, at) => (
-          <WorkMenuChoice
-            key={status.id}
-            checked={items.every((item) => item.statusId === status.id)}
-            shortcut={String(at + 1)}
-            mark={
-              <span className={DOT_TEXT[hueOfTone(status.tone)]}>
-                <StatusGlyph shape={status.glyph} size="sm" />
-              </span>
-            }
-            onSelect={() => {
-              setStatus(status);
-            }}
-          >
-            {status.name}
-          </WorkMenuChoice>
-        ))}
-      </WorkMenu>
-      <WorkMenu
-        side="top"
-        label={t('projects.list.column.assignee')}
-        trigger={
-          <WorkButton
-            tier="ghost"
-            glyph="user"
-            phone="touch"
-            className={cn(OPEN_PRESSED, BAR_ACTION)}
-          >
-            {t('projects.list.column.assignee')}
-          </WorkButton>
-        }
-      >
-        {/* The people an item may be given to, as every picker lists them: the person first, then by name (r5 Coord 4). */}
-        {assignableMembers(work.members, user.id).map((member) => (
-          <WorkMenuChoice
-            key={member.user.id}
-            checked={items.every((item) => item.assigneeId === member.user.id)}
-            mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
-            onSelect={() => {
-              void bulk(items, assigneeStep(member.user.id), (count) =>
-                t('projects.bulk.assigned', { count, name: member.user.displayName }),
-              );
-            }}
-          >
-            {member.user.displayName}
-          </WorkMenuChoice>
-        ))}
-      </WorkMenu>
-      <WorkMenu
-        side="top"
-        open={priorityOpen}
-        onOpenChange={setPriorityOpen}
-        label={t('projects.list.column.priority')}
-        onKeyDown={(event) => {
-          // A priority's key chooses it, as the menu shows beside each: 1 urgent to 4 low, 0 none.
-          const priority = priorityOfKey(event.key);
-          if (priority === undefined) return;
-          event.preventDefault();
-          setPriority(priority);
-          setPriorityOpen(false);
-        }}
-        trigger={
-          // Folds away on a phone with Due date and Move (addendum Q1).
-          <WorkButton tier="ghost" glyph="signal" className={cn(OPEN_PRESSED, 'max-phone:hidden')}>
-            {t('projects.list.column.priority')}
-          </WorkButton>
-        }
-      >
-        {PRIORITIES_MOST_FIRST.map((priority) => (
-          <Fragment key={priority}>
-            {priority === 'none' ? <WorkMenuSeparator /> : null}
-            <WorkMenuChoice
-              checked={items.every((item) => item.priority === priority)}
-              shortcut={priorityKey(priority)}
-              mark={
-                <span className="inline-grid w-4 shrink-0 place-items-center">
-                  <PriorityGlyph priority={priority} />
-                </span>
-              }
-              onSelect={() => {
-                setPriority(priority);
-              }}
-            >
-              {t(`projects.priority.${priority}`)}
-            </WorkMenuChoice>
-          </Fragment>
-        ))}
-      </WorkMenu>
-      <BulkDuePicker onDue={setDue} className="max-phone:hidden" />
-      {work.noProject === undefined ? (
-        <PlacePicker
-          label={t('projects.bulk.move')}
-          projectKey={work.project.key}
-          places={places}
-          outLabel={outLabel}
-          value={NOWHERE}
-          onOpenChange={setPlacing}
-          onChange={moveUnder}
-          trigger={
-            <WorkButton
-              tier="ghost"
-              glyph="arrow-right"
-              className={cn(OPEN_PRESSED, 'max-phone:hidden')}
-            >
-              {t('projects.bulk.move')}
-            </WorkButton>
-          }
-        />
-      ) : null}
-      {mayDelete ? (
-        <WorkButton tier="quiet" glyph="trash" onClick={onDelete} className="max-phone:hidden">
-          {t('projects.list.delete')}
-        </WorkButton>
-      ) : null}
-    </SelectionBar>
+      actions={[
+        status,
+        assignee,
+        priority,
+        due,
+        ...(work.noProject === undefined ? [move] : []),
+        ...(mayDelete ? [remove] : []),
+      ]}
+    />
   );
 };

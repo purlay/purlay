@@ -185,8 +185,15 @@ interface ItemActionMenuProps {
   /** The button that opens it, or a context menu's `contextTrigger`. */
   readonly trigger: React.ReactElement;
   readonly align?: 'start' | 'end';
-  /** Held open from outside: a context menu's. */
+  readonly side?: 'top' | 'bottom';
+  readonly className?: string;
+  /** Held open from outside: a context menu's, or a button's whose owner closes it on a key. */
   readonly open?: boolean;
+  /**
+   * Whether the page waits while it is open. A context menu, held open, leaves it as it is: a right click on another item closes
+   * it and opens that item's, as a desk's does.
+   */
+  readonly modal?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
   /**
    * Where the focus goes once it has closed with nothing opened, where it has no button to give it back to: a context menu's
@@ -212,9 +219,12 @@ export const ItemActionMenu = ({
   label,
   trigger,
   align = 'end',
+  side = 'bottom',
   open,
+  modal = open === undefined,
   onOpenChange,
   onClosed,
+  className,
   children,
 }: ItemActionMenuProps): React.JSX.Element => {
   // What an entry opens once the menu has gone (`ItemMenuOpener`): Move to stage…'s picker, a place's own.
@@ -229,12 +239,13 @@ export const ItemActionMenu = ({
   return (
     <WorkMenu
       align={align}
+      side={side}
+      className={className}
       label={label}
       trigger={trigger}
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
-      // A context menu leaves the page as it is: a right click on another item closes it and opens that item's, as a desk's does.
-      {...(open === undefined ? {} : { modal: false })}
+      modal={modal}
       onCloseAutoFocus={(event) => {
         const next = opensNext.current;
         if (next !== null) {

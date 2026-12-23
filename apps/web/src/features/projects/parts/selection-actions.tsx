@@ -1,0 +1,247 @@
+/**
+ * The actions of the bar for chosen rows (`selection-bar.tsx`), each said once by its screen and drawn in either of two places:
+ * as a button on the bar, or, where the list leaves it no room, as an entry of "⋯" (#2520). What it opens is the same in both: a
+ * menu is a submenu there, a picker opens beside "⋯" once its menu has gone and gives the focus back to it, and Delete keeps its
+ * red and its question.
+ */
+import { useRef, useState } from 'react';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { ItemActionMenu, ItemMenuOpener } from './item-menu';
+import { workButtonClasses, WorkButton, WorkIconButton } from './work-button';
+import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+import { WorkMenu, WorkMenuSub } from './work-menu';
+
+/** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
+const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
+
+/**
+ * At a desk a finger presses a button of the bar over 44, its look unchanged: the bar is 48 tall round its 32. On a phone the
+ * buttons are drawn at it.
+ */
+export const FINGER_PRESS =
+  'phone:coarse:relative phone:coarse:after:absolute phone:coarse:after:inset-x-0 phone:coarse:after:top-1/2 phone:coarse:after:h-touch phone:coarse:after:-translate-y-1/2';
+/** An icon button of the bar, wide enough for a finger too. */
+export const FINGER_ICON = cn(FINGER_PRESS, 'phone:coarse:w-touch');
+/** A menu the bar opens, its entries a finger's 44 wherever a finger presses them. */
+const FINGER_ENTRIES = 'coarse:[&_[role^=menuitem]]:min-h-touch';
+
+/** Where a picker opened from "⋯" stands: held open from outside, the focus given back to "⋯". */
+export interface FromMore {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  /** Which asking it is, for a picker opened by being asked (`DayPicker`); none until it is asked for. */
+  readonly asked: number | undefined;
+  readonly more: () => HTMLElement | null;
+}
+
+export type BarAction = {
+  readonly id: string;
+  readonly label: string;
+  readonly glyph: WorkGlyphName;
+  /** Never in "⋯": what a person chooses rows for most. */
+  readonly keeps?: boolean;
+  /** Drawn on a phone's sheet too, a share of its second line. */
+  readonly onPhone?: boolean;
+} & (
+  | {
+      readonly kind: 'press';
+      /** It takes something away: red on the bar and in "⋯". */
+      readonly danger?: boolean;
+      readonly onPress: () => void;
+    }
+  | {
+      readonly kind: 'menu';
+      readonly entries: React.ReactNode;
+      /** A key that chooses an entry (a status's number): whether it was one. */
+      readonly onKey?: (key: string) => boolean;
+      readonly className?: string;
+    }
+  | {
+      readonly kind: 'picker';
+      /** The picker at `trigger`: its button on the bar, or, given `from`, the place of "⋯". */
+      readonly picker: (trigger: React.ReactElement, from?: FromMore) => React.ReactNode;
+    }
+);
+
+const tierOf = (action: BarAction): 'ghost' | 'quiet' =>
+  action.kind === 'press' && action.danger === true ? 'quiet' : 'ghost';
+
+/** An action that opens a menu, on the bar. */
+const MenuOnBar = ({
+  action,
+  waiting,
+  trigger,
+}: {
+  readonly action: BarAction & { readonly kind: 'menu' };
+  readonly waiting: boolean;
+  readonly trigger: React.ReactElement;
+}): React.JSX.Element => {
+  const [open, setOpen] = useState(false);
+  return (
+    <WorkMenu
+      side="top"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next && !waiting);
+      }}
+      label={action.label}
+      className={cn(FINGER_ENTRIES, action.className)}
+      onKeyDown={(event) => {
+        if (action.onKey?.(event.key) !== true) return;
+        event.preventDefault();
+        setOpen(false);
+      }}
+      trigger={trigger}
+    >
+      {action.entries}
+    </WorkMenu>
+  );
+};
+
+/** An action on the bar. While a change of the chosen rows runs it waits: it says so and keeps the focus. */
+export const OnBar = ({
+  action,
+  waiting,
+}: {
+  readonly action: BarAction;
+  readonly waiting: boolean;
+}): React.ReactNode => {
+  const opens = action.kind !== 'press';
+  const button = (
+    <WorkButton
+      tier={tierOf(action)}
+      glyph={action.glyph}
+      data-bar-action={action.id}
+      aria-disabled={waiting ? true : undefined}
+      {...(action.onPhone === true ? { phone: 'touch' as const } : {})}
+      {...(action.kind === 'press' ? { onClick: action.onPress } : {})}
+      className={cn(
+        FINGER_PRESS,
+        opens && OPEN_PRESSED,
+        action.onPhone === true ? 'max-phone:flex-1' : 'max-phone:hidden',
+      )}
+    >
+      {action.label}
+    </WorkButton>
+  );
+  if (action.kind === 'press') return button;
+  if (action.kind === 'picker') return action.picker(button);
+  return <MenuOnBar action={action} waiting={waiting} trigger={button} />;
+};
+
+/** An action's width for the fit: its button's box and words, nothing that can be pressed. */
+export const ActionRuler = ({ action }: { readonly action: BarAction }): React.JSX.Element => (
+  <span
+    data-measure-action={action.id}
+    data-keeps={action.keeps === true ? '' : undefined}
+    className={workButtonClasses(tierOf(action))}
+  >
+    <WorkGlyph name={action.glyph} />
+    {action.label}
+  </span>
+);
+
+/** What a picker opened from "⋯" opens beside: the button's own place, nothing to see or press. */
+const AT_MORE = <span aria-hidden="true" className="block size-full" />;
+
+/** "⋯", with the actions the list leaves no room for, in the bar's order. */
+export const BarMore = ({
+  actions,
+  waiting,
+}: {
+  readonly actions: readonly BarAction[];
+  readonly waiting: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState<{
+    readonly id: string;
+    readonly n: number;
+    readonly open: boolean;
+  } | null>(null);
+  // Its action back on the bar, the asking is over: the picker would open by itself when the action is next in "⋯".
+  if (picking !== null && !actions.some((action) => action.id === picking.id)) setPicking(null);
+  const label = t('projects.panel.more');
+  const fromMore = (id: string): FromMore => ({
+    open: picking?.id === id && picking.open,
+    asked: picking?.id === id ? picking.n : undefined,
+    onOpenChange: (next): void => {
+      setPicking((was) => (was?.id === id ? { ...was, open: next } : was));
+    },
+    more: () => button.current,
+  });
+  const entryOf = (action: BarAction): React.JSX.Element => {
+    if (action.kind === 'menu')
+      return (
+        <WorkMenuSub
+          key={action.id}
+          glyph={action.glyph}
+          label={action.label}
+          className={cn(FINGER_ENTRIES, action.className)}
+          onKeyDown={(event) => {
+            if (action.onKey?.(event.key) !== true) return;
+            event.preventDefault();
+            setOpen(false);
+          }}
+        >
+          {action.entries}
+        </WorkMenuSub>
+      );
+    return (
+      <ItemMenuOpener
+        key={action.id}
+        glyph={action.glyph}
+        danger={action.kind === 'press' && action.danger === true}
+        onOpen={() => {
+          if (action.kind === 'picker') {
+            setPicking((was) => ({ id: action.id, n: (was?.n ?? 0) + 1, open: true }));
+            return;
+          }
+          // What it asks (Delete's question) gives the focus back to what had it.
+          button.current?.focus();
+          action.onPress();
+        }}
+      >
+        {action.label}
+      </ItemMenuOpener>
+    );
+  };
+  return (
+    <span className="relative inline-flex">
+      {/* A grid, so what a picker draws at its anchor fills it and the picker opens from the button's edge. */}
+      <span className="pointer-events-none absolute inset-0 grid">
+        {actions.map((action) =>
+          action.kind === 'picker' ? (
+            <span key={action.id} className="col-start-1 row-start-1 grid">
+              {action.picker(AT_MORE, fromMore(action.id))}
+            </span>
+          ) : null,
+        )}
+      </span>
+      <ItemActionMenu
+        label={label}
+        side="top"
+        modal
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next && !waiting);
+        }}
+        className={FINGER_ENTRIES}
+        trigger={
+          <WorkIconButton
+            ref={button}
+            glyph="more"
+            label={label}
+            data-bar-more=""
+            aria-disabled={waiting ? true : undefined}
+            className={FINGER_ICON}
+          />
+        }
+      >
+        {actions.map(entryOf)}
+      </ItemActionMenu>
+    </span>
+  );
+};

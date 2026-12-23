@@ -47,6 +47,7 @@ import {
   settle,
   tallViewports,
 } from '../testing/project-world';
+import { barRoom } from '../testing/bar-room';
 import { applyMove, type MyWorkData } from './model';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 
@@ -1507,6 +1508,26 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       'plan:Sözleşme taslağını hazırla',
     ]);
     view.unmount();
+  });
+
+  test('in a list with no room for it, Move to is in “⋯” with its note, and moves the chosen items (#2520)', async () => {
+    const room = barRoom(300);
+    try {
+      const { view, sent } = await visit();
+      await choose(view, 'Sözleşme');
+      expect(within(bar(view)).getByRole('button', { name: 'Mark done' })).toBeDefined();
+      expect(within(bar(view)).queryByRole('button', { name: 'Move to' })).toBeNull();
+      await person().click(within(bar(view)).getByRole('button', { name: 'More' }));
+      await person().click(await view.findByRole('menuitem', { name: 'Move to' }));
+      const sections = await view.findByRole('menu', { name: 'Move to' });
+      expect(sections.textContent).toContain('Only you see where your items sit');
+      fireEvent.click(within(sections).getByRole('menuitem', { name: /Do later/ }));
+      await settle();
+      expect(sent.placedMany).toEqual([[{ itemId: id(1), section: 'later' }]]);
+      view.unmount();
+    } finally {
+      room.restore();
+    }
   });
 
   test('a move of more than a hundred goes in requests of a hundred at most; one refused is said with how many moved', async () => {

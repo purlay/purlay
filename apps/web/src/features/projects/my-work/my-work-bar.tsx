@@ -6,21 +6,14 @@
  *
  * What could not be changed stays chosen, said on the bar with Retry, which sends the same change for those items again.
  */
-import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useState } from 'react';
 import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { cn } from '../../../ui/cn';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
-import { BAR_ACTION, OPEN_PRESSED, SelectionBar } from '../parts/selection-bar';
-import { WorkButton } from '../parts/work-button';
-import {
-  WorkMenuContent,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-  workMenuItemClasses,
-} from '../parts/work-menu';
-import { SECTION_KEYS, type SectionKey } from './model';
+import type { BarAction } from '../parts/selection-actions';
+import { SelectionBar } from '../parts/selection-bar';
+import { WorkMenuItem, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { SECTION_KEYS } from './model';
 import { SectionMark } from './move-menu';
 import type { MyWorkBulk } from './my-work-bulk';
 
@@ -80,6 +73,62 @@ export const MyWorkBar = ({
     });
   };
 
+  const markDone: BarAction = {
+    kind: 'press',
+    id: 'done',
+    label: t('projects.mine.markDone'),
+    glyph: 'check',
+    keeps: true,
+    onPhone: true,
+    onPress: () => {
+      run(bulk.markDone);
+    },
+  };
+  const due: BarAction = {
+    kind: 'picker',
+    id: 'due',
+    label: t('projects.bulk.due'),
+    glyph: 'calendar',
+    onPhone: true,
+    picker: (trigger, from) => (
+      <BulkDuePicker
+        waiting={busy}
+        note={t('projects.mine.bulk.dueNote')}
+        onDue={(day) => {
+          run((chosen) => bulk.setDue(chosen, day));
+        }}
+        trigger={trigger}
+        from={from}
+      />
+    ),
+  };
+  // The person's own sections, saying first that only they see where their items sit.
+  const move: BarAction = {
+    kind: 'menu',
+    id: 'move',
+    label: t('projects.mine.moveTo'),
+    glyph: 'move',
+    onPhone: true,
+    className: 'min-w-menu-move',
+    entries: (
+      <>
+        <WorkMenuLabel glyph="eye">{t('projects.mine.moveNote')}</WorkMenuLabel>
+        <WorkMenuSeparator />
+        {SECTION_KEYS.map((section) => (
+          <WorkMenuItem
+            key={section}
+            mark={<SectionMark section={section} className="text-ink-tertiary" />}
+            onSelect={() => {
+              run((chosen) => bulk.move(chosen, section));
+            }}
+          >
+            {t(`projects.mine.section.${section}`)}
+          </WorkMenuItem>
+        ))}
+      </>
+    ),
+  };
+
   return (
     <SelectionBar
       count={items.length}
@@ -95,96 +144,8 @@ export const MyWorkBar = ({
               },
             }
       }
-    >
-      {canEdit ? (
-        <WorkButton
-          tier="ghost"
-          glyph="check"
-          phone="touch"
-          aria-disabled={busy}
-          className={BAR_ACTION}
-          onClick={() => {
-            run(bulk.markDone);
-          }}
-        >
-          {t('projects.mine.markDone')}
-        </WorkButton>
-      ) : null}
-      {canEdit ? (
-        <BulkDuePicker
-          waiting={busy}
-          note={t('projects.mine.bulk.dueNote')}
-          onDue={(day) => {
-            run((chosen) => bulk.setDue(chosen, day));
-          }}
-        />
-      ) : null}
-      <MoveMany
-        waiting={busy}
-        onMove={(to) => {
-          run((chosen) => bulk.move(chosen, to));
-        }}
-      />
-    </SelectionBar>
-  );
-};
-
-/** The bar's Move to: the person's own sections, saying first that only they see where their items sit. */
-const MoveMany = ({
-  waiting,
-  onMove,
-}: {
-  /** While a change runs: it says so and does not open, keeping the focus. */
-  readonly waiting: boolean;
-  readonly onMove: (to: SectionKey) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  return (
-    <RadixMenu.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next && !waiting);
-      }}
-    >
-      <RadixMenu.Trigger asChild>
-        <WorkButton
-          tier="ghost"
-          glyph="move"
-          phone="touch"
-          aria-disabled={waiting}
-          className={cn(OPEN_PRESSED, BAR_ACTION)}
-        >
-          {t('projects.mine.moveTo')}
-        </WorkButton>
-      </RadixMenu.Trigger>
-      <RadixMenu.Portal>
-        <WorkMenuContent
-          side="top"
-          label={t('projects.mine.moveTo')}
-          className="min-w-menu-move"
-          onClose={() => {
-            setOpen(false);
-          }}
-        >
-          <WorkMenuLabel glyph="eye">{t('projects.mine.moveNote')}</WorkMenuLabel>
-          <WorkMenuSeparator />
-          {SECTION_KEYS.map((section) => (
-            <RadixMenu.Item
-              key={section}
-              onSelect={() => {
-                onMove(section);
-              }}
-              className={cn(workMenuItemClasses, 'text-ink')}
-            >
-              <SectionMark section={section} className="text-ink-tertiary" />
-              <span className="min-w-0 flex-1 truncate">
-                {t(`projects.mine.section.${section}`)}
-              </span>
-            </RadixMenu.Item>
-          ))}
-        </WorkMenuContent>
-      </RadixMenu.Portal>
-    </RadixMenu.Root>
+      waiting={busy}
+      actions={canEdit ? [markDone, due, move] : [move]}
+    />
   );
 };

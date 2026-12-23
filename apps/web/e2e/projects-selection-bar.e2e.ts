@@ -1,0 +1,448 @@
+/**
+ * The bar for chosen rows fits its list at every width from 721 up (#2520): whole, every button of it pressed where it is drawn,
+ * and what has no room on it one press further, in "⋯". The List, the Board and My work, in English and Turkish, the sidebar
+ * open (at 900 it leaves the list the least room there is) and closed.
+ *
+ * What stays on the bar is measured, so no test says which action is where: only that each is in one of the two places.
+ */
+import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
+import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
+
+const HEIGHT = 900;
+const WIDTHS = [721, 740, 900, 1024, 1440] as const;
+/** A finger's target (UX §13). */
+const TOUCH_PX = 44;
+
+interface Words {
+  readonly locale: string;
+  readonly bar: string;
+  readonly more: string;
+  readonly clear: string;
+  readonly actions: readonly string[];
+  readonly mine: readonly string[];
+}
+const ENGLISH: Words = {
+  locale: 'en-US',
+  bar: 'Selected items',
+  more: 'More',
+  clear: 'Clear selection',
+  actions: ['Status', 'Assignee', 'Priority', 'Due date', 'Move', 'Delete'],
+  mine: ['Mark done', 'Due date', 'Move to'],
+};
+const TURKISH: Words = {
+  locale: 'tr-TR',
+  bar: 'Seçili işler',
+  more: 'Diğer',
+  clear: 'Seçimi temizle',
+  actions: ['Durum', 'Atanan kişi', 'Öncelik', 'Son tarih', 'Taşı', 'Sil'],
+  mine: ['Bitti yap', 'Son tarih', 'Taşı'],
+};
+
+const barOf = (page: Page, words: Words): Locator =>
+  page.getByRole('toolbar', { name: words.bar, exact: true });
+
+/** What of the bar cannot be seen or pressed whole: the bar past its list's frame, a button past it or under something. */
+const notWhole = (bar: Locator): Promise<string[]> =>
+  bar.evaluate((element: HTMLElement) => {
+    const frame = element.offsetParent?.getBoundingClientRect();
+    if (frame === undefined) return ['no frame'];
+    const past = (box: DOMRect): boolean => box.left < frame.left || box.right > frame.right;
+    const said = past(element.getBoundingClientRect()) ? ['the bar'] : [];
+    for (const button of element.querySelectorAll('button')) {
+      const box = button.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const pressed = [box.left + 2, box.left + box.width / 2, box.right - 2].every((x) =>
+        button.contains(document.elementFromPoint(x, middle)),
+      );
+      if (past(box) || !pressed)
+        said.push(button.getAttribute('aria-label') ?? button.textContent.trim());
+    }
+    return said;
+  });
+
+/** The bar's buttons with less than 44 for a finger: by where it lands, not the box drawn, which a press area may reach past. */
+const smallForAFinger = (bar: Locator): Promise<string[]> =>
+  bar.evaluate(
+    (element, reach) =>
+      [...element.querySelectorAll('button')].flatMap((button) => {
+        const box = button.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        const answers = [
+          [x - reach, y],
+          [x + reach, y],
+          [x, y - reach],
+          [x, y + reach],
+        ].every(([left = 0, top = 0]) => button.contains(document.elementFromPoint(left, top)));
+        return answers ? [] : [button.getAttribute('aria-label') ?? button.textContent];
+      }),
+    TOUCH_PX / 2 - 1,
+  );
+
+/** The actions neither on the bar nor in its "⋯". */
+const unreachable = async (
+  page: Page,
+  words: Words,
+  actions: readonly string[],
+): Promise<string[]> => {
+  const bar = barOf(page, words);
+  const onBar = async (name: string): Promise<boolean> =>
+    (await bar.getByRole('button', { name, exact: true }).count()) > 0;
+  const missing: string[] = [];
+  for (const name of actions) if (!(await onBar(name))) missing.push(name);
+  if (missing.length === 0 || !(await onBar(words.more))) return missing;
+  await bar.getByRole('button', { name: words.more, exact: true }).click();
+  const menu = page.getByRole('menu', { name: words.more, exact: true });
+  await expect(menu).toBeVisible();
+  const left: string[] = [];
+  for (const name of missing)
+    if ((await menu.getByRole('menuitem', { name, exact: true }).count()) === 0) left.push(name);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  return left;
+};
+
+/** At each width: the bar whole, its Clear on it, and every action on it or in "⋯". */
+const fitsAt = async (
+  page: Page,
+  words: Words,
+  actions: readonly string[],
+  widths: readonly number[] = WIDTHS,
+): Promise<void> => {
+  const bar = barOf(page, words);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await expect.poll(() => notWhole(bar), `past the frame at ${String(width)}`).toEqual([]);
+    await expect(bar.getByRole('button', { name: words.clear, exact: true })).toBeVisible();
+    expect(await unreachable(page, words, actions), `out of reach at ${String(width)}`).toEqual([]);
+  }
+};
+
+/** The person's session in a browser of another language or pointer. */
+const onScreen = async (
+  browser: Browser,
+  from: Page,
+  options: BrowserContextOptions,
+  run: (page: Page) => Promise<void>,
+): Promise<void> => {
+  const { baseURL, ignoreHTTPSErrors } = test.info().project.use;
+  const context = await browser.newContext({
+    storageState: await from.context().storageState(),
+    reducedMotion: 'reduce',
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(ignoreHTTPSErrors === undefined ? {} : { ignoreHTTPSErrors }),
+    ...options,
+  });
+  try {
+    await run(await context.newPage());
+  } finally {
+    await context.close();
+  }
+};
+
+/** Every change of an item is refused, so My work's bar says how many are left, with Retry. */
+const refuseChanges = (page: Page, items: string): Promise<unknown> =>
+  page.route(`**${items}/*`, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 409,
+          json: { error: { code: 'WORK_ITEM_CHANGED', message: 'refused' } },
+        })
+      : route.fallback(),
+  );
+
+/** Each test sets its own widths, so the narrow project would only run them again. */
+test.skip(({ page }) => isNarrow(page), 'sets its own widths');
+
+const TITLES = ['Kira sözleşmesi', 'Raf montajı', 'Tabela tasarımı'] as const;
+
+/** A Blank project of three items, and how the server holds them. */
+const threeItems = async (
+  owner: ApiClient,
+  tenant: Tenant,
+): Promise<{
+  readonly path: string;
+  readonly name: string;
+  readonly held: () => ReturnType<typeof snapshotOf>;
+}> => {
+  const name = uniqueName('Seçim çubuğu');
+  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+    templateId: 'blank',
+  });
+  for (const title of TITLES) await addItem(owner, tenant.workspaceId, made.detail.id, title);
+  return {
+    path: made.path,
+    name,
+    held: () => snapshotOf(owner, tenant.workspaceId, made.detail.id),
+  };
+};
+
+const chooseRow = async (page: Page, title: string): Promise<void> => {
+  await itemRow(page, title).hover();
+  await itemRow(page, title).getByRole('checkbox').click();
+};
+
+/** The List at 900 with the first two rows chosen, the sidebar open. */
+const chosenAt900 = async (page: Page, path: string, name: string): Promise<void> => {
+  await page.setViewportSize({ width: 900, height: HEIGHT });
+  await page.goto(path);
+  await projectReady(page, name);
+  await chooseRow(page, TITLES[0]);
+  await chooseRow(page, TITLES[1]);
+};
+
+test.describe('the bar for chosen rows fits its list', () => {
+  for (const words of [ENGLISH, TURKISH]) {
+    test(`on the List and the Board, from 721 to 1440 (${words.locale})`, async ({
+      browser,
+      page: signedIn,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(90_000);
+      const made = await threeItems(api('dogancan'), tenant);
+      await signIn();
+      const screen = { viewport: { width: 1440, height: HEIGHT }, locale: words.locale };
+      await onScreen(browser, signedIn, screen, async (page) => {
+        await page.goto(made.path);
+        await projectReady(page, made.name);
+        await chooseRow(page, TITLES[0]);
+        await fitsAt(page, words, words.actions);
+
+        await page.goto(`${made.path}?view=board`);
+        await projectReady(page, made.name);
+        await page
+          .locator('[data-board-card]')
+          .filter({ hasText: TITLES[0] })
+          .click({ modifiers: ['ControlOrMeta'] });
+        await fitsAt(page, words, words.actions);
+      });
+    });
+  }
+
+  test('with the sidebar closed, and with 1440’s room nothing is in “⋯”', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await page.goto(made.path);
+    await projectReady(page, made.name);
+    await chooseRow(page, TITLES[0]);
+    const bar = barOf(page, ENGLISH);
+    await expect(bar.getByRole('button')).toHaveText([...ENGLISH.actions, '']);
+    await page
+      .getByRole('complementary', { name: 'Workspace' })
+      .getByRole('button', { name: 'Hide sidebar' })
+      .click();
+    await fitsAt(page, ENGLISH, ENGLISH.actions, [900, 1024, 1440]);
+  });
+
+  test('on My work, with what could not be changed and Retry on it too', async ({
+    browser,
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('bar-fits');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Bar fits',
+      slug: `bar-fits-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const items = `/api/workspaces/${workspace.id}/work-items`;
+    for (const title of TITLES) await person.api.post(items, { title, assigneeId: person.userId });
+    for (const [pass, words] of [ENGLISH, TURKISH].entries()) {
+      const screen = { viewport: { width: 1440, height: HEIGHT }, locale: words.locale };
+      await onScreen(browser, await person.page(), screen, async (page) => {
+        await page.goto(`/w/${workspace.slug}/projects/mine`);
+        for (const title of TITLES) await chooseRow(page, title);
+        await fitsAt(page, words, words.mine);
+
+        await refuseChanges(page, items);
+        const bar = barOf(page, words);
+        const buttons = bar.getByRole('button');
+        const before = await buttons.count();
+        await bar.getByRole('button', { name: words.mine[0] ?? '', exact: true }).click();
+        await expect(buttons).toHaveCount(before + 1);
+        await fitsAt(page, words, words.mine);
+
+        // At 900 Move to is a submenu of "⋯": a section pressed in it takes the chosen items, and the bar goes with them.
+        await page.setViewportSize({ width: 900, height: HEIGHT });
+        await bar.getByRole('button', { name: words.more, exact: true }).click();
+        const moveTo = words.mine[2] ?? '';
+        await page.getByRole('menuitem', { name: moveTo, exact: true }).click();
+        const sections = page.getByRole('menu', { name: moveTo, exact: true });
+        // Another section each time: the items are in the first one already when the second language comes.
+        await sections.getByRole('menuitem').nth(pass).click();
+        await expect(bar).toHaveCount(0);
+      });
+    }
+
+    const touch = {
+      viewport: { width: 1440, height: HEIGHT },
+      hasTouch: true,
+      locale: ENGLISH.locale,
+    };
+    await onScreen(browser, await person.page(), touch, async (page) => {
+      await page.goto(`/w/${workspace.slug}/projects/mine`);
+      for (const title of TITLES) await itemRow(page, title).getByRole('checkbox').click();
+      await refuseChanges(page, items);
+      const bar = barOf(page, ENGLISH);
+      await bar.getByRole('button', { name: 'Mark done', exact: true }).click();
+      await expect(bar.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+      for (const width of [721, 900, 1024, 1440]) {
+        await page.setViewportSize({ width, height: HEIGHT });
+        await expect.poll(() => notWhole(bar)).toEqual([]);
+        expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
+      }
+    });
+  });
+});
+
+test.describe('what the bar keeps in “⋯” at 900', () => {
+  test('from the keys: a due date and a place, the focus back on “⋯” after each, held by the server', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const bar = barOf(page, ENGLISH);
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const menu = page.getByRole('menu', { name: 'More', exact: true });
+    const pick = async (name: string): Promise<void> => {
+      await more.focus();
+      await page.keyboard.press('Enter');
+      await menu.getByRole('menuitem', { name, exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await expect(menu).toHaveCount(0);
+    };
+
+    // Escape closes what "⋯" opened and nothing under it: the rows stay chosen.
+    await pick('Due date');
+    const days = page.getByRole('dialog', { name: 'Due date', exact: true });
+    await expect(days.locator('[data-day]:focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(days).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(bar).toContainText('2 selected');
+
+    await pick('Due date');
+    await expect(days.locator('[data-day]:focus')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(more).toBeFocused();
+    await expect
+      .poll(async () => (await made.held()).filter((item) => item.dueOn !== null).length)
+      .toBe(2);
+
+    await pick('Move');
+    const place = page.getByRole('combobox', { name: 'Move', exact: true });
+    await expect(place).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(place).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(bar).toContainText('2 selected');
+
+    await pick('Move');
+    await expect(place).toBeFocused();
+    await place.fill(TITLES[2]);
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => (await made.held()).filter((item) => item.parentId !== null).length)
+      .toBe(2);
+  });
+
+  test('by the mouse: Delete asks first, and gives the focus back to “⋯” when it is not wanted', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await chosenAt900(page, made.path, made.name);
+    const bar = barOf(page, ENGLISH);
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const menu = page.getByRole('menu', { name: 'More', exact: true });
+
+    await more.click();
+    await menu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const question = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+    await expect(question).toContainText('Delete 2 items?');
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(more).toBeFocused();
+    expect(await made.held()).toHaveLength(3);
+    await more.click();
+    await menu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await question.getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(async () => (await made.held()).length).toBe(1);
+  });
+
+  test('a finger has 44 on every button of the bar and every entry of “⋯”', async ({
+    browser,
+    page: signedIn,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    const screen = {
+      viewport: { width: 900, height: HEIGHT },
+      hasTouch: true,
+      locale: ENGLISH.locale,
+    };
+    await onScreen(browser, signedIn, screen, async (page) => {
+      await page.goto(made.path);
+      await projectReady(page, made.name);
+      test.skip(
+        !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
+        'this engine draws a touch screen as a mouse’s',
+      );
+      await itemRow(page, TITLES[0]).getByRole('checkbox').click();
+      const bar = barOf(page, ENGLISH);
+      for (const width of [721, 900, 1024, 1440]) {
+        await page.setViewportSize({ width, height: HEIGHT });
+        await expect.poll(() => notWhole(bar)).toEqual([]);
+        expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
+      }
+      await page.setViewportSize({ width: 900, height: HEIGHT });
+      const more = bar.getByRole('button', { name: 'More', exact: true });
+      await more.tap();
+      const entries = page.getByRole('menu', { name: 'More', exact: true }).getByRole('menuitem');
+      await expect(entries).not.toHaveCount(0);
+      for (const entry of await entries.all())
+        expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(TOUCH_PX);
+    });
+  });
+
+  test('the focus stays on the bar as a window made narrower or wider moves its button', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const made = await threeItems(api('dogancan'), tenant);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await page.goto(made.path);
+    await projectReady(page, made.name);
+    await chooseRow(page, TITLES[0]);
+    const bar = barOf(page, ENGLISH);
+    await bar.getByRole('button', { name: 'Delete', exact: true }).focus();
+    await page.setViewportSize({ width: 900, height: HEIGHT });
+    await expect(bar.getByRole('button', { name: 'More', exact: true })).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await expect(bar.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+    await expect(bar.locator('button:focus')).toHaveCount(1);
+  });
+});

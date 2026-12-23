@@ -383,6 +383,23 @@ describe('Fikirler, when the server answers otherwise', () => {
       view.unmount();
     });
 
+    for (const end of ['Cancel', 'Save decision'] as const)
+      test(`lets the earlier words go once the person presses ${end}`, async () => {
+        const view = await refused(null);
+        if (end === 'Save decision')
+          fireEvent.change(reasonOf(), { target: { value: 'Yeni gerekçe' } });
+        fireEvent.click(within(panelOf()).getByRole('button', { name: end }));
+        await settle();
+        expect(
+          view.world.client.getQueryData(
+            keys.ideaDecisionDraft(meAs('owner').user.id, idea.id),
+          ) !== undefined,
+          // A save refused again keeps the words just sent, never the earlier ones.
+        ).toBe(end === 'Save decision');
+        expect(panelOf().textContent).not.toContain('Benim gerekçem');
+        view.unmount();
+      });
+
     /** A Hayır sent, then the person gone to `path` before the server answers. */
     const sentThenAt = async (
       path: string,

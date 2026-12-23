@@ -894,6 +894,31 @@ const refusedIdentityConflict = async (
 };
 
 /**
+ * Single sign-on linked to an account that chose a password for itself (D-481) takes the password with it: the account is
+ * signed into by the provider alone from now on (D-200 §6), and a password would still open it for somebody the provider
+ * has let go. The server administrator keeps theirs, the way in when the provider is down. The person's row is held
+ * first, so a password being set at the same moment is either seen here or refused there.
+ */
+const passwordWithdrawn = async (
+  executor: Executor,
+  account: { readonly userId: string; readonly providerId: string },
+): Promise<void> => {
+  if (account.providerId !== OIDC_PROVIDER_ID) return;
+  const person = await executor
+    .selectFrom('users')
+    .select('is_server_admin')
+    .where('id', '=', account.userId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (person === undefined || person.is_server_admin) return;
+  await executor
+    .deleteFrom('accounts')
+    .where('user_id', '=', account.userId)
+    .where('provider_id', '=', 'credential')
+    .execute();
+};
+
+/**
  * Google's say before the library links or makes anything (D-251): an existing account is linked by its address
  * only where the address is Google's to vouch for (`authoritativeForGoogle`) — a Gmail address, or one in the
  * Workspace domain the token names in `hd`. Any other is refused as unverified (`GOOGLE_EMAIL_UNVERIFIED`, the
@@ -1912,6 +1937,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         create: {
           before: async (account) => {
             await refusedIdentityConflict(deps.database, account);
+            await passwordWithdrawn(heldTransaction() ?? deps.database, account);
             return { data: withoutTokens(account) };
           },
         },

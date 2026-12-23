@@ -1938,6 +1938,8 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'claims the same single-use personal archive as the browser route; somebody else’s is the same 404 as one that is not there (D-241)',
   'POST /api/me/erase':
     'erases the caller’s own account and names no workspace; the ones it touches are their own (D-139 §5)',
+  'POST /api/me/password':
+    'sets the first password of the caller’s own account and names no workspace (D-481)',
   'GET /api/me/sign-in':
     'the ways the caller signs in, their own only, read only, and names no workspace (D-176, D-179 §5)',
   'GET /api/me/sessions':

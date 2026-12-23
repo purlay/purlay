@@ -311,6 +311,38 @@ describe('integration: account linking by address (D-200 §3)', () => {
     expect(accounts.map((row) => row.provider_id)).toEqual([OIDC_PROVIDER_ID]);
   });
 
+  test('linking takes a password the person chose away (D-481), and leaves the server administrator theirs', async () => {
+    for (const [name, administrator, left] of [
+      ['chose', false, [OIDC_PROVIDER_ID]],
+      ['runs', true, ['credential', OIDC_PROVIDER_ID]],
+    ] as const) {
+      const existing = await aUserRow(db, name);
+      await db
+        .updateTable('users')
+        .set({ email_verified: true, is_server_admin: administrator })
+        .where('id', '=', existing.userId)
+        .execute();
+      await db
+        .insertInto('accounts')
+        .values({
+          user_id: existing.userId,
+          provider_id: 'credential',
+          account_id: existing.userId,
+          password: 'scrypt-hash-for-the-test',
+        })
+        .execute();
+      const server = await aServer(aPerson({ email: existing.email }));
+      await expectSignedIn(server, await signInWithOidc(server.app, ORIGIN, server.stub));
+      const accounts = await db
+        .selectFrom('accounts')
+        .select('provider_id')
+        .where('user_id', '=', existing.userId)
+        .orderBy('provider_id')
+        .execute();
+      expect(accounts.map((row) => row.provider_id)).toEqual([...left]);
+    }
+  });
+
   test('an existing account whose own address was never verified is NOT linked: email-taken, no session', async () => {
     const existing = await aUserRow(db, 'unproven');
     // email_verified is false by default: somebody once typed this address, and nobody proved it.

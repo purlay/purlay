@@ -2,6 +2,8 @@
 
 *Amended 2026-11-28 by D-363:* a password is also reset by a link mailed to the account's address, by routes of Purlay's own, where a relay exists; the library's `/reset-password` is closed too, and the server's command remains the way back where no mail can be sent.
 
+*Amended 2026-12-23 by D-481:* the setup's administrator is not the only account with a password (§4): a person signed in to an account that has none may choose its first. §3 stands — nobody makes a password account over HTTP, and none is given by mail or by somebody else.
+
 **Context.** The team goes live in one to two weeks. Today sign-in, sessions, workspaces and invitations
 work and are tested (D-11, D-38, D-115, D-138, D-176), but three things a stranger needs are missing: a
 server cannot be set up without editing `.env`, nobody can make an account from the site, and the first

@@ -1551,6 +1551,18 @@ export type EraseAccountRequest = Static<typeof EraseAccountRequest>;
 /** How recent a sign-in erasing an account needs (D-139 §5). */
 export const ERASURE_SIGN_IN_MINUTES = 15;
 
+/**
+ * `POST /api/me/password` — the first password of an account that has none, chosen by the person signed in to it
+ * (D-481). From a session signed in within `FIRST_PASSWORD_SIGN_IN_MINUTES`; held to the policy (`passwordProblem`).
+ */
+export const SetFirstPasswordRequest = /* @__PURE__ */ FromClient({
+  password: /* @__PURE__ */ Type.String({ maxLength: 1024 }),
+});
+export type SetFirstPasswordRequest = Static<typeof SetFirstPasswordRequest>;
+
+/** How recent a sign-in setting a first password needs (D-481). */
+export const FIRST_PASSWORD_SIGN_IN_MINUTES = 15;
+
 /** `PUT /api/me/locale` — the language the server writes this person's notifications in (D-41). */
 export const SetLocaleRequest = /* @__PURE__ */ FromClient({ locale: PushLocale });
 export type SetLocaleRequest = Static<typeof SetLocaleRequest>;
@@ -2382,8 +2394,13 @@ export type PasswordResetPreview = Static<typeof PasswordResetPreview>;
 export const MySignIn = Type.Object({
   email: Type.String(),
   emailLinks: Type.Boolean(),
-  /** Whether the account has a password to sign in or to change: the setup's administrator does. */
+  /** Whether the account has a password to sign in or to change. */
   hasPassword: Type.Boolean(),
+  /**
+   * Whether the person may choose a first password now with `POST /api/me/password` (D-481). Absent on a server older than
+   * that: a client offers it only where this is `true`. A sign-in that is not recent enough is still refused then.
+   */
+  canSetPassword: Type.Optional(Type.Boolean()),
   github: Type.Union([
     Type.Object({ login: Type.Union([Type.String(), Type.Null()]) }),
     Type.Null(),

@@ -6,7 +6,8 @@
 import type { MySignIn } from '@purlay/types';
 import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
-import type { SignInPolicy } from './better-auth';
+import type { PasswordResets, SignInPolicy } from './better-auth';
+import { mayChooseFirstPassword } from './first-password';
 import { madeByGitHub, madeByGoogle } from './magic-link';
 import { GOOGLE_PROVIDER_ID } from './google';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -21,6 +22,7 @@ export const mySignIn = async (
   userId: string,
   policy: SignInPolicy,
   googleConnected: boolean,
+  resets?: PasswordResets,
 ): Promise<MySignIn> => {
   const row = await executor
     .selectFrom('users')
@@ -61,6 +63,8 @@ export const mySignIn = async (
   return {
     email: row.email,
     hasPassword: credential !== undefined,
+    canSetPassword:
+      credential === undefined && (await mayChooseFirstPassword(executor, userId, resets)),
     emailLinks: !madeByGitHub(row) && !(googleConnected && madeByGoogle(row)),
     github: row.github_id === null ? null : { login: row.github_login },
     oidc: providers.has(OIDC_PROVIDER_ID),

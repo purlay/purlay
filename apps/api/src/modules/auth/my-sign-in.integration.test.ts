@@ -93,6 +93,7 @@ describe('integration: how an account signs in', () => {
         email: expect.stringContaining('@example.test') as string,
         emailLinks: false,
         hasPassword: false,
+        canSetPassword: false,
         github: { login: 'octocat' },
         oidc: false,
         google: false,

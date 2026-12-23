@@ -1,5 +1,7 @@
 # D-200. Single sign-on by OpenID Connect, as a third way in — builds on D-31, D-138, D-179, D-191; closes #88
 
+*D-481: linking single sign-on to an account takes away a password the person had chosen for it (§6); the server administrator keeps theirs.*
+
 **Context.** D-31 moved SSO from a permanent non-goal to "OIDC, only if an operator asks", and D-179 made the library
 that owns identity one that can do it. The condition is gone: an organisation with an identity provider is the
 customer the audit log (D-26) and the capacity ceiling (D-25) were written for, and a way in that is built after

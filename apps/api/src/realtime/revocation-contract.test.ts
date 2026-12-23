@@ -274,6 +274,11 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
+  // A first password ends the person's other sessions, announced after its transaction by the same publisher (D-481).
+  'apps/api/src/modules/auth/first-password.ts#setFirstPassword': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
+  },
   // The sign-in library ends sessions itself (D-179). "Sign out my other devices" is our endpoint,
   // deleting by row id with a statement of its own, so it announces what it ended through the
   // publisher `createAuth` hands it — every page of ids, after its delete (#194).

@@ -33,6 +33,7 @@ import {
   messageIdAt,
   someChannels,
 } from '../../../testing/fixtures';
+import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { memoryStorage } from '../../../testing/fakes';
 import { singleKeysKey } from '../../shortcuts/single-keys';
@@ -1534,4 +1535,56 @@ describe('a readable continuation beneath an earlier hidden message', () => {
       view.unmountAll();
     }
   });
+});
+
+// The root is drawn twice while its thread is open, in the feed and in the panel, and both copies open an editor.
+describe('leaving an edit of a thread’s root gives focus back to a message, never to the page (#2245)', () => {
+  const mine = async (): Promise<ChannelView> => {
+    const view = await mountChannel({
+      messages: page([aMessage(1), rootMessage({ sender: ME })]),
+      api: {
+        thread: (): Promise<ThreadPage> => Promise.resolve(replies(3, 4)),
+        editMessage: (_id, content) => Promise.resolve(rootMessage({ sender: ME, content })),
+      },
+    });
+    await showThread(view);
+    return view;
+  };
+
+  const editRoot = async (view: ChannelView, copy: 'panel' | 'feed'): Promise<void> => {
+    const rows = [
+      ...view.container.querySelectorAll<HTMLElement>(`[data-message-id="${messageIdAt(ROOT)}"]`),
+    ];
+    const row = rows.find((each) => (each.closest('aside') !== null) === (copy === 'panel'));
+    if (row === undefined) throw new Error(`the root is not in the ${copy}`);
+    await pressOnBar(within(row).getByRole('button', { name: 'More' }), person());
+    await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+  };
+
+  const expectOnTheRoot = (): void => {
+    const row = document.activeElement?.closest('[data-message-row]');
+    expect(row?.getAttribute('data-message-id')).toBe(messageIdAt(ROOT));
+  };
+
+  for (const copy of ['panel', 'feed'] as const) {
+    test(`begun from the ${copy}, left with Esc`, async () => {
+      const view = await mine();
+      await editRoot(view, copy);
+      await person().keyboard('{Escape}');
+      expectOnTheRoot();
+      view.unmountAll();
+    });
+  }
+
+  for (const button of ['Cancel', 'Save']) {
+    test(`begun from the panel, left with ${button}`, async () => {
+      const view = await mine();
+      await editRoot(view, 'panel');
+      const panel = within(sectionOf(view));
+      await person().click(panel.getByRole('button', { name: button }));
+      await settle();
+      expectOnTheRoot();
+      view.unmountAll();
+    });
+  }
 });

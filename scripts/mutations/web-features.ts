@@ -1377,6 +1377,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/item-context-menu.test.tsx'],
   },
   {
+    id: 'projects-context-menu-closed-by-a-stray-scroll',
+    why: 'any scroll on the page closes the item menu, so one just opened goes as it is reached (#1852)',
+    file: 'apps/web/src/features/projects/parts/item-context-menu.tsx',
+    find: '      if (from !== null && !hasLeft(from.opener, from.was)) return;\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/parts/item-context-menu.test.tsx'],
+  },
+  {
     id: 'projects-context-menu-field-menu-taken',
     why: "a right click on a field inside an item takes the browser's own menu (paste, spelling) away (D-417)",
     file: 'apps/web/src/features/projects/parts/item-context-menu.tsx',

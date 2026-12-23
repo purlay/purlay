@@ -137,11 +137,18 @@ describe('a List row’s context menu', () => {
     expectFocusOn(rowOf(world, RAF));
     expect(rowOf(world, RAF).hasAttribute('data-menu-for')).toBe(false);
 
-    // The page scrolled under it closes it; its own list scrolling does not.
+    // The page scrolled under it closes it; its own list scrolling does not, nor a scroll that leaves the row where it was (#1852).
     rightClick(rowOf(world, RAF));
     const scrolled = await menuOf(world, 'More for IZM-6');
     fireEvent.scroll(scrolled);
+    fireEvent.scroll(world.main());
+    await settle();
     expect(world.view.queryByRole('menu')).not.toBeNull();
+    // This page lays nothing out, so the row says where the scroll left it.
+    const row = rowOf(world, RAF);
+    const box = row.getBoundingClientRect();
+    row.getBoundingClientRect = (): DOMRect =>
+      new DOMRect(box.x, box.y - 40, box.width, box.height);
     fireEvent.scroll(world.main());
     await settle();
     expect(world.view.queryByRole('menu')).toBeNull();

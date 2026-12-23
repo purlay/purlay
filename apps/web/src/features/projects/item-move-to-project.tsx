@@ -3,14 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { itemKeyOf, type SnapshotItem, type WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
-import { itemInSearch, projectItemHref, withoutItem } from '../../router/project-addresses';
-import { useLocationNow, useRoute } from '../../router/router-provider';
+import { projectItemHref } from '../../router/project-addresses';
+import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
+import { useLeaveItem } from './item-leaving';
 import { itemMoveOf, setItemMove } from './moves-under-way';
-import { focusAfterClosing, takingItsPlace } from './panel-focus';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
-import { ancestorsOf, linksOf, moveRefusalWords } from './project-work';
+import { linksOf, moveRefusalWords } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
@@ -30,28 +30,12 @@ export const useMoveToProject = (
 ): ((to: Destination) => void) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const { navigate, pathname } = useRoute();
-  const locationNow = useLocationNow();
+  const { navigate } = useRoute();
   const api = useProjectsApi();
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
-
-  /**
-   * Closes the moved item's panel, whichever one shows it now: the person may have closed it, opened it again or gone on to
-   * another item since the move was asked, so it is the address that tells. In place of the address that named the item, so Back
-   * goes to where the person was before it (#2475).
-   */
-  const leave = (item: SnapshotItem): void => {
-    const here = locationNow();
-    if (here.pathname !== pathname || itemInSearch(here.search) !== item.id) return;
-    navigate(`${pathname}${withoutItem(here.search)}`, { replace: true });
-    const parents = ancestorsOf(work.items, item).map((each) => each.id);
-    void focusAfterClosing(focusItem, [
-      ...takingItsPlace(work.items, item),
-      ...parents.toReversed(),
-    ]);
-  };
+  const leave = useLeaveItem(work, focusItem);
 
   /** Where it went, in words: with its type and status there, or the project alone when that cannot be read. */
   const wordsOf = async (item: SnapshotItem, done: WorkItem, to: Destination): Promise<string> => {

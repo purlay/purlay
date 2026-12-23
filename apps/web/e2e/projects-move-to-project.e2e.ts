@@ -58,6 +58,15 @@ const moveTo = async (page: Page, destination: string): Promise<void> => {
   await page.getByRole('menuitem', { name: destination, exact: true }).press('Enter');
 };
 
+const deleteOpen = async (page: Page): Promise<void> => {
+  await panelOf(page).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete this item?' })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+};
+
 /** The move said, and nothing said to be missing; the panel gone from the screen and from the address. */
 const expectMoved = async (page: Page, destination: string): Promise<void> => {
   const toasts = page.locator('[data-work-toasts] > div');
@@ -185,5 +194,43 @@ test.describe('an item moved to another project from its panel', () => {
     // Both closes were waiting, or this shows nothing.
     expect(held).toBeGreaterThanOrEqual(2);
     await expect(itemRow(page, next)).toBeFocused();
+  });
+});
+
+test.describe('an item deleted from its panel', () => {
+  test('leaves nothing for Back to stop at: from the List to the List, from My work to My work', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const inList = await twoProjects(api, tenant);
+    const inMyWork = await twoProjects(api, tenant);
+    const expectGone = async (): Promise<void> => {
+      await expect(panelOf(page)).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.has('item')).toBe(false);
+      await expect(page.getByText(MISSING)).toHaveCount(0);
+    };
+    await signIn();
+    await page.goto(inList.made.path);
+    await projectReady(page, inList.name);
+    await itemRow(page, inList.title).getByText(inList.title).click();
+    await deleteOpen(page);
+    await expectGone();
+    await expect(itemRow(page, inList.next)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${inList.made.path}$`));
+    await expectGone();
+
+    const myWork = `/w/${tenant.slug}/projects/mine`;
+    await page.goto(myWork);
+    await shellReady(page);
+    await page.getByRole('main').getByText(inMyWork.title, { exact: true }).last().click();
+    await deleteOpen(page);
+    await expectGone();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${myWork}$`));
+    await expectGone();
   });
 });

@@ -671,7 +671,7 @@
       "complexity": [26]
     },
     "apps/web/src/features/projects/item-panel.tsx": {
-      "functions": [350],
+      "functions": [340],
       "complexity": [35]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {

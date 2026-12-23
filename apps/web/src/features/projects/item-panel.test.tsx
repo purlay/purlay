@@ -962,22 +962,6 @@ describe('focus when the panel closes', () => {
       expectFocusOn(view.getByRole('row', { name: ROW.title }));
     });
   });
-
-  test('a deleted item gives focus to the row after it', async () => {
-    const NEXT = { ...ROW, id: id(16), number: 16, title: 'Elektrik projesi' };
-    const { view } = await draw({
-      items: [ROW, NEXT],
-      onScreen: [NEXT.id],
-    });
-    // Deleting answers 204 and the panel closes; the row after it takes the focus.
-    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
-    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
-    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
-    // Focus is given a frame after the panel closes: waited for, not guessed at.
-    await waitFor(() => {
-      expectFocusOn(view.getByRole('row', { name: NEXT.title }));
-    });
-  });
 });
 
 describe('its head', () => {

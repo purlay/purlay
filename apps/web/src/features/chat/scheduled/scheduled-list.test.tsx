@@ -4,7 +4,7 @@
  * opens and the window is focused. The world's clock stands at Wednesday 2026-09-09 12:00 UTC.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import type { Attachment, MeResponse, ScheduledMessage } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
@@ -117,8 +117,20 @@ const visit = async (
       }),
     },
   );
-  await settle();
+  await answered(view);
   return Object.assign(view, { storage, calls });
+};
+
+/**
+ * What the server was asked is answered and drawn: a row read before that is a race, as the list arrives when it arrives.
+ * The first turns let what the screen asks be asked.
+ */
+const answered = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<void> => {
+  await settle();
+  await waitFor(() => {
+    expect(view.world.client.isFetching()).toBe(0);
+  });
+  await settle();
 };
 
 const openTab = async (view: Awaited<ReturnType<typeof visit>>): Promise<void> => {
@@ -127,7 +139,7 @@ const openTab = async (view: Awaited<ReturnType<typeof visit>>): Promise<void> =
       name: /^(Scheduled|Zamanlananlar)/,
     }),
   );
-  await settle();
+  await answered(view);
 };
 
 const rowAt = (view: Awaited<ReturnType<typeof visit>>, index: number): HTMLElement => {
@@ -266,7 +278,7 @@ describe('the list', () => {
     await openTab(view);
     expect(view.getByText('Couldn’t load your scheduled messages')).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Retry' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('Pool size to 20?')).toBeDefined();
   });
 });
@@ -281,7 +293,7 @@ describe('reading it again', () => {
       window.dispatchEvent(new Event('visibilitychange'));
       await Promise.resolve();
     });
-    await settle();
+    await answered(view);
     expect(view.calls.listed).toBeGreaterThan(atStart + 1);
   });
 });
@@ -292,7 +304,7 @@ describe('cancelling', () => {
     await openTab(view);
     const row = rowAt(view, 0);
     await person().click(within(row).getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.calls.cancelled).toEqual([{ channelId: IDS.api, id: FIRST }]);
     expect(view.queryByText('Pool size to 20?')).toBeNull();
     expect(view.getByText('Another one')).toBeDefined();
@@ -308,9 +320,9 @@ describe('cancelling', () => {
     ]);
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     await person().click(view.getByRole('button', { name: 'Undo' }));
-    await settle();
+    await answered(view);
     expect(view.calls.scheduled).toEqual([
       {
         channelId: IDS.api,
@@ -333,9 +345,9 @@ describe('cancelling', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     await person().click(view.getByRole('button', { name: 'Undo' }));
-    await settle();
+    await answered(view);
     expect(
       view.getByText('It couldn’t be restored. Schedule it again from the message box.'),
     ).toBeDefined();
@@ -357,7 +369,7 @@ describe('cancelling', () => {
     );
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('It was already sent.')).toBeDefined();
     expect(view.queryByText('Pool size to 20?')).toBeNull();
   });
@@ -374,7 +386,7 @@ describe('cancelling', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.queryByText('Pool size to 20?')).toBeNull();
   });
 
@@ -384,7 +396,7 @@ describe('cancelling', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Cancel scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('Check your connection and try again.')).toBeDefined();
     expect(view.getByText('Pool size to 20?')).toBeDefined();
   });
@@ -414,7 +426,7 @@ describe('cancelling', () => {
       release();
       await Promise.resolve();
     });
-    await settle();
+    await answered(view);
     expect(asked).toEqual([FIRST]);
     expect(view.queryByText('Pool size to 20?')).toBeNull();
   });
@@ -425,7 +437,7 @@ describe('editing', () => {
     const view = await visit([scheduled(FIRST, { content: 'Reword me' })]);
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.storage.getItem(draftKey(ME, IDS.api, undefined))).toBe('Reword me');
     expect(view.calls.cancelled).toEqual([{ channelId: IDS.api, id: FIRST }]);
     expect(view.getByText('Back in your draft in api, and no longer scheduled.')).toBeDefined();
@@ -440,7 +452,7 @@ describe('editing', () => {
     );
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.storage.getItem(key)).toBe('Already typing\n\nScheduled words');
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/c/${IDS.deploys}?thread=${ROOT}`);
   });
@@ -451,7 +463,7 @@ describe('editing', () => {
     ]);
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
-    await settle();
+    await answered(view);
     expect(
       view.getByText(
         'Back in your draft in api, and no longer scheduled. Its 1 file was not kept; attach it again.',
@@ -463,7 +475,7 @@ describe('editing', () => {
     const view = await visit([scheduled(FIRST)], { locale: 'tr' });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Zamanlanmış mesajı düzenle' }));
-    await settle();
+    await answered(view);
     expect(
       view.getByText('api içindeki taslağınıza geri taşındı, artık zamanlanmış değil.'),
     ).toBeDefined();
@@ -480,7 +492,7 @@ describe('editing', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.storage.getItem(key)).toBe('Mine');
     expect(view.getByText('It was already sent.')).toBeDefined();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/drafts');
@@ -493,7 +505,7 @@ describe('editing', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
-    await settle();
+    await answered(view);
     expect(view.calls.cancelled).toEqual([]);
     expect(
       view.getByText('This device couldn’t save the draft, so the message stays scheduled.'),
@@ -506,7 +518,7 @@ describe('sending now', () => {
     const view = await visit([scheduled(FIRST), scheduled(SECOND, { content: 'Another one' })]);
     await openTab(view);
     await person().click(within(rowAt(view, 0)).getByRole('button', { name: 'Send now' }));
-    await settle();
+    await answered(view);
     expect(view.calls.sentNow).toEqual([{ channelId: IDS.api, id: FIRST }]);
     expect(view.queryByText('Pool size to 20?')).toBeNull();
     expect(view.getByText('Another one')).toBeDefined();
@@ -528,7 +540,7 @@ describe('sending now', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Send now' }));
-    await settle();
+    await answered(view);
     expect(view.queryByText('Pool size to 20?')).toBeNull();
     await act(async () => {
       release();
@@ -540,7 +552,7 @@ describe('sending now', () => {
     const view = await visit([scheduled(FIRST)], { locale: 'tr' });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Şimdi gönder' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('api içinde gönderildi.')).toBeDefined();
   });
 
@@ -553,7 +565,7 @@ describe('sending now', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Send now' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('It was already sent.')).toBeDefined();
   });
 
@@ -577,7 +589,7 @@ describe('sending now', () => {
     );
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Send now' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('It couldn’t be sent: you are no longer in the channel.')).toBeDefined();
     expect(view.getByText('Pool size to 20?')).toBeDefined();
     expect(view.getByText('Failed: you are no longer in the channel')).toBeDefined();
@@ -589,7 +601,7 @@ describe('sending now', () => {
     });
     await openTab(view);
     await person().click(view.getByRole('button', { name: 'Send now' }));
-    await settle();
+    await answered(view);
     expect(view.getByText('Check your connection and try again.')).toBeDefined();
     expect(view.getByText('Pool size to 20?')).toBeDefined();
   });
@@ -617,7 +629,7 @@ describe('sending now', () => {
       release();
       await Promise.resolve();
     });
-    await settle();
+    await answered(view);
     expect(asked).toEqual([FIRST]);
   });
 });

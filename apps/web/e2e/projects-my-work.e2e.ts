@@ -131,27 +131,29 @@ test.describe('My work', () => {
   });
 
   test('the bar for chosen rows moves two items to a section at once and marks them done, as the server holds them', async ({
-    page,
-    signIn,
-    api,
-    tenant,
+    newcomer,
   }) => {
-    test.setTimeout(90_000);
-    const workItems = `/api/workspaces/${tenant.workspaceId}/work-items`;
-    const myWork = `/api/workspaces/${tenant.workspaceId}/my-work?state=open`;
-    // Alice's own work: the drag test beside it, run in parallel, lays out dogancan's rows by the pixel.
-    const me = tenant.userIds.alice;
+    // A person and a workspace of its own: a message to a shared person, written by a suite beside this one, leaves a toast that
+    // lies over the phone's sheet until it is dismissed (#2417).
+    const person = await newcomer('my-work-bulk');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'My work bulk',
+      slug: `my-work-bulk-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    const myWork = `/api/workspaces/${workspace.id}/my-work?state=open`;
+    const me = person.userId;
     const one = uniqueName('Teklif');
     const two = uniqueName('Fatura');
-    for (const title of [one, two]) await api('alice').post(workItems, { title, assigneeId: me });
+    for (const title of [one, two]) await person.api.post(workItems, { title, assigneeId: me });
     const sectionOf = async (title: string): Promise<string | null | undefined> => {
-      const read = await api('alice').get<Placed>(myWork);
+      const read = await person.api.get<Placed>(myWork);
       const item = read.data.find((each) => each.title === title);
       return item === undefined ? undefined : (read.placements[item.id]?.section ?? null);
     };
 
-    await signIn('alice');
-    await page.goto(`/w/${tenant.slug}/projects/mine`);
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
     await shellReady(page);
     const main = page.getByRole('main');
     const row = (title: string): Locator => main.locator('[data-item-row]', { hasText: title });
@@ -165,10 +167,14 @@ test.describe('My work', () => {
     const menu = page.getByRole('menu');
     await expect(menu).toContainText('Only you see where your items sit');
     await menu.getByRole('menuitem', { name: /Do later/ }).click();
-    await expect(page.getByText('Moved 2 items to Do later').first()).toBeVisible();
+    const moved = page.locator('.work-inverse', { hasText: 'Moved 2 items to Do later' });
+    await expect(moved).toBeVisible();
     await expect.poll(() => sectionOf(one)).toBe('later');
     await expect.poll(() => sectionOf(two)).toBe('later');
     await expect(bar).toHaveCount(0);
+    // Its toast is sent away: on a phone it would lie over the row until its twelve seconds are over.
+    await moved.getByRole('button', { name: 'Undo' }).press('Escape');
+    await expect(moved).toHaveCount(0);
 
     // On a phone: the row's sheet chooses it, a tap then chooses another, and the bar is a sheet of 44s along the foot.
     await page.setViewportSize({ width: 390, height: 844 });

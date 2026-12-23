@@ -372,7 +372,7 @@
     {
       "id": "new-row-tint",
       "gate": "constant",
-      "sites": ["NEW_ROW_TINT_MS = 1_200 in TreeView"],
+      "sites": ["NEW_ROW_TINT_MS = 1_200 in useNewRowTint"],
       "value": "1200ms",
       "reason": "The new row’s tint fades over 1.2s; no step holds it. Its motion moves onto the tokens in polish round 2’s motion PR.",
       "decision": "D-401"

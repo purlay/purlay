@@ -13,9 +13,9 @@
  * - **Each stage adds in place**: its last line adds an item to it; Close stage asks the server, whose refusal is said under it.
  *
  * This file puts the List together. What it does is in the hooks beside it, one a concern (`use-list-lines.ts`,
- * `use-list-choice.ts`, `use-cell-editing.ts`, …), and what a line is drawn as in `list-rows.tsx`. React runs effects in the order
- * their hooks are called, and the List counts on it: rows are measured and moved before an edit's end places the focus, and that
- * before a row that is gone hands it on (`useKeptPlace`). Move a call only with that in mind.
+ * `use-list-choice.ts`, `use-cell-editing.ts`, …), and what it draws in `list-grid.tsx` and `list-rows.tsx`. React runs effects
+ * in the order their hooks are called, and the List counts on it: rows are measured and moved before an edit's end places the
+ * focus, and that before a row that is gone hands it on (`useKeptPlace`). Move a call only with that in mind.
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
@@ -25,16 +25,11 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import {
-  WindowedRows,
-  type WindowedHead,
-  type WindowedRowsHandle,
-} from '../../../ui/windowed-rows';
+import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { usePhone } from '../../shell/narrow';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useProjectViewActions } from '../palette-places';
-import { BlockedTip } from '../parts/blocked-chip';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
@@ -45,19 +40,17 @@ import { BulkBar } from './bulk-bar';
 import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
 import type { ChosenSubject } from './chosen-menu';
 import { CloseStageDialog } from './close-stage-dialog';
-import { ADD_FIELD } from './list-columns';
 import { ListContextMenu } from './list-context-menu';
-import { EdgeCues } from './list-edge-cues';
-import { ListHeadRow } from './list-head';
-import { rowAfterGone, treeStep } from './list-moves';
+import { ListGrid } from './list-grid';
+import { rowAfterGone } from './list-moves';
 import { useListRefusalToasts } from './list-refusal-toasts';
 import type { ListRowParts } from './list-row-parts';
-import { DraggedCopy, drawRow } from './list-rows';
+import { DraggedCopy } from './list-rows';
 import { listDrag } from './manual-order';
 import type { ProjectViewProps, ProjectWork } from './project-views';
 import { chainAddress } from './sort-chain';
-import { headingAt, headingsOf } from './sticky-group';
-import { drawnOrderOf, keyOfLine } from './tree-lines';
+import { headingsOf } from './sticky-group';
+import { drawnOrderOf } from './tree-lines';
 import { useAddLines } from './use-add-lines';
 import { useCellEditing } from './use-cell-editing';
 import { useFocusBack } from './use-focus-back';
@@ -111,7 +104,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     edit: work.rights.edit && work.noProject === undefined,
   });
   const listColumns = useListColumns(view, work.fields, phone);
-  const { fieldColumns, columns, cellColumns, layout } = listColumns;
+  const { fieldColumns, columns } = listColumns;
   // Everyone a person's field may name: the members, and the people the project tells a guest of.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? NO_PEOPLE,
@@ -261,28 +254,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     handle,
     indexOf,
   });
-  // The box's head is drawn only where rows can be chosen and there is an item to choose.
-  const boxDrawn = work.rights.edit && lines.some((line) => line.kind === 'item');
-  const listHead = (drawn: readonly string[]): WindowedHead => ({
-    height: heights.head,
-    landing: 'title',
-    columns: [
-      ...(boxDrawn ? drawn : drawn.filter((column) => column !== 'check')),
-      ...(listColumns.addsField ? [ADD_FIELD] : []),
-    ],
-    render: (cell) => (
-      <ListHeadRow
-        drawn={drawn}
-        boxDrawn={boxDrawn}
-        cell={cell}
-        view={view}
-        actions={actions}
-        columns={listColumns}
-        choice={choice}
-        listBox={listBox}
-      />
-    ),
-  });
   const parts: ListRowParts = {
     work,
     view,
@@ -321,79 +292,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       )}
       style={phone && choosing ? { marginBottom: SHEET_HEIGHT } : undefined}
     >
-      <div
-        ref={listBox}
-        data-list-frame=""
-        data-choosing={choosing ? '' : undefined}
-        // Where some row of a phone's List opens, every row keeps a chevron's room before its title (`tree-row.tsx`, D-458).
-        data-nested={nested ? '' : undefined}
-        // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.
-        data-pinned={layout?.pinned === true ? '' : undefined}
-        style={
-          layout === null
-            ? undefined
-            : {
-                ['--cols' as string]: layout.template,
-                ['--list-frame' as string]: `${String(listColumns.frame)}px`,
-              }
-        }
-        className={cn(
-          'relative flex min-h-0 flex-col',
-          // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
-          drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
-        )}
-      >
-        <BlockedTip root={listBox} entryOf={(itemId) => work.blockedBy.get(itemId)} />
-        <WindowedRows
-          // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-429).
-          role="treegrid"
-          label={label}
-          multiselectable={work.rights.edit ? true : undefined}
-          colCount={columns?.length}
-          minWidth={layout?.width}
-          pinnedWidth={layout?.pinned === true ? layout.pinnedWidth : undefined}
-          {...(columns === null ? {} : { head: listHead(columns) })}
-          // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
-          insetBottom={choosing && !phone ? heights.bulkBar : 0}
-          foot={foot}
-          stuck={
-            columns === null
-              ? undefined
-              : {
-                  height: heights.heading,
-                  headOf: (index) => headingAt(headings, index),
-                  render: heldHeading,
-                }
-          }
-          rows={shown}
-          rowHeight={heights.rowHeight}
-          heightOf={heights.heightOf}
-          flowWhenShort={phone}
-          fit
-          handle={handle}
-          rowKey={keyOfLine}
-          // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
-          cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
-          moveFrom={(key, at) => {
-            const { to, turn } = treeStep(key, at, {
-              lines: shown,
-              headings,
-              grouped: view.grouping !== null,
-              hasCells: cellColumns !== null,
-              index: indexOf.current,
-            });
-            if (turn?.line.kind === 'group') toggleGroup(turn.line, turn.open);
-            else if (turn !== undefined) open(turn.line, turn.open);
-            return to;
-          }}
-          renderRow={(drawn, attributes, index, stopCell) =>
-            drawRow(drawn, attributes, index, stopCell, parts)
-          }
-        />
-        {layout === null ? null : (
-          <EdgeCues pinnedWidth={layout.pinned ? layout.pinnedWidth : null} />
-        )}
-      </div>
+      <ListGrid
+        label={label}
+        parts={parts}
+        columns={listColumns}
+        listBox={listBox}
+        indexOf={indexOf}
+        nested={nested}
+        foot={foot}
+        heldHeading={heldHeading}
+      />
       {carrying === null ? null : (
         <DraggedCopy
           state={carrying}

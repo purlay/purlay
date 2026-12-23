@@ -21,6 +21,16 @@ import type { ListFolds } from './use-list-folds';
 import type { ListLines } from './use-list-lines';
 import type { RowMotion } from './use-row-motion';
 
+/** The longest key's figures, from every item of the project (a filtered row's number counts), so a filter leaves the column as it was. */
+const useKeyDigits = (work: ProjectWork): number =>
+  useMemo(
+    () =>
+      String(
+        (work.allItems ?? work.items).reduce((highest, item) => Math.max(highest, item.number), 0),
+      ).length,
+    [work.allItems, work.items],
+  );
+
 export const useRowContext = ({
   work,
   actions,
@@ -95,14 +105,7 @@ export const useRowContext = ({
     (): ProjectWork => latest.current.work,
     [work.project, work.members, work.today, work.rights, work.labels, work.fields],
   );
-  // The longest key's figures, from every item of the project (a filtered row's number counts), so a filter leaves the column as it was.
-  const keyDigits = useMemo(
-    () =>
-      String(
-        (work.allItems ?? work.items).reduce((highest, item) => Math.max(highest, item.number), 0),
-      ).length,
-    [work.allItems, work.items],
-  );
+  const keyDigits = useKeyDigits(work);
   return useMemo(
     (): RowContext => ({
       work: rowWork,

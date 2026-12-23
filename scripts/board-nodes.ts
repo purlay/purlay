@@ -33,6 +33,7 @@ export interface IssueRow {
   readonly updatedAt: string;
   readonly type: string | null;
   readonly milestone: string | null;
+  readonly milestoneState: 'open' | 'closed' | null;
   readonly labels: readonly string[];
   readonly assignees: readonly string[];
   /** The organization's fields that have a value; null is the value of one that is no single choice. */
@@ -64,6 +65,7 @@ export const issueOf = (
     priority: field('Priority'),
     effort: field('Effort'),
     milestone: row.milestone,
+    milestoneClosed: row.milestoneState === 'closed',
     labels: row.labels,
     assignees: row.assignees,
     waitsOn: waitsOn.length === 0 && row.openBlockers > 0 ? [UNREADABLE_BLOCKER] : waitsOn,

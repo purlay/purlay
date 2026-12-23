@@ -25,9 +25,16 @@ export const stagesFor = (issues: readonly BoardIssue[]): Map<number, Stage | nu
     issues.filter((i) => i.state === 'OPEN').map((i) => [i.number, isEpic(i) ? null : stageOf(i)]),
   );
 
-/** The lowest version that still has open work. A milestone that is not a version is no turn's. */
+/** In no version, or left in one whose milestone is closed: no turn comes for it. */
+const isUnscheduled = (i: BoardIssue): boolean => i.milestone === null || i.milestoneClosed;
+
+/** The lowest version still to come that has open work. A milestone that is not a version is no turn's. */
 const currentMilestone = (issues: readonly BoardIssue[]): string =>
-  lowestVersion(open(issues).map((i) => i.milestone)) ?? '';
+  lowestVersion(
+    open(issues)
+      .filter((i) => !isUnscheduled(i))
+      .map((i) => i.milestone),
+  ) ?? '';
 
 const head = (i: BoardIssue): string => `  #${String(i.number).padEnd(4)} ${i.title}`;
 const labelsOf = (i: BoardIssue): string => i.labels.join(' ');
@@ -74,7 +81,6 @@ export const render = (issues: readonly BoardIssue[], now: Date): string => {
     );
 
   const inCurrent = (i: BoardIssue): boolean => i.milestone === milestone;
-  const unscheduled = (i: BoardIssue): boolean => i.milestone === null;
 
   return [
     `\nMilestone ${milestone === '' ? '(none)' : milestone} — ${String(mine.length)} open`,
@@ -82,8 +88,8 @@ export const render = (issues: readonly BoardIssue[], now: Date): string => {
     ...section('IN PROGRESS', inProgress),
     ...ready(`READY IN ${milestone}`, inCurrent),
     ...blocked(`BLOCKED IN ${milestone}`, inCurrent),
-    ...ready('UNSCHEDULED READY', unscheduled),
-    ...blocked('UNSCHEDULED BLOCKED', unscheduled),
+    ...ready('UNSCHEDULED READY', isUnscheduled),
+    ...blocked('UNSCHEDULED BLOCKED', isUnscheduled),
     '',
   ].join('\n');
 };

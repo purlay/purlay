@@ -148,6 +148,11 @@ jobs:
   # not after `deploy`, which succeeds on every push and publishes on few.
   milestones:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # One at a time, or a run started by hand beside the daily one could add a second comment. In no other
+    # job's group: an event's run there would take the place of this one while it waits.
+    concurrency:
+      group: released-versions
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

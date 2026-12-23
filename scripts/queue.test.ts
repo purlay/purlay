@@ -90,6 +90,21 @@ describe('render', () => {
     },
   );
 
+  test('a version whose milestone is closed is not the current one, and what is open in it is unscheduled', () => {
+    const left = { milestone: 'v0.19.0', milestoneClosed: true };
+    const text = render(
+      [
+        issue({ number: 1, ...left }),
+        issue({ number: 2, ...left, waitsOn: ['#1'] }),
+        issue({ number: 3, milestone: 'v0.20.0' }),
+      ],
+      NOW,
+    );
+    expect(text).toContain('Milestone v0.20.0 ');
+    expect(text).toContain('UNSCHEDULED READY (1)\n  #1 ');
+    expect(text).toContain('UNSCHEDULED BLOCKED (1)\n  #2 ');
+  });
+
   test('lists what is ready with the most urgent first, and says the priority', () => {
     const text = render(
       [

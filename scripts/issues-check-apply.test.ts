@@ -37,25 +37,38 @@ case "$*" in
 esac
 `;
 
+writeFileSync(join(folder, 'gh'), STUB);
+chmodSync(join(folder, 'gh'), 0o755);
+
+const check = (arg: string, listed: readonly string[]): Bun.SyncSubprocess<'pipe', 'pipe'> => {
+  writeFileSync(join(folder, 'issues'), listed.map((line) => `${line}\n`).join(''));
+  return Bun.spawnSync(['bun', '--no-env-file', join(import.meta.dir, 'issues-check.ts'), arg], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: {
+      PATH: `${folder}:${process.env['PATH'] ?? ''}`,
+      ANSWERS: folder,
+      GITHUB_ACTIONS: 'true',
+      GH_TOKEN: 'workflow',
+    },
+  });
+};
+
+test('a number no open issue has is refused, not counted as an issue that lacks nothing', () => {
+  const run = check('99999', [row(7, 'seven')]);
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr.toString()).toBe('there is no issue #99999 that is open\n');
+  expect(run.stdout.toString()).toBe('');
+});
+
 test('an issue that two pages of the list hold gets one comment and counts once', () => {
   // The list is by page number: an issue opened between two requests moves the last of a page to the next.
-  const lines = [row(8, 'eight'), row(7, 'seven'), row(7, 'seven'), row(6, 'six')];
-  writeFileSync(join(folder, 'issues'), lines.map((line) => `${line}\n`).join(''));
-  writeFileSync(join(folder, 'gh'), STUB);
-  chmodSync(join(folder, 'gh'), 0o755);
-  const run = Bun.spawnSync(
-    ['bun', '--no-env-file', join(import.meta.dir, 'issues-check.ts'), '--comment'],
-    {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: {
-        PATH: `${folder}:${process.env['PATH'] ?? ''}`,
-        ANSWERS: folder,
-        GITHUB_ACTIONS: 'true',
-        GH_TOKEN: 'workflow',
-      },
-    },
-  );
+  const run = check('--comment', [
+    row(8, 'eight'),
+    row(7, 'seven'),
+    row(7, 'seven'),
+    row(6, 'six'),
+  ]);
   expect(run.stderr.toString()).toBe('');
   expect(run.stdout.toString()).toContain('3 of 3 open issues lack something');
   expect(readFileSync(join(folder, 'commented'), 'utf8')).toBe('6\n7\n8\n');

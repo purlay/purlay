@@ -998,6 +998,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/install-browser-attempts.test.ts'],
   },
   {
+    id: 'issues-check-lets-a-closed-version-hold-work',
+    why: 'an open issue in a version that is out is said to lack nothing, and no turn ever comes for it (D-474)',
+    file: 'scripts/board-rules.ts',
+    find: 'return milestoneClosed ?',
+    replace: 'return false ?',
+    tests: ['scripts/issues-check.test.ts'],
+  },
+  {
     id: 'issues-check-lets-a-version-before-its-blockers-go',
     why: 'an issue is planned for a version it cannot be done in, because what it waits on comes later, and nobody is told (D-474)',
     file: 'scripts/board-rules.ts',
@@ -1238,6 +1246,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release-publish.test.ts'],
   },
   {
+    id: 'queue-takes-a-closed-version-for-the-current-one',
+    why: 'one issue left in a version that is out hides the whole version under way from the queue (D-474)',
+    file: 'scripts/queue-render.ts',
+    find: 'i.milestone === null || i.milestoneClosed',
+    replace: 'i.milestone === null',
+    tests: ['scripts/queue.test.ts'],
+  },
+  {
     id: 'queue-takes-any-milestone-for-a-version',
     why: 'an issue planned for no version passes as planned, and its milestone is offered as the version under way (D-474)',
     file: 'scripts/board-rules.ts',
@@ -1289,8 +1305,8 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'release-closes-a-milestone-with-open-issues',
     why: "a released version's milestone is closed over work still open in it, which no later version then holds (D-474)",
     file: 'scripts/release-milestone-run.ts',
-    find: 'openIssues === 0',
-    replace: 'openIssues >= 0',
+    find: '!closed && openIssues === 0',
+    replace: '!closed && openIssues >= 0',
     tests: ['scripts/release-milestone.test.ts'],
   },
   {
@@ -1316,6 +1332,14 @@ export const SCRIPTS: readonly Mutation[] = [
     find: 'if (!newer(wanted, base))',
     replace: 'if (false)',
     tests: ['scripts/release.test.ts'],
+  },
+  {
+    id: 'release-hands-a-patch-what-is-left',
+    why: 'the issues a version left open fill the next patch, which holds only what a person chose for it (D-474)',
+    file: 'scripts/board-rules.ts',
+    find: "isVersion(milestone) && milestone.endsWith('.0')",
+    replace: 'isVersion(milestone)',
+    tests: ['scripts/release-milestone.test.ts', 'scripts/file-issue.test.ts'],
   },
   {
     id: 'release-ignores-a-bundle-that-failed',
@@ -1372,6 +1396,14 @@ export const SCRIPTS: readonly Mutation[] = [
     find: "['git', ['branch', '-D', branch]],",
     replace: '',
     tests: ['scripts/release.test.ts'],
+  },
+  {
+    id: 'release-leaves-what-a-closed-milestone-holds',
+    why: 'an issue opened again in a version that is out is never handed over, because its milestone is closed (D-474)',
+    file: 'scripts/release-milestone-run.ts',
+    find: 'milestones.filter(({ title }) => released.includes(title))',
+    replace: 'milestones.filter(({ title, closed }) => !closed && released.includes(title))',
+    tests: ['scripts/release-milestone.test.ts', 'scripts/release-milestone-apply.test.ts'],
   },
   {
     id: 'release-leftovers-lets-a-late-entry-through',

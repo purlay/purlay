@@ -21,6 +21,8 @@ export interface BoardIssue {
   /** The organization's Effort field: how big the work is (CONTRIBUTING §7). */
   readonly effort: string | null;
   readonly milestone: string | null;
+  /** A closed milestone is a version that is out, or was given up: nothing is done in it any more. */
+  readonly milestoneClosed: boolean;
   readonly labels: readonly string[];
   readonly assignees: readonly string[];
   /** The open issues this one is "blocked by" on GitHub: `#5`, or `owner/name#5` for another repository's. */
@@ -81,12 +83,23 @@ const byVersion = (a: string, b: string): number => a.localeCompare(b, 'en', { n
 export const lowestVersion = (milestones: readonly (string | null)[]): string | undefined =>
   milestones.filter(isVersion).sort(byVersion).at(0);
 
-/** The next version after this one among the milestones. */
-export const versionAfter = (
-  version: string,
-  milestones: readonly (string | null)[],
-): string | undefined =>
-  lowestVersion(milestones.filter((other) => isVersion(other) && byVersion(other, version) > 0));
+/** The versions a script may put work in. A patch holds what a person chose for it and nothing else (D-474). */
+const forAnyWork = (milestones: readonly string[]): string[] =>
+  milestones.filter((milestone) => isVersion(milestone) && milestone.endsWith('.0'));
+
+/** The version under way among the milestones, for work a script opens. */
+export const versionUnderWay = (milestones: readonly string[]): string | undefined =>
+  lowestVersion(forAnyWork(milestones));
+
+/** The version after this one among the milestones, for work this one left. */
+export const versionAfter = (version: string, milestones: readonly string[]): string | undefined =>
+  versionUnderWay(milestones.filter((other) => byVersion(other, version) > 0));
+
+/** What the issue still needs to be planned for a version. */
+const unplanned = ({ milestone, milestoneClosed }: BoardIssue): string[] => {
+  if (!isVersion(milestone)) return ['a milestone that is a version (`v1.2.3`)'];
+  return milestoneClosed ? [`a version still to come (${milestone} is closed)`] : [];
+};
 
 const WEIGHTS = new Set([...PRIORITIES, ...EFFORTS].map((value) => value.toLowerCase()));
 
@@ -106,7 +119,7 @@ export const missingFrom = (issue: BoardIssue): string[] => {
   return [
     ...(ISSUE_TYPES.includes(issue.type ?? '') ? [] : [`a type (${eitherOf(ISSUE_TYPES)})`]),
     ...unweighed(issue),
-    ...(isVersion(issue.milestone) ? [] : ['a milestone that is a version (`v1.2.3`)']),
+    ...unplanned(issue),
     ...(known.length === 0 ? ['a label (one to three)'] : []),
     ...(known.length > MOST_LABELS
       ? [`at most three labels (it has ${String(known.length)})`]

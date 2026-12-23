@@ -43,6 +43,7 @@ describe('issueOf', () => {
     updatedAt: '2026-12-23T00:00:00Z',
     type: 'Task',
     milestone: 'v0.20.0',
+    milestoneState: 'open',
     labels: ['ci'],
     assignees: ['a'],
     fields: [
@@ -63,6 +64,7 @@ describe('issueOf', () => {
       priority: 'Low',
       effort: 'High',
       milestone: 'v0.20.0',
+      milestoneClosed: false,
       labels: ['ci'],
       assignees: ['a'],
       waitsOn: [],
@@ -75,6 +77,12 @@ describe('issueOf', () => {
   test('a field nobody set is none, and a closed issue is closed', () => {
     const issue = issueOf({ ...row, state: 'closed', fields: [] }, [], [], OWN);
     expect([issue.priority, issue.effort, issue.state]).toEqual([null, null, 'CLOSED']);
+  });
+
+  test('a closed milestone is told from an open one, and from none', () => {
+    const closed = (milestoneState: IssueRow['milestoneState']): boolean =>
+      issueOf({ ...row, milestoneState }, [], [], OWN).milestoneClosed;
+    expect([closed('closed'), closed('open'), closed(null)]).toEqual([true, false, false]);
   });
 
   test('an issue GitHub counts an open blocker of waits, even if the blocker is not named', () => {

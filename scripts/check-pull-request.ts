@@ -23,7 +23,10 @@
  */
 import { CROSS_CUTTING_LABELS } from './issue-labels';
 
-/** Never about a task's area, and allowed in every task: tests, documents and generated files. */
+/**
+ * Never about a task's area, and allowed in every task: tests, documents, generated files, and the records that name
+ * places in the code of every area (the mutations, the design exceptions), which change when that code moves.
+ */
 const UNMETERED = [
   /\.test\.tsx?$/,
   /^docs\//,
@@ -33,6 +36,8 @@ const UNMETERED = [
   /^packages\/tokens\/src\/generated\//,
   /^\.env\.example$/,
   /(^|\/)package\.json$/,
+  /^scripts\/mutations\//,
+  /^packages\/tokens\/exceptions\.json$/,
 ];
 
 /**

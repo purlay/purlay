@@ -115,13 +115,13 @@ export const revokeServerUserSessions = async (
     .executeTakeFirst();
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
-  const ended = await revokeAllSessions(tx, userId);
+  // The trail first: its row names the session that asked, which is one of these when the account is one's own.
   await recordServerAudit(tx, clock, {
     actorUserId: admin.userId,
     action: 'server.sessions_revoked',
     targetUserId: userId,
   });
-  return ended;
+  return await revokeAllSessions(tx, userId);
 };
 
 /**

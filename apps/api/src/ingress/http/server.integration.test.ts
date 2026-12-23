@@ -2649,6 +2649,38 @@ describe('integration — server administration inventory', () => {
     expect((await trail(server)).map((entry) => entry.action)).toContain('server.sessions_revoked');
   });
 
+  test('an administrator ends every session of their own, the one that asks included, and it is on the trail', async () => {
+    const server = await aServer();
+    const asked = await call(
+      server,
+      'POST',
+      `/api/server/users/${server.admin.userId}/revoke-sessions`,
+      { cookie: server.admin.cookie, body: {} },
+    );
+    expect(asked.status).toBe(204);
+    const left = await server.db
+      .selectFrom('sessions')
+      .select('id')
+      .where('user_id', '=', server.admin.userId)
+      .execute();
+    expect(left).toEqual([]);
+    // The session it was done with is gone, so the entry names who did it and to whom, and no session.
+    const entries = await server.db
+      .selectFrom('server_audit_log')
+      .select(['actor_user_id', 'target_user_id', 'session_id'])
+      .where('action', '=', 'server.sessions_revoked')
+      .execute();
+    expect(entries).toEqual([
+      {
+        actor_user_id: server.admin.userId,
+        target_user_id: server.admin.userId,
+        session_id: null,
+      },
+    ]);
+    const after = await call(server, 'GET', '/api/me', { cookie: server.admin.cookie });
+    expect(after.status).toBe(401);
+  });
+
   test('overview and jobs use live metadata and do not expose stored raw errors or credentials', async () => {
     const server = await aServer({ noWorkspace: true });
     const cookie = server.admin.cookie;

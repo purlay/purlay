@@ -5795,6 +5795,8 @@ export const en = {
   'admin.confirmRevoke':
     '{name} will lose server administration access. Workspace roles stay the same.',
   'admin.confirmSessions': 'Every active session for {name} will end. They can sign in again.',
+  'admin.confirmSessions.own':
+    'Every active session of yours will end, this browser’s too. You will need to sign in again.',
   'admin.confirmTwoFactorOff':
     '{name} will sign in without a code, and their backup codes stop working. Make sure it is really them who asked.',
   'admin.confirmSuspend': '{name} will be signed out and unable to sign in until restored.',

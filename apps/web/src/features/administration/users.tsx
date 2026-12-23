@@ -14,8 +14,20 @@ import { useSession } from '../session/session';
 import { keys } from '../../data/keys';
 import { AccountActions, type AccountAction } from './account-actions';
 import { useAdministrationClient } from './context';
+import { useEndOwnSessions } from './own-sessions';
 import { Empty, Facts, Pagination, QueryState, usePages } from './parts';
 import { BatchApprovals } from './batch-approvals';
+
+/** What the dialog says before an action is taken. */
+const CONFIRMATIONS = {
+  approve: 'admin.confirmApprove',
+  deny: 'admin.confirmDeny',
+  grant: 'admin.confirmGrant',
+  revoke: 'admin.confirmRevoke',
+  endSessions: 'admin.confirmSessions',
+  twoFactorOff: 'admin.confirmTwoFactorOff',
+  suspend: 'admin.confirmSuspend',
+} as const satisfies Record<AccountAction, string>;
 
 export const Users = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -169,6 +181,7 @@ const UserList = ({
   const { t } = useI18n();
   const pages = usePages();
   const session = useSession();
+  const endOwnSessions = useEndOwnSessions();
   const queries = useQueryClient();
   const providers = useServerClient();
   const query = useQuery({
@@ -197,6 +210,17 @@ const UserList = ({
   const refresh = async (): Promise<void> => {
     await queries.invalidateQueries({ queryKey: keys.server });
     await queries.invalidateQueries({ queryKey: keys.me });
+  };
+  const endsOwn = ({ user, action }: { user: ServerUser; action: AccountAction }): boolean =>
+    action === 'endSessions' && user.id === session.user.id;
+  const leave = async (): Promise<void> => {
+    working(true);
+    try {
+      await endOwnSessions();
+    } catch (error) {
+      setFailure(error);
+      working(false);
+    }
   };
   const change = async (user: ServerUser, action: AccountAction | 'restore'): Promise<void> => {
     if (busy) return;
@@ -311,22 +335,9 @@ const UserList = ({
         description={
           asking === null
             ? ''
-            : t(
-                asking.action === 'approve'
-                  ? 'admin.confirmApprove'
-                  : asking.action === 'deny'
-                    ? 'admin.confirmDeny'
-                    : asking.action === 'grant'
-                      ? 'admin.confirmGrant'
-                      : asking.action === 'revoke'
-                        ? 'admin.confirmRevoke'
-                        : asking.action === 'endSessions'
-                          ? 'admin.confirmSessions'
-                          : asking.action === 'twoFactorOff'
-                            ? 'admin.confirmTwoFactorOff'
-                            : 'admin.confirmSuspend',
-                { name: asking.user.displayName },
-              )
+            : endsOwn(asking)
+              ? t('admin.confirmSessions.own')
+              : t(CONFIRMATIONS[asking.action], { name: asking.user.displayName })
         }
         closeLabel={t('common.close')}
         footer={
@@ -344,7 +355,8 @@ const UserList = ({
               variant="danger"
               busy={busy}
               onClick={() => {
-                if (asking !== null) void change(asking.user, asking.action);
+                if (asking === null) return;
+                void (endsOwn(asking) ? leave() : change(asking.user, asking.action));
               }}
             >
               {t('admin.confirm')}

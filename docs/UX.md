@@ -1909,7 +1909,8 @@ choices follow refreshed settings until an unsaved edit is made.
   accounts* with the logins typed, comma-separated, held to GitHub's login rule before they are sent and
   by the server after; **Save** is enabled only when something changed.
 - **Accounts** are not here: suspending and lifting an account is the console's Users page (D-233, D-278); the card
-  this page had is removed (D-354).
+  this page had is removed (D-354). There, *Sign out everywhere* on the administrator's own row says before it is done
+  that this browser is signed out too, and then goes to sign-in.
 
 **Disconnecting asks first.** The dialog names what stops. When no other way for people to sign in would
 remain — the page knows from which of GitHub, single sign-on and the mail server serve — it says so **before** the button

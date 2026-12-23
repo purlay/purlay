@@ -5701,6 +5701,8 @@ export const tr = {
   'admin.confirmRevoke':
     '{name}, sunucu yönetimine erişimini kaybedecek. Çalışma alanı rolleri korunur.',
   'admin.confirmSessions': '{name} için tüm açık oturumlar kapatılacak. Yeniden oturum açabilir.',
+  'admin.confirmSessions.own':
+    'Bu tarayıcıdaki de içinde olmak üzere tüm açık oturumlarınız kapatılacak. Yeniden oturum açmanız gerekecek.',
   'admin.confirmTwoFactorOff':
     '{name} oturum açarken artık kod girmeyecek ve yedek kodları işe yaramayacak. İsteyenin gerçekten bu kişi olduğundan emin olun.',
   'admin.confirmSuspend':

@@ -26,7 +26,8 @@ const people = (...users: (typeof ME)[]): { user: typeof ME }[] => users.map((us
 
 const openPeople = async (view: ChannelView): Promise<HTMLElement> => {
   await person().click(view.getByRole('button', { name: 'Add people' }));
-  return view.getByRole('dialog', { name: /Add people to/ });
+  // The dialog is a chunk of its own: a cold one lands after the click has settled.
+  return await view.findByRole('dialog', { name: /Add people to/ });
 };
 
 describe('the button', () => {
@@ -212,8 +213,7 @@ describe('the list', () => {
       locale: 'tr',
     });
     await person().click(view.getByRole('button', { name: 'Kişi ekle' }));
-    await settle();
-    const dialog = view.getByRole('dialog', { name: '#api kanalına kişi ekle' });
+    const dialog = await view.findByRole('dialog', { name: '#api kanalına kişi ekle' });
     expect(within(dialog).getByRole('button', { name: 'Ekle' })).toBeDefined();
     view.unmountAll();
   });

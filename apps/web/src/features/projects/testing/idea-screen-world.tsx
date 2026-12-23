@@ -59,7 +59,14 @@ export const openIdeas = async (
   /** `strict`: under StrictMode, as the app runs in dev (mounted, unmounted, mounted again). */
   options: { readonly viewer?: IdeasViewer; readonly strict?: boolean } = {},
 ): Promise<{ readonly view: Awaited<ReturnType<typeof renderApp>>; readonly sent: IdeasSent }> => {
-  await import('../ideas/ideas-screen');
+  // The screen and the parts it loads on demand, read before it is drawn: `settle` waits a fixed number of turns, and a cold
+  // chunk can take more.
+  await Promise.all([
+    import('../ideas/ideas-screen'),
+    import('../ideas/convert-dialog'),
+    import('../ideas/lifecycle-view'),
+    import('../ideas/review-session'),
+  ]);
   const sent: IdeasSent = { captures: [], scores: [], decisions: [], undone: [] };
   // The ideas a capture made are known to the server from then on.
   const captured: Idea[] = [];

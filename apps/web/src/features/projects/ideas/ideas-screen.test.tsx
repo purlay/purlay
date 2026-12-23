@@ -163,6 +163,57 @@ describe('Fikirler, when the server answers otherwise', () => {
     view.unmount();
   });
 
+  describe('a decision answered after the person has moved on (#2248)', () => {
+    const idea = anIdea({ title: 'Geç yanıtlanan' });
+    const other = anIdea({ title: 'Sonraki fikir', number: 2 });
+
+    /** Bekleyen with `idea` open and a Yap sent, which the server answers when `answer` is called. */
+    const sent = async (): Promise<{
+      view: Awaited<ReturnType<typeof open>>['view'];
+      answer: () => Promise<void>;
+    }> => {
+      const { promise, resolve } = Promise.withResolvers<IdeaChange>();
+      const { view } = await open([idea, other], { decideIdea: () => promise }, `?idea=${idea.id}`);
+      await press('y');
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      return {
+        view,
+        answer: async (): Promise<void> => {
+          resolve({
+            idea: { ...idea, state: { status: 'decided', decision: aDecision('do') } },
+            eventId: '0190a000-0000-7000-8000-00000000e004',
+          });
+          await settle();
+        },
+      };
+    };
+
+    test('leaves them where they went', async () => {
+      const { view, answer } = await sent();
+      const { history } = view.world;
+      await act(async () => {
+        history.push('/w/acme/elsewhere');
+        history.push('/w/acme/elsewhere/on');
+        history.back();
+        await Promise.resolve();
+      });
+      await settle();
+      await answer();
+      expect(history.read().pathname).toBe('/w/acme/elsewhere');
+      view.unmount();
+    });
+
+    test('keeps the other idea they opened meanwhile', async () => {
+      const { view, answer } = await sent();
+      fireEvent.click(must(document.querySelector(`[data-idea-row="${other.id}"]`)));
+      await settle();
+      await answer();
+      expect(view.world.history.read().search).toContain(other.id);
+      view.unmount();
+    });
+  });
+
   describe('a Yap’s moment (D-468)', () => {
     let animations: ReturnType<typeof holdingAnimations>;
     beforeEach(() => {

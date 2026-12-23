@@ -246,7 +246,7 @@ const CHEAP_GUARDS = [
   'packages/db/src/migration-safety.test.ts',
   'packages/db/src/migration-sets.test.ts',
   'packages/db/src/migrations.test.ts',
-  'packages/db/src/data-map.test.ts',
+  'scripts/data-map.test.ts',
   'scripts/mutations.test.ts',
 ] as const;
 
@@ -266,6 +266,9 @@ const LISTING_SUITES = [
   'apps/api/src/ingress/http/find.integration.test.ts',
 ] as const;
 
+/** The placeholder guard, which must fail on the copy: it names what the author still owes. */
+const LEFTOVERS_GUARD = 'apps/api/src/testing/scaffold-leftovers.test.ts';
+
 const generate = (id: string, ...flags: string[]): Ran =>
   run(['bun', '--no-env-file', 'apps/api/src/testing/module-new.ts', id, ...flags]);
 
@@ -282,6 +285,12 @@ describe('integration: the paved road of a new module', () => {
       const second = generate('yy', '--optional', 'zz');
       expect(second.output).toContain('edit  docs/CONFIG.md');
       expect(second.code).toBe(0);
+      // `bun test` passes over a path that names no file while others do, so a suite that was moved would just stop running.
+      expect(
+        [...CHEAP_GUARDS, ...WEB_SUITES, ...LISTING_SUITES, LEFTOVERS_GUARD].filter(
+          (suite) => !existsSync(join(COPY, suite)),
+        ),
+      ).toEqual([]);
       writeDeclarations();
       run(['bunx', 'prettier', '--write', 'packages/types/src/zz.ts', 'apps/api/src/features']);
       run(['git', 'add', '-A']);
@@ -356,7 +365,8 @@ describe('integration: the paved road of a new module', () => {
         'bun',
         '--no-env-file',
         'test',
-        'apps/api/src/testing/scaffold-leftovers.test.ts',
+        // A path that names no file would fail too, and pass for the guard: that it is there is asserted above.
+        LEFTOVERS_GUARD,
       ]);
       expect(leftovers.code).not.toBe(0);
       const owed = run(['git', 'grep', '-n', '-F', ['<<', 'FILL', '>>'].join(''), '--', 'docs'])

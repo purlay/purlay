@@ -21,7 +21,10 @@ const RETIRED_ISSUES: MigrationSet = {
   id: 'issues',
   directory: join(import.meta.dir, 'testing/retired-issues-set'),
 };
+/** A workspace's worth of issues, for the test that reads every one back after the upgrade. */
 const SEEDED_ISSUES = 10_000;
+/** Every mix of title, body, assignee and state the seed makes, once (5 × 7 × 3 × 2): for a test that is not about volume. */
+const EVERY_MIX_OF_ISSUES = 210;
 /** Each test makes and migrates databases on a server other files also use. */
 const MIGRATING_MS = 120_000;
 
@@ -43,14 +46,15 @@ const urlOf = (name: string): string => {
   return url.toString();
 };
 
-const scratch = async (): Promise<Kysely<unknown>> => {
+/** A database of its own: empty, or a copy of `template`, which nothing may be connected to. */
+const scratch = async (template = 'template1'): Promise<Kysely<unknown>> => {
   const name = cloneDatabaseName(
     databaseNameFromUrl(process.env['DATABASE_URL'] ?? ''),
     crypto.randomUUID().replaceAll('-', '').slice(0, 12),
   );
   const admin = open('postgres');
   try {
-    await sql`create database ${sql.id(name)}`.execute(admin);
+    await sql`create database ${sql.id(name)} template ${sql.id(template)}`.execute(admin);
   } finally {
     await admin.destroy();
   }
@@ -60,6 +64,18 @@ const scratch = async (): Promise<Kysely<unknown>> => {
 
 /** The name of the last database `scratch` made, for a command that opens it by its address. */
 const lastScratch = (): string => databases[databases.length - 1] ?? '';
+
+/** Copies of a database that is made once, by the first test that asks, and closed so that it can be copied. */
+const copiesOf = (make: () => Promise<Kysely<unknown>>): (() => Promise<Kysely<unknown>>) => {
+  let made: Promise<string> | undefined;
+  const makeOnce = async (): Promise<string> => {
+    const db = await make();
+    const name = lastScratch();
+    await db.destroy();
+    return name;
+  };
+  return async () => await scratch(await (made ??= makeOnce()));
+};
 
 const migrated = async (
   db: Kysely<unknown>,
@@ -75,11 +91,22 @@ const migrated = async (
 };
 
 /**
- * Three people (one of them erased, as the core erases: no assignment left, the account anonymised) and ten thousand issues
+ * The core and chat, migrated once for the file: what every database here has before the projects set. No projects migration
+ * is in it, so each test still runs the ones it is about, by the migrator, on its own data. The tests of a database that
+ * starts from nothing use `scratch`.
+ */
+const withChat = copiesOf(async () => {
+  const db = await scratch();
+  await migrated(db, setsNamedBy('chat'));
+  return db;
+});
+
+/**
+ * Three people (one of them erased, as the core erases: no assignment left, the account anonymised) and as many issues as asked,
  * made in SQL: titles cycling Turkish dotted and dotless letters, an emoji and a title of the longest length; bodies empty
  * and of the longest length; a third assigned, a tenth done, a fifth made by the erased account.
  */
-const seedIssues = async (db: Kysely<unknown>): Promise<void> => {
+const seedIssues = async (db: Kysely<unknown>, count: number): Promise<void> => {
   await sql`
     insert into users (id, email, username, display_name) values
       ('00000000-0000-7000-8000-00000000a001', 'ayse@example.test', 'ayse', 'Ayşe Yılmaz'),
@@ -104,7 +131,7 @@ const seedIssues = async (db: Kysely<unknown>): Promise<void> => {
                 else '00000000-0000-7000-8000-00000000a001'::uuid end,
            timestamptz '2026-01-01T00:00:00Z' + n * interval '1 minute',
            timestamptz '2026-01-01T00:00:00Z' + n * interval '2 minutes'
-    from generate_series(1, ${SEEDED_ISSUES}) as n`.execute(db);
+    from generate_series(1, ${count}) as n`.execute(db);
 };
 
 interface Digest {
@@ -178,18 +205,19 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 describe('integration: issues become work items', () => {
-  /** A database as the last release left it: the core and the issues set applied, ten thousand issues in it. */
-  const lastRelease = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+  /** A database as the last release left it: the core and the issues set applied, and that many issues in it. */
+  const lastReleaseWith = async (issues: number): Promise<Kysely<unknown>> => {
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), RETIRED_ISSUES]);
-    await seedIssues(db);
+    await seedIssues(db, issues);
     return db;
   };
+  const lastRelease = copiesOf(async () => await lastReleaseWith(EVERY_MIX_OF_ISSUES));
 
   test(
     'every issue is a work item with the same words, state, people and times',
     async () => {
-      const db = await lastRelease();
+      const db = await lastReleaseWith(SEEDED_ISSUES);
       try {
         const before = await digestOf(db, 'issues', 'status');
         expect(before.rows).toBe(SEEDED_ISSUES);
@@ -360,7 +388,7 @@ describe("integration: an item's place in a project", () => {
 
   /** Two projects of one workspace, each with a type and a container type, and an open and a done status. */
   const twoProjects = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, setsNamedBy('chat,projects'));
     await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
       db,
@@ -622,7 +650,7 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
 
   /** A database at `0005` with a stage holding a task, and a done item with no project edited after it was done. */
   const beforeDepth = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), firstMilestone()]);
     await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
       db,
@@ -841,7 +869,7 @@ describe('integration: who last changed an item (D-366, design §6.25)', () => {
   });
 
   const beforeUpdatedBy = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), atComments()]);
     await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
       db,
@@ -982,7 +1010,7 @@ describe('integration: keys, a project’s and an item’s (design §6.26)', () 
    * first project holding three items, made out of the order of their titles, and an item in no project.
    */
   const beforeKeys = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), atUpdatedBy()]);
     await sql`insert into workspaces (id, name, slug) values
         (${WORKSPACE}, 'Acme', 'acme'), (${OTHER_WORKSPACE}, 'Başka', 'baska')`.execute(db);
@@ -1216,7 +1244,7 @@ describe('integration: an item’s priority and comments counted, a status’s l
 
   /** A database at `0011`: a project with five statuses, an item with two comments and a finishing reason, one with none. */
   const beforeLooks = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), atKeys()]);
     await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
       db,
@@ -1433,7 +1461,7 @@ describe('integration: manual order, a rank among siblings (design §6.28)', () 
 
   /** A database at `0016`: the project above, a long project of three hundred items, and an item in no project. */
   const beforeRank = async (): Promise<Kysely<unknown>> => {
-    const db = await scratch();
+    const db = await withChat();
     await migrated(db, [...setsNamedBy('chat'), atSearch()]);
     await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
       db,
@@ -1683,7 +1711,7 @@ describe('integration: a recorded line keeps its item’s key alone (projects/00
   test(
     'the titles go with their column, the first dates recorded as moves go, every other line stays; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atItemLines()]);
         await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme-0022')`.execute(
@@ -1826,7 +1854,7 @@ describe('integration: saved views and the views a project opens on (projects/00
   test(
     'projects keep every row with no default, a deleted view clears the defaults that named it, a default stays in its project; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atRecordedWeek()]);
         await sql`insert into users (id, email, username, display_name)
@@ -2049,7 +2077,7 @@ describe('integration: links between items (projects/0024, plan G2)', () => {
   test(
     'the database refuses a link to itself, a second link of a pair either way, a related pair spelt backwards and a link across workspaces; a link goes with its item and its workspace; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atSavedViews()]);
         await sql`insert into users (id, email, username, display_name)
@@ -2146,7 +2174,7 @@ describe('integration: links between items (projects/0024, plan G2)', () => {
 
 describe('integration: how an item’s body is written (projects/0025, D-384)', () => {
   test('every item is plain by default, the database holds the format to plain or markdown, and the way back drops it', async () => {
-    const db = await scratch();
+    const db = await withChat();
     try {
       await migrated(db, setsNamedBy('chat,projects'));
       await sql`insert into workspaces (id, name, slug) values
@@ -2249,7 +2277,7 @@ describe('integration: a person’s own My work sections (projects/0026, D-386)'
   test(
     'no item changes; the database holds a placement to the three sections, a rank key, one per person and item, and the item’s own workspace; it goes with its item, its person and its workspace; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atBodyFormat()]);
         await sql`insert into users (id, email, username, display_name) values
@@ -2478,7 +2506,7 @@ describe('integration: a project’s labels and the labels an item wears (projec
   test(
     'no project or item changes; the database holds a label’s name, tone and key to its project, an item’s labels to its own project and workspace, ten at most in a fixed order; they go with their item, label, project and workspace; a move out of the project is refused while labels stay; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atWipLimits()]);
         await seed(db);
@@ -2860,7 +2888,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
   test(
     'a database with real data is migrated: no existing row changes, the eight tables and their indexes appear, and a second run finds nothing to do',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atLabels()]);
         await seed(db);
@@ -2931,7 +2959,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
   test(
     'the database refuses every row the rules forbid, and takes the neighbouring row each rule allows',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, setsNamedBy('chat,projects'));
         await seed(db);
@@ -3136,7 +3164,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
   test(
     'deleting an idea, or a workspace’s ideas, finds the ideas merged into it by an index, not by reading the table',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, setsNamedBy('chat,projects'));
         const workspaces = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
@@ -3192,7 +3220,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
   test(
     'a row of one workspace never names another’s idea or item; a person has one vote, follow and view an idea; deletes cascade as the header says; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, setsNamedBy('chat,projects'));
         await seed(db);
@@ -3615,7 +3643,7 @@ describe('integration: a project’s fields and the values its items hold in the
   test(
     'no project or item changes; the database holds a field’s name, kind and number format, an option to its field, and a value to its item’s project and workspace and to the column its field’s kind fills; a move out of the project is refused while values stay; deletes cascade as the header says; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atIdeas()]);
         await seed(db);
@@ -4150,7 +4178,7 @@ describe('integration: a work item’s GitHub issue and the attempts to open one
   test(
     'no item changes; the database holds one link an item and a GitHub item to one item of a workspace, a merge to a pull request and an opening to an issue, one undecided attempt an item and an attempt’s issue and reason to its status; deletes cascade as the header says; and the way back rehearses',
     async () => {
-      const db = await scratch();
+      const db = await withChat();
       try {
         await migrated(db, [...setsNamedBy('chat'), atFields()]);
         await seed(db);

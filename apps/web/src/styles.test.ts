@@ -172,20 +172,21 @@ describe('the coarse-pointer variant (D-440)', () => {
     expect(css).not.toMatch(/^\s*\(pointer: coarse\)\s*\{/m);
   });
 
-  // A hover's or a focus's selector weighs more than the variant's, which is a media query alone: where a coarse pointer can
-  // hover, their narrower padding would put an end-aligned head's words under its chevron. No browser CI runs has such a
-  // pointer, so what is built is read: the coarse room is important, and Width…'s, wider, is important and weighs more.
-  test('keeps an end-aligned column head’s room for its chevron over a hover’s and a focus’s', async () => {
+  // A head's own padding, a coarse pointer's too, would put an end-aligned head's words under Width…'s width: the room is
+  // important, so what is built is read.
+  test('keeps an end-aligned column head’s room for Width…’s width over its own padding', async () => {
     const source = readFileSync(join(root, 'features/projects/views/column-head.tsx'), 'utf8');
-    const classes = /const YIELDS =[\s\S]*?'(hover:[^'\n]+)';/.exec(source)?.[1]?.split(' ') ?? [];
-    const css = await built(classes);
-    const important = classes.filter((_, index) => css[index]?.includes('!important') === true);
-    expect(important.toSorted()).toEqual([
-      'coarse:pl-9!',
+    const classes = /const YIELDS =\s+'([^'\n]+)';/.exec(source)?.[1]?.split(' ') ?? [];
+    expect(classes).toEqual([
       'data-[width-mode]:pl-12!',
       'group-data-[width-mode]/head:pl-12!',
+      // A finger's head keeps its padding: nothing moves under the finger.
+      'coarse:data-[width-mode]:pl-0!',
+      'coarse:group-data-[width-mode]/head:pl-0!',
     ]);
-    expect(css[classes.indexOf('data-[width-mode]:pl-12!')]).toContain('[data-width-mode] {');
+    const css = await built(classes);
+    for (const each of css) expect(each).toContain('!important');
+    expect(css[0]).toContain('[data-width-mode] {');
   });
 });
 

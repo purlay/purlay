@@ -114,8 +114,15 @@ describe('the column menu', () => {
     await person().keyboard('{Escape}');
     await settle();
     const chevron = must(head(world, 'Estimate').querySelector<HTMLElement>('[data-head-menu]'));
-    // Out of the head's name and of the tab order: the keys open the menu from the head itself.
+    // Out of the head's name and of the tab order: the keys open the menu from the head itself, which says which they are.
+    // No `aria-haspopup`: Enter on the head sorts.
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
+    expect(head(world, 'Estimate').getAttribute('aria-keyshortcuts')).toBe(
+      'Shift+F10 Alt+ArrowDown',
+    );
+    expect(head(world, 'Estimate').hasAttribute('aria-haspopup')).toBe(false);
+    // A drag the browser would begin of its own, over selected text, is refused: the pointer's events carry a head.
+    expect(fireEvent.dragStart(chevron)).toBe(false);
     fireEvent.click(chevron);
     await settle();
     expect(theMenu(world, 'Estimate')).toBeDefined();
@@ -352,6 +359,76 @@ describe('Width… from the keyboard', () => {
 describe('a grip dragged', () => {
   const gripOf = (world: World, column: string): HTMLElement =>
     must(head(world, column).querySelector<HTMLElement>('[data-grip]'));
+
+  test('a finger let go within the slop sorts the head under it and resizes nothing; past it, a drag', async () => {
+    const world = await open();
+    // Priority's grip, and the finger on the head before it, as a grip that lies before its edge has it.
+    const under = head(world, 'Due');
+    under.getBoundingClientRect = (): DOMRect => new DOMRect(300, 0, 100, 36);
+    const finger = { pointerType: 'touch', pointerId: 1 } as const;
+    fireEvent.pointerDown(gripOf(world, 'Priority'), { button: 0, clientX: 390, ...finger });
+    fireEvent.pointerMove(window, { clientX: 393, ...finger });
+    fireEvent.pointerUp(window, { clientX: 393, ...finger });
+    fireEvent.click(gripOf(world, 'Priority'), { clientX: 393, detail: 1 });
+    await settle();
+    expect(param(world, 'sort')).toBe('due');
+    expect(param(world, 'w')).toBeNull();
+    fireEvent.pointerDown(gripOf(world, 'Priority'), { button: 0, clientX: 390, ...finger });
+    fireEvent.pointerMove(window, { clientX: 430, ...finger });
+    fireEvent.pointerUp(window, { clientX: 430, ...finger });
+    await settle();
+    expect(param(world, 'w')).toContain('priority.');
+    expect(param(world, 'sort')).toBe('due');
+    // A mouse's click on a grip sorts nothing, as before.
+    fireEvent.pointerDown(gripOf(world, 'Priority'), {
+      button: 0,
+      clientX: 390,
+      pointerType: 'mouse',
+      pointerId: 1,
+    });
+    fireEvent.pointerUp(window, { clientX: 390, pointerType: 'mouse', pointerId: 1 });
+    fireEvent.click(gripOf(world, 'Priority'), { clientX: 390 });
+    await settle();
+    expect(param(world, 'sort')).toBe('due');
+    await leave(world);
+  });
+
+  test('a finger’s click that a browser moved to another column does what was pressed, where it was pressed', async () => {
+    const world = await open();
+    const due = head(world, 'Due');
+    due.getBoundingClientRect = (): DOMRect => new DOMRect(300, 0, 100, 36);
+    const finger = { pointerType: 'touch', pointerId: 1, button: 0, clientX: 398 } as const;
+    must(due.querySelector('[data-head-menu]')).getBoundingClientRect = (): DOMRect =>
+      new DOMRect(300, 0, 44, 36);
+    const nextButton = must(head(world, 'Priority').querySelector('[data-head-menu]'));
+    // A press the browser took back for a scroll leaves nothing behind.
+    fireEvent.pointerDown(due, finger);
+    fireEvent.pointerCancel(due, finger);
+    fireEvent.click(head(world, 'Status'), { detail: 1 });
+    await settle();
+    expect(param(world, 'sort')).toBe('status');
+    // A press that ended with no click (held, or slid away): a key's or a program's click is its own head's, and ends it.
+    fireEvent.pointerDown(due, finger);
+    fireEvent.click(head(world, 'Priority'));
+    await settle();
+    expect(param(world, 'sort')).toBe('priority');
+    fireEvent.click(head(world, 'Status'), { detail: 1 });
+    await settle();
+    expect(param(world, 'sort')).toBe('status');
+    // Pressed on Due, given to the next head's menu button: Due sorts and no menu opens.
+    fireEvent.pointerDown(due, finger);
+    fireEvent.click(nextButton, { detail: 1 });
+    await settle();
+    expect(param(world, 'sort')).toBe('due');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    // Pressed on Due's button, given to the next head: Due's menu.
+    fireEvent.pointerDown(due, { ...finger, clientX: 320 });
+    fireEvent.click(head(world, 'Priority'), { detail: 1 });
+    await settle();
+    expect(theMenu(world, 'Due')).toBeDefined();
+    expect(param(world, 'sort')).toBe('due');
+    await leave(world);
+  });
 
   test('draws no row while it moves — nothing at all is committed — and is the view’s once let go, said', async () => {
     let commits = 0;

@@ -1590,7 +1590,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-list-column-resize-draws-rows',
     why: 'a grip held gives every step to the view, so each pointer move draws the List’s rows again and writes the address (D-440)',
-    file: 'apps/web/src/features/projects/views/column-head.tsx',
+    file: 'apps/web/src/features/projects/views/use-head-grip.ts',
     find: '      width = next;\n      drawWidths(withWidth(widths, key, next));',
     replace: '      width = next;\n      keepWidth(key, grip.from, next);',
     tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
@@ -1610,6 +1610,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '      onMove(event);\n      if (carried.current === null) {',
     replace: '      if (carried.current === null) {',
     tests: ['apps/web/src/features/projects/views/list-drag.test.tsx'],
+  },
+  {
+    id: 'projects-list-head-key-click-moved-to-old-press',
+    why: 'a finger’s press that ended with no click stays in mind, so a key’s or a screen reader’s click on another head sorts the column the finger had left (#2245)',
+    file: 'apps/web/src/features/projects/views/use-head-grip.ts',
+    find: '        if (press !== null && event.detail > 0) redirectTap(event, key, press);',
+    replace: '        if (press !== null) redirectTap(event, key, press);',
+    tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
   },
   {
     id: 'projects-list-legacy-view-shows-new-columns',

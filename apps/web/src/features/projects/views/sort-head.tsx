@@ -4,11 +4,12 @@
  * with them adding. The head stays the grid's own focus target (D-429), so the keys walk it as any head.
  *
  * The head is the grid's focus, keyboard and click target. Its words and arrow sit in a sort zone (`data-sort-zone`) that
- * fills the head but its own siblings, so the head menu's chevron and the resize grip (plan PR 5b) can stand beside it inside
- * the same `columnheader`, stopping their own clicks, without nesting one control in another (D-433).
+ * fills the head but its own siblings, so the resize grip (plan PR 5b) can stand beside it inside the same `columnheader`.
+ * The head menu's button stands over the box before the words (`HeadSlot`, #2245). Both stop their own clicks: neither is a
+ * control of its own inside the head (D-433).
  *
- * Its look (review S13): sorted, the label in `ink` and the arrow beside it, and with two keys or more the column's place as an
- * 11 px tabular numeral after the arrow, never a superscript. The place is said in the head's name; `aria-sort` is on the first
+ * Its look (review S13): sorted, the label in `ink` and the arrow before it in the type's place (#2245), and with two keys or
+ * more the column's place as an 11 px tabular numeral after the arrow, never a superscript. The place is said in the head's name; `aria-sort` is on the first
  * key's head alone.
  */
 import type { SortKey, TreeSort } from '@purlay/types';
@@ -32,28 +33,46 @@ export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX
   <WorkGlyph name={name} size="head" className="mr-0-5 text-ink-tertiary" />
 );
 
-/** A sorted column's arrow, and its place in a chain of two or more; said by the head's name, so hidden from a reader. */
-export const SortMark = ({
+/**
+ * The box before a head's words: its column's type, a sorted column's arrow in its place, and over either the button of the
+ * head's menu, so that neither a hover nor a sort moves the words or cuts them (#2245). A finger's button fills the box,
+ * which is then its 44 px: it shows in place of the type, and leaves a sorted column's arrow in sight.
+ */
+export const HeadSlot = ({
+  glyph,
   chain,
   sortKey,
-  className,
+  menu,
 }: {
-  readonly chain: TreeSort;
-  readonly sortKey: SortKey;
-  readonly className?: string;
-}): React.JSX.Element | null => {
-  const at = placeInChain(chain, sortKey);
-  if (at === null) return null;
+  readonly glyph: WorkGlyphName;
+  readonly chain?: TreeSort;
+  readonly sortKey?: SortKey | undefined;
+  readonly menu?: React.ReactNode;
+}): React.JSX.Element => {
+  const at = sortKey === undefined || chain === undefined ? null : placeInChain(chain, sortKey);
+  const button = Boolean(menu);
   return (
     <span
-      aria-hidden="true"
-      data-sort-mark=""
-      className={cn('inline-flex shrink-0 items-center text-ink', className)}
+      data-head-slot=""
+      className={cn(
+        'relative flex min-w-4 shrink-0 items-center',
+        button && 'coarse:min-w-touch coarse:justify-center coarse:self-stretch',
+      )}
     >
-      <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
-      {chain.length > 1 ? (
-        <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
-      ) : null}
+      {at === null ? (
+        <span className={cn('flex', button && 'coarse:invisible')}>
+          <HeadGlyph name={glyph} />
+        </span>
+      ) : (
+        // Said by the head's name, so hidden from a reader.
+        <span aria-hidden="true" data-sort-mark="" className="inline-flex items-center text-ink">
+          <WorkGlyph name={at.link.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="xs" />
+          {chain !== undefined && chain.length > 1 ? (
+            <span className="text-door text-ink-secondary tabular-nums">{at.place}</span>
+          ) : null}
+        </span>
+      )}
+      {menu}
     </span>
   );
 };
@@ -71,7 +90,9 @@ export interface SortHeadProps extends Omit<React.ComponentPropsWithoutRef<'div'
   readonly labelClassName?: string;
   /** The sort zone's own classes: its padding and where its words sit. */
   readonly zoneClassName?: string;
-  /** What stands beside the sort zone inside the head: its menu's chevron and its resize grip (D-440). */
+  /** The button of the head's menu, which stands over the box before its words (D-440). */
+  readonly menu?: React.ReactNode;
+  /** What stands beside the sort zone inside the head: its resize grip (D-440). */
   readonly children?: React.ReactNode;
 }
 
@@ -86,6 +107,7 @@ export const SortHead = ({
   zoneClassName,
   className,
   onKeyDown,
+  menu,
   children,
   ...rest
 }: SortHeadProps): React.JSX.Element => {
@@ -121,9 +143,8 @@ export const SortHead = ({
       className={cn(SORT_HEAD, at !== null && 'text-ink', className)}
     >
       <div data-sort-zone="" className={cn(SORT_ZONE, zoneClassName)}>
-        <HeadGlyph name={glyph} />
+        <HeadSlot glyph={glyph} chain={chain} sortKey={sortKey} menu={menu} />
         <span className={cn('truncate', labelClassName)}>{label}</span>
-        <SortMark chain={chain} sortKey={sortKey} />
       </div>
       {children}
     </div>

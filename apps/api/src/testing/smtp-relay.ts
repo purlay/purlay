@@ -58,6 +58,8 @@ export interface ScriptedRelay {
   readonly received: Received[];
   /** How many connections are open now. */
   readonly openSockets: () => number;
+  /** Resolves once no connection is open: at once when none is. */
+  readonly allClosed: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
@@ -261,6 +263,7 @@ const converse = (
 /** The relay, listening on the loopback address at a port of its own. */
 export const aScriptedRelay = async (script: RelayScript = {}): Promise<ScriptedRelay> => {
   const sockets = new Set<net.Socket>();
+  const waiting: (() => void)[] = [];
   const relay: { port: number; commands: string[]; received: Received[] } = {
     port: 0,
     commands: [],
@@ -268,7 +271,10 @@ export const aScriptedRelay = async (script: RelayScript = {}): Promise<Scripted
   };
   const accept = (socket: net.Socket): void => {
     sockets.add(socket);
-    socket.on('close', () => sockets.delete(socket));
+    socket.on('close', () => {
+      sockets.delete(socket);
+      if (sockets.size === 0) for (const tell of waiting.splice(0)) tell();
+    });
     converse(socket, script, relay);
   };
   const server =
@@ -287,6 +293,12 @@ export const aScriptedRelay = async (script: RelayScript = {}): Promise<Scripted
     commands: relay.commands,
     received: relay.received,
     openSockets: () => sockets.size,
+    allClosed: async (): Promise<void> => {
+      if (sockets.size === 0) return;
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    },
     stop: async (): Promise<void> => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => {

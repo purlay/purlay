@@ -231,9 +231,6 @@
     "apps/api/src/ingress/http/deadline.integration.test.ts": {
       "bounds": [2]
     },
-    "apps/api/src/ingress/http/github-endpoints.integration.test.ts": {
-      "waits": [1]
-    },
     "apps/api/src/ingress/http/github-erasure.integration.test.ts": {
       "bounds": [1]
     },
@@ -365,10 +362,6 @@
     "apps/api/src/modules/quotas/command.ts": {
       "complexity": [24]
     },
-    "apps/api/src/modules/setup/probes.integration.test.ts": {
-      "waits": [5],
-      "bounds": [3]
-    },
     "apps/api/src/modules/setup/probes.ts": {
       "complexity": [21]
     },
@@ -454,15 +447,8 @@
     "apps/api/src/platform/github-app-api.ts": {
       "functions": [210]
     },
-    "apps/api/src/platform/http-body.test.ts": {
-      "waits": [2]
-    },
     "apps/api/src/platform/module-kit/registry.ts": {
       "depth": [4, 4]
-    },
-    "apps/api/src/platform/outbox-drain.integration.test.ts": {
-      "waits": [2],
-      "bounds": [1]
     },
     "apps/api/src/platform/outbox-drain.ts": {
       "functions": [160]

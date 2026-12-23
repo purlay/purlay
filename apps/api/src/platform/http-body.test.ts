@@ -41,7 +41,7 @@ describe('a reply read with a bound', () => {
     const response = await fetch(flooding.url);
     expect(await readCapped(response, 8 * 1024)).toEqual({ tooLarge: true });
     // Sockets buffer some — never the 300 the server would send.
-    await Bun.sleep(100);
+    await flooding.over;
     expect(flooding.written()).toBeLessThan(SOCKET_BUFFERS);
   });
 
@@ -63,7 +63,7 @@ describe('a reply read with a bound', () => {
     stops.push(flooding.stop);
     const response = await fetch(flooding.url);
     expect(await readCapped(response, 64 * 1024)).toEqual({ tooLarge: true });
-    await Bun.sleep(100);
+    await flooding.over;
     expect(flooding.written()).toBeLessThan(SOCKET_BUFFERS);
   });
 });

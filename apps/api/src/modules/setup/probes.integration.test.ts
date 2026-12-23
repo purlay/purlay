@@ -163,23 +163,19 @@ describe('integration: trying a relay (D-179 §4.4)', () => {
 
   test('a relay that never greets is unreachable within the bound, not a hang', async () => {
     const relay = await relayFor({ silent: true });
-    const started = performance.now();
     const result = failure(await trySmtp(urlOf(relay.port), { timeoutMs: 300 }));
     // A phase is bounded by the whole try's bound when that is shorter (the test below), so here the
     // transport's greeting bound and the probe's own deadline are the same 300 ms and race: either speaks
-    // first, about one run in three. Both are the answer — nothing came — so the test holds the reason, the
-    // two words the operator may read, and that it did not hang.
+    // first, about one run in three. Both are the answer — nothing came — so the test holds the reason and the
+    // two words the operator may read. A try that hangs is ended by the test's own time.
     expect(result.reason).toBe('unreachable');
     expect(result.raw).toMatch(/^(no answer within 0\.3 s|ETIMEDOUT: Greeting never received)$/);
-    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   test('a relay that keeps talking and never finishes is ended by the bound on the whole try', async () => {
     const relay = await relayFor({ dribble: true });
-    const started = performance.now();
     const result = failure(await trySmtp(urlOf(relay.port), { timeoutMs: 500 }));
-    expect(result.reason).toBe('unreachable');
-    expect(performance.now() - started).toBeLessThan(2_500);
+    expect(result).toEqual({ reason: 'unreachable', raw: 'no answer within 0.5 s' });
   });
 
   test('each phase is bounded by ten seconds at most, and by the whole try’s bound when it is shorter', async () => {
@@ -418,13 +414,11 @@ describe('integration: trying GitHub’s app (D-179 §4.4)', () => {
   test('a GitHub that never answers is unreachable within the bound — a sign-in’s, ten seconds, in the wizard', async () => {
     expect(GITHUB_PROBE_TIMEOUT_MS).toBe(10_000);
     const web = serve(() => new Promise<Response>(() => undefined));
-    const started = performance.now();
     expect(await tryGitHub(GITHUB_STUB_CREDENTIALS, web, 300)).toEqual({
       ok: false,
       reason: 'unreachable',
       raw: 'no answer within 0.3 s',
     });
-    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   test('a GitHub whose certificate is not trusted fails TLS', async () => {
@@ -531,7 +525,7 @@ describe('integration: a GitHub that redirects or floods (review, fix round 1)',
       reason: 'unexpected-reply',
       raw: 'HTTP 200: a reply longer than 8 KB',
     });
-    await Bun.sleep(100);
+    await flooding.over;
     expect(flooding.written()).toBeLessThan(STOPPED_WELL_BEFORE_THE_FLOOD_ENDS);
   });
 
@@ -539,7 +533,7 @@ describe('integration: a GitHub that redirects or floods (review, fix round 1)',
     const flooding = aFloodingServer(300 * 1024 * 1024, { declared: true });
     stops.push(flooding.stop);
     expect(failure(await tryAt(flooding.url)).raw).toBe('HTTP 200: a reply longer than 8 KB');
-    await Bun.sleep(100);
+    await flooding.over;
     expect(flooding.written()).toBeLessThan(STOPPED_WELL_BEFORE_THE_FLOOD_ENDS);
   });
 });
@@ -581,15 +575,14 @@ describe('integration: what a relay can do to a probe (review, fix round 1)', ()
   test('a conversation still running at the deadline is cut: the probe leaves no socket open', async () => {
     const relay = await relayFor({ dribble: true });
     failure(await trySmtp(urlOf(relay.port), { timeoutMs: 400 }));
-    await Bun.sleep(200);
-    expect(relay.openSockets()).toBe(0);
+    // Never, for a probe that leaves one open: the test's own time ends it.
+    await relay.allClosed();
   });
 
   test('a finished probe leaves no socket open either', async () => {
     const relay = await relayFor({ login: { user: USER, pass: PASS } });
     expect(await trySmtp(urlOf(relay.port))).toEqual({ ok: true });
-    await Bun.sleep(100);
-    expect(relay.openSockets()).toBe(0);
+    await relay.allClosed();
   });
 
   test('a sender that is not one plain address is refused before anything is tried', async () => {
@@ -847,7 +840,7 @@ describe('integration: trying a single sign-on provider (D-200 §2, D-179 §4.4)
     const flooding = aFloodingServer(300 * 1024 * 1024);
     stops.push(flooding.stop);
     expect(failure(await tryIt(flooding.url)).reason).toBe('discovery-invalid');
-    await Bun.sleep(100);
+    await flooding.over;
     expect(flooding.written()).toBeLessThan(STOPPED_WELL_BEFORE_THE_FLOOD_ENDS);
   });
 

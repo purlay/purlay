@@ -66,6 +66,8 @@ export interface Flooding {
   readonly url: string;
   /** How many bytes the server has handed its socket so far. */
   readonly written: () => number;
+  /** The first answer is over: its client let go of it, or read it to the end. `written()` grows no more for it. */
+  readonly over: Promise<void>;
   readonly stop: () => void;
 }
 
@@ -91,6 +93,7 @@ export const aFloodingServer = (
   { declared = false }: { readonly declared?: boolean } = {},
 ): Flooding => {
   let written = 0;
+  const over = Promise.withResolvers<undefined>();
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
@@ -100,12 +103,16 @@ export const aFloodingServer = (
         pull: (controller): void => {
           if (left <= 0) {
             controller.close();
+            over.resolve(undefined);
             return;
           }
           const chunk = left >= CHUNK.length ? CHUNK : CHUNK.subarray(0, left);
           left -= chunk.length;
           written += chunk.length;
           controller.enqueue(chunk);
+        },
+        cancel: (): void => {
+          over.resolve(undefined);
         },
       });
       return new Response(body, {
@@ -119,6 +126,7 @@ export const aFloodingServer = (
   return {
     url: `http://127.0.0.1:${String(server.port)}`,
     written: () => written,
+    over: over.promise,
     stop: (): void => {
       void server.stop(true);
     },

@@ -510,7 +510,14 @@ describe('New item', () => {
   test('a title past the limit is said as it is typed, with its count, and is not sent', async () => {
     const world = await open();
     const dialog = await toDialog(world);
-    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'x'.repeat(201));
+    // The limit is reached by a paste, one event, and crossed by a key: 201 typed keys cost 201 renders of the dialog (#1851).
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().paste('x'.repeat(200));
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe(
+      'x'.repeat(200),
+    );
+    expect(dialog.textContent).not.toContain('A title is at most');
+    await person().keyboard('x');
     expect(dialog.textContent).toContain('A title is at most 200 characters; this one has 201.');
     await person().keyboard('{Enter}');
     await settle();

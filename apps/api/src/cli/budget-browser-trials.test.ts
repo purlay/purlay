@@ -1,6 +1,6 @@
 /** The last look of the browser budget: main and the change measured in turn, judged by the middle of each (D-497). */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -155,6 +155,11 @@ describe('running the tests behind the numbers', () => {
     expect(await runTests('main-source', run, ['a.e2e.ts one'], spawn)).toBe(3);
     await runTests('.', { ...run, shard: undefined }, ['a.e2e.ts one'], spawn);
     expect(asked[0]?.cwd).toBe('main-source/apps/web');
+    // Through the change's own command, whichever side is measured: one that would not exit holds the job (D-499).
+    const started = asked.map(({ command }) => command[2] ?? '');
+    expect(started[0]).toEndWith('/apps/web/scripts/e2e-run.ts');
+    expect(existsSync(started[0] ?? '')).toBe(true);
+    expect(started[1]).toBe(started[0] ?? '');
     expect(asked[0]?.command).toContain('--workers=1');
     expect(asked[0]?.command.at(-1)).toBe(grepOf(['a.e2e.ts one']));
     expect(asked[0]?.env).toMatchObject({

@@ -59,8 +59,8 @@
   "scripts": {
     "build": "NODE_ENV=production vite build && bun run src/prerender/cli.tsx dist",
     "dev": "bun --env-file=../../.env run vite",
-    "e2e": "playwright test",
-    "e2e:update": "playwright test --update-snapshots",
+    "e2e": "bun --no-env-file scripts/e2e-run.ts",
+    "e2e:update": "bun --no-env-file scripts/e2e-run.ts --update-snapshots",
     "icons": "bun scripts/app-icons.ts"
   }
 }

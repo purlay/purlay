@@ -468,7 +468,7 @@ record that allows it and names it.
 
 ### `new-row-tint`
 
-- `NEW_ROW_TINT_MS = 1_200 in TreeView`
+- `NEW_ROW_TINT_MS = 1_200 in useNewRowTint`
 
 ### `lifted-row-opacity`
 

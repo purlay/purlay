@@ -52,7 +52,7 @@ describe('the column model', () => {
     expect(STANDARD_ORDER[0]).toBe('status');
     expect(STANDARD_ORDER).not.toContain('title');
     expect(columnOf('title')).toMatchObject({ width: 360, min: 240, max: 720 });
-    expect(columnOf('estimate')).toMatchObject({ width: 96, min: 64, max: 140, end: true });
+    expect(columnOf('estimate')).toMatchObject({ width: 100, min: 64, max: 140, end: true });
     expect(columnOf('assignee')).toMatchObject({ width: 148, min: 44, max: 280 });
     expect(columnOf('labels')).toMatchObject({ width: 120, min: 96, max: 360, shown: false });
   });
@@ -288,7 +288,7 @@ describe('the frame', () => {
 
   test('wide enough: every column at its width, Item takes the slack, nothing pinned', () => {
     expect(columnTemplate(launch, [], 1038)).toEqual({
-      template: '36px minmax(360px, 1fr) 128px 148px 96px 100px 96px',
+      template: '36px minmax(360px, 1fr) 128px 148px 96px 96px 100px',
       pinned: false,
       width: 964,
       pinnedWidth: 0,
@@ -297,7 +297,7 @@ describe('the frame', () => {
 
   test('narrower than the columns: Item pinned, at most 40 % of the frame', () => {
     expect(columnTemplate(launch, [], 880)).toEqual({
-      template: '36px minmax(352px, 1fr) 128px 148px 96px 100px 96px',
+      template: '36px minmax(352px, 1fr) 128px 148px 96px 96px 100px',
       pinned: true,
       width: 956,
       // The box and the capped Item: what a focused cell is scrolled clear of.
@@ -313,7 +313,7 @@ describe('the frame', () => {
       new Set(['start', 'createdBy', 'editedBy', 'edited']),
     );
     expect(columnTemplate(withLabels, [], 1038)).toEqual({
-      template: '36px minmax(312px, 1fr) 128px 148px 96px 100px 96px 120px',
+      template: '36px minmax(312px, 1fr) 128px 148px 96px 96px 100px 120px',
       pinned: false,
       width: 1036,
       pinnedWidth: 0,
@@ -336,7 +336,7 @@ describe('the frame', () => {
     ]);
     const fielded = [...launch, ...own.keys()];
     expect(columnTemplate(fielded, [], 1038, own)).toEqual({
-      template: '36px minmax(360px, 1fr) 128px 148px 96px 100px 96px 132px 36px',
+      template: '36px minmax(360px, 1fr) 128px 148px 96px 96px 100px 132px 36px',
       pinned: true,
       width: 1132,
       pinnedWidth: 396,
@@ -348,7 +348,7 @@ describe('the frame', () => {
 
   test('a kept width is drawn', () => {
     expect(columnTemplate(launch, widthsOf({ due: 120, title: 440 }), 2000).template).toBe(
-      '36px minmax(440px, 1fr) 128px 148px 120px 100px 96px',
+      '36px minmax(440px, 1fr) 128px 148px 120px 96px 100px',
     );
   });
 });
@@ -387,7 +387,7 @@ describe('a grip (D-440)', () => {
     STANDARD_ORDER,
     new Set(['start', 'labels', 'createdBy', 'editedBy', 'edited']),
   );
-  // The launch set: 36 + 360 + 128 + 148 + 96 + 100 + 96 = 964 px.
+  // The launch set: 36 + 360 + 128 + 148 + 96 + 96 + 100 = 964 px.
 
   test('with room to spare, Item takes it: each column’s grip is on its start edge, growing it only by the room', () => {
     expect(gripOf(drawn, [], 1038, 'due')).toEqual({

@@ -618,7 +618,7 @@
     },
     "apps/web/src/features/projects/fields/field-editors.tsx": {
       "lines": [600],
-      "functions": [180, 175]
+      "functions": [180, 170]
     },
     "apps/web/src/features/projects/fields/field-management.tsx": {
       "functions": [220]
@@ -666,7 +666,7 @@
     },
     "apps/web/src/features/projects/item-links.tsx": {
       "lines": [850],
-      "functions": [420, 220]
+      "functions": [390, 220]
     },
     "apps/web/src/features/projects/item-mentions.tsx": {
       "complexity": [26]
@@ -742,13 +742,13 @@
       "functions": [300]
     },
     "apps/web/src/features/projects/parts/person-picker.tsx": {
-      "functions": [220]
+      "functions": [210]
     },
     "apps/web/src/features/projects/parts/phone-cycle.ts": {
       "complexity": [21]
     },
     "apps/web/src/features/projects/parts/place-picker.tsx": {
-      "functions": [175]
+      "functions": [170]
     },
     "apps/web/src/features/projects/parts/work-menu.tsx": {
       "lines": [575]

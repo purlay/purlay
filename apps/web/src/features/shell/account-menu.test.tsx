@@ -86,7 +86,6 @@ describe('the account menu', () => {
     ]);
     // Signing out everywhere and erasing the account are Sessions & account's; the menu holds no radio until a submenu opens.
     expect(view.queryAllByRole('menuitemradio')).toEqual([]);
-    await expectNoAxeViolations(view.getByRole('menu'));
     // Deep Work's four whiles are one item that opens them, not four that outnumber the rest.
     await person().click(view.getByRole('menuitem', { name: 'Deep Work' }));
     const submenu = view.getAllByRole('menu').at(-1);
@@ -96,6 +95,14 @@ describe('the account menu', () => {
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
     ).toEqual(['For 30 minutes', 'For 1 hour', 'For 2 hours', 'Until tomorrow']);
+    view.unmount();
+  });
+
+  // Its own test: the one above pays the file's first render, and the two together came near the time limit under load (#1824).
+  test('the open menu has no accessibility violation', async () => {
+    const view = await open();
+    await menu(view);
+    await expectNoAxeViolations(view.getByRole('menu'));
     view.unmount();
   });
 

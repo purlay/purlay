@@ -568,7 +568,7 @@
     {
       "id": "list-key-on-phone",
       "gate": "raw-value",
-      "sites": ["raw-value max-phone:sr-only in RowBody"],
+      "sites": ["raw-value max-phone:sr-only in keyWords"],
       "value": "an item's key out of sight on a phone's List row",
       "reason": "The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk.",
       "decision": "D-458"

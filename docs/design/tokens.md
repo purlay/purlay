@@ -590,7 +590,7 @@ record that allows it and names it.
 
 ### `list-key-on-phone`
 
-- `raw-value max-phone:sr-only in RowBody`
+- `raw-value max-phone:sr-only in keyWords`
 
 ### `page-title-under-the-bar`
 

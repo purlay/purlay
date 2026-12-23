@@ -42,6 +42,7 @@ describe('issueOf', () => {
     number: 5,
     title: 'A title',
     state: 'open',
+    stateReason: null,
     createdAt: '2026-12-20T00:00:00Z',
     updatedAt: '2026-12-23T00:00:00Z',
     type: 'Task',
@@ -74,8 +75,14 @@ describe('issueOf', () => {
       parent: 7,
       closingPullRequests: [50],
       createdAt: '2026-12-20T00:00:00Z',
+      openedAt: '2026-12-20T00:00:00Z',
       updatedAt: '2026-12-23T00:00:00Z',
     });
+  });
+
+  test('one opened again was opened then, and is as old as before', () => {
+    const { createdAt, openedAt } = issueOf(row, [], [], OWN, '2026-12-22T00:00:00Z');
+    expect([createdAt, openedAt]).toEqual(['2026-12-20T00:00:00Z', '2026-12-22T00:00:00Z']);
   });
 
   test('a field nobody set is none, and a closed issue is closed', () => {

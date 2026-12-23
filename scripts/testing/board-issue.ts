@@ -17,6 +17,7 @@ export const boardIssue = (over: Case): BoardIssue => ({
   parent: null,
   closingPullRequests: [],
   createdAt: '2026-11-18T00:00:00Z',
+  openedAt: over.createdAt ?? '2026-11-18T00:00:00Z',
   updatedAt: '2026-11-18T00:00:00Z',
   ...over,
 });

@@ -22,6 +22,7 @@
  * Run in CI on every pull request; `bun run check:pr <number>` runs it locally.
  */
 import { CROSS_CUTTING_LABELS } from './issue-labels';
+import { OWN } from './repository';
 
 /**
  * Never about a task's area, and allowed in every task: tests, documents, generated files, and the records that name
@@ -66,12 +67,25 @@ export interface PullRequest {
   readonly files: readonly ChangedFile[];
 }
 
-/** `Closes #12`, `fixes #3`, `Resolves #4`, `Part of #202` — every issue the body names. */
+/** A word that closes an issue, or "part of", then the issue in any form GitHub links: a colon may stand between. */
+const NAMED_ISSUE =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)(?:\s*:\s*|\s+)(?:https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|([\w.-]+\/[\w.-]+)?#|GH-)(\d+)/gi;
+
+/** `Closes #12`, `fixes: purlay/purlay#3`, `Part of #202` — every issue the text names, of any repository. */
+export const namedIssues = (
+  text: string,
+): readonly { readonly repository: string; readonly number: number }[] =>
+  [...text.matchAll(NAMED_ISSUE)].map(([, inAddress, before, number]) => ({
+    repository: (inAddress ?? before ?? OWN).toLowerCase(),
+    number: Number(number),
+  }));
+
+/** Those of this repository, each once. */
 export const linkedIssues = (body: string): number[] => [
   ...new Set(
-    [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)\s+#(\d+)/gi)].map(
-      (match) => Number(match[1]),
-    ),
+    namedIssues(body)
+      .filter(({ repository }) => repository === OWN)
+      .map(({ number }) => number),
   ),
 ];
 

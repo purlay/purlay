@@ -32,6 +32,8 @@ export interface BoardIssue {
   /** Numbers of the open pull requests whose body closes this issue. */
   readonly closingPullRequests: readonly number[];
   readonly createdAt: string;
+  /** When it was last opened: later than `createdAt` for one that was closed and opened again. */
+  readonly openedAt: string;
   readonly updatedAt: string;
 }
 

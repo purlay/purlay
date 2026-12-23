@@ -4,8 +4,13 @@
  *
  * What it finds does not fail it: a job that is red every day is soon read by nobody. That it could not look does.
  */
-import { addComment, fetchIssues, fetchWorkflowComments } from './board-github';
-import { deadlineRepairs, isPastItsDay } from './flaky';
+import {
+  addComment,
+  fetchIssues,
+  fetchOpenIssueCount,
+  fetchWorkflowComments,
+} from './board-github';
+import { deadlineRepairs, everyOpenIssue, isPastItsDay } from './flaky';
 import { applyRepairs, mostRepairs, say } from './repairs';
 
 const comment = process.argv.includes('--comment');
@@ -15,7 +20,9 @@ if (comment && process.env['GITHUB_ACTIONS'] !== 'true') {
 }
 
 const now = new Date();
-const overdue = fetchIssues().filter((issue) => isPastItsDay(issue, now));
+const overdue = everyOpenIssue({ count: fetchOpenIssueCount, issues: fetchIssues }).filter(
+  (issue) => isPastItsDay(issue, now),
+);
 if (overdue.length === 0) console.log('no flaky test is past its day without an owner');
 else {
   // Numbers only: anybody can write a title, and a runner reads commands in its log.

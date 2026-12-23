@@ -27,10 +27,8 @@ import type { Note } from './issues-check-run';
 import type { Label } from './labels-sync-run';
 import type { Milestone, MilestoneIssue } from './release-milestone-run';
 import { TooEarly } from './repairs';
+import { OWN, OWNER, REPO } from './repository';
 
-const OWNER = 'purlay';
-const REPO = 'purlay';
-export const OWN = `${OWNER}/${REPO}`;
 const PROJECT = 1;
 
 const PAGE = 100;
@@ -125,7 +123,7 @@ const connection = <T>(query: string, pick: (data: unknown) => Page<T>, env?: En
 };
 
 /** `IssueRow`, one a line. */
-const ISSUE_ROW = `{number, title, state, createdAt: .created_at, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
+const ISSUE_ROW = `{number, title, state, stateReason: .state_reason, createdAt: .created_at, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
   milestoneState: .milestone.state, labels: [.labels[].name], assignees: [.assignees[].login],
   fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
   openBlockers: .issue_dependencies_summary.blocked_by, parentUrl: .parent_issue_url}`;
@@ -166,11 +164,42 @@ const openBlockers = (rows: readonly IssueRow[]): Map<number, string[]> => {
   );
 };
 
+/** Issue number → when it was last opened again, asked in one query for the issues that were. */
+const reopenings = (rows: readonly IssueRow[]): Map<number, string> => {
+  const back = rows.filter((row) => row.stateReason === 'reopened').map((row) => row.number);
+  if (back.length === 0) return new Map();
+  const { data } = graphql(
+    `query{${REPOSITORY_REF}{${back
+      .map(
+        (number) =>
+          `i${String(number)}:issue(number:${String(number)}){timelineItems(last:1,itemTypes:[REOPENED_EVENT]){nodes{... on ReopenedEvent{createdAt}}}}`,
+      )
+      .join(' ')}}}`,
+  ) as {
+    data: {
+      repository: Record<string, { timelineItems: { nodes: { createdAt: string }[] } } | undefined>;
+    };
+  };
+  return new Map(
+    back.flatMap((number) => {
+      const at = data.repository[`i${String(number)}`]?.timelineItems.nodes[0]?.createdAt;
+      return at === undefined ? [] : [[number, at] as const];
+    }),
+  );
+};
+
 const toIssues = (rows: readonly IssueRow[]): BoardIssue[] => {
   const blockers = openBlockers(rows);
+  const reopened = reopenings(rows);
   const closers = openClosers();
   return rows.map((row) =>
-    issueOf(row, blockers.get(row.number) ?? [], closers.get(row.number) ?? [], OWN),
+    issueOf(
+      row,
+      blockers.get(row.number) ?? [],
+      closers.get(row.number) ?? [],
+      OWN,
+      reopened.get(row.number),
+    ),
   );
 };
 

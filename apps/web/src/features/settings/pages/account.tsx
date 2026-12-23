@@ -4,8 +4,8 @@
  * *Two-step verification* (D-236) sits under the password it guards, for an account that has one; an account that has
  * none is offered *Set a password* there, where it may (D-481).
  *
- * *How you sign in* (D-176, D-179 §5) names the address and the GitHub account linked to it, and only
- * names them: GitHub is linked by signing in with it on an address that is verified, so there is
+ * *How you sign in* (D-176, D-179 §5) names the address, a password that signs in with it, and the accounts
+ * linked to it, and only names them: GitHub is linked by signing in with it on an address that is verified, so there is
  * nothing here to press.
  *
  * *Where you are signed in* (D-193) lists each session and signs out any but this one; its own card
@@ -95,6 +95,17 @@ const SignInCard = (): React.JSX.Element => {
           >
             <span className="min-w-0 truncate text-label text-ink">{signIn.data.email}</span>
           </SettingsRow>
+          {signIn.data.passwordSignIn === true && (
+            <SettingsRow
+              label={t('settings.account.password.title')}
+              description={t('settings.account.passwordSignsIn')}
+            >
+              <span className="flex min-w-0 items-center gap-2 text-label text-ink">
+                <Icon name="lock" />
+                <span className="truncate">{t('settings.account.passwordSet')}</span>
+              </span>
+            </SettingsRow>
+          )}
           {signIn.data.oidc && (
             <SettingsRow
               label={t('settings.account.oidc')}

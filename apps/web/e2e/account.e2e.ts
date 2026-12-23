@@ -96,7 +96,7 @@ test.describe('where you are signed in', () => {
  * is linked, the login — and offers nothing to press, since GitHub is linked by signing in with it.
  */
 test.describe('how you sign in', () => {
-  test('an account made by email shows its address and a link that signs in, and nothing to connect', async ({
+  test('an account made by email on a server without mail shows its address, no link that signs in, and nothing to connect', async ({
     newcomer,
   }) => {
     const person = await newcomer('reads-how');
@@ -105,7 +105,7 @@ test.describe('how you sign in', () => {
     await page.goto(`/w/${workspace.slug}/settings/account`);
     const card = page.getByRole('region', { name: 'How you sign in' });
     await expect(card.getByText(`${person.username}@elsewhere.example`)).toBeVisible();
-    await expect(card.getByText('A sign-in link sent to this address signs you in.')).toBeVisible();
+    await expect(card.getByText('Email links do not sign in to this account.')).toBeVisible();
     await expect(card.getByRole('button')).toHaveCount(0);
     await expect(card.getByText('GitHub', { exact: true })).toHaveCount(0);
   });

@@ -11,33 +11,52 @@ import { MySignIn } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
 import { createApp } from './app';
 import { fixedClock } from '../../platform/clock';
-import { NOW, testDependencies } from '../../testing/doubles';
-import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { aRecordingOutbox, NOW, testDependencies, type TestOverrides } from '../../testing/doubles';
+import { aSignedInUser, aTestAuth, type SignedInUser } from '../../testing/signed-in';
 
 const ORIGIN = 'https://purlay.test';
 
-const readAs = async (db: Executor, cookie: string | undefined): Promise<Response> =>
-  await createApp(testDependencies({ database: db, clock: fixedClock(NOW) })).handle(
+type Server = Pick<TestOverrides, 'mail' | 'auth'>;
+
+/** A server that mails, unless a test says otherwise. */
+const readAs = async (
+  db: Executor,
+  cookie: string | undefined,
+  server: Server = { mail: aRecordingOutbox() },
+): Promise<Response> =>
+  await createApp(testDependencies({ database: db, clock: fixedClock(NOW), ...server })).handle(
     new Request(`${ORIGIN}/api/me/sign-in`, cookie === undefined ? {} : { headers: { cookie } }),
   );
 
-const answerTo = async (db: Executor, user: SignedInUser): Promise<MySignIn> => {
-  const response = await readAs(db, user.cookie);
+const answerTo = async (db: Executor, user: SignedInUser, server?: Server): Promise<MySignIn> => {
+  const response = await readAs(db, user.cookie, server);
   expect(response.status).toBe(200);
   const body: unknown = await response.json();
   expect(Value.Check(MySignIn, body)).toBe(true);
   return body as MySignIn;
 };
 
+/** A person whose address is verified, as a link or a provider leaves it: only such an address is sent a link. */
+const aVerifiedUser = async (db: Executor, username: string): Promise<SignedInUser> => {
+  const user = await aSignedInUser(db, fixedClock(NOW), username);
+  await db
+    .updateTable('users')
+    .set({ email_verified: true })
+    .where('id', '=', user.userId)
+    .execute();
+  return user;
+};
+
 describe('integration: how the caller signs in', () => {
   test('an account made by email: its address, a link that signs in, and no GitHub', async () => {
     await withRollback(async (db) => {
-      const ada = await aSignedInUser(db, fixedClock(NOW), 'signin-ada');
+      const ada = await aVerifiedUser(db, 'signin-ada');
       expect(await answerTo(db, ada)).toEqual({
         email: ada.email,
         emailLinks: true,
         hasPassword: false,
-        canSetPassword: false,
+        passwordSignIn: false,
+        canSetPassword: true,
         github: null,
         oidc: false,
         google: false,
@@ -49,7 +68,7 @@ describe('integration: how the caller signs in', () => {
 
   test('an account with a password says so, and one whose password was removed does not', async () => {
     await withRollback(async (db) => {
-      const admin = await aSignedInUser(db, fixedClock(NOW), 'signin-password');
+      const admin = await aVerifiedUser(db, 'signin-password');
       await db
         .insertInto('accounts')
         .values({
@@ -59,13 +78,32 @@ describe('integration: how the caller signs in', () => {
           password: 'scrypt-hash-for-the-test',
         })
         .execute();
-      expect((await answerTo(db, admin)).hasPassword).toBe(true);
+      expect(await answerTo(db, admin)).toMatchObject({
+        hasPassword: true,
+        passwordSignIn: true,
+        emailLinks: true,
+      });
+      // A server that sends no mail sends no link either; the password still signs in.
+      expect(await answerTo(db, admin, {})).toMatchObject({
+        hasPassword: true,
+        passwordSignIn: true,
+        emailLinks: false,
+      });
+      // Turned off on the server (D-239), a password is had and signs nobody in.
+      const off = aTestAuth(db, {
+        baseUrl: ORIGIN,
+        signInPolicy: { requireTwoFactor: false, passwordSignIn: false },
+      });
+      expect(await answerTo(db, admin, { auth: off })).toMatchObject({
+        hasPassword: true,
+        passwordSignIn: false,
+      });
     });
   });
 
   test('an account GitHub made: GitHub and its login, and no link', async () => {
     await withRollback(async (db) => {
-      const made = await aSignedInUser(db, fixedClock(NOW), 'signin-made');
+      const made = await aVerifiedUser(db, 'signin-made');
       await db
         .updateTable('users')
         .set({ github_id: '700000001', github_login: 'made-with-github' })
@@ -75,6 +113,7 @@ describe('integration: how the caller signs in', () => {
         email: made.email,
         emailLinks: false,
         hasPassword: false,
+        passwordSignIn: false,
         canSetPassword: false,
         github: { login: 'made-with-github' },
         oidc: false,
@@ -87,7 +126,7 @@ describe('integration: how the caller signs in', () => {
 
   test('an account made by email that GitHub is linked to keeps its link, and shows the login', async () => {
     await withRollback(async (db) => {
-      const linked = await aSignedInUser(db, fixedClock(NOW), 'signin-linked');
+      const linked = await aVerifiedUser(db, 'signin-linked');
       await db
         .updateTable('users')
         .set({
@@ -101,7 +140,8 @@ describe('integration: how the caller signs in', () => {
         email: linked.email,
         emailLinks: true,
         hasPassword: false,
-        canSetPassword: false,
+        passwordSignIn: false,
+        canSetPassword: true,
         github: { login: 'linked-login' },
         oidc: false,
         google: false,
@@ -113,8 +153,8 @@ describe('integration: how the caller signs in', () => {
 
   test('is each caller’s own, and nobody’s without a session', async () => {
     await withRollback(async (db) => {
-      const ada = await aSignedInUser(db, fixedClock(NOW), 'signin-own-a');
-      const grace = await aSignedInUser(db, fixedClock(NOW), 'signin-own-b');
+      const ada = await aVerifiedUser(db, 'signin-own-a');
+      const grace = await aVerifiedUser(db, 'signin-own-b');
       expect((await answerTo(db, ada)).email).toBe(ada.email);
       expect((await answerTo(db, grace)).email).toBe(grace.email);
       expect((await readAs(db, undefined)).status).toBe(401);

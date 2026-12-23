@@ -4615,6 +4615,8 @@ export const tr = {
   'settings.account.email': 'E-posta',
   'settings.account.emailLinks': 'Bu adrese gönderilen oturum açma bağlantısıyla oturum açarsınız.',
   'settings.account.emailGitHub': 'GitHub hesabınızın adresi. GitHub ile oturum açarsınız.',
+  'settings.account.passwordSignsIn': 'Bu adres ve parolanızla oturum açabilirsiniz.',
+  'settings.account.passwordSet': 'Belirlendi',
   'settings.account.github': 'GitHub',
   'settings.account.githubSignsIn': 'Bu GitHub hesabıyla oturum açabilirsiniz.',
   'settings.account.githubLinked': 'Bağlı',

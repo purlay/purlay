@@ -610,7 +610,8 @@ it. On a narrow window the navigation opens as the sidebar does.
   off until the person chooses, *Not allowed. Purlay writes nothing to GitHub as you.*, with **Let Purlay create
   issues as me** — GitHub's authorization screen, coming back to this page with the outcome in one line — and, once
   allowed, *Allowed, as `login`* with **Stop allowing**. Never asked at sign-in. Also first *How you sign in* (D-176, amended by D-179): the address and whether a
-  link sent to it signs in, and, only when GitHub is linked, a GitHub row with the login — read only,
+  link sent to it signs in — never on a server that sends no mail — a **Password** row where the account has one that signs
+  in here, and, only when GitHub is linked, a GitHub row with the login — read only,
   nothing to press. There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
   Next, **Password** — only for an account that has one (`hasPassword`):

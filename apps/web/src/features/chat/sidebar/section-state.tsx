@@ -8,8 +8,9 @@
  * a failure is `role="alert"`, names what happened and offers Retry; an empty section
  * says what the section is for and offers the next action. Words are props, as there.
  *
- * In the sidebar each is inset as a row's words are; `flush` drops the inset where there are no
- * rows to line up with — a dialog, whose own title they then sit under.
+ * In the sidebar each is inset as a row's words are; `flush` drops the inset of the first two where there
+ * are no rows to line up with — a dialog, whose own title they then sit under. A dialog has room for the
+ * shared empty state (`GlyphEmptyState`), so the empty section is the sidebar's alone.
  */
 import { Icon } from '../../../components/icon';
 import { Button } from '../../../ui/button';
@@ -79,14 +80,12 @@ export const SectionEmpty = ({
   title,
   body,
   action,
-  flush = false,
 }: {
   readonly title: string;
   readonly body: string;
   readonly action?: React.ReactNode;
-  readonly flush?: boolean;
 }): React.JSX.Element => (
-  <div className={cn('flex flex-col items-start gap-2', edge(flush))}>
+  <div className={cn('flex flex-col items-start gap-2', edge(false))}>
     <p className="text-label text-ink">{title}</p>
     <p className="text-caption text-ink-muted">{body}</p>
     {action}

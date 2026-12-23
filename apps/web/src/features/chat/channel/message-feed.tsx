@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { measureSwitch } from '../../../app/switch-timing';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@purlay/types';
+import type { PlainKey } from '../../../i18n/types';
 import { Icon } from '../../../components/icon';
 import { keepNewestPage } from '../../../data/cache';
 import { useMembers, useMessages, readingOrder } from '../../../data/queries';
@@ -24,11 +25,12 @@ import { useEngine, usePending } from '../../../realtime/realtime-provider';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
-import { EmptyState, ErrorState } from '../../../ui/states';
+import { ErrorState } from '../../../ui/states';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { buildFeed, newestConfirmedId, type FeedItem } from './feed-model';
+import { EmptyFeed } from './empty-channel';
 import { FeedList } from './feed-list';
 import { useFeedMotion } from './feed-motion';
 import { useFeedPorts } from './feed-ports';
@@ -68,6 +70,8 @@ export interface MessageFeedProps {
   readonly channelName: string;
   /** A direct message: its top is the beginning of a conversation, not of a channel. */
   readonly conversation: boolean;
+  /** What an empty feed says to this person (`empty-feed.ts`). */
+  readonly emptyBody: PlainKey;
   /**
    * The read position when the channel was opened, frozen by the screen for as long as it
    * stays open; `undefined` when there was nothing unread to mark.
@@ -94,6 +98,7 @@ export const MessageFeed = ({
   channelId,
   channelName,
   conversation,
+  emptyBody,
   markerAfter,
   readAtOpen,
   member,
@@ -300,16 +305,7 @@ export const MessageFeed = ({
     );
   }
   if (items.length === 0 && !feed.hasNextPage) {
-    return (
-      // Inset to the header's edge, so the heading starts where the channel's name above it does.
-      <div className="flex-1 px-2">
-        {/* A conversation has nothing to describe, only its people (#662). */}
-        <EmptyState
-          title={t('state.feed.empty.title')}
-          body={t(conversation ? 'state.feed.empty.conversation' : 'state.feed.empty.body')}
-        />
-      </div>
-    );
+    return <EmptyFeed conversation={conversation} body={emptyBody} />;
   }
 
   return (

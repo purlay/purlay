@@ -43,6 +43,14 @@ export const WEB_FEATURES_SIDEBAR: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
   },
   {
+    id: 'new-channel-offered-to-a-guest',
+    why: 'a guest is offered a channel to make, in the sidebar and in Browse channels, which the server refuses them',
+    file: 'apps/web/src/features/chat/sidebar/may-create-channel.ts',
+    find: "useWorkspace().access.kind !== 'guest'",
+    replace: "useWorkspace().access.kind !== ('nobody' as string)",
+    tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
+  },
+  {
     id: 'personal-groups-old-account-paints',
     why: 'A late group response populates the next account’s cache.',
     file: 'apps/web/src/features/chat/sidebar/group-actions.ts',

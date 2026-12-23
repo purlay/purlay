@@ -31,7 +31,6 @@ import { useChannels } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
-import { EmptyState } from '../../../ui/states';
 import { composerAtFoot } from '../../../ui/window-foot';
 import { EditingProvider } from '../messages/editing';
 import { Composer } from '../composer/composer';
@@ -44,6 +43,8 @@ import { useWorkspace } from '../../shell/workspace';
 import { useWorkspaceRole } from '../../settings/role';
 import { useGone } from '../../../realtime/realtime-provider';
 import { ChannelHeader, useChannelTitle } from './channel-header';
+import { GoneChannel } from './empty-channel';
+import { emptyFeedBody } from './empty-feed';
 import { MessageFeed } from './message-feed';
 import { ThreadsProvider, useOpenThread } from '../threads/thread-context';
 import { cn } from '../../../ui/cn';
@@ -133,12 +134,13 @@ const ConversationColumn = ({
 
 const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
   const title = useChannelTitle(channel);
-  const { workspace } = useWorkspace();
+  const { workspace, access } = useWorkspace();
   const { t } = useI18n();
   const { search, navigate } = useRoute();
   const member = channel.state !== null;
   const role = useWorkspaceRole();
   const conversation = channel.type === 'direct_message';
+  const mayPost = !channel.onlyAdminsPost || role === 'owner' || role === 'admin';
   // The thread the address asks for, read when the channel opens and not again.
   const [openThread] = useState(() => threadInSearch(search));
   // The message the address links to, until it turns out not to be one the person can read here.
@@ -189,6 +191,12 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
                   channelId={channel.id}
                   channelName={title}
                   conversation={conversation}
+                  emptyBody={emptyFeedBody({
+                    conversation,
+                    guest: access.kind === 'guest',
+                    mayPost,
+                    member,
+                  })}
                   markerAfter={member && opened.unread && !followedLink ? opened.after : undefined}
                   readAtOpen={opened.after}
                   member={member}
@@ -199,7 +207,7 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
                 />
                 {!member ? (
                   <JoinBar channel={channel} />
-                ) : channel.onlyAdminsPost && role !== 'owner' && role !== 'admin' ? (
+                ) : !mayPost ? (
                   <AnnouncementNotice />
                 ) : (
                   <Composer
@@ -259,17 +267,11 @@ export const ChannelScreen = ({ channelId }: { readonly channelId: string }): Re
     );
   }
   if (channel === undefined) {
-    // Archived, left on another screen, or taken out by somebody else while it was open: said as
-    // what happened (D-123, D-172).
-    const why = gone ?? 'missing';
+    // Said as what happened (D-123, D-172).
     return (
       <>
         <ScreenBar />
-        <EmptyState
-          as="h1"
-          title={t(`state.channel.${why}.title`)}
-          body={t(`state.channel.${why}.body`)}
-        />
+        <GoneChannel why={gone ?? 'missing'} />
       </>
     );
   }

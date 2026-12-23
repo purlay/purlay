@@ -7,9 +7,13 @@
  * and enters the sidebar in the same render with no second request. A join that fails says
  * so in a toast and leaves the row where it was; the person is never navigated into a
  * channel they are not in.
+ *
+ * With nothing left to join, the next step is a channel of one's own: New channel, but not to a guest, whom the
+ * server would refuse.
  */
 import { useDescribeFailure } from '../../../data/failure';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { Channel } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useActions } from '../../../data/actions-provider';
 import { useChannels } from '../../../data/queries';
@@ -23,14 +27,60 @@ import { useToast } from '../../../ui/toast';
 import { fold } from '../composer/mention-suggest';
 import { useWorkspace } from '../../shell/workspace';
 import { joinableChannels } from '../../../lib/channel-lists';
-import { SectionEmpty, SectionError, SectionLoading } from './section-state';
+import { GlyphEmptyState } from '../../../ui/states';
+import { useMayCreateChannel } from './may-create-channel';
+import { SectionError, SectionLoading } from './section-state';
+
+const NothingToJoin = ({
+  channels,
+  onCreate,
+}: {
+  readonly channels: readonly Channel[];
+  readonly onCreate: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const mayCreate = useMayCreateChannel();
+  const place = { as: 'h3', framed: false, glyph: 'channel' } as const;
+  if (!mayCreate) {
+    return (
+      <GlyphEmptyState
+        {...place}
+        tone="accent"
+        title={t('browse.empty.title')}
+        body={t('browse.empty.guest')}
+      />
+    );
+  }
+  const action = <Button onClick={onCreate}>{t('sidebar.newChannel')}</Button>;
+  // With not one channel there, being "in every public one" would say nothing.
+  return channels.every((channel) => channel.type === 'direct_message') ? (
+    <GlyphEmptyState
+      {...place}
+      tone="accent"
+      title={t('state.channels.empty.title')}
+      body={t('state.channels.empty.body')}
+      action={action}
+    />
+  ) : (
+    <GlyphEmptyState
+      {...place}
+      tone="success"
+      title={t('browse.empty.title')}
+      body={t('browse.empty.body')}
+      action={action}
+    />
+  );
+};
 
 export const BrowseChannelsDialog = ({
   open,
   onOpenChange,
+  onCreate,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** Opens New channel, once this dialog has closed. */
+  readonly onCreate: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -41,6 +91,8 @@ export const BrowseChannelsDialog = ({
   const describe = useDescribeFailure();
   const [joining, setJoining] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  /** New channel was asked for: it opens when this has closed. */
+  const creating = useRef(false);
   // A dialog opened again starts from every channel, not from the last search.
   const openChange = (next: boolean): void => {
     if (!next) setQuery('');
@@ -79,6 +131,10 @@ export const BrowseChannelsDialog = ({
       title={t('browse.title')}
       description={t('browse.description')}
       closeLabel={t('common.close')}
+      onClosed={() => {
+        if (creating.current) onCreate();
+        creating.current = false;
+      }}
     >
       {channels.isPending ? (
         <SectionLoading flush label={t('browse.loading')} />
@@ -93,7 +149,13 @@ export const BrowseChannelsDialog = ({
           }}
         />
       ) : joinable.length === 0 ? (
-        <SectionEmpty flush title={t('browse.empty.title')} body={t('browse.empty.body')} />
+        <NothingToJoin
+          channels={channels.data}
+          onCreate={() => {
+            creating.current = true;
+            openChange(false);
+          }}
+        />
       ) : (
         <>
           {joinable.length > FINDABLE_FROM && (
@@ -109,9 +171,15 @@ export const BrowseChannelsDialog = ({
             />
           )}
           {shown.length === 0 ? (
-            <p role="status" className="text-body text-ink-muted">
-              {t('browse.noMatch', { query: query.trim() })}
-            </p>
+            <div role="status">
+              <GlyphEmptyState
+                as="h3"
+                framed={false}
+                tone="accent"
+                glyph="search"
+                title={t('browse.noMatch', { query: query.trim() })}
+              />
+            </div>
           ) : (
             <ul className="flex flex-col gap-1">
               {shown.map((channel) => (

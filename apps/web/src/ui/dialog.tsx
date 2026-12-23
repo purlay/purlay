@@ -99,6 +99,11 @@ interface DialogProps {
   readonly size?: keyof typeof sizeClasses;
   /** Explicit return target when a menu opener moves, disappears or was never focused by the browser. */
   readonly returnFocus?: () => HTMLElement | null;
+  /**
+   * Once it is gone and the focus is back at its opener: when to open what this dialog hands on to. Opened any sooner, the
+   * other dialog has its focus taken by this one's return, and what is typed there first is lost.
+   */
+  readonly onClosed?: () => void;
 }
 
 /**
@@ -170,6 +175,7 @@ export const Dialog = ({
   focusFirst = 'control',
   size = 'default',
   returnFocus,
+  onClosed,
 }: DialogProps): React.JSX.Element => {
   const goHome = useRef<(() => boolean) | null>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -237,6 +243,7 @@ export const Dialog = ({
                 event.preventDefault();
                 asked.focus();
               } else if (goHome.current?.() === true) event.preventDefault();
+              onClosed?.();
             }}
           >
             {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}

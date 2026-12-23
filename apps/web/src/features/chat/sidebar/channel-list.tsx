@@ -5,7 +5,8 @@
  * It owns the channel list's states (`UX.md` §8): skeleton rows while it loads, a failure
  * that says so and offers Retry, and — when the person is in no channel at all — an empty
  * section that says what to do next. The dialogs live here, beside the buttons that open
- * them, so focus returns to the button that was pressed.
+ * them, so focus returns to the button that was pressed: New channel asked for in Browse's dialog
+ * opens once that has closed, and closes to Browse channels.
  *
  * The person arranges it (D-195): the heading folds it, leaving what needs a look; they may have it
  * only-unread, without muted channels, and by activity instead of by name.
@@ -20,6 +21,7 @@ import { IconButton } from '../../../ui/icon-button';
 import { useWorkspace } from '../../shell/workspace';
 import { ChannelRows } from './channel-row';
 import { joinableChannels, joinedChannels, starredChannels } from '../../../lib/channel-lists';
+import { useMayCreateChannel } from './may-create-channel';
 import { useSidebarPreferences } from './preferences-context';
 import { rowOf, shownRows, withToggled } from './preferences';
 import { SectionHeading } from './section-heading';
@@ -59,6 +61,38 @@ export const ChannelSections = (): React.JSX.Element => {
   );
 };
 
+/** The person is in no channel: the way into one there is, the first to be made, or who can add a guest to one. */
+const NoChannels = ({
+  joinable,
+  onBrowse,
+  onCreate,
+}: {
+  readonly joinable: boolean;
+  readonly onBrowse: () => void;
+  readonly onCreate: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const mayCreate = useMayCreateChannel();
+  if (joinable) {
+    return (
+      <SectionEmpty
+        title={t('state.channels.unjoined.title')}
+        body={t('state.channels.unjoined.body')}
+        action={<Button onClick={onBrowse}>{t('sidebar.browse')}</Button>}
+      />
+    );
+  }
+  return !mayCreate ? (
+    <SectionEmpty title={t('state.channels.unjoined.title')} body={t('browse.empty.guest')} />
+  ) : (
+    <SectionEmpty
+      title={t('state.channels.empty.title')}
+      body={t('state.channels.empty.body')}
+      action={<Button onClick={onCreate}>{t('sidebar.newChannel')}</Button>}
+    />
+  );
+};
+
 const ChannelList = ({
   groups,
 }: {
@@ -66,6 +100,7 @@ const ChannelList = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
+  const mayCreate = useMayCreateChannel();
   const channels = useChannels(workspace.id);
   const { match } = useRoute();
   const [creating, setCreating] = useState(false);
@@ -135,14 +170,16 @@ const ChannelList = ({
                 setBrowsing(true);
               }}
             />
-            <IconButton
-              label={t('sidebar.newChannel')}
-              glyph="add"
-              size="nav"
-              onClick={() => {
-                setCreating(true);
-              }}
-            />
+            {mayCreate && (
+              <IconButton
+                label={t('sidebar.newChannel')}
+                glyph="add"
+                size="nav"
+                onClick={() => {
+                  setCreating(true);
+                }}
+              />
+            )}
           </>
         }
       >
@@ -161,28 +198,14 @@ const ChannelList = ({
             }}
           />
         ) : none ? (
-          <SectionEmpty
-            title={joinable ? t('state.channels.unjoined.title') : t('state.channels.empty.title')}
-            body={joinable ? t('state.channels.unjoined.body') : t('state.channels.empty.body')}
-            action={
-              joinable ? (
-                <Button
-                  onClick={() => {
-                    setBrowsing(true);
-                  }}
-                >
-                  {t('sidebar.browse')}
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => {
-                    setCreating(true);
-                  }}
-                >
-                  {t('sidebar.newChannel')}
-                </Button>
-              )
-            }
+          <NoChannels
+            joinable={joinable}
+            onBrowse={() => {
+              setBrowsing(true);
+            }}
+            onCreate={() => {
+              setCreating(true);
+            }}
           />
         ) : (
           <>
@@ -203,7 +226,13 @@ const ChannelList = ({
       {deferred !== null && (
         <>
           <deferred.NewChannelDialog open={creating} onOpenChange={setCreating} />
-          <deferred.BrowseChannelsDialog open={browsing} onOpenChange={setBrowsing} />
+          <deferred.BrowseChannelsDialog
+            open={browsing}
+            onOpenChange={setBrowsing}
+            onCreate={() => {
+              setCreating(true);
+            }}
+          />
           {timed && (
             <deferred.LevelEnds workspaceId={workspace.id} channels={channels.data ?? []} />
           )}

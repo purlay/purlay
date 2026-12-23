@@ -932,6 +932,8 @@ export const tr = {
   'browse.loading': 'Kanallar yükleniyor',
   'browse.empty.title': 'Katılacak kanal yok',
   'browse.empty.body': 'Herkese açık kanalların hepsindesiniz.',
+  'browse.empty.guest':
+    'Misafir olarak yalnızca eklendiğiniz kanalları görürsünüz. Bir yönetici sizi başka kanallara da ekleyebilir.',
   'browse.error.title': 'Kanallar yüklenemedi',
   'browse.error.body': 'Sunucu yanıt vermedi. Yeniden deneyin.',
 
@@ -4072,8 +4074,12 @@ export const tr = {
   'state.feed.empty.title': 'Henüz mesaj yok',
   'state.feed.empty.body':
     'Bu kanal yeni. İlk mesajda ne için olduğunu yazın; mesaj kutusu aşağıda hazır.',
+  'state.feed.empty.reader': 'Sahiplerin ve yöneticilerin yazdıkları burada görünür.',
+  'state.feed.empty.visitor': 'İlk mesajı yazmak için kanala katılın.',
+  'state.feed.empty.guest':
+    'Misafir olarak yalnızca katılmanızdan sonra gönderilenleri görürsünüz.',
   'state.feed.empty.conversation':
-    'Burada yazılanları yalnızca bu konuşmadaki kişiler görür. Aşağıdaki yazma alanı hazır.',
+    'Burada yazılanları yalnızca bu konuşmadaki kişiler görür. Mesaj kutusu aşağıda hazır.',
   'state.feed.loading': 'Mesajlar yükleniyor',
   'state.feed.error.title': 'Mesajlar yüklenemedi',
   'state.feed.error.body': 'Sunucu yanıt vermedi. Taslağınız güvende.',

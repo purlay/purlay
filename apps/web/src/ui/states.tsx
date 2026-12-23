@@ -53,11 +53,11 @@ interface GlyphEmptyStateProps {
   readonly body?: string;
   /** The next action, if there is one: a button or a link. */
   readonly action?: React.ReactNode;
-  /** The heading level in the page's outline: `h2` on a screen, `h3` in a panel under its heading. */
-  readonly as?: Exclude<Heading, 'h1'>;
+  /** The heading level in the page's outline: `h1` where it is the whole page, `h2` on a screen, `h3` in a panel or a dialog. */
+  readonly as?: Heading;
   /**
    * Drawn in the list's own card, where the rows would stand, so an empty list keeps the shape of a full one.
-   * `false` where it already stands in a card: a card inside a card is a frame too many.
+   * `false` where the rows have no card (a channel's feed), or where it already stands in one: a frame too many.
    */
   readonly framed?: boolean;
 }
@@ -94,8 +94,9 @@ export const GlyphEmptyState = ({
     >
       <Icon name={glyph} size="lg" />
     </span>
-    <div className="flex max-w-dialog flex-col gap-1">
-      <Title className="text-empty-title text-ink">{title}</Title>
+    <div className="flex max-w-dialog min-w-0 flex-col gap-1">
+      {/* What somebody searched for may be one word longer than the line. */}
+      <Title className="text-empty-title text-ink wrap-anywhere">{title}</Title>
       {body !== undefined && <p className="text-balance text-body text-ink-muted">{body}</p>}
     </div>
     {action !== undefined && <div className="mt-1">{action}</div>}

@@ -10,6 +10,7 @@ export const boardIssue = (over: Case): BoardIssue => ({
   priority: null,
   effort: null,
   milestone: null,
+  milestoneClosed: false,
   labels: [],
   assignees: [],
   waitsOn: [],

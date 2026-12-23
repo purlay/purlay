@@ -182,9 +182,12 @@ describe('board workflow', () => {
     });
   });
 
-  test('released versions hand over and close once a day, in no queue, with nothing but the own token', () => {
-    // A run waiting in a group gives way to a newer event's, and the day's handover would be lost with it.
-    expect(job('milestones')).not.toContain('concurrency:');
+  test('released versions hand over and close one run at a time, with nothing but the own token', () => {
+    // A group of its own: in another job's, an event's run would take the place of the day's handover.
+    expect(job('milestones')).toContain(
+      'group: released-versions\n      cancel-in-progress: false',
+    );
+    expect(text.match(/group: released-versions\n/g)).toHaveLength(1);
     expect(job('milestones')).toContain('GH_TOKEN: ${{ github.token }}');
     expect(job('milestones')).not.toContain('secrets.');
     expect(job('milestones')).toContain('run: bun run release:milestone\n');

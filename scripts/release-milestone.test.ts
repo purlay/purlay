@@ -6,14 +6,15 @@ import {
   HANDOVER_MARK,
   type HandoverPorts,
   type MilestoneIssue,
-  type OpenMilestone,
+  type Milestone,
 } from './release-milestone-run';
 import type { Note } from './issues-check-run';
 
-const milestone = (title: string, openIssues = 0): OpenMilestone => ({
+const milestone = (title: string, openIssues = 0, closed = false): Milestone => ({
   number: title.length,
   title,
   openIssues,
+  closed,
 });
 
 describe('finishedBy', () => {
@@ -36,11 +37,20 @@ describe('finishedBy', () => {
     const earlier = milestone('v0.19.0');
     expect(finishedBy(['v0.20.0', 'v0.19.0'], [earlier]).close).toEqual([earlier]);
   });
+
+  test('an issue put in a closed milestone, or opened again there, is found; an empty one is not closed twice', () => {
+    const reopened = milestone('v0.19.0', 1, true);
+    const done = milestone('v0.18.0', 0, true);
+    expect(finishedBy(['v0.19.0', 'v0.18.0'], [reopened, done])).toEqual({
+      close: [],
+      unfinished: [reopened],
+    });
+  });
 });
 
 describe('handOver', () => {
-  const OUT: OpenMilestone = { number: 6, title: 'v0.20.0', openIssues: 2 };
-  const NEXT: OpenMilestone = { number: 7, title: 'v0.21.0', openIssues: 0 };
+  const OUT: Milestone = { number: 6, title: 'v0.20.0', openIssues: 2, closed: false };
+  const NEXT: Milestone = { number: 7, title: 'v0.21.0', openIssues: 0, closed: false };
   const RELEASE: MilestoneIssue = { number: 90, title: 'Release v0.20.0', open: false };
   const open = (number: number): MilestoneIssue => ({ number, title: 'a title', open: true });
 
@@ -73,6 +83,14 @@ describe('handOver', () => {
       },
       ...over,
     };
+  };
+
+  /** Where the issues left in `title` go when these other versions are planned. */
+  const nextOf = (title: string, ...others: readonly string[]): string | undefined => {
+    const from = { ...OUT, title };
+    const ports = github([open(3), open(5), { ...RELEASE, title: `Release ${title}` }]);
+    const planned = others.map((other, index) => ({ ...NEXT, title: other, number: 20 + index }));
+    return handOver(from, [from, ...planned], ports).to;
   };
 
   test("the open issues go to the next version, said first and in one comment on the release's issue", () => {
@@ -113,12 +131,33 @@ describe('handOver', () => {
     expect(ports.notes[0]?.body).toContain('- #3 → v0.21.0\n- #8 → v0.21.0');
   });
 
-  test('an issue somebody moved or closed after the list was read is left where they put it', () => {
+  test('an issue somebody moved after the list was read stays there, and the comment does not say it went', () => {
+    const ports = github([open(3), open(5), RELEASE], {
+      milestoneOf: (issue) => (issue === 3 ? 9 : 6),
+    });
+    expect(handOver(OUT, [OUT, NEXT], ports).moved).toEqual([5]);
+    expect(ports.calls).toEqual(['comment on 90', 'move 5 to 7', 'rewrite c']);
+    expect(ports.notes[0]?.body).toContain('- #5 → v0.21.0');
+    expect(ports.notes[0]?.body).not.toContain('#3');
+  });
+
+  test('when all of them were moved or closed meanwhile, the comment says that none went', () => {
     const ports = github([open(3), open(5), RELEASE], {
       milestoneOf: (issue) => (issue === 3 ? 9 : null),
     });
     expect(handOver(OUT, [OUT, NEXT], ports).moved).toEqual([]);
-    expect(ports.calls).toEqual(['comment on 90']);
+    expect(ports.calls).toEqual(['comment on 90', 'rewrite c']);
+    expect(ports.notes[0]?.body).toStartWith(HANDOVER_MARK);
+    expect(ports.notes[0]?.body).toContain('none of them went');
+    expect(ports.notes[0]?.body).not.toContain('→');
+  });
+
+  test('what an earlier run moved stays in the comment when this one leaves an issue alone', () => {
+    const ports = github([open(8), RELEASE], { milestoneOf: () => null });
+    ports.notes.push({ id: 'c', body: `${HANDOVER_MARK}\nBefore:\n\n- #3 → v0.21.0` });
+    handOver({ ...OUT, openIssues: 1 }, [NEXT], ports);
+    expect(ports.notes[0]?.body).toContain('- #3 → v0.21.0');
+    expect(ports.notes[0]?.body).not.toContain('#8');
   });
 
   test('a list that is not what GitHub counts moves nothing and says nothing', () => {
@@ -130,15 +169,14 @@ describe('handOver', () => {
   });
 
   test('the next version is the lowest one after it, by number and not by letter', () => {
-    const at = (title: string, number: number): OpenMilestone => ({ number, title, openIssues: 0 });
-    const nextOf = (title: string, ...others: readonly string[]): string | undefined => {
-      const from = { ...OUT, title };
-      const ports = github([open(3), open(5), { ...RELEASE, title: `Release ${title}` }]);
-      return handOver(from, [from, ...others.map((other, index) => at(other, 20 + index))], ports)
-        .to;
-    };
     expect(nextOf('v0.9.0', 'v0.11.0', 'v0.10.0', 'v0.8.0')).toBe('v0.10.0');
     expect(nextOf('v0.25.0', 'v1.1.0', 'v1.0.0', 'v0.x later')).toBe('v1.0.0');
+  });
+
+  test('a patch is handed nothing, and hands on what is left in it like any version', () => {
+    expect(nextOf('v0.20.0', 'v0.20.1', 'v0.21.0')).toBe('v0.21.0');
+    expect(nextOf('v0.20.1', 'v0.20.2', 'v0.21.0')).toBe('v0.21.0');
+    expect(nextOf('v0.20.0', 'v0.20.1', 'v0.21.3')).toBeUndefined();
   });
 
   test('with no later version, or no issue of the release to say it on, nothing is moved', () => {

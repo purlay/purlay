@@ -32,6 +32,11 @@ orLater(() => {
   const open = [...all.values()]
     .filter((issue) => number === undefined || issue.number === Number(number))
     .sort((a, b) => a.number - b.number);
+  if (number !== undefined && open.length === 0) {
+    console.error(`there is no issue #${number} that is open`);
+    process.exitCode = 1;
+    return;
+  }
 
   const notes = comment
     ? { comments: workflowComments(), add: addComment, rewrite: rewriteComment }

@@ -45,6 +45,11 @@ describe('missingFrom', () => {
       expect(missingFrom(complete({ milestone }))).toEqual([A_VERSION]);
     },
   );
+  test('a version whose milestone is closed can hold no open issue', () => {
+    expect(missingFrom(complete({ milestoneClosed: true }))).toEqual([
+      'a version still to come (v0.20.0 is closed)',
+    ]);
+  });
   test('a fourth label is one too many', () => {
     expect(missingFrom(complete({ labels: ['web', 'ui', 'chat', 'ux'] }))).toEqual([
       'at most three labels (it has 4)',

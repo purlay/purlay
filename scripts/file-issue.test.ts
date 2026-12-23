@@ -57,8 +57,13 @@ describe('currentVersion', () => {
     expect(currentVersion(['v1.0.0', 'v0.21.0', 'v0.4.0', 'Someday'])).toBe('v0.4.0');
     expect(currentVersion(['v0.10.0', 'v0.9.0'])).toBe('v0.9.0');
   });
+  test('is never a patch: only a person puts work in one', () => {
+    expect(currentVersion(['v0.20.1', 'v0.21.0'])).toBe('v0.21.0');
+  });
   test('without one there is no version to guess', () => {
-    expect(() => currentVersion(['Someday'])).toThrow('no version has an open milestone');
+    expect(() => currentVersion(['Someday', 'v0.20.1'])).toThrow(
+      'no version but a patch has an open milestone',
+    );
   });
 });
 

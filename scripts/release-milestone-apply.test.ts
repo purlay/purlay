@@ -12,15 +12,15 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const milestones = (open: number): string =>
+const milestones = (open: number, state = 'OPEN'): string =>
   JSON.stringify({
     data: {
       repository: {
         milestones: {
           pageInfo: { hasNextPage: false, endCursor: null },
           nodes: [
-            { number: 6, title: 'v0.20.0', issues: { totalCount: open } },
-            { number: 7, title: 'v0.21.0', issues: { totalCount: 9 } },
+            { number: 6, title: 'v0.20.0', state, issues: { totalCount: open } },
+            { number: 7, title: 'v0.21.0', state: 'OPEN', issues: { totalCount: 9 } },
           ],
         },
       },
@@ -41,7 +41,7 @@ set -eu
 moved=$(grep -c 'milestone=7' "$ANSWERS/writes" || true)
 case "$*" in
   *"releases?"*) echo v0.20.0 ;;
-  *"milestones(states:OPEN"*) if [ "$moved" = 2 ]; then cat "$ANSWERS/none.json"; else cat "$ANSWERS/two.json"; fi ;;
+  *"milestones(first:"*) if [ "$moved" = 2 ]; then cat "$ANSWERS/none.json"; else cat "$ANSWERS/two.json"; fi ;;
   *"issues?milestone=6"*) cat "$ANSWERS/issues.json" ;;
   *"comments("*) cat "$ANSWERS/comments.json" ;;
   *"-X PATCH"*|"issue comment"*) echo "$*" >> "$ANSWERS/writes" ;;
@@ -50,8 +50,6 @@ case "$*" in
 esac
 `;
 
-writeFileSync(join(folder, 'two.json'), milestones(2));
-writeFileSync(join(folder, 'none.json'), milestones(0));
 writeFileSync(join(folder, 'comments.json'), comments);
 writeFileSync(join(folder, 'gh'), STUB);
 chmodSync(join(folder, 'gh'), 0o755);
@@ -61,6 +59,8 @@ const issue = (number: number, open: boolean, title = '##[error]anybody writes a
 const LISTED = issue(5, true) + issue(3, true) + issue(2, false, 'Release v0.20.0');
 
 beforeEach(() => {
+  writeFileSync(join(folder, 'two.json'), milestones(2));
+  writeFileSync(join(folder, 'none.json'), milestones(0));
   writeFileSync(join(folder, 'issues.json'), LISTED);
   writeFileSync(join(folder, 'writes'), '');
 });
@@ -103,6 +103,15 @@ describe('release:milestone in the workflow', () => {
     expect(out).toBe(
       '#5: went to v0.21.0\n#3: went to v0.21.0\nv0.20.0: closed, nothing is open in it\n',
     );
+  });
+
+  test('what is open in a milestone closed long ago goes too, and nothing is closed again', () => {
+    writeFileSync(join(folder, 'two.json'), milestones(2, 'CLOSED'));
+    writeFileSync(join(folder, 'none.json'), milestones(0, 'CLOSED'));
+    const { code, out } = run();
+    expect(code).toBe(0);
+    expect(out).toBe('#5: went to v0.21.0\n#3: went to v0.21.0\n');
+    expect(writes()).not.toContain('state=closed');
   });
 
   test('a dry run takes the same steps and writes nothing', () => {

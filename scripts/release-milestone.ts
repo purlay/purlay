@@ -9,7 +9,7 @@ import {
   closeMilestone,
   fetchMilestoneIssues,
   fetchMilestoneOf,
-  fetchOpenMilestones,
+  fetchMilestones,
   fetchReleasedTags,
   fetchWorkflowComments,
   orLater,
@@ -41,15 +41,15 @@ const ports: HandoverPorts = {
 
 orLater(() => {
   const released = fetchReleasedTags();
-  const before = fetchOpenMilestones();
+  const before = fetchMilestones();
   const { unfinished } = finishedBy(released, before);
-  const later = before.filter(({ title }) => !released.includes(title));
+  const later = before.filter(({ title, closed }) => !closed && !released.includes(title));
 
   for (const milestone of unfinished) {
     const { to, moved } = handOver(milestone, later, ports);
     if (to === undefined) {
       warn(
-        `${milestone.title} is out with ${String(milestone.openIssues)} open issue(s), and has no later version's milestone or no closed release issue: move them by hand.`,
+        `${milestone.title} is out with ${String(milestone.openIssues)} open issue(s), and has no open milestone of a later version that is no patch, or no closed release issue: move them by hand.`,
       );
     }
     for (const issue of moved)
@@ -57,11 +57,11 @@ orLater(() => {
   }
 
   // Counted again, so a milestone is closed only when GitHub itself says nothing is open in it.
-  const { close } = finishedBy(released, unfinished.length === 0 ? before : fetchOpenMilestones());
+  const { close } = finishedBy(released, unfinished.length === 0 ? before : fetchMilestones());
   for (const { number, title } of close) {
     if (!dryRun) closeMilestone(number);
     console.log(`${title}: ${dryRun ? 'would be closed' : 'closed'}, nothing is open in it`);
   }
   if (close.length === 0 && unfinished.length === 0)
-    console.log('no released version has an open milestone');
+    console.log('no released version has an open milestone or an open issue');
 });

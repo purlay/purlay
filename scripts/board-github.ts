@@ -18,7 +18,7 @@ import {
 } from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
 import type { Note } from './issues-check-run';
-import type { MilestoneIssue, OpenMilestone } from './release-milestone-run';
+import type { Milestone, MilestoneIssue } from './release-milestone-run';
 
 const OWNER = 'purlay';
 const REPO = 'purlay';
@@ -112,7 +112,7 @@ const connection = <T>(query: string, pick: (data: unknown) => Page<T>, env?: En
 
 /** `IssueRow`, one a line. */
 const ISSUE_ROW = `{number, title, state, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
-  labels: [.labels[].name], assignees: [.assignees[].login],
+  milestoneState: .milestone.state, labels: [.labels[].name], assignees: [.assignees[].login],
   fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
   openBlockers: .issue_dependencies_summary.blocked_by, parentUrl: .parent_issue_url}`;
 
@@ -271,27 +271,28 @@ export const rewriteComment = (id: string, body: string): void => {
   );
 };
 
-/** Every open milestone, with the issues still open in it. */
-export const fetchOpenMilestones = (): OpenMilestone[] =>
-  connection<{
-    readonly number: number;
-    readonly title: string;
-    readonly issues: { readonly totalCount: number };
-  }>(
+interface MilestoneNode {
+  readonly number: number;
+  readonly title: string;
+  readonly state: 'OPEN' | 'CLOSED';
+  readonly issues: { readonly totalCount: number };
+}
+
+/** Every milestone, open and closed, with how many issues are still open in it. */
+export const fetchMilestones = (): Milestone[] =>
+  connection<MilestoneNode>(
     `query($after:String){${REPOSITORY_REF}{
-      milestones(states:OPEN,first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
-      nodes{number title issues(states:OPEN){totalCount}}}}}`,
+      milestones(first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
+      nodes{number title state issues(states:OPEN){totalCount}}}}}`,
     (data) =>
-      (
-        data as {
-          data: {
-            repository: {
-              milestones: Page<{ number: number; title: string; issues: { totalCount: number } }>;
-            };
-          };
-        }
-      ).data.repository.milestones,
-  ).map(({ number, title, issues }) => ({ number, title, openIssues: issues.totalCount }));
+      (data as { data: { repository: { milestones: Page<MilestoneNode> } } }).data.repository
+        .milestones,
+  ).map(({ number, title, state, issues }) => ({
+    number,
+    title,
+    openIssues: issues.totalCount,
+    closed: state === 'CLOSED',
+  }));
 
 /** The tags of the releases that are out: no draft, no pre-release. */
 export const fetchReleasedTags = (): string[] =>

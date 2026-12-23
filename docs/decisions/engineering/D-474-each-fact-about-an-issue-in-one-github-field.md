@@ -41,11 +41,21 @@ shows no stage, and an issue made an epic loses the one its card showed.
 **A released version's milestone is closed** by the board workflow's daily run (`bun run release:milestone`). `deploy` succeeds on
 every push and publishes on few, so following it would be some ninety runs a day for nothing. What is still open in it goes to the
 next version that has a milestone first: a version that is out can hold no work, so this is no guess, and a person can move an issue
-on from there. All are named before the first one moves, in one comment on the closed `Release v…` issue of that version, so none
-moves unsaid, and a run that stops half way is completed by the next. Nothing is moved when the list is not as long as GitHub's own
-count of the milestone (it was read in part), and no issue that somebody moved or closed meanwhile. That count is the limit, not a
-fixed number: v0.20.0 had 46 open issues on the day of this decision. Without a later version or a closed release issue the run
-warns and leaves the milestone.
+on from there. One that somebody holds or that has an open pull request goes too: it did not make that version either, and its
+assignee and its pull request stay as they are. All are named before the first one moves, in one comment on the closed `Release v…`
+issue of that version, so none moves unsaid, and a run that stops half way is completed by the next. Nothing is moved when the list
+is not as long as GitHub's own count of the milestone (it was read in part), and no issue that somebody moved or closed meanwhile;
+that one is taken out of the comment at the end of the run. The count is the limit, not a fixed number: v0.20.0 had 46 open issues
+on the day of this decision. Without a later version or a closed release issue the run warns and leaves the milestone.
+
+**A closed milestone is looked at as well.** An issue can be put in a version that is out, or opened again there, and no turn would
+come for it. The daily run hands it over like the rest, `issues:check` says it needs a version still to come, and `queue` counts it
+as unscheduled and never takes a closed version for the current one. A closed milestone whose version never came out is only named
+by the check: where its work belongs is a person's decision.
+
+**A patch (`v1.2.3` with a last number above zero) is handed nothing.** It is cut for a few fixes a person chose, and forty issues
+left by the version before would bury them. Work goes to the next `v1.3.0`, past any patch that has a milestone, and so does what is
+still open in a patch when it is out. An issue a script opens goes to no patch either, but for the patch's own release issue.
 
 **A version is checked beside the others.** `issues:check` also names an issue that waits on one planned for a later version, and
 one planned for a later version than its parent: neither plan can be kept. It is said in the same comment and never repaired, because

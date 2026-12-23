@@ -2,7 +2,7 @@
  * How a script opens an issue: with everything every issue has (D-474), so nobody has to fill it in later.
  * `release-prepare.ts` and `file-issue.ts` use it, and hand it their `gh`.
  */
-import { lowestVersion } from './board-rules';
+import { versionUnderWay } from './board-rules';
 
 /** Runs `gh` and returns what it wrote, or throws. */
 export type Gh = (...args: readonly string[]) => string;
@@ -101,9 +101,9 @@ export const openMilestones = (gh: Gh): string[] =>
     .split('\n')
     .filter((title) => title !== '');
 
-/** The version under way: the lowest one whose milestone is open. */
+/** The version under way among the open milestones; it is an error to have none. */
 export const currentVersion = (milestones: readonly string[]): string => {
-  const lowest = lowestVersion(milestones);
-  if (lowest === undefined) throw new Error('no version has an open milestone');
-  return lowest;
+  const version = versionUnderWay(milestones);
+  if (version === undefined) throw new Error('no version but a patch has an open milestone');
+  return version;
 };

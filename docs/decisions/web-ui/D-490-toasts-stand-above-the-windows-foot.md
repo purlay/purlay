@@ -17,8 +17,9 @@ bar for chosen items, for up to 12 seconds. Each knew a part: Projects' toasts a
    where they covered the title being written in New item. Buttons that scroll with the sheet are followed; while they are out
    of view the toasts stand at the window's foot.
 6. **What has the focus is never under a toast**, nor behind the buttons while one is shown. On a phone the sheet slides until the field, or the caret's line, is 8 over
-   the toasts, and moves its buttons off where it has nothing left to slide by. The person's own scrolling is not answered,
-   and at a desk nothing slides.
+   the toasts, and moves its buttons off where it has nothing left to slide by. It slides once for each focus and
+   once for each toast that comes or grows. The person's own scrolling is not answered, though the toasts move with the buttons
+   as it goes; nor is a toast that leaves another behind. At a desk nothing slides.
 7. **A stack stops 8 from the window's top.**
 
 The height is known only once it is drawn, so it reaches the stylesheet as a property: the named exception `toasts-foot` of the

@@ -110,11 +110,60 @@ const keepFocusClear = (): void => {
   }
 };
 
+/** What a sheet is slid for: the focus, each toast and its height, and the sizes of the window, the sheet and its buttons. */
+const reasonsToSlide = (): ReadonlyMap<unknown, unknown> => {
+  const reasons = new Map<unknown, unknown>([
+    [document, document.activeElement],
+    [window, document.documentElement.clientHeight],
+  ]);
+  for (const toast of document.querySelectorAll<HTMLElement>('[data-toast]'))
+    reasons.set(toast, toast.offsetHeight);
+  for (const [sheet, { layer }] of standing.getState()) {
+    if (layer !== 'sheet') continue;
+    reasons.set(sheet, sheet.offsetHeight);
+    const buttons = buttonsOf(sheet);
+    if (buttons !== null) reasons.set(buttons, buttons.offsetHeight);
+  }
+  return reasons;
+};
+
+/**
+ * How many frames one answer takes: the browser scrolls to a field as it is focused, and the toasts follow the sheet's buttons a
+ * frame later, over the field again. Short enough (0.1 s) that nobody has begun to scroll by hand.
+ */
+const SETTLE_FRAMES = 6;
+let answered: ReadonlyMap<unknown, unknown> = new Map();
 let asked = 0;
-/** `keepFocusClear` once the toasts stand where they were just told to: they are drawn again for it. */
+let settling = 0;
+const settle = (frames: number): void => {
+  keepFocusClear();
+  if (frames > 1)
+    settling = requestAnimationFrame(() => {
+      settle(frames - 1);
+    });
+};
+
+/**
+ * `keepFocusClear` once the toasts stand where they were just told to: they are drawn again for it. Each focus and each toast is
+ * answered once. While nothing but a place has changed, the sheet was scrolled and the toasts followed its buttons: the person
+ * who scrolled is not answered with another scroll, whoever asks; nor is a toast that leaves others behind.
+ */
 export const keepFocusClearSoon = (): void => {
   cancelAnimationFrame(asked);
-  asked = requestAnimationFrame(keepFocusClear);
+  asked = requestAnimationFrame(() => {
+    const reasons = reasonsToSlide();
+    const isNew = [...reasons].some(([what, value]) => answered.get(what) !== value);
+    answered = reasons;
+    // With the last toast gone the buttons go back to their place, which `keepFocusClear` sees to.
+    if (!isNew && document.querySelector('[data-toast]') !== null) return;
+    cancelAnimationFrame(settling);
+    settle(SETTLE_FRAMES);
+  });
+};
+/** A focus is always answered, the same field's again too. */
+const onFocus = (): void => {
+  answered = new Map();
+  keepFocusClearSoon();
 };
 
 const standsAtFoot =
@@ -146,11 +195,11 @@ const standsAtFoot =
       if (buttons !== null) observer?.observe(buttons);
       // The person's own scrolling is not answered with another: only the toasts follow it.
       element.addEventListener('scroll', place, { passive: true });
-      element.addEventListener('focusin', keepFocusClearSoon);
+      element.addEventListener('focusin', onFocus);
     }
     return (): void => {
       element.removeEventListener('scroll', place);
-      element.removeEventListener('focusin', keepFocusClearSoon);
+      element.removeEventListener('focusin', onFocus);
       observer?.disconnect();
       window.removeEventListener('resize', read);
       standing.setState((was) => new Map([...was].filter(([each]) => each !== element)), true);

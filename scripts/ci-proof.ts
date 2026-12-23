@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run, type Run } from './ci-changes';
+import { isFollowed, scriptsOfJob } from './job-scripts';
 
 /** The name of the step a proven leg runs instead of its work; `ci-scope.ts` reads it to tell a leg that ran. */
 export const REUSED_STEP = 'an earlier run proved this job on the same inputs';
@@ -542,15 +543,38 @@ export const fetchArtifact = (
 };
 
 /**
+ * The families whose job says for itself which files of `scripts/` it runs, with that job. The rest of `scripts/` cannot move
+ * what it measures: the job neither starts nor imports it, and what could change that — the workflow, `package.json`, a
+ * script it does run — is an input. Worked out by `scriptsOfJob` and not listed, so a script the job gains is an input at once.
+ * So is every file there that is not source: nobody looks for who reads it.
+ */
+const RUNS_SCRIPTS_OF: Partial<Record<Family, string>> = {
+  'api-measurements': 'api-measurements',
+};
+
+/** Whether `path` can move what `family` measures: what its rules leave in, and of the source in `scripts/` only what its job runs. */
+const measuredInputs = (
+  family: Family,
+  scripts: (job: string) => ReadonlySet<string>,
+): ((path: string) => boolean) => {
+  const job = RUNS_SCRIPTS_OF[family];
+  if (job === undefined) return () => true;
+  const ran = scripts(job);
+  return (path) => !path.startsWith('scripts/') || !isFollowed(path) || ran.has(path);
+};
+
+/**
  * Whether the base a measurement compares with has exactly this tree's inputs for the family (D-399): then the two
  * sides are the same code, and a difference between them is the runner's noise, never a regression, so there is
  * nothing to measure. The base is `BASE_COMMIT` (the commit `api-measurements` measures as main) or the commit in
- * `MATCHED_KEY` (the kept browser measurement a leg is judged against). No base, an unreadable answer,
+ * `MATCHED_KEY` (the kept browser measurement a leg is judged against). No base, an unreadable answer, a job whose scripts
+ * cannot be worked out,
  * `REUSE=off` or a scheduled run (the weekly one runs everything) is "changed": the measurement runs.
  */
 export const measuredBaseIsThis = (
   environment: Readonly<Record<string, string | undefined>>,
   spawn: Run = run,
+  scripts: (job: string) => ReadonlySet<string> = scriptsOfJob,
 ): string => {
   const family = environment['PROOF_FAMILY'] ?? '';
   if (!isFamily(family))
@@ -566,8 +590,14 @@ export const measuredBaseIsThis = (
     try {
       const index = spawn(['git', 'ls-files', '--stage', '-z']);
       if (index.exitCode !== 0) throw new Error(`git ls-files failed: ${index.stderr}`);
+      const isInput = measuredInputs(family, scripts);
       const of = (files: readonly TrackedFile[]): string =>
-        fingerprint({ files, family, leg: '', runner: '' });
+        fingerprint({
+          files: files.filter(({ path }) => isInput(path)),
+          family,
+          leg: '',
+          runner: '',
+        });
       same =
         of(parseIndex(index.stdout)) === of(treeOf(environment['REPOSITORY'] ?? '', base, spawn));
     } catch {

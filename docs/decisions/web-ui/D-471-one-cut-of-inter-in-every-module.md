@@ -29,6 +29,27 @@ The sign-in has no left menu, so it fetched only the static cut and now takes 27
 
 - **The static cut everywhere.** It would undo the approved look of Projects' titles, which rests on the optical size.
 - **Keeping `font-work` as an alias.** Two names for one family is how the two cuts drifted apart.
-- **A smaller subset of the variable files.** It would need a build step for fonts, for a saving on one screen.
+- **A smaller subset of the variable files.** First rejected as a build step for fonts, for a saving on one screen. Both reasons
+  were wrong, and it was done the same day: see the amendment.
+
+**Amended 2026-12-23: the Turkish letters have a file of their own.** Every screen in Turkish fetched Latin Extended's 134 kB for
+six characters: Ğ ğ İ Ş ş ₺ (ı ç ö ü and â î û are in the Latin file). `inter-variable-turkish.woff2` holds those six in
+4.9 kB, with both axes, so they are drawn as before. Latin Extended is still served, and fetched when a page holds one of its other letters.
+
+- **The ranges must not overlap.** Chromium fetches every face whose `unicode-range` has a letter on the page, so while
+  `latin-ext` still named the six (and ı) it fetched both files. Inter's large file therefore takes the range `latin-ext-rest`.
+  `tokens.e2e.ts` holds it: a page of Turkish letters fetches the Latin file and this one, nothing else.
+- **What it saves.** Fonts on a first visit in Turkish, after this decision and then after the amendment: a channel 250 → 121 kB, Projects
+  207 → 78 kB, the sign-in 228 → 99 kB.
+- **How the file is made**, once, and again only if Inter's version changes (no build step), with fontTools 4.60.2, from the file served:
+
+  ```sh
+  python -m fontTools.subset apps/web/public/fonts/inter-variable-latin-ext.woff2 \
+    '--unicodes=U+011E-011F,U+0130,U+015E-015F,U+20BA' '--layout-features=*' \
+    --flavor=woff2 --output-file=apps/web/public/fonts/inter-variable-turkish.woff2
+  ```
+
+- **Its licence** is Inter's, the SIL Open Font License 1.1 (`public/fonts/OFL.txt`). It allows a modified version under the same licence, and
+  Inter reserves no font name, so the family keeps its name.
 
 **Cost of reversing.** One family in `tokens.json`, one line in `index.css`, and the six files from the history.

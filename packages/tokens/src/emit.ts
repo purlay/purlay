@@ -285,12 +285,19 @@ const themeBlock = (model: Model, theme: string): string => {
   return lines.join('\n');
 };
 
-/** The two subsets a face ships in; the Turkish letters (ğ ş ı İ) are the second one. */
+/**
+ * The subsets a face ships in. `turkish` is the six characters Turkish needs that `latin` lacks (Ğ ğ İ Ş ş ₺). A family that
+ * ships it gives its large file `latin-ext-rest`, which leaves out every letter the other two hold: a browser fetches each
+ * face whose range has a letter on the page, so with one letter in two ranges it fetches both files.
+ */
 const RANGES = {
   latin:
     'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
   'latin-ext':
     'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
+  'latin-ext-rest':
+    'U+0100-011D, U+0120-012F, U+0132-0151, U+0154-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20B9, U+20BB-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
+  turkish: 'U+011E-011F, U+0130, U+015E-015F, U+20BA',
 } as const;
 
 const emitTokensCss = (model: Model): string => {

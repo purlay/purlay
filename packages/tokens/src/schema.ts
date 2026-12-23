@@ -155,7 +155,12 @@ export const TokensFile = Type.Object(
                 Type.Literal('700'),
               ]),
               file: Type.String({ pattern: '^fonts/[a-z0-9-]+\\.woff2$' }),
-              range: Type.Union([Type.Literal('latin'), Type.Literal('latin-ext')]),
+              range: Type.Union([
+                Type.Literal('latin'),
+                Type.Literal('latin-ext'),
+                Type.Literal('latin-ext-rest'),
+                Type.Literal('turkish'),
+              ]),
             },
             { additionalProperties: false },
           ),

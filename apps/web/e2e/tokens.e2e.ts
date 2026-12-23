@@ -82,7 +82,7 @@ test.describe('the tokens, as computed', () => {
     page,
   }) => {
     const loaded = await page.evaluate(async () => {
-      const sans = await document.fonts.load('400 14px "Inter Variable"', 'ğşİıçöü');
+      const sans = await document.fonts.load('400 14px "Inter Variable"', 'ğşİıçöüő');
       const bold = await document.fonts.load('600 14px "Inter Variable"', 'Aa');
       const mono = await document.fonts.load('400 13px "JetBrains Mono"', 'ğş0123');
       const origins = performance
@@ -105,7 +105,37 @@ test.describe('the tokens, as computed', () => {
     expect(loaded.bold).toBeGreaterThan(0);
     expect(loaded.mono).toBeGreaterThan(0);
     expect(loaded.origins).toEqual([loaded.here]);
-    // ğ ş İ live in the Latin Extended file: if it was never fetched, they were drawn by a fallback.
+    // ő lives in the Latin Extended file: if it was never fetched, it was drawn by a fallback.
     expect(loaded.extended).toBe(true);
+  });
+
+  test('words in Turkish fetch the six letters’ own small file, not the whole of Latin Extended', async ({
+    browser,
+  }) => {
+    // The sign-in, which holds nobody's words but the interface's, in a browser that has fetched nothing yet.
+    const context = await browser.newContext({ locale: 'tr-TR' });
+    try {
+      const page = await context.newPage();
+      await page.goto('/sign-in');
+      const inter = async (): Promise<string[]> =>
+        await page.evaluate(async () => {
+          const line = document.createElement('p');
+          line.textContent = 'Ğğ İı Şş Çç Öö Üü Ââ Îî Ûû ₺';
+          document.body.append(line);
+          // Laid out, so the letters' faces are asked for before the page is asked whether they have come.
+          line.getBoundingClientRect();
+          await document.fonts.ready;
+          return performance
+            .getEntriesByType('resource')
+            .map((entry) => new URL(entry.name).pathname)
+            .filter((path) => path.startsWith('/fonts/inter-'))
+            .toSorted();
+        });
+      await expect
+        .poll(inter)
+        .toEqual(['/fonts/inter-variable-latin.woff2', '/fonts/inter-variable-turkish.woff2']);
+    } finally {
+      await context.close();
+    }
   });
 });

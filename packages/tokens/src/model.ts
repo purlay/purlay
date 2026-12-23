@@ -243,7 +243,7 @@ interface FontFace {
   readonly family: string;
   readonly weight: string;
   readonly file: string;
-  readonly range: 'latin' | 'latin-ext';
+  readonly range: 'latin' | 'latin-ext' | 'latin-ext-rest' | 'turkish';
 }
 
 export type Parsed =

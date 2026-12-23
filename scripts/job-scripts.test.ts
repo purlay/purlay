@@ -6,9 +6,13 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { scriptsOfJob } from './job-scripts';
+import { filesOfJob } from './job-scripts';
 
 const HERE = join(import.meta.dir, '..');
+const PLAYWRIGHT = 'apps/web/playwright.config.ts';
+
+const scriptsOfJob = (job: string, root: string): ReadonlySet<string> =>
+  new Set([...filesOfJob(job, undefined, root)].filter((path) => path.startsWith('scripts/')));
 
 describe('the scripts of the latency job, in this repository', () => {
   const ran = scriptsOfJob('api-measurements', HERE);
@@ -30,6 +34,86 @@ describe('the scripts of the latency job, in this repository', () => {
     for (const path of ['scripts/demo.ts', 'scripts/demo-server.ts', 'scripts/ci-gate.ts'])
       expect(ran.has(path), path).toBe(false);
     expect([...ran].filter((path) => path.endsWith('.test.ts'))).toEqual([]);
+  });
+});
+
+describe('the files of the browser measurements, in this repository', () => {
+  const ran = filesOfJob('browser', PLAYWRIGHT, HERE);
+
+  test('are the measuring tests, what they import, and the server and the seed they start', () => {
+    for (const path of [
+      PLAYWRIGHT,
+      'apps/web/e2e/performance.e2e.ts',
+      'apps/web/e2e/feed-scale.e2e.ts',
+      'apps/web/e2e/chat-feed-motion.e2e.ts',
+      'apps/web/e2e/projects-performance.e2e.ts',
+      'apps/web/e2e/projects-performance-plan.e2e.ts',
+      'apps/web/e2e/projects-measuring.ts',
+      'apps/web/e2e/projects-world.ts',
+      'apps/web/e2e/fixtures.ts',
+      'apps/web/e2e/support.ts',
+      'scripts/demo.ts',
+      'scripts/demo-server.ts',
+      'scripts/ci-proof.ts',
+      'apps/api/src/cli/budget-browser.ts',
+      'apps/api/src/cli/seed-demo.ts',
+      'apps/api/src/index.ts',
+      // Named in the text of a process the measuring tests start.
+      'apps/api/src/testing/projects-volume.ts',
+    ])
+      expect(ran.has(path), path).toBe(true);
+  });
+
+  test('are not another browser test, a script of another job or a helper of the API’s own tests', () => {
+    for (const path of [
+      'apps/web/e2e/login.e2e.ts',
+      'apps/web/e2e/motion.ts',
+      'scripts/budget-latency.ts',
+      'apps/api/src/testing/scratch-migrations.ts',
+    ])
+      expect(ran.has(path), path).toBe(false);
+  });
+});
+
+describe('the tests a Playwright configuration names', () => {
+  const CONFIG =
+    "const M = ['**/slow.e2e.ts'];\nconst server = { command: `bun --no-env-file run scripts/serve.ts ${M.length === 0 ? '' : '--fast'}` };\n";
+  const files = (config: string): string[] => {
+    const root = mkdtempSync(join(tmpdir(), 'job-scripts-playwright-'));
+    const made: Readonly<Record<string, string>> = {
+      '.github/workflows/ci.yml':
+        'jobs:\n  measured:\n    steps:\n      - run: bun scripts/judge.ts\n',
+      'package.json': '{"scripts":{}}',
+      'scripts/judge.ts': 'export {};\n',
+      'scripts/serve.ts': 'export {};\n',
+      'apps/web/playwright.config.ts': config,
+      'apps/web/e2e/slow.e2e.ts': "import './helper';\n",
+      'apps/web/e2e/helper.ts': 'export {};\n',
+      'apps/web/e2e/other.e2e.ts': 'export {};\n',
+    };
+    try {
+      for (const [path, text] of Object.entries(made)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      return [...filesOfJob('measured', PLAYWRIGHT, root)].sort();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  test('are followed with what they import, and so is the server it starts', () => {
+    expect(files(CONFIG)).toEqual([
+      'apps/web/e2e/helper.ts',
+      'apps/web/e2e/slow.e2e.ts',
+      PLAYWRIGHT,
+      'scripts/judge.ts',
+      'scripts/serve.ts',
+    ]);
+  });
+
+  test('missing from it are an error, never a shorter answer', () => {
+    expect(() => files('export {};\n')).toThrow('names no test');
   });
 });
 

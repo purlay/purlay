@@ -9,33 +9,6 @@ const SETUP_TESTS = 'apps/api/src/modules/setup/setup.integration.test.ts';
 export const API_MODULES_SETUP_SETUP: readonly Mutation[] = [
   // ── Administration → Server and the recovery command (D-179 §4.8) ──
   {
-    id: 'company-origin-inherits-server-admin',
-    why: 'A tenant identity provider cannot inherit the canonical user’s server administration authority.',
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: 'owner === undefined || owner.companyWorkspaceId !== undefined || admin === undefined',
-    replace: 'owner === undefined || admin === undefined',
-    tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
-  },
-  {
-    id: 'server-guard-ignores-the-admin-flag',
-    why: 'any signed-in person — a member, a workspace owner — is the server administrator',
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: "          .where('is_server_admin', '=', true)\n",
-    replace: '',
-    tests: [SERVER_TESTS],
-  },
-  {
-    id: 'server-guard-lets-an-erased-account-in',
-    why: 'an erased administrator account still opens the server settings',
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: "          .where('is_server_admin', '=', true)\n          .where('suspended_at', 'is', null)\n          .where('deleted_at', 'is', null)\n",
-    replace:
-      "          .where('is_server_admin', '=', true)\n          .where('suspended_at', 'is', null)\n",
-    tests: [SERVER_TESTS],
-    equivalent:
-      'the session resolver already refuses a soft-deleted account (sessions.ts, D-139 §5); the guard’s own check is a second wall that no request can reach alone',
-  },
-  {
     id: 'server-guard-says-forbidden',
     why: 'the refusal tells a stranger that the server has an administration page',
     file: 'apps/api/src/modules/setup/setup.ts',

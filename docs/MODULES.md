@@ -211,7 +211,7 @@ unknown path. It does not hide its status. For a caller with no session, a route
 and the same route of a module that does not answers `404 ROUTE_NOT_FOUND`, while an unknown path is always `404`
 (`GET /api/channels/x/messages`, `GET /api/workspaces/x/work-items` and `GET /api/notifications` each tell whether chat or
 projects runs). `GET /api/client` does not list modules (PR #963), but it carries `capabilities` flags that are true only
-when chat runs (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`, `personBlocking`, D-58; `client-info.ts`), and they
+when chat runs (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`, `personBlocking`, `contentReports`, D-58; `client-info.ts`), and they
 stay because a native client needs them before it signs in. So the module set is observable without a session, from
 that status and from those three flags. This is accepted. To remove the status signal, answer `401` before `404` for
 every `/api/*` path without a session; the flags would need their own decision. A signed-in caller learns the list
@@ -477,6 +477,10 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   was asked from; a chunk that does not come is said in a toast. A guest is offered none kept for full members and its chunk
   is never asked for. Projects' is New idea (`features/projects/ideas/new-idea-anywhere.tsx`).
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
+- **The server's administration (D-479).** A module adds one section to it with `administration` (`id`, `label`, `body`, `glyph`
+  and `load`), drawn after Workspaces for the server's administrator alone, and only where the server runs the module
+  (`administrationOf`). Chat's is Reports. A notice written only to those who run a workspace says so (`for: 'admins'`), so
+  nobody else is offered Updates for its sake (`hasNotices`).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,
   and a manifest that imported a component which imports the router would fail at start-up. The chunk is asked for in
   the first commit of a `preload` module's route (chat's), beside the request for the session; `budget:web` reads the
@@ -1065,7 +1069,7 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 the typed lifecycle decision per table (#990), the core-enum guard (#994), the member-of-two-workspaces list check
 (#988), its non-vacuous form (#1010), the purge coverage (#1009), the set-keyed enum allowance (#1007) and the row-level
 lifecycle proof for `deleted` and `window` decisions (#1011) are merged, and every `anonymised` lifecycle decision is
-probed (all 52; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
+probed (all 53; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
 no index starts with is held too (`query-columns.integration.test.ts`, seven reasoned exceptions, capped at 7), but
 only as far as a source scan sees: a `where` or `orderBy` with a literal column on a chain it can follow to its table.
 For an upsert’s guard it also reads the unique target columns of that same `onConflict` callback: a

@@ -136,6 +136,8 @@ export const TABLE_OWNERS = {
   // A person's own drafts, reminders and messages deleted for them alone (chat's set, 0002–0004).
   hidden_messages: 'chat',
   person_blocks: 'chat',
+  content_reports: 'chat',
+  report_letters: 'chat',
   message_reminders: 'chat',
   scheduled_message_attachments: 'chat',
   scheduled_messages: 'chat',

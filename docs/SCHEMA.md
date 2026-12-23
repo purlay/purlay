@@ -3124,6 +3124,54 @@ CREATE TABLE person_blocks (
 CREATE INDEX idx_person_blocks_blocked ON person_blocks (blocked_user_id, user_id);
 ```
 
+#### `content_reports` and `report_letters`
+
+What a person reported and what was decided (chat's set, `chat/0026`; D-479). `message_content` is the reported words as
+they stood, so deleting the message does not take the evidence; the row goes with the message's own, and `sweep:reports`
+ends it. `report_letters` is when each person was last mailed that reports wait for them.
+
+```sql
+CREATE TABLE content_reports (
+    id               UUID PRIMARY KEY,
+    workspace_id     UUID NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT,
+    -- Null once the person who reported is erased; their note goes with it.
+    reporter_id      UUID REFERENCES users(id) ON DELETE SET NULL,
+    reported_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    -- Null for a report of the person themselves.
+    message_id       UUID,
+    message_content  TEXT,
+    reason           TEXT NOT NULL CHECK (reason IN ('spam', 'harassment', 'hate', 'violence', 'sexual', 'illegal', 'other')),
+    note             TEXT NOT NULL DEFAULT '' CHECK (char_length(note) <= 1000),
+    created_at       TIMESTAMPTZ NOT NULL,
+    closed_at        TIMESTAMPTZ,
+    closed_by        UUID REFERENCES users(id) ON DELETE SET NULL,
+    outcome          TEXT CHECK (outcome IN ('dismissed', 'message_deleted', 'member_removed', 'account_suspended')),
+    CONSTRAINT content_reports_message_workspace_fkey FOREIGN KEY (message_id, workspace_id)
+        REFERENCES messages (id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT content_reports_another CHECK (reporter_id IS NULL OR reporter_id <> reported_user_id),
+    CONSTRAINT content_reports_closed_with_an_outcome CHECK ((closed_at IS NULL) = (outcome IS NULL)),
+    CONSTRAINT content_reports_words_are_a_message CHECK (message_id IS NOT NULL OR message_content IS NULL)
+);
+-- One open report of one thing by one person: reporting it again is the same report.
+CREATE UNIQUE INDEX uq_content_reports_open_message
+    ON content_reports (reporter_id, message_id) WHERE closed_at IS NULL AND message_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_content_reports_open_person
+    ON content_reports (reporter_id, workspace_id, reported_user_id) WHERE closed_at IS NULL AND message_id IS NULL;
+-- A workspace's list, newest first, and what is still open anywhere, for the server's list, the letters and the sweep.
+CREATE INDEX idx_content_reports_workspace ON content_reports (workspace_id, id DESC);
+CREATE INDEX idx_content_reports_open ON content_reports (created_at) WHERE closed_at IS NULL;
+CREATE INDEX idx_content_reports_closed ON content_reports (closed_at) WHERE closed_at IS NOT NULL;
+CREATE INDEX idx_content_reports_message ON content_reports (message_id, workspace_id) WHERE message_id IS NOT NULL;
+CREATE INDEX idx_content_reports_reported ON content_reports (reported_user_id);
+CREATE INDEX idx_content_reports_reporter ON content_reports (reporter_id) WHERE reporter_id IS NOT NULL;
+CREATE INDEX idx_content_reports_closed_by ON content_reports (closed_by) WHERE closed_by IS NOT NULL;
+
+CREATE TABLE report_letters (
+    user_id   UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    mailed_at TIMESTAMPTZ NOT NULL
+);
+```
+
 ### 7.12. `work_items`
 
 A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a body, open or done, who
@@ -5517,6 +5565,7 @@ chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for a
 chat/0023_message_record_references.sql message_record_references: which messages refer to another module's record; a new table, no backfill; the way back in its header (D-391)
 chat/0024_notification_feed_index.sql idx_notifications_feed: the notification feed's order and cursor, built CONCURRENTLY; no backfill; the way back in its header and docs/runbooks/migrations-notification-feed.md (D-455)
 chat/0025_person_blocks.sql       person_blocks: whom a person blocks, for the whole server; a new table, no backfill; undone by dropping it (D-478)
+chat/0026_content_reports.sql      content_reports, report_letters: what was reported, its copied words and what was decided, and when each handler was last mailed; new tables, no backfill; undone by dropping them (D-479)
 projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
 projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
 projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)

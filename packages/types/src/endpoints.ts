@@ -17,6 +17,14 @@
  */
 import type { TSchema } from '@sinclair/typebox';
 import { BlockedPerson, BlockList } from './blocks';
+import {
+  ContentReport,
+  DecideReportRequest,
+  ReportPage,
+  ReportReceipt,
+  ReportRequest,
+  ReportsQuery,
+} from './reports';
 import { CatchUpQuery, ChannelCatchUp } from './catch-up';
 import { WorkspaceExport, WorkspaceExportList } from './export';
 import { MissedMailSetting, SetMissedMailRequest } from './missed-mail';
@@ -509,6 +517,47 @@ export const ENDPOINTS = [
     path: '/api/me/blocks/:userId',
     auth: 'session',
     responses: { 204: null },
+  }),
+  // Chat's too (D-479): a report of a message or a person, and those who decide on it.
+  read({
+    id: 'reportMessage',
+    method: 'POST',
+    path: '/api/messages/:messageId/report',
+    auth: 'session',
+    body: ReportRequest,
+    responses: { 200: ReportReceipt },
+  }),
+  read({
+    id: 'reportMember',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/members/:userId/report',
+    auth: 'session',
+    body: ReportRequest,
+    responses: { 200: ReportReceipt },
+  }),
+  read({
+    id: 'getWorkspaceReports',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/reports',
+    auth: 'session',
+    query: ReportsQuery,
+    responses: { 200: ReportPage },
+  }),
+  read({
+    id: 'getServerReports',
+    method: 'GET',
+    path: '/api/server/reports',
+    auth: 'session',
+    query: ReportsQuery,
+    responses: { 200: ReportPage },
+  }),
+  read({
+    id: 'decideReport',
+    method: 'PUT',
+    path: '/api/reports/:reportId/decision',
+    auth: 'session',
+    body: DecideReportRequest,
+    responses: { 200: ContentReport },
   }),
   read({
     id: 'requestMyExport',

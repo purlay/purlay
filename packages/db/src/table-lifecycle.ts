@@ -261,6 +261,10 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // The list goes with the person whose list it is; on somebody else's, an erased person stays under the anonymised
   // account, or their words would come back to whoever blocked them (D-478 §9).
   person_blocks: decided('deleted', 'until-removed'),
+  // The person who reported is forgotten, with their note (the `userErased` hook); a report about an erased person stays under
+  // the anonymised account. Gone with the message, with its history window, and after a time of its own (D-479).
+  content_reports: decided('anonymised', 'swept'),
+  report_letters: decided('deleted', 'until-removed'),
   message_reminders: decided('deleted', 'until-removed'),
   scheduled_message_attachments: decided('deleted', 'with-parent'),
   scheduled_messages: decided('deleted', 'swept'),

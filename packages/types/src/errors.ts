@@ -104,6 +104,13 @@ export const ErrorCode = Type.Union([
    */
   Type.Literal('MESSAGE_NOT_FOUND'),
   Type.Literal('SCHEDULED_MESSAGE_NOT_FOUND'),
+  /** No such report, or none the caller may decide on: one about themselves is answered as nothing (D-479). */
+  Type.Literal('REPORT_NOT_FOUND'),
+  /** Somebody decided on it first, and otherwise. */
+  Type.Literal('REPORT_DECIDED'),
+  /** The outcome says something was done that is not: the member is still in, or the account not suspended. */
+  Type.Literal('REPORT_ACTION_NOT_DONE'),
+  Type.Literal('REPORTS_LIMIT'),
   Type.Literal('SCHEDULED_MESSAGE_SENT'),
   Type.Literal('SCHEDULED_MESSAGE_LIMIT'),
   /** A bookmark that is not there, or in a channel the caller cannot see (D-218, D-34). */
@@ -509,6 +516,10 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   CHANNEL_NOT_FOUND: 404,
   MESSAGE_NOT_FOUND: 404,
   SCHEDULED_MESSAGE_NOT_FOUND: 404,
+  REPORT_NOT_FOUND: 404,
+  REPORT_DECIDED: 409,
+  REPORT_ACTION_NOT_DONE: 409,
+  REPORTS_LIMIT: 409,
   SCHEDULED_MESSAGE_SENT: 409,
   SCHEDULED_MESSAGE_LIMIT: 409,
   BOOKMARK_NOT_FOUND: 404,

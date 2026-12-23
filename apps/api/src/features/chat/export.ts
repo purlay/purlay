@@ -351,6 +351,8 @@ type ChatExcluded =
   | 'channel_departures'
   | 'hidden_messages'
   | 'person_blocks'
+  | 'content_reports'
+  | 'report_letters'
   | 'message_reminders'
   | 'urgent_message_repeats'
   | 'scheduled_messages'
@@ -397,6 +399,10 @@ const CHAT_EXCLUDED: Readonly<Record<ChatExcluded, string>> = {
   hidden_messages: 'messages each person deleted for themselves alone: their own state',
   person_blocks:
     'whom each person blocks, for the whole server: their own private list, no workspace’s (D-478)',
+  content_reports:
+    'who reported whom and why: an owner who asks for the file may be the one reported, and is never told so (D-479)',
+  report_letters:
+    'when each person was last mailed that reports wait for them: their own state (D-479)',
   message_reminders: 'each person’s private reminders: their own state',
   urgent_message_repeats: 'the transient device schedule for a notification',
   scheduled_messages: 'each person’s private messages not yet sent: theirs until they are sent',

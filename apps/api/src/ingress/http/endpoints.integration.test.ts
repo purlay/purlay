@@ -77,6 +77,11 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/features/chat/http/catch-up.integration.test.ts',
     schema: 'ChannelCatchUp',
   },
+  getServerReports: {
+    why: 'the server administrator’s alone, and nobody here is one; the reports’ own test reads it as theirs',
+    file: 'apps/api/src/features/chat/http/reports.integration.test.ts',
+    schema: 'ReportPage',
+  },
   unfurlGitHubLink: {
     why: 'needs a GitHub to answer; the stub and its cases live with the integration',
     file: 'apps/api/src/features/chat/http/integrations.integration.test.ts',
@@ -114,6 +119,7 @@ interface Context {
   extraChannelId: string;
   rootId: string;
   replyId: string;
+  reportId: string;
   attachmentId: string;
   throwawayAttachmentId: string;
   nativeCode: string;
@@ -965,6 +971,32 @@ const STEPS: readonly Step[] = [
   { id: 'getMyBlocks', spec: () => ({}), status: 200 },
   { id: 'unblockPerson', spec: (c) => ({ params: { userId: c.bob.userId } }), status: 204 },
   { id: 'hideMessage', spec: (c) => ({ params: { messageId: c.replyId } }), status: 200 },
+  {
+    id: 'reportMessage',
+    spec: (c) => ({ params: { messageId: c.replyId }, json: { reason: 'spam', note: 'a note' } }),
+    status: 200,
+    then: (c, body): void => {
+      c.reportId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'reportMember',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, userId: c.bob.userId },
+      json: { reason: 'other' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'getWorkspaceReports',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { status: 'open', limit: 10 } }),
+    status: 200,
+  },
+  {
+    id: 'decideReport',
+    spec: (c) => ({ params: { reportId: c.reportId }, json: { outcome: 'dismissed' } }),
+    status: 200,
+  },
   { id: 'deleteMessage', spec: (c) => ({ params: { messageId: c.replyId } }), status: 204 },
   { id: 'logoutEverywhere', as: 'bob', spec: () => ({}), status: 204 },
   {
@@ -1069,6 +1101,7 @@ const world = async (): Promise<Context> => {
     extraChannelId: '',
     rootId: '',
     replyId: '',
+    reportId: '',
     attachmentId: '',
     throwawayAttachmentId: '',
     nativeCode: '',

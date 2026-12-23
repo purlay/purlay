@@ -75,6 +75,29 @@ describe('integration: the work chat supplies for its jobs', () => {
   });
 });
 
+describe('integration: the jobs of reports (D-479)', () => {
+  test('the sweep runs on an empty database, and the letters ask for the relay once and mail nothing without one', async () => {
+    await withRollback(async (db) => {
+      let asked = 0;
+      const context: JobContext = {
+        database: db,
+        clock: fixedClock(NOW),
+        log: aRecordingLogger().log,
+        storage: aMemoryStore(),
+        appUrl: 'https://purlay.test',
+        entitled: noEntitledWorkspaces,
+        withMailer: async (use) => {
+          asked += 1;
+          return await use(undefined);
+        },
+      };
+      expect(await chatJobWork['sweep:reports']?.(context)).toEqual({ removed: 0 });
+      expect(await chatJobWork['mail:reports']?.(context)).toEqual({ mailed: 0, failed: 0 });
+      expect(asked).toBe(1);
+    });
+  });
+});
+
 describe('integration: webhook regression coverage', () => {
   test('webhook jobs dispatch and sweep an empty queue, and require the configured cipher', async () => {
     await withRollback(async (db) => {

@@ -59,6 +59,7 @@ export const chatWorkspacePurge: WorkspacePurge = {
   ],
   after: [{ batch: channelBatch, size: CHANNEL_BATCH, messages: false }],
   tables: [
+    'content_reports',
     'channel_member_capabilities',
     'channel_access_role_grants',
     'channel_access_member_grants',

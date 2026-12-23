@@ -203,7 +203,8 @@ policy: signed out after a time unused, and signed in again after a time at all 
 incoming webhooks: a channel's address that CI and monitoring post markdown to, quietly (D-245), with secret renewal and request evidence; outgoing channel webhooks with signed durable delivery, pause, test, history and retry (D-312) ·
 GitHub issues from conversations, built in the order below — connecting the GitHub App, making an issue from a thread with the write recoverable, and linking and following existing issues and pull requests, are built (D-246) ·
 interface polish: keyboard-only focus rings on buttons, a calendar date field, sliding view marks, a firework for the party popper, softer control edges and styled select lists (D-247) ·
-blocking a person, privately and for the whole server (D-478)
+blocking a person, privately and for the whole server (D-478) ·
+reporting a message or a person to those who run the workspace and the server (D-479)
 
 **Next proposal: GitHub issues from conversations (D-246; built).** Build on the
 existing workspace credential, link previews, signed webhooks and delivery deduplication. The

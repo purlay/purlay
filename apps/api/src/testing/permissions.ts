@@ -185,6 +185,10 @@ export const PERMISSIONS: Readonly<Record<string, PermissionCase>> = {
     endpoint: 'GET /api/workspaces/:workspaceId/exports/:exportId/download',
     allowed: { owner: true, admin: false, member: false },
   },
+  'read the reports': {
+    endpoint: 'GET /api/workspaces/:workspaceId/reports',
+    allowed: { owner: true, admin: true, member: false },
+  },
   'read the audit trail': {
     endpoint: 'GET /api/workspaces/:workspaceId/audit',
     allowed: { owner: true, admin: true, member: false },

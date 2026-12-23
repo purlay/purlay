@@ -286,6 +286,30 @@ const tables = [
       order: 'blocked_user_id',
     }),
   ),
+  // What the person reported, and why (D-479); who it was about and the reported words are somebody else's, and what was
+  // decided is not theirs.
+  // A report about them is not here: they are never told of one.
+  personalTableExport(
+    'content_reports',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      reporter_id: 'export',
+      reported_user_id: 'omit',
+      message_id: 'export',
+      message_content: 'omit',
+      reason: 'export',
+      note: 'export',
+      created_at: 'export',
+      closed_at: 'omit',
+      closed_by: 'omit',
+      outcome: 'omit',
+    },
+    (userId, workspaces) => ({
+      where: sql`reporter_id = ${userId} and workspace_id in (${workspaces})`,
+      order: 'id',
+    }),
+  ),
   personalTableExport(
     'channel_bookmarks',
     {
@@ -314,6 +338,7 @@ type ChatPersonalExcluded =
   | 'shared_link_backfill'
   | 'channel_departures'
   | 'hidden_messages'
+  | 'report_letters'
   | 'message_reminders'
   | 'urgent_message_repeats'
   | 'scheduled_messages'
@@ -359,6 +384,7 @@ const CHAT_PERSONAL_EXCLUDED: Readonly<Record<ChatPersonalExcluded, string>> = {
   webhook_delivery_attempts: 'operational results',
   channel_departures:
     'that they left a channel, or how: kept only to tell their own socket why it is gone, and a channel they are not in is not theirs to take',
+  report_letters: 'when each letter about waiting reports went: delivery state (D-479)',
   hidden_messages: 'markers of messages deleted for this person only: other people’s words, hidden',
   message_reminders: 'pending private reminders: transient, gone once they are delivered',
   urgent_message_repeats: 'the transient device schedule for a notification',
@@ -401,6 +427,7 @@ export const chatPersonalExport = {
     'channel_group_channels',
     'channel_level_timers',
     'person_blocks',
+    'content_reports',
   ],
   tables,
   workspaces: (userId: string): RawBuilder<unknown>[] => [

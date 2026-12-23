@@ -39,48 +39,53 @@ export interface Removed {
   readonly recipients: readonly ChannelStateUpdate[];
 }
 
-/**
- * Deletes a message the caller may delete, in the caller's transaction.
- *
- * Not there for the caller (`404`, both axes, D-34); there and neither theirs nor theirs to
- * moderate, `403`. Already deleted is the same answer as deleting it, so a retry after a lost
- * response is not an error. The row is locked first, so a delete and an edit take turns.
- */
-export const removeMessage = async (
-  executor: ChatDb,
-  clock: Clock,
-  userId: string,
-  messageId: string,
-): Promise<Removed> => {
-  const { context } = await requireMessageById(executor, userId, messageId, {
-    deleted: 'include',
-  });
+/** A message locked for its removal, as `removeLocked` needs it. */
+interface LockedMessage {
+  readonly sender_id: string | null;
+  readonly deleted_at: Date | string | null;
+  readonly created_at: Date | string;
+}
 
-  const row = await executor
+const lockMessage = async (executor: ChatDb, messageId: string): Promise<LockedMessage> =>
+  await executor
     .selectFrom('messages')
     .select(['sender_id', 'deleted_at', 'created_at'])
     .where('id', '=', messageId)
-    // NO KEY UPDATE: what the UPDATE below takes anyway. Edits, deletes and resolutions of this row
+    // NO KEY UPDATE: what the UPDATE that follows takes anyway. Edits, deletes and resolutions of this row
     // take turns on it, and a row that only points here (a reply, a reaction, a read position) is
     // not made to wait — FOR UPDATE would, and a reader holding its membership deadlocks on it.
     .forNoKeyUpdate()
     .executeTakeFirstOrThrow();
 
-  if (row.sender_id !== userId) {
-    const role = await executor
-      .selectFrom('workspace_members')
-      .select('role')
-      .where('workspace_id', '=', context.workspaceId)
-      .where('user_id', '=', userId)
-      .executeTakeFirst();
-    if (role === undefined || !MODERATORS.includes(role.role)) {
-      throw new AppError({
-        code: 'FORBIDDEN',
-        message: 'Only the author or a workspace admin can delete a message.',
-      });
-    }
-  }
+/**
+ * The same removal by somebody who decides on a report of the message (D-479): who may is the report's rule, checked by the
+ * caller before this, and not whether they could read the conversation it was in.
+ */
+export const removeReportedMessage = async (
+  executor: ChatDb,
+  clock: Clock,
+  userId: string,
+  place: { readonly workspaceId: string; readonly channelId: string },
+  messageId: string,
+): Promise<Removed> =>
+  await removeLocked(
+    executor,
+    clock,
+    userId,
+    place,
+    messageId,
+    await lockMessage(executor, messageId),
+  );
 
+/** The removal itself, of a message the caller has locked and may remove. */
+const removeLocked = async (
+  executor: ChatDb,
+  clock: Clock,
+  userId: string,
+  context: { readonly workspaceId: string; readonly channelId: string },
+  messageId: string,
+  row: LockedMessage,
+): Promise<Removed> => {
   if (row.deleted_at !== null) {
     return { removed: false, channelId: context.channelId, revision: null, recipients: [] };
   }
@@ -124,6 +129,43 @@ export const removeMessage = async (
   };
 };
 
+/**
+ * Deletes a message the caller may delete, in the caller's transaction.
+ *
+ * Not there for the caller (`404`, both axes, D-34); there and neither theirs nor theirs to
+ * moderate, `403`. Already deleted is the same answer as deleting it, so a retry after a lost
+ * response is not an error. The row is locked first, so a delete and an edit take turns.
+ */
+export const removeMessage = async (
+  executor: ChatDb,
+  clock: Clock,
+  userId: string,
+  messageId: string,
+): Promise<Removed> => {
+  const { context } = await requireMessageById(executor, userId, messageId, {
+    deleted: 'include',
+  });
+
+  const row = await lockMessage(executor, messageId);
+
+  if (row.sender_id !== userId) {
+    const role = await executor
+      .selectFrom('workspace_members')
+      .select('role')
+      .where('workspace_id', '=', context.workspaceId)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    if (role === undefined || !MODERATORS.includes(role.role)) {
+      throw new AppError({
+        code: 'FORBIDDEN',
+        message: 'Only the author or a workspace admin can delete a message.',
+      });
+    }
+  }
+
+  return await removeLocked(executor, clock, userId, context, messageId, row);
+};
+
 export interface DeleteDependencies {
   readonly atomically: Atomically;
   readonly clock: Clock;
@@ -140,14 +182,21 @@ export const deleteMessage = async (
   caller: { readonly userId: string; readonly sessionId: string },
   messageId: string,
 ): Promise<void> => {
-  const { atomically, clock, bus, log = NO_LOG } = dependencies;
+  const { atomically, clock } = dependencies;
   const outcome = await atomically(async (transaction) => {
     // The session the caller authenticated with, held live for this transaction (D-85).
     await requireLiveSession(transaction, clock, caller.sessionId);
     return await removeMessage(transaction, clock, caller.userId, messageId);
   });
+  await publishRemoved(dependencies, outcome);
+};
+
+/** Once committed: the room first — the message is a tombstone now — then each person's own numbers (D-99 §2). */
+export const publishRemoved = async (
+  { clock, bus, log = NO_LOG }: Pick<DeleteDependencies, 'clock' | 'bus' | 'log'>,
+  outcome: Removed,
+): Promise<void> => {
   const { revision } = outcome;
-  // The room first — the message is a tombstone now — then each person's own numbers (D-99 §2).
   await publishAfterCommit(log, [
     revision === null
       ? []

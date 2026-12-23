@@ -244,6 +244,21 @@ export interface Channels {
   workspace_id: string;
 }
 
+export interface ContentReports {
+  closed_at: Timestamp | null;
+  closed_by: string | null;
+  created_at: Timestamp;
+  id: string;
+  message_content: string | null;
+  message_id: string | null;
+  note: Generated<string>;
+  outcome: string | null;
+  reason: string;
+  reported_user_id: string;
+  reporter_id: string | null;
+  workspace_id: string;
+}
+
 export interface GithubAppDeliveries {
   body_digest: string;
   delivery_id: string;
@@ -978,6 +993,11 @@ export interface Reactions {
   emoji: string;
   id: Generated<string>;
   message_id: string;
+  user_id: string;
+}
+
+export interface ReportLetters {
+  mailed_at: Timestamp;
   user_id: string;
 }
 
@@ -1917,6 +1937,7 @@ export interface DB {
   channel_members: ChannelMembers;
   channel_read_scopes: ChannelReadScopes;
   channels: Channels;
+  content_reports: ContentReports;
   github_app_deliveries: GithubAppDeliveries;
   github_app_handshakes: GithubAppHandshakes;
   github_app_installations: GithubAppInstallations;
@@ -1981,6 +2002,7 @@ export interface DB {
   push_subscriptions: PushSubscriptions;
   rate_limits: RateLimits;
   reactions: Reactions;
+  report_letters: ReportLetters;
   saved_messages: SavedMessages;
   saved_searches: SavedSearches;
   scheduled_message_attachments: ScheduledMessageAttachments;

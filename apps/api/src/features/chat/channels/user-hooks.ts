@@ -23,6 +23,7 @@ export const forgetWhatChatKeeps = async (
     'hidden_messages',
     'person_blocks',
     'message_reminders',
+    'report_letters',
     'scheduled_messages',
     'channel_departures',
     'thread_reads',
@@ -31,7 +32,9 @@ export const forgetWhatChatKeeps = async (
     'channel_level_timers',
     'channel_groups',
   ] as const;
-  const absent = new Set(await absentTables(transaction, [...keptByUser, 'webhook_deliveries']));
+  const absent = new Set(
+    await absentTables(transaction, [...keptByUser, 'webhook_deliveries', 'content_reports']),
+  );
   for (const table of keptByUser) {
     if (!absent.has(table)) {
       await transaction.deleteFrom(table).where('user_id', '=', userId).execute();
@@ -39,6 +42,15 @@ export const forgetWhatChatKeeps = async (
   }
   if (!absent.has('webhook_deliveries')) {
     await transaction.deleteFrom('webhook_deliveries').where('actor_id', '=', userId).execute();
+  }
+  // What they reported stays for whoever decides on it, without their name or their note; a report about them stays under the
+  // anonymised account, as their messages do (D-479).
+  if (!absent.has('content_reports')) {
+    await transaction
+      .updateTable('content_reports')
+      .set({ reporter_id: null, note: '' })
+      .where('reporter_id', '=', userId)
+      .execute();
   }
   await transaction.deleteFrom('saved_searches').where('user_id', '=', userId).execute();
   await transaction.deleteFrom('saved_messages').where('user_id', '=', userId).execute();

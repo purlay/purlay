@@ -7,15 +7,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
-import { NEEDS_YOU, NotificationType } from '@purlay/types';
+import { NEEDS_YOU, NotificationType, REPORT_NOTIFICATION_KINDS } from '@purlay/types';
 import { bundledModules, type BundledModule } from './composition';
 
 const carried: readonly BundledModule[] = bundledModules;
 const declared = carried.flatMap((module) => module.manifest.notifications ?? []);
-/** Chat's kinds are the wire's `NotificationType`, `NEEDS_YOU` and the database's enum; another module's are its own (D-286). */
+/** Chat's kinds are the wire's `NotificationType`, `NEEDS_YOU` and the database's enum; another module's are its own (D-286), and
+ * so is the waiting report chat tells of through the core's inbox (D-479), which is about no message in a channel. */
+const throughTheInbox: readonly { readonly type: string }[] = REPORT_NOTIFICATION_KINDS;
 const chatKinds = carried
   .filter((module) => module.manifest.id === 'chat')
-  .flatMap((module) => module.manifest.notifications ?? []);
+  .flatMap((module) => module.manifest.notifications ?? [])
+  .filter((kind) => !throughTheInbox.some((own) => own.type === kind.type));
 const sorted = (names: Iterable<string>): string[] => [...names].sort();
 
 /** The values of the database's enum, as the generated types name them. */
@@ -34,6 +37,14 @@ describe('the kinds of notification', () => {
     const others = declared.filter((kind) => !chatKinds.includes(kind));
     expect(others.map((kind) => kind.type)).toContain('work_item_assigned');
     expect(others.filter((kind) => wire.some((type) => type === kind.type))).toEqual([]);
+  });
+
+  test('a waiting report is told through the inbox, pushed, and is not one of the wire’s (D-479)', () => {
+    expect(declared.find((kind) => kind.type === 'content_reported')).toMatchObject({
+      needsYou: true,
+      pushed: true,
+    });
+    expect(sorted(databaseKinds())).not.toContain('content_reported');
   });
 
   test('that need the person are `NEEDS_YOU`, in its order', () => {

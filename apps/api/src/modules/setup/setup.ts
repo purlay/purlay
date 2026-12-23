@@ -48,6 +48,7 @@ import { SETUP_STEPS, type SetupStep } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { DAY_MS } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
+import { isServerAdmin } from '../../platform/tenancy';
 import { noteSession, type Logger } from '../../platform/logging';
 import { sessionFromHeaders, twoFactorRequired } from '../auth/sessions';
 import type { Auth } from '../auth/better-auth';
@@ -176,25 +177,14 @@ export const requireServerAdmin = async (
   headers: Headers,
 ): Promise<ServerAdminSession> => {
   const owner = await sessionFromHeaders(auth, headers);
-  const admin =
-    owner === undefined
-      ? undefined
-      : await executor
-          .selectFrom('users')
-          .select('id')
-          .where('id', '=', owner.userId)
-          .where('is_server_admin', '=', true)
-          .where('suspended_at', 'is', null)
-          .where('deleted_at', 'is', null)
-          .executeTakeFirst();
-  if (owner === undefined || owner.companyWorkspaceId !== undefined || admin === undefined) {
+  if (owner === undefined || !(await isServerAdmin(executor, owner))) {
     throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
   }
   // The administrator too is held back until their second step is on, where the server requires it (D-239):
   // asked only of the administrator, so everybody else is still the one answer above.
   if (await auth.owesTwoFactor(owner.userId)) throw twoFactorRequired();
   noteSession(owner.sessionId);
-  const minted: ServerAdminSession = { userId: admin.id, [serverAdmin]: true };
+  const minted: ServerAdminSession = { userId: owner.userId, [serverAdmin]: true };
   return minted;
 };
 

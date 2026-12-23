@@ -915,6 +915,8 @@ export const AUDIT_ACTIONS = [
   'member.removed',
   'member.left',
   'member.joined',
+  /** A report decided on (D-479): which, about whom and what was decided — never the words, nor who reported. */
+  'report.resolved',
   'channel.created',
   'channel.renamed',
   'channel.archived',
@@ -1156,6 +1158,7 @@ export const CHAT_AUDIT_ACTIONS = [
   'integration.work_linked',
   'integration.feed_secret_regenerated',
   'message.removed_by_moderator',
+  'report.resolved',
   'content.erased',
   'retention.purged',
 ] as const satisfies readonly AuditAction[];
@@ -2187,6 +2190,11 @@ export const ClientCapabilities = Type.Object({
   notificationTypeFilters: Type.Optional(
     Type.Boolean({
       description: 'GET /api/notifications accepts the types CSV filter before pagination.',
+    }),
+  ),
+  contentReports: Type.Optional(
+    Type.Boolean({
+      description: 'The server takes reports of messages and people, and lists them (D-479).',
     }),
   ),
   nativeFreshSignIn: Type.Optional(

@@ -760,6 +760,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/app/module-route.test.tsx'],
   },
   {
+    id: 'notices-offered-to-a-member',
+    why: 'a member is offered a place for notices that only admins are ever sent',
+    file: 'apps/web/src/modules/registry.ts',
+    find: "    (notice) => notice.for !== 'admins' || role === 'owner' || role === 'admin',",
+    replace: "    (notice) => notice.for !== 'admins' || role !== undefined,",
+    tests: ['apps/web/src/modules/registry.test.tsx'],
+  },
+  {
     id: 'open-questions-channel-not-asked-for',
     why: 'a channel’s count is read from the workspace’s pages, so a quiet channel’s questions past them go uncounted',
     file: 'apps/web/src/data/queries.ts',

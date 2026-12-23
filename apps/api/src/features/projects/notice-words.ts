@@ -3,7 +3,7 @@
  * `projects.*` voice for the same fact, and the push opens the item itself, above the items with no project, as the web's
  * `itemPath` spells it (`router/project-addresses.ts`).
  */
-import type { NoticeWords } from '../../modules/push/notices';
+import { type NoticeWords, withName } from '../../modules/push/notices';
 
 const ASSIGNED = {
   en: '{name} assigned an item to you',
@@ -24,7 +24,7 @@ export const projectsNoticeWords: NoticeWords = (kind, locale, actor, subjectId)
   return words === undefined
     ? undefined
     : {
-        body: words[locale].replace('{name}', actor),
+        body: withName(words[locale], actor),
         path: `projects/none?item=${encodeURIComponent(subjectId)}`,
       };
 };

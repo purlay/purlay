@@ -47,4 +47,12 @@ describe('what a push says', () => {
     expect(pushBody('en', 'mention', 'Alice')).toBe('Alice mentioned you');
     expect(pushBody('tr', 'direct_message', 'Ayşe')).toBe('Ayşe size yazdı');
   });
+
+  test.each(['$&', '$1', '$$', "$'", '$`', 'A$&B {name}'])(
+    'writes a name as its owner wrote it: %s',
+    (name) => {
+      expect(pushBody('en', 'mention', name)).toBe(`${name} mentioned you`);
+      expect(pushBody('tr', 'mention', name)).toBe(`${name} sizden bahsetti`);
+    },
+  );
 });

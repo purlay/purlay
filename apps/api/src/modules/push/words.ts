@@ -4,6 +4,7 @@
  * `inbox.why.*`, so a device and the inbox cannot say a thing two ways.
  */
 import type { Message, NEEDS_YOU, PushLocale } from '@purlay/types';
+import { withName } from './notices';
 
 /**
  * Why the person was told — and, for a group conversation, that it was written to several (D-127);
@@ -46,7 +47,7 @@ export const pushBody = (
   name: string,
   priority?: MarkedPriority,
 ): string => {
-  const body = PUSH_WORDS[locale][reason].replace('{name}', name);
+  const body = withName(PUSH_WORDS[locale][reason], name);
   return priority === undefined ? body : `${PRIORITY_WORDS[locale][priority]} · ${body}`;
 };
 

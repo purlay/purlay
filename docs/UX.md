@@ -254,8 +254,10 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   lasts the bell's name and the menu say until when, *Muted until 14:00*; it ends by itself (D-329).
 - **The star** is beside a channel's name, where Slack and Linear keep it; on the right are the panels the
   header opens (Files, Pinned messages, the incident), then, set apart by a hairline, the bell and Add people.
-- **On a narrow window** the Files and Pinned messages controls, and the channel's star, are one
-  menu, **Channel menu**, so the channel's name keeps its room in the header.
+- **On a narrow window** the Files and Pinned messages controls, the channel's star, its level (*Notifications: …*, one submenu with
+  the spans of a mute in it) and Add people are one menu, **Channel menu**, so the channel's name keeps its room in the header. A
+  channel that tells nothing has the struck-through bell beside its name there, not a button, saying what the bell would;
+  a long name gives way to it (D-500).
 - **A conversation with one other person** is headed by them: their name, which opens their
   **profile** in the same place — name, handle, title, status line, the time where they are and its
   zone — and, on a wide window, their local time and status beside the name (D-131). **Your profile…**
@@ -768,7 +770,7 @@ page of the same name.
 - **A message's controls are reached from its row** (D-168): the list is one Tab stop, and Tab from
   the focused row walks that row's links, blocks, files, cards, chips and bar before leaving the list
   (§7). Every control stays clickable and readable on every row.
-- **The bar holds** React · Reply (a thread's root) · Save · Pin · More, each the same square
+- **The bar holds** React · Reply (a thread's root) · Save · Pin · More (on a touch screen Save and Pin are in More alone, D-500), each the same square
   control on every window, each with its tooltip and its key where it has one (Reply `R`). **More
   is on every message**: Copy text, Save and Pin again, **Remind me…** (below), then Edit (`E`) and Delete on your own; an
   owner or an admin may delete anybody's, told it goes on the audit trail. React opens the quick
@@ -782,7 +784,8 @@ page of the same name.
 - **Timestamps** are relative under an hour, then `HH:mm`, then `MMM D`. Absolute time on hover.
 - **Reactions** sit below the content, above the thread affordance, as soft pills (D-209): no frame,
   the accent's tint under the pointer, yours in it and heavier. A chip's tooltip says who:
-  "You, Alice and Bob reacted with 👍"; past three, two names and how many others (D-150).
+  "You, Alice and Bob reacted with 👍"; past three, two names and how many others (D-150). On a touch screen a chip is 32px high
+  and pressed 44 by 44, never over its neighbour (D-500).
 - **Edited** and **Pinned** share one line under the words, apart from each other.
 - **Save for later** sits beside React on any message the person can read (D-128): marked at once,
   put back and said with Retry if the server refuses; a saved message's mark is filled.
@@ -951,7 +954,8 @@ construct the renderer draws — bold, italic, strike, link, bulleted list, numb
 code block, table (two columns and a row to fill in, its first heading selected, D-210) — and the Markdown toggle
 at its end; under the text sit the mention, an emoji picker and the file
 attach. Buttons and their shortcuts apply formatting immediately; source mode inserts the equivalent
-Markdown (D-110, D-181). **A thread's
+Markdown (D-110, D-181). **On a phone the row is behind `Aa`**, first of the buttons under the text: closed at first, then as this browser left it; its keys work
+either way (D-500). Where the buttons have no line between them, what sends takes a second one, at its end: with the delivery choice narrower than 360 (a direct message, or once a name is being written), and with the length count showing up to 390. **A thread's
 box has the same row** (D-164, D-181): the key hints are not drawn anywhere (D-362; a screen reader still reads them) and in the panel's width Send is the icon alone.
 
 The **emoji picker** is a grid of four groups (faces, hands and people, work, symbols), arrow keys move
@@ -1089,7 +1093,7 @@ workspace switch within the same account still preserves waiting uploads and dra
 **Drafts** persist per channel in `localStorage`. Losing a half-written message on a channel
 switch is unforgivable in a tool people live in.
 
-**Delivery** (D-337). Where the message may ask more of its recipient — in a direct message, or once the words name somebody — a native *Delivery* choice (*Standard*, *Important*, *Urgent*) appears beside Send; it goes back to *Standard* after each send and is not offered, nor sent, where the words no longer name anybody. In a workspace with Urgent delivery disabled, the composer offers *Standard* and *Important* and resets an unsent Urgent selection to *Standard*. An important or urgent message is drawn with its word and a bell glyph (never colour alone) on the line under its words; a deleted one is not. It waits in Deep Work like any message.
+**Delivery** (D-337). Where the message may ask more of its recipient — in a direct message, or once the words name somebody — a native *Delivery* choice (*Standard*, *Important*, *Urgent*) appears beside Send; it goes back to *Standard* after each send and is not offered, nor sent, where the words no longer name anybody. In a workspace with Urgent delivery disabled, the composer offers *Standard* and *Important* and resets an unsent Urgent selection to *Standard*. On a phone the choice is its glyph alone — a flag for *Standard*, a bell on its filled tone for the others — and its name says which (D-500). An important or urgent message is drawn with its word and a bell glyph (never colour alone) on the line under its words; a deleted one is not. It waits in Deep Work like any message.
 An unread Urgent direct message or mention can re-alert a registered device every two minutes during its first twenty minutes (D-358). Reading it on any device stops the repeats.
 
 **Send later** (D-316). Beside Send, in a channel's box and in a thread's, an icon button opens a menu of times:

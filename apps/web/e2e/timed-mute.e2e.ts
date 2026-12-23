@@ -6,10 +6,10 @@
  * In a channel of the test's own (`room`): a level is the person's own row, and nothing the seeded
  * channels draw for the screenshots changes.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Channel } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { chooseInSubmenu, shellReady } from './support';
+import { chooseInSubmenu, isNarrow, shellReady } from './support';
 
 const ZONE = 'Europe/Istanbul';
 
@@ -36,9 +36,20 @@ const istanbulClock = (instant: string | number): string =>
 const istanbulDay = (instant: number): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date(instant));
 
+/** Opens the level's choices: the bell's menu, or on a narrow window the level's part of Channel menu (D-500). */
+const openLevels = async (page: Page): Promise<void> => {
+  if (isNarrow(page)) await page.getByRole('button', { name: 'Channel menu' }).click();
+  await page.getByRole(isNarrow(page) ? 'menuitem' : 'button', { name: /^Notifications:/ }).click();
+};
+
+/** What says that the channel tells nothing: the bell, or the mark beside a narrow header's name (D-500). */
+const saysNothing = (page: Page, name: string | RegExp): Locator =>
+  page.getByRole(isNarrow(page) ? 'img' : 'button', { name });
+
 const muteFor = async (page: Page, choice: RegExp): Promise<void> => {
-  await page.getByRole('button', { name: /^Notifications:/ }).click();
-  await page.getByRole('menuitem', { name: /Mute for/ }).click();
+  await openLevels(page);
+  // A narrow window has the spans in the same submenu as the levels.
+  if (!isNarrow(page)) await page.getByRole('menuitem', { name: /Mute for/ }).click();
   // Through the submenu's pointer-grace area, as a hand moves: WebKit closes it under a pointer that jumps.
   await chooseInSubmenu(page, choice);
 };
@@ -78,19 +89,19 @@ test.describe('muting a channel for a while', () => {
     const sameDay = istanbulDay(until) === istanbulDay(after);
     const ends = sameDay ? istanbulClock(until) : '';
     const said = new RegExp(`^Notifications: nothing until ${ends}`);
-    await expect(page.getByRole('button', { name: said })).toBeVisible();
-    await expect(there.getByRole('button', { name: said })).toBeVisible();
-    await there.getByRole('button', { name: said }).click();
+    await expect(saysNothing(page, said)).toBeVisible();
+    await expect(saysNothing(there, said)).toBeVisible();
+    await openLevels(there);
     await expect(there.getByText(new RegExp(`^Muted until ${ends}`))).toBeVisible();
     await there.keyboard.press('Escape');
 
     // Nothing, chosen again for good, ends the timer on the server and in the other tab.
-    await page.getByRole('button', { name: said }).click();
+    await openLevels(page);
     await page.getByRole('menuitemradio', { name: /Nothing/ }).click();
     await expect
       .poll(async () => (await channelOf(page, made.id)).notificationLevelUntil ?? null)
       .toBeNull();
-    await expect(there.getByRole('button', { name: 'Notifications: nothing' })).toBeVisible();
+    await expect(saysNothing(there, 'Notifications: nothing')).toBeVisible();
     expect((await channelOf(page, made.id)).notificationLevel).toBe('none');
   });
 
@@ -142,9 +153,11 @@ test.describe('muting a channel for a while', () => {
     });
     await muteFor(page, /^For 15 minutes/);
     await expect(page.getByText(/The notification level was not changed\./)).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Notifications: mentions and replies' }),
-    ).toBeVisible();
+    if (isNarrow(page)) await expect(saysNothing(page, /^Notifications: nothing/)).toBeHidden();
+    else
+      await expect(
+        page.getByRole('button', { name: 'Notifications: mentions and replies' }),
+      ).toBeVisible();
     expect(await channelOf(page, made.id)).toMatchObject({
       notificationLevel: 'mentions',
       notificationLevelUntil: null,

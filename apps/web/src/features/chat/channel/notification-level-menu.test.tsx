@@ -75,6 +75,38 @@ describe('the notification level', () => {
     view.unmountAll();
   });
 
+  test('a narrow header’s menu says the level and holds every choice; Nothing is marked beside the name', async () => {
+    const view = await mountChannel({
+      messages: page([]),
+      api: { setNotificationLevel: () => new Promise<void>(() => undefined) },
+    });
+    expect(view.queryByRole('img', { name: /^Notifications:/ })).toBeNull();
+    await person().click(view.getByRole('button', { name: 'Channel menu' }));
+    await person().click(
+      view.getByRole('menuitem', { name: 'Notifications: mentions and replies' }),
+    );
+    // One submenu: the levels, and the spans under their own heading.
+    expect(view.getByText('Mute')).toBeDefined();
+    expect(view.getByRole('menuitem', { name: 'For 1 hour (13:00)' })).toBeDefined();
+    await expectNoAxeViolations(view.getAllByRole('menu').at(-1) ?? document.body);
+    await person().click(view.getByRole('menuitemradio', { name: /Nothing/ }));
+    expect(view.getByRole('img', { name: 'Notifications: nothing' })).toBeDefined();
+    view.unmountAll();
+  });
+
+  test('a narrow header’s menu offers no level and no mark where the person is not a member', async () => {
+    const seeing = { ...aChannel(IDS.api, 'api'), state: null, notificationLevel: null };
+    const view = await mountChannel({
+      messages: page([]),
+      channels: [seeing, ...someChannels().filter((c) => c.id !== IDS.api)],
+    });
+    await person().click(view.getByRole('button', { name: 'Channel menu' }));
+    expect(view.queryByRole('menuitem', { name: /^Notifications:/ })).toBeNull();
+    expect(view.queryByRole('menuitem', { name: 'Add people' })).toBeNull();
+    expect(view.queryByRole('separator')).toBeNull();
+    view.unmountAll();
+  });
+
   test('is said in Turkish when the interface is', async () => {
     const view = await mountChannel({ messages: page([]), locale: 'tr' });
     await person().click(view.getByRole('button', { name: /^Bildirimler:/ }));

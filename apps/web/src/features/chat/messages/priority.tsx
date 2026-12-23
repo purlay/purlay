@@ -43,11 +43,34 @@ const GLYPHS = {
   urgent: 'notify-all',
 } as const satisfies Record<MessagePriority, GlyphName>;
 
+/** A way to send's glyph. On a phone Standard is a flag: there its button is the glyph alone, beside a Send that is the plane (D-500). */
+const WayGlyph = ({
+  way,
+  size,
+}: {
+  readonly way: MessagePriority;
+  readonly size?: 'sm';
+}): React.JSX.Element =>
+  way === 'normal' ? (
+    <>
+      <span className="hidden max-phone:inline-flex">
+        <Icon name="priority" {...(size === undefined ? {} : { size })} />
+      </span>
+      <span className="inline-flex max-phone:hidden">
+        <Icon name={GLYPHS.normal} {...(size === undefined ? {} : { size })} />
+      </span>
+    </>
+  ) : (
+    <Icon name={GLYPHS[way]} {...(size === undefined ? {} : { size })} />
+  );
+
 /** Each way to send: the tone it is drawn in, so a person sees what they are about to send. */
 const LOOKS = {
   normal: {
     ink: 'text-ink-muted',
-    trigger: 'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200',
+    // On a phone as quiet as the glyphs beside it, so one that asks for more stands out by its fill and its bell.
+    trigger:
+      'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 max-phone:border-transparent max-phone:bg-transparent max-phone:text-ink-muted max-phone:shadow-none',
   },
   important: {
     ink: 'text-warning-text',
@@ -84,16 +107,16 @@ export const PriorityChoice = ({
           type="button"
           aria-label={`${t('priority.label')}: ${t(`priority.${value}`)}`}
           className={cn(
-            'group inline-flex h-control shrink-0 items-center gap-1 rounded-md border-hairline px-2 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
+            'group inline-flex h-control shrink-0 items-center gap-1 rounded-md border-hairline px-2 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-phone:min-w-touch max-phone:justify-center',
             LOOKS[value].trigger,
           )}
         >
-          <Icon name={GLYPHS[value]} size="sm" />
-          {t(`priority.${value}`)}
-          <span className="inline-flex group-data-[state=open]:hidden">
+          <WayGlyph way={value} size="sm" />
+          <span className="max-phone:hidden">{t(`priority.${value}`)}</span>
+          <span className="inline-flex max-phone:hidden group-data-[state=open]:hidden">
             <Icon name="expand" size="sm" />
           </span>
-          <span className="hidden group-data-[state=open]:inline-flex">
+          <span className="hidden phone:group-data-[state=open]:inline-flex">
             <Icon name="collapse" size="sm" />
           </span>
         </button>
@@ -113,7 +136,7 @@ export const PriorityChoice = ({
             leading={{
               node: (
                 <span className={LOOKS[choice].ink}>
-                  <Icon name={GLYPHS[choice]} />
+                  <WayGlyph way={choice} />
                 </span>
               ),
               textValue: t(`priority.${choice}`),

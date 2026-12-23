@@ -1,0 +1,414 @@
+/**
+ * A channel on a phone (D-500): its name has the header's room, what the header did is in its one menu, the composer opens its
+ * formatting on request, and a message's bar and reactions fit a finger. A phone in the hand: a touch screen, 360 and 390 wide.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { apiAs, rowWith, shellReady, type ApiClient, type Tenant } from './support';
+
+interface Place {
+  readonly workspaceId: string;
+  readonly path: string;
+  readonly channelId: string;
+  readonly alice: ApiClient;
+  readonly bob: ApiClient;
+}
+
+/** A workspace of the test's own, Alice and Bob in one channel of the given name. */
+const aPlace = async (tenant: Tenant, name: string): Promise<Place> => {
+  const alice = apiAs(tenant, 'alice');
+  const bob = apiAs(tenant, 'bob');
+  const slug = `phone-${crypto.randomUUID().slice(0, 8)}`;
+  const workspace = await bob.post<{ id: string }>('/api/workspaces', { name: 'Phone', slug });
+  const { token } = await bob.post<{ token: string }>(
+    `/api/workspaces/${workspace.id}/invitations`,
+  );
+  await alice.post('/api/invitations/accept', { token });
+  const channel = await bob.post<{ id: string }>(`/api/workspaces/${workspace.id}/channels`, {
+    name,
+  });
+  await alice.post(`/api/channels/${channel.id}/join`);
+  return {
+    workspaceId: workspace.id,
+    path: `/w/${slug}`,
+    channelId: channel.id,
+    alice,
+    bob,
+  };
+};
+
+const open = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path);
+  await shellReady(page);
+};
+
+const menuButton = (page: Page): Locator => page.getByRole('button', { name: 'Channel menu' });
+const nameOf = (page: Page): Locator => page.getByRole('heading', { level: 1 }).getByRole('button');
+const composer = (page: Page): Locator => page.getByRole('textbox', { name: /^Message / });
+const card = (page: Page): Locator => page.locator('[data-composer-card]');
+
+const boxOf = async (
+  target: Locator,
+): Promise<{
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}> => {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error('nothing drawn to measure');
+  return box;
+};
+
+const isCut = async (name: Locator): Promise<boolean> =>
+  await name.evaluate((element) => element.scrollWidth > element.clientWidth);
+
+for (const width of [360, 390]) {
+  test.describe(`a channel on a phone ${String(width)} wide`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('its name is whole; its level is chosen in its menu, and one that tells nothing says so beside the name', async ({
+      page,
+      signIn,
+      tenant,
+    }) => {
+      const place = await aPlace(tenant, 'mobil-uygulama');
+      await signIn('alice');
+      await open(page, `${place.path}/c/${place.channelId}`);
+      expect(await isCut(nameOf(page))).toBe(false);
+      const mark = page.getByRole('img', { name: /^Notifications: nothing/ });
+      await expect(mark).toBeHidden();
+
+      await menuButton(page).tap();
+      await page.getByRole('menuitem', { name: 'Notifications: mentions and replies' }).tap();
+      await page.getByRole('menuitemradio', { name: 'Nothing' }).tap();
+      await expect(mark).toBeVisible();
+      await expect
+        .poll(
+          async () =>
+            (
+              await place.alice.get<{ notificationLevel: string }>(
+                `/api/channels/${place.channelId}`,
+              )
+            ).notificationLevel,
+        )
+        .toBe('none');
+      const [name, drawn] = [await boxOf(nameOf(page)), await boxOf(mark)];
+      expect(drawn.width).toBe(16);
+      expect(drawn.x).toBeGreaterThanOrEqual(name.x + name.width);
+
+      // Muted for a while, the mark says until when.
+      await menuButton(page).tap();
+      await page.getByRole('menuitem', { name: 'Notifications: nothing' }).tap();
+      await page.getByRole('menuitem', { name: /^For 1 hour/ }).tap();
+      await expect(page.getByRole('img', { name: /^Notifications: nothing until/ })).toBeVisible();
+    });
+
+    test('a long name gives way, and the mark beside it stays whole', async ({
+      page,
+      signIn,
+      tenant,
+    }) => {
+      const place = await aPlace(tenant, 'altyapı-ve-güvenlik-operasyonları-nöbeti');
+      await place.alice.put(`/api/channels/${place.channelId}/notification-level`, {
+        level: 'none',
+      });
+      await signIn('alice');
+      await open(page, `${place.path}/c/${place.channelId}`);
+      const mark = page.getByRole('img', { name: 'Notifications: nothing' });
+      await expect(mark).toBeVisible();
+      expect(await isCut(nameOf(page))).toBe(true);
+      const [name, drawn] = [await boxOf(nameOf(page)), await boxOf(mark)];
+      expect(drawn.width).toBe(16);
+      expect(drawn.x).toBeGreaterThanOrEqual(name.x + name.width);
+      const next = await boxOf(page.getByRole('link', { name: /^Open questions/ }));
+      expect(drawn.x + drawn.width).toBeLessThanOrEqual(next.x);
+    });
+
+    test('in a direct message Send is inside the card, and a delivery that asks for more looks like it @look', async ({
+      page,
+      signIn,
+      tenant,
+      expectNoAxe,
+    }) => {
+      const place = await aPlace(tenant, 'genel');
+      const dm = await place.alice.post<{ id: string }>(
+        `/api/workspaces/${place.workspaceId}/dms`,
+        { userId: tenant.userIds.bob },
+      );
+      await signIn('alice');
+      await open(page, `${place.path}/c/${dm.id}`);
+      const inside = async (): Promise<boolean> => {
+        const [box, send] = [
+          await boxOf(card(page)),
+          await boxOf(page.getByRole('button', { name: 'Send', exact: true })),
+        ];
+        return send.x + send.width <= box.x + box.width;
+      };
+      const delivery = page.getByRole('button', { name: /^Delivery: / });
+      const drawnAs = async (): Promise<{ readonly fill: string; readonly glyph: string | null }> =>
+        await delivery.evaluate((element) => ({
+          fill: getComputedStyle(element).backgroundColor,
+          glyph:
+            [...element.querySelectorAll('svg')]
+              .find((svg) => svg.getBoundingClientRect().width > 0)
+              ?.getAttribute('class') ?? null,
+        }));
+      expect(await inside()).toBe(true);
+      const standard = await drawnAs();
+      expect(standard.glyph).toContain('flag');
+
+      for (const way of ['Important', 'Urgent']) {
+        await delivery.tap();
+        await page.getByRole('menuitemradio', { name: way }).tap();
+        await expect(delivery).toHaveAccessibleName(`Delivery: ${way}`);
+        // Its glyph and its fill both change: never the colour alone.
+        await expect.poll(async () => (await drawnAs()).glyph).toContain('bell');
+        await expect.poll(async () => (await drawnAs()).fill).not.toBe(standard.fill);
+        const { width: across, height } = await boxOf(delivery);
+        expect(Math.min(across, height)).toBeGreaterThanOrEqual(44);
+        expect(await inside()).toBe(true);
+      }
+      await expectNoAxe(page.locator('body'));
+    });
+  });
+}
+
+test.describe('a channel on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('Add people is in the menu, and closed gives the focus back to it', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    await signIn('bob');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    await expect(page.getByRole('button', { name: 'Add people' })).toBeHidden();
+    await menuButton(page).tap();
+    await page.getByRole('menuitem', { name: 'Add people' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Add people to #genel' });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(menuButton(page)).toBeFocused();
+  });
+
+  test('the formatting row opens on request and stays as it was left; its keys work without it', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    await signIn('alice');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    const row = page.getByRole('toolbar', { name: 'Formatting' });
+    const toggle = page.getByRole('button', { name: 'Formatting', exact: true });
+    await expect(row).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const small = (await boxOf(card(page))).height;
+
+    await composer(page).fill('bold');
+    await composer(page).press('ControlOrMeta+a');
+    await composer(page).press('ControlOrMeta+b');
+    await expect(composer(page)).toHaveValue('**bold**');
+    await composer(page).fill('');
+
+    await composer(page).focus();
+    await toggle.tap();
+    await expect(row).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(composer(page)).toBeFocused();
+    expect((await boxOf(card(page))).height).toBeGreaterThan(small + 40);
+
+    await page.reload();
+    await shellReady(page);
+    await expect(row).toBeVisible();
+    // Closed with the focus inside it, the row hands it to its button: a row not drawn holds none.
+    await row.getByRole('button', { name: 'Bold', exact: true }).focus();
+    await toggle.tap();
+    await expect(row).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await page.reload();
+    await shellReady(page);
+    await expect(row).toBeHidden();
+  });
+
+  test('a tapped message offers React, Reply and More, with Save and Pin inside More', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    const said = await place.bob.say(place.channelId, 'Is the store review done?');
+    await signIn('alice');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    const row = rowWith(page, 'Is the store review done?');
+    await row.getByText('Is the store review done?').tap();
+    const bar = row.getByRole('group', { name: 'Message actions' });
+    await expect(bar.getByRole('button')).toHaveCount(3);
+    await bar.getByRole('button', { name: 'More' }).tap();
+    await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Save for later' }).tap();
+    await expect
+      .poll(
+        async () =>
+          await place.alice.get<unknown[]>(`/api/workspaces/${place.workspaceId}/saved/ids`),
+      )
+      .toEqual([expect.objectContaining({ messageId: said.id })]);
+  });
+
+  test('everything pressed in a phone’s head takes 44 by 44, in a channel and a direct message', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    // A short name, and no open question to count: the narrowest either can be.
+    const place = await aPlace(tenant, 'ab');
+    const dm = await place.alice.post<{ id: string }>(`/api/workspaces/${place.workspaceId}/dms`, {
+      userId: tenant.userIds.bob,
+    });
+    await signIn('alice');
+    const pressed = page.getByRole('main').locator('header').locator('button:visible, a:visible');
+    for (const [id, least] of [
+      [place.channelId, 3],
+      [dm.id, 2],
+    ] as const) {
+      await open(page, `${place.path}/c/${id}`);
+      await expect(menuButton(page)).toBeVisible();
+      const small = await pressed.evaluateAll((all) =>
+        all.flatMap((each) => {
+          const { width, height } = each.getBoundingClientRect();
+          const name = each.getAttribute('aria-label') ?? each.textContent;
+          return width >= 44 && height >= 44 ? [] : [`${name} ${String(width)}x${String(height)}`];
+        }),
+      );
+      expect(small).toEqual([]);
+      expect(await pressed.count()).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  test('a direct message’s buttons take a second line where one has no room, none past the card', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    const dm = await place.alice.post<{ id: string }>(`/api/workspaces/${place.workspaceId}/dms`, {
+      userId: tenant.userIds.bob,
+    });
+    await signIn('alice');
+    await page.setViewportSize({ width: 320, height: 844 });
+    await open(page, `${place.path}/c/${dm.id}`);
+    const button = (name: string | RegExp): Locator =>
+      card(page).getByRole('button', { name, exact: true });
+    const send = button('Send');
+    const [frame, sent, format] = [
+      await boxOf(card(page)),
+      await boxOf(send),
+      await boxOf(button('Formatting')),
+    ];
+    expect(sent.x + sent.width).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(sent.y).toBeGreaterThanOrEqual(format.y + format.height);
+    for (const each of [send, button(/^Delivery: /), button('Formatting')]) {
+      const { width, height } = await boxOf(each);
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    }
+
+    // With room for them they are one line, and a name being typed is cut short before it moves one.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(async () => (await boxOf(send)).y)
+      .toBe((await boxOf(button('Formatting'))).y);
+  });
+
+  test('a reaction is pressed 44 by 44, and no press meant for one lands on another', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    const said = await place.bob.say(place.channelId, 'Shipped');
+    // A person puts at most three on a message: six chips, which 360 px draws on two lines.
+    await page.setViewportSize({ width: 360, height: 844 });
+    for (const emoji of ['👍', '❤️', '🎉']) await place.bob.react(said.id, emoji);
+    for (const emoji of ['👀', '🚀', '✅']) await place.alice.react(said.id, emoji);
+    // With a message under them: its row is drawn later, and must not take the foot of a chip's press.
+    await place.bob.say(place.channelId, 'And announced');
+    await signIn('alice');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    const chips = rowWith(page, 'Shipped').locator('button[aria-pressed]', { hasText: '1' });
+    await expect(chips).toHaveCount(6);
+    // Asked of the page itself near each corner of the 44 by 44 about a chip's middle, a pixel in: the page answers for whole pixels.
+    const missed = await chips.evaluateAll((all) =>
+      all.flatMap((chip) => {
+        const box = chip.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        return [-21, 21].flatMap((across) =>
+          [-21, 21]
+            .filter((down) => {
+              const hit = document.elementFromPoint(x + across, y + down);
+              return hit?.closest('button') !== chip;
+            })
+            .map(
+              (down) =>
+                `${chip.getAttribute('aria-label') ?? ''} ${String(across)},${String(down)}`,
+            ),
+        );
+      }),
+    );
+    expect(missed).toEqual([]);
+    // Each has 44 of its own, across and down: the next one, and the next line, begin no nearer.
+    const places = await chips.evaluateAll((all) =>
+      all.map((chip) => {
+        const box = chip.getBoundingClientRect();
+        return { x: box.left, y: box.top };
+      }),
+    );
+    const [first, second] = places;
+    const below = places.find((place) => first !== undefined && place.y > first.y);
+    if (first === undefined || second === undefined || below === undefined)
+      throw new Error('the chips take two lines, or the room between lines is not met');
+    expect(second.x - first.x).toBeGreaterThanOrEqual(44);
+    expect(below.y - first.y).toBeGreaterThanOrEqual(44);
+    expect((await boxOf(chips.first())).height).toBe(32);
+  });
+
+  test('a followed row keeps its time on the first line, and no line begins with a dot', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const long = await aPlace(tenant, 'altyapı-ve-güvenlik-operasyonları');
+    const short = await aPlace(tenant, 'ops');
+    await signIn('alice');
+    for (const [place, breaks] of [
+      [long, true],
+      [short, false],
+    ] as const) {
+      await place.alice.say(place.channelId, 'Stock-count handover');
+      await open(page, `${place.path}/followed`);
+      const link = page.getByRole('link', { name: /Stock-count handover/ });
+      const drawn = await link.evaluate((element) => {
+        const dot = [...element.querySelectorAll('span[aria-hidden="true"]')].find(
+          (span) => span.textContent.trim() === '·',
+        );
+        const time = element.querySelector('time');
+        const name = dot?.parentElement;
+        const clip = name?.parentElement?.parentElement;
+        if (dot === undefined || time === null || name == null || clip == null)
+          throw new Error('no dot, time or name in the row');
+        const line = clip.getBoundingClientRect();
+        return {
+          broken: name.getBoundingClientRect().top > line.top + 8,
+          dotShown: dot.getBoundingClientRect().right > line.left,
+          timeFromTop: time.getBoundingClientRect().top - line.top,
+        };
+      });
+      expect(drawn.broken).toBe(breaks);
+      expect(drawn.dotShown).toBe(!breaks);
+      expect(drawn.timeFromTop).toBeLessThan(8);
+    }
+  });
+});

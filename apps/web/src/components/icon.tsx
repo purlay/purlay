@@ -21,6 +21,7 @@
  * the icon's colour, and meaning is never carried by colour alone (`UX.md` §9).
  */
 import {
+  ALargeSmall,
   AlarmClock,
   Archive,
   Ban,
@@ -264,6 +265,8 @@ const glyphs = {
   wrap: WrapText,
   quote: Quote,
   bold: Bold,
+  formatting: ALargeSmall,
+  priority: Flag,
   'clear-formatting': Eraser,
   code: Code,
   /** The formatting row (D-181): one glyph for each construct the renderer draws. */

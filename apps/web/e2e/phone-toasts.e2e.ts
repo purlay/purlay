@@ -170,6 +170,30 @@ test.describe('Chat’s card on a phone', () => {
           await expect(toast).toHaveCount(0);
         });
 
+  test('it stays over the composer as the formatting row opens and closes under it', async ({
+    newcomer,
+    world,
+  }) => {
+    const { page, writer, dmId } = await phone(newcomer, world.database, { width: 390 }, aChannel);
+    const composer = page.locator('[data-composer-card]');
+    await writer.api.say(dmId, 'Bakar mısın?');
+    const toast = card(page);
+    await expect(toast).toBeVisible();
+    const gap = async (): Promise<number> =>
+      (await boxOf(composer)).top - (await boxOf(toast)).bottom;
+    await expect.poll(gap).toBeCloseTo(GAP, 0);
+    const format = composer.getByRole('button', { name: 'Formatting', exact: true });
+    const closed = (await boxOf(composer)).height;
+    for (const open of [true, false]) {
+      await format.click();
+      await expect(format).toHaveAttribute('aria-expanded', String(open));
+      const { height } = await boxOf(composer);
+      if (open) expect(height).toBeGreaterThan(closed);
+      else expect(height).toBe(closed);
+      await expect.poll(gap).toBeCloseTo(GAP, 0);
+    }
+  });
+
   test('at a desk it is as it was: the reason with the name, and a button beside it', async ({
     newcomer,
     world,

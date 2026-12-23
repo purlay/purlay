@@ -28,7 +28,9 @@ const Names = ({ typists }: { readonly typists: readonly string[] }): string => 
 export const TypingLine = ({ channelId }: { readonly channelId: string }): React.JSX.Element => {
   const typists = useTyping(channelId);
   return (
-    <span data-typing="" className="min-w-0 truncate text-caption text-ink-muted">
+    // Where the row may take a second line (a phone), it takes the room left and asks for none: a long name is cut short
+    // before it moves a button down.
+    <span data-typing="" className="min-w-0 truncate text-caption text-ink-muted max-phone:flex-1">
       {typists.length > 0 && <Names typists={typists} />}
     </span>
   );

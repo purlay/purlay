@@ -131,8 +131,11 @@ export const MessageActions = ({
         dormant={!shown}
       />
       {actions}
-      <SaveToggle message={message} />
-      <PinToggle message={message} />
+      {/* Five buttons covered a phone's whole author line; there both are in More, by name (D-500). */}
+      <span className="contents touch-only:hidden">
+        <SaveToggle message={message} />
+        <PinToggle message={message} />
+      </span>
       {/* Against the window, not the feed (D-466): a dozen items do not fit the feed's room above a message mid-way down. */}
       <MoreMenu
         message={message}

@@ -10,6 +10,7 @@
  */
 import type { Channel, NotificationLevel } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
+import { Icon, type GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
 import { channelLevelChanged } from '../../../data/cache';
 import { useDescribeFailure } from '../../../data/failure';
@@ -63,37 +64,39 @@ export const useChooseLevel = (
   };
 };
 
-export const NotificationLevelMenu = ({
-  channel,
-}: {
-  readonly channel: Channel;
-}): React.JSX.Element | null => {
+/** The level in force, as the bell, the menu's item and the header's mark all draw and say it. */
+const useLevelSaid = (
+  channel: Channel,
+): { readonly glyph: GlyphName; readonly words: string; readonly ends: string | null } | null => {
   const { t, format } = useI18n();
   const { clock } = useFeedPorts();
-  const choose = useChooseLevel(channel);
   const current = channel.notificationLevel;
   if (current === null) return null;
-  const now = clock.now();
   const until = untilOf(channel);
-  const ends = until === null ? null : untilText(until, now.getTime(), format);
+  const ends = until === null ? null : untilText(until, clock.now().getTime(), format);
+  const level = t(`level.${current}.short`);
+  return {
+    // Each level its own bell, so what a channel tells is seen without opening the menu (UX §2).
+    glyph: current === 'none' ? 'deep-work' : current === 'all' ? 'notify-all' : 'notifications',
+    words:
+      ends === null ? t('level.button', { level }) : t('level.buttonUntil', { level, time: ends }),
+    ends,
+  };
+};
 
+/** The three levels, and until when the one in force lasts. */
+const LevelChoices = ({
+  channel,
+  ends,
+}: {
+  readonly channel: Channel;
+  readonly ends: string | null;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const choose = useChooseLevel(channel);
+  const current = channel.notificationLevel ?? 'mentions';
   return (
-    <Menu
-      align="end"
-      trigger={
-        <IconButton
-          label={
-            ends === null
-              ? t('level.button', { level: t(`level.${current}.short`) })
-              : t('level.buttonUntil', { level: t(`level.${current}.short`), time: ends })
-          }
-          // Each level its own bell, so what a channel tells is seen without opening the menu (UX §2).
-          glyph={
-            current === 'none' ? 'deep-work' : current === 'all' ? 'notify-all' : 'notifications'
-          }
-        />
-      }
-    >
+    <>
       <MenuLabel>{t('level.label')}</MenuLabel>
       <MenuRadioGroup
         value={current}
@@ -116,24 +119,86 @@ export const NotificationLevelMenu = ({
             : t('level.until', { level: t(`level.${current}`), time: ends })}
         </MenuLabel>
       )}
+    </>
+  );
+};
+
+/** Muting for a while, each with its clock time. */
+const MuteChoices = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const { clock } = useFeedPorts();
+  const choose = useChooseLevel(channel);
+  const now = clock.now();
+  return (
+    <>
+      {MUTE_CHOICES.map((choice) => (
+        <MenuItem
+          key={choice}
+          onSelect={() => {
+            // Worked out again as it is chosen: the menu may have stayed open a while.
+            choose('none', muteEnd(choice, clock.now(), format));
+          }}
+        >
+          {choice === 'tomorrow'
+            ? t('level.mute.tomorrow')
+            : t(`level.mute.${choice}`, {
+                time: format.inputValue(muteEnd(choice, now, format)).slice(-5),
+              })}
+        </MenuItem>
+      ))}
+    </>
+  );
+};
+
+/** The bell of a wide header. */
+export const NotificationLevelMenu = ({
+  channel,
+  className,
+}: {
+  readonly channel: Channel;
+  readonly className?: string;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  const said = useLevelSaid(channel);
+  if (said === null) return null;
+  return (
+    <Menu
+      align="end"
+      trigger={<IconButton label={said.words} glyph={said.glyph} className={className} />}
+    >
+      <LevelChoices channel={channel} ends={said.ends} />
       <MenuSub glyph="deep-work" label={t('level.muteFor')}>
-        {MUTE_CHOICES.map((choice) => {
-          const end = muteEnd(choice, now, format);
-          return (
-            <MenuItem
-              key={choice}
-              onSelect={() => {
-                // Worked out again as it is chosen: the menu may have stayed open a while.
-                choose('none', muteEnd(choice, clock.now(), format));
-              }}
-            >
-              {choice === 'tomorrow'
-                ? t('level.mute.tomorrow')
-                : t(`level.mute.${choice}`, { time: format.inputValue(end).slice(-5) })}
-            </MenuItem>
-          );
-        })}
+        <MuteChoices channel={channel} />
       </MenuSub>
     </Menu>
+  );
+};
+
+/** The same in a narrow header's one menu (D-500): an item saying the level, and all its choices in one submenu, never a third menu. */
+export const NotificationLevelItem = ({
+  channel,
+}: {
+  readonly channel: Channel;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  const said = useLevelSaid(channel);
+  if (said === null) return null;
+  return (
+    <MenuSub glyph={said.glyph} label={said.words}>
+      <LevelChoices channel={channel} ends={said.ends} />
+      <MenuLabel>{t('level.muteHeading')}</MenuLabel>
+      <MuteChoices channel={channel} />
+    </MenuSub>
+  );
+};
+
+/** Beside a narrow header's name, where no bell is drawn: this channel tells nothing, for good or for a while (D-500). */
+export const MutedMark = ({ channel }: { readonly channel: Channel }): React.JSX.Element | null => {
+  const said = useLevelSaid(channel);
+  if (said === null || channel.notificationLevel !== 'none') return null;
+  return (
+    <span className="hidden shrink-0 text-ink-muted max-narrow:inline-flex">
+      <Icon name={said.glyph} label={said.words} />
+    </span>
   );
 };

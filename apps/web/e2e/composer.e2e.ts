@@ -972,6 +972,7 @@ test.describe('writing tools', () => {
     await page.setViewportSize({ width: 320, height: 844 });
     const box = page.locator('[data-composer]');
     await box.fill('Notları inceleyelim');
+    await page.getByRole('button', { name: 'Biçimlendirme', exact: true }).click();
     await page.getByRole('button', { name: 'Bağlantı', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Bağlantı ekle' });
     await dialog.getByLabel('Bağlantı adresi').fill('mailto:ekip@example.com');
@@ -1039,6 +1040,8 @@ test.describe('writing tools', () => {
     await signIn();
     await page.goto(made.path);
     await page.setViewportSize({ width: 390, height: 844 });
+    // A phone's formatting row is behind its button (D-500).
+    await page.getByRole('button', { name: 'Formatting', exact: true }).click();
     const box = boxOf(page, made.name);
     const bold = page.getByRole('button', { name: 'Bold', exact: true });
     const italic = page.getByRole('button', { name: 'Italic', exact: true });

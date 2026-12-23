@@ -79,17 +79,30 @@ const Row = ({
         )}
         <Avatar name={author.displayName} username={author.username} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-label text-ink-muted">
-            <span className="min-w-0 font-semibold text-ink break-words">{author.displayName}</span>
-            <span aria-hidden="true">·</span>
-            <span className="min-w-0 break-words">
-              {channel === undefined ? (
-                t('followed.conversation')
-              ) : (
-                <ChannelName channel={channel} />
-              )}
+          <span className="flex min-w-0 items-baseline gap-x-2 text-label text-ink-muted">
+            {/* On a narrow window the dot stands in each name's own left room, which the line cuts off at its start: a
+                name that begins a line has none before it. The time keeps the first line's end. */}
+            <span className="min-w-0 flex-1 overflow-x-clip">
+              <span className="flex flex-wrap items-baseline gap-x-2 max-narrow:-ml-5 max-narrow:gap-x-0">
+                <span className="min-w-0 font-semibold text-ink break-words max-narrow:pl-5">
+                  {author.displayName}
+                </span>
+                <span className="relative min-w-0 break-words max-narrow:pl-5">
+                  <span
+                    aria-hidden="true"
+                    className="mr-2 max-narrow:absolute max-narrow:left-2 max-narrow:mr-0"
+                  >
+                    ·
+                  </span>
+                  {channel === undefined ? (
+                    t('followed.conversation')
+                  ) : (
+                    <ChannelName channel={channel} />
+                  )}
+                </span>
+              </span>
             </span>
-            <time dateTime={item.activityAt} className="ml-auto tabular-nums text-caption">
+            <time dateTime={item.activityAt} className="shrink-0 tabular-nums text-caption">
               {format.time(item.activityAt, now)}
             </time>
           </span>

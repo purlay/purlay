@@ -2,6 +2,8 @@
 
 *Amended by D-329: A level may be chosen for a while, and the person's other tabs are told of a change.*
 
+*Amended by D-500: On a narrow window the level is in Channel menu, and a channel that tells nothing is marked beside its name.*
+
 `notification_level` has been in the schema since the start (`'mentions'` by default), and delivery
 honoured `none`; nothing said what `all` meant, and no endpoint set any of them. Served by #52; decided
 in the owner's standing instruction to decide and proceed, and open to their reversal.

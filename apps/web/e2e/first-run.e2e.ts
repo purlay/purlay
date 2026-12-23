@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_CHANNEL_NAME } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { isNarrow, openNav, rowWith } from './support';
+import { isNarrow, openAddPeople, openNav, rowWith } from './support';
 
 const composer = (page: Page): Locator =>
   page.getByRole('textbox', { name: `Message ${DEFAULT_CHANNEL_NAME}` });
@@ -92,7 +92,7 @@ test.describe('the first run', () => {
     await first.getByLabel('Name', { exact: true }).fill(channelName);
     await first.getByRole('button', { name: 'Create channel' }).click();
     await expect(first.getByRole('heading', { name: channelName, exact: true })).toBeVisible();
-    await first.getByRole('button', { name: 'Add people' }).click();
+    await openAddPeople(first);
     const people = first.getByRole('dialog', { name: `Add people to #${channelName}` });
     await people.getByLabel('Find a person').fill(joiner.username);
     await people.getByRole('button', { name: 'Add', exact: true }).click();

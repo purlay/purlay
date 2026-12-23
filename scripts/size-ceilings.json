@@ -402,8 +402,8 @@
       "functions": [220]
     },
     "apps/web/src/features/chat/channel/channel-header.tsx": {
-      "functions": [210],
-      "complexity": [39]
+      "functions": [175],
+      "complexity": [32]
     },
     "apps/web/src/features/chat/channel/channel-retention.tsx": {
       "functions": [160]

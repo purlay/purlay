@@ -8,6 +8,7 @@ import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import {
   ALICE,
   BOB,
@@ -38,6 +39,17 @@ describe('the button', () => {
       channels: [secret, ...someChannels().filter((c) => c.id !== IDS.api)],
     });
     expect(view.getByRole('button', { name: 'Add people' })).toBeDefined();
+    view.unmountAll();
+  });
+
+  test('is in a narrow header’s menu too, and the focus is back on the menu once its dialog goes', async () => {
+    const view = await mountChannel({ messages: page([]) });
+    await person().click(view.getByRole('button', { name: 'Channel menu' }));
+    await person().click(view.getByRole('menuitem', { name: 'Add people' }));
+    expect(await view.findByRole('dialog', { name: /Add people to/ })).toBeDefined();
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Channel menu' }));
     view.unmountAll();
   });
 

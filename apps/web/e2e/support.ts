@@ -629,17 +629,24 @@ export const openPanel = async (
   }
 };
 
+/** Opens Add people from the header: its own button on a wide window, in Channel menu on a narrow one (D-500). */
+export const openAddPeople = async (page: Page): Promise<void> => {
+  if (isNarrow(page)) await page.getByRole('button', { name: 'Channel menu' }).click();
+  await page.getByRole(isNarrow(page) ? 'menuitem' : 'button', { name: 'Add people' }).click();
+};
+
 /**
  * Chooses an item of the submenu that is open, the way a hand does: the pointer travels there over several
  * moves. The browser tests' pointer otherwise jumps in one step, which leaves no path through the submenu's
  * pointer-grace area, and WebKit then closes the submenu before the click lands (measured: three of eight
- * runs sent no request at all).
+ * runs sent no request at all). The steps are short, as a hand's: the menu knows which way the pointer goes only once it has
+ * moved inside the item that opened the submenu, and a first step that already left it was taken for a choice of the next item.
  */
 export const chooseInSubmenu = async (page: Page, name: string | RegExp): Promise<void> => {
   const item = page.getByRole('menuitem', { name });
   await expect(item).toBeVisible();
   const box = await item.boundingBox();
   if (box === null) throw new Error(`the submenu item ${String(name)} has no box to point at`);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 40 });
   await item.click();
 };

@@ -1,4 +1,5 @@
 /** Where the focus is as the item panel (`item-panel.tsx`) arrives, and where it goes once the panel has closed. */
+import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
 import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 import { focusFell } from './item-fields';
@@ -58,7 +59,10 @@ export const focusAfterClosing = async (
   await frame();
   for (const candidate of candidates) {
     if (!focusLost()) return;
-    focusItem.current?.(candidate);
+    // Drawn now: on a busy page the frames pass first, the next candidate is asked too, and the last one asked wins.
+    flushSync(() => {
+      focusItem.current?.(candidate);
+    });
     await frame();
   }
   if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();

@@ -38,8 +38,9 @@ const baseClasses =
 const variantClasses = {
   // The product's one primary fill, as Projects draws it. A filled button's ring sits on it in the ink that shows on a fill
   // (`work-on-fill`): the blue ring beside the blue fill was not told from it. While it shows, the fill stays at rest, where it is 3:1.
+  // Its shadow is the fill's own inner edge, so a disabled one, which has no fill, takes a secondary's.
   primary:
-    'work-on-fill border-transparent bg-primary text-on-accent shadow-primary not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
+    'work-on-fill border-transparent bg-primary text-on-accent shadow-primary disabled:shadow-card not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   secondary:
     'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 active:bg-border-subtle active:shadow-none',
   ghost:

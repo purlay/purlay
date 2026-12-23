@@ -3,8 +3,8 @@
  *
  * `size-ceilings.json` holds the limits and, for each file over one, a ceiling for each of its sizes: the size rounded up
  * to its step, so that a small fix fits. The lint rule made here holds every file to that: over a limit with no ceiling, or
- * over its ceiling, is refused, and so is a ceiling a step or more above what the file has become. That a ceiling was not
- * raised is judged against the base commit, by `size-ratchet.ts`.
+ * over its ceiling, is refused. What needs the base commit is `size-ratchet.ts`'s: that no ceiling was raised, and that a
+ * file the change made a step smaller has its ceiling lowered.
  *
  * ESLint's own four rules do the counting. They run inside this one, given the limits, and their reports are read as
  * measurements: a second counter would drift from the one everybody knows.
@@ -113,7 +113,7 @@ export const measuring = (limits, done) => ({
   },
 });
 
-/** What is wrong with one measure of a file: each site over the limit, the one that grew, or a ceiling left too high. */
+/** What is wrong with one measure of a file: each site over the limit, or the one that grew. */
 const judge = (name, limit, ceilings, over) => {
   const { unit, remedy } = MEASURES[name];
   const sizes = over.map(({ value }) => value);
@@ -122,26 +122,17 @@ const judge = (name, limit, ceilings, over) => {
       loc,
       message: `${what} has ${value} ${unit}; the limit is ${limit}. ${remedy}. ${LIST} takes no new entry; a file that moved brings its own, under its new path. (D-475)`,
     }));
-  if (!fits(sizes, ceilings)) {
-    const grown = over.find(({ value }, at) => value > (ceilings[at] ?? 0));
-    return [
-      {
-        loc: grown.loc,
-        message: `${grown.what} has ${grown.value} ${unit}, and this file is at its ceiling: over the limit of ${limit} it may have ${ceilings.join(', ')} and has ${sizes.join(', ')}. ${remedy}, at least as much as this change adds past the ceiling, which is never raised. (D-475)`,
-      },
-    ];
-  }
-  const least = sizes.map((size) => ceilingOf(name, size));
-  if (ceilings[0] === Infinity ? sizes.length > 0 : fits(ceilings, least)) return [];
+  if (fits(sizes, ceilings)) return [];
+  const grown = over.find(({ value }, at) => value > (ceilings[at] ?? 0));
   return [
     {
-      loc: { line: 1, column: 0 },
-      message: `This file has shrunk past a step of ${LIST} (${unit}: ${sizes.join(', ') || 'none over the limit'}; ceiling: ${ceilings[0] === Infinity ? 'exempt' : ceilings.join(', ')}). Run \`bun run size:lower\` and commit the list, so that it cannot grow back. (D-475)`,
+      loc: grown.loc,
+      message: `${grown.what} has ${grown.value} ${unit}, and this file is at its ceiling: over the limit of ${limit} it may have ${ceilings.join(', ')} and has ${sizes.join(', ')}. ${remedy}, at least as much as this change adds past the ceiling, which is never raised. (D-475)`,
     },
   ];
 };
 
-/** The lint rule: a file is within the ceilings the list gives it, and less than a step under each. */
+/** The lint rule: a file is within the ceilings the list gives it. */
 export const sizeCeiling = (list, root = ROOT) =>
   measuring(list.limits, (context, found) => {
     const path = relative(root, context.filename).split(sep).join('/');

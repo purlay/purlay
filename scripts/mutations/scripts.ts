@@ -1822,14 +1822,6 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['apps/api/src/testing/prune-databases.integration.test.ts'],
   },
   {
-    id: 'size-ceiling-forgets-a-file-that-shrank',
-    why: 'a file that shrank keeps its old ceiling, and may grow back to it (D-475)',
-    file: 'scripts/size-ceilings.mjs',
-    find: 'if (ceilings[0] === Infinity ? sizes.length > 0 : fits(ceilings, least)) return [];',
-    replace: 'if (fits(sizes, ceilings)) return [];',
-    tests: ['scripts/size-ceilings.test.ts'],
-  },
-  {
     id: 'size-ceiling-gives-a-complexity-room',
     why: 'a function may gain a branch at a time up to a step, and complexity is held to its number (D-475)',
     file: 'scripts/size-ceilings.mjs',
@@ -1854,11 +1846,27 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/size-ceilings.test.ts'],
   },
   {
+    id: 'size-ratchet-asks-for-a-file-not-touched',
+    why: 'a pull request is refused for a file another change left under its ceiling (D-475)',
+    file: 'scripts/size-ratchet.ts',
+    find: "leftHigh(list, touched.split('\\0'), sizesOf)",
+    replace: 'leftHigh(list, pathsOf(list), sizesOf)',
+    tests: ['scripts/size-ceilings.test.ts'],
+  },
+  {
     id: 'size-ratchet-carries-an-entry-from-a-file-still-here',
     why: 'a file that shrank out of the list gives its place to a new file over the limits, and the list never gets shorter (D-475)',
     file: 'scripts/size-ratchet.ts',
     find: '!now.includes(path) && !exists(path)',
     replace: '!now.includes(path)',
+    tests: ['scripts/size-ceilings.test.ts'],
+  },
+  {
+    id: 'size-ratchet-forgets-a-file-that-shrank',
+    why: 'a file that shrank keeps its old ceiling, and may grow back to it (D-475)',
+    file: 'scripts/size-ratchet.ts',
+    find: '  if (high.length === 0) {\n',
+    replace: '  if (high.length >= 0) {\n',
     tests: ['scripts/size-ceilings.test.ts'],
   },
   {
@@ -1907,6 +1915,14 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/size-ratchet.ts',
     find: "git(['merge-base', 'HEAD', wanted])",
     replace: "git(['rev-parse', wanted])",
+    tests: ['scripts/size-ceilings.test.ts'],
+  },
+  {
+    id: 'size-ratchet-stops-the-queue-for-a-shrink',
+    why: 'two changes that are each right drop out of the merge queue, for a file they made smaller together (D-475)',
+    file: 'scripts/size-ratchet.ts',
+    find: "event === 'merge_group'",
+    replace: "event === 'none'",
     tests: ['scripts/size-ceilings.test.ts'],
   },
   {

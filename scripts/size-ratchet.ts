@@ -9,6 +9,10 @@
  * A revert is let through: a file and its entry, both exactly as one commit of the base's history had them, are debt `main`
  * already carried and not new growth. Only a list that grew asks for that history, which CI's clone does not have.
  *
+ * It also asks for the ceilings of what the change itself made a step smaller, or the file could grow back. In the merge queue
+ * that only warns: two changes that are each right can together leave a ceiling high, and neither author can answer for it.
+ * The next change to that file is asked.
+ *
  * `bun run size:lower` writes the ceilings of the files that shrank past a step. It never raises one and never adds a file.
  */
 import { Linter } from 'eslint';
@@ -210,15 +214,36 @@ const putBack = (
   return new Set(paths.filter(wasHad));
 };
 
+/** The files of `paths` that `size:lower` would write a lower ceiling for, or take off the list. */
+const leftHigh = (
+  list: SizeList,
+  paths: readonly string[],
+  sizesOf: (path: string) => Sizes,
+): readonly string[] => {
+  const asked = <T>(entries: Readonly<Record<string, T>>): Record<string, T> =>
+    Object.fromEntries(Object.entries(entries).filter(([path]) => paths.includes(path)));
+  const least = lowered(
+    { ...list, ceilings: asked(list.ceilings), exemptFromLines: asked(list.exemptFromLines) },
+    sizesOf,
+  );
+  return pathsOf(list).filter(
+    (path) => paths.includes(path) && entryOf(least, path) !== entryOf(list, path),
+  );
+};
+
+/** `event` is GitHub's name for what CI runs on; there is none on an author's machine. */
 export const main = async (
   argv: readonly string[],
   root = '.',
   git: Git = spawnGit,
+  event = '',
 ): Promise<number> => {
   const [command, wanted = ''] = argv;
   const text = readFileSync(join(root, LIST), 'utf8');
   const list = JSON.parse(text) as SizeList;
   const exists = (path: string): boolean => existsSync(join(root, path));
+  const sizesOf = (path: string): Sizes =>
+    sizesIn(readFileSync(join(root, path), 'utf8'), path, list.limits);
   if (command === 'lower') {
     const gone = pathsOf(list).filter((path) => !exists(path));
     if (gone.length > 0) {
@@ -227,9 +252,7 @@ export const main = async (
       );
       return 1;
     }
-    const next = lowered(list, (path) =>
-      sizesIn(readFileSync(join(root, path), 'utf8'), path, list.limits),
-    );
+    const next = lowered(list, sizesOf);
     const written = await format(JSON.stringify(next, null, 2), {
       ...(await resolveConfig(join(import.meta.dirname, 'size-ceilings.json'))),
       parser: 'json',
@@ -276,8 +299,36 @@ export const main = async (
     );
     return 1;
   }
-  console.log('size: every ceiling held or went down');
-  return 0;
+  const touched = git(['diff', '--name-only', '--diff-filter=d', '-z', commit]);
+  if (touched === undefined) {
+    console.error('the files this change touches could not be read');
+    return 1;
+  }
+  const high = leftHigh(list, touched.split('\0'), sizesOf);
+  if (high.length === 0) {
+    console.log('size: every ceiling held or went down');
+    return 0;
+  }
+  if (event === 'merge_group') {
+    console.log(
+      `::warning file=${LIST}::Left a step or more too high, for the next change to each file to lower (D-475): ${high.join(', ')}`,
+    );
+    return 0;
+  }
+  console.error(
+    [
+      'This change touches files that are a step or more under their size ceiling (D-475):',
+      ...high.map((path) => `  - ${path}`),
+      `Run \`bun run size:lower\` and commit ${LIST}, so that they cannot grow back.`,
+    ].join('\n'),
+  );
+  return 1;
 };
 
-if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
+if (import.meta.main)
+  process.exitCode = await main(
+    process.argv.slice(2),
+    '.',
+    spawnGit,
+    process.env['GITHUB_EVENT_NAME'],
+  );

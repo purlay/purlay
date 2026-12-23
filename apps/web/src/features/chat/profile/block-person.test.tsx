@@ -151,6 +151,32 @@ describe('the way back', () => {
     view.unmountAll();
   });
 
+  test('from their profile, Block asks first and then says they are blocked', async () => {
+    const conversation = aChannel(IDS.dm, null, { type: 'direct_message', peer: ALICE });
+    let list: BlockedPerson[] = [];
+    const view = await mountChannel({
+      channelId: IDS.dm,
+      channels: [...someChannels(), conversation],
+      members: [{ user: ME }, { user: ALICE }],
+      messages: page([]),
+      api: {
+        blockedPeople: () => Promise.resolve(list),
+        blockPerson: () => {
+          const blocked = { user: ALICE, blockedAt: WHEN };
+          list = [blocked];
+          return Promise.resolve(blocked);
+        },
+      },
+    });
+    await person().click(within(view.getByRole('heading', { level: 1 })).getByRole('button'));
+    await person().click(await view.findByRole('button', { name: 'Block' }));
+    const dialog = await view.findByRole('dialog', { name: `Block ${ALICE.displayName}?` });
+    expect(list).toEqual([]);
+    await person().click(within(dialog).getByRole('button', { name: 'Block' }));
+    await view.findByText('You blocked this person. You do not see what they write.');
+    view.unmountAll();
+  });
+
   test('in Settings: the list, unblocked one by one, and empty', async () => {
     let list = [blockedBob, { user: ALICE, blockedAt: WHEN }];
     const view = await renderApp(

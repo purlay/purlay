@@ -24,6 +24,7 @@ interface Job {
   needs?: string | string[];
   outputs?: Record<string, string>;
   'runs-on'?: string;
+  strategy?: Record<string, unknown>;
   steps: Step[];
 }
 interface Workflow {
@@ -166,7 +167,7 @@ describe('what a queue entry judges against', () => {
      * out. Anything left is a form nobody has shown to run there too, so it is refused rather than understood.
      */
     const eventLeft = (condition: string): string | undefined =>
-      /event|_ref\b|ref_name|readonly-queue|!\s*\(/.exec(
+      /event|_ref\b|ref_name|readonly-queue|!\s*\(|\)\s*[!=]=|[!=]=\s*(\(|true|false)/i.exec(
         condition
           .replaceAll(
             "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
@@ -176,6 +177,16 @@ describe('what a queue entry judges against', () => {
           .replaceAll("github.event_name != 'push'", '')
           .replaceAll("github.ref == 'refs/heads/main'", ''),
       )?.[0];
+
+    /** An expression in a job's strategy that can give a queue entry legs of its own: any but the build's own cells. */
+    const strategyLeft = (strategy: string): string | undefined =>
+      /\$\{\{.*?\}\}/.exec(
+        strategy.replaceAll('${{ fromJSON(needs.changes.outputs.cells) }}', ''),
+      )?.[0];
+
+    /** A line of a script that reads which event, or which branch, it runs for. */
+    const runLeft = (run: string): string | undefined =>
+      /github[._](event|ref|base_ref|head_ref)|readonly-queue/i.exec(run)?.[0];
 
     test('leaves out no step only a queue entry runs: the pull request’s run would not have run it', () => {
       const leftOut = Object.entries(ci.jobs).filter(
@@ -195,7 +206,9 @@ describe('what a queue entry judges against', () => {
       ]);
       for (const [name, job] of leftOut) {
         expect(eventLeft(job.if ?? ''), name).toBeUndefined();
+        expect(strategyLeft(JSON.stringify(job.strategy ?? {})), name).toBeUndefined();
         for (const one of job.steps) {
+          expect(runLeft(one.run ?? ''), `${name}: ${one.name ?? one.run ?? ''}`).toBeUndefined();
           expect(eventLeft(one.if ?? ''), `${name}: ${one.name ?? one.run ?? ''}`).toBeUndefined();
         }
       }
@@ -213,8 +226,30 @@ describe('what a queue entry judges against', () => {
         "startsWith(github.ref, 'refs/heads/gh-readonly-queue/')",
         "startsWith(github.ref_name, 'gh-readonly-queue/')",
         'contains(fromJSON(\'["merge_group"]\'), github.event_name)',
+        // GitHub reads a context's name in any case.
+        "GITHUB.EVENT_NAME == 'merge_group'",
+        "startsWith(GITHUB.REF, 'refs/heads/GH-READONLY-QUEUE/')",
+        "(github.event_name == 'pull_request') == false",
+        "false == (github.event_name == 'pull_request')",
+        "(github.event_name == 'pull_request') != true",
       ]) {
         expect(eventLeft(condition), condition).toBeDefined();
+      }
+    });
+
+    test('nor a leg, or a line of a script, that only a queue entry runs', () => {
+      const legs = [
+        '{"matrix":{"shard":"${{ fromJSON(github.event_name == \'merge_group\' && \'[1,2]\' || \'[1]\') }}"}}',
+        '{"matrix":{"shard":"${{ fromJSON(needs.scope.outputs.shards) }}"}}',
+      ];
+      for (const strategy of legs) expect(strategyLeft(strategy), strategy).toBeDefined();
+      for (const run of [
+        'if [ "$GITHUB_EVENT_NAME" = merge_group ]; then bun test; fi',
+        '[ "${GITHUB_REF#refs/heads/gh-readonly-queue/}" = "$GITHUB_REF" ] || bun test',
+        'echo ${{ github.event_name }}',
+        'jq .merge_group "$GITHUB_EVENT_PATH"',
+      ]) {
+        expect(runLeft(run), run).toBeDefined();
       }
     });
 

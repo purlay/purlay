@@ -443,7 +443,9 @@ describe('a select of many options', () => {
   test('a name no option holds says so, and the pointer takes an option it is over', async () => {
     const { server, world, box } = await searching();
     await person().type(box, 'zzz');
-    expect(world.view.getByText('Nobody by that name').getAttribute('role')).toBe('status');
+    expect(world.view.getByRole('listbox', { name: /Şehir/ }).nextElementSibling?.textContent).toBe(
+      'No option by that name',
+    );
     await person().clear(box);
     const bursa = within(world.view.getByRole('listbox', { name: /Şehir/ })).getByRole('option', {
       name: 'Bursa',

@@ -35,6 +35,13 @@ export const fieldCellsEn = {
   'projects.fields.editor.options': 'Edit options…',
   'projects.fields.editor.find': 'Find an option',
   'projects.fields.editor.none': 'This field has no options yet',
+  'projects.fields.editor.noMatch': 'No option by that name',
+  'projects.fields.editor.found': { one: '{count} option', other: '{count} options' },
+  'projects.fields.editor.gone': '“{option}” was removed from {field}.',
+  'projects.fields.editor.goneMany': {
+    one: '{count} option was removed from {field}.',
+    other: '{count} options were removed from {field}.',
+  },
   'projects.fields.editor.save': 'saves',
   'projects.fields.editor.cancel': 'cancels',
 

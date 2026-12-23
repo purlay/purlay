@@ -14,16 +14,20 @@ const scrolled: string[] = [];
 const List = ({
   names,
   drawn,
+  search,
   onLeft,
 }: {
   readonly names: readonly string[];
   readonly drawn?: boolean;
+  readonly search?: string;
   readonly onLeft?: (key: string) => void;
 }): React.JSX.Element => {
   const { activeId, setActive, watchField, walk } = useActiveOption({
     count: names.length,
     idOf: (at) => `option-${String(at)}`,
+    keyOf: (at) => names[at] ?? '',
     ...(drawn === undefined ? {} : { drawn }),
+    ...(search === undefined ? {} : { search }),
   });
   return (
     <>
@@ -101,11 +105,42 @@ describe('the walk of a picker’s choices', () => {
     expect(left).toEqual(['Enter', 'Tab', 'Escape', 'a']);
   });
 
-  test('a list grown shorter is on its last, one empty on none, and one filled after an arrow on its first', () => {
+  test('the active choice stays itself as the list changes around it', () => {
+    const view = render(<List names={CITIES} />);
+    press('ArrowDown');
+    view.rerender(<List names={['Bursa', 'Çorum']} />);
+    expect(active()).toBe('Bursa');
+    view.rerender(<List names={['Adana', 'Ankara', 'Bursa', 'Çorum']} />);
+    expect(active()).toBe('Bursa');
+  });
+
+  test.each([
+    ['ArrowDown', 'Adana'],
+    ['ArrowUp', 'Bursa'],
+  ])('one that left the list is on none, until %s', (key, reached) => {
     const view = render(<List names={CITIES} />);
     press('End');
     view.rerender(<List names={['Adana', 'Bursa']} />);
-    expect(active()).toBe('Bursa');
+    expect(field().getAttribute('aria-activedescendant')).toBeNull();
+    press(key);
+    expect(active()).toBe(reached);
+  });
+
+  test('a new search’s answer starts at its first, even one that came with no empty list between', () => {
+    const view = render(<List names={CITIES} search="newest" />);
+    press('ArrowDown');
+    view.rerender(<List names={['Denizli', 'Edirne']} search="TED-1" />);
+    expect(active()).toBe('Denizli');
+    view.rerender(<List names={CITIES} search="newest" />);
+    expect(active()).toBe('Adana');
+    press('End');
+    view.rerender(<List names={['Adana', 'Bursa']} search="newest" />);
+    expect(field().getAttribute('aria-activedescendant')).toBeNull();
+  });
+
+  test('an emptied list is on none, and one filled after an arrow on its first', () => {
+    const view = render(<List names={CITIES} />);
+    press('End');
     view.rerender(<List names={[]} />);
     expect(field().getAttribute('aria-activedescendant')).toBeNull();
     press('ArrowUp');

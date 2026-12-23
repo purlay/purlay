@@ -137,6 +137,10 @@ export const PersonPicker = ({
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
+    keyOf: (at) => {
+      const choice = choices[at];
+      return choice === undefined || choice.kind === 'nobody' ? 'nobody' : choice.user.id;
+    },
     drawn: open,
   });
 

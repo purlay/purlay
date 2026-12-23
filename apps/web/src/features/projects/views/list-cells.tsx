@@ -17,6 +17,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { fieldCellOf } from '../fields/field-cell';
 import { FieldEditor } from '../fields/field-editors';
+import { LiveFields } from '../fields/use-offered-field';
 import { placeKey } from '../fields/field-values';
 import { shortDay } from '../health-words';
 import { LabelMark } from '../parts/label-chip';
@@ -87,7 +88,7 @@ const FieldCellEditor = ({
   readonly column: FieldRef;
   readonly field: ProjectField;
   readonly value: SnapshotFieldValue | undefined;
-  readonly work: Pick<ProjectWork, 'members' | 'project' | 'today'>;
+  readonly work: Pick<ProjectWork, 'members' | 'project' | 'today' | 'fields'>;
   readonly people: readonly User[];
   readonly me: string;
 }): React.JSX.Element => {
@@ -117,7 +118,8 @@ const FieldCellEditor = ({
       }}
     />
   ));
-  return editor;
+  // The editor is not drawn again with the row, so what it may still offer reaches it by context (#2179).
+  return <LiveFields value={work.fields}>{editor}</LiveFields>;
 };
 
 /**

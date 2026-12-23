@@ -71,6 +71,18 @@ interface Conflict {
   readonly by: { readonly name: string; readonly username: string };
 }
 
+/** What travels with a change, and with it each time it is sent again. */
+interface ChangeExtras {
+  readonly accepted?: (() => void) | undefined;
+  /**
+   * Says a refusal itself, and answers that it did, as a field's deleted option is (#2179). `against` is the item the refused
+   * write was guarded by.
+   */
+  readonly refused?: ((failure: unknown, against: SnapshotItem) => boolean) | undefined;
+  /** The item to guard by, where the edit's own beginning is already spent. */
+  readonly seen?: SnapshotItem | undefined;
+}
+
 export interface ItemEdits {
   /** The person began a field's edit: a field focused, a menu or picker opened. */
   readonly begin: (field: ConflictField) => void;
@@ -80,7 +92,7 @@ export interface ItemEdits {
     item: SnapshotItem,
     shown: Shown,
     request: UpdateWorkItemRequest,
-    accepted?: () => void,
+    extras?: ChangeExtras,
   ) => void;
   /** "Changed by …", on a field somebody else changed. */
   readonly changedBy: (field: ConflictField) => React.JSX.Element | null;
@@ -135,13 +147,16 @@ export const useItemEdits = ({
    * field, the toast offers Use mine, which sends the person's value again against the item as it now is. A change that
    * touched none of their fields is sent again at once.
    */
-  const change: ItemEdits['change'] = (item, shown, request, accepted) => {
+  const change: ItemEdits['change'] = (item, shown, request, extras = {}) => {
     refusal.clear();
-    const seen = takeBegun(item, request, shown);
+    const begunAs = takeBegun(item, request, shown);
+    const seen = extras.seen ?? begunAs;
     const guard: ChangeGuard = seen === undefined ? 'now' : { seen };
+    // Sent again against the item as it then is: the guard of the first sending is not carried.
+    const again: ChangeExtras = { accepted: extras.accepted, refused: extras.refused };
     void work.changes.change(item.id, shown, request, guard).then((outcome: ChangeOutcome) => {
-      if (outcome.kind === 'settled') accepted?.();
-      if (outcome.kind === 'refused') {
+      if (outcome.kind === 'settled') extras.accepted?.();
+      if (outcome.kind === 'refused' && extras.refused?.(outcome.failure, seen ?? item) !== true) {
         const { failure } = outcome;
         refusal.refuse({
           words: refusalWords(t, describe, failure, work.project, work.items, item, {
@@ -156,9 +171,9 @@ export const useItemEdits = ({
         });
       } else if (outcome.kind === 'conflict') {
         const { theirs, both } = conflictOf(outcome.shown, outcome.current, request, shown);
-        if (both.length === 0) change(outcome.current, shown, request, accepted);
+        if (both.length === 0) change(outcome.current, shown, request, again);
         if (theirs.length > 0)
-          said(outcome.current, theirs, both.length === 0 ? null : { shown, request });
+          said(outcome.current, theirs, both.length === 0 ? null : { shown, request, again });
       }
       // A finish or a reopen can change the project's health: the overview, which the header and sidebar read, is asked again.
       void client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'overview'] });
@@ -169,7 +184,11 @@ export const useItemEdits = ({
   const said = (
     current: SnapshotItem,
     theirs: readonly ConflictField[],
-    mine: { readonly shown: Shown; readonly request: UpdateWorkItemRequest } | null,
+    mine: {
+      readonly shown: Shown;
+      readonly request: UpdateWorkItemRequest;
+      readonly again: ChangeExtras;
+    } | null,
   ): void => {
     const by = people.find((person) => person.id === current.updatedBy);
     const name = by?.displayName ?? t('projects.comments.former');
@@ -194,7 +213,7 @@ export const useItemEdits = ({
             onAction: (): void => {
               setConflict(null);
               // Sent against the item as the snapshot now holds it, their write included.
-              change(current, mine.shown, mine.request);
+              change(current, mine.shown, mine.request, mine.again);
             },
           }),
     });

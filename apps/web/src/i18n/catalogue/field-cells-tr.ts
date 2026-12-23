@@ -40,6 +40,10 @@ export const fieldCellsTr: Words = {
   'projects.fields.editor.options': 'Seçenekleri düzenle…',
   'projects.fields.editor.find': 'Seçenek bul',
   'projects.fields.editor.none': 'Bu alanın henüz seçeneği yok',
+  'projects.fields.editor.noMatch': 'Bu adla seçenek yok',
+  'projects.fields.editor.found': { other: '{count} seçenek' },
+  'projects.fields.editor.gone': '“{option}” seçeneği {field} alanından kaldırıldı.',
+  'projects.fields.editor.goneMany': { other: '{field} alanından {count} seçenek kaldırıldı.' },
   'projects.fields.editor.save': 'kaydeder',
   'projects.fields.editor.cancel': 'vazgeçer',
 

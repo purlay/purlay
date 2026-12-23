@@ -14,7 +14,6 @@ import type {
 } from '@purlay/types';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
-import { person } from '../../../testing/user';
 import {
   ITEMS,
   PROJECT,

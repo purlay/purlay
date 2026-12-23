@@ -972,14 +972,20 @@ describe('a proven leg’s artifact', () => {
 });
 
 describe('a measurement against a base with exactly these inputs', () => {
-  const INDEX = TREE.map((entry) => `${entry.mode} ${entry.blob} 0\t${entry.path}\u0000`).join('');
   const BASE = 'b'.repeat(40);
-  const spawnWith =
-    (baseTree: readonly TrackedFile[]): Run =>
+  const spawnFrom =
+    (tree: readonly TrackedFile[], baseTree: readonly TrackedFile[]): Run =>
     (command) =>
       command[0] === 'git'
-        ? { exitCode: 0, stdout: INDEX, stderr: '' }
+        ? {
+            exitCode: 0,
+            stdout: tree
+              .map((entry) => `${entry.mode} ${entry.blob} 0\t${entry.path}\u0000`)
+              .join(''),
+            stderr: '',
+          }
         : github({ [`git/trees/${BASE}`]: treeOf(baseTree) })(command);
+  const spawnWith = (baseTree: readonly TrackedFile[]): Run => spawnFrom(TREE, baseTree);
   const environment = { REPOSITORY: 'o/r', PROOF_FAMILY: 'api-measurements', BASE_COMMIT: BASE };
 
   test('is not taken: identical code compared with itself measures only noise', () => {
@@ -1006,6 +1012,41 @@ describe('a measurement against a base with exactly these inputs', () => {
         'unchanged=false',
       );
     }
+  });
+
+  test('is not taken for a script the job does not run, one added included: a demo’s change failed on noise (#2454)', () => {
+    const tree = [...TREE, file('scripts/demo.ts')];
+    const base = tree.map((entry) =>
+      entry.path === 'scripts/demo.ts' ? { ...entry, blob: '0'.repeat(40) } : entry,
+    );
+    const spawn = spawnFrom([...tree, file('scripts/connection-ends.ts')], base);
+    expect(measuredBaseIsThis(environment, spawn)).toBe('unchanged=true');
+    // Another family's measurement says nothing of the scripts it runs, so each of them is an input of it.
+    expect(measuredBaseIsThis({ ...environment, PROOF_FAMILY: 'browser' }, spawn)).toBe(
+      'unchanged=false',
+    );
+  });
+
+  test.each(['scripts/tsconfig.json', 'scripts/seed.sql', 'scripts/baseline'])(
+    'is taken for a file of the scripts that is not source, whoever reads it: %s',
+    (path) => {
+      expect(measuredBaseIsThis(environment, spawnFrom([...TREE, file(path)], TREE))).toBe(
+        'unchanged=false',
+      );
+    },
+  );
+
+  test('is taken for a script the job runs, and when the scripts it runs cannot be worked out', () => {
+    const tree = [...TREE, file('scripts/budget-latency.ts')];
+    const base = tree.map((entry) =>
+      entry.path === 'scripts/budget-latency.ts' ? { ...entry, blob: '0'.repeat(40) } : entry,
+    );
+    expect(measuredBaseIsThis(environment, spawnFrom(tree, base))).toBe('unchanged=false');
+    expect(
+      measuredBaseIsThis(environment, spawnFrom(tree, tree), () => {
+        throw new Error('cannot be followed');
+      }),
+    ).toBe('unchanged=false');
   });
 
   test('reads the base from a kept measurement’s key, and is taken when there is none or GitHub does not answer', () => {

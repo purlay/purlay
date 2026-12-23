@@ -539,6 +539,23 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-proof.test.ts'],
   },
   {
+    id: 'ci-proof-measures-for-every-script',
+    why: 'a change to the demo or another script the latency job never runs is measured, and fails on the runner’s noise (#2454)',
+    file: 'scripts/ci-proof.ts',
+    find: "  return (path) => !path.startsWith('scripts/') || !isFollowed(path) || ran.has(path);",
+    replace:
+      "  return (path) => !path.startsWith('scripts/') || !isFollowed(path) || ran.size > 0;",
+    tests: ['scripts/ci-proof.test.ts'],
+  },
+  {
+    id: 'ci-proof-passes-over-data-of-the-scripts',
+    why: 'a measurement reads its numbers from a file that is not source, and a change to that file is never measured',
+    file: 'scripts/ci-proof.ts',
+    find: "!path.startsWith('scripts/') || !isFollowed(path) || ran.has(path)",
+    replace: "!path.startsWith('scripts/') || ran.has(path)",
+    tests: ['scripts/ci-proof.test.ts'],
+  },
+  {
     id: 'ci-proof-skips-a-measurement-of-changed-code',
     why: 'a change to the API is not measured, because the base it is compared with is taken as the same code (D-399)',
     file: 'scripts/ci-proof.ts',
@@ -1164,6 +1181,22 @@ export const SCRIPTS: readonly Mutation[] = [
     find: 'body.startsWith(NOTE_MARK)',
     replace: 'body.includes(NOTE_MARK)',
     tests: ['scripts/issues-check.test.ts'],
+  },
+  {
+    id: 'job-scripts-follows-no-spawned-command',
+    why: 'a measurement starts another script as a command and the closure misses it, so a change to that script is never measured',
+    file: 'scripts/job-scripts.ts',
+    find: '    for (const name of firstOf(code, SPAWNED_COMMAND)) command(name);\n',
+    replace: '',
+    tests: ['scripts/job-scripts.test.ts'],
+  },
+  {
+    id: 'job-scripts-passes-over-a-computed-import',
+    why: 'a script imports a name it works out, nobody can say which file that is, and the closure is taken for whole',
+    file: 'scripts/job-scripts.ts',
+    find: "    if (path.startsWith('scripts/') && COMPUTED_IMPORT.test(code))\n",
+    replace: '    if (path === COMPUTED_IMPORT.source)\n',
+    tests: ['scripts/job-scripts.test.ts'],
   },
   {
     id: 'keyset-sweep-strips-everything',

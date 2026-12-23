@@ -1,5 +1,7 @@
 # D-442. The API's latency is not measured again for the tokens, the module templates, the browser budget or a top-level document — amends D-399
 
+*Amended by D-488: of `scripts/`, only the files the job itself runs are inputs, worked out from the workflow and the imports.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-19)**, from optimization round 2. D-399
 item 7 skips the API's latency comparison when the base has exactly this tree's inputs for the *api-measurements*
 family, and that family left out only the client, the `bun test` files and their snapshots, `docs/` and the mutation

@@ -1110,6 +1110,31 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/changelog.test.ts'],
   },
   {
+    id: 'flaky-check-hides-what-it-could-not-read',
+    why: 'the daily look for flaky tests past their day ends green when GitHub refused it, and nobody learns that nothing is looked at (D-46)',
+    file: 'scripts/flaky-check.ts',
+    find: 'const overdue = fetchIssues().filter(',
+    replace:
+      "const overdue = (process.env['GITHUB_ACTIONS'] === 'true' ? [] : fetchIssues()).filter(",
+    tests: ['scripts/flaky-check.test.ts'],
+  },
+  {
+    id: 'flaky-day-counts-the-weekend',
+    why: 'a test reported on a Friday is past its working day on the Saturday, when nobody works (D-46)',
+    file: 'scripts/flaky.ts',
+    find: '    if (isWeekend(at)) {',
+    replace: '    if (false) {',
+    tests: ['scripts/flaky.test.ts'],
+  },
+  {
+    id: 'flaky-test-is-said-every-day',
+    why: 'the same comment is added to an issue every day until somebody takes it, and is soon read by nobody (D-46)',
+    file: 'scripts/flaky.ts',
+    find: '!ports.comments(number).some(({ body }) => body.startsWith(DEADLINE_MARK))',
+    replace: 'number > 0',
+    tests: ['scripts/flaky.test.ts'],
+  },
+  {
     id: 'install-probe-takes-any-codename',
     why: 'text of a file on the runner reaches the probe’s command as the release it asks for (#1375)',
     file: 'scripts/install-browser-attempts.ts',
@@ -1382,6 +1407,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release-publish.test.ts'],
   },
   {
+    id: 'queue-hides-a-flaky-test-past-its-day',
+    why: 'a flaky test nobody took in its working day is one row among the rest, or in no list when its version is a later one (D-46)',
+    file: 'scripts/queue-render.ts',
+    find: 'const overdue = all.filter((i) => isPastItsDay(i, now));',
+    replace: 'const overdue = all.filter((i) => isPastItsDay(i, new Date(0)));',
+    tests: ['scripts/queue.test.ts'],
+  },
+  {
     id: 'queue-takes-a-closed-version-for-the-current-one',
     why: 'one issue left in a version that is out hides the whole version under way from the queue (D-474)',
     file: 'scripts/queue-render.ts',
@@ -1467,6 +1500,14 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/release-prepare.ts',
     find: 'if (!newer(wanted, base))',
     replace: 'if (false)',
+    tests: ['scripts/release.test.ts'],
+  },
+  {
+    id: 'release-goes-out-with-an-old-flaky-test',
+    why: 'a release is prepared while a flaky test is older than seven days, and its deadline is held by nothing (D-46)',
+    file: 'scripts/release-prepare.ts',
+    find: '  if (despite === undefined) {\n    throw new Error(\n      `known',
+    replace: '  if (false) {\n    throw new Error(\n      `known',
     tests: ['scripts/release.test.ts'],
   },
   {
@@ -1636,6 +1677,14 @@ export const SCRIPTS: readonly Mutation[] = [
     find: '  if [ "$AT" = "$SHA" ]; then say_published; fi',
     replace: '  say_published',
     tests: ['scripts/release-publish.test.ts'],
+  },
+  {
+    id: 'release-takes-an-owner-for-a-fix',
+    why: 'a flaky test somebody holds for weeks no longer stops a release, though it is as flaky as before (D-46)',
+    file: 'scripts/flaky.ts',
+    find: '        isFlakyTest(issue) &&\n        now',
+    replace: '        isFlakyTest(issue) &&\n        !isLookedAfter(issue) &&\n        now',
+    tests: ['scripts/release.test.ts'],
   },
   {
     id: 'release-trusts-the-registry-tag',

@@ -10,7 +10,8 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { unansweredFailureModes } from './check-pull-request';
+import type { BoardIssue } from './board-rules';
+import { linkedIssues, unansweredFailureModes } from './check-pull-request';
 import {
   type Exec,
   type ExecResult,
@@ -23,6 +24,7 @@ import {
   setVersion,
   spawnIn,
 } from './release-prepare';
+import { boardIssue } from './testing/board-issue';
 import { fieldsAnswer } from './testing/issue-fields';
 
 const PACKAGE = '{\n  "name": "purlay",\n  "version": "0.0.0",\n  "private": true\n}\n';
@@ -206,10 +208,14 @@ const checkout = (answers: Record<string, Partial<ExecResult>> = {}): Recorder =
   return { root, calls, exec };
 };
 
+const NOW = new Date('2026-10-26T12:00:00Z');
+const none = (): readonly BoardIssue[] => [];
+
 const options = (place: Recorder, request = 'minor', dryRun = false): PrepareOptions => ({
   root: place.root,
   request,
-  date: '2026-10-26',
+  now: NOW,
+  openIssues: none,
   exec: place.exec,
   dryRun,
 });
@@ -404,7 +410,8 @@ describe('preparing a release', () => {
       cli(['minor', '--dry-run'], {
         root: place.root,
         exec: place.exec,
-        today: '2026-10-26',
+        now: NOW,
+        openIssues: none,
         out: (line) => said.push(line),
         err: () => undefined,
       }),
@@ -505,6 +512,7 @@ describe('when it fails half way', () => {
 describe('the command', () => {
   const io = (
     place: Recorder,
+    openIssues: () => readonly BoardIssue[] = none,
   ): { readonly io: Parameters<typeof cli>[1]; readonly out: string[]; readonly err: string[] } => {
     const out: string[] = [];
     const err: string[] = [];
@@ -512,7 +520,8 @@ describe('the command', () => {
       io: {
         root: place.root,
         exec: place.exec,
-        today: '2026-10-26',
+        now: NOW,
+        openIssues,
         out: (line) => out.push(line),
         err: (line) => err.push(line),
       },
@@ -573,6 +582,67 @@ describe('the command', () => {
     const said = io(place);
     expect(cli(['minor'], said.io)).toBe(1);
     expect(said.err.join('\n')).toMatch(/^FAIL: the working tree is not clean/);
+  });
+
+  const flaky = (number: number, createdAt: string): BoardIssue =>
+    boardIssue({ number, type: 'Bug', parent: 2313, assignees: ['a'], createdAt });
+  const WEEK_AGO = '2026-10-19T12:00:00Z';
+  const OLD = '2026-10-19T11:59:59Z';
+
+  test('a flaky test open for more than seven days stops it before a branch is made, whoever holds it (D-46)', () => {
+    for (const argv of [['minor'], ['minor', '--dry-run']]) {
+      const place = checkout(PR);
+      const said = io(place, () => [flaky(8, OLD), flaky(7, WEEK_AGO), flaky(5, OLD)]);
+      expect(cli(argv, said.io)).toBe(1);
+      expect(said.err.join('\n')).toContain('for more than seven days: #5, #8. ');
+      expect(place.calls.filter((call) => /^(git switch|gh)/.test(call))).toEqual([]);
+    }
+  });
+
+  test('issues that cannot be read stop it too, with a reason or without', () => {
+    for (const argv of [['minor'], ['minor', '--despite-flaky', 'why']]) {
+      const place = checkout(PR);
+      const said = io(place, () => {
+        throw new Error('GitHub does not answer');
+      });
+      expect(cli(argv, said.io)).toBe(1);
+      expect(said.err).toEqual(['FAIL: GitHub does not answer']);
+      expect(at(place, 'git switch')).toBe(-1);
+    }
+  });
+
+  test('a reason lets it out, and is in the pull request and in the issue of the release', () => {
+    const place = checkout(PR);
+    const said = io(place, () => [flaky(5, OLD)]);
+    expect(cli(['--despite-flaky', ' the next stall\n is recorded ', 'minor'], said.io)).toBe(0);
+    const line = 'more than seven days (#5): the next stall is recorded';
+    const pull = place.calls[at(place, 'gh pr create')] ?? '';
+    expect(place.calls[at(place, 'gh issue create')]).toContain(line);
+    expect(pull).toContain(line);
+    const body = pull.slice(pull.indexOf('--body ') + '--body '.length);
+    expect(linkedIssues(body)).toEqual([12]);
+    expect(unansweredFailureModes(body)).toEqual([]);
+  });
+
+  test('a reason with nothing to excuse is refused, so it does not become a habit', () => {
+    const said = io(checkout(PR), () => [flaky(7, WEEK_AGO)]);
+    expect(cli(['minor', '--despite-flaky', 'why'], said.io)).toBe(1);
+    expect(said.err.join('\n')).toContain('leave --despite-flaky out');
+  });
+
+  test.each([
+    [['--despite-flaky'], 'usage: bun run release'],
+    [['--despite-flaky', ''], 'usage: bun run release'],
+    [['--despite-flaky', '  '], 'usage: bun run release'],
+    [['--despite-flaky', '--dry-run'], 'usage: bun run release'],
+    [['--despite-flaky', 'one', '--despite-flaky', 'two'], 'usage: bun run release'],
+    [['--despite-flaky', 'the next version fixes #5'], 'in other words'],
+  ])('no reason, or one that would close the issue, is refused: %p', (argv, why) => {
+    const place = checkout(PR);
+    const said = io(place, () => [flaky(5, OLD)]);
+    expect(cli(['minor', ...argv], said.io)).toBe(2);
+    expect(said.err.join('\n')).toContain(why);
+    expect(place.calls).toEqual([]);
   });
 
   test('runs real commands where it is told to, and says what they said', () => {

@@ -64,3 +64,15 @@ misunderstanding of them is self-consistent.
 day it is noticed and either fixed or deleted within one working day. A suite people learn to
 re-run is a suite that has stopped being a gate, and every enforcement decision in this document
 rests on the gate holding.
+
+*Amended 2026-12-23 (#2331): the deadline has a check. On 2026-12-22 fifteen flaky tests were open, the oldest since
+7 November, because the paragraph above was held by nothing. A known flaky test is an open Bug under #2313. Its working day is
+the 24 hours after it was opened, by UTC and without the hours of a weekend (`scripts/flaky.ts`).*
+
+- *The board workflow's daily run (`bun run flaky:check`) warns of the ones past their day that nobody holds and no open pull
+  request closes, and says it once on the issue. It does not fail for them, because a job that is red every day is soon read by
+  nobody; it fails when it cannot look. It gives no owner and changes no priority: both are a person's to say.*
+- *`bun run queue` lists those first, whatever their version and priority.*
+- *`bun run release` is refused while one is older than seven days, held or not, and when GitHub cannot be read.
+  `--despite-flaky "<why>"` is the exception; the reason stands in the release's pull request and in its issue.*
+- *No job touches a test. One is deleted by a person's pull request only, and as the last resort.*

@@ -86,6 +86,7 @@
     "queue": "bun run scripts/queue.ts",
     "board:authors": "bun run scripts/board-authors.ts",
     "issues:check": "bun run scripts/issues-check.ts",
+    "flaky:check": "bun run scripts/flaky-check.ts",
     "labels:sync": "bun run scripts/labels-sync.ts",
     "manifests:snapshot": "bun run apps/api/src/cli/manifest-snapshot.ts",
     "release": "bun run scripts/release.ts",

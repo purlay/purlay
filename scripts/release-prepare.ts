@@ -2,7 +2,10 @@
  * Prepare a release: the version, the release notes, and the pull request that carries them (D-185).
  * The command is `scripts/release.ts`, which only starts `cli` below:
  *
- *   bun run release -- <patch|minor|major|x.y.z> [--dry-run]
+ *   bun run release -- <patch|minor|major|x.y.z> [--dry-run] [--despite-flaky "<why>"]
+ *
+ * It is refused while a flaky test known for more than seven days is open (D-46); `--despite-flaky` is the exception, and
+ * its reason is in the pull request and in the release's issue.
  *
  * A release is a pull request, because `main` is protected and nothing lands on it any other
  * way. This opens it: a `chore/release-v<x.y.z>` branch from `origin/main` that
@@ -34,8 +37,11 @@ import {
   UNRELEASED,
   unrecorded,
 } from './changelog';
+import type { BoardIssue } from './board-rules';
+import { linkedIssues } from './check-pull-request';
 import { numbersOf, RECORD } from './decisions';
 import { completeIssue, createIssue, openMilestones, type Gh } from './file-issue-run';
+import { holdingTheRelease } from './flaky';
 
 /** Where `bun run manifests:snapshot` writes; staged with the release. */
 const MANIFEST_SNAPSHOT = 'apps/api/src/released-manifests.json';
@@ -140,12 +146,40 @@ const failureModes = (version: string): readonly string[] => [
   `- **Volume:** no code changes; the entries waiting in docs/changelog/unreleased/ become docs/changelog/v${version}.md.`,
 ];
 
+/**
+ * What the release says of the flaky tests it goes out with, and nothing when there is none. Throws when there is one and
+ * nobody said why it may: a deadline that nothing holds is not kept (D-46).
+ */
+const flakySaid = (
+  issues: readonly BoardIssue[],
+  now: Date,
+  despite: string | undefined,
+): readonly string[] => {
+  const old = holdingTheRelease(issues, now).map(({ number }) => `#${String(number)}`);
+  if (old.length === 0) {
+    if (despite === undefined) return [];
+    throw new Error('no flaky test is older than seven days: leave --despite-flaky out');
+  }
+  if (despite === undefined) {
+    throw new Error(
+      `known flaky tests are open for more than seven days: ${old.join(', ')}. Remove their causes, or say why this release may go out with them: --despite-flaky "<why>" (D-46)`,
+    );
+  }
+  return [
+    `Released with flaky tests known for more than seven days (${old.join(', ')}): ${despite}`,
+  ];
+};
+
 export interface PrepareOptions {
   readonly root: string;
   /** `patch`, `minor`, `major` or x.y.z. */
   readonly request: string;
-  /** The release's date, YYYY-MM-DD, in the heading of its notes. */
-  readonly date: string;
+  /** Its day, by UTC, is the release's date in the heading of its notes. */
+  readonly now: Date;
+  /** Every open issue. Throws when GitHub cannot be read, and then nothing is released. */
+  readonly openIssues: () => readonly BoardIssue[];
+  /** Why it goes out although a flaky test is older than seven days. */
+  readonly despiteFlaky?: string | undefined;
   readonly exec: Exec;
   /** Judge and report; change nothing. */
   readonly dryRun: boolean;
@@ -160,7 +194,7 @@ export interface Prepared {
 }
 
 export const prepare = (options: PrepareOptions): Prepared => {
-  const { root, request, date, exec, dryRun } = options;
+  const { root, request, now, exec, dryRun } = options;
   const run = (command: string, ...args: readonly string[]): string => {
     const result = exec(command, args);
     if (result.code !== 0) {
@@ -189,10 +223,11 @@ export const prepare = (options: PrepareOptions): Prepared => {
   );
 
   const version = nextVersion(readVersion(packageJson), request);
-  const notes = notesFrom(fragments, version, date, recorded);
+  const notes = notesFrom(fragments, version, now.toISOString().slice(0, 10), recorded);
   if (run('git', 'ls-remote', '--tags', 'origin', `refs/tags/v${version}`).trim() !== '') {
     throw new Error(`the tag v${version} already exists on the remote`);
   }
+  const flaky = flakySaid(options.openIssues(), now, options.despiteFlaky);
   if (dryRun) return { version, notes };
 
   const branch = `chore/release-v${version}`;
@@ -221,7 +256,10 @@ export const prepare = (options: PrepareOptions): Prepared => {
       title: `Release v${version}`,
       milestone: `v${version}`,
       labels: ['infra'],
-      body: `Cut v${version}: the version in package.json and the notes in docs/changelog/v${version}.md. Done when the pull request that carries them is merged, the server runs that commit, and the GitHub Release is published.`,
+      body: [
+        `Cut v${version}: the version in package.json and the notes in docs/changelog/v${version}.md. Done when the pull request that carries them is merged, the server runs that commit, and the GitHub Release is published.`,
+        ...flaky,
+      ].join('\n\n'),
     });
     completeIssue(gh, issue, { Priority: 'High', Effort: 'Low' });
     const body = [
@@ -229,6 +267,7 @@ export const prepare = (options: PrepareOptions): Prepared => {
       '',
       `Closes #${issue}`,
       '',
+      ...flaky.flatMap((line) => [line, '']),
       `Merging this publishes v${version} once this exact commit's ci and image push runs have succeeded: the`,
       `deploy workflow tags it and publishes the GitHub Release, then release-image names its tested image v${version}`,
       'and `release`, which Dockhand pulls on its own schedule (D-262). No workflow touches the server, so the',
@@ -294,30 +333,60 @@ export const spawnIn =
 export interface CliIo {
   readonly root: string;
   readonly exec: Exec;
-  /** Today, YYYY-MM-DD. */
-  readonly today: string;
+  readonly now: Date;
+  readonly openIssues: () => readonly BoardIssue[];
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 }
 
+const DESPITE = '--despite-flaky';
+
+/** The reason taken out of the arguments: `null` when it is asked for and none is given. */
+const reasonIn = (
+  argv: readonly string[],
+): { readonly rest: readonly string[]; readonly reason: string | null | undefined } => {
+  const at = argv.indexOf(DESPITE);
+  if (at === -1) return { rest: argv, reason: undefined };
+  const said = (argv[at + 1] ?? '').replace(/\s+/g, ' ').trim();
+  return {
+    rest: argv.toSpliced(at, 2),
+    reason: said === '' || said.startsWith('--') ? null : said,
+  };
+};
+
 /** What `bun run release` does, as the exit code it ends with. */
 export const cli = (argv: readonly string[], io: CliIo): number => {
-  const dryRun = argv.includes('--dry-run');
-  const rest = argv.filter((arg) => arg !== '--dry-run');
+  const { rest: args, reason } = reasonIn(argv);
+  const dryRun = args.includes('--dry-run');
+  const rest = args.filter((arg) => arg !== '--dry-run');
   // Every release moves the last number unless somebody asks for more (D-263): left out, it is a patch.
   const [request = 'patch', extra] = rest;
   if (
+    reason === null ||
     extra !== undefined ||
     request.startsWith('-') ||
-    argv.filter((arg) => arg === '--dry-run').length > 1
+    args.filter((arg) => arg === '--dry-run').length > 1
   ) {
     io.err(
-      'usage: bun run release -- [patch|minor|major|x.y.z] [--dry-run]   (patch when left out)',
+      'usage: bun run release -- [patch|minor|major|x.y.z] [--dry-run] [--despite-flaky "<why>"]   (patch when left out)',
     );
     return 2;
   }
+  // GitHub closes what a merged pull request says it fixes, and the flaky test would be closed unmended.
+  if (linkedIssues(reason ?? '').length > 0) {
+    io.err('FAIL: the reason reads as "this closes #n" to GitHub; name the issue in other words');
+    return 2;
+  }
   try {
-    const result = prepare({ root: io.root, request, date: io.today, exec: io.exec, dryRun });
+    const result = prepare({
+      root: io.root,
+      request,
+      now: io.now,
+      exec: io.exec,
+      openIssues: io.openIssues,
+      despiteFlaky: reason,
+      dryRun,
+    });
     io.out(
       dryRun
         ? `would release v${result.version}: nothing was changed`

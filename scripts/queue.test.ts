@@ -137,6 +137,26 @@ describe('render', () => {
     ]);
   });
 
+  test('puts a flaky test past its day first, whatever its version and its weight, and nowhere else', () => {
+    const flaky = { type: 'Bug', parent: 2313, createdAt: '2026-11-16T12:00:00Z' };
+    const text = render(
+      [
+        issue({ number: 1, milestone: 'v0.4.0', priority: 'Urgent' }),
+        issue({ number: 2, ...flaky, milestone: 'v0.5.0', priority: 'Low', labels: ['web'] }),
+        issue({ number: 3, ...flaky, waitsOn: ['#1'] }),
+        issue({ number: 4, ...flaky, assignees: ['a'] }),
+        issue({ number: 5, ...flaky, createdAt: '2026-11-18T11:00:00Z' }),
+      ],
+      NOW,
+    );
+    const rows = [...text.matchAll(/^ {2}#(\d+)/gm)].map((match) => Number(match[1]));
+    expect(rows).toEqual([2, 3, 4, 1, 5]);
+    expect(text).toContain('— 5 open');
+    expect(text).toContain('FLAKY TESTS PAST THEIR DAY, TAKE THESE FIRST (2)\n  #2 ');
+    expect(text).toContain('        Low · web\n');
+    expect(text).toContain('        waiting on #1\n');
+  });
+
   test('leaves out epics and closed issues', () => {
     const text = render(
       [issue({ number: 5, type: 'Epic' }), issue({ number: 6, state: 'CLOSED' })],

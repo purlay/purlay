@@ -6,8 +6,26 @@ import type { ListDrag } from './manual-order';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
 import type { Line } from './tree-lines';
 
+/** What a row asks of the List (`use-row-acts.ts`): the same functions from one drawing to the next. */
+export interface RowActs {
+  /** Chooses a row; with `range` (Shift held), every row from the last one chosen to it. */
+  readonly choose: (id: string, range?: boolean) => void;
+  readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
+  readonly measure: () => void;
+  readonly copyLink: (item: SnapshotItem) => void;
+  readonly askDelete: (id: string) => void;
+  /** Moves an item under a place, said as every move is (`item-moves.ts`). */
+  readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
+  /** Opens an add line under an item, or beside it at the deepest level (the row's quick add). */
+  readonly addUnder: (item: SnapshotItem) => void;
+  /** Whether a row's quick add has a place to add: none under a closed stage, nor on No project's List. */
+  readonly canAddUnder: (item: SnapshotItem) => boolean;
+  /** Sets an item's status, said with its Undo (`status-moves.ts`); `seen` guards a cell menu's move (#1980). */
+  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus, seen?: SnapshotItem) => void;
+}
+
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
-export interface RowContext {
+export interface RowContext extends RowActs {
   /** The work as every row reads it alike: its shape, people, day and rights. */
   readonly work: ProjectWork;
   readonly actions: WorkActions;
@@ -20,23 +38,9 @@ export interface RowContext {
   readonly reduced: boolean;
   readonly me: string;
   readonly inner: { readonly current: Map<string, HTMLElement> };
-  /** Chooses a row; with `range` (Shift held), every row from the last one chosen to it. */
-  readonly choose: (id: string, range?: boolean) => void;
-  readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
-  readonly measure: () => void;
-  readonly copyLink: (item: SnapshotItem) => void;
   readonly keyOf: (item: SnapshotItem) => string;
   /** The digits of the project's highest item number: every key is held to the width of the longest, so titles start on one edge. */
   readonly keyDigits: number;
-  readonly askDelete: (id: string) => void;
-  /** Moves an item under a place, said as every move is (`item-moves.ts`). */
-  readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
-  /** Opens an add line under an item, or beside it at the deepest level (the row's quick add). */
-  readonly addUnder: (item: SnapshotItem) => void;
-  /** Whether a row's quick add has a place to add: none under a closed stage, nor on No project's List. */
-  readonly canAddUnder: (item: SnapshotItem) => boolean;
-  /** Sets an item's status, said with its Undo (`status-moves.ts`); `seen` guards a cell menu's move (#1980). */
-  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus, seen?: SnapshotItem) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
   readonly itemsNow: () => readonly SnapshotItem[];
   /** Whether the List shows the manual order a step changes (`listDrag`). */

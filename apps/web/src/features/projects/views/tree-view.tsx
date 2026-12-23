@@ -63,6 +63,7 @@ import { useListFoot } from './use-list-foot';
 import { useListHandles } from './use-list-handles';
 import { useGroupingSaid, useListLines, type ListLines } from './use-list-lines';
 import { useListCarry, useReorderByKey } from './use-list-reorder';
+import { useRowActs } from './use-row-acts';
 import { useRowContext } from './use-row-context';
 import { useNewRowTint, useRowMotion } from './use-row-motion';
 import { useStageClose } from './use-stage-close';
@@ -175,17 +176,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const askDelete = (): void => {
     setDeleting(true);
   };
-  const rowContext = useRowContext({
+  const acts = useRowActs({
     work,
     actions,
-    itemsNow,
-    grouping: view.grouping,
-    me: user.id,
-    reduced,
-    order,
-    people,
     list,
-    columns: listColumns,
     adds,
     choice,
     motion,
@@ -193,6 +187,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveStatus,
     edits,
     askDelete,
+  });
+  const rowContext = useRowContext({
+    work,
+    actions,
+    acts,
+    grouping: view.grouping,
+    reduced,
+    order,
+    people,
+    inner,
+    itemsNow,
+    columns: listColumns,
+    edits,
   });
   const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).

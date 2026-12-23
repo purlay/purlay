@@ -6,19 +6,22 @@ import { blockedProps } from '../blocking';
 import { editsOnClick, isEditableColumn } from './cell-edit';
 import { inCellEditor } from './cell-editor';
 import { chosenSubject } from './chosen-menu';
-import { onItemRowKey } from './list-row-keys';
+import { onItemRowKey, type RowKeyParts } from './list-row-keys';
 import type { ListRowParts, RowAttributes } from './list-row-parts';
 import type { Line } from './tree-lines';
 import { RowBody } from './tree-row';
 
 type ItemLine = Line & { kind: 'item' };
 
+/** What an item's row reads of the List: what its keys do, its drag, and what its cells are drawn from. */
+type ItemRowParts = RowKeyParts & Pick<ListRowParts, 'drag' | 'phone' | 'ctx'>;
+
 const NO_ITEMS: readonly SnapshotItem[] = [];
 
 const onRowPointerDown = (
   event: React.PointerEvent<HTMLElement>,
   { item }: ItemLine,
-  { menu, drag, choice, list }: ListRowParts,
+  { menu, drag, choice, list }: ItemRowParts,
 ): void => {
   menu.pointerDown(event);
   // Carried only from its grip: a press on a cell is a click, which edits it (D-448).
@@ -30,7 +33,7 @@ const onRowPointerDown = (
 const onRowClick = (
   event: React.MouseEvent<HTMLElement>,
   { item }: ItemLine,
-  { drag, choice, phone, edits, actions }: ListRowParts,
+  { drag, choice, phone, edits, actions }: ItemRowParts,
 ): void => {
   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
   if (!event.currentTarget.contains(event.target as Node)) return;
@@ -70,7 +73,7 @@ export const ItemRow = ({
   readonly level: number;
   /** The column of the cell with the tab stop, in the row that has it. */
   readonly stopCell: string | null;
-  readonly parts: ListRowParts;
+  readonly parts: ItemRowParts;
 }): React.JSX.Element => {
   const { work, view, choice, menu, edits } = parts;
   const { item } = line;

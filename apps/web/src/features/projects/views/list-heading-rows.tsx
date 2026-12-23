@@ -7,11 +7,14 @@ import { StageCell } from './stage-cell';
 import { keyOfLine, stageCount, type GroupLine, type Line } from './tree-lines';
 import { DEFAULT_DENSITY } from './view-state';
 
+/** What every heading reads of the List. */
+type HeadingParts = Pick<ListRowParts, 'work' | 'view' | 'phone' | 'span' | 'list' | 'motion'>;
+
 /** Whether a heading is the List's first line at a desk: it sits closer to the head row. */
-const isFirst = (line: Line, { phone, list: { lines } }: ListRowParts): boolean =>
+const isFirst = (line: Line, { phone, list: { lines } }: HeadingParts): boolean =>
   !phone && lines[0] !== undefined && keyOfLine(line) === keyOfLine(lines[0]);
 
-const isAiry = ({ view }: ListRowParts): boolean => (view.density ?? DEFAULT_DENSITY) !== 'compact';
+const isAiry = ({ view }: HeadingParts): boolean => (view.density ?? DEFAULT_DENSITY) !== 'compact';
 
 export const GroupRow = ({
   line,
@@ -22,7 +25,7 @@ export const GroupRow = ({
   readonly line: GroupLine;
   readonly index: number;
   readonly attributes: RowAttributes;
-  readonly parts: ListRowParts;
+  readonly parts: HeadingParts & Pick<ListRowParts, 'folds' | 'handle'>;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { folds, handle } = parts;
@@ -72,7 +75,7 @@ export const StageRow = ({
   /** What a carried row's place wears over the row's own (`list-rows.tsx`). */
   readonly placed: React.HTMLAttributes<HTMLElement>;
   readonly dropLine: React.ReactNode;
-  readonly parts: ListRowParts;
+  readonly parts: HeadingParts & Pick<ListRowParts, 'actions' | 'stages' | 'drag' | 'reorderByKey'>;
 }): React.JSX.Element => {
   const { work, view, actions, phone, stages, drag, list, reorderByKey } = parts;
   const { item } = line;

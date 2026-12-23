@@ -43,7 +43,11 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    back holds what they wrote. A description over the limit is never dropped on leaving: a toast says it was not saved and
    offers to copy it, and it is there at the next opening. So is one refused as stale each time it is sent, the description
    itself untouched (#2490). A text is kept, for the page's life, from the moment it is sent until it lands, is put back to
-   what is stored, is written further, or gives way to somebody else's (Use mine then holds it).
+   what is stored, is written further, or gives way to somebody else's. Use mine then holds it, in a toast that waits until
+   the person closes it, takes it or saves the description again: it has a Close, and a later toast does not push it out. A
+   text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page, forgets
+   it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and the same
+   person signing in again on that page finds it, in the field or in its toast.
 7. **Made when it is needed.** The editor is made when the person reaches the field (its module fetched once the page is
    idle), so opening the panel or the New item dialog costs what it did. The field keeps the focus until the editor made
    under it takes it. If the editor's code cannot be fetched, the text is written in a field for it, in its own format, and

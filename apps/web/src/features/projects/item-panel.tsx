@@ -304,8 +304,9 @@ const ItemPanel = ({
         {full.data !== undefined ? (
           <Description
             // One field for the item while the panel shows it: the person's own saves and the reads after them flow into it
-            // rather than making it again, which dropped what was typed while a save was out (audit F3).
-            key={full.data.id}
+            // rather than making it again, which dropped what was typed while a save was out (audit F3). Made again for
+            // another person on the page, who never finds the last one's draft in it.
+            key={`${user.id}.${full.data.id}`}
             item={full.data}
             changes={work.changes}
             people={people}

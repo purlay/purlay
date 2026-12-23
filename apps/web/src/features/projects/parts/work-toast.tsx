@@ -27,7 +27,7 @@ import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
-interface WorkToastInput {
+export interface WorkToastInput {
   readonly message: string;
   readonly detail?: string;
   /** The glyph at its start (check after a change, eye after following…); an error's is always the alert. */
@@ -38,6 +38,8 @@ interface WorkToastInput {
   readonly actionLabel?: string;
   readonly onAction?: () => void;
   readonly durationMs?: number;
+  /** Waits until it is closed or its action taken, with a Close of this name: what it offers is nowhere else (#2490). */
+  readonly closeLabel?: string;
   /** A toast of the same tag replaces the one before rather than piling up. */
   readonly tag?: string;
 }
@@ -94,7 +96,8 @@ const workStore = createToastStore(browserSchedule);
 const say = (input: Parameters<ToastState['show']>[0]): number => {
   const id = workStore.getState().show(input);
   const { toasts, dismiss } = workStore.getState();
-  if (!isNarrow()) for (const old of toasts.slice(0, -TOASTS_MAX)) dismiss(old.id);
+  const passing = toasts.filter((toast) => toast.closeLabel === undefined);
+  if (!isNarrow()) for (const old of passing.slice(0, -TOASTS_MAX)) dismiss(old.id);
   return id;
 };
 
@@ -318,6 +321,20 @@ export const WorkToaster = ({
               }}
             >
               {action.label}
+            </button>
+          )}
+          {toast.closeLabel === undefined || out ? null : (
+            <button
+              type="button"
+              aria-label={toast.closeLabel}
+              // 20 square as the action's words are tall; the press it takes is 32, a finger's 44 on a phone, and stands clear of
+              // the action's, or a tap at the action's edge would close what it offers.
+              className="relative ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-check text-toast-ink-muted after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 hover:text-toast-ink max-phone:ml-2 max-phone:after:size-touch"
+              onClick={() => {
+                dismiss(toast.id);
+              }}
+            >
+              <WorkGlyph name="close" size="sm" />
             </button>
           )}
         </div>

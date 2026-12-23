@@ -3,17 +3,19 @@
  * for the item's next opening, and they are told (#2490). The server here refuses as the API does, for as long as a test says.
  */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { MeResponse, WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
+import { useSignOut } from '../shell/sign-out';
 import {
   ITEMS,
   PROJECT,
@@ -46,7 +48,23 @@ const MINE = ' İğneli ışık, çöğüş şart';
 const KEPT = /Your text is kept/;
 const THEIRS = 'onların sözü';
 
-const session = (): MeResponse => ({ ...aSession(), modules: ['chat', 'projects'] });
+type Person = 'ayse' | 'mehmet';
+
+/** Two people of the one workspace, either of whom may be signed in on the page. */
+const sessionOf = (who: Person): MeResponse => {
+  const session: MeResponse = { ...aSession(), modules: ['chat', 'projects'] };
+  if (who === 'ayse') return session;
+  return {
+    ...session,
+    user: {
+      ...session.user,
+      id: '0190a000-0000-7000-8000-0000000000b2',
+      username: 'mehmet',
+      displayName: 'Mehmet Öz',
+      email: 'mehmet@example.test',
+    },
+  };
+};
 
 /** What the server does with a write: takes it, refuses it as stale (the item having moved on), or leaves it unanswered. */
 type Mood = 'takes' | 'stale' | 'silent';
@@ -55,6 +73,8 @@ type Mood = 'takes' | 'stale' | 'silent';
 const aServer = (): {
   readonly api: Api;
   mood: Mood;
+  /** Whose the browser's session is; `null` once it has ended. */
+  who: Person | null;
   /** Whether an item can be read. */
   readable: boolean;
   /** Told of each write as it comes. */
@@ -84,7 +104,14 @@ const aServer = (): {
   };
   const refused = (): ApiError => new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
   const api: Partial<Api> = {
-    me: () => Promise.resolve(session()),
+    me: () =>
+      server.who === null
+        ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'))
+        : Promise.resolve(sessionOf(server.who)),
+    signOut: () => {
+      server.who = null;
+      return Promise.resolve();
+    },
     project: () => Promise.resolve(PROJECT),
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...ITEMS] }),
@@ -92,6 +119,7 @@ const aServer = (): {
     workItem: (_workspace, itemId) =>
       server.readable ? Promise.resolve(held(itemId)) : Promise.reject(new Error('offline')),
     updateWorkItem: async (_workspace, itemId, { expectedUpdatedAt, ...change }) => {
+      if (server.who === null) throw new ApiError(401, 'UNAUTHENTICATED', 'Over.');
       server.sent.push(change.body ?? '');
       server.onWrite();
       if (server.mood === 'silent')
@@ -111,6 +139,7 @@ const aServer = (): {
   const server: ReturnType<typeof aServer> = {
     api: aSignedInApi(api),
     mood: 'stale',
+    who: 'ayse',
     readable: true,
     onWrite: () => undefined,
     sent: [],
@@ -134,17 +163,43 @@ interface Opened {
   readonly moveOn: () => Promise<void>;
 }
 
+const itemPath = (itemId: string): string => `/w/acme/projects/p/${PROJECT_ID}?item=${itemId}`;
+
+/** The account menu's way out, without the menu. */
+const SignOut = (): React.JSX.Element => {
+  const signOut = useSignOut();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        signOut('here');
+      }}
+    >
+      Leave the page
+    </button>
+  );
+};
+
 const open = async (api: Api, itemId: string): Promise<Opened> => {
   await Promise.all([import('./project-screen'), import('./opened-item'), import('./item-route')]);
   const view = await renderApp(
     <>
       <Outlet />
       <Toaster dismissLabel="Close" />
+      <SignOut />
     </>,
-    { path: `/w/acme/projects/p/${PROJECT_ID}?item=${itemId}`, api },
+    { path: itemPath(itemId), api },
   );
+  return await opened(view);
+};
+
+/** The panel as it stands on the page, its description ready to be written in. */
+const opened = async (view: Opened['view']): Promise<Opened> => {
   await settle();
-  const panel = must(view.container.querySelector<HTMLElement>('[data-item-panel]'));
+  // The panel's code may land after the turns `settle` waits, on a cold run (#1707).
+  const panel = await waitFor(() =>
+    must(view.container.querySelector<HTMLElement>('[data-item-panel]')),
+  );
   const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
   if (standIn !== null) fireEvent.focus(standIn);
   const field = (): HTMLTextAreaElement =>
@@ -359,5 +414,258 @@ describe('a description whose save is out (#2490)', () => {
     expect(opened.field().value).toBe(STORED + MINE);
     expect(server.bodyOf(id(6))).toBe(THEIRS);
     await done(server, opened);
+  });
+});
+
+/** Somebody signed in on the page as it stands, and at the item: nothing is loaded again. */
+const signedInAs = async (
+  { view }: Opened,
+  server: ReturnType<typeof aServer>,
+  who: Person,
+  itemId: string,
+): Promise<Opened> => {
+  server.who = who;
+  await act(async () => {
+    await view.world.client.invalidateQueries({ queryKey: keys.me });
+  });
+  await act(async () => {
+    view.world.history.push(itemPath(itemId));
+    view.world.history.push(`${itemPath(itemId)}&on`);
+    view.world.history.back();
+    await Promise.resolve();
+  });
+  return await opened(view);
+};
+
+const signedOut = async ({ view }: Opened): Promise<void> => {
+  fireEvent.click(view.getByRole('button', { name: 'Leave the page' }));
+  await settle();
+  expectNothingOffered();
+};
+
+/** The session ended elsewhere: the page learns it the next time it asks who is here. */
+const sessionEnded = async (
+  { view }: Opened,
+  server: ReturnType<typeof aServer>,
+): Promise<void> => {
+  server.who = null;
+  await act(async () => {
+    await view.world.client.invalidateQueries({ queryKey: keys.me });
+  });
+  await settle();
+  expectNothingOffered();
+};
+
+/** Nobody is signed in: nothing on the page shows what was written, or a way to it. */
+const expectNothingOffered = (): void => {
+  const fields = [...document.querySelectorAll('textarea, input')].map((each) =>
+    each instanceof HTMLTextAreaElement || each instanceof HTMLInputElement ? each.value : '',
+  );
+  expect([document.title, document.body.textContent, ...fields].join('\n')).not.toContain(
+    MINE.trim(),
+  );
+  const offers = [...document.querySelectorAll('button')].filter((each) =>
+    ['Copy it', 'Use mine'].includes(each.textContent),
+  );
+  expect(offers.length).toBe(0);
+};
+
+/** How the page comes to be another person's, or nobody's for a while. */
+const GOING = {
+  'signed out': signedOut,
+  'their session ended': sessionEnded,
+  'the account changed under the page': () => Promise.resolve(),
+} as const;
+
+/** A description written over one somebody else's change took the place of. */
+const givenWay = async (server: ReturnType<typeof aServer>): Promise<Opened> => {
+  server.mood = 'takes';
+  const first = await open(server.api, id(6));
+  await person().type(first.field(), MINE);
+  server.theirs(id(6), THEIRS);
+  await first.moveOn();
+  expect(first.field().value).toBe(THEIRS);
+  return first;
+};
+
+describe('a kept description is for the person who wrote it (#2490)', () => {
+  for (const [how, go] of Object.entries(GOING)) {
+    test(`${how}: the next person finds what is stored, and sends nothing of theirs`, async () => {
+      const server = aServer();
+      const first = await open(server.api, id(6));
+      await person().type(first.field(), MINE);
+      await first.moveOn();
+      expect(toastsSaying(KEPT)).toHaveLength(1);
+      server.mood = 'takes';
+      const tries = server.sent.length;
+      await go(first, server);
+
+      const next = await signedInAs(first, server, 'mehmet', id(6));
+      expect(next.field().value).toBe(STORED);
+      expect(toastsSaying(KEPT)).toEqual([]);
+      await person().click(next.field());
+      await next.moveOn();
+      await done(server, next);
+      expect(server.sent).toHaveLength(tries);
+      expect(server.bodyOf(id(6))).toBe(STORED);
+    });
+
+    test(`${how}: what was offered as Use mine goes with them`, async () => {
+      const server = aServer();
+      server.mood = 'takes';
+      const first = await open(server.api, id(6));
+      await person().type(first.field(), MINE);
+      server.theirs(id(6), THEIRS);
+      await first.moveOn();
+      expect(first.view.getByRole('button', { name: 'Use mine' })).toBeDefined();
+      const tries = server.sent.length;
+      await go(first, server);
+
+      const next = await signedInAs(first, server, 'mehmet', id(6));
+      // A toast that has gone sinks for a moment, its action already taken off.
+      expect(next.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+      expect(next.field().value).toBe(THEIRS);
+      await done(server, next);
+      expect(server.sent).toHaveLength(tries);
+    });
+  }
+
+  test('signed out, it is forgotten: the same person finds what is stored too', async () => {
+    const server = aServer();
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    server.mood = 'takes';
+    await signedOut(first);
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.field().value).toBe(STORED);
+    await done(server, again);
+  });
+
+  test('signed out, what was offered as Use mine is not offered to the same person again', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await signedOut(first);
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+    await done(server, again);
+  });
+
+  test('a text not yet sent goes with them, never out under the next person as the panel changes', async () => {
+    const server = aServer();
+    server.mood = 'takes';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    const next = await signedInAs(first, server, 'mehmet', id(6));
+    expect(next.field().value).toBe(STORED);
+    await done(server, next);
+    expect(server.sent).toEqual([]);
+  });
+
+  test('a save whose refusal comes after they left is not sent again, kept or said', async () => {
+    const server = aServer();
+    server.mood = 'silent';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    expect(server.sent).toHaveLength(1);
+    const next = await signedInAs(first, server, 'mehmet', id(6));
+    server.mood = 'stale';
+    await server.answer();
+    expect(server.sent).toHaveLength(1);
+    expect(toastsSaying(KEPT)).toEqual([]);
+    expect(next.field().value).toBe(STORED);
+    await done(server, next);
+  });
+});
+
+describe('a text that gave way to somebody else’s (#2490)', () => {
+  test('is offered until they close it', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    const offer = must(
+      first.view.getByRole('button', { name: 'Use mine' }).closest<HTMLElement>('[data-toast]'),
+    );
+    fireEvent.click(within(offer).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(first.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+    expect(server.bodyOf(id(6))).toBe(THEIRS);
+    await done(server, first);
+  });
+
+  test('is offered until they save: what they write next is theirs to keep', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' ve benim');
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} ve benim`);
+    expect(first.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+    await done(server, first);
+  });
+
+  test('is not taken away by a second one: each text is offered', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' ikinci');
+    server.theirs(id(6), 'yine onların');
+    await first.moveOn();
+    expect(first.view.getAllByRole('button', { name: 'Use mine' }).length).toBe(2);
+    await done(server, first);
+  });
+});
+
+describe('a session that ends by itself, and the same person signing in again on the page (#2490)', () => {
+  test('a kept text is back in the field, and saves', async () => {
+    const server = aServer();
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    await sessionEnded(first, server);
+    // The sign-in screen stood long enough for the page to drop what it had read of who was here.
+    first.view.world.client.removeQueries({ queryKey: keys.me });
+    server.mood = 'takes';
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.field().value).toBe(STORED + MINE);
+    await done(server, again);
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+  });
+
+  test('a text whose save found the session over is back', async () => {
+    const server = aServer();
+    server.mood = 'takes';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    server.who = null;
+    fireEvent.blur(first.field());
+    await settle();
+    expectNothingOffered();
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.field().value).toBe(STORED + MINE);
+    await done(server, again);
+  });
+
+  test('a text not yet sent when it ended is back, and was not sent meanwhile', async () => {
+    const server = aServer();
+    server.mood = 'takes';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await sessionEnded(first, server);
+    expect(server.sent).toEqual([]);
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.field().value).toBe(STORED + MINE);
+    await done(server, again);
+  });
+
+  test('a text that gave way is offered again, and Use mine saves it', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await sessionEnded(first, server);
+    first.view.world.client.removeQueries({ queryKey: keys.me });
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    fireEvent.click(again.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    expect(again.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+    await done(server, again);
   });
 });

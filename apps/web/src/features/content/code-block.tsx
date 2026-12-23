@@ -172,7 +172,7 @@ export const CodeBlock = ({
           >
             {language === '' ? t('message.code.plain') : language}
           </span>
-          <span className="shrink-0 font-mono text-ink-subtle">
+          <span className="shrink-0 tabular-nums text-ink-subtle">
             {t('message.code.lines', { count })}
           </span>
         </div>

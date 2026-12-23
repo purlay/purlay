@@ -16,7 +16,8 @@
  * `disabled` looks the same for all five on purpose: the variant says what a
  * control would do, and a control that cannot do it says nothing. The edge stays
  * (`border-border-subtle`), so a disabled control is still a control and still
- * readable (`ink-muted` on `surface-200` is in the contrast table).
+ * readable (`ink-muted` on `surface-200` is in the contrast table). It does not answer the pointer: `not-focus-visible:hover:`
+ * outranks `disabled:`, so a filled variant's hover and press say `not-disabled:` themselves (it holds on a link, `enabled:` does not).
  *
  * Pressed (`active:`) is one step firmer than hover, inside the palette: a neutral fill goes from
  * `surface-200` to `border-subtle` (darker in the light theme, lighter in the dark ones), and a coloured
@@ -40,15 +41,15 @@ const variantClasses = {
   // (`work-on-fill`): the blue ring beside the blue fill was not told from it. While it shows, the fill stays at rest, where it is 3:1.
   // Its shadow is the fill's own inner edge, so a disabled one, which has no fill, takes a secondary's.
   primary:
-    'work-on-fill border-transparent bg-primary text-on-accent shadow-primary disabled:shadow-card not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
+    'work-on-fill border-transparent bg-primary text-on-accent shadow-primary disabled:shadow-card not-disabled:not-focus-visible:hover:bg-primary-hover not-disabled:not-focus-visible:active:bg-primary-press',
   secondary:
-    'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 active:bg-border-subtle active:shadow-none',
+    'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 active:bg-border-subtle not-disabled:active:shadow-none',
   ghost:
     'border-transparent text-ink-muted hover:bg-surface-200 hover:text-ink active:bg-border-subtle active:text-ink',
   danger:
-    'work-on-fill border-transparent bg-danger-fill text-on-accent not-focus-visible:hover:bg-danger-fill-hover not-focus-visible:active:brightness-90',
+    'work-on-fill border-transparent bg-danger-fill text-on-accent not-disabled:not-focus-visible:hover:bg-danger-fill-hover not-disabled:not-focus-visible:active:brightness-90',
   dangerQuiet:
-    'border-transparent bg-danger-subtle text-danger-text hover:bg-danger hover:text-on-status active:bg-danger active:text-on-status active:brightness-90',
+    'border-transparent bg-danger-subtle text-danger-text hover:bg-danger hover:text-on-status active:bg-danger active:text-on-status not-disabled:active:brightness-90',
 } as const;
 
 export type ButtonVariant = keyof typeof variantClasses;

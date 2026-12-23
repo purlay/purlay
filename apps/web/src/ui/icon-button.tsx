@@ -44,7 +44,7 @@ const sizeClasses = {
    * the ink that shows on a fill.
    */
   primary:
-    'work-on-fill h-control max-narrow:h-touch aspect-square rounded-md bg-primary text-on-accent shadow-primary not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
+    'work-on-fill h-control max-narrow:h-touch aspect-square rounded-md bg-primary text-on-accent shadow-primary not-disabled:not-focus-visible:hover:bg-primary-hover not-disabled:not-focus-visible:active:bg-primary-press',
   rail: 'size-rail-item rounded-row text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink max-narrow:h-touch max-narrow:w-touch',
   /** A control in the sidebar, on the navigation's tone (D-118). */
   nav: 'h-control max-narrow:h-touch aspect-square rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink active:bg-border-subtle active:text-nav-ink',

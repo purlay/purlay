@@ -209,8 +209,8 @@ const Diff = ({
     <figure className="my-2 flex flex-col overflow-hidden rounded-xl border-hairline border-border-subtle bg-code-bg shadow-card">
       <figcaption className="flex h-row items-center gap-2 border-b-hairline border-border-subtle bg-surface-050 pr-1 pl-3 text-caption text-ink-muted">
         <span className="font-mono">diff</span>
-        <span className="font-mono text-success-text">{`+${format.number(diff.added)}`}</span>
-        <span className="font-mono text-danger-text">{`−${format.number(diff.removed)}`}</span>
+        <span className="tabular-nums text-success-text">{`+${format.number(diff.added)}`}</span>
+        <span className="tabular-nums text-danger-text">{`−${format.number(diff.removed)}`}</span>
         <div role="group" aria-label={t('diff.view')} className="ml-auto flex max-narrow:hidden">
           {(['unified', 'split'] as const).map((each) => (
             <button

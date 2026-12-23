@@ -1800,6 +1800,19 @@ export const en = {
   'profile.localTime': '{time} local time',
   'profile.zone': 'Time zone',
   'profile.noProfile': 'Nothing here yet',
+
+  // Blocking somebody (D-478): said the same wherever it is offered.
+  'block.menu': 'Block {name}',
+  'block.confirm': 'Block',
+  'block.undo': 'Unblock',
+  'block.title': 'Block {name}?',
+  'block.body':
+    'You will not see what they write, in any workspace on this server, and neither of you can write to the other in a direct message. They are not told. You can unblock them at any time, and everything comes back.',
+  'block.standing': 'You blocked this person. You do not see what they write.',
+  'block.done': '{name} is blocked.',
+  'block.undone': '{name} is no longer blocked.',
+  'block.failed': 'They were not blocked.',
+  'block.undoFailed': 'They were not unblocked.',
   'incident.open': 'Incident',
   'incident.unknown': 'Whether an incident is open here could not be read.',
   'incident.staleFailed': 'The incident could not be brought up to date.',
@@ -1958,6 +1971,7 @@ export const en = {
   'deferred.unavailable': 'That did not open. Check your connection and try again.',
   'viewer.unavailable': 'The image viewer did not open. Check your connection and try again.',
   'message.deleted': 'This message was deleted.',
+  'message.blockedSender': 'A message from somebody you blocked.',
   'message.incomingWebhook': 'webhook',
   'message.edit': 'Edit',
   'message.delete': 'Delete',
@@ -4389,6 +4403,8 @@ export const en = {
   'scheduled.reason.channel': 'the channel is gone or you can no longer see it',
   'scheduled.reason.member': 'you are no longer in the channel',
   'scheduled.reason.admins': 'only admins can post in this channel now',
+  'scheduled.reason.blocked': 'you blocked this person',
+  'scheduled.reason.closed': 'this conversation is not available',
   'scheduled.reason.parent': 'the message you replied to is gone',
   'scheduled.reason.file': 'a file is no longer available',
   'scheduled.reason.access': 'you no longer have access',
@@ -4455,6 +4471,9 @@ export const en = {
   'failure.notAMember': 'You are not in this channel. Join it to write here, then try again.',
   'failure.onlyAdminsPost':
     'Only owners and admins post in this channel. Reply in a thread instead.',
+  'failure.personBlocked': 'You blocked this person. Unblock them to write to them.',
+  'failure.conversationUnavailable':
+    'This person cannot receive messages in this conversation right now.',
   'failure.gone':
     'This is no longer available. It may have been removed, or you may have lost access.',
   'failure.slow': 'You are going too fast. Wait a moment and try again.',
@@ -4543,6 +4562,7 @@ export const en = {
   'settings.group.workspace': '{workspace}',
   'settings.profile.nav': 'Profile',
   'settings.preferences.nav': 'Preferences',
+  'settings.blocked.nav': 'Blocked people',
   'settings.notifications.nav': 'Notifications',
   'settings.shortcuts.nav': 'Keyboard shortcuts',
   'settings.account.nav': 'Sessions & account',
@@ -4604,6 +4624,15 @@ export const en = {
   'missedMail.hint':
     'Sent once one has waited unread for 15 minutes — never during Deep Work or your quiet hours — and quoting only what you can still read.',
   'missedMail.failed': 'Email was not changed.',
+  'settings.blocked.title': 'Blocked people',
+  'settings.blocked.description': 'Whom you have blocked, in every workspace on this server.',
+  'settings.blocked.list': 'People you blocked',
+  'settings.blocked.how':
+    'Only you see this list. Block somebody from the menu of a message of theirs, or from their profile.',
+  'settings.blocked.none': 'You have not blocked anybody.',
+  'settings.blocked.since': 'Blocked on {date}',
+  'settings.blocked.undoFor': 'Unblock {name}',
+  'settings.blocked.loading': 'Loading the people you blocked…',
   'mailStop.title': 'Stop these emails?',
   'mailStop.body':
     'You will no longer be emailed about direct messages and mentions you haven’t read. You can turn it on again in Settings → Notifications.',

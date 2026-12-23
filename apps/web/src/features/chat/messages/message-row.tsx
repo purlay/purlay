@@ -42,6 +42,7 @@ import { authorOf, isMine } from '../../../lib/author';
 import { EditedMark } from './edit-history';
 import { ReactionBar } from './reactions';
 import { MessageEditor, useIsEditing } from './editing';
+import { BlockedMessageNote } from '../profile/block-person';
 import { PinnedMark } from '../pins/pin-toggle';
 import { PriorityMark } from './priority';
 import { ReminderMark } from '../reminders/reminder-menu';
@@ -132,12 +133,16 @@ const MessageRowView = ({
   );
   const absolute = format.absolute(message.createdAt);
   const failed = delivery === 'failed';
+  // Somebody the reader blocks wrote it (D-478): the server says who and when, and nothing of what. Asked first: the
+  // server also fills `deletedAt` there, for clients that do not know the field.
+  const blocked = message.blockedSender === true;
   // A tombstone (D-103 §7): its words are gone, and so is anything to do with them.
   const deleted = message.deletedAt !== null;
+  const wordless = deleted || blocked;
   // The author's own, sent and not deleted: theirs to edit and delete (D-103). An event is nobody's.
-  const mine = isMine(message, meId) && delivery === 'sent' && !deleted;
+  const mine = isMine(message, meId) && delivery === 'sent' && !wordless;
   const author = authorOf(message, t('user.erased'));
-  const event = deleted ? null : message.githubEvent;
+  const event = wordless ? null : message.githubEvent;
   const editing = useIsEditing(message.id) && mine;
   // Whether this is the one row showing its actions: the row under the pointer, or the focused row
   // when the keyboard is in use, across the feed and the thread panel together (D-150). The nearest
@@ -252,13 +257,15 @@ const MessageRowView = ({
           data-body=""
           className={cn(
             'relative w-full min-w-0',
-            (dimmed || deleted) && 'text-ink-muted',
+            (dimmed || wordless) && 'text-ink-muted',
             // The marker hangs in the gutter's gap, so the words stay under the name.
             failed && '-ml-2 border-l-marker border-danger pl-2',
           )}
         >
           {editing ? (
             <MessageEditor message={message} />
+          ) : blocked ? (
+            <BlockedMessageNote person={message.sender} />
           ) : deleted ? (
             <p className="text-body">{t('message.deleted')}</p>
           ) : event !== null ? (
@@ -272,33 +279,33 @@ const MessageRowView = ({
           )}
           {/* What is known about the message — edited, pinned — on one line under its words, apart. */}
           <div className="mt-1 flex items-center gap-3 empty:hidden">
-            {!deleted && <PriorityMark message={message} />}
+            {!wordless && <PriorityMark message={message} />}
             <EditedMark message={message} mine={own} />
-            {!deleted && <PinnedMark message={message} />}
-            {!deleted && <ReminderMark message={message} />}
-            {!deleted && <ModuleMessageNote messageId={message.id} meId={meId} />}
+            {!wordless && <PinnedMark message={message} />}
+            {!wordless && <ReminderMark message={message} />}
+            {!wordless && <ModuleMessageNote messageId={message.id} meId={meId} />}
           </div>
         </div>
         {/* A tombstone hides what was shown with the words, as the server does (D-109 §6). */}
         {/* An event's words are its own summary: nothing in them to unfurl (D-134 §6). */}
-        {!deleted && event === null && <GitHubCards content={message.content} />}
-        {delivery === 'sent' && !deleted && event === null && (
+        {!wordless && event === null && <GitHubCards content={message.content} />}
+        {delivery === 'sent' && !wordless && event === null && (
           <WebLinkCards
             channelId={message.channelId}
             messageId={message.id}
             content={message.content}
           />
         )}
-        {!deleted && event === null && <MessageCards content={message.content} />}
-        {!deleted && event === null && <ImageLinks content={message.content} />}
-        {!deleted && (
+        {!wordless && event === null && <MessageCards content={message.content} />}
+        {!wordless && event === null && <ImageLinks content={message.content} />}
+        {!wordless && (
           <Attachments
             attachments={message.attachments}
             sharedBy={author.displayName}
             sharedAt={message.createdAt}
           />
         )}
-        {!deleted && <ReactionBar message={message} meId={meId} members={members} />}
+        {!wordless && <ReactionBar message={message} meId={meId} members={members} />}
         {failed && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-label text-danger-text">
             <Icon name="failed" size="sm" />
@@ -333,7 +340,7 @@ const MessageRowView = ({
         {children !== undefined && <div className="self-stretch">{children}</div>}
       </div>
       {/* None of them applies while the message is being edited, and they were drawn over the editor (#653). */}
-      {delivery === 'sent' && !deleted && !editing && (
+      {delivery === 'sent' && !wordless && !editing && (
         <MessageActions
           message={message}
           meId={meId}

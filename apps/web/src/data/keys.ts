@@ -52,6 +52,8 @@ export const keys = {
   quietHours: ['me', 'quiet-hours'] as const,
   /** Whether the caller is emailed about what they missed (D-240). */
   missedMail: ['me', 'missed-mail'] as const,
+  /** The people the caller blocks, for the whole server (D-478). */
+  blocks: ['me', 'blocks'] as const,
   /** The ways the caller signs in, and the GitHub account connected (D-176). */
   mySignIn: ['my-sign-in'] as const,
   /** Where the caller is signed in (D-193). */

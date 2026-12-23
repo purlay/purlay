@@ -25,12 +25,13 @@ import { IconButton } from '../../../ui/icon-button';
 import { Menu, MenuItem, MenuSeparator } from '../../../ui/menu';
 import { holdUnread, releaseUnread } from '../channel/use-mark-read';
 import { composerKey, focusComposer, quoteMarkdown, sendToComposer } from '../composer/quote';
-import { authorOf } from '../../../lib/author';
+import { authorOf, nameOf } from '../../../lib/author';
 import { messageUrl } from './message-link';
 import { useDeferred } from '../../../app/deferred-door';
 import { useToast } from '../../../ui/toast';
 import { useCopier } from '../../content/content-ports';
 import { PinMenuItem, PinToggle } from '../pins/pin-toggle';
+import { BlockPersonDialog, useBlocking } from '../profile/block-person';
 import { ReminderMenuItem } from '../reminders/reminder-menu';
 import { SaveMenuItem, SaveToggle } from '../saved/save-toggle';
 import { useWorkspaceIfAny } from '../../shell/workspace';
@@ -135,6 +136,7 @@ export const MessageActions = ({
       {/* Against the window, not the feed (D-466): a dozen items do not fit the feed's room above a message mid-way down. */}
       <MoreMenu
         message={message}
+        meId={meId}
         mine={mine}
         moduleActions={moduleActions}
         onOpenChange={opened}
@@ -178,12 +180,14 @@ const useDrawnOnceOpened = (open: boolean): boolean => {
 
 const MoreMenu = ({
   message,
+  meId,
   mine,
   moduleActions,
   onOpenChange,
   dormant,
 }: {
   readonly message: Message;
+  readonly meId: string;
   readonly mine: boolean;
   readonly moduleActions: readonly MessageActionOf[];
   readonly onOpenChange: (open: boolean) => void;
@@ -209,12 +213,20 @@ const MoreMenu = ({
   const [asking, setAsking] = useState(false);
   const [forwarding, setForwarding] = useState(false);
   const [reminding, setReminding] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const { block } = useBlocking();
+  // Somebody else with an account: not the reader, and not a hook or an event, which nobody can block (D-478).
+  const author =
+    mine || message.sender?.id === meId || message.incomingWebhook !== undefined
+      ? null
+      : message.sender;
   const deferred = useDeferred([forwarding, setForwarding], [reminding, setReminding]);
   // A dialog that was never asked for is not drawn: every row carries three, and a closed one draws
   // nothing but still re-renders with its row (Forward reads the channel list on every message).
   const forwardDrawn = useDrawnOnceOpened(forwarding);
   const reminderDrawn = useDrawnOnceOpened(reminding);
   const confirmDrawn = useDrawnOnceOpened(asking);
+  const blockDrawn = useDrawnOnceOpened(blocking);
 
   const confirm = (): void => {
     setAsking(false);
@@ -329,7 +341,17 @@ const MoreMenu = ({
         {message.deletedAt === null && (
           <ModuleMessageItems actions={moduleActions} message={message} />
         )}
-        {(mine || moderating) && <MenuSeparator />}
+        {(mine || moderating || author !== null) && <MenuSeparator />}
+        {author !== null && (
+          <MenuItem
+            glyph="unavailable"
+            onSelect={() => {
+              setBlocking(true);
+            }}
+          >
+            {t('block.menu', { name: nameOf(author, t('user.erased')) })}
+          </MenuItem>
+        )}
         {mine && (
           <MenuItem
             glyph="edit"
@@ -358,6 +380,16 @@ const MoreMenu = ({
       )}
       {deferred !== null && reminderDrawn && (
         <deferred.ReminderDialog message={message} open={reminding} onOpenChange={setReminding} />
+      )}
+      {author !== null && blockDrawn && (
+        <BlockPersonDialog
+          person={author}
+          open={blocking}
+          onOpenChange={setBlocking}
+          onConfirm={() => {
+            block(author);
+          }}
+        />
       )}
       {confirmDrawn && (
         <ConfirmDialog

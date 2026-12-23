@@ -33,6 +33,7 @@ const ACCOUNT = [
   'Profile',
   'Preferences',
   'Notifications',
+  'Blocked people',
   'Keyboard shortcuts',
   'Sessions & account',
   'About',

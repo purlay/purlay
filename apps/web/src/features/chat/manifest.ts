@@ -112,6 +112,16 @@ export const chat = defineModule({
       after: 'preferences',
     },
     {
+      id: 'blocked',
+      load: async (): Promise<{ readonly default: React.ComponentType }> => ({
+        default: (await import('./settings/blocked')).BlockedPage,
+      }),
+      group: 'account',
+      glyph: 'unavailable',
+      for: 'everyone',
+      after: 'notifications',
+    },
+    {
       id: 'integrations',
       load: async (): Promise<{ readonly default: React.ComponentType }> => ({
         default: (await import('./settings/integrations')).IntegrationsPage,

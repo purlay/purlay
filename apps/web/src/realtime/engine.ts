@@ -57,6 +57,7 @@ import {
   deepWorkChanged,
   messageCreated,
   messageRevised,
+  blocksChanged,
   messageHidden,
   reactionsUpdated,
   readAgain,
@@ -571,6 +572,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     readAgain(client, families.notifications);
     readAgain(client, families.inbox);
     readAgain(client, families.saved);
+    readAgain(client, keys.blocks);
     readAgain(client, families.reminders);
     readAgain(client, families.shared);
     readAgain(client, families.followedThreads);
@@ -778,6 +780,9 @@ export const createEngine = (options: EngineOptions): Engine => {
         return;
       case 'MESSAGE_HIDDEN':
         messageHidden(client, frame.data.messageId, frame.data.hiddenAt, frame.data.channelId);
+        return;
+      case 'BLOCKS_UPDATED':
+        blocksChanged(client, frame.data.userId, frame.data.blocked);
         return;
       case 'MESSAGE_REVISED':
         if (isNewest('revision', frame.data.messageId, frame.version)) {

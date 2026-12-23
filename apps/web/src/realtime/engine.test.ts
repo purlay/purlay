@@ -1643,6 +1643,25 @@ describe('Deep Work changed in another tab (#526)', () => {
     expect(stale(IDS.browse)).toBe(false);
   });
 
+  test('a block made on another device takes the words off this one at once, and lifting it asks for them', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seedCurrentFeed(w);
+    w.client.setQueryData(keys.blocks, []);
+    const held = (): Message | undefined =>
+      w.client.getQueryData<Pages>(keys.messages(CH))?.pages[0]?.data[0];
+    const author = held()?.sender?.id ?? '';
+    w.deliver(frame({ event: 'BLOCKS_UPDATED', data: { userId: author, blocked: true }, ts: T0 }));
+    expect(held()).toMatchObject({ blockedSender: true, content: '' });
+    expect(w.client.getQueryState(keys.blocks)?.isInvalidated).toBe(true);
+    seedCurrentFeed(w);
+    expect(w.client.getQueryState(keys.messages(CH))?.isInvalidated).toBe(false);
+    w.deliver(frame({ event: 'BLOCKS_UPDATED', data: { userId: author, blocked: false }, ts: T0 }));
+    expect(held()?.blockedSender).toBeUndefined();
+    expect(w.client.getQueryState(keys.messages(CH))?.isInvalidated).toBe(true);
+  });
+
   test('reminders changed elsewhere are read again, in that workspace only', () => {
     const w = world();
     w.client.setQueryData(keys.reminders(WS), []);

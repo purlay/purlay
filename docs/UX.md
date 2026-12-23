@@ -500,7 +500,7 @@ form leaves them — from `/` or from the menu — never on the welcome step, wh
 **Settings** (D-146). A page, `/w/<slug>/settings/<section>`, opened from the account menu (the person's face
 at the rail's foot), the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
 its navigation: **Back to <workspace>**, then **Account** — Profile, Preferences, Notifications,
-Keyboard shortcuts, Sessions & account, About — and, for an owner or an admin, **Workspace** — General,
+Blocked people, Keyboard shortcuts, Sessions & account, About — and, for an owner or an admin, **Workspace** — General,
 Members, Invitations, Integrations, Audit log, Data & retention. The current page is marked as the
 current channel is. Each page: a title, one sentence, then cards; a setting is a row with its label and
 a sentence on the left and its control on the right (stacked below 900px). The page is the main area's full width, from its left edge (D-177). A choice
@@ -529,6 +529,11 @@ it. On a narrow window the navigation opens as the sidebar does.
   with a sentence saying when a letter goes (fifteen minutes unread, never in Deep Work or quiet hours, at most
   one an hour). The letter ends with a link to `/mail/stop#…`, a page of its own that needs no sign-in: it asks
   *Stop these emails?* and stops them only on its button, so a mail scanner that opens it changes nothing.
+- **Blocked people** (D-478) — whom the person blocks, in every workspace of the server, newest first, each with when
+  and **Unblock**; empty, it says so. Somebody is blocked from the menu of a message of theirs or from their profile,
+  after a question that says what it does and that they are not told. In the place of each of their messages the feed
+  and the thread say *A message from somebody you blocked* with **Unblock** beside it: no words, no reactions, no
+  actions, and never drawn as a deleted one. Search, the inbox, saved, pins and shared files leave them out.
 - **Keyboard shortcuts** — the reference, as a page.
 - **Workspace General** — an owner or admin can set whether members may send new Urgent messages (D-337). The switch starts on. A failed save restores the saved choice.
 - **About** (D-248), for everyone — two cards. **Version**: *This server runs* the version it says it runs, and

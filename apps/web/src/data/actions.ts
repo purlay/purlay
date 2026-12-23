@@ -27,6 +27,7 @@ import type {
 import type { ShellApi } from './api';
 import {
   allChannelsRead,
+  blocksChanged,
   channelAdded,
   channelUpdated,
   channelStateChanged,
@@ -51,6 +52,9 @@ export interface Actions {
   readonly edit: (message: Message, content: string) => Promise<void>;
   /** A tombstone at once, or gone if nobody answered it; read again if refused (D-103 §7). */
   readonly remove: (message: Message) => Promise<void>;
+  /** Their messages leave the caller's screen as the server answers; the other devices hear `BLOCKS_UPDATED` (D-478). */
+  readonly blockPerson: (userId: string) => Promise<void>;
+  readonly unblockPerson: (userId: string) => Promise<void>;
   readonly setKnowledge: (message: Message, input: SetKnowledgeRequest) => Promise<void>;
   readonly resolve: (message: Message) => Promise<void>;
   readonly reopen: (message: Message) => Promise<void>;
@@ -107,6 +111,14 @@ export const createActions = (
     unreact: async (message, emoji): Promise<void> => {
       const { reactions } = await api.unreact(message.id, emoji);
       reactionsUpdated(client, message.id, reactions);
+    },
+    blockPerson: async (userId): Promise<void> => {
+      await api.blockPerson(userId);
+      blocksChanged(client, userId, true);
+    },
+    unblockPerson: async (userId): Promise<void> => {
+      await api.unblockPerson(userId);
+      blocksChanged(client, userId, false);
     },
     edit: async (message, content): Promise<void> => {
       // Painted before the answer (CONTRIBUTING §1.9); the server's time and mentions replace it.

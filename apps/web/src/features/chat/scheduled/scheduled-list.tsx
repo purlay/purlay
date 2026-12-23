@@ -40,6 +40,8 @@ type ReasonKey =
   | 'scheduled.reason.channel'
   | 'scheduled.reason.member'
   | 'scheduled.reason.admins'
+  | 'scheduled.reason.blocked'
+  | 'scheduled.reason.closed'
   | 'scheduled.reason.parent'
   | 'scheduled.reason.file'
   | 'scheduled.reason.access'
@@ -53,6 +55,10 @@ const reasonKey = (code: string | null): ReasonKey => {
       return 'scheduled.reason.member';
     case 'ONLY_ADMINS_POST':
       return 'scheduled.reason.admins';
+    case 'PERSON_BLOCKED':
+      return 'scheduled.reason.blocked';
+    case 'CONVERSATION_UNAVAILABLE':
+      return 'scheduled.reason.closed';
     case 'MESSAGE_NOT_FOUND':
       return 'scheduled.reason.parent';
     case 'ATTACHMENT_NOT_FOUND':

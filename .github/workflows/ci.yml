@@ -1199,8 +1199,8 @@ jobs:
         id: latency
         run: bun run budget:latency -- --baseline .budget/main-latency.json --record .budget/latency-current.json --needs-main
       # A number over on both looks is judged once more, against main measured again on this runner (D-477): both looks stand
-      # on one measurement of main, and one that was out of the ordinary failed identical code twice. Three jobs in a
-      # hundred pay for it. A step that fails here fails the job: a regression is never passed for want of main's number.
+      # on one measurement of main, and one that was out of the ordinary failed identical code twice. The middle of the
+      # change's six trials is held against the middle of main's six (D-491). Three jobs in a hundred pay for it. A step that fails here fails the job: a regression is never passed for want of main's number.
       - name: measure main again on the same runner
         if: steps.latency.outputs.main == 'true'
         working-directory: .budget/main-source
@@ -1209,7 +1209,7 @@ jobs:
         run: bun run budget:latency -- --record "$GITHUB_WORKSPACE/.budget/main-latency-again.json"
       - name: the numbers that regressed twice hold against main measured again
         if: steps.latency.outputs.main == 'true'
-        run: bun run budget:latency -- --against-main .budget/main-latency-again.json --record .budget/latency-current.json
+        run: bun run budget:latency -- --against-main .budget/main-latency-again.json --baseline .budget/main-latency.json --record .budget/latency-current.json
       # Both raw measurements are kept, including on a failed comparison, so the next investigation has more than one p95.
       - name: keep the current latency trials
         if: always() && steps.latency.outcome != 'skipped'

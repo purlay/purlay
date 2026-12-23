@@ -495,7 +495,7 @@ export const API_CLI: readonly Mutation[] = [
     id: 'latency-regression-asked-about-is-not-named',
     why: 'the record does not say which numbers regressed on both looks, so the look at main has nothing to judge (D-477)',
     file: 'apps/api/src/cli/budget-latency.ts',
-    find: 'asking && regressed ? { ...now, regressedTwice } : now',
+    find: 'asking && regressed ? { ...now, regressedTwice, firstLook } : now',
     replace: 'now',
     tests: ['apps/api/src/cli/budget-latency.test.ts'],
   },
@@ -537,6 +537,14 @@ export const API_CLI: readonly Mutation[] = [
     file: 'apps/api/src/cli/budget-latency-verdict.ts',
     find: 'judged?.compared === true && !judged.worse) ? 0 : 1',
     replace: 'judged?.compared === true) ? 0 : 1',
+    tests: ['apps/api/src/cli/budget-latency.test.ts'],
+  },
+  {
+    id: 'latency-third-look-judged-by-the-lowest-trial',
+    why: 'the third look compares the lowest trials, so one quick trial of main’s draws a limit main’s others are past and identical code fails (D-491)',
+    file: 'apps/api/src/cli/budget-latency-verdict.ts',
+    find: '  return (low + high) / 2;',
+    replace: '  return Math.min(...values);',
     tests: ['apps/api/src/cli/budget-latency.test.ts'],
   },
   {

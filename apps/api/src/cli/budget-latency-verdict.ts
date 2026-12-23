@@ -1,6 +1,6 @@
 /**
  * What `budget:latency` makes of its numbers, apart from how it takes them (`budget-latency.ts`): what a number may be given
- * main's (D-49, D-267, D-333), and the third look, against main measured again (D-477).
+ * main's (D-49, D-267, D-333), and the third look, against main measured again (D-477), by the middle of the trials (D-491).
  */
 
 export const BUDGETS = { ackMs: 120, fanOutMs: 200 } as const;
@@ -53,6 +53,11 @@ export interface Latency {
   readonly loaded?: Loaded;
   /** Diagnostic only. The floor and the regression verdict use the existing round trips. */
   readonly sendTiming?: SendTiming;
+}
+
+/** A measurement with every trial it was made of: its own numbers are the lowest of them. */
+export interface RepeatedLatency extends Latency {
+  readonly trials: readonly Latency[];
 }
 
 export interface SendTiming {
@@ -129,42 +134,79 @@ export const judge = (
   return { regressed: numbers.some(({ worse }) => worse), lines: numbers.map(({ line }) => line) };
 };
 
-/** A kept measurement, read back; anything else is refused rather than compared with nothing. */
-export const readLatency = async (file: string): Promise<Latency> => {
-  const read: unknown = await Bun.file(file).json();
-  const field = (name: keyof Latency): number | null => {
-    const value: unknown =
-      typeof read === 'object' && read !== null ? Reflect.get(read, name) : null;
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-  };
-  const ackP95Ms = field('ackP95Ms');
-  const fanOutP95Ms = field('fanOutP95Ms');
-  const messages = field('messages');
-  if (ackP95Ms === null || fanOutP95Ms === null || messages === null) {
-    throw new Error(`${file} is not a latency measurement`);
+const fieldOf = (read: unknown, name: string): unknown =>
+  typeof read === 'object' && read !== null ? Reflect.get(read, name) : undefined;
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/** `read` as a measurement; anything else is refused, named as `source`, rather than compared with nothing. */
+const latencyOf = (read: unknown, source: string): Latency => {
+  const ackP95Ms = fieldOf(read, 'ackP95Ms');
+  const fanOutP95Ms = fieldOf(read, 'fanOutP95Ms');
+  const messages = fieldOf(read, 'messages');
+  if (!isNumber(ackP95Ms) || !isNumber(fanOutP95Ms) || !isNumber(messages)) {
+    throw new Error(`${source} is not a latency measurement`);
   }
-  const loaded: unknown =
-    typeof read === 'object' && read !== null ? Reflect.get(read, 'loaded') : null;
+  const loaded = fieldOf(read, 'loaded');
   return { ackP95Ms, fanOutP95Ms, messages, ...(isLoaded(loaded) ? { loaded } : {}) };
+};
+
+/** A kept measurement, read back. */
+export const readLatency = async (file: string): Promise<Latency> =>
+  latencyOf(await Bun.file(file).json(), file);
+
+/** `read` as a measurement with its trials; one that kept none has no middle and is refused. */
+const repeatedOf = (read: unknown, source: string): RepeatedLatency => {
+  const latency = latencyOf(read, source);
+  const trials = fieldOf(read, 'trials');
+  const paths = Object.values(latency.loaded ?? {}).map((path) => fieldOf(path, 'trials'));
+  if (
+    !Array.isArray(trials) ||
+    trials.length === 0 ||
+    !paths.every((each) => Array.isArray(each) && each.length > 0 && each.every(isNumber))
+  ) {
+    throw new Error(`${source} does not hold its trials`);
+  }
+  return { ...latency, trials: trials.map((trial) => latencyOf(trial, source)) };
 };
 
 /** A recorded `loaded`; one that is not in this shape (a baseline from before it existed) is not compared. */
 const isLoaded = (value: unknown): value is Loaded =>
   typeof value === 'object' &&
   value !== null &&
-  Object.values(value).every(
-    (path: unknown) =>
-      typeof path === 'object' &&
-      path !== null &&
-      typeof Reflect.get(path, 'p95Ms') === 'number' &&
-      Number.isFinite(Reflect.get(path, 'p95Ms')),
-  );
+  Object.values(value).every((path: unknown) => isNumber(fieldOf(path, 'p95Ms')));
+
+/** The middle of the values, halfway between the two in the middle when their number is even. */
+const middleOf = (values: readonly number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const half = sorted.length / 2;
+  const [low, high] = [sorted[Math.ceil(half) - 1], sorted[Math.floor(half)]];
+  if (low === undefined || high === undefined) throw new Error('no trials: nothing was measured');
+  return (low + high) / 2;
+};
+
+/** One side measured twice, each number the middle of all its trials; a number one measurement lacks is left out. */
+const middleOfBoth = (first: RepeatedLatency, again: RepeatedLatency): Latency => {
+  const trials = [...first.trials, ...again.trials];
+  const loaded: Record<string, LoadedPath> = {};
+  for (const [name, path] of Object.entries(again.loaded ?? {})) {
+    const before = first.loaded?.[name];
+    if (before === undefined) continue;
+    const every = [...before.trials, ...path.trials];
+    loaded[name] = { p95Ms: middleOf(every), trials: every };
+  }
+  return {
+    ackP95Ms: middleOf(trials.map(({ ackP95Ms }) => ackP95Ms)),
+    fanOutP95Ms: middleOf(trials.map(({ fanOutP95Ms }) => fanOutP95Ms)),
+    messages: again.messages,
+    loaded,
+  };
+};
 
 /** The numbers a run asked main to judge, as its record names them; a record that names none was not asking. */
-const askedOf = async (file: string): Promise<readonly string[]> => {
-  const read: unknown = await Bun.file(file).json();
-  const names: unknown =
-    typeof read === 'object' && read !== null ? Reflect.get(read, 'regressedTwice') : null;
+const askedOf = (read: unknown, file: string): readonly string[] => {
+  const names = fieldOf(read, 'regressedTwice');
   if (
     !Array.isArray(names) ||
     names.length === 0 ||
@@ -176,19 +218,29 @@ const askedOf = async (file: string): Promise<readonly string[]> => {
 };
 
 /**
- * The third look (D-477): the numbers that regressed on both looks, as the second measured them, against main measured
- * again on the same runner. A number main's measurement does not hold is a failure: nothing there can clear it.
+ * The third look (D-477): the numbers that regressed on both looks, against main measured before them and again after, on
+ * the same runner. Each side is the middle of its six trials and not the lowest (D-491): one quick trial of main's drew a
+ * limit that main's own others were past. A number either side lacks is a failure: nothing there can clear it.
  */
 export const againstMain = async (
   recordFile: string,
-  mainFile: string,
+  mainFiles: { readonly first: string; readonly again: string },
 ): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
-  const names = await askedOf(recordFile);
-  const numbers = judgeEach(await readLatency(recordFile), await readLatency(mainFile));
+  const record: unknown = await Bun.file(recordFile).json();
+  const names = askedOf(record, recordFile);
+  const change = middleOfBoth(
+    repeatedOf(fieldOf(record, 'firstLook'), `the first look in ${recordFile}`),
+    repeatedOf(record, recordFile),
+  );
+  const main = middleOfBoth(
+    repeatedOf(await Bun.file(mainFiles.first).json(), mainFiles.first),
+    repeatedOf(await Bun.file(mainFiles.again).json(), mainFiles.again),
+  );
+  const numbers = judgeEach(change, main);
   const asked = names.map((name) => ({ name, judged: numbers.find((one) => one.name === name) }));
   return {
     lines: [
-      'regressed on both looks; against main measured again on this runner:',
+      'regressed on both looks; the middle of its six trials against the middle of main’s, measured again on this runner:',
       ...asked.map(({ name, judged }) =>
         judged?.compared === true ? judged.line : `${name}: not measured on both sides`,
       ),

@@ -1,5 +1,7 @@
 # D-477. A latency number fails only over on both looks, and past main measured again — amends D-49, D-227
 
+*Amended by D-491: the third look compares the middle of the change's six trials with the middle of main's six, not the lowest.*
+
 **Decided under the owner's standing instruction to decide and proceed** (#1439). `api-measurements` measures main and then the
 change on one runner, and measures a regression again (D-227). It kept failing changes that touch nothing the API runs, the
 merge queue's entries of #2047, #2206 and #2363 among them.

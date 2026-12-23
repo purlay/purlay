@@ -10,6 +10,7 @@ import { Outlet } from '../../app/outlet';
 import { installDom } from '../../testing/dom';
 import { anApi } from '../../testing/fake-api';
 import { IDS, aSession, someChannels, someMembers } from '../../testing/fixtures';
+import { readModuleCode } from '../../testing/module-code';
 import { renderApp } from '../../testing/render';
 
 installDom();
@@ -41,6 +42,8 @@ const open = async (
 
 describe('the workspace’s front door', () => {
   test('without chat, the first product’s door: Projects’ Overview, in place of the bare address', async () => {
+    // The address it is opened at names no module to read first.
+    await readModuleCode('/w/acme/projects');
     const view = await open(['projects']);
     expect(view.world.history.stack).toEqual(['/w/acme/projects']);
     expect(view.getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();

@@ -9,7 +9,8 @@
  *
  * It is `async` because the words are: the i18n provider renders nothing until its
  * catalogue has loaded, and the loader here resolves immediately, so one flush of
- * the microtask queue inside `act` is all the wait there is.
+ * the microtask queue inside `act` is all the wait there is. At an address in a workspace the modules' code is read
+ * first (`module-code.ts`), so a screen is never missed because its chunk came late.
  *
  * The global `screen` is unusable under this DOM and lint refuses it
  * (`testing/dom.ts`); use the queries this returns.
@@ -29,6 +30,7 @@ import type { Notifier } from '../features/push/notifier';
 import { anApi } from './fake-api';
 import { fakeColourScheme, fakeHistory, fakeSchedule, fakeSockets, memoryStorage } from './fakes';
 import { TestLocks } from './locks';
+import { readModuleCode } from './module-code';
 
 export interface WorldOptions {
   readonly locale?: Locale;
@@ -66,6 +68,7 @@ export const renderApp = async (
     storage,
   }: WorldOptions = {},
 ): Promise<RenderResult & { readonly world: ReturnType<typeof makeWorld> }> => {
+  await readModuleCode(path);
   const world = makeWorld({ locale, path, dark, ...(theme === undefined ? {} : { theme }) });
   const result = render(
     <AppProviders

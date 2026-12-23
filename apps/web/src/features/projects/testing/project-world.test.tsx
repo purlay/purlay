@@ -3,28 +3,16 @@
  * fresh transpile) a chunk can land many turns after the render, and a test that looks for a row or the sidebar's New item
  * after `settle` found none. Here both chunks are made to land late on purpose, so the order is not left to the runner.
  */
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { landLate } from '../../../testing/land-late';
 
 installDom();
 
-/** Far more turns than `settle` waits: a chunk that arrives this late would be missed by any fixed number of them. */
-const LATE_TURNS = 50;
-
-/** The module's exports, held apart from it, which is then taken out of the registry: the mock hands them over late. */
-const landLate = async (path: string, real: object): Promise<void> => {
-  Reflect.deleteProperty(require.cache, require.resolve(path));
-  await mock.module(path, async () => {
-    for (let turn = 0; turn < LATE_TURNS; turn += 1)
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    return real;
-  });
-};
-
-await landLate('../project-screen', { ...(await import('../project-screen')) });
+await landLate(require.resolve('../project-screen'));
 // The sidebar's rows and its head's New item come from the manifest's `sidebar` chunk (`manifest.ts`), loaded lazily.
-await landLate('../projects-sidebar', { ...(await import('../projects-sidebar')) });
+await landLate(require.resolve('../projects-sidebar'));
 
 const { leave, open, rowOf, tallViewports } = await import('./project-world');
 

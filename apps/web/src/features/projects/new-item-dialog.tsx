@@ -29,6 +29,7 @@ import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { openerOf } from '../../ui/dialog';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
+import { sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { DescriptionEditor } from './description-editor';
@@ -365,6 +366,7 @@ const NewItemDialog = ({
         <InWorkDialog.Provider value>
           <RadixDialog.Overlay className={workDialogOverlayClasses}>
             <RadixDialog.Content
+              ref={sheetAtFoot}
               aria-describedby={undefined}
               onCloseAutoFocus={(event) => {
                 const back = backTo();

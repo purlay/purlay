@@ -23,6 +23,7 @@ import { cn } from '../../../ui/cn';
 import { KEEPS_FOCUS } from '../../../ui/main';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { barAtFoot } from '../../../ui/window-foot';
 import { ItemReference } from '../../content/references/item-reference';
 import { useSession } from '../../session/session';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
@@ -36,7 +37,6 @@ import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { fieldClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkError, WorkState } from '../parts/work-states';
-import { useToastsAbove } from '../parts/work-toast';
 import { convertRefusal } from './convert-model';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark, TraceBar } from './idea-marks';
@@ -77,11 +77,9 @@ export interface IdeaPanelProps {
 
 /** The panel's foot, its decision bar or a member's note: the toasts stand above it while it is shown, so none covers it. */
 const PanelFoot = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => {
-  const foot = useRef<HTMLDivElement>(null);
-  useToastsAbove(foot);
   return (
     <div
-      ref={foot}
+      ref={barAtFoot}
       className="shrink-0 border-t-hairline border-table-divider bg-table-surface px-6 py-3 max-phone:px-4"
     >
       {children}

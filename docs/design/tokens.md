@@ -212,7 +212,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-50 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+51 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -237,6 +237,7 @@ record that allows it and names it.
 | `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-401 | 1 |
 | `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-401 | 1 |
 | `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-401 | 7 |
+| `toasts-foot` | not-understood | space-2 over the measured top of what stands at the window’s foot | A bar’s or a sheet’s height is known only once it is drawn (`ui/window-foot.ts`); the toasts stand above it, never over its buttons. | D-490 | 3 |
 | `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-401 | 3 |
 | `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-401 | 2 |
 | `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-401 | 1 |
@@ -386,6 +387,12 @@ record that allows it and names it.
 - `unresolved max-height var(--radix-dropdown-menu-content-available-height) max-h-menu-room in contentClasses`
 - `unresolved @utility max-h-popover-room { max-height: var(--radix-popover-content-available-height) }`
 - `unresolved @utility max-h-menu-room { max-height: var(--radix-dropdown-menu-content-available-height) }`
+
+### `toasts-foot`
+
+- `unresolved bottom var(--toasts-foot) bottom-(--toasts-foot) in stackClasses`
+- `unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in stackClasses`
+- `unresolved bottom var(--toasts-foot-phone) max-phone:bottom-(--toasts-foot-phone) in Toaster`
 
 ### `drag-transform`
 

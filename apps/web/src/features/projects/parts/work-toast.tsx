@@ -5,12 +5,12 @@
  * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
  * so the shell carries none of it.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { createStore } from 'zustand/vanilla';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { createToastStore, type Toast } from '../../../ui/toast';
+import { useAboveFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { isApiError } from '../../../data/errors';
@@ -158,77 +158,8 @@ const LEAVE_MS = 150;
  */
 const HOVER_HOLD_MS = 10_000;
 
-/**
- * The bars standing over the page now (the List's bar for chosen items, an idea panel's foot), each by how far its top stands
- * above the page's foot, in px, or 0 when it has no box to be measured in (a phone's sheet): while one does, the toasts stand
- * above the highest, so a toast never covers the bar's controls (r3 M2). A bar is not always at the foot: over a long List's
- * totals (D-445), higher in a short List (D-449).
- */
-const barsAtFoot = createStore<readonly number[]>()(() => []);
-
-/** Lifts the toasts above a bar while the calling component is shown; `top` is how far the bar's top is above the page's foot. */
-const useToastsAboveBar = (top: number): void => {
-  useEffect(() => {
-    barsAtFoot.setState((bars) => [...bars, top], true);
-    return (): void => {
-      barsAtFoot.setState((bars) => {
-        const at = bars.indexOf(top);
-        return at < 0 ? bars : bars.toSpliced(at, 1);
-      }, true);
-    };
-  }, [top]);
-};
-
-/**
- * How far a bar's top stands above the page's foot, in px, measured: the List's bar floats at the foot of its list, which ends
- * above the page's foot when the list is short (D-449), an idea panel's foot grows as its decision form opens, and either moves
- * as the window changes. 0 for a phone's sheet, which is fixed and has no box to be placed in.
- */
-const useTopAboveFoot = (bar: React.RefObject<HTMLElement | null>): number => {
-  const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const element = bar.current;
-    if (element === null) return;
-    // The box the bar is in changes its height (rows chosen, added, folded), the bar its own (a form opened in it), or the
-    // window its size.
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(() => {
-            read();
-          });
-    const read = (): void => {
-      // The box the bar is placed in: the list's box or the panel at a desk, none for a phone's sheet (fixed). Read each time,
-      // as a window made narrower or wider turns the bar into a sheet or back; a box already observed is not observed twice.
-      // Where nothing is laid out (a test's document) there is no box either.
-      const box = element.offsetParent;
-      if (!(box instanceof Element)) {
-        setTop(0);
-        return;
-      }
-      observer?.observe(box);
-      // By its place in its box, not its drawn box: it rises in from a little lower as it shows.
-      const top = box.getBoundingClientRect().top + element.offsetTop;
-      setTop(Math.max(0, Math.round(window.innerHeight - top)));
-    };
-    observer?.observe(element);
-    read();
-    window.addEventListener('resize', read);
-    return (): void => {
-      observer?.disconnect();
-      window.removeEventListener('resize', read);
-    };
-  }, [bar]);
-  return top;
-};
-
-/** Lifts the toasts above `bar` while the calling component is shown, measured where it stands (`useTopAboveFoot`). */
-export const useToastsAbove = (bar: React.RefObject<HTMLElement | null>): void => {
-  useToastsAboveBar(useTopAboveFoot(bar));
-};
-
 const stackClasses =
-  'pointer-events-none fixed inset-x-4 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
+  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) z-toast mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-phone:bottom-(--toasts-foot-phone)';
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
@@ -240,15 +171,15 @@ export const WorkToaster = ({
   readonly hoverHoldMs?: number;
 } = {}): React.JSX.Element => {
   const live = useStore(workStore, (state) => state.toasts);
-  const bars = useStore(barsAtFoot);
-  const aboveBar = bars.length > 0;
+  const foot = useAboveFoot(['bar'], 'var(--space-6)');
+  // A phone is as wide as one toast: the shell's stand in the same place, and these stand above them.
+  const footPhone = useAboveFoot(['bar', 'sheet', 'toasts'], 'var(--space-6)');
   useEffect(() => {
     drawnStacks += 1;
     return (): void => {
       drawnStacks -= 1;
     };
   }, []);
-  const barTop = Math.max(0, ...bars);
   const { dismiss, pause, resume } = workStore.getState();
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
@@ -297,15 +228,9 @@ export const WorkToaster = ({
     <div
       aria-live="polite"
       data-work-toasts=""
-      // Above a bar: 8 over its top, where it was measured, on a phone too (an idea panel's foot, under its head and Close);
-      // until then over a bar at the foot, its own foot (`bottom-6`), its 48 (a 32 control, 8 above and below) and 8 between,
-      // 80. The List's bar on a phone is a sheet of two lines along the foot with no box to measure, so the toasts come down
-      // from the top while it is shown.
-      className={cn(
-        stackClasses,
-        !aboveBar ? 'bottom-6' : barTop === 0 && 'bottom-20 max-phone:top-4 max-phone:bottom-auto',
-      )}
-      style={barTop === 0 ? undefined : { bottom: `calc(var(--space-2) + ${String(barTop)}px)` }}
+      // Its foot is where the toasts end; they fill it upwards, and stop at the window's top where a tall sheet leaves too little.
+      className={stackClasses}
+      style={{ '--toasts-foot': foot, '--toasts-foot-phone': footPhone } as React.CSSProperties}
       onKeyDown={(event) => {
         // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
         const panel = document.querySelector(MODAL_PANEL);

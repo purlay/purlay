@@ -9,6 +9,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { firstControl, openerOf } from '../../../ui/dialog';
+import { sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
 import type { WorkGlyphName } from './work-glyph';
@@ -65,6 +66,7 @@ export const WorkDialog = ({
         <InWorkDialog.Provider value>
           <RadixDialog.Overlay className={workDialogOverlayClasses}>
             <RadixDialog.Content
+              ref={sheetAtFoot}
               className={cn(
                 'relative flex max-h-full w-full flex-col overflow-y-auto rounded-overlay bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none',
                 narrow ? 'max-w-dialog' : 'max-w-dialog-wide',

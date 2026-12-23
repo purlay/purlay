@@ -244,7 +244,7 @@ describe('a toast', () => {
     const { getByRole } = await renderApp(<Page />);
     await person().click(getByRole('button', { name: 'paste' }));
     await person().click(getByRole('button', { name: 'paste' }));
-    expect(getByRole('status').children).toHaveLength(2);
+    expect(getByRole('status').querySelectorAll(':scope > div > div')).toHaveLength(2);
   });
 
   test('passes the accessibility audit, with an action', async () => {

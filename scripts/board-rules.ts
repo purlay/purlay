@@ -25,6 +25,8 @@ export interface BoardIssue {
   readonly assignees: readonly string[];
   /** The open issues this one is "blocked by" on GitHub: `#5`, or `owner/name#5` for another repository's. */
   readonly waitsOn: readonly string[];
+  /** The number of the issue this one is a part of, if that is this repository's. */
+  readonly parent: number | null;
   /** Numbers of the open pull requests whose body closes this issue. */
   readonly closingPullRequests: readonly number[];
   readonly updatedAt: string;
@@ -72,12 +74,19 @@ const unweighed = (issue: BoardIssue): string[] => [
 const isVersion = (milestone: string | null): milestone is string =>
   milestone !== null && /^v\d+\.\d+\.\d+$/.test(milestone);
 
+/** Below zero when `a` comes out before `b`: by number, so v0.9.0 is before v0.10.0. */
+const byVersion = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true });
+
 /** The lowest version among the milestones, whatever else they hold. */
 export const lowestVersion = (milestones: readonly (string | null)[]): string | undefined =>
-  milestones
-    .filter(isVersion)
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-    .at(0);
+  milestones.filter(isVersion).sort(byVersion).at(0);
+
+/** The next version after this one among the milestones. */
+export const versionAfter = (
+  version: string,
+  milestones: readonly (string | null)[],
+): string | undefined =>
+  lowestVersion(milestones.filter((other) => isVersion(other) && byVersion(other, version) > 0));
 
 const WEIGHTS = new Set([...PRIORITIES, ...EFFORTS].map((value) => value.toLowerCase()));
 
@@ -110,6 +119,36 @@ export const missingFrom = (issue: BoardIssue): string[] => {
 };
 
 type World = ReadonlyMap<number, BoardIssue>;
+
+/**
+ * Where the issue's version cannot be kept beside another's, each as a phrase after "needs" (D-474): what it waits on
+ * is planned for a later one, or the whole it is a part of for an earlier one. `all` holds the open issues.
+ */
+export const misplannedIn = (issue: BoardIssue, all: World): string[] => {
+  const { milestone } = issue;
+  if (!isVersion(milestone)) return [];
+  const versionOf = (number: number): string | undefined => {
+    const planned = all.get(number)?.milestone ?? null;
+    return isVersion(planned) ? planned : undefined;
+  };
+  const blockers = issue.waitsOn.flatMap((blocker) => {
+    // Another repository's versions are its own.
+    const number = /^#(\d+)$/.exec(blocker)?.[1];
+    const planned = number === undefined ? undefined : versionOf(Number(number));
+    return planned !== undefined && byVersion(planned, milestone) > 0
+      ? [
+          `a version that is not before ${planned}, which ${blocker} is planned for: it waits on that`,
+        ]
+      : [];
+  });
+  const whole = issue.parent === null ? undefined : versionOf(issue.parent);
+  return whole !== undefined && byVersion(whole, milestone) < 0
+    ? [
+        ...blockers,
+        `a version that is not after ${whole}, which its parent #${String(issue.parent)} is planned for`,
+      ]
+    : blockers;
+};
 
 export const stageOf = (issue: BoardIssue): Stage => {
   if (issue.closingPullRequests.length > 0) return 'In review';

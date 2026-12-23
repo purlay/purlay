@@ -92,15 +92,19 @@ const fake = (...notes: Note[]): FakeNotes => {
 };
 
 describe('keepNote', () => {
+  const keep = (issue: BoardIssue, ports: NotePorts): void => {
+    keepNote(issue, missingFrom(issue), ports);
+  };
+
   test('an issue that lacks nothing and was never commented on is left alone', () => {
     const p = fake({ id: 'x', body: 'a comment of somebody' });
-    keepNote(complete(), p);
+    keep(complete(), p);
     expect(p.calls).toEqual([]);
   });
 
   test('what is missing is said once, to a maintainer and not to who opened it', () => {
     const p = fake();
-    keepNote(complete({ milestone: null }), p);
+    keep(complete({ milestone: null }), p);
     expect(p.calls).toEqual(['add 1']);
     const body = p.notes[0]?.body ?? '';
     expect(body.startsWith(NOTE_MARK)).toBe(true);
@@ -112,20 +116,20 @@ describe('keepNote', () => {
 
   test('looking again while the same is missing writes nothing', () => {
     const p = fake();
-    keepNote(complete({ milestone: null }), p);
-    keepNote(complete({ milestone: null }), p);
+    keep(complete({ milestone: null }), p);
+    keep(complete({ milestone: null }), p);
     expect(p.calls).toEqual(['add 1']);
   });
 
   test('the same comment follows what is missing, to the end and back', () => {
     const p = fake();
-    keepNote(complete({ milestone: null, type: null }), p);
-    keepNote(complete({ milestone: null }), p);
+    keep(complete({ milestone: null, type: null }), p);
+    keep(complete({ milestone: null }), p);
     expect(p.notes[0]?.body).not.toContain('a type');
-    keepNote(complete(), p);
+    keep(complete(), p);
     expect(p.notes[0]?.body).toContain('Nothing is missing');
-    keepNote(complete(), p);
-    keepNote(complete({ labels: [] }), p);
+    keep(complete(), p);
+    keep(complete({ labels: [] }), p);
     expect(p.notes[0]?.body).toContain('- a label');
     expect(p.calls).toEqual(['add 1', 'rewrite c0', 'rewrite c0', 'rewrite c0']);
     expect(p.notes).toHaveLength(1);
@@ -133,13 +137,13 @@ describe('keepNote', () => {
 
   test("a comment that only quotes the note's mark is not the note", () => {
     const p = fake({ id: 'q', body: `> ${NOTE_MARK}\nwhy does this keep coming back?` });
-    keepNote(complete({ milestone: null }), p);
+    keep(complete({ milestone: null }), p);
     expect(p.calls).toEqual(['add 1']);
   });
 
   test('a closed issue is not asked for anything', () => {
     const p = fake();
-    keepNote(complete({ state: 'CLOSED', milestone: null }), p);
+    keep(complete({ state: 'CLOSED', milestone: null }), p);
     expect(p.calls).toEqual([]);
   });
 });

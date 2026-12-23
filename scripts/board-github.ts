@@ -18,7 +18,7 @@ import {
 } from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
 import type { Note } from './issues-check-run';
-import type { OpenMilestone } from './release-milestone-run';
+import type { MilestoneIssue, OpenMilestone } from './release-milestone-run';
 
 const OWNER = 'purlay';
 const REPO = 'purlay';
@@ -114,7 +114,7 @@ const connection = <T>(query: string, pick: (data: unknown) => Page<T>, env?: En
 const ISSUE_ROW = `{number, title, state, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
   labels: [.labels[].name], assignees: [.assignees[].login],
   fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
-  openBlockers: .issue_dependencies_summary.blocked_by}`;
+  openBlockers: .issue_dependencies_summary.blocked_by, parentUrl: .parent_issue_url}`;
 
 /**
  * The rows, each issue once: the list goes by page number, so an issue opened between two requests moves the
@@ -156,7 +156,7 @@ const toIssues = (rows: readonly IssueRow[]): BoardIssue[] => {
   const blockers = openBlockers(rows);
   const closers = openClosers();
   return rows.map((row) =>
-    issueOf(row, blockers.get(row.number) ?? [], closers.get(row.number) ?? []),
+    issueOf(row, blockers.get(row.number) ?? [], closers.get(row.number) ?? [], OWN),
   );
 };
 
@@ -222,7 +222,7 @@ const workflowsOf = (comments: readonly CommentNode[]): Note[] =>
   comments.filter(isWorkflows).map(({ id, body }) => ({ id, body }));
 
 /** The comments the workflow wrote on one issue: the ones it may rewrite, never a person's. */
-const fetchWorkflowComments = (number: number): Note[] =>
+export const fetchWorkflowComments = (number: number): Note[] =>
   workflowsOf(
     connection<CommentNode>(
       `query($after:String){${REPOSITORY_REF}{issue(number:${String(number)}){
@@ -313,6 +313,44 @@ export const closeMilestone = (number: number): void => {
     `repos/${OWNER}/${REPO}/milestones/${String(number)}`,
     '-f',
     'state=closed',
+  ]);
+};
+
+/** A milestone's issues, open and closed, without the pull requests GitHub lists among them. */
+export const fetchMilestoneIssues = (milestone: number): MilestoneIssue[] =>
+  gh([
+    'api',
+    '--paginate',
+    `repos/${OWN}/issues?milestone=${String(milestone)}&state=all&per_page=${String(PAGE)}`,
+    '--jq',
+    '.[] | select(has("pull_request") | not) | {number, title, open: (.state == "open")}',
+  ])
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as MilestoneIssue);
+
+/** The number of the milestone an open issue is in now; null for one in none, and for a closed one. */
+export const fetchMilestoneOf = (issue: number): number | null => {
+  // In an object, because `gh` prints a bare null as an empty line.
+  const { state, milestone } = JSON.parse(
+    gh([
+      'api',
+      `repos/${OWN}/issues/${String(issue)}`,
+      '--jq',
+      '{state, milestone: .milestone.number}',
+    ]),
+  ) as { state: string; milestone: number | null };
+  return state === 'open' ? milestone : null;
+};
+
+export const setMilestone = (issue: number, milestone: number): void => {
+  gh([
+    'api',
+    '-X',
+    'PATCH',
+    `repos/${OWN}/issues/${String(issue)}`,
+    '-F',
+    `milestone=${String(milestone)}`,
   ]);
 };
 

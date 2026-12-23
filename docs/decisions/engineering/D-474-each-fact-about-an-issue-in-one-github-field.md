@@ -39,8 +39,17 @@ waiting and is named in full (`purlay/purlay-apple#5`). An open issue the board 
 shows no stage, and an issue made an epic loses the one its card showed.
 
 **A released version's milestone is closed** by the board workflow's daily run (`bun run release:milestone`). `deploy` succeeds on
-every push and publishes on few, so following it would be some ninety runs a day for nothing. A milestone with an open issue stays
-open and the run warns: which version the work moves to is a person's decision, and the release is out either way.
+every push and publishes on few, so following it would be some ninety runs a day for nothing. What is still open in it goes to the
+next version that has a milestone first: a version that is out can hold no work, so this is no guess, and a person can move an issue
+on from there. All are named before the first one moves, in one comment on the closed `Release v…` issue of that version, so none
+moves unsaid, and a run that stops half way is completed by the next. Nothing is moved when the list is not as long as GitHub's own
+count of the milestone (it was read in part), and no issue that somebody moved or closed meanwhile. That count is the limit, not a
+fixed number: v0.20.0 had 46 open issues on the day of this decision. Without a later version or a closed release issue the run
+warns and leaves the milestone.
+
+**A version is checked beside the others.** `issues:check` also names an issue that waits on one planned for a later version, and
+one planned for a later version than its parent: neither plan can be kept. It is said in the same comment and never repaired, because
+which of the two should move is a person's decision. An issue of another repository is not compared: its versions are its own.
 
 **An issue a script opens is complete** (`scripts/file-issue-run.ts`): the release's own, and the weekly mutation run's, which goes to the
 version under way. `gh issue create` has no flag for the organization's fields, so they are set right after. The workflow's token is
@@ -63,9 +72,9 @@ blockers; one GraphQL query then names the blockers of the issues that have any.
 update cost 12 GraphQL points, 9 of them for the issues, and now costs 5 and 3 REST requests. The board's 3 are the App's, the rest
 the workflow's own, whose hourly allowance on our plan (Enterprise) is 15,000 points and 15,000 requests by GitHub's documentation.
 Only a card that shows the wrong stage is written, and a run waiting behind another is replaced by the next, so a burst of
-events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, writing the stages and
-saying what issues lack end well and say so: what is written is right, and the next run derives the rest. Giving a pull request's author
-the issue it closes and closing a released version's milestone are red then. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
+events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the workflow's scripts say so
+and end well: what is written is right, and the next run derives the rest. Giving a pull request's author the issue it closes is no
+script yet, and is red then. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
 points were left while calls were refused. Any other refusal is red.
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,

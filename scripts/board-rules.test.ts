@@ -4,6 +4,7 @@ import {
   claimRefusal,
   idleDays,
   isEpic,
+  misplannedIn,
   sameAreaInProgress,
   stageOf,
   type BoardIssue,
@@ -85,6 +86,43 @@ describe('byPriority', () => {
     expect(
       order(issue({ number: 1, priority: 'Someday' }), issue({ number: 2, priority: 'Low' })),
     ).toEqual([2, 1]);
+  });
+});
+
+describe('misplannedIn', () => {
+  const planned = (number: number, milestone: string | null, over = {}): BoardIssue =>
+    issue({ number, milestone, ...over });
+
+  test('an issue that waits on one of a later version cannot be done in its own', () => {
+    const i = planned(1, 'v0.9.0', { waitsOn: ['#2', '#3'] });
+    const all = world(i, planned(2, 'v0.10.0'), planned(3, 'v0.9.0'));
+    expect(misplannedIn(i, all)).toEqual([
+      'a version that is not before v0.10.0, which #2 is planned for: it waits on that',
+    ]);
+  });
+  test('a part planned after the whole keeps the whole from being finished', () => {
+    const i = planned(1, 'v1.0.0', { parent: 7 });
+    expect(misplannedIn(i, world(i, planned(7, 'v0.21.0')))).toEqual([
+      'a version that is not after v0.21.0, which its parent #7 is planned for',
+    ]);
+  });
+  test('the same version, an earlier blocker and a later parent are in order', () => {
+    const i = planned(1, 'v0.21.0', { waitsOn: ['#2', '#3'], parent: 7 });
+    const all = world(
+      i,
+      planned(2, 'v0.21.0'),
+      planned(3, 'v0.20.0'),
+      planned(7, 'v0.22.0', { type: 'Epic' }),
+    );
+    expect(misplannedIn(i, all)).toEqual([]);
+  });
+  test("a closed parent, another repository's blocker and an issue in no version say nothing", () => {
+    const elsewhere = planned(1, 'v0.20.0', { waitsOn: ['purlay/purlay-apple#2'], parent: 9 });
+    expect(misplannedIn(elsewhere, world(elsewhere, planned(2, 'v0.21.0')))).toEqual([]);
+    const nowhere = planned(1, null, { waitsOn: ['#2'], parent: 2 });
+    expect(misplannedIn(nowhere, world(nowhere, planned(2, 'v0.21.0')))).toEqual([]);
+    const i = planned(1, 'v0.20.0', { waitsOn: ['#2'], parent: 2 });
+    expect(misplannedIn(i, world(i, planned(2, 'v0.x later')))).toEqual([]);
   });
 });
 

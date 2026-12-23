@@ -9,7 +9,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { firstControl, openerOf } from '../../../ui/dialog';
-import { sheetAtFoot } from '../../../ui/window-foot';
+import { SHEET_BUTTONS, sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
 import type { WorkGlyphName } from './work-glyph';
@@ -137,6 +137,7 @@ export const WorkDialog = ({
               </div>
               {/* Wraps where its buttons outgrow the width (a phone's sheet): the note keeps the first line, the buttons the next. */}
               <div
+                {...SHEET_BUTTONS}
                 className={cn(
                   'mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5',
                   pinnedFooter && 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',

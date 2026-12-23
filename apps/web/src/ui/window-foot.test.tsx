@@ -2,7 +2,15 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
-import { barAtFoot, sheetAtFoot, toastsAtFoot, useAboveFoot } from './window-foot';
+import {
+  A_TOAST,
+  barAtFoot,
+  keepFocusClearSoon,
+  SHEET_BUTTONS,
+  sheetAtFoot,
+  toastsAtFoot,
+  useAboveFoot,
+} from './window-foot';
 
 installDom();
 
@@ -53,6 +61,149 @@ const Page = ({
     {toasts === undefined ? null : <div ref={toastsAtFoot} data-top={toasts} style={fixed} />}
   </>
 );
+
+/** Gives an element the place a browser would, from the window's top. */
+const place = (element: HTMLElement, top: number, height: number): void => {
+  element.dataset['top'] = String(top);
+  element.getBoundingClientRect = (): DOMRect => new DOMRect(0, top, 390, height);
+  Object.defineProperty(element, 'offsetHeight', { configurable: true, value: height });
+};
+const nextFrame = (): Promise<void> =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }),
+  );
+
+describe('a sheet that leaves the toasts no room over it', () => {
+  const Sheet = ({ toast }: { readonly toast: boolean }): React.JSX.Element => (
+    <>
+      <Phone />
+      <div ref={sheetAtFoot} data-sheet="" style={fixed}>
+        <input aria-label="First" />
+        <div contentEditable suppressContentEditableWarning aria-label="Text" role="textbox">
+          words
+        </div>
+        <input aria-label="Last" />
+        <div {...SHEET_BUTTONS} style={{ marginTop: 16 }}>
+          <button type="button">Create</button>
+        </div>
+      </div>
+      {toast && <div {...A_TOAST} style={fixed} />}
+    </>
+  );
+  /** A sheet from `top` to the foot with 100 of scrolling left, its buttons 100 tall, and a toast from 600 to 736. */
+  const laidOut = (
+    sheetTop: number,
+    sheetHeight = HEIGHT - sheetTop,
+  ): {
+    readonly view: ReturnType<typeof render>;
+    readonly sheet: HTMLElement;
+    readonly buttons: HTMLElement;
+  } => {
+    const view = render(<Sheet toast />);
+    const part = (selector: string): HTMLElement => {
+      const found = view.container.querySelector<HTMLElement>(selector);
+      if (found === null) throw new Error(selector);
+      return found;
+    };
+    const sheet = part('[data-sheet]');
+    const buttons = part('[data-sheet-buttons]');
+    place(sheet, sheetTop, sheetHeight);
+    place(buttons, HEIGHT - 100, 100);
+    place(part('[data-toast]'), 600, 136);
+    place(view.getByLabelText('First'), 100, 44);
+    place(view.getByLabelText('Text'), 160, 500);
+    place(view.getByLabelText('Last'), 690, 44);
+    Object.defineProperty(sheet, 'scrollHeight', { configurable: true, value: sheetHeight + 100 });
+    Object.defineProperty(sheet, 'clientHeight', { configurable: true, value: sheetHeight });
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return { view, sheet, buttons };
+  };
+
+  test('has them over its buttons, and one that leaves room has them over itself', () => {
+    const { view } = laidOut(10);
+    expect(said(view.container)).toEqual(['calc(var(--space-2) + 100px)']);
+    view.unmount();
+    const low = laidOut(400);
+    expect(said(low.view.container)).toEqual(['calc(var(--space-2) + 444px)']);
+  });
+
+  test('follows its buttons as it is scrolled: under the foot they are nothing', () => {
+    const { view, sheet, buttons } = laidOut(10);
+    place(buttons, HEIGHT + 50, 100);
+    act(() => {
+      sheet.dispatchEvent(new Event('scroll'));
+    });
+    expect(said(view.container)).toEqual(['rest']);
+  });
+
+  test('slides so that the field with the focus is not under a toast, making the room its end lacks', async () => {
+    const { view, sheet, buttons } = laidOut(10);
+    view.getByLabelText('First').focus();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(0);
+    view.getByLabelText('Last').focus();
+    await nextFrame();
+    // From 734, its foot, to 8 over the toast's top at 600; 100 of it was there.
+    expect(sheet.scrollTop).toBe(142);
+    expect(buttons.style.marginTop).toBe('58px');
+    view.rerender(<Sheet toast={false} />);
+    keepFocusClearSoon();
+    await nextFrame();
+    expect(buttons.style.marginTop).toBe('');
+  });
+
+  test('slides for a field behind its buttons too, and not for one under toasts that stand over the whole sheet', async () => {
+    const { view, sheet } = laidOut(10);
+    place(view.getByLabelText('Last'), 800, 44);
+    view.getByLabelText('Last').focus();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(252);
+    view.unmount();
+    const low = laidOut(740);
+    place(low.view.getByLabelText('Last'), 790, 44);
+    low.view.getByLabelText('Last').focus();
+    await nextFrame();
+    expect(low.sheet.scrollTop).toBe(0);
+  });
+
+  test('keeps the start of a field too tall for the room, and the caret’s line of a text', async () => {
+    const { view, sheet } = laidOut(10);
+    const text = view.getByLabelText('Text');
+    text.focus();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(68);
+    sheet.scrollTop = 0;
+    const caret = document.createRange();
+    caret.selectNodeContents(text);
+    caret.getBoundingClientRect = (): DOMRect => new DOMRect(20, 610, 1, 20);
+    const selection = document.getSelection();
+    if (selection === null) throw new Error('no selection');
+    const real = document.getSelection.bind(document);
+    document.getSelection = (): Selection =>
+      Object.create(selection, {
+        rangeCount: { value: 1 },
+        getRangeAt: { value: () => caret },
+      }) as Selection;
+    keepFocusClearSoon();
+    await nextFrame();
+    document.getSelection = real;
+    expect(sheet.scrollTop).toBe(38);
+  });
+
+  test('is left where it is at a desk, where it does not stand along the foot', async () => {
+    const { view, sheet } = laidOut(10, 700);
+    view.getByLabelText('Last').focus();
+    await nextFrame();
+    expect(sheet.scrollTop).toBe(0);
+  });
+});
 
 describe('what stands at the window’s foot', () => {
   test('lifts what stands above it to 8 over the highest layer it asks about, and lets it down as that goes', () => {

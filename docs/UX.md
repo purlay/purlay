@@ -1269,7 +1269,8 @@ a toast as well as beside its row; a failed request's state and toast say "Reque
 state's copies the whole id. On a phone, with the item panel over the page, Tab goes round the panel and the toasts, so a toast's
 Undo is reached by the keyboard. **A toast never lies over what stands at the foot** (D-490): it stands 8 over a bar for chosen items
 or an idea panel's foot, and on a phone over a dialog's sheet too, Chat's toasts as Projects'; where both show at once on a
-phone, Projects' stand over Chat's.
+phone, Projects' stand over Chat's. A sheet that leaves less than 240 over it has them over its row of buttons, and slides so that
+the field with the focus is never under one.
 
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the

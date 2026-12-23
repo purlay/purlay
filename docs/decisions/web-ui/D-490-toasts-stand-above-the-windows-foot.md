@@ -11,14 +11,21 @@ bar for chosen items, for up to 12 seconds. Each knew a part: Projects' toasts a
 2. **Projects' toasts stand 8 over it**, at a desk over a bar as before, and on a phone over a dialog's sheet too. They no longer
    come down from the top of a phone while the bar is shown.
 3. **On a phone Chat's toasts do the same.** On a wider window they keep their corner (D-322).
-4. **Where both show at once on a phone, Projects' stand over Chat's**; before, one lay on the other.
-5. **A stack stops 8 from the window's top.** Under a sheet too tall to leave a toast's height, the toast lies over the sheet's
-   head, not its last buttons.
+4. **Where both show at once on a phone, Projects' stand over Chat's**, 8 apart, beside a tall sheet too; before, one lay on the
+   other.
+5. **A sheet that leaves less than 240 over it has the toasts over its row of buttons** (`SHEET_BUTTONS`), not over its head,
+   where they covered the title being written in New item. Buttons that scroll with the sheet are followed; while they are out
+   of view the toasts stand at the window's foot.
+6. **What has the focus is never under a toast**, nor behind the buttons while one is shown. On a phone the sheet slides until the field, or the caret's line, is 8 over
+   the toasts, and moves its buttons off where it has nothing left to slide by. The person's own scrolling is not answered,
+   and at a desk nothing slides.
+7. **A stack stops 8 from the window's top.**
 
 The height is known only once it is drawn, so it reaches the stylesheet as a property: the named exception `toasts-foot` of the
-design gate.
+design gate. The 240 a sheet is measured against is `toasts-room`.
 
-**Known limits.** The height is measured in the window `fixed` is placed in. A phone's keyboard that covers the window's foot
+**Known limits.** In a window too low for the buttons and both toasts (some 360 high), the two toasts lie on each other. The
+height is measured in the window `fixed` is placed in. A phone's keyboard that covers the window's foot
 covers a sheet and its toast alike, as it did.
 
-**Cost of reversing.** One file, and a `ref` at each bar and sheet.
+**Cost of reversing.** One file, a `ref` at each bar and sheet, and a mark on its buttons and on each toast.

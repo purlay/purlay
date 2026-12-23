@@ -240,6 +240,14 @@
       "decision": "D-490"
     },
     {
+      "id": "toasts-room",
+      "gate": "constant",
+      "sites": ["TOASTS_ROOM_PX = 5 * lengthPx['space-12'] in window-foot.ts"],
+      "value": "one toast of each kind and the room between them",
+      "reason": "Compared with what a sheet leaves over itself, not drawn: with less, the toasts stand over its buttons.",
+      "decision": "D-490"
+    },
+    {
       "id": "drag-transform",
       "gate": "not-understood",
       "sites": [

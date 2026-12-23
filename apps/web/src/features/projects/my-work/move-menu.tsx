@@ -170,6 +170,51 @@ interface RowSheetProps {
   readonly onSelect: () => void;
 }
 
+/** The sheet's Move to page: My work's sections, the item's own ticked, the others with how many they hold. */
+const MovePage = ({
+  back,
+  current,
+  counts,
+  onChoose,
+}: Pick<RowSheetProps, 'current' | 'counts'> & {
+  readonly back: React.ReactNode;
+  readonly onChoose: (to: SectionKey) => void;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  return (
+    <>
+      {back}
+      <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
+        {t('projects.mine.moveTo')}
+      </RadixDialog.Title>
+      <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">
+        {t('projects.mine.moveNote')}
+      </p>
+      {SECTION_KEYS.map((section) => (
+        <button
+          key={section}
+          type="button"
+          aria-current={section === current ? 'true' : undefined}
+          onClick={() => {
+            onChoose(section);
+          }}
+          className={sheetRowClasses}
+        >
+          <SectionMark section={section} className="text-ink-tertiary" />
+          <span className="flex-1">{t(`projects.mine.section.${section}`)}</span>
+          {section === current ? (
+            <WorkGlyph name="check" className="text-accent-text" />
+          ) : (
+            <span className="text-control text-ink-tertiary tabular-nums">
+              {format.number(counts[section])}
+            </span>
+          )}
+        </button>
+      ))}
+    </>
+  );
+};
+
 /**
  * A row's actions on a phone (spec §3): a sheet from the bottom over the softer scrim, a grabber, then Mark done, Due date ›,
  * Move to ›, Open item; Due date and Move to open a page of their own in the sheet with Back. There is no drag on a phone.
@@ -189,7 +234,7 @@ export const RowSheet = ({
   onOpen,
   onSelect,
 }: RowSheetProps): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
+  const { t, locale } = useI18n();
   const [page, setPage] = useState<SheetPage>('root');
   const days = quickDays(today);
   const back = (
@@ -274,36 +319,15 @@ export const RowSheet = ({
                 </button>
               </>
             ) : page === 'move' ? (
-              <>
-                {back}
-                <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
-                  {t('projects.mine.moveTo')}
-                </RadixDialog.Title>
-                <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">
-                  {t('projects.mine.moveNote')}
-                </p>
-                {SECTION_KEYS.map((section) => (
-                  <button
-                    key={section}
-                    type="button"
-                    aria-current={section === current ? 'true' : undefined}
-                    onClick={close(() => {
-                      onMove(section);
-                    })}
-                    className={sheetRowClasses}
-                  >
-                    <SectionMark section={section} className="text-ink-tertiary" />
-                    <span className="flex-1">{t(`projects.mine.section.${section}`)}</span>
-                    {section === current ? (
-                      <WorkGlyph name="check" className="text-accent-text" />
-                    ) : (
-                      <span className="text-control text-ink-tertiary tabular-nums">
-                        {format.number(counts[section])}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </>
+              <MovePage
+                back={back}
+                current={current}
+                counts={counts}
+                onChoose={(section) => {
+                  onClose();
+                  onMove(section);
+                }}
+              />
             ) : (
               <>
                 {back}

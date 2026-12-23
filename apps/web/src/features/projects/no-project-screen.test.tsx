@@ -335,7 +335,7 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
-  test('a status is sent as the state it stands for, guarded by nothing, and the row follows; and back again', async () => {
+  test('a status is sent as the state it stands for, guarded by the row’s time, and the row follows; and back again', async () => {
     const here = world([anItem(1)]);
     const view = await visit(here.api);
     await person().click(
@@ -343,7 +343,12 @@ describe('the items with no project, drawn as a project', () => {
     );
     await person().click(await view.findByRole('menuitemradio', { name: /Done/ }));
     await settle();
-    expect(here.updated).toEqual([{ itemId: anItem(1).id, request: { state: 'done' } }]);
+    expect(here.updated).toEqual([
+      {
+        itemId: anItem(1).id,
+        request: { state: 'done', expectedUpdatedAt: anItem(1).updatedAt },
+      },
+    ]);
     expect(
       within(rowOf(view, 'Item 1')).getByRole('button', { name: /^Status of Item 1/ }).textContent,
     ).toContain('Done');
@@ -352,7 +357,10 @@ describe('the items with no project, drawn as a project', () => {
     );
     await person().keyboard('1');
     await settle();
-    expect(here.updated.at(-1)).toEqual({ itemId: anItem(1).id, request: { state: 'open' } });
+    expect(here.updated.at(-1)).toEqual({
+      itemId: anItem(1).id,
+      request: { state: 'open', expectedUpdatedAt: '2026-12-01T09:00:00.000Z' },
+    });
     view.unmount();
   });
 
@@ -367,7 +375,7 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
-  test('a change that is no status, a new title, is sent as it is, with nothing guarding it, and the row follows', async () => {
+  test('a change that is no status, a new title, is sent as it is, guarded the same, and the row follows', async () => {
     const here = world([anItem(1)]);
     const view = await visit(here.api, { path: `/w/acme/projects/none?item=${anItem(1).id}` });
     const panel = view.container.querySelector<HTMLElement>('[data-item-panel]');
@@ -376,7 +384,12 @@ describe('the items with no project, drawn as a project', () => {
     await person().clear(title);
     await person().type(title, 'Kargo kutuları{Enter}');
     await settle();
-    expect(here.updated).toEqual([{ itemId: anItem(1).id, request: { title: 'Kargo kutuları' } }]);
+    expect(here.updated).toEqual([
+      {
+        itemId: anItem(1).id,
+        request: { title: 'Kargo kutuları', expectedUpdatedAt: anItem(1).updatedAt },
+      },
+    ]);
     expect(rowOf(view, 'Kargo kutuları')).toBeDefined();
     view.unmount();
   });

@@ -446,7 +446,8 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
       request: UpdateWorkItemRequest,
       failed: string,
     ): Promise<WorkItem | null> => {
-      // An item in a project is changed only as it was read; one in no project, last write wins (`no-project.ts`).
+      // An item in a project is changed only as it was read; one in no project, last write wins here: a change here carries no
+      // words, and is carried on by nothing that a later write is guarded with.
       const guarded =
         item.projectId === null ? request : { ...request, expectedUpdatedAt: item.updatedAt };
       try {

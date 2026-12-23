@@ -116,11 +116,17 @@ const ISSUE_ROW = `{number, title, state, updatedAt: .updated_at, type: .type.na
   fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
   openBlockers: .issue_dependencies_summary.blocked_by}`;
 
-const rowsOf = (lines: string): IssueRow[] =>
-  lines
+/**
+ * The rows, each issue once: the list goes by page number, so an issue opened between two requests moves the
+ * last one of a page to the next, and it comes twice.
+ */
+const rowsOf = (lines: string): IssueRow[] => {
+  const rows = lines
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as IssueRow);
+  return [...new Map(rows.map((row) => [row.number, row])).values()];
+};
 
 /** GitHub allows an issue at most 50 blockers. */
 const BLOCKED_BY = 'blockedBy(first:50){nodes{number state repository{nameWithOwner}}}';

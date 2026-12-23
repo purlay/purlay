@@ -1,6 +1,6 @@
 # D-313. An issue is claimed with a command, and the board's stage is derived from who holds it
 
-*Amended by D-474: blockers are GitHub's "blocked by" links and an epic is an issue's type, not lines of its text; the board is the organization's, and its secret is used on the board's calls alone. The `exclusive` label is gone, and a claim that finds anybody else on the issue steps back, whoever GitHub lists first.*
+*Amended by D-474: blockers are GitHub's "blocked by" links and an epic is an issue's type, not lines of its text; the board is the organization's, and no secret `BOARD_TOKEN` is kept: the workflow is given a GitHub App's token for each run, for the board's calls alone (`docs/runbooks/board-app.md`). The `exclusive` label is gone, and a claim that finds anybody else on the issue steps back, whoever GitHub lists first.*
 
 **Decided by the owner, 2026-11-18.** Several people and AI sessions work on the backlog at once. `bun run claim <number>` assigns the issue to whoever runs it and refuses when it is closed, an epic, held by somebody else, or waiting on an open issue. `bun run queue --apply` writes the stage to the board and nobody moves a card: In review when an open pull request closes the issue, In progress when it has an assignee, Backlog while a `**Blocked by**` issue is open, Ready otherwise. Closed issues are shown as Done, and open issues the board does not hold yet are added to it.
 

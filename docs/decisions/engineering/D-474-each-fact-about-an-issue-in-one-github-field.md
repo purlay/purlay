@@ -61,10 +61,11 @@ enough is GitHub's documentation, not our measurement.
 **The board is read cheaply.** The issues come from GitHub's REST list, a hundred a request with every field and the count of open
 blockers; one GraphQL query then names the blockers of the issues that have any. Measured with 190 open issues and 199 cards: an
 update cost 12 GraphQL points, 9 of them for the issues, and now costs 5 and 3 REST requests. The board's 3 are the App's, the rest
-the workflow's own, whose hourly allowance on our plan is 10,000 points and 15,000 requests.
+the workflow's own, whose hourly allowance on our plan (Enterprise) is 15,000 points and 15,000 requests by GitHub's documentation.
 Only a card that shows the wrong stage is written, and a run waiting behind another is replaced by the next, so a burst of
-events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the workflow's run says so and ends
-well: what is written is right, and the next run derives the rest. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
+events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, writing the stages and
+saying what issues lack end well and say so: what is written is right, and the next run derives the rest. Giving a pull request's author
+the issue it closes and closing a released version's milestone are red then. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
 points were left while calls were refused. Any other refusal is red.
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,

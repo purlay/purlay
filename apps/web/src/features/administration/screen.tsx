@@ -10,6 +10,9 @@ import { Link } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { Main } from '../../ui/main';
 import { cn } from '../../ui/cn';
+import type { ModuleAdministration } from '../../modules/manifest';
+import { administrationOf } from '../../modules/registry';
+import { loadedPage } from '../settings/settings-screen';
 import { navRowAwayClasses, navRowClasses, navRowHereClasses } from '../../ui/nav-row';
 import { useSession } from '../session/session';
 import { NotFound } from '../shell/not-found';
@@ -61,7 +64,14 @@ const glyphs: Readonly<Record<Section, GlyphName>> = {
   operations: 'settings',
   audit: 'audit',
 };
-const isSection = (name: string): name is Section => sections.some((section) => section === name);
+/** One section as the navigation and the page draw it, the core's or a module's. */
+interface Entry {
+  readonly id: string;
+  readonly label: ModuleAdministration['label'];
+  readonly body: ModuleAdministration['body'];
+  readonly glyph: GlyphName;
+  readonly draw: () => React.JSX.Element;
+}
 
 const Configuration = ({
   section,
@@ -103,7 +113,7 @@ const Configuration = ({
     </ServerSettingsState>
   );
 };
-const LazyModules = (): React.JSX.Element => {
+const Deferred = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <Suspense
@@ -114,7 +124,7 @@ const LazyModules = (): React.JSX.Element => {
         </LoadingStatus>
       }
     >
-      <Modules />
+      {children}
     </Suspense>
   );
 };
@@ -132,7 +142,11 @@ const Content = ({ section }: { readonly section: Section }): React.JSX.Element 
     case 'workspaces':
       return <Workspaces />;
     case 'modules':
-      return <LazyModules />;
+      return (
+        <Deferred>
+          <Modules />
+        </Deferred>
+      );
     case 'email':
       return (
         <>
@@ -157,6 +171,37 @@ const Content = ({ section }: { readonly section: Section }): React.JSX.Element 
       return <Audit />;
   }
 };
+/** A module's own section, by its loader (D-479). */
+const ModuleSection = ({ load }: Pick<ModuleAdministration, 'load'>): React.JSX.Element => {
+  const Page = loadedPage(load);
+  return (
+    <Deferred>
+      <Page />
+    </Deferred>
+  );
+};
+
+/** The core's sections, with the ones the running modules add after Workspaces, where whom the server holds ends. */
+const entriesOf = (modules: readonly string[]): readonly Entry[] =>
+  sections.flatMap((id) => {
+    const entry: Entry = {
+      id,
+      label: `admin.${id}`,
+      body: `admin.${id}.body`,
+      glyph: glyphs[id],
+      draw: () => <Content section={id} />,
+    };
+    return id === 'workspaces'
+      ? [
+          entry,
+          ...administrationOf(modules).map((own) => ({
+            ...own,
+            draw: (): React.JSX.Element => <ModuleSection load={own.load} />,
+          })),
+        ]
+      : [entry];
+  });
+
 export const AdministrationScreen = ({
   section,
 }: {
@@ -167,7 +212,9 @@ export const AdministrationScreen = ({
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const navId = useId();
-  if (!session.isServerAdmin || !isSection(section)) return <NotFound />;
+  const entries = entriesOf(session.modules);
+  const shown = entries.find((entry) => entry.id === section);
+  if (!session.isServerAdmin || shown === undefined) return <NotFound />;
   return (
     <div className="flex min-h-screen bg-surface-000 text-ink max-narrow:flex-col">
       <aside className="flex w-sidebar shrink-0 flex-col narrow:sticky narrow:top-0 narrow:h-screen narrow:border-r-hairline border-border-subtle bg-nav-surface max-narrow:w-full max-narrow:border-b-hairline">
@@ -198,7 +245,7 @@ export const AdministrationScreen = ({
             <span className="min-w-0 flex-1 truncate">{t('admin.back')}</span>
           </Link>
           <div className="my-2 border-t-hairline border-nav-border" />
-          {sections.map((item) => (
+          {entries.map(({ id: item, label, glyph }) => (
             <Link
               key={item}
               to="serverSection"
@@ -212,8 +259,8 @@ export const AdministrationScreen = ({
                 item === section ? navRowHereClasses : navRowAwayClasses,
               )}
             >
-              <Icon name={glyphs[item]} />
-              <span className="min-w-0 flex-1 truncate">{t(`admin.${item}`)}</span>
+              <Icon name={glyph} />
+              <span className="min-w-0 flex-1 truncate">{t(label)}</span>
             </Link>
           ))}
           <button
@@ -236,13 +283,11 @@ export const AdministrationScreen = ({
         <div className="flex w-full flex-col gap-8 max-narrow:gap-6">
           <header className="flex flex-col gap-1">
             <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
-              {t(`admin.${section}`)}
+              {t(shown.label)}
             </h1>
-            <p className="text-body text-ink-muted">{t(`admin.${section}.body`)}</p>
+            <p className="text-body text-ink-muted">{t(shown.body)}</p>
           </header>
-          <div className="flex flex-col gap-6">
-            <Content section={section} />
-          </div>
+          <div className="flex flex-col gap-6">{shown.draw()}</div>
         </div>
       </Main>
     </div>

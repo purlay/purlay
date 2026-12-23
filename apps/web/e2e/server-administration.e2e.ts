@@ -384,6 +384,7 @@ test('administration is independent, responsive, keyboard accessible and backed 
       'integrations',
       'operations',
       'audit',
+      'reports',
     ]) {
       await page.goto(`/server/${section}`);
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();

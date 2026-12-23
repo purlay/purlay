@@ -142,6 +142,7 @@ const SECTIONS = [
   ['about', 'About'],
   ['general', 'General'],
   ['members', 'Members'],
+  ['reports', 'Reports'],
   ['integrations', 'Integrations'],
   ['audit', 'Audit log'],
   ['data', 'Data & retention'],

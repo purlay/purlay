@@ -34,7 +34,7 @@ import {
 } from '../../../ui/list-column';
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
-import { mentionKindsOf, noticesOf } from '../../../modules/registry';
+import { hasNotices, mentionKindsOf } from '../../../modules/registry';
 import { LazyUpdates, LazyUpdatesReadAll } from '../../updates/updates-lazy';
 import {
   categoriesOffered,
@@ -81,12 +81,12 @@ const TAB_GLYPH = {
 
 export const InboxScreen = (): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
+  const { workspace, role } = useWorkspace();
   const { navigate, search } = useRoute();
   const ports = useFeedPorts();
   const { user: me, modules } = useSession();
   // Updates are the modules' own notices, a list apart from the conversations' (D-286): offered where a module writes some.
-  const updates = Object.keys(noticesOf(modules)).length > 0;
+  const updates = hasNotices(modules, role);
   // The modules' notices that name the person (a project comment's @): Mentions lists them beside the conversations' (D-372).
   const mentionKinds = mentionKindsOf(modules).join(',');
   const reads = useInboxReads();

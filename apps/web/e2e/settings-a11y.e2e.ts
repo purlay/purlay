@@ -26,6 +26,7 @@ const PAGES = [
   ['access-roles', 'Roles'],
   ['access-groups', 'Access groups'],
   ['members', 'Members'],
+  ['reports', 'Reports'],
   ['invitations', 'Invitations'],
   ['integrations', 'Integrations'],
   ['audit', 'Audit log'],

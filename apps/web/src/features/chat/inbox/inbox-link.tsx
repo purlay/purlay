@@ -17,7 +17,7 @@ import { Tooltip } from '../../../ui/tooltip';
 import { useDeepWork } from '../../shell/deep-work';
 import { RailItemContent, railItemClasses } from '../../shell/rail-item';
 import { useWorkspace } from '../../shell/workspace';
-import { noticesOf } from '../../../modules/registry';
+import { hasNotices } from '../../../modules/registry';
 import { useSession } from '../../session/session';
 
 /** Past this the count says 99+. */
@@ -25,7 +25,7 @@ const INBOX_COUNT_MAX = 99;
 
 export const InboxLink = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  const { workspace } = useWorkspace();
+  const { workspace, role } = useWorkspace();
   const { match, search } = useRoute();
   const channels = useChannels(workspace.id).data;
   // Its Mentions view is a place of its own on the rail: there, that place is the page.
@@ -33,10 +33,7 @@ export const InboxLink = (): React.JSX.Element => {
     match.name === 'inbox' && new URLSearchParams(search).get('category') !== 'mentions';
   const quiet = useDeepWork().until !== null;
   // What a module told the person counts with what the channels did, where a running module writes notices (D-286).
-  const updates = useUpdatesUnread(
-    workspace.id,
-    Object.keys(noticesOf(useSession().modules)).length > 0,
-  );
+  const updates = useUpdatesUnread(workspace.id, hasNotices(useSession().modules, role));
   // How many wait, as the approved design counts the inbox (owner, 2026-12-01): the mentions the channels hold and the
   // updates unread, 99+ past that.
   const waiting = quiet

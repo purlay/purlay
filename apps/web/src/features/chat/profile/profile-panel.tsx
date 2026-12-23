@@ -15,6 +15,7 @@ import { useMember, useMinute, useTimeAt } from './local-time';
 import { statusLineAt, untilText } from '../../../lib/status-line';
 import { usePresence } from '../../../realtime/realtime-provider';
 import { useSession } from '../../session/session';
+import { ReportPersonControl } from './report-person';
 
 export const PROFILE_PANEL_ID = 'conversation-profile';
 
@@ -107,6 +108,7 @@ const ProfilePanelView = ({ person }: { readonly person: User }): React.JSX.Elem
           </>
         )}
         <BlockPersonControl person={person} />
+        <ReportPersonControl person={person} />
       </section>
     </PanelFrame>
   );

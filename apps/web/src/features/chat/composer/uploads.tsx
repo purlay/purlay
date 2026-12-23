@@ -313,6 +313,10 @@ const uploadRefusal = (
     case 'SAVED_SEARCH_NOT_FOUND':
     case 'SAVED_SEARCH_LIMIT':
     case 'MESSAGE_ID_CONFLICT':
+    case 'REPORT_NOT_FOUND':
+    case 'REPORT_DECIDED':
+    case 'REPORT_ACTION_NOT_DONE':
+    case 'REPORTS_LIMIT':
     case 'SCHEDULED_MESSAGE_NOT_FOUND':
     case 'MESSAGE_NOT_FOUND':
     case 'MESSAGE_VERSION_NOT_FOUND':

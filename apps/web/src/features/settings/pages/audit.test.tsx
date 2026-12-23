@@ -549,6 +549,12 @@ describe('the audit log', () => {
               targetType: 'user',
               targetId: ALICE.id,
             }),
+            anEntry(0, {
+              action: 'report.resolved',
+              targetType: 'report',
+              targetId: entryId(2),
+              metadata: { reportedUserId: BOB.id, outcome: 'dismissed' },
+            }),
           ]),
         ),
     });
@@ -563,6 +569,7 @@ describe('the audit log', () => {
       `${ME.displayName} made an invitation link`,
       `${ME.displayName} revoked an invitation link`,
       `${ALICE.displayName} joined by an invitation link`,
+      `${ME.displayName} decided on a report about ${BOB.displayName}`,
     ]);
     await expectNoAxeViolations(view.getByRole('main'));
   });

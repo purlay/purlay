@@ -21,7 +21,7 @@ import {
 import { useI18n } from '../../i18n/i18n-provider';
 import {
   running,
-  noticesOf,
+  hasNotices,
   type ModuleManifestOf,
   type RailPaletteEntry,
   type RailPlaceEntry,
@@ -333,11 +333,11 @@ interface RailProps {
 
 export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace, access } = useWorkspace();
+  const { workspace, access, role } = useWorkspace();
   const modules = useModules();
   const { match, search } = useRoute();
   // The core's own place, Updates, where chat is not there to hold them (`UpdatesLink`).
-  const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
+  const core = !modules.includes('chat') && hasNotices(modules, role);
   const run = running(modules);
   const model = railOf(run, { route: match.name, search }, { guest: access.kind === 'guest' });
   const { counts, source } = useRailCounts(run.find((module) => module.id === model.open));

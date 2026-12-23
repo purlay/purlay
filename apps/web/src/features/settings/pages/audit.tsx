@@ -303,6 +303,11 @@ export const AuditPage = (): React.JSX.Element => {
           actor,
           author: person(entry.metadata['authorId']),
         });
+      case 'report.resolved':
+        return t('audit.action.report.resolved', {
+          actor,
+          person: person(entry.metadata['reportedUserId']),
+        });
       case 'identity.domain_created':
         return t('audit.action.identity.domain_created', { actor });
       case 'identity.domain_renewed':

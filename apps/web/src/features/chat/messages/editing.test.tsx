@@ -129,6 +129,7 @@ describe('the menu (D-150)', () => {
       'Save for later',
       'Pin',
       'Remind me…',
+      'Report…',
       'Block Bob',
     ]);
     view.unmountAll();

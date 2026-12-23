@@ -38,6 +38,7 @@ import type { IdeasApi } from './endpoints/ideas';
 import { createNotificationsApi, type NotificationsApi } from './endpoints/notifications';
 import { createGitHubApi, type GitHubApi } from './endpoints/github';
 import { createAccountApi, type AccountApi } from './endpoints/account';
+import { createReportsApi, type ReportsApi } from './endpoints/reports';
 import { createRetentionApi, type RetentionApi } from './endpoints/retention';
 import { createItemReferencesApi, type ItemReferencesApi } from './endpoints/item-references';
 import { createCompanyIdentityApi, type CompanyIdentityApi } from './endpoints/company-identity';
@@ -61,6 +62,7 @@ export interface ShellApi
     GitHubApi,
     AccountApi,
     CompanyIdentityApi,
+    ReportsApi,
     RetentionApi,
     WorkspaceSecurityApi,
     WorkspaceProvisioningApi,
@@ -84,6 +86,7 @@ export const createApi = (http: Http): ShellApi => ({
   ...createNotificationsApi(http),
   ...createGitHubApi(http),
   ...createAccountApi(http),
+  ...createReportsApi(http),
   ...createRetentionApi(http),
   ...createCompanyIdentityApi(http),
   ...createWorkspaceSecurityApi(http),

@@ -501,7 +501,7 @@ form leaves them — from `/` or from the menu — never on the welcome step, wh
 at the rail's foot), the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
 its navigation: **Back to <workspace>**, then **Account** — Profile, Preferences, Notifications,
 Blocked people, Keyboard shortcuts, Sessions & account, About — and, for an owner or an admin, **Workspace** — General,
-Members, Invitations, Integrations, Audit log, Data & retention. The current page is marked as the
+Members, Reports, Invitations, Integrations, Audit log, Data & retention. The current page is marked as the
 current channel is. Each page: a title, one sentence, then cards; a setting is a row with its label and
 a sentence on the left and its control on the right (stacked below 900px). The page is the main area's full width, from its left edge (D-177). A choice
 applies when it is made; a form of words has **Save** in its card, enabled once something changed, its outcome said beside
@@ -535,6 +535,13 @@ it. On a narrow window the navigation opens as the sidebar does.
   and the thread say *A message from somebody you blocked* with **Unblock** beside it: no words, no reactions, no
   actions, and never drawn as a deleted one. Search, the inbox, saved, pins and shared files leave them out.
 - **Keyboard shortcuts** — the reference, as a page.
+- **Reports** (D-479), for owners and admins — what was reported, open ones first, newest first, with how many wait and how many for
+  more than 24 hours. Each says whom it is about, the reason, who reported and when, the words as they stood with where they were
+  said, the note, and *Waiting for more than 24 hours* in words, not colour alone. Its buttons delete the message, remove the
+  person (both after a question) or close it without action; what is already so is offered as closing the report. The
+  server's administration has the same list for every workspace, naming each, with **Suspend account** in place of removing.
+  **Report…** is in the menu of a message somebody else wrote and on a profile: a reason, a note if wished, and a sentence saying who
+  reads it and that the person is not told.
 - **Workspace General** — an owner or admin can set whether members may send new Urgent messages (D-337). The switch starts on. A failed save restores the saved choice.
 - **About** (D-248), for everyone — two cards. **Version**: *This server runs* the version it says it runs, and
   *Newest release*, with its number, the day it was published and **View release on GitHub** (another tab), or

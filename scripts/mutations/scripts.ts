@@ -875,6 +875,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/board-rules.test.ts'],
   },
   {
+    id: 'coverage-changed-runs-with-no-database',
+    why: 'the tests that need a database fail one by one, and the figures of what they cover are read as real',
+    file: 'scripts/coverage-changed.ts',
+    find: 'if (missing !== undefined) {',
+    replace: 'if (missing === null) {',
+    tests: ['scripts/coverage-changed.test.ts'],
+  },
+  {
+    id: 'coverage-changed-trusts-a-failed-test',
+    why: 'a test that failed half way leaves a file half covered, and the run says that all is well',
+    file: 'scripts/coverage-changed.ts',
+    find: 'failed ||= ran !== 0;',
+    replace: 'failed ||= ran < 0;',
+    tests: ['scripts/coverage-changed.test.ts'],
+  },
+  {
     id: 'decisions-base-makes-a-full-clone-shallow',
     why: "the base is fetched one commit deep into a developer's full clone, which writes `.git/shallow`: the clone and every worktree sharing it lose their history, and `git pull --ff-only` fails (#1846)",
     file: 'scripts/decisions.ts',

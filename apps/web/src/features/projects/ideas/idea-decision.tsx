@@ -15,6 +15,7 @@ import {
   type IdeaDecision,
   type RevisitIn,
 } from '@purlay/types';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
@@ -32,6 +33,7 @@ import { FieldError, fieldClasses } from '../parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { characters } from '../work-item-text';
 import { useWorkspaceDays } from '../workspace-days';
+import { decisionDraftsOf } from './decision-drafts';
 import { witnessDecision } from './decision-moment';
 import { basedOnOf, decisionOf } from './ideas-model';
 
@@ -124,12 +126,6 @@ interface DecisionBarProps {
   readonly onConvert?: () => void;
 }
 
-/**
- * What was typed for a decision that was sent and not yet taken, by person and idea: it outlives the bar, so a decision the
- * server refused after the person left is there to send again (#2270).
- */
-const sentDrafts = new Map<string, { readonly reason: string; readonly revisitIn: RevisitIn }>();
-
 /** The decision bar: the three choices, or a decided idea's change, and the form a choice opens. */
 export const DecisionBar = ({
   idea,
@@ -145,15 +141,23 @@ export const DecisionBar = ({
   const { shown } = useSingleKeys();
   const fieldId = useId();
   const decided = decisionOf(idea);
-  const draftKey = `${useSession().user.id}/${idea.id}`;
-  const [reason, setReason] = useState(() => sentDrafts.get(draftKey)?.reason ?? '');
+  const drafts = decisionDraftsOf(useQueryClient(), useSession().user.id, idea.id);
+  const basedOn = basedOnOf(idea);
+  // Words written over the decision the idea still holds fill the field; over another one they are only shown, so nobody
+  // overwrites a decision they have not read with what they wrote before it (#2367).
+  const draft = drafts.read();
+  const current = draft?.basedOn === basedOn ? draft : undefined;
+  const words = draft !== undefined && current === undefined ? draft.reason.trim() : '';
+  // Words the decision itself carries were taken, only their answer was lost.
+  const unsent = words === decided?.reason ? '' : words;
+  const [reason, setReason] = useState(() => current?.reason ?? '');
   const [revisitIn, setRevisitIn] = useState<RevisitIn>(
-    () => sentDrafts.get(draftKey)?.revisitIn ?? REVISIT_IN_DEFAULT,
+    () => current?.revisitIn ?? REVISIT_IN_DEFAULT,
   );
   // Typed on after a refusal, the draft follows; before anything is sent the bar alone keeps the words.
-  useEffect(() => {
-    if (sentDrafts.has(draftKey)) sentDrafts.set(draftKey, { reason, revisitIn });
-  }, [draftKey, reason, revisitIn]);
+  const follow = (next: { reason: string; revisitIn: RevisitIn }): void => {
+    if (drafts.read()?.basedOn === basedOn) drafts.keep({ ...next, basedOn });
+  };
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   // A reason is asked for a Sonra and a Hayır, and for any change of a decision (D-450 §6).
@@ -201,7 +205,6 @@ export const DecisionBar = ({
       reasonField.current?.focus();
       return;
     }
-    const basedOn = basedOnOf(idea);
     const request: DecideIdeaRequest =
       choosing === 'do'
         ? { value: 'do', basedOn, ...(trimmed === '' ? {} : { reason: trimmed }) }
@@ -215,13 +218,13 @@ export const DecisionBar = ({
         : null;
     const form = { openAsTaken: false };
     setSaving(true);
-    sentDrafts.set(draftKey, { reason, revisitIn });
+    drafts.keep({ reason, revisitIn, basedOn });
     const saved = await onSave(request, () => {
       form.openAsTaken = decisionForm.current !== null;
     });
     setSaving(false);
     if (!saved) return;
-    sentDrafts.delete(draftKey);
+    drafts.drop();
     reset();
     // A window the person closed or left while it was asked does not come back to close again.
     if (form.openAsTaken) moment?.();
@@ -360,6 +363,7 @@ export const DecisionBar = ({
                     aria-pressed={revisitIn === each}
                     onClick={() => {
                       setRevisitIn(each);
+                      follow({ reason, revisitIn: each });
                     }}
                     // On a phone a third of the width holds no "2 hafta 4 Oca" on one line: the day goes under its span.
                     className={cn(
@@ -378,6 +382,14 @@ export const DecisionBar = ({
               </SegmentTrack>
             </div>
           ) : null}
+          {unsent === '' ? null : (
+            <div id={`${fieldId}-unsent`} className="mb-2 text-meta text-ink-tertiary">
+              <p>{t('projects.ideas.decision.unsent')}</p>
+              <p className="max-h-20 overflow-y-auto break-words whitespace-pre-wrap text-ink-secondary">
+                {unsent}
+              </p>
+            </div>
+          )}
           <textarea
             ref={reasonField}
             id={`${fieldId}-reason`}
@@ -386,10 +398,14 @@ export const DecisionBar = ({
             value={reason}
             aria-required={needsReason || undefined}
             aria-invalid={problem !== null || undefined}
-            aria-describedby={problem === null ? `${fieldId}-note` : `${fieldId}-error`}
+            aria-describedby={cn(
+              unsent !== '' && `${fieldId}-unsent`,
+              problem === null ? `${fieldId}-note` : `${fieldId}-error`,
+            )}
             placeholder={t(`projects.ideas.decision.placeholder.${choosing}`)}
             onChange={(event) => {
               setReason(event.target.value);
+              follow({ reason: event.target.value, revisitIn });
             }}
             className={cn(fieldClasses, 'field-sizing-content h-auto min-h-20 resize-none py-2')}
           />

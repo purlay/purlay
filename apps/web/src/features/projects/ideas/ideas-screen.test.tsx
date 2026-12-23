@@ -12,7 +12,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { holdingAnimations } from '../../../testing/moments';
 import { endMoment, momentPlaying } from '../../../ui/moment';
-import { openIdeas as open, panelOf, press, reasonOf } from '../testing/idea-screen-world';
+import { meAs, openIdeas as open, panelOf, press, reasonOf } from '../testing/idea-screen-world';
 import { aDecision, anIdea } from '../testing/idea-world';
 import { clearToasts, must, settle } from '../testing/project-world';
 
@@ -325,6 +325,115 @@ describe('Fikirler, when the server answers otherwise', () => {
       await settle();
       expect(view.getByText(`Decision on ${ideaKey(idea.number)}: No`)).toBeDefined();
       expect(view.getByRole('button', { name: 'Undo' })).toBeDefined();
+      view.unmount();
+    });
+  });
+
+  describe('a late decision’s reason and notice (#2367)', () => {
+    const idea = anIdea({ title: 'Arada karar verilen', number: 9 });
+    const theirs = aDecision('do');
+    const held = (decidedBy: string | null): Idea => ({
+      ...idea,
+      state: { status: 'decided', decision: { ...theirs, decidedBy } },
+    });
+
+    /** A Hayır refused because a decision by `decidedBy` got there first; the idea is read again with it. */
+    const refused = async (
+      decidedBy: string | null,
+    ): Promise<Awaited<ReturnType<typeof open>>['view']> => {
+      let taken = false;
+      // The Projects toasts are one stack for the page: an earlier test's notice is not this one's.
+      await clearToasts();
+      const { view } = await open(
+        [idea],
+        {
+          idea: () =>
+            Promise.resolve({ idea: taken ? held(decidedBy) : idea, notes: [], events: [] }),
+          decideIdea: () => {
+            taken = true;
+            return Promise.reject(new ApiError(409, 'IDEA_DECISION_CHANGED', 'Changed.'));
+          },
+        },
+        `?idea=${idea.id}`,
+      );
+      await press('h');
+      fireEvent.change(reasonOf(), { target: { value: 'Benim gerekçem' } });
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      return view;
+    };
+
+    test('a person refused by their own earlier decision is not told of somebody else', async () => {
+      const view = await refused(meAs('owner').user.id);
+      expect(view.getByText(/^Your earlier decision was saved/)).toBeDefined();
+      expect(view.queryByText(/^Someone decided meanwhile/)).toBeNull();
+      view.unmount();
+    });
+
+    test('does not fill their decision’s form, and says what the words were written before', async () => {
+      const view = await refused(null);
+      // The choice made stays open, now over their decision.
+      expect(reasonOf().value).toBe('');
+      expect(panelOf().textContent).toContain(
+        'Not sent, written before this decision:Benim gerekçem',
+      );
+      const described = reasonOf().getAttribute('aria-describedby')?.split(' ') ?? [];
+      expect(document.getElementById(described[0] ?? '')?.textContent).toContain('Benim gerekçem');
+      view.unmount();
+    });
+
+    /** A Hayır sent, then the person gone to `path` before the server answers. */
+    const sentThenAt = async (
+      path: string,
+    ): Promise<{
+      view: Awaited<ReturnType<typeof open>>['view'];
+      answer: ReturnType<typeof Promise.withResolvers<IdeaChange>>;
+    }> => {
+      const answer = Promise.withResolvers<IdeaChange>();
+      const { view } = await open([idea], { decideIdea: () => answer.promise }, `?idea=${idea.id}`);
+      await press('h');
+      fireEvent.change(reasonOf(), { target: { value: 'Sohbette zaten var' } });
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+      await act(async () => {
+        view.world.history.push(path);
+        view.world.history.push(`${path}/on`);
+        view.world.history.back();
+        await Promise.resolve();
+      });
+      await settle();
+      return { view, answer };
+    };
+
+    test('from another workspace, names its own and the number, and a refusal has Open', async () => {
+      const { view, answer } = await sentThenAt('/w/beta');
+      answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
+      await settle();
+      const said = view.getByText(/^The decision was not saved\. /).closest('div');
+      expect(said?.textContent).toContain(
+        `${must(meAs('owner').memberships[0]).workspace.name} · ${ideaKey(idea.number)}`,
+      );
+      expect(view.getByRole('button', { name: 'Open' })).toBeDefined();
+      view.unmount();
+    });
+
+    test('says nothing once nobody is signed in', async () => {
+      const { view, answer } = await sentThenAt('/w/acme/elsewhere');
+      // What a sign-out does to the cache, before the answer comes.
+      act(() => {
+        view.world.client.clear();
+      });
+      answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
+      await settle();
+      expect(view.queryByText(/^The decision was not saved/)).toBeNull();
+      view.unmount();
+    });
+
+    test('says nothing of a session that has ended', async () => {
+      const { view, answer } = await sentThenAt('/w/acme/elsewhere');
+      answer.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'));
+      await settle();
+      expect(view.queryByText(/^The decision was not saved/)).toBeNull();
       view.unmount();
     });
   });

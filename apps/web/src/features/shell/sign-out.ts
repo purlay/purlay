@@ -16,11 +16,12 @@ export const useSignOut = (): ((scope: 'here' | 'everywhere') => void) => {
   const { t } = useI18n();
   const { signOut } = useActions();
   const { navigate } = useRoute();
-  const { show } = useToast();
+  const { show, clear } = useToast();
   const describe = useDescribeFailure();
   return (scope) => {
     void signOut(scope).then(
       () => {
+        clear();
         navigate(href('signIn'), { replace: true });
       },
       (error: unknown) => {

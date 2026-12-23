@@ -8,6 +8,7 @@ import { describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { expectNoAxeViolations } from '../testing/axe';
 import { fakeSchedule } from '../testing/fakes';
+import { expectFocusOn } from '../testing/focus';
 import { renderApp } from '../testing/render';
 import { person } from '../testing/user';
 import { Button } from './button';
@@ -50,6 +51,34 @@ describe('the live region', () => {
 });
 
 describe('a toast', () => {
+  test('clear takes every toast and its clock away', () => {
+    const clock = fakeSchedule();
+    const store = createToastStore(clock.schedule);
+    store.getState().show({ message: 'One' });
+    store.getState().show({ message: 'Two' });
+    store.getState().clear();
+    expect(store.getState().toasts).toEqual([]);
+    expect(clock.pending()).toBe(0);
+  });
+
+  test.each(['Undo', 'Dismiss'])(
+    '%s gives the focus back to where it came from, never to the page',
+    async (name) => {
+      const { getByRole } = await renderApp(<Page onUndo={mock()} />);
+      const paste = getByRole('button', { name: 'paste' });
+      await person().click(paste);
+      act(() => {
+        paste.focus();
+      });
+      const button = getByRole('button', { name });
+      act(() => {
+        button.focus();
+      });
+      fireEvent.click(button);
+      expectFocusOn(paste);
+    },
+  );
+
   test('a replacement message stays one keyboard target and keeps its reading pause', () => {
     const clock = fakeSchedule();
     const store = createToastStore(clock.schedule);

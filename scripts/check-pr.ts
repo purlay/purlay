@@ -7,23 +7,27 @@
  * not look reports nothing about the change (`CONTRIBUTING.md` §6.4).
  */
 import { judge, type ChangedFile, linkedIssues } from './check-pull-request';
+import { run, type Run } from './ci-changes';
+import { numberClashes, numbersAddedBy, openClaims, numbersOf } from './decisions';
 
 /**
  * `gh`, with three tries. GitHub answers a 504 now and then — measured while
  * running this against merged pull requests — and a transient error at GitHub
  * must not fail a change; a persistent one still does, loudly.
  */
-const gh = (args: readonly string[]): unknown => {
+const patiently: Run = (command) => {
   let stderr = '';
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const result = Bun.spawnSync(['gh', ...args], { stdout: 'pipe', stderr: 'pipe' });
-    if (result.exitCode === 0) return JSON.parse(result.stdout.toString()) as unknown;
-    stderr = result.stderr.toString();
+    const result = run(command);
+    if (result.exitCode === 0) return result;
+    stderr = result.stderr;
     Bun.sleepSync(attempt * 1_000);
   }
-  console.error(`gh ${args.join(' ')} failed three times:\n${stderr}`);
+  console.error(`${command.join(' ')} failed three times:\n${stderr}`);
   process.exit(1);
 };
+const gh = (args: readonly string[]): unknown =>
+  JSON.parse(patiently(['gh', ...args]).stdout) as unknown;
 
 const number = process.argv[2];
 if (number === undefined || !/^\d+$/.test(number)) {
@@ -63,6 +67,14 @@ const problems = judge(
   },
   issueLabels,
 );
+
+// The other pull requests are read only for one that touches a decision: a call for each that is open.
+if (numbersOf(files.map((file) => file.path)).length > 0) {
+  const pullNumber = Number(number);
+  problems.push(
+    ...numberClashes(pullNumber, numbersAddedBy(pullNumber, patiently), openClaims(patiently)),
+  );
+}
 
 if (problems.length > 0) {
   console.error(`#${number} does not pass:\n${problems.map((p) => `  - ${p}`).join('\n')}`);

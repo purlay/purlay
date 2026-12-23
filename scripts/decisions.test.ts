@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Run } from './ci-changes';
 import {
   CATEGORIES,
   draft,
@@ -23,6 +24,9 @@ import {
   builtOn,
   numbersOf,
   nextNumber,
+  numberClashes,
+  numbersAddedBy,
+  openClaims,
   parseDecision,
   readRecord,
   RECORD,
@@ -105,7 +109,7 @@ describe('the record', () => {
 
   test('is read in number order across categories, and only from the categories', () => {
     expect(readRecord(root).map((decision) => decision.number)).toEqual([1, 2]);
-    expect(nextNumber(readRecord(root))).toBe(3);
+    expect(nextNumber(readRecord(root).map((decision) => decision.number))).toBe(3);
     expect(nextNumber([])).toBe(1);
   });
 
@@ -183,6 +187,69 @@ describe("the repository's own record", () => {
   });
 });
 
+/** GitHub with these files on main and on each open pull request; a path that is not given fails. */
+const github =
+  (main: readonly string[], pulls: Readonly<Record<number, readonly string[]>>): Run =>
+  (command) => {
+    const path = command[3] ?? '';
+    const pull = /pulls\/(\d+)\/files/.exec(path)?.[1];
+    const lines = path.includes('/git/trees/main')
+      ? ['false', ...main]
+      : pull === undefined
+        ? Object.keys(pulls)
+        : pulls[Number(pull)];
+    return lines === undefined
+      ? { exitCode: 1, stdout: '', stderr: 'HTTP 502' }
+      : { exitCode: 0, stdout: lines.join('\n'), stderr: '' };
+  };
+const unreachable: Run = () => ({ exitCode: 1, stdout: '', stderr: 'HTTP 502\n' });
+
+describe('a number another open pull request holds', () => {
+  const claims = openClaims(
+    github([], {
+      7: [`${RECORD}/product/${D}5-one.md`, 'apps/api/src/x.ts'],
+      9: [`${RECORD}/data/${D}5-other.md`, `${RECORD}/data/${D}6-more.md`],
+      11: ['README.md', `elsewhere/${D}5-copy.md`],
+    }),
+  );
+
+  test('is read from the files each adds to the record', () => {
+    expect([...claims]).toEqual([
+      [7, [5]],
+      [9, [5, 6]],
+      [11, []],
+    ]);
+  });
+
+  test('turns down the later of the two, naming the other and a free number', () => {
+    expect(numberClashes(9, [5, 6], claims)).toEqual([
+      expect.stringMatching(/^D-5 is taken by #7, .+ to D-7 /) as string,
+    ]);
+    expect(numberClashes(7, [5], claims)).toEqual([]);
+  });
+
+  test('turns down no pull request for its own number, or one that brings no decision', () => {
+    expect(numberClashes(9, [6], claims)).toEqual([]);
+    expect(numberClashes(12, [], claims)).toEqual([]);
+  });
+
+  test('asks GitHub for files added or renamed, and for no fork', () => {
+    const asked: string[] = [];
+    const listening: Run = (command) => {
+      asked.push(command.join(' '));
+      return { exitCode: 0, stdout: '', stderr: '' };
+    };
+    numbersAddedBy(3, listening);
+    openClaims(listening);
+    expect(asked[0]).toContain('select(.status != "modified" and .status != "removed")');
+    expect(asked[1]).toContain('select(.head.repo.full_name == .base.repo.full_name)');
+  });
+
+  test('is an error, not "none", when GitHub cannot be read', () => {
+    expect(() => openClaims(unreachable)).toThrow('HTTP 502');
+  });
+});
+
 describe('the decision commands', () => {
   const repositoryReadme = '# Purlay\n\nWhy — every decision, one file each.\n';
   const document = (index: string): string => `# Decision record\n\n${index}\n\nKeep this prose.\n`;
@@ -225,7 +292,9 @@ describe('the decision commands', () => {
     const destination = join(RECORD, 'data', `${D}2-second-record.md`);
     const out = spyOn(console, 'log').mockImplementation(() => undefined);
     try {
-      expect(main(['new', 'data', '  Second', 'record  '], root)).toBe(0);
+      expect(
+        main(['new', 'data', '  Second', 'record  '], root, () => undefined, github([], {})),
+      ).toBe(0);
       expect(out).toHaveBeenCalledWith(destination);
       const made = readFileSync(join(root, destination), 'utf8');
       expect(made).toStartWith(`# ${D}2. Second record\n`);
@@ -235,6 +304,33 @@ describe('the decision commands', () => {
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(repositoryReadme);
     } finally {
       out.mockRestore();
+    }
+  });
+
+  test('new goes past what main and the open pull requests hold, and past the branch alone, with a warning, when GitHub is out', () => {
+    const root = repository();
+    const out = spyOn(console, 'log').mockImplementation(() => undefined);
+    const error = spyOn(console, 'error').mockImplementation(() => undefined);
+    const made = (spawn: Run): unknown => {
+      expect(main(['new', 'data', 'Third'], root, () => undefined, spawn)).toBe(0);
+      return out.mock.lastCall?.[0];
+    };
+    const onMain = [`${RECORD}/data/${D}4-landed.md`];
+    try {
+      expect(made(github(onMain, {}))).toBe(join(RECORD, 'data', `${D}5-third.md`));
+      expect(made(github(onMain, { 8: [`${RECORD}/product/${D}9-open.md`] }))).toBe(
+        join(RECORD, 'data', `${D}10-third.md`),
+      );
+      expect(error).not.toHaveBeenCalled();
+      expect(made(unreachable)).toBe(join(RECORD, 'data', `${D}11-third.md`));
+      expect(error).toHaveBeenCalledWith(expect.stringMatching(/^warning: .+HTTP 502$/));
+      // A list GitHub cut short is no answer either.
+      const cut: Run = () => ({ exitCode: 0, stdout: 'true\n', stderr: '' });
+      expect(made(cut)).toBe(join(RECORD, 'data', `${D}12-third.md`));
+      expect(error).toHaveBeenCalledTimes(2);
+    } finally {
+      out.mockRestore();
+      error.mockRestore();
     }
   });
 

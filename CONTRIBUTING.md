@@ -614,9 +614,10 @@ what let it through, not who.
    A decision is a file of its own (`docs/decisions/<category>/D-<n>-….md`, D-345), and the committed index names
    only the categories, so two pull requests that each add a decision merge in either order without a rebase for
    the record (D-423); `bun run decisions:list` prints every decision from the files. Two that amend the same
-   decision still both edit its `*Amended by*` lines, and the second rebases. They can also take one number:
-   `decision:new` takes one past the highest on your branch, so if `main` has moved on or another open pull request
-   (`gh pr list`) already holds that number, rename your file and its heading to the next free one. A gap that leaves is
+   decision still both edit its `*Amended by*` lines, and the second rebases. They can still take one number:
+   `decision:new` goes past what your branch, `main` and every open pull request hold, but sees no branch without a pull
+   request, and only warns when GitHub cannot be read. `check:pr` refuses the later of two open pull requests with one
+   number and names a free one: rename your file, its heading and what cites it. A gap that leaves is
    not an error: the number is the other pull request's, or one that never landed. Two files of one number are, and
    the merge queue refuses whichever lands second. A migration number is still taken in order, which is why only one
    `database` issue is under way at a time.

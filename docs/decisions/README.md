@@ -24,8 +24,9 @@ title (`amends D-n`) and the earlier one carries a note that points back.
 ## Recording a decision
 
 1. `bun run decision:new <category> <title>` makes the next number's file from [`_template.md`](_template.md) in its
-   category, and edits nothing else. The categories are listed below. A number another open pull request already
-   holds is taken by giving the file and its heading the next free one by hand.
+   category, and edits nothing else. The categories are listed below. It goes past the numbers of `main`
+   and of the open pull requests; if two still take one, `check:pr` refuses the later pull request, which renames its
+   file and heading by hand.
 2. Write it as the template asks: what was decided and by whom, why, what was rejected, and the cost of reversing.
 3. If it changes an earlier decision, end its title with `— amends D-x` and add under D-x's title the line
    `*Amended by D-<n>: what changed.*`

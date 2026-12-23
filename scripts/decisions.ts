@@ -5,7 +5,7 @@
  * `docs/decisions/README.md`, between two markers, names the categories alone: a list of every decision is printed
  * from the files on demand, never committed, so two pull requests that each add a decision do not both edit it (D-423).
  *
- *   bun run decision:new <category> <title…>   the next number, from the template, in its category
+ *   bun run decision:new <category> <title…>   the next number no branch, main or open pull request has, from the template
  *   bun run decisions:list                     print every decision by category, with its day and what amended it
  *   bun run decisions:index                    rewrite the README's index of categories
  *   bun run decisions:index -- --check         fail if that index is not what the categories say (CI, via check:docs)
@@ -22,6 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { run, type Run } from './ci-changes';
 
 /** The categories, in the order the index lists them, with what belongs in each. */
 export const CATEGORIES = [
@@ -244,9 +245,68 @@ export const baseNumbers = (ref: string, git: Git = spawnGit): string => {
 export const builtOn = (git: Git = spawnGit): string =>
   /^parent ([0-9a-f]{40})$/m.exec(git(['cat-file', '-p', 'HEAD']) ?? '')?.[1] ?? '';
 
-/** The next number: one past the highest there is. */
-export const nextNumber = (decisions: readonly Decision[]): number =>
-  decisions.reduce((highest, decision) => Math.max(highest, decision.number), 0) + 1;
+/** The next number: one past the highest that is taken. */
+export const nextNumber = (taken: readonly number[]): number => Math.max(0, ...taken) + 1;
+
+const askGitHub = (spawn: Run, path: string, jq: string): string[] => {
+  const done = spawn(['gh', 'api', '--paginate', path, '--jq', jq]);
+  if (done.exitCode !== 0) throw new Error(`${path}: ${done.stderr.trim()}`);
+  return done.stdout.split('\n').filter(Boolean);
+};
+
+/** The decision numbers a pull request brings: of files it adds or renames, not of decisions it amends. */
+export const numbersAddedBy = (pull: number, spawn: Run = run): readonly number[] =>
+  numbersOf(
+    askGitHub(
+      spawn,
+      `repos/{owner}/{repo}/pulls/${String(pull)}/files?per_page=100`,
+      '.[] | select(.status != "modified" and .status != "removed") | .filename',
+    ).filter((path) => path.startsWith(`${RECORD}/`)),
+  );
+
+/**
+ * What each open pull request brings, by its number. A fork's is left out: anybody can open one, and a number in it
+ * would otherwise turn down a change of ours.
+ */
+export const openClaims = (spawn: Run = run): ReadonlyMap<number, readonly number[]> =>
+  new Map(
+    askGitHub(
+      spawn,
+      'repos/{owner}/{repo}/pulls?state=open&per_page=100',
+      '.[] | select(.head.repo.full_name == .base.repo.full_name) | .number',
+    ).map((pull) => [Number(pull), numbersAddedBy(Number(pull), spawn)] as const),
+  );
+
+/** The numbers main has now, which a branch made from an older one does not. */
+const numbersOnMain = (spawn: Run): readonly number[] => {
+  const [truncated, ...paths] = askGitHub(
+    spawn,
+    'repos/{owner}/{repo}/git/trees/main?recursive=1',
+    `.truncated, (.tree[].path | select(startswith("${RECORD}/")))`,
+  );
+  if (truncated !== 'false') throw new Error('main has more files than GitHub lists');
+  return numbersOf(paths);
+};
+
+/**
+ * What is wrong with a pull request's decision numbers beside the other open ones': of two that hold one number, the
+ * later one takes another. The merge queue refuses the second anyway (D-423), after a whole run; this says it first.
+ */
+export const numberClashes = (
+  pull: number,
+  mine: readonly number[],
+  claims: ReadonlyMap<number, readonly number[]>,
+): string[] =>
+  mine.flatMap((number) => {
+    const earlier = [...claims]
+      .filter(([other, theirs]) => other < pull && theirs.includes(number))
+      .map(([other]) => `#${String(other)}`);
+    return earlier.length === 0
+      ? []
+      : [
+          `D-${String(number)} is taken by ${earlier.join(', ')}, which is open and older. Rename the file, its heading and what cites it to D-${String(nextNumber([...mine, ...[...claims.values()].flat()]))} (D-423).`,
+        ];
+  });
 
 /** A new decision's file, from the template, with what `check-docs.py` holds every decision to. */
 export const draft = (number: number, title: string, today: string, record = RECORD): string =>
@@ -255,7 +315,25 @@ export const draft = (number: number, title: string, today: string, record = REC
     .replace('TITLE', title)
     .replace('YYYY-MM-DD', today);
 
-export const main = (argv: readonly string[], root = '.', git: Git = spawnGit): number => {
+/** The branch's numbers, and main's and the open pull requests' when GitHub answers. */
+const takenNumbers = (decisions: readonly Decision[], spawn: Run): readonly number[] => {
+  const here = decisions.map((decision) => decision.number);
+  try {
+    return [...here, ...numbersOnMain(spawn), ...[...openClaims(spawn).values()].flat()];
+  } catch (error) {
+    console.error(
+      `warning: GitHub could not be read, so the number is only the next one of this branch: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return here;
+  }
+};
+
+export const main = (
+  argv: readonly string[],
+  root = '.',
+  git: Git = spawnGit,
+  spawn: Run = run,
+): number => {
   const [command, ...rest] = argv;
   const record = join(root, RECORD);
   const decisions = readRecord(record);
@@ -286,7 +364,7 @@ export const main = (argv: readonly string[], root = '.', git: Git = spawnGit): 
       );
       return 1;
     }
-    const number = nextNumber(decisions);
+    const number = nextNumber(takenNumbers(decisions, spawn));
     const path = join(RECORD, category, fileName(number, slugOf(title)));
     mkdirSync(join(record, category), { recursive: true });
     writeFileSync(

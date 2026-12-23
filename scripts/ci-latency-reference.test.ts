@@ -80,4 +80,10 @@ describe('the commit the latency budgets measure as main, on the same runner (#1
     );
     expect(() => main({ COMMIT: PASSED }, ['--passed'])).toThrow(/PASSED_FILE/);
   });
+
+  test('--passed makes the folder it keeps the commit in: a job that only promotes has none (D-472)', () => {
+    const kept = join(mkdtempSync(join(tmpdir(), 'latency-reference-')), '.budget', 'main-passed');
+    expect(main({ COMMIT: PASSED, PASSED_FILE: kept }, ['--passed'])).toBe(`kept ${PASSED}`);
+    expect(readFileSync(kept, 'utf8')).toBe(`${PASSED}\n`);
+  });
 });

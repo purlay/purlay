@@ -315,6 +315,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-images.test.ts'],
   },
   {
+    id: 'ci-latency-reference-needs-its-folder',
+    why: "a push that promotes the queue's measurements has no `.budget` folder, so main goes red on every one and is not deployed (D-472)",
+    file: 'scripts/ci-latency-reference.ts',
+    find: '  mkdirSync(dirname(file), { recursive: true });\n',
+    replace: '',
+    tests: ['scripts/ci-latency-reference.test.ts'],
+  },
+  {
     id: 'ci-proof-believes-a-chain',
     why: 'a job that only reused a proof is believed as one, and a proof outlives every run that ran it (D-399)',
     file: 'scripts/ci-proof.ts',

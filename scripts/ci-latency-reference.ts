@@ -11,7 +11,8 @@
  *   COMMIT=<sha> PASSED_FILE=<file> bun run ci:latency-reference -- --passed              keep it after a passing push
  */
 import { run, type Run } from './ci-changes';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 /** What GitHub gives as `before` when there was no commit, as on a branch's first push. */
@@ -58,6 +59,8 @@ const keepPassed = (environment: Readonly<Record<string, string | undefined>>): 
   if (file === undefined || file === '')
     throw new Error('PASSED_FILE is unset: nowhere to keep the commit');
   const commit = commitOf(environment['COMMIT'], 'the commit that passed');
+  // A job that only promotes the queue's proof (D-472) has restored nothing, so the folder may not be there.
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${commit}\n`);
   return `kept ${commit}`;
 };

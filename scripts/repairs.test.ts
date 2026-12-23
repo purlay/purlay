@@ -57,6 +57,18 @@ describe('applyRepairs', () => {
     expect(made).toEqual([]);
   });
 
+  test('the refusal says how to have them made, more than one run can make too', () => {
+    expect(() => applied(some(45).repairs)).toThrow('by hand with most_repairs at 45 or more');
+    expect(() => applied(some(250).repairs)).toThrow(
+      'by hand with most_repairs at 100, 3 times: each run makes the next 100',
+    );
+    const { repairs, made } = some(250);
+    expect(applied(repairs, { most: 100 }).at(-1)).toBe(
+      '150 more are left to the next run: 100 is the most',
+    );
+    expect(made).toHaveLength(100);
+  });
+
   test('what the next run finds again is made up to the limit, and the rest is left to it', () => {
     const { repairs, made } = some(3);
     expect(applied(repairs, { most: 2, leaveRest: true })).toEqual([

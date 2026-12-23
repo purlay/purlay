@@ -369,17 +369,28 @@ export const deleteLabel = (label: string): void => {
   gh(['api', '-X', 'DELETE', `repos/${OWN}/labels/${encodeURIComponent(label)}`]);
 };
 
-/** The last daily runs that GitHub started by itself and that have ended, the newest first. */
-export const fetchDailyRuns = (): { readonly id: string; readonly at: string }[] =>
+interface EndedRun {
+  readonly id: string;
+  readonly at: string;
+  readonly byHand: boolean;
+}
+
+const endedRuns = (event: 'schedule' | 'workflow_dispatch'): EndedRun[] =>
   gh([
     'api',
-    `repos/${OWN}/actions/workflows/board.yml/runs?event=schedule&status=completed&per_page=3`,
+    `repos/${OWN}/actions/workflows/board.yml/runs?event=${event}&status=completed&per_page=3`,
     '--jq',
-    '.workflow_runs[] | {id: (.id | tostring), at: .created_at}',
+    '.workflow_runs[] | {id: (.id | tostring), at: .created_at, byHand: (.event == "workflow_dispatch")}',
   ])
     .split('\n')
     .filter((line) => line !== '')
-    .map((line) => JSON.parse(line) as { readonly id: string; readonly at: string });
+    .map((line) => JSON.parse(line) as EndedRun);
+
+/** The last runs of the daily work that have ended, by GitHub's clock or by hand, the newest first. */
+export const fetchDailyRuns = (): EndedRun[] =>
+  [...endedRuns('schedule'), ...endedRuns('workflow_dispatch')].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at),
+  );
 
 export const fetchJobs = (run: string): Job[] =>
   gh([

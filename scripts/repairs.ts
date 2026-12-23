@@ -30,6 +30,12 @@ export const mostRepairs = (said: string | undefined): number => {
   return Number(said);
 };
 
+/**
+ * Whether so many repairs are too many to make any of them. Somebody who asked for the highest limit has seen the list, so
+ * then the first are made and the others left to the next run: a list longer than that could never be done otherwise.
+ */
+export const areTooMany = (count: number, most: number): boolean => count > most && most < HIGHEST;
+
 interface Applying {
   readonly dryRun: boolean;
   readonly most: number;
@@ -41,14 +47,19 @@ interface Applying {
   readonly leaveRest?: boolean;
 }
 
+const howToMake = (count: number): string =>
+  count <= HIGHEST
+    ? `most_repairs at ${String(count)} or more`
+    : `most_repairs at ${String(HIGHEST)}, ${String(Math.ceil(count / HIGHEST))} times: each run makes the next ${String(HIGHEST)}`;
+
 /** Makes each repair. One that fails keeps no other waiting: they are all named in the error at the end. */
 export const applyRepairs = (
   repairs: readonly Repair[],
   { dryRun, most, say: tell, leaveRest = false }: Applying,
 ): void => {
-  if (repairs.length > most && !leaveRest) {
+  if (!leaveRest && areTooMany(repairs.length, most)) {
     throw new Error(
-      `${String(repairs.length)} repairs in one run, and ${String(most)} is the most: none is made. If they are right, start the board workflow by hand with a higher limit.\n${repairs.map(({ what }) => `- ${what}`).join('\n')}`,
+      `${String(repairs.length)} repairs in one run, and ${String(most)} is the most: none is made. If they are right, start the board workflow by hand with ${howToMake(repairs.length)}.\n${repairs.map(({ what }) => `- ${what}`).join('\n')}`,
     );
   }
   const failed: string[] = [];

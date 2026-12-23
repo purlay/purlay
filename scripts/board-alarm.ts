@@ -37,12 +37,13 @@ scheduled one of the last two days, GitHub does not start it: look whether the w
 
 orLater(() => {
   const now = new Date();
-  const scheduled = fetchDailyRuns()
+  const before = fetchDailyRuns()
     .filter(({ id }) => id !== run)
-    .map(({ id, at }) => ({ at, jobs: fetchJobs(id) }));
+    .map(({ id, at, byHand }) => ({ at, byHand, jobs: fetchJobs(id) }));
+  const byHand = process.env['GITHUB_EVENT_NAME'] === 'workflow_dispatch';
   const runs = isDailyRun()
-    ? [{ at: now.toISOString(), jobs: fetchJobs(run) }, ...scheduled]
-    : scheduled;
+    ? [{ at: now.toISOString(), byHand, jobs: fetchJobs(run) }, ...before]
+    : before;
   const open = fetchOwnOpenIssue(TITLE);
   const action = alarmFor({ runs, now, open });
 

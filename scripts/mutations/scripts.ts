@@ -35,6 +35,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/board-alarm.test.ts'],
   },
   {
+    id: 'board-alarm-forgets-a-run-by-hand',
+    why: 'the board is repaired and run by hand, and the next issue opens the alarm that run had closed (D-474)',
+    file: 'scripts/board-alarm-run.ts',
+    find: '!run.byHand || isDone(run)',
+    replace: '!run.byHand',
+    tests: ['scripts/board-alarm.test.ts'],
+  },
+  {
     id: 'board-alarm-misses-a-job-out-of-time',
     why: 'a daily run that runs out of time every day is taken for one that gave way, and no issue says that the board stopped (D-474)',
     file: 'scripts/board-alarm-run.ts',
@@ -134,8 +142,8 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'board-makes-more-repairs-than-its-limit',
     why: 'something read wrong is repaired on every issue at once, with nobody asked (D-474)',
     file: 'scripts/repairs.ts',
-    find: 'if (repairs.length > most && !leaveRest) {',
-    replace: 'if (repairs.length < 0) {',
+    find: 'count > most && most < HIGHEST',
+    replace: 'count < 0',
     tests: ['scripts/repairs.test.ts'],
   },
   {

@@ -9,8 +9,10 @@ the type size, so a heading of one size was drawn tighter in Projects than in Ch
 
 1. **`font-sans` is Inter's variable cut** in every module. `font-work` is removed: it had become the same family under a second name.
    The Projects text styles read `font-sans`.
-2. **The page sets `cv11` alone, with `font-optical-sizing: auto`**, as Projects did. `ss03` goes, so quotes and commas take the
-   shape they have in Projects; `calt` was on by default. Kerning, smoothing and the type scale stay.
+2. **The page sets `font-optical-sizing: auto` and no `font-feature-settings`.** `cv11` and `ss03`, which D-362 and Projects'
+   design ask for, never drew anything: the subset files served, in both cuts, carry neither (their `GSUB` tables hold `calt`,
+   `ccmp`, `dnom`, `frac`, `locl`, `numr`, `pnum` and `tnum`), and `calt` is on by default. No letter changes its shape by
+   this. Kerning, smoothing and the type scale stay.
 3. **The six static files are deleted.** Turkish letters come from the variable cut's Latin Extended file.
 
 **What it costs.** Fonts on a first visit, cold cache:

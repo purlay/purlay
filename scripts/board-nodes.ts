@@ -4,7 +4,7 @@
  * The board, a "blocked by" link and a pull request can each name an issue of another of the organization's
  * repositories, and issue numbers repeat between them. So a number counts only with its repository.
  */
-import type { Stage } from './board-rules';
+import type { BoardIssue, Stage } from './board-rules';
 
 interface Repository {
   readonly nameWithOwner: string;
@@ -23,13 +23,54 @@ export interface PullNode {
   };
 }
 
+export const UNREADABLE_BLOCKER = 'a blocker that cannot be read';
+
+/** One issue of GitHub's REST list, cut down to what the board needs (`ISSUE_ROW` in `board-github.ts`). */
+export interface IssueRow {
+  readonly number: number;
+  readonly title: string;
+  readonly state: 'open' | 'closed';
+  readonly updatedAt: string;
+  readonly type: string | null;
+  readonly milestone: string | null;
+  readonly labels: readonly string[];
+  readonly assignees: readonly string[];
+  /** The organization's fields that have a value; null is the value of one that is no single choice. */
+  readonly fields: readonly { readonly name: string; readonly value: string | null }[];
+  /** How many open issues it is blocked by. The list does not say which. */
+  readonly openBlockers: number;
+}
+
+export const issueOf = (
+  row: IssueRow,
+  waitsOn: readonly string[],
+  closing: readonly number[],
+): BoardIssue => {
+  const field = (name: string): string | null =>
+    row.fields.find((candidate) => candidate.name === name)?.value ?? null;
+  return {
+    number: row.number,
+    title: row.title,
+    state: row.state === 'open' ? 'OPEN' : 'CLOSED',
+    type: row.type,
+    priority: field('Priority'),
+    effort: field('Effort'),
+    milestone: row.milestone,
+    labels: row.labels,
+    assignees: row.assignees,
+    waitsOn: waitsOn.length === 0 && row.openBlockers > 0 ? [UNREADABLE_BLOCKER] : waitsOn,
+    closingPullRequests: closing,
+    updatedAt: row.updatedAt,
+  };
+};
+
 /**
  * The open blockers as a person writes them: `#5`, or `purlay/purlay-apple#5` for another repository's. GitHub gives
  * null for one the token may not see: whether that one is open is not known, so the issue waits.
  */
 export const waitsOnOf = (blockers: readonly (BlockerNode | null)[], own: string): string[] =>
   blockers.flatMap((blocker) => {
-    if (blocker === null) return ['a blocker that cannot be read'];
+    if (blocker === null) return [UNREADABLE_BLOCKER];
     if (blocker.state !== 'OPEN') return [];
     const { nameWithOwner } = blocker.repository;
     const number = `#${String(blocker.number)}`;
@@ -58,7 +99,7 @@ export interface Card {
 }
 
 export type CardChange =
-  | { readonly kind: 'add'; readonly number: number; readonly want: Stage }
+  | { readonly kind: 'add'; readonly number: number; readonly want: Stage | null }
   | { readonly kind: 'set'; readonly item: string; readonly want: Stage | 'Done' }
   | { readonly kind: 'clear'; readonly item: string };
 
@@ -79,7 +120,7 @@ export const cardChanges = (
     return [want === null ? { kind: 'clear', item } : { kind: 'set', item, want }];
   });
   const missing = [...stages].flatMap(([number, want]): CardChange[] =>
-    want === null || held.has(number) ? [] : [{ kind: 'add', number, want }],
+    held.has(number) ? [] : [{ kind: 'add', number, want }],
   );
   return [...onTheBoard, ...missing];
 };

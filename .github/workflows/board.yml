@@ -10,10 +10,11 @@
 # Two things matter for safety. The scripts run from the default branch, never from the pull request's
 # own code, because this job holds a token that can write the board; an issue's text is data, and no
 # expression of it is written into a shell. And GITHUB_TOKEN cannot see an organization's Project, so
-# BOARD_TOKEN is a secret the owner adds (docs/runbooks/board-token.md); without it the apply step is
-# skipped and `bun run queue -- --apply` is run locally. Everything else here uses the workflow's own token.
-# The scripts import nothing but each other and Bun, so nothing is installed: the token is in the one step
-# that writes the board and in no step that runs a package's code.
+# the board's calls use a token of the organization's own GitHub App, made for the run and revoked after it
+# (docs/runbooks/board-app.md); until the App is set up the step is skipped and `bun run queue -- --apply` is
+# run locally. Everything else here uses the workflow's own token. The scripts import nothing but each other
+# and Bun, so nothing is installed: the token is in the one step that writes the board and in no step that
+# runs a package's code.
 name: board
 
 on:
@@ -39,6 +40,8 @@ on:
   schedule:
     # Daily, after the night's merges and releases. Events cover the rest.
     - cron: '41 4 * * *'
+  # What the daily run does, now: after the App is set up, or a fault is mended.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,7 +51,7 @@ jobs:
     # A fork's and Dependabot's runs are given no secret, so they could not write the board. They do not
     # start: one would take the place of a waiting run that can.
     if: >-
-      github.event_name == 'schedule' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' &&
        contains(fromJSON('["opened","assigned","unassigned","closed","reopened","typed","untyped"]'), github.event.action)) ||
       (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' &&
@@ -66,7 +69,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      HAS_BOARD_TOKEN: ${{ secrets.BOARD_TOKEN != '' }}
+      HAS_BOARD_APP: ${{ secrets.BOARD_APP_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,19 +94,30 @@ jobs:
             fi
           done
 
+      # For this repository and the organization's projects, whatever else the App may be given one day.
+      - name: A token for the board
+        id: board
+        if: env.HAS_BOARD_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOARD_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOARD_APP_PRIVATE_KEY }}
+          permission-issues: read
+          permission-organization-projects: write
+
       - name: Write the stages to the board
-        if: env.HAS_BOARD_TOKEN == 'true'
+        if: env.HAS_BOARD_APP == 'true'
         env:
-          # The issues are read with the workflow's token; the secret is used on the board's calls alone.
+          # The issues are read with the workflow's token; the App's is used on the board's calls alone.
           GH_TOKEN: ${{ github.token }}
-          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          BOARD_TOKEN: ${{ steps.board.outputs.token }}
         run: bun run queue -- --apply
 
   # What any open issue lacks, when an issue changes and once a day (one made with the workflow's token,
   # as the weekly mutation run's is, starts no event).
   complete:
     if: >-
-      github.event_name == 'schedule' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' &&
        !contains(fromJSON('["assigned","unassigned","closed"]'), github.event.action))
     # One at a time, or two could each find no comment and both add one. Every run looks at every open
@@ -133,7 +147,7 @@ jobs:
   # A version that is out has its milestone closed, unless an issue is still open in it: then the run says
   # so and leaves it. Daily and not after `deploy`, which succeeds on every push and publishes on few.
   milestones:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

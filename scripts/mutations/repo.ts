@@ -93,10 +93,10 @@ export const REPO: readonly Mutation[] = [
   },
   {
     id: 'board-workflow-reads-issues-with-the-secret',
-    why: "the secret that writes the board stands in for the workflow's token, so it needs the repository's permissions as well (D-474)",
+    why: "the App's token that writes the board stands in for the workflow's, so the App needs the repository's permissions as well (D-474)",
     file: '.github/workflows/board.yml',
-    find: 'GH_TOKEN: ${{ github.token }}\n          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}',
-    replace: 'GH_TOKEN: ${{ secrets.BOARD_TOKEN }}',
+    find: 'GH_TOKEN: ${{ github.token }}\n          BOARD_TOKEN: ${{ steps.board.outputs.token }}',
+    replace: 'GH_TOKEN: ${{ steps.board.outputs.token }}',
     tests: ['scripts/board-workflow.test.ts'],
   },
   {

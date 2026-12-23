@@ -29,8 +29,15 @@ const job = (name: string): string => {
 };
 
 describe('board workflow', () => {
-  test('runs on issue and pull request events and once a day, and on nothing else', () => {
-    expect(keysUnder('on', 2)).toEqual(['issues', 'pull_request', 'schedule']);
+  test('started by hand, it does what the daily run does', () => {
+    for (const name of ['stages', 'complete', 'milestones'])
+      expect(job(name)).toContain(
+        "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
+      );
+  });
+
+  test('runs on issue and pull request events, once a day and by hand, and on nothing else', () => {
+    expect(keysUnder('on', 2)).toEqual(['issues', 'pull_request', 'schedule', 'workflow_dispatch']);
   });
 
   test('watches the issue events that move a stage or change what an issue lacks, and no other', () => {
@@ -73,10 +80,10 @@ describe('board workflow', () => {
         /timeout-minutes: 10\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n/,
       );
     }
-    expect(text.match(/\w+: write$/gm)).toEqual([
-      'issues: write',
-      'issues: write',
-      'issues: write',
+    expect([...text.matchAll(/^ {6}([\w-]+): write$/gm)].map((match) => match[1])).toEqual([
+      'issues',
+      'issues',
+      'issues',
     ]);
   });
 
@@ -90,13 +97,21 @@ describe('board workflow', () => {
     expect(text).not.toContain('github.head_ref');
   });
 
-  test('the board is written only when the secret exists', () => {
-    expect(text).toContain("if: env.HAS_BOARD_TOKEN == 'true'");
-    expect(text).toContain(' BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}');
+  test('the board is written only when the App is set up, with a token made for the run', () => {
+    expect(text.match(/if: env\.HAS_BOARD_APP == 'true'/g)).toHaveLength(2);
+    expect(text).toContain(' BOARD_TOKEN: ${{ steps.board.outputs.token }}');
   });
 
-  test('the secret is not the token the issues are read with, so it needs none of the repository', () => {
-    expect(text).not.toContain('GH_TOKEN: ${{ secrets.');
+  test("the App's token may write the projects and read issues, whatever the App itself may do", () => {
+    expect(text.match(/permission-[\w-]+: \w+/g)).toEqual([
+      'permission-issues: read',
+      'permission-organization-projects: write',
+    ]);
+  });
+
+  test("the App's token is not the one the issues are read with", () => {
+    for (const line of lines.filter((l) => l.includes('GH_TOKEN:')))
+      expect(line.trim()).toBe('GH_TOKEN: ${{ github.token }}');
     const calls = readFileSync(join(import.meta.dir, 'board-github.ts'), 'utf8');
     const touchesTheBoard = calls
       .split(/(?=graphql\(|connection<)/)
@@ -105,10 +120,10 @@ describe('board workflow', () => {
     for (const call of touchesTheBoard) expect(call).toContain('boardEnv()');
   });
 
-  test('the token itself is in the one step that writes the board, not in the job or in an install', () => {
-    const at = text.indexOf('    steps:');
-    expect(text.slice(0, at)).not.toContain('${{ secrets.BOARD_TOKEN }}');
-    expect(text.slice(at).match(/\$\{\{ secrets\.BOARD_TOKEN \}\}/g)).toHaveLength(1);
+  test('the key is in the one step that asks for the token, not in the job or in an install', () => {
+    expect(text.match(/\$\{\{ secrets\./g)).toHaveLength(2);
+    expect(text).toContain("HAS_BOARD_APP: ${{ secrets.BOARD_APP_PRIVATE_KEY != '' }}");
+    expect(text).toContain('          private-key: ${{ secrets.BOARD_APP_PRIVATE_KEY }}\n');
     expect(text).not.toContain('bun install');
   });
 
@@ -168,7 +183,6 @@ describe('board workflow', () => {
   });
 
   test('the milestones of released versions are closed once a day, with nothing but the own token', () => {
-    expect(job('milestones')).toContain("    if: github.event_name == 'schedule'\n");
     expect(job('milestones')).toContain('GH_TOKEN: ${{ github.token }}');
     expect(job('milestones')).not.toContain('secrets.');
     expect(job('milestones')).toContain('run: bun run release:milestone\n');

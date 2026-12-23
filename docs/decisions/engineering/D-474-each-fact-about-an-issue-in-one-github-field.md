@@ -35,7 +35,8 @@ rewritten as things change, which notifies nobody, and only the workflow's own c
 
 **A number counts only with its repository.** The organization's repositories share the board, and a "blocked by" link or a pull
 request can name an issue of any of them. Only this repository's cards are written. An open blocker elsewhere keeps an issue
-waiting and is named in full (`purlay/purlay-apple#5`). An issue made an epic loses the stage its card showed.
+waiting and is named in full (`purlay/purlay-apple#5`). An open issue the board does not hold is added, an epic too; an epic's card
+shows no stage, and an issue made an epic loses the one its card showed.
 
 **A released version's milestone is closed** by the board workflow's daily run (`bun run release:milestone`). `deploy` succeeds on
 every push and publishes on few, so following it would be some ninety runs a day for nothing. A milestone with an open issue stays
@@ -51,19 +52,31 @@ carried it. A claim still names the work under way in the same area, and still r
 goes: nothing has read it since the line budget was removed (D-74), and how big an issue is, is its Effort. `ci` is cross-cutting,
 as `infra`, `testing` and `security` are.
 
-**The workflow's token reads, and a secret of one permission writes the board** (`docs/runbooks/board-token.md`). Measured on a
-runner with `issues: write`: `GITHUB_TOKEN` reads an issue's type, Priority, Effort and blockers, and does not see the project. That a
-fine-grained token with the organization's "Projects: Read and write" is enough is GitHub's documentation, not our measurement.
+**The workflow's token reads, and a GitHub App of the organization writes the board** (`docs/runbooks/board-app.md`). Measured on a
+runner with `issues: write`: `GITHUB_TOKEN` reads an issue's type, Priority, Effort and blockers, and does not see the project. The App
+may write the organization's projects and read this repository's issues. Its token is made for one run and revoked after it. A person's
+token would expire, would stop with the person, and would spend that person's hourly allowance. That these permissions are
+enough is GitHub's documentation, not our measurement.
+
+**The board is read cheaply.** The issues come from GitHub's REST list, a hundred a request with every field and the count of open
+blockers; one GraphQL query then names the blockers of the issues that have any. Measured with 190 open issues and 199 cards: an
+update cost 12 GraphQL points, 9 of them for the issues, and now costs 5 and 3 REST requests. The board's 3 are the App's, the rest
+the workflow's own, whose hourly allowance on our plan is 10,000 points and 15,000 requests.
+Only a card that shows the wrong stage is written, and a run waiting behind another is replaced by the next, so a burst of
+events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the workflow's run says so and ends
+well: what is written is right, and the next run derives the rest. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
+points were left while calls were refused. Any other refusal is red.
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,
 so no secret would be needed. But it has no Ready, its values and names may still change, and GitHub moves it by itself: taking #2294 made it
-Todo while the board said In progress, and writing the board did not change it. A GitHub App for the board: it does not expire with a person's token, for a private key to keep and one more action holding it. Making the
+Todo while the board said In progress, and writing the board did not change it. The App without a private key, by the workflow's own identity (OIDC): nothing would have to be kept, but it is in
+public preview, and it trusts a workflow file on one branch, which a pull request's event is not. Making the
 check a red run: the missing milestone is not the fault of whoever's event started it. Reading labels out of a form's answer: a
 choice in a form is a hint, and the maintainer who reads the issue knows better.
 
 **What would remove the secret.** GitHub's own issue status, once it has left preview, has a value for Ready (or Todo can stand for
 it), is no longer moved by GitHub against ours when somebody takes an issue, and is what the board shows. The stages would then be
-written with the workflow's token and `BOARD_TOKEN` deleted.
+written with the workflow's token and the App deleted. Before that, OIDC out of preview would replace the App's key.
 
 **Cost.** GitHub starts no workflow when a "blocked by" link changes, so the board learns of it at the next event or the daily run.
 `bun run claim` reads the links themselves, so it is never late. The issue's page also shows GitHub's own status, which nothing here

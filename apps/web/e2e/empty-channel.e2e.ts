@@ -1,0 +1,198 @@
+/**
+ * Nothing here yet, in Chat's own places (#2351): an empty channel as each person who can stand before one meets it, a channel
+ * archived while it is open, and the channels to browse with none left. Over real people and the real server, at a desk's size
+ * and a phone's, because who may write and who may make a channel are the server's to say.
+ */
+import type { Locator, Page } from '@playwright/test';
+import type { Channel } from '@purlay/types';
+import { expect, test, workspaceFor, type Newcomer } from './fixtures';
+import { admitGuest } from './guest-fixture';
+import { openNav, skipReleaseNotes } from './support';
+
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const;
+
+const pageOf = async (person: Newcomer): Promise<Page> => {
+  const page = await person.page();
+  await skipReleaseNotes(page.context());
+  return page;
+};
+
+const makeChannel = (owner: Newcomer, workspaceId: string, name: string): Promise<Channel> =>
+  owner.api.post(`/api/workspaces/${workspaceId}/channels`, { name });
+
+/** From the keyboard: Safari does not focus a button that is clicked, so after a click there is no focus to give back. */
+const pressEnterOn = async (opener: Locator): Promise<void> => {
+  await opener.focus();
+  await opener.press('Enter');
+};
+
+const expectNoSidewaysScroll = async (page: Page): Promise<void> => {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+};
+
+test('an empty channel says to each person what they can do there, and an archived one what happened @look', async ({
+  newcomer,
+  world,
+  expectNoAxe,
+}) => {
+  const owner = await newcomer('empty-owner');
+  const member = await newcomer('empty-member');
+  const guest = await newcomer('empty-guest');
+  const workspace = await workspaceFor(owner, member);
+  const fresh = await makeChannel(owner, workspace.id, 'fresh');
+  const news = await makeChannel(owner, workspace.id, 'news');
+  await owner.api.patch(`/api/channels/${news.id}`, { onlyAdminsPost: true });
+  await member.api.join(news.id);
+  const shared = await makeChannel(owner, workspace.id, 'shared-with-guests');
+  await owner.api.say(shared.id, 'Written before the guest came');
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [shared.id]);
+
+  const ownerPage = await pageOf(owner);
+  const memberPage = await pageOf(member);
+  const guestPage = await pageOf(guest);
+  for (const { page, channel, words, composer } of [
+    { page: ownerPage, channel: fresh, words: /^This channel is new\./, composer: true },
+    { page: memberPage, channel: fresh, words: /^Join the channel to write/, composer: false },
+    { page: memberPage, channel: news, words: /^What the owners and admins post/, composer: false },
+    { page: guestPage, channel: shared, words: /^As a guest you see only what is/, composer: true },
+  ]) {
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await page.goto(`/w/${workspace.slug}/c/${channel.id}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'No messages yet' })).toBeVisible();
+      await expect(page.getByText(words)).toBeVisible();
+      await expect(page.getByRole('textbox', { name: /^Message / })).toHaveCount(composer ? 1 : 0);
+      await expectNoSidewaysScroll(page);
+      await expectNoAxe(page.getByRole('main'));
+    }
+  }
+  await expect(guestPage.getByText('Written before the guest came')).toHaveCount(0);
+
+  // The first message takes its place.
+  await owner.api.say(news.id, 'The first of the news');
+  await memberPage.goto(`/w/${workspace.slug}/c/${news.id}`);
+  await expect(memberPage.getByText('The first of the news')).toBeVisible();
+  await expect(memberPage.getByRole('heading', { name: 'No messages yet' })).toHaveCount(0);
+
+  await owner.api.del(`/api/channels/${news.id}`);
+  await expect(
+    memberPage.getByRole('heading', { level: 1, name: 'This channel was archived' }),
+  ).toBeVisible();
+  await expectNoAxe(memberPage.getByRole('main'));
+});
+
+test('in a window too low for it, the top of an empty channel can still be scrolled to', async ({
+  newcomer,
+}) => {
+  const owner = await newcomer('low-owner');
+  const workspace = await workspaceFor(owner);
+  const fresh = await makeChannel(owner, workspace.id, 'fresh');
+  const page = await pageOf(owner);
+  await page.setViewportSize({ width: 390, height: 380 });
+  await page.goto(`/w/${workspace.slug}/c/${fresh.id}`);
+  const state = page.getByRole('main').locator('section').filter({ hasText: 'No messages yet' });
+  await expect(state).toBeVisible();
+  // The room between the header and the composer is there, and shorter than what it holds.
+  const { room, needed } = await state.evaluate((section) => ({
+    room: section.parentElement?.parentElement?.clientHeight ?? 0,
+    needed: section.clientHeight,
+  }));
+  expect(room).toBeGreaterThan(40);
+  expect(room).toBeLessThan(needed);
+  const tile = state.locator('span').first();
+  await tile.scrollIntoViewIfNeeded();
+  await expect(tile).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('textbox', { name: /^Message / })).toBeInViewport();
+});
+
+for (const size of SIZES) {
+  test(`with no channel left to join, New channel opens, and leaving it returns to Browse channels, ${String(size.width)} wide`, async ({
+    newcomer,
+  }) => {
+    const owner = await newcomer('browse-owner');
+    const workspace = await workspaceFor(owner);
+    const fresh = await makeChannel(owner, workspace.id, 'fresh');
+    const page = await pageOf(owner);
+    await page.setViewportSize(size);
+    await page.goto(`/w/${workspace.slug}/c/${fresh.id}`);
+    const opener = (await openNav(page)).getByRole('button', { name: 'Browse channels' });
+    const browser = page.getByRole('dialog', { name: 'Browse channels' });
+    const form = page.getByRole('dialog', { name: 'New channel' });
+    const name = form.getByRole('textbox', { name: 'Name' });
+
+    const toTheForm = async (): Promise<void> => {
+      await pressEnterOn(opener);
+      await expect(browser.getByRole('heading', { name: 'Nothing to join' })).toBeVisible();
+      await pressEnterOn(browser.getByRole('button', { name: 'New channel' }));
+      await expect(name).toBeFocused();
+      await expect(browser).toHaveCount(0);
+      // Typed at once: the dialog that closed has nothing left to take from it.
+      await name.pressSequentially('from-browse');
+      await expect(name).toHaveValue('from-browse');
+    };
+
+    for (const leave of [
+      (): Promise<void> => page.keyboard.press('Escape'),
+      (): Promise<void> => pressEnterOn(form.getByRole('button', { name: 'Cancel' })),
+      (): Promise<void> => pressEnterOn(form.getByRole('button', { name: 'Close', exact: true })),
+    ]) {
+      await toTheForm();
+      await leave();
+      await expect(form).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+
+    await toTheForm();
+    await name.press('Enter');
+    await expect(
+      page.getByRole('heading', { level: 1 }).getByRole('button', { name: 'from-browse' }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message from-browse' })).toBeVisible();
+  });
+}
+
+test('a guest is offered no channel to make, and a long search with no match stays in the window @look', async ({
+  newcomer,
+  world,
+  expectNoAxe,
+}) => {
+  const owner = await newcomer('match-owner');
+  const member = await newcomer('match-member');
+  const guest = await newcomer('match-guest');
+  const workspace = await workspaceFor(owner, member);
+  const shared = await makeChannel(owner, workspace.id, 'shared-with-guests');
+  // Past eight there is a field to find one in.
+  for (let index = 0; index < 9; index++) {
+    await makeChannel(owner, workspace.id, `region-${String(index)}`);
+  }
+  await member.api.join(shared.id);
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [shared.id]);
+
+  const guestPage = await pageOf(guest);
+  await guestPage.goto(`/w/${workspace.slug}/c/${shared.id}`);
+  const guestNav = await openNav(guestPage);
+  await expect(guestNav.getByRole('button', { name: 'Browse channels' })).toBeVisible();
+  await expect(guestNav.getByRole('button', { name: 'New channel' })).toHaveCount(0);
+  await pressEnterOn(guestNav.getByRole('button', { name: 'Browse channels' }));
+  const none = guestPage.getByRole('dialog', { name: 'Browse channels' });
+  await expect(none.getByText(/^As a guest you see only the channels/)).toBeVisible();
+  await expect(none.getByRole('button', { name: 'New channel' })).toHaveCount(0);
+  await expectNoAxe(none);
+
+  const page = await pageOf(member);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/w/${workspace.slug}/c/${shared.id}`);
+  await pressEnterOn((await openNav(page)).getByRole('button', { name: 'Browse channels' }));
+  const dialog = page.getByRole('dialog', { name: 'Browse channels' });
+  await dialog.getByRole('searchbox', { name: 'Find a channel' }).fill('nowhere'.repeat(30));
+  await expect(dialog.getByRole('status')).toContainText('No channel matches');
+  expect(await dialog.evaluate((root) => root.scrollWidth - root.clientWidth)).toBe(0);
+  await expectNoAxe(dialog);
+});

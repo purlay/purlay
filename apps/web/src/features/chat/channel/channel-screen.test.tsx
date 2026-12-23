@@ -15,6 +15,7 @@ import {
   ME,
   aChannel,
   aMessage,
+  aSession,
   someChannels,
   messageIdAt,
   openQuestionsOf,
@@ -100,6 +101,49 @@ describe('an empty channel', () => {
     const view = await mountChannel({ messages: page([]) });
     expect(view.getByRole('heading', { name: 'No messages yet' })).toBeDefined();
     expect(view.getByText(/Say what it is for/)).toBeDefined();
+    await expectNoAxeViolations(view.container);
+    view.unmountAll();
+  });
+
+  test.each([
+    [
+      'to somebody who has not joined, that joining is the way to write',
+      { state: null },
+      { kind: 'member' },
+      'Join the channel to write the first message.',
+    ],
+    [
+      'to a member of an announcement channel, who writes in it',
+      { onlyAdminsPost: true },
+      { kind: 'member' },
+      'What the owners and admins post shows up here.',
+    ],
+    [
+      'to a guest, that what was sent before is not shown',
+      {},
+      { kind: 'guest', historySince: '2026-12-01T00:00:00.000Z', expiresAt: null },
+      'As a guest you see only what is sent after you joined.',
+    ],
+  ] as const)('says %s, and points at no composer', async (_what, channel, access, sentence) => {
+    const session = aSession();
+    const view = await mountChannel({
+      channels: [aChannel(IDS.api, 'api', channel)],
+      messages: page([]),
+      api: {
+        me: () =>
+          Promise.resolve({
+            ...session,
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role: 'member' as const,
+              access,
+            })),
+          }),
+      },
+    });
+    expect(view.getByRole('heading', { level: 2, name: 'No messages yet' })).toBeDefined();
+    expect(view.getByText(sentence)).toBeDefined();
+    expect(view.queryByText(/composer below|This channel is new/)).toBeNull();
     await expectNoAxeViolations(view.container);
     view.unmountAll();
   });

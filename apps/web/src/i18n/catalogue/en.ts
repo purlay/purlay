@@ -927,6 +927,8 @@ export const en = {
   'browse.loading': 'Loading channels',
   'browse.empty.title': 'Nothing to join',
   'browse.empty.body': 'You are in every public channel there is.',
+  'browse.empty.guest':
+    'As a guest you see only the channels you were added to. An admin can add you to others.',
   'browse.error.title': 'Couldn’t load channels',
   'browse.error.body': 'The server did not answer. Try again.',
   'workspace.none.title': 'You are not in a workspace yet',
@@ -4152,6 +4154,9 @@ export const en = {
   'state.feed.empty.title': 'No messages yet',
   'state.feed.empty.body':
     'This channel is new. Say what it is for in the first message; the composer below is ready.',
+  'state.feed.empty.reader': 'What the owners and admins post shows up here.',
+  'state.feed.empty.visitor': 'Join the channel to write the first message.',
+  'state.feed.empty.guest': 'As a guest you see only what is sent after you joined.',
   'state.feed.empty.conversation':
     'Only the people in this conversation see what is written here. The composer below is ready.',
   'state.feed.loading': 'Loading messages',

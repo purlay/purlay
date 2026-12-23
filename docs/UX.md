@@ -85,7 +85,7 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   show their root context and a link to the first unread reply, with separate **More unread threads** pagination,
   D-282. Opening this view reads nothing; failed refreshes preserve a retry and never claim everything was read), **Followed conversations** (D-290: authored, answered or explicitly followed roots, All/Unread in the address, a source and preview, unread reply navigation and Unfollow; failed actions recover and a removed row moves keyboard focus to the next row or heading), the **starred** channels — a section of their own above the
   rest, by name, there only once one is starred, from **Star this channel** in a channel's header
-  (D-132) — the channels, by name so that a new message never moves a row (D-160), under a heading that carries **Browse channels** and **New channel**, always
+  (D-132) — the channels, by name so that a new message never moves a row (D-160), under a heading that carries **Browse channels** and, but for a guest, **New channel**, always
 shown in the section's quiet tone with a tooltip each, never revealed only under a pointer — the **conversations** — groups of up to ten
   people, each named by its people, and **New message** (`+`), which picks people ("To: …") and
   starts the conversation of exactly them (D-127) —
@@ -204,7 +204,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   what it is before it is joined: its name, and on one quiet line how many people are in it (*12
   members*) and its topic, cut with an ellipsis; **Join** on the row joins and goes there. Past eight
   channels a **Find a channel** field narrows them by name and topic; it is empty each time the dialog
-  opens (D-167).
+  opens (D-167). With none left to join it says so and offers **New channel**, which opens once this dialog has closed and
+  gives the focus back to **Browse channels**; a guest, who cannot make a channel, is told an admin can add them to others.
 - **A row's context menu** (D-165) — a right click on a channel, a person's conversation or a group,
   Shift+F10 or the ContextMenu key on a focused row, or a finger held on it, opens what can be done to
   it without opening it, and only what applies and the person may do: **Mark as read** while it is
@@ -1600,7 +1601,8 @@ missing specified behaviour and does not merge.
 
 | View | Empty | Loading | Error |
 |---|---|---|---|
-| Channel feed | "No messages yet" + composer focused | Skeleton rows, no spinner | "Couldn't load messages · Retry" — the composer stays usable |
+| Channel feed | "No messages yet" in the middle of the feed + composer focused, and under it what this person can do: say what the channel is for, join it to write, read what the owners and admins post, or, for a guest, see only what is sent after they joined. An archived channel, or one left or taken away, says so in the same place | Skeleton rows, no spinner | "Couldn't load messages · Retry" — the composer stays usable |
+| Browse channels | "Nothing to join", or "No channels yet" where there is none, + **New channel** (never to a guest); no match for what was typed names it | Skeleton rows | Retry |
 | Search | "No matches for `<query>`" + scope hint: where it looked, and whose words (D-166) | Inline progress in the input | Retry, query preserved |
 | Notifications | "Nothing needs you" | Skeleton | Retry |
 | Open questions | "Every thread is resolved" | Skeleton | Retry |

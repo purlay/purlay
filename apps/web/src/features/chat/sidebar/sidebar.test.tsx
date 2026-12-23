@@ -28,7 +28,12 @@ import { renderApp } from '../../../testing/render';
 import { Toaster } from '../../../ui/toast';
 import { person } from '../../../testing/user';
 import type { Api } from '../../../data/api';
-import { PRESENCE_GRACE_MS, type PresenceSnapshot, type ServerFrame } from '@purlay/types';
+import {
+  PRESENCE_GRACE_MS,
+  type Channel,
+  type PresenceSnapshot,
+  type ServerFrame,
+} from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { en } from '../../../i18n/catalogue/en';
 import { expectFocusOn } from '../../../testing/focus';
@@ -1263,15 +1268,107 @@ describe('browsing channels', () => {
     expect(view.getByRole('dialog')).toBeDefined();
   });
 
-  test('with nothing to join it says so', async () => {
+  const joinedOnly = (): Api =>
+    aSignedInApi({ channels: () => Promise.resolve(someChannels().slice(0, 3)) });
+
+  test('with none left to join it says so and offers New channel, whose closing gives the focus back to Browse', async () => {
+    const view = await browse(joinedOnly());
+    const dialog = view.getByRole('dialog', { name: 'Browse channels' });
+    expect(
+      within(dialog).getByRole('heading', { level: 3, name: 'Nothing to join' }),
+    ).toBeDefined();
+    expect(within(dialog).getByText('You are in every public channel there is.')).toBeDefined();
+    await expectNoAxeViolations(dialog);
+
+    for (const leave of [
+      (): Promise<void> => person().keyboard('{Escape}'),
+      (): Promise<void> => person().click(view.getByRole('button', { name: 'Cancel' })),
+      (): Promise<void> => person().click(view.getByRole('button', { name: 'Close' })),
+    ]) {
+      if (view.queryByRole('dialog') === null) {
+        await person().click(view.getByRole('button', { name: 'Browse channels' }));
+      }
+      const offer = within(view.getByRole('dialog')).getByRole('button', { name: 'New channel' });
+      await person().click(offer);
+      await view.findByRole('dialog', { name: 'New channel' });
+      expect(view.queryByRole('dialog', { name: 'Browse channels' })).toBeNull();
+      expectFocusOn(view.getByLabelText('Name'));
+      await leave();
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expectFocusOn(view.getByRole('button', { name: 'Browse channels' }));
+    }
+  });
+
+  test('New channel opened by its own button afterwards gives the focus back to that button', async () => {
+    const view = await browse(joinedOnly());
+    await person().click(
+      within(view.getByRole('dialog')).getByRole('button', { name: 'New channel' }),
+    );
+    await person().keyboard('{Escape}');
+    await settle();
+    const own = view.getByRole('button', { name: 'New channel' });
+    await person().click(own);
+    await person().keyboard('{Escape}');
+    await settle();
+    expectFocusOn(own);
+  });
+
+  test('where there is no channel at all it says that, and offers the first', async () => {
     const view = await browse(
-      aSignedInApi({ channels: () => Promise.resolve(someChannels().slice(0, 3)) }),
+      aSignedInApi({
+        channels: () =>
+          Promise.resolve([aChannel(IDS.dm, null, { type: 'direct_message', peer: BOB })]),
+      }),
     );
-    expect(view.getByText('Nothing to join')).toBeDefined();
-    // In the dialog it sits at the dialog's edge, under its title, not inset as a sidebar row's words.
-    expect(view.getByText('Nothing to join').parentElement?.className.split(' ')).not.toContain(
-      'px-2',
-    );
+    const dialog = within(view.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { level: 3, name: 'No channels yet' })).toBeDefined();
+    expect(dialog.queryByText(/every public channel/)).toBeNull();
+    expect(dialog.getByRole('button', { name: 'New channel' })).toBeDefined();
+  });
+
+  const asAGuest = (channels: readonly Channel[]): Api => {
+    const session = aSession();
+    return aSignedInApi({
+      channels: () => Promise.resolve([...channels]),
+      me: () =>
+        Promise.resolve({
+          ...session,
+          memberships: session.memberships.map((membership) => ({
+            ...membership,
+            role: 'member' as const,
+            access: {
+              kind: 'guest' as const,
+              historySince: '2026-12-01T00:00:00.000Z',
+              expiresAt: null,
+            },
+          })),
+        }),
+    });
+  };
+
+  test('a guest, who cannot make a channel, is not offered one, and is told how they get into another', async () => {
+    const view = await browse(asAGuest(someChannels().slice(0, 3)));
+    const dialog = within(view.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { level: 3, name: 'Nothing to join' })).toBeDefined();
+    expect(dialog.getByText(/An admin can add you to others/)).toBeDefined();
+    expect(dialog.queryByRole('button', { name: 'New channel' })).toBeNull();
+    await expectNoAxeViolations(view.getByRole('dialog'));
+    await person().keyboard('{Escape}');
+    await settle();
+    // Nor by the section's own button, which stands beside Browse channels for everybody else.
+    expect(view.getByRole('button', { name: 'Browse channels' })).toBeDefined();
+    expect(view.queryAllByRole('button', { name: 'New channel' })).toHaveLength(0);
+  });
+
+  test('a guest in no channel is told in the sidebar what Browse tells them, not to make the first', async () => {
+    const view = await browse(asAGuest([]));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.getByText(en['state.channels.unjoined.title'])).toBeDefined();
+    expect(view.getByText(en['browse.empty.guest'])).toBeDefined();
+    expect(view.queryAllByText(en['state.channels.empty.body'])).toHaveLength(0);
+    expect(view.queryAllByRole('button', { name: 'New channel' })).toHaveLength(0);
   });
 
   test('loads as skeleton rows', async () => {

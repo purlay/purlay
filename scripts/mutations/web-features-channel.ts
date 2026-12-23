@@ -22,8 +22,8 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     id: 'announcement-composer-for-a-member',
     why: 'a member is given the composer in an announcement channel, and every send they make is refused (D-243)',
     file: 'apps/web/src/features/chat/channel/channel-screen.tsx',
-    find: "                ) : channel.onlyAdminsPost && role !== 'owner' && role !== 'admin' ? (\n",
-    replace: '                ) : channel.onlyAdminsPost && role === undefined ? (\n',
+    find: "  const mayPost = !channel.onlyAdminsPost || role === 'owner' || role === 'admin';\n",
+    replace: '  const mayPost = !channel.onlyAdminsPost || role !== undefined;\n',
     tests: ['apps/web/src/features/chat/channel/announcement.test.tsx'],
   },
   {

@@ -142,7 +142,7 @@ export const LabelPicker = ({
       : [...found, { kind: 'create', name }];
   }, [labels, key, name, make]);
   const optionId = (at: number): string => `${listId}-${String(at)}`;
-  const { active, activeId, setActive, walk } = useActiveOption({
+  const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
   });
@@ -265,6 +265,7 @@ export const LabelPicker = ({
           className={cn(menuCard, 'flex w-tip flex-col')}
         >
           <input
+            ref={watchField}
             type="text"
             role="combobox"
             aria-label={label}

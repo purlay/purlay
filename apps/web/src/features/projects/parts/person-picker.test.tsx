@@ -161,7 +161,10 @@ describe('the keys', () => {
     const view = await renderApp(<Harness onChange={(next) => changed.push(next)} />);
     await person().click(await view.findByRole('button', { name: /^Assignee:/ }));
     const field = await within(document.body).findByRole('combobox', { name: 'Assignee' });
-    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    // In Safari's order: the Enter comes after the composition says it ended.
+    fireEvent.compositionStart(field);
+    fireEvent.compositionEnd(field);
+    fireEvent.keyDown(field, { key: 'Enter' });
     expect(changed).toEqual([]);
     expect(within(document.body).getByRole('listbox')).toBeDefined();
   });

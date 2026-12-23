@@ -229,7 +229,7 @@ const SearchedSelectEditor = ({
     ];
   }, [field.options, typed, value, manages]);
   const rowId = (at: number): string => `${listId}-${String(at)}`;
-  const { active, activeId, setActive, walk } = useActiveOption({
+  const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: rows.length,
     idOf: rowId,
   });
@@ -292,6 +292,7 @@ const SearchedSelectEditor = ({
           }}
         >
           <input
+            ref={watchField}
             type="text"
             role="combobox"
             aria-label={label}

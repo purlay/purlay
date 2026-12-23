@@ -834,10 +834,11 @@ describe('the find in Add link', () => {
       },
     });
     await within(popover).findByRole('option', { name: /Tedarikçi onayı/ });
-    fireEvent.keyDown(within(popover).getByRole('combobox', { name: /Find an item/ }), {
-      key: 'Enter',
-      isComposing: true,
-    });
+    // In Safari's order: the Enter comes after the composition says it ended.
+    const find = within(popover).getByRole('combobox', { name: /Find an item/ });
+    fireEvent.compositionStart(find);
+    fireEvent.compositionEnd(find);
+    fireEvent.keyDown(find, { key: 'Enter' });
     await settle();
     expect(made).toEqual([]);
     await leave(world);

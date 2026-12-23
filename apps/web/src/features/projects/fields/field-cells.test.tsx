@@ -465,7 +465,10 @@ describe('a select of many options', () => {
     expect(active()).toBe('Edit options…');
     await person().keyboard('{Home}');
     expect(active()).toBe(first);
-    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    // In Safari's order: the Enter comes after the composition says it ended.
+    fireEvent.compositionStart(box);
+    fireEvent.compositionEnd(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
     await settle();
     expect(world.view.getByRole('combobox', { name: /Şehir/ })).toBeDefined();
     expect(server.sent).toHaveLength(0);

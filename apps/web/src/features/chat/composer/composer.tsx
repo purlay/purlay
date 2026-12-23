@@ -87,7 +87,7 @@ import { useMentionCandidates } from './mention-candidates';
 import { shortcodeQuery } from './emoji-shortcodes';
 import { useEmojiNames } from './use-emoji-names';
 import { insertMention, mentionQuery, suggest } from './mention-suggest';
-import { duringComposition, useComposition } from './composition';
+import { duringComposition, useComposition } from '../../../ui/ime-composition';
 import { ComposerNotices } from './composer-notices';
 import { useFileOffer } from './file-offer';
 import { usePasteHandler } from './paste-handler';

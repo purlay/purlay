@@ -84,6 +84,7 @@ describe('board workflow', () => {
       'issues',
       'issues',
       'issues',
+      'issues',
     ]);
   });
 
@@ -136,22 +137,39 @@ describe('board workflow', () => {
     expect(condition).toContain("github.event_name == 'schedule' ||");
   });
 
-  test('a pull request of a bot assigns nobody, and none assigns an issue of another repository', () => {
-    expect(text).toContain("github.event.pull_request.user.type != 'Bot'");
-    expect(text).toContain(
-      'select("\\(.repository.owner.login)/\\(.repository.name)" == env.GITHUB_REPOSITORY)',
+  test('every run of the stages gives the authors their issues, whatever event started it (#2368)', () => {
+    const step = /- name: Give the issues[^\n]*\n([\s\S]*?)run: bun run board:authors\n/.exec(
+      job('stages'),
+    )?.[1];
+    expect(step).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(step).not.toContain('if:');
+  });
+
+  test('the alarm looks after every job of the daily run, also when one of them failed', () => {
+    expect(job('alarm')).toContain(
+      "if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')\n    needs: [stages, complete, milestones]\n",
+    );
+    expect(job('alarm')).toContain('      actions: read\n');
+    expect(keysUnder('jobs', 2)).toEqual(['stages', 'complete', 'milestones', 'alarm']);
+  });
+
+  test('the labels are looked at also when the handover failed', () => {
+    expect(job('milestones')).toMatch(
+      /if: \$\{\{ !cancelled\(\) \}\}[\s\S]*run: bun run labels:sync\n/,
     );
   });
 
-  test('untrusted values reach the shell through the environment, not the script text', () => {
-    const start = text.indexOf('run: |');
-    const script = text.slice(start, text.indexOf('\n\n', start));
-    expect(script).toContain('gh issue edit');
-    expect(script).not.toContain('${{');
+  test('a value reaches a script through the environment, and none is a line of shell', () => {
+    expect(text).not.toContain('run: |');
+    for (const line of lines.filter((l) => l.includes('inputs.')))
+      expect(line.trim()).toBe('MOST_REPAIRS: ${{ inputs.most_repairs }}');
   });
 
-  test('nothing of the issue reaches a workflow expression', () => {
+  test('nothing of the issue or of the pull request but where it comes from reaches an expression', () => {
     expect(text).not.toContain('github.event.issue.');
+    expect(text.match(/github\.event\.pull_request\.[\w.]+/g)).toEqual([
+      'github.event.pull_request.head.repo.full_name',
+    ]);
     for (const line of lines.filter((l) => /^\s*(- )?run: /.test(l)))
       expect(line).not.toContain('${{');
   });

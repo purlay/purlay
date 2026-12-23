@@ -8,7 +8,7 @@ import { versionUnderWay } from './board-rules';
 export type Gh = (...args: readonly string[]) => string;
 
 /** The organization's fields, by their names there. */
-type Weight = Readonly<Record<'Priority' | 'Effort', string>>;
+type Weight = Readonly<Partial<Record<'Priority' | 'Effort', string>>>;
 
 export interface NewIssue {
   readonly title: string;
@@ -55,7 +55,7 @@ interface FieldsAnswer {
 }
 
 /**
- * Sets the issue's priority and effort. The fields are read through the repository: a workflow's own token is
+ * Sets the issue's priority, its effort or both. The fields are read through the repository: a workflow's own token is
  * refused the organization's list of them, and may read them there and set them (measured 2026-12-23).
  */
 export const weighIssue = (gh: Gh, issue: string, weight: Weight): void => {

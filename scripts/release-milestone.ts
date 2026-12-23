@@ -17,6 +17,7 @@ import {
   setMilestone,
 } from './board-github';
 import { finishedBy, handOver, type HandoverPorts } from './release-milestone-run';
+import { say } from './repairs';
 
 const dryRun = process.argv.includes('--dry-run');
 if (!dryRun && process.env['GITHUB_ACTIONS'] !== 'true') {
@@ -53,14 +54,14 @@ orLater(() => {
       );
     }
     for (const issue of moved)
-      console.log(`#${String(issue)}: ${dryRun ? 'would go' : 'went'} to ${to ?? ''}`);
+      say(`#${String(issue)}: ${dryRun ? 'would go' : 'went'} to ${to ?? ''}`);
   }
 
   // Counted again, so a milestone is closed only when GitHub itself says nothing is open in it.
   const { close } = finishedBy(released, unfinished.length === 0 ? before : fetchMilestones());
   for (const { number, title } of close) {
     if (!dryRun) closeMilestone(number);
-    console.log(`${title}: ${dryRun ? 'would be closed' : 'closed'}, nothing is open in it`);
+    say(`${title}: ${dryRun ? 'would be closed' : 'closed'}, nothing is open in it`);
   }
   if (close.length === 0 && unfinished.length === 0)
     console.log('no released version has an open milestone or an open issue');

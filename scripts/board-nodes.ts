@@ -30,6 +30,7 @@ export interface IssueRow {
   readonly number: number;
   readonly title: string;
   readonly state: 'open' | 'closed';
+  readonly createdAt: string;
   readonly updatedAt: string;
   readonly type: string | null;
   readonly milestone: string | null;
@@ -71,6 +72,7 @@ export const issueOf = (
     waitsOn: waitsOn.length === 0 && row.openBlockers > 0 ? [UNREADABLE_BLOCKER] : waitsOn,
     parent: parentOf(row.parentUrl, own),
     closingPullRequests: closing,
+    createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 };

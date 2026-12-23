@@ -40,6 +40,7 @@ describe('issueOf', () => {
     number: 5,
     title: 'A title',
     state: 'open',
+    createdAt: '2026-12-20T00:00:00Z',
     updatedAt: '2026-12-23T00:00:00Z',
     type: 'Task',
     milestone: 'v0.20.0',
@@ -70,6 +71,7 @@ describe('issueOf', () => {
       waitsOn: [],
       parent: 7,
       closingPullRequests: [50],
+      createdAt: '2026-12-20T00:00:00Z',
       updatedAt: '2026-12-23T00:00:00Z',
     });
   });

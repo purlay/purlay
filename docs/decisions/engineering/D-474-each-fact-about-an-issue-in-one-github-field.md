@@ -61,6 +61,27 @@ still open in a patch when it is out. An issue a script opens goes to no patch e
 one planned for a later version than its parent: neither plan can be kept. It is said in the same comment and never repaired, because
 which of the two should move is a person's decision. An issue of another repository is not compared: its versions are its own.
 
+**The board's workflow repairs what is certain, and calls a guess a guess** (the owner, the same day: nothing that repeats is left to
+be done by hand, and nothing is done wrongly by itself). Beside the stages and the handover above:
+
+- *Labels* (`labels:sync`, daily): one missing on GitHub is made. One outside the set is deleted only when no issue and no pull
+  request, open or closed, carries it, because deleting takes it off all of them and cannot be undone; one in use is named.
+- *The author of a pull request* (`board:authors`) is given the issue it closes when nobody holds it. Every run looks at every open
+  pull request, so a run that gave way to a newer one loses nothing (#2368). An author somebody took off since is not put back.
+- *Defaults* (`issues:check --comment`): an empty Priority is Medium, an empty Effort Medium (an epic's High), an empty version the one
+  after the version under way (never a patch, never one that is out), unless that contradicts a blocker or the parent. They come a day after the issue was opened, since
+  whoever opened it may still be filling it in. The issue's comment calls each a default and remembers it: a value somebody
+  chose is never written over, and one somebody cleared is asked for, not given again. A type and the labels are only asked for.
+
+What holds them all (`scripts/repairs.ts`): a job that would make more than 20 repairs makes none, fails, and lists them; if they are
+right, the workflow is started by hand with a higher limit. The handover has GitHub's own count as its limit instead. What a repair writes over is read
+again right before the write, a list shorter than GitHub's own count writes nothing, each repair is a line on the run's page, and
+`--dry-run` takes the same path. Writing the stages is no repair: they are derived whole at every run and nobody sets them.
+
+*The alarm*: a daily run that breaks twice in a row opens one issue, and the first that works closes it. GitHub calls a job that ran out of time
+`cancelled`, as it does one that gave way to a newer run (measured on a runner, 2026-12-23); only the second has no steps, so that
+is what is looked at. A workflow that does not start at all is not seen by this: GitHub starts it, or nothing does.
+
 **An issue a script opens is complete** (`scripts/file-issue-run.ts`): the release's own, and the weekly mutation run's, which goes to the
 version under way. `gh issue create` has no flag for the organization's fields, so they are set right after. The workflow's token is
 refused the organization's list of fields, and may read them through the repository and set them (measured on a runner, 2026-12-23).

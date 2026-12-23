@@ -17,12 +17,16 @@ import {
   type PullNode,
 } from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
+import type { Job } from './board-alarm-run';
+import type { ClosingPull, Unassigned } from './board-authors-run';
+import { weighIssue, type Gh } from './file-issue-run';
+import type { Defaults } from './issue-defaults';
 import type { Note } from './issues-check-run';
 import type { Milestone, MilestoneIssue } from './release-milestone-run';
 
 const OWNER = 'purlay';
 const REPO = 'purlay';
-const OWN = `${OWNER}/${REPO}`;
+export const OWN = `${OWNER}/${REPO}`;
 const PROJECT = 1;
 
 const PAGE = 100;
@@ -54,6 +58,9 @@ const gh = (args: readonly string[], env: Env = process.env): string => {
   }
   return result.stdout.toString();
 };
+
+/** The same as `file-issue-run.ts` takes it. */
+export const ghHere: Gh = (...args) => gh(args);
 
 /**
  * Runs what the board workflow repeats at every event and once a day. There, a used-up allowance ends the run
@@ -111,7 +118,7 @@ const connection = <T>(query: string, pick: (data: unknown) => Page<T>, env?: En
 };
 
 /** `IssueRow`, one a line. */
-const ISSUE_ROW = `{number, title, state, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
+const ISSUE_ROW = `{number, title, state, createdAt: .created_at, updatedAt: .updated_at, type: .type.name, milestone: .milestone.title,
   milestoneState: .milestone.state, labels: [.labels[].name], assignees: [.assignees[].login],
   fields: [.issue_field_values[] | {name: .issue_field_name, value: .single_select_option.name}],
   openBlockers: .issue_dependencies_summary.blocked_by, parentUrl: .parent_issue_url}`;
@@ -206,6 +213,143 @@ export const assign = (number: number, user: string): void => {
 
 export const unassign = (number: number, user: string): void => {
   gh(['issue', 'edit', String(number), '-R', `${OWNER}/${REPO}`, '--remove-assignee', user]);
+};
+
+/** How many issues GitHub itself says are open, to hold a list against. */
+export const fetchOpenIssueCount = (): number =>
+  (
+    graphql(`query{${REPOSITORY_REF}{issues(states:OPEN){totalCount}}}`) as {
+      data: { repository: { issues: { totalCount: number } } };
+    }
+  ).data.repository.issues.totalCount;
+
+export const giveDefaults = (issue: number, { priority, effort, milestone }: Defaults): void => {
+  if (milestone !== undefined)
+    gh(['issue', 'edit', String(issue), '-R', OWN, '--milestone', milestone]);
+  if (priority !== undefined || effort !== undefined) {
+    weighIssue(ghHere, String(issue), {
+      ...(priority === undefined ? {} : { Priority: priority }),
+      ...(effort === undefined ? {} : { Effort: effort }),
+    });
+  }
+};
+
+interface ClosingNode {
+  readonly number: number;
+  readonly createdAt: string;
+  readonly isCrossRepository: boolean;
+  readonly author: { readonly __typename: string; readonly login: string } | null;
+  readonly closingIssuesReferences: {
+    readonly nodes: readonly {
+      readonly number: number;
+      readonly state: string;
+      readonly repository: { readonly nameWithOwner: string };
+      readonly assignees: { readonly totalCount: number };
+    }[];
+  };
+}
+
+/** Every open pull request, with who wrote it and what it closes. */
+export const fetchClosingPulls = (): ClosingPull[] =>
+  connection<ClosingNode>(
+    `query($after:String){${REPOSITORY_REF}{
+      pullRequests(states:OPEN,first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor}
+      nodes{number createdAt isCrossRepository author{__typename login}
+      closingIssuesReferences(first:20){nodes{number state repository{nameWithOwner} assignees{totalCount}}}}}}}`,
+    (data) =>
+      (data as { data: { repository: { pullRequests: Page<ClosingNode> } } }).data.repository
+        .pullRequests,
+  ).map(({ number, createdAt, isCrossRepository, author, closingIssuesReferences }) => ({
+    number,
+    createdAt,
+    fromFork: isCrossRepository,
+    author: author?.login ?? null,
+    isBot: author?.__typename === 'Bot',
+    closes: closingIssuesReferences.nodes.map((issue) => ({
+      number: issue.number,
+      repository: issue.repository.nameWithOwner,
+      open: issue.state === 'OPEN',
+      held: issue.assignees.totalCount > 0,
+    })),
+  }));
+
+/** Everybody who was ever taken off an issue. */
+export const fetchUnassigned = (issue: number): Unassigned[] =>
+  gh([
+    'api',
+    '--paginate',
+    `repos/${OWN}/issues/${String(issue)}/events?per_page=${String(PAGE)}`,
+    '--jq',
+    '.[] | select(.event == "unassigned" and .assignee != null) | {login: .assignee.login, at: .created_at}',
+  ])
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as Unassigned);
+
+export const fetchLabels = (): string[] =>
+  gh(['api', '--paginate', `repos/${OWN}/labels?per_page=${String(PAGE)}`, '--jq', '.[].name'])
+    .split('\n')
+    .filter((name) => name !== '');
+
+/** By the list, which holds the pull requests and the closed ones too, and not by the search, which can be behind. */
+export const isLabelUsed = (label: string): boolean =>
+  gh([
+    'api',
+    `repos/${OWN}/issues?state=all&per_page=1&labels=${encodeURIComponent(label)}`,
+    '--jq',
+    'length',
+  ]).trim() !== '0';
+
+export const createLabel = (label: string): void => {
+  gh(['api', `repos/${OWN}/labels`, '-f', `name=${label}`]);
+};
+
+export const deleteLabel = (label: string): void => {
+  gh(['api', '-X', 'DELETE', `repos/${OWN}/labels/${encodeURIComponent(label)}`]);
+};
+
+/** The last daily run of the board workflow that has ended, other than this one. */
+export const fetchDailyRunBefore = (run: string): string | undefined =>
+  gh([
+    'api',
+    `repos/${OWN}/actions/workflows/board.yml/runs?event=schedule&status=completed&per_page=2`,
+    '--jq',
+    '.workflow_runs[].id',
+  ])
+    .split('\n')
+    .find((id) => id !== '' && id !== run);
+
+export const fetchJobs = (run: string): Job[] =>
+  gh([
+    'api',
+    `repos/${OWN}/actions/runs/${run}/jobs?per_page=${String(PAGE)}`,
+    '--jq',
+    '.jobs[] | {conclusion, steps: (.steps | length)}',
+  ])
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as Job);
+
+/** The open issue of this title that the workflow itself opened: anybody can write a title. */
+export const fetchOwnOpenIssue = (title: string): number | undefined =>
+  gh([
+    'api',
+    '--paginate',
+    `repos/${OWN}/issues?state=open&per_page=${String(PAGE)}`,
+    '--jq',
+    '.[] | select(.user.type == "Bot" and .user.login == "github-actions[bot]") | {number, title}',
+  ])
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as { number: number; title: string })
+    .find((issue) => issue.title === title)?.number;
+
+export const rewriteIssue = (issue: number, body: string): void => {
+  gh(['issue', 'edit', String(issue), '-R', OWN, '--body', body]);
+};
+
+export const closeIssue = (issue: number): void => {
+  gh(['issue', 'close', String(issue), '-R', OWN]);
 };
 
 interface CommentNode extends Note {

@@ -4,7 +4,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ISSUE_TYPES, missingFrom, type BoardIssue } from './board-rules';
 import { ISSUE_LABELS } from './issue-labels';
-import { keepNote, NOTE_MARK, type Note, type NotePorts } from './issues-check-run';
+import { inWords } from './issue-defaults';
+import {
+  defaultRepairs,
+  keepNote,
+  NOTE_MARK,
+  type DefaultPorts,
+  type Note,
+  type NotePorts,
+} from './issues-check-run';
 import { boardIssue, weighedIssue } from './testing/board-issue';
 
 const complete = (over: Partial<BoardIssue> = {}): BoardIssue =>
@@ -150,6 +158,77 @@ describe('keepNote', () => {
     const p = fake();
     keep(complete({ state: 'CLOSED', milestone: null }), p);
     expect(p.calls).toEqual([]);
+  });
+});
+
+describe('defaultRepairs', () => {
+  const plan = {
+    all: new Map<number, BoardIssue>(),
+    versions: ['v0.20.0', 'v0.21.0'],
+    now: new Date('2026-12-23T04:41:00Z'),
+  };
+  const bare = complete({ priority: null, effort: null, milestone: null });
+
+  /** The issue as GitHub has it when the repair is made, and everything written. */
+  const world = (
+    now: BoardIssue,
+    ...notes: Note[]
+  ): { ports: DefaultPorts; calls: string[]; notes: Note[] } => {
+    const p = fake(...notes);
+    return {
+      calls: p.calls,
+      notes: p.notes,
+      ports: {
+        ...p,
+        fresh: () => now,
+        needs: missingFrom,
+        give: (issue, defaults) => p.calls.push(`give ${String(issue)} ${inWords(defaults)}`),
+      },
+    };
+  };
+  const make = (issue: BoardIssue, ports: DefaultPorts): string[] =>
+    defaultRepairs([issue], plan, ports).map(({ what, run }) => {
+      run();
+      return what;
+    });
+
+  test('are said in the note first, then given', () => {
+    const { ports, calls, notes } = world(bare);
+    expect(make(bare, ports)).toEqual([
+      '#1 is given defaults: Priority Medium, Effort Medium, Version v0.21.0',
+    ]);
+    expect(calls).toEqual(['add 1', 'give 1 Priority Medium, Effort Medium, Version v0.21.0']);
+    expect(notes[0]?.body).toContain('- Priority: Medium (a default)');
+    expect(notes[0]?.body).toContain('Nothing is missing');
+  });
+
+  test('what somebody filled in after the list was read is left as they set it', () => {
+    const { ports, calls, notes } = world({ ...bare, priority: 'Urgent', milestone: 'v0.20.0' });
+    make(bare, ports);
+    expect(calls).toEqual(['add 1', 'give 1 Effort Medium']);
+    expect(notes[0]?.body).not.toContain('Priority: Medium');
+    const done = world(complete());
+    make(bare, done.ports);
+    expect(done.calls).toEqual([]);
+  });
+
+  test('a default somebody cleared is asked for, and not given again', () => {
+    const { ports, calls, notes } = world(bare);
+    make(bare, ports);
+    calls.length = 0;
+    expect(make(bare, ports)).toEqual([]);
+    keepNote(bare, missingFrom(bare), ports);
+    expect(notes[0]?.body).toContain('- a priority');
+    keepNote(complete(), [], ports);
+    expect(make(bare, ports)).toEqual([]);
+    expect(notes).toHaveLength(1);
+  });
+
+  test('a missing type is asked for beside the defaults, never given', () => {
+    const untyped = { ...bare, type: null };
+    const { ports, notes } = world(untyped);
+    make(untyped, ports);
+    expect(notes[0]?.body).toContain('- a type (Epic, Feature, Task or Bug)');
   });
 });
 

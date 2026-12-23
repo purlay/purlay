@@ -4,11 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ISSUE_TYPES, missingFrom, type BoardIssue } from './board-rules';
 import { ISSUE_LABELS } from './issue-labels';
-import { inWords } from './issue-defaults';
+import { inWords, type Field } from './issue-defaults';
 import {
   defaultRepairs,
-  keepNote,
   NOTE_MARK,
+  noteRepairs,
   type DefaultPorts,
   type Note,
   type NotePorts,
@@ -104,11 +104,11 @@ const fake = (...notes: Note[]): FakeNotes => {
   };
 };
 
-describe('keepNote', () => {
-  const keep = (issue: BoardIssue, ports: NotePorts): void => {
-    keepNote(issue, missingFrom(issue), ports);
-  };
+const keep = (issue: BoardIssue, ports: NotePorts): void => {
+  for (const { run } of noteRepairs([issue], { ...ports, needs: missingFrom })) run();
+};
 
+describe('noteRepairs', () => {
   test('an issue that lacks nothing and was never commented on is left alone', () => {
     const p = fake({ id: 'x', body: 'a comment of somebody' });
     keep(complete(), p);
@@ -165,6 +165,7 @@ describe('defaultRepairs', () => {
   const plan = {
     all: new Map<number, BoardIssue>(),
     versions: ['v0.20.0', 'v0.21.0'],
+    released: [],
     now: new Date('2026-12-23T04:41:00Z'),
   };
   const bare = complete({ priority: null, effort: null, milestone: null });
@@ -173,14 +174,17 @@ describe('defaultRepairs', () => {
   const world = (
     now: BoardIssue,
     ...notes: Note[]
-  ): { ports: DefaultPorts; calls: string[]; notes: Note[] } => {
+  ): { ports: DefaultPorts; calls: string[]; notes: Note[]; history: Field[] } => {
+    const history: Field[] = [];
     const p = fake(...notes);
     return {
+      history,
       calls: p.calls,
       notes: p.notes,
       ports: {
         ...p,
         fresh: () => now,
+        everSet: () => history,
         needs: missingFrom,
         give: (issue, defaults) => p.calls.push(`give ${String(issue)} ${inWords(defaults)}`),
       },
@@ -212,16 +216,32 @@ describe('defaultRepairs', () => {
     expect(done.calls).toEqual([]);
   });
 
-  test('a default somebody cleared is asked for, and not given again', () => {
-    const { ports, calls, notes } = world(bare);
-    make(bare, ports);
-    calls.length = 0;
+  test('what somebody cleared is asked for and not given, whoever gave it and with no note left of it', () => {
+    const { ports, calls, notes, history } = world(bare);
+    history.push('priority', 'effort', 'milestone');
     expect(make(bare, ports)).toEqual([]);
-    keepNote(bare, missingFrom(bare), ports);
+    expect(calls).toEqual([]);
+    keep(bare, ports);
     expect(notes[0]?.body).toContain('- a priority');
-    keepNote(complete(), [], ports);
-    expect(make(bare, ports)).toEqual([]);
-    expect(notes).toHaveLength(1);
+    expect(notes[0]?.body).toContain('- an effort');
+    expect(notes[0]?.body).toContain(`- ${A_VERSION}`);
+  });
+
+  test('what somebody cleared after the list was read is left empty too', () => {
+    const { ports, calls, history } = world(bare);
+    const [repair] = defaultRepairs([bare], plan, ports);
+    history.push('priority', 'effort', 'milestone');
+    expect(repair?.run()).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  test('a history is asked for only when something would be given', () => {
+    const { ports } = world(bare);
+    const everSet = (): never => {
+      throw new Error('asked');
+    };
+    expect(make(complete(), { ...ports, everSet })).toEqual([]);
+    expect(() => make(bare, { ...ports, everSet })).toThrow('asked');
   });
 
   test('a missing type is asked for beside the defaults, never given', () => {

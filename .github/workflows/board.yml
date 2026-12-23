@@ -5,7 +5,7 @@
 #
 # Status is derived, not moved by hand: an assignee makes an issue In progress, an open pull request
 # that closes it makes it In review, an open blocker keeps it in the Backlog. A pull request that closes
-# an issue nobody holds assigns its author first (bun run board:authors), so work started on the web is not
+# an issue nobody holds assigns its author (bun run board:authors), so work started on the web is not
 # invisible. GitHub starts no workflow when a "blocked by" link changes: the next event, or the daily run,
 # catches up. What the runs repair by themselves, and what holds them, is D-474's.
 #
@@ -46,7 +46,7 @@ on:
   workflow_dispatch:
     inputs:
       most_repairs:
-        description: The most repairs one job may make, when a run refused to make more than 20 and they are right
+        description: The most repairs one job may make (100 at most), when a run refused to make more than 20 and they are right
         type: string
         default: '20'
 
@@ -86,13 +86,6 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # Of every open pull request and not only this event's: what a run that gave way left is done here.
-      - name: Give the issues that pull requests close to their authors
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MOST_REPAIRS: ${{ inputs.most_repairs }}
-        run: bun run board:authors
-
       # For this repository and the organization's projects, whatever else the App may be given one day.
       - name: A token for the board
         id: board
@@ -111,6 +104,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BOARD_TOKEN: ${{ steps.board.outputs.token }}
         run: bun run queue -- --apply
+
+      # After the board, and also when that failed: neither stops the other. Of every open pull request and not only
+      # this event's: what a run that gave way left is done here.
+      - name: Give the issues that pull requests close to their authors
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOST_REPAIRS: ${{ inputs.most_repairs }}
+        run: bun run board:authors
 
   # What any open issue lacks, when an issue changes and once a day (one made with the workflow's token,
   # as the weekly mutation run's is, starts no event).
@@ -177,10 +179,17 @@ jobs:
           MOST_REPAIRS: ${{ inputs.most_repairs }}
         run: bun run labels:sync
 
-  # Broken twice in a row, the daily run opens one issue about itself, and closes it when it works again.
+  # Broken twice in a row, the daily run opens one issue about itself, and closes it when it works again. An issue that is
+  # opened or closed looks too: only an event can notice that GitHub no longer starts the daily run.
   alarm:
-    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: >-
+      always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && contains(fromJSON('["opened","closed"]'), github.event.action)))
     needs: [stages, complete, milestones]
+    # One at a time, or two could each find no issue of the alarm and both open one.
+    concurrency:
+      group: board-alarm
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

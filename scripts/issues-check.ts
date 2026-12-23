@@ -4,7 +4,7 @@
  *
  *   bun run issues:check               list them; fails when there is one
  *   bun run issues:check <number>      only that issue
- *   bun run issues:check --dry-run     list them, and say which would be given a default
+ *   bun run issues:check --dry-run     list them, and say which would be given a default or a note
  *   bun run issues:check --comment     give the defaults, and keep the note on each issue up to date
  *
  * `--comment` is the board workflow's: the note is one because one account writes it. With it the note
@@ -12,17 +12,19 @@
  */
 import {
   addComment,
+  fetchEverSet,
   fetchIssue,
   fetchIssues,
   fetchMilestones,
   fetchOpenIssueCount,
+  fetchReleasedTags,
   giveDefaults,
   orLater,
   rewriteComment,
   workflowComments,
 } from './board-github';
 import { misplannedIn, missingFrom, type BoardIssue } from './board-rules';
-import { defaultRepairs, keepNote, type DefaultPorts } from './issues-check-run';
+import { defaultRepairs, noteRepairs, type DefaultPorts } from './issues-check-run';
 import { applyRepairs, mostRepairs, say } from './repairs';
 
 const [asked, ...rest] = process.argv.slice(2);
@@ -81,16 +83,35 @@ orLater(() => {
     add: addComment,
     rewrite: rewriteComment,
     fresh: fetchIssue,
+    everSet: fetchEverSet,
     give: giveDefaults,
     needs,
   };
   const versions = fetchMilestones()
     .filter(({ closed }) => !closed)
     .map(({ title }) => title);
-  const repairs = defaultRepairs(open, { all, versions, now: new Date() }, ports);
-  // The others first, so that too many defaults keep no other issue's note waiting.
-  const given = new Set(repairs.map(({ issue }) => issue));
-  if (comment)
-    for (const issue of open) if (!given.has(issue.number)) keepNote(issue, needs(issue), ports);
-  applyRepairs(repairs, { dryRun, most: mostRepairs(process.env['MOST_REPAIRS']), say });
+  const most = mostRepairs(process.env['MOST_REPAIRS']);
+  const defaults = defaultRepairs(
+    open,
+    { all, versions, released: fetchReleasedTags(), now: new Date() },
+    ports,
+  );
+  const given = new Set(defaults.map(({ issue }) => issue));
+  const notes = noteRepairs(
+    open.filter((issue) => !given.has(issue.number)),
+    ports,
+  );
+  // One limit over both. The notes first, so that too many defaults, of which none is given, keep no note waiting; and
+  // the notes past the limit wait for the next run, which finds them again.
+  try {
+    applyRepairs(notes, {
+      dryRun,
+      most: defaults.length > most ? most : most - defaults.length,
+      say,
+      leaveRest: true,
+    });
+  } finally {
+    // Also when a note failed: one issue that takes no comment would keep every other from its defaults.
+    applyRepairs(defaults, { dryRun, most, say });
+  }
 });

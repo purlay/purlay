@@ -3,11 +3,13 @@ import { describe, expect, test } from 'bun:test';
 import {
   cardChanges,
   closersOf,
+  everSetIn,
   issueOf,
   UNREADABLE_BLOCKER,
   waitsOnOf,
   type Card,
   type IssueRow,
+  type PlanEvent,
 } from './board-nodes';
 
 const OWN = 'purlay/purlay';
@@ -166,5 +168,29 @@ describe('cardChanges', () => {
   });
   test('a card of an issue opened after the issues were read is left for the next run', () => {
     expect(cardChanges([card({ number: 9, status: 'Ready' })], new Map(), OWN)).toEqual([]);
+  });
+});
+
+describe('everSetIn', () => {
+  const field = (kind: string, name?: string): PlanEvent => ({
+    __typename: `IssueField${kind}Event`,
+    issueField: name === undefined ? null : { name },
+  });
+
+  test('a value given, changed or taken off each say that the field had one', () => {
+    expect(everSetIn([])).toEqual([]);
+    expect(everSetIn([field('Added', 'Priority'), field('Removed', 'Priority')])).toEqual([
+      'priority',
+    ]);
+    expect(everSetIn([field('Changed', 'Effort')])).toEqual(['effort']);
+    expect(everSetIn([{ __typename: 'DemilestonedEvent' }])).toEqual(['milestone']);
+    expect(everSetIn([{ __typename: 'MilestonedEvent' }])).toEqual(['milestone']);
+  });
+  test('another field of the organization is neither', () => {
+    expect(everSetIn([field('Added', 'Start date')])).toEqual([]);
+  });
+  test('an event that cannot be read may be of any field, so none it can be of is given a default', () => {
+    expect(everSetIn([field('Added')])).toEqual(['priority', 'effort']);
+    expect(everSetIn([null])).toEqual(['priority', 'effort', 'milestone']);
   });
 });

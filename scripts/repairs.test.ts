@@ -3,7 +3,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applyRepairs, mostRepairs, say, type Repair } from './repairs';
+import { applyRepairs, mostRepairs, say, TooEarly, type Repair } from './repairs';
 
 const some = (count: number): { readonly repairs: Repair[]; readonly made: number[] } => {
   const made: number[] = [];
@@ -11,8 +11,9 @@ const some = (count: number): { readonly repairs: Repair[]; readonly made: numbe
     made,
     repairs: Array.from({ length: count }, (_, index) => ({
       what: `repair ${String(index)}`,
-      run: (): void => {
+      run: (): boolean => {
         made.push(index);
+        return true;
       },
     })),
   };
@@ -20,7 +21,7 @@ const some = (count: number): { readonly repairs: Repair[]; readonly made: numbe
 
 const applied = (
   repairs: readonly Repair[],
-  over: { dryRun?: boolean; most?: number } = {},
+  over: { dryRun?: boolean; most?: number; leaveRest?: boolean } = {},
 ): string[] => {
   const said: string[] = [];
   applyRepairs(repairs, { dryRun: false, most: 20, say: (line) => said.push(line), ...over });
@@ -56,7 +57,35 @@ describe('applyRepairs', () => {
     expect(made).toEqual([]);
   });
 
-  test('one that fails stops the rest, and is not said to be done', () => {
+  test('what the next run finds again is made up to the limit, and the rest is left to it', () => {
+    const { repairs, made } = some(3);
+    expect(applied(repairs, { most: 2, leaveRest: true })).toEqual([
+      'repair 0',
+      'repair 1',
+      '1 more are left to the next run: 2 is the most',
+    ]);
+    expect(made).toEqual([0, 1]);
+  });
+
+  test('one that found nothing left to do is not said to be done', () => {
+    expect(applied([{ what: 'late', run: (): boolean => false }, ...some(1).repairs])).toEqual([
+      'repair 0',
+    ]);
+  });
+
+  test('an allowance that is used up stops at once: every further call would be refused', () => {
+    const { repairs, made } = some(1);
+    const early: Repair = {
+      what: 'early',
+      run: () => {
+        throw new TooEarly('used up');
+      },
+    };
+    expect(() => applied([early, ...repairs])).toThrow(TooEarly);
+    expect(made).toEqual([]);
+  });
+
+  test('one that fails keeps no other waiting, is not said to be done, and is named at the end', () => {
     const said: string[] = [];
     const { repairs, made } = some(2);
     const failing: Repair = {
@@ -71,9 +100,9 @@ describe('applyRepairs', () => {
         most: 20,
         say: (line) => said.push(line),
       });
-    }).toThrow('no');
-    expect(said).toEqual(['repair 0']);
-    expect(made).toEqual([0]);
+    }).toThrow('1 of 3 repairs failed:\n- refused: no');
+    expect(said).toEqual(['repair 0', 'repair 1']);
+    expect(made).toEqual([0, 1]);
   });
 });
 
@@ -82,8 +111,9 @@ describe('mostRepairs', () => {
     expect(mostRepairs(undefined)).toBe(20);
     expect(mostRepairs('')).toBe(20);
     expect(mostRepairs('45')).toBe(45);
+    expect(mostRepairs('100')).toBe(100);
   });
-  test.each(['0', '-1', '1e9', 'all', '2.5'])('%s is no limit', (said) => {
+  test.each(['0', '-1', '1e9', 'all', '2.5', '101', '9999'])('%s is no limit', (said) => {
     expect(() => mostRepairs(said)).toThrow('is not a number of repairs');
   });
 });

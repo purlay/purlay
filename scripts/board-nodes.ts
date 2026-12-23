@@ -5,6 +5,7 @@
  * repositories, and issue numbers repeat between them. So a number counts only with its repository.
  */
 import type { BoardIssue, Stage } from './board-rules';
+import type { Field } from './issue-defaults';
 
 interface Repository {
   readonly nameWithOwner: string;
@@ -89,6 +90,31 @@ export const waitsOnOf = (blockers: readonly (BlockerNode | null)[], own: string
     const number = `#${String(blocker.number)}`;
     return [nameWithOwner === own ? number : `${nameWithOwner}${number}`];
   });
+
+/** An event of an issue's history that gave it a field's value or a version, or took one off. */
+export interface PlanEvent {
+  readonly __typename: string;
+  /** The organization's field; null for one that cannot be read, and none on an event of a milestone. */
+  readonly issueField?: { readonly name?: string } | null;
+}
+
+/**
+ * The fields that have or had a value. An event that cannot be read may be of any, so it counts for all it can be: an
+ * issue asked about once too often is no harm.
+ */
+export const everSetIn = (events: readonly (PlanEvent | null)[]): Field[] => [
+  ...new Set(
+    events.flatMap((event): Field[] => {
+      if (event === null) return ['priority', 'effort', 'milestone'];
+      const { __typename, issueField } = event;
+      if (__typename === 'MilestonedEvent' || __typename === 'DemilestonedEvent')
+        return ['milestone'];
+      if (issueField === null || issueField === undefined) return ['priority', 'effort'];
+      if (issueField.name === 'Priority') return ['priority'];
+      return issueField.name === 'Effort' ? ['effort'] : [];
+    }),
+  ),
+];
 
 /** Issue number → the pull requests that would close it. */
 export const closersOf = (pulls: readonly PullNode[], own: string): Map<number, number[]> => {

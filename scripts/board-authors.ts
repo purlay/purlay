@@ -3,16 +3,30 @@
  * started on the web is not invisible (D-474). `--dry-run` says what it would do.
  */
 import { authorRepairs } from './board-authors-run';
-import { assign, fetchClosingPulls, fetchUnassigned, orLater, OWN } from './board-github';
+import {
+  assign,
+  fetchClosingPulls,
+  fetchUnassigned,
+  isFree,
+  mayHold,
+  orLater,
+  OWN,
+} from './board-github';
 import { applyRepairs, mostRepairs, say } from './repairs';
 
 orLater(() => {
-  applyRepairs(
-    authorRepairs(fetchClosingPulls(), OWN, { unassignedFrom: fetchUnassigned, assign }),
-    {
-      dryRun: process.argv.includes('--dry-run'),
-      most: mostRepairs(process.env['MOST_REPAIRS']),
-      say,
-    },
-  );
+  const { repairs, cannot } = authorRepairs(fetchClosingPulls(), OWN, {
+    unassignedFrom: fetchUnassigned,
+    mayHold,
+    isFree,
+    assign,
+  });
+  for (const line of cannot) console.log(line);
+  applyRepairs(repairs, {
+    dryRun: process.argv.includes('--dry-run'),
+    most: mostRepairs(process.env['MOST_REPAIRS']),
+    say,
+    // Each one made leaves the list, so many old pull requests are done in a few runs and stop no new one.
+    leaveRest: true,
+  });
 });

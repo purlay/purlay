@@ -64,23 +64,32 @@ which of the two should move is a person's decision. An issue of another reposit
 **The board's workflow repairs what is certain, and calls a guess a guess** (the owner, the same day: nothing that repeats is left to
 be done by hand, and nothing is done wrongly by itself). Beside the stages and the handover above:
 
-- *Labels* (`labels:sync`, daily): one missing on GitHub is made. One outside the set is deleted only when no issue and no pull
-  request, open or closed, carries it, because deleting takes it off all of them and cannot be undone; one in use is named.
+- *Labels* (`labels:sync`, daily): one missing on GitHub is made. One outside the set is deleted only when GitHub's own count says that no
+  issue and no pull request, open or closed, carries it, counted again right before; deleting takes it off all of them and cannot be
+  undone. One in use, one whose count cannot be read, and one with a comma in its name stay, with a warning.
 - *The author of a pull request* (`board:authors`) is given the issue it closes when nobody holds it. Every run looks at every open
-  pull request, so a run that gave way to a newer one loses nothing (#2368). An author somebody took off since is not put back.
+  pull request, the newest first, so a run that gave way to a newer one loses nothing (#2368). An author somebody took off since is
+  not put back, and one GitHub lets hold nothing here is named and keeps no other waiting. It never stops the board, nor the board it.
 - *Defaults* (`issues:check --comment`): an empty Priority is Medium, an empty Effort Medium (an epic's High), an empty version the one
-  after the version under way (never a patch, never one that is out), unless that contradicts a blocker or the parent. They come a day after the issue was opened, since
-  whoever opened it may still be filling it in. The issue's comment calls each a default and remembers it: a value somebody
-  chose is never written over, and one somebody cleared is asked for, not given again. A type and the labels are only asked for.
+  after the version under way (never a patch, never one that is out, its milestone closed or not). When that would break a plan that
+  can be kept now, the issue's own or that of an issue waiting on it or a part of it, no version is given and it is asked for. They
+  come a day after the issue was opened, since whoever opened it may still be filling it in. A default fills only a field that never
+  had a value: GitHub's history of the issue says so, not our comment, so what somebody cleared is asked for and never given, also
+  when the comment is gone. The comment calls each one a default. A type and the labels are only asked for.
 
-What holds them all (`scripts/repairs.ts`): a job that would make more than 20 repairs makes none, fails, and lists them; if they are
-right, the workflow is started by hand with a higher limit. The handover has GitHub's own count as its limit instead. What a repair writes over is read
+What holds them all (`scripts/repairs.ts`): one step makes 20 repairs at most, a comment on an issue being one. More defaults or
+labels than that are a sign that something was read wrong: none is made, the job fails and lists them, and if they are right the
+workflow is started by hand with a higher limit, 100 at most. Comments and authors past the limit wait for the next run, which finds
+them again. One repair that fails keeps no other waiting, and the job is red at the end. The handover has GitHub's own count as its limit instead. What a repair writes over is read
 again right before the write, a list shorter than GitHub's own count writes nothing, each repair is a line on the run's page, and
 `--dry-run` takes the same path. Writing the stages is no repair: they are derived whole at every run and nobody sets them.
 
-*The alarm*: a daily run that breaks twice in a row opens one issue, and the first that works closes it. GitHub calls a job that ran out of time
+*The alarm*: a daily run that breaks twice in a row opens one issue, and the first that does all its work closes it. A daily run that
+is refused for the hourly allowance did not work, so it ends red. The alarm's own job is not counted: when it breaks, the work is done
+all the same. GitHub calls a job that ran out of time
 `cancelled`, as it does one that gave way to a newer run (measured on a runner, 2026-12-23); only the second has no steps, so that
-is what is looked at. A workflow that does not start at all is not seen by this: GitHub starts it, or nothing does.
+is what is looked at. A daily run that GitHub no longer starts cannot say so itself, so the alarm also looks when an issue is opened
+or closed: no scheduled run of the last 48 hours that is not broken is an alarm too. With the whole workflow disabled, or no such event, nothing looks.
 
 **An issue a script opens is complete** (`scripts/file-issue-run.ts`): the release's own, and the weekly mutation run's, which goes to the
 version under way. `gh issue create` has no flag for the organization's fields, so they are set right after, and the type
@@ -104,8 +113,8 @@ blockers; one GraphQL query then names the blockers of the issues that have any.
 update cost 12 GraphQL points, 9 of them for the issues, and now costs 5 and 3 REST requests. The board's 3 are the App's, the rest
 the workflow's own, whose hourly allowance on our plan (Enterprise) is 15,000 points and 15,000 requests by GitHub's documentation.
 Only a card that shows the wrong stage is written, and a run waiting behind another is replaced by the next, so a burst of
-events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the workflow's scripts say so
-and end well: what is written is right, and the next run derives the rest. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
+events ends in one more run. When GitHub refuses a call because an hourly allowance is used up, the scripts of an event's run say so
+and end well: what is written is right, and the next run derives the rest. The daily run is that next run, and ends red. Only the refusal is believed: on 2026-12-23 `rate_limit` said 4,912
 points were left while calls were refused. Any other refusal is red.
 
 **Rejected.** GitHub's own issue status in place of the board's (public preview since 2026-11-23): the workflow's token can set it,

@@ -9,20 +9,24 @@
 import {
   cardChanges,
   closersOf,
+  everSetIn,
   issueOf,
   waitsOnOf,
   type BlockerNode,
   type Card,
   type IssueRow,
+  type PlanEvent,
   type PullNode,
 } from './board-nodes';
 import type { BoardIssue, Stage } from './board-rules';
 import type { Job } from './board-alarm-run';
 import type { ClosingPull, Unassigned } from './board-authors-run';
 import { weighIssue, type Gh } from './file-issue-run';
-import type { Defaults } from './issue-defaults';
+import type { Defaults, Field } from './issue-defaults';
 import type { Note } from './issues-check-run';
+import type { Label } from './labels-sync-run';
 import type { Milestone, MilestoneIssue } from './release-milestone-run';
+import { TooEarly } from './repairs';
 
 const OWNER = 'purlay';
 const REPO = 'purlay';
@@ -43,9 +47,6 @@ const boardEnv = (): Env => {
   return token === undefined || token === '' ? process.env : { ...process.env, GH_TOKEN: token };
 };
 
-/** GitHub refused a call because the hour's allowance is used up: nothing is wrong, it is only too early. */
-class TooEarly extends Error {}
-
 const gh = (args: readonly string[], env: Env = process.env): string => {
   const result = Bun.spawnSync(['gh', ...args], { stdout: 'pipe', stderr: 'pipe', env });
   if (result.exitCode !== 0) {
@@ -59,18 +60,24 @@ const gh = (args: readonly string[], env: Env = process.env): string => {
   return result.stdout.toString();
 };
 
+/** Whether this is the board workflow's daily run, or one started by hand, which does the same. */
+export const isDailyRun = (): boolean =>
+  ['schedule', 'workflow_dispatch'].includes(process.env['GITHUB_EVENT_NAME'] ?? '');
+
 /** The same as `file-issue-run.ts` takes it. */
 export const ghHere: Gh = (...args) => gh(args);
 
 /**
- * Runs what the board workflow repeats at every event and once a day. There, a used-up allowance ends the run
- * well and says so: what was left is derived again by the next run. For a person it is an error like any other.
+ * Runs what the board workflow repeats at every event and once a day. There, a used-up allowance ends an event's run
+ * well and says so: what was left is derived again by the next run. For a person it is an error like any other, and for
+ * the daily run too: it is the one that does what the others left, and the alarm counts it by how it ended.
  */
 export const orLater = (work: () => void): void => {
   try {
     work();
   } catch (error) {
-    if (!(error instanceof TooEarly) || process.env['GITHUB_ACTIONS'] !== 'true') throw error;
+    if (!(error instanceof TooEarly) || process.env['GITHUB_ACTIONS'] !== 'true' || isDailyRun())
+      throw error;
     console.log(
       "::warning::GitHub's hourly allowance is used up. The next event or the daily run does what is left.",
     );
@@ -223,6 +230,22 @@ export const fetchOpenIssueCount = (): number =>
     }
   ).data.repository.issues.totalCount;
 
+const FIELD_NAME = 'issueField{__typename ... on IssueFieldSingleSelect{name}}';
+
+/** The fields of an issue that have or had a value, by GitHub's own history of it. */
+export const fetchEverSet = (issue: number): Field[] =>
+  everSetIn(
+    connection<PlanEvent | null>(
+      `query($after:String){${REPOSITORY_REF}{issue(number:${String(issue)}){
+      timelineItems(first:${String(PAGE)},after:$after,itemTypes:[ISSUE_FIELD_ADDED_EVENT,ISSUE_FIELD_CHANGED_EVENT,ISSUE_FIELD_REMOVED_EVENT,MILESTONED_EVENT,DEMILESTONED_EVENT]){
+      pageInfo{hasNextPage endCursor} nodes{__typename ... on IssueFieldAddedEvent{${FIELD_NAME}}
+      ... on IssueFieldChangedEvent{${FIELD_NAME}} ... on IssueFieldRemovedEvent{${FIELD_NAME}}}}}}}`,
+      (data) =>
+        (data as { data: { repository: { issue: { timelineItems: Page<PlanEvent | null> } } } })
+          .data.repository.issue.timelineItems,
+    ),
+  );
+
 export const giveDefaults = (issue: number, { priority, effort, milestone }: Defaults): void => {
   if (milestone !== undefined)
     gh(['issue', 'edit', String(issue), '-R', OWN, '--milestone', milestone]);
@@ -286,19 +309,57 @@ export const fetchUnassigned = (issue: number): Unassigned[] =>
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as Unassigned);
 
-export const fetchLabels = (): string[] =>
-  gh(['api', '--paginate', `repos/${OWN}/labels?per_page=${String(PAGE)}`, '--jq', '.[].name'])
-    .split('\n')
-    .filter((name) => name !== '');
-
-/** By the list, which holds the pull requests and the closed ones too, and not by the search, which can be behind. */
-export const isLabelUsed = (label: string): boolean =>
+/** Whether an issue is open and held by nobody at this moment. */
+export const isFree = (issue: number): boolean =>
   gh([
     'api',
-    `repos/${OWN}/issues?state=all&per_page=1&labels=${encodeURIComponent(label)}`,
+    `repos/${OWN}/issues/${String(issue)}`,
     '--jq',
-    'length',
-  ]).trim() !== '0';
+    '.state == "open" and (.assignees | length) == 0',
+  ]).trim() === 'true';
+
+/** Whether GitHub lets this person hold an issue of the repository. */
+export const mayHold = (login: string): boolean =>
+  (
+    graphql(
+      `query($login:String!){${REPOSITORY_REF}{assignableUsers(first:${String(PAGE)},query:$login){nodes{login}}}}`,
+      { login },
+    ) as {
+      data: { repository: { assignableUsers: { nodes: readonly { readonly login: string }[] } } };
+    }
+  ).data.repository.assignableUsers.nodes.some((user) => user.login === login);
+
+interface LabelNode {
+  readonly name: string;
+  readonly issues: { readonly totalCount: number } | null;
+  readonly pullRequests: { readonly totalCount: number } | null;
+}
+
+/** GitHub's own count, open and closed. A list by label would split a name with a comma, and a search can be behind. */
+const LABEL_USES = 'issues{totalCount} pullRequests{totalCount}';
+
+const usesIn = (label: LabelNode | null): number | null =>
+  label?.issues == null || label.pullRequests == null
+    ? null
+    : label.issues.totalCount + label.pullRequests.totalCount;
+
+export const fetchLabels = (): Label[] =>
+  connection<LabelNode>(
+    `query($after:String){${REPOSITORY_REF}{
+      labels(first:${String(PAGE)},after:$after){pageInfo{hasNextPage endCursor} nodes{name ${LABEL_USES}}}}}`,
+    (data) =>
+      (data as { data: { repository: { labels: Page<LabelNode> } } }).data.repository.labels,
+  ).map((label) => ({ name: label.name, uses: usesIn(label) }));
+
+/** Null for a label that is gone or cannot be read. */
+export const fetchLabelUses = (name: string): number | null =>
+  usesIn(
+    (
+      graphql(`query($name:String!){${REPOSITORY_REF}{label(name:$name){name ${LABEL_USES}}}}`, {
+        name,
+      }) as { data: { repository: { label: LabelNode | null } } }
+    ).data.repository.label,
+  );
 
 export const createLabel = (label: string): void => {
   gh(['api', `repos/${OWN}/labels`, '-f', `name=${label}`]);
@@ -308,23 +369,24 @@ export const deleteLabel = (label: string): void => {
   gh(['api', '-X', 'DELETE', `repos/${OWN}/labels/${encodeURIComponent(label)}`]);
 };
 
-/** The last daily run of the board workflow that has ended, other than this one. */
-export const fetchDailyRunBefore = (run: string): string | undefined =>
+/** The last daily runs that GitHub started by itself and that have ended, the newest first. */
+export const fetchDailyRuns = (): { readonly id: string; readonly at: string }[] =>
   gh([
     'api',
-    `repos/${OWN}/actions/workflows/board.yml/runs?event=schedule&status=completed&per_page=2`,
+    `repos/${OWN}/actions/workflows/board.yml/runs?event=schedule&status=completed&per_page=3`,
     '--jq',
-    '.workflow_runs[].id',
+    '.workflow_runs[] | {id: (.id | tostring), at: .created_at}',
   ])
     .split('\n')
-    .find((id) => id !== '' && id !== run);
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as { readonly id: string; readonly at: string });
 
 export const fetchJobs = (run: string): Job[] =>
   gh([
     'api',
     `repos/${OWN}/actions/runs/${run}/jobs?per_page=${String(PAGE)}`,
     '--jq',
-    '.jobs[] | {conclusion, steps: (.steps | length)}',
+    '.jobs[] | {name, conclusion, steps: (.steps | length)}',
   ])
     .split('\n')
     .filter((line) => line !== '')

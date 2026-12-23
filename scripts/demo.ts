@@ -29,6 +29,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { SQL } from 'bun';
+import { connectionEnds } from './connection-ends';
 import { startFront, type DocumentEvent } from './demo-server';
 
 const DEVELOPMENT_KEY = 'ZGV2ZWxvcG1lbnQtb25seS1rZXktMzItYnl0ZXMhISE=';
@@ -267,7 +268,7 @@ const front = startFront({
   sessions,
   port,
   ...(certificate === undefined ? {} : { tls: certificate }),
-  ...(documentLog === undefined ? {} : { documentLog }),
+  ...(documentLog === undefined ? {} : { documentLog, connectionEnds }),
 });
 
 // Parsed by the browser tests' web-server wait; keep it one line.

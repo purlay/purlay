@@ -13,6 +13,8 @@
  * no development sign-in and never will (`ARCHITECTURE.md` §7.1).
  */
 
+import type { ConnectionEnds } from './connection-ends';
+
 export interface FrontOptions {
   /** The API's origin, `http://localhost:3001`, started with `CLIENT_DIST`. */
   readonly api: string;
@@ -32,6 +34,13 @@ export interface FrontOptions {
   readonly upstreamMs?: number;
   /** Records document handling in the WebKit harness. */
   readonly documentLog?: (event: DocumentEvent) => void;
+  /**
+   * Reads both ends of the connection a browser holds at a port. With `documentLog`, the first document answered and followed
+   * by nothing has them written, once a run: the answer left the front, so they say how far it got (#1368).
+   */
+  readonly connectionEnds?: (browserPort: number) => Promise<ConnectionEnds | null>;
+  /** How long an answered document may be followed by nothing before its connection is read (`SILENT_MS` where absent). */
+  readonly silentMs?: number;
 }
 
 interface DocumentReceipt {
@@ -47,6 +56,7 @@ export type DocumentEvent = DocumentReceipt &
   (
     | { readonly stage: 'received' | 'aborted' | DocumentBodyStage }
     | { readonly stage: 'responding'; readonly status: number }
+    | { readonly stage: 'unanswered'; readonly bodyBytes: number; readonly ends: ConnectionEnds }
   );
 
 /**
@@ -56,6 +66,9 @@ export type DocumentEvent = DocumentReceipt &
  * navigation is given.
  */
 const UPSTREAM_MS = 15_000;
+
+/** A page that loads asks for its script within milliseconds; this is far past that, and short of a test's thirty seconds. */
+const SILENT_MS = 10_000;
 
 const COOKIE = '__Host-purlay_session';
 
@@ -167,9 +180,10 @@ const proxy = async (
 const traceDocumentBody = (
   response: Response,
   note: (stage: DocumentBodyStage) => void,
+  passed: (bytes: number) => void,
 ): Response => {
   if (response.body === null) return response;
-  const reader = response.body.getReader();
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
   let started = false;
   let terminal = false;
   const body = new ReadableStream(
@@ -188,6 +202,7 @@ const traceDocumentBody = (
             started = true;
             note('body-started');
           }
+          passed(part.value.byteLength);
           controller.enqueue(part.value);
         } catch (error) {
           if (terminal) return;
@@ -212,6 +227,54 @@ const traceDocumentBody = (
   });
 };
 
+interface AnsweredDocument {
+  readonly receipt: DocumentReceipt;
+  readonly cookie: string;
+  bodyBytes: number;
+}
+
+/**
+ * Watches the documents the front has answered for one whose browser is not heard from again. A later request counts for it when
+ * it comes on the same connection or with the same session, so another person's page in the same test does not hide a silent one.
+ * A connection that is gone is a page that was closed, and says nothing.
+ */
+const watchSilence = (
+  documentLog: (event: DocumentEvent) => void,
+  readEnds: (browserPort: number) => Promise<ConnectionEnds | null>,
+  silentMs: number,
+): {
+  readonly heard: (port: number | null, cookie: string) => void;
+  readonly answered: (document: AnsweredDocument) => void;
+} => {
+  const waiting = new Map<AnsweredDocument, ReturnType<typeof setTimeout>>();
+  let written = false;
+  const readConnection = async (document: AnsweredDocument): Promise<void> => {
+    waiting.delete(document);
+    const { receipt, bodyBytes } = document;
+    if (written || receipt.port === null) return;
+    // Taken before the wait, so two silent documents never leave two receipts, and given back when there was nothing to read.
+    written = true;
+    const ends = await readEnds(receipt.port);
+    if (ends === null) written = false;
+    else documentLog({ ...receipt, stage: 'unanswered', at: Date.now(), bodyBytes, ends });
+  };
+  return {
+    heard: (port, cookie): void => {
+      for (const [document, timer] of waiting) {
+        if (document.receipt.port !== port && document.cookie !== cookie) continue;
+        clearTimeout(timer);
+        waiting.delete(document);
+      }
+    },
+    answered: (document): void => {
+      if (written) return;
+      const timer = setTimeout(() => void readConnection(document), silentMs);
+      timer.unref();
+      waiting.set(document, timer);
+    },
+  };
+};
+
 interface SocketData {
   readonly cookie: string;
   readonly origin: string;
@@ -233,6 +296,10 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
   const wsApi = options.api.replace(/^http/, 'ws');
   const documentLog = options.documentLog;
   let documentId = 0;
+  const silence =
+    documentLog === undefined || options.connectionEnds === undefined
+      ? undefined
+      : watchSilence(documentLog, options.connectionEnds, options.silentMs ?? SILENT_MS);
   return Bun.serve<SocketData>({
     // `/__demo/login` hands a signed-in session to whoever asks. Bun's default is every
     // interface, which on a café network is everybody; loopback is the whole audience (H-API 9).
@@ -241,10 +308,12 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
     ...(options.tls === undefined ? {} : { tls: options.tls }),
     fetch: async (request, server) => {
       const url = new URL(request.url);
+      const cookie = request.headers.get('cookie') ?? '';
+      silence?.heard(server.requestIP(request)?.port ?? null, cookie);
       switch (routeOf(url.pathname)) {
         case 'socket': {
           const data: SocketData = {
-            cookie: request.headers.get('cookie') ?? '',
+            cookie,
             origin: request.headers.get('origin') ?? '',
             upstream: null,
             queue: [],
@@ -265,6 +334,7 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
             // Paths can carry invitation and recovery tokens. Compare the trace's pathname by hash.
             pathHash: new Bun.CryptoHasher('sha256').update(url.pathname).digest('hex'),
             port: server.requestIP(request)?.port ?? null,
+            at: Date.now(),
           };
           const aborted = (): void => {
             documentLog({ ...receipt, stage: 'aborted', at: Date.now() });
@@ -281,9 +351,17 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
               at: Date.now(),
               status: response.status,
             });
-            return traceDocumentBody(response, (stage) => {
-              documentLog({ ...receipt, stage, at: Date.now() });
-            });
+            const document: AnsweredDocument = { receipt, cookie, bodyBytes: 0 };
+            silence?.answered(document);
+            return traceDocumentBody(
+              response,
+              (stage) => {
+                documentLog({ ...receipt, stage, at: Date.now() });
+              },
+              (bytes) => {
+                document.bodyBytes += bytes;
+              },
+            );
           } finally {
             signal.removeEventListener('abort', aborted);
           }

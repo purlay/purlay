@@ -3,7 +3,8 @@
  * so nothing here needs a database. Serving the client is the API's, and is tested there
  * (`apps/api/src/ingress/http/client.test.ts`).
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
+import type { ConnectionEnds } from './connection-ends';
 import {
   forwardableCode,
   routeOf,
@@ -359,6 +360,113 @@ describe('the API proxy', () => {
       await traced.stop(true);
       await silent.stop(true);
     }
+  });
+
+  describe('a document answered and followed by nothing', () => {
+    const ENDS: ConnectionEnds = {
+      browser: { state: 'ESTAB', unread: 6500, unacknowledged: 0, counters: {} },
+      front: { state: 'ESTAB', unread: 0, unacknowledged: 0, counters: { bytes_sent: 6500 } },
+    };
+    /** A front whose silent documents are read at once; `read` resolves with the port of the first it reads. */
+    const watched = (
+      ends: ConnectionEnds | null,
+    ): {
+      origin: string;
+      receipts: DocumentEvent[];
+      asked: number[];
+      stop: () => Promise<void>;
+    } => {
+      const receipts: DocumentEvent[] = [];
+      const asked: number[] = [];
+      const front = startFront({
+        api: `http://localhost:${String(fakeApi.port)}`,
+        sessions: {},
+        port: 0,
+        documentLog: (event) => {
+          receipts.push(event);
+        },
+        connectionEnds: (port) => {
+          asked.push(port);
+          return Promise.resolve(ends);
+        },
+        silentMs: 1000,
+      });
+      return {
+        origin: `http://localhost:${String(front.port)}`,
+        receipts,
+        asked,
+        stop: () => front.stop(true),
+      };
+    };
+    const open = async (origin: string, cookie: string): Promise<void> => {
+      const headers = { 'sec-fetch-dest': 'document', cookie };
+      await (await fetch(`${origin}/w/acme`, { headers })).text();
+    };
+    const pass = async (ms: number): Promise<void> => {
+      jest.advanceTimersByTime(ms);
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    test('has both ends of its connection written, once a run, with nothing of the session', async () => {
+      const { origin, receipts, asked, stop } = watched(ENDS);
+      try {
+        await open(origin, 'session=first-secret');
+        await pass(999);
+        expect(asked).toEqual([]);
+        await pass(1);
+        const written = receipts.filter((event) => event.stage === 'unanswered');
+        expect(written).toHaveLength(1);
+        expect(written[0]).toMatchObject({ id: 1, bodyBytes: '{"ok":true}'.length, ends: ENDS });
+        expect(asked).toEqual([receipts[0]?.port ?? -1]);
+        await open(origin, 'session=second-secret');
+        await pass(1000);
+        expect(asked).toHaveLength(1);
+        expect(JSON.stringify(receipts)).not.toMatch(/secret|session/);
+      } finally {
+        await stop();
+      }
+    });
+
+    test('is not one whose browser asks for something more, whatever another person asks', async () => {
+      const { origin, asked, stop } = watched(ENDS);
+      const other = { headers: { cookie: 'session=other', connection: 'close' } };
+      const same = { headers: { cookie: 'session=first', connection: 'close' } };
+      try {
+        await open(origin, 'session=first');
+        await (await fetch(`${origin}/assets/app.js`, same)).text();
+        await pass(1000);
+        expect(asked).toEqual([]);
+        // The document's connection is closed with its answer, so the next request comes on another.
+        const alone = { ...other.headers, 'sec-fetch-dest': 'document' };
+        await (await fetch(`${origin}/w/acme`, { headers: alone })).text();
+        await (await fetch(`${origin}/assets/app.js`, same)).text();
+        await pass(1000);
+        expect(asked).toHaveLength(1);
+      } finally {
+        await stop();
+      }
+    });
+
+    test('whose connection is gone was closed by its reader: nothing is written, and the next is read', async () => {
+      const { origin, receipts, asked, stop } = watched(null);
+      try {
+        await open(origin, 'session=first');
+        await pass(1000);
+        await open(origin, 'session=second');
+        await pass(1000);
+        expect(asked).toHaveLength(2);
+        expect(receipts.map((event) => event.stage)).not.toContain('unanswered');
+      } finally {
+        await stop();
+      }
+    });
   });
 
   test('an API that is not there is a 502, said plainly', async () => {

@@ -588,7 +588,7 @@ export const tr = {
   'questions.oldest': 'En uzun bekleyen önce',
   'questions.newest': 'En yeni önce',
   'questions.waiting': { other: '{count} gündür bekliyor' },
-  'questions.waitingToday': 'Bir günden kısa süredir bekliyor',
+  'questions.waitingToday': '1 günden az bekliyor',
   'search.clear': 'Gelişmiş filtreleri temizle',
   'search.filters': 'Gelişmiş filtreler',
   'search.status': 'Konu durumu',
@@ -4356,7 +4356,7 @@ export const tr = {
 
   // ── Açık sorular (UX §4.4) ──────────────────────────────────────────────
   'questions.title': 'Açık sorular',
-  'questions.lede': 'Yanıt almış çözülmemiş konular, en yenisi önce',
+  'questions.lede': 'Çözülmemiş konular',
   'questions.count': {
     other: '{count} açık soru',
   },
@@ -4364,7 +4364,7 @@ export const tr = {
     'Bunlar ekibinizin henüz cevaplamayı bitirmediği sorular. Bir konuyu çözdüğünüzde bu listeden çıkar.',
 
   // ── Open questions, the list (D-98) ─────────────────────────────────────
-  'questions.replies': '{replies} · {when}',
+  'questions.lastReply': 'son: {when}',
   'questions.only': 'Yalnızca {name}',
   'questions.everyChannel': 'Tüm kanalları göster',
   'questions.more': 'Daha fazla soru yükle',

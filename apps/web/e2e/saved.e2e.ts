@@ -47,7 +47,7 @@ test.describe('saved items', () => {
     await expect(main.getByText(words)).toBeVisible();
     await main.getByRole('button', { name: 'Complete', exact: true }).click();
     await expect(main.getByText(words)).toBeHidden();
-    await page.getByRole('button', { name: 'Completed', exact: true }).click();
+    await page.getByRole('tab', { name: 'Completed', exact: true }).click();
     await expect(page).toHaveURL(/\?state=completed$/);
     await expect(main.getByText(words)).toBeVisible();
 

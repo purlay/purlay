@@ -64,7 +64,7 @@ test.describe('message reminders', () => {
     await page.goto(`/w/${tenant.slug}/saved`);
     await shellReady(page);
     const main = page.getByRole('main');
-    await main.getByRole('button', { name: /^Reminders \(\d+\)$/ }).click();
+    await main.getByRole('tab', { name: /^Reminders \(\d+\)$/ }).click();
     await expect(page).toHaveURL(/\?state=reminders$/);
     await expect(main.getByText(words)).toBeVisible();
     await main

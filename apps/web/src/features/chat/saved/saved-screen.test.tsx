@@ -94,7 +94,7 @@ describe('the Saved view', () => {
     expect(wide).toBe(`saved ${narrow ?? ''}`);
     expect(narrow?.length).toBeGreaterThan(0);
     expect(view.getByRole('link', { name: 'Saved' }).getAttribute('aria-current')).toBe('page');
-    expect(view.getByRole('button', { name: 'In progress' }).getAttribute('aria-pressed')).toBe(
+    expect(view.getByRole('tab', { name: 'In progress' }).getAttribute('aria-selected')).toBe(
       'true',
     );
     await expectNoAxeViolations(view.container);
@@ -109,7 +109,7 @@ describe('the Saved view', () => {
         return Promise.resolve(page([]));
       },
     });
-    await person().click(view.getByRole('button', { name: 'Archived' }));
+    await person().click(view.getByRole('tab', { name: 'Archived' }));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/saved?state=archived');
     expect(asked).toEqual(['in_progress', 'archived']);

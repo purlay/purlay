@@ -1,5 +1,4 @@
 import type { QuestionFilters } from '@purlay/types';
-import { Select } from '../../../ui/select';
 import { useSession } from '../../session/session';
 import { useMembers } from '../../../data/queries';
 /**
@@ -19,7 +18,7 @@ import { useMembers } from '../../../data/queries';
  * Loading, empty and failed are all designed (§8): a skeleton in the list's own rows, "Every
  * thread is resolved" with the resolved glyph, and a Retry with the reason.
  */
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Channel, Message } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useChannels, useUnresolved, readingOrder } from '../../../data/queries';
@@ -29,6 +28,7 @@ import { Link, useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { Avatar } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useFeedPorts } from '../channel/feed-ports';
 import {
@@ -39,7 +39,13 @@ import {
   useChannelTitle,
 } from '../channel/channel-header';
 import { ListPage } from '../../shell/list-page';
-import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../../ui/list-column';
+import {
+  ListCard,
+  ListFilter,
+  ListSkeleton,
+  listButtonClasses,
+  listRowClasses,
+} from '../../../ui/list-column';
 import { SlideTrack } from '../../../ui/slide-track';
 import { useWorkspace } from '../../shell/workspace';
 import { lastChannel } from '../../../data/last-channel';
@@ -93,7 +99,7 @@ const QuestionsPage = ({
     joined[0];
   const count =
     open !== null && open.count > 0 ? (
-      <span className="text-caption text-warning-text tabular-nums">
+      <span className="text-caption text-ink-muted tabular-nums">
         {format.number(open.count)}
         {open.more && '+'}
       </span>
@@ -227,8 +233,10 @@ const QuestionRow = ({
     0,
     Math.floor((now.getTime() - new Date(question.createdAt).getTime()) / 86_400_000),
   );
-  const replies = t('thread.replies', { count: question.thread?.replyCount ?? 0 });
-  const last = question.thread?.lastReplyAt ?? question.createdAt;
+  const replyCount = question.thread?.replyCount ?? 0;
+  const lastReply = ` · ${t('questions.lastReply', {
+    when: format.time(question.thread?.lastReplyAt ?? question.createdAt, now),
+  })}`;
   return (
     <li className={listRowClasses}>
       <button
@@ -249,21 +257,29 @@ const QuestionRow = ({
             </span>
             <time
               dateTime={question.createdAt}
-              className="shrink-0 text-caption text-ink-muted tabular-nums"
+              className="ml-auto shrink-0 text-caption text-ink-muted tabular-nums"
             >
               {format.time(question.createdAt, now)}
             </time>
-            {/* On the author's line, where a wide window drew it anyway: as a column of its own it
-            left a phone's excerpt two words a line (#688). */}
-            <span className="ml-auto inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-warning-subtle px-2 text-caption font-medium text-warning-text">
-              <Icon name="reply" size="sm" />
-              {t('questions.replies', { replies, when: format.time(last, now) })}
-            </span>
           </span>
           <span className="block truncate text-body text-ink max-narrow:line-clamp-2 max-narrow:whitespace-normal">
             {textOf(question)}
           </span>
-          <span className="block text-caption text-ink-muted">
+          {/* How far it got, on one line: the warning's colour is kept for a question nobody has answered. What a phone has no
+              room to draw (when the last reply came, a long name's end) a screen reader still says. */}
+          <span className="mt-1 block truncate text-caption text-ink-muted tabular-nums">
+            {replyCount === 0 ? (
+              <span className="font-medium text-warning-text">{t('knowledge.unanswered')}</span>
+            ) : (
+              <>
+                {t('thread.replies', { count: replyCount })}
+                <span className="max-phone:hidden">{lastReply}</span>
+                <span className="phone:hidden">
+                  <VisuallyHidden>{lastReply}</VisuallyHidden>
+                </span>
+              </>
+            )}
+            {' · '}
             {age === 0 ? t('questions.waitingToday') : t('questions.waiting', { count: age })}
             {' · '}
             {owner?.user.displayName ?? t('knowledge.unassigned')}
@@ -303,12 +319,19 @@ const NarrowedName = ({ channel }: { readonly channel: Channel }): React.JSX.Ele
   return <span>{t('questions.only', { name: label })}</span>;
 };
 
+/** Which questions are shown, as the address names them (`?show=`). */
+const SHOWN = ['all', 'unanswered', 'mine'] as const;
+const SHOWN_LABEL = {
+  all: 'questions.all',
+  unanswered: 'knowledge.unanswered',
+  mine: 'questions.mine',
+} as const satisfies Record<(typeof SHOWN)[number], string>;
+
 export const QuestionsScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { search, navigate } = useRoute();
   const { user } = useSession();
-  const filterId = useId();
   const params = new URLSearchParams(search);
   const only = params.get('show') ?? 'all';
   const oldest = params.get('order') === 'oldest';
@@ -417,33 +440,29 @@ export const QuestionsScreen = (): React.JSX.Element => {
 
   return (
     <QuestionsPage narrowed={narrowed}>
-      <div className="flex flex-wrap items-end gap-3">
-        <label htmlFor={filterId} className="flex flex-col gap-1 text-label text-ink">
-          {t('questions.filter')}
-          <Select
-            id={filterId}
-            value={only}
-            onChange={(event) => {
-              changeFilter('show', event.target.value);
-            }}
-          >
-            <option value="all">{t('questions.all')}</option>
-            <option value="unanswered">{t('knowledge.unanswered')}</option>
-            <option value="mine">{t('questions.mine')}</option>
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1 text-label text-ink">
-          {t('questions.sort')}
-          <Select
+      {/* What is shown (left) and in what order (right). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <ListFilter
+          label={t('questions.filter')}
+          value={SHOWN.find((choice) => choice === only) ?? 'all'}
+          choices={SHOWN.map((choice) => ({ value: choice, label: t(SHOWN_LABEL[choice]) }))}
+          onChange={(choice) => {
+            changeFilter('show', choice);
+          }}
+        />
+        <div className="ml-auto max-narrow:ml-0 max-narrow:w-full">
+          <ListFilter
+            label={t('questions.sort')}
             value={oldest ? 'oldest' : 'newest'}
-            onChange={(event) => {
-              changeFilter('order', event.target.value);
+            choices={(['newest', 'oldest'] as const).map((choice) => ({
+              value: choice,
+              label: t(`questions.${choice}`),
+            }))}
+            onChange={(choice) => {
+              changeFilter('order', choice);
             }}
-          >
-            <option value="newest">{t('questions.newest')}</option>
-            <option value="oldest">{t('questions.oldest')}</option>
-          </Select>
-        </label>
+          />
+        </div>
       </div>
       {body}
     </QuestionsPage>

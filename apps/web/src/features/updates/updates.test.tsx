@@ -79,7 +79,7 @@ const openUpdates = async (view: View): Promise<HTMLElement> => {
   await settle();
   const page = view.getByRole('main');
   await person().click(
-    within(within(page).getByRole('group', { name: 'Category' })).getByRole('button', {
+    within(within(page).getByRole('tablist', { name: 'Category' })).getByRole('tab', {
       name: 'Updates',
     }),
   );
@@ -97,9 +97,9 @@ describe('the Updates section', () => {
     const alone = await visit({ inbox, me: () => Promise.resolve(chatMember()) });
     await person().click(inboxButton(alone));
     await settle();
-    const categories = within(await alone.findByRole('group', { name: 'Category' }));
+    const categories = within(await alone.findByRole('tablist', { name: 'Category' }));
     // A count, not the element: a failed assertion on a node would print the whole page.
-    expect(categories.queryAllByRole('button', { name: 'Updates' }).length).toBe(0);
+    expect(categories.queryAllByRole('tab', { name: 'Updates' }).length).toBe(0);
     expect(asked).toBe(0);
     alone.unmount();
 
@@ -107,7 +107,7 @@ describe('the Updates section', () => {
     await person().click(inboxButton(both));
     await settle();
     expect(
-      within(both.getByRole('group', { name: 'Category' })).getByRole('button', {
+      within(both.getByRole('tablist', { name: 'Category' })).getByRole('tab', {
         name: 'Updates',
       }),
     ).toBeDefined();

@@ -47,7 +47,7 @@ test.describe('the inbox’s Updates', () => {
     await expect(
       page.getByRole('button', { name: '1 unread update is under Updates' }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Updates', exact: true }).click();
+    await page.getByRole('tab', { name: 'Updates', exact: true }).click();
 
     const row = page.getByRole('button', { name: /assigned you “Ship the bus”/ });
     await expect(row).toContainText('unread');

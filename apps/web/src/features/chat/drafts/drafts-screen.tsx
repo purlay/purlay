@@ -23,13 +23,8 @@ import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { IconButton } from '../../../ui/icon-button';
-import {
-  ListCard,
-  ListFilter,
-  ListSkeleton,
-  listButtonClasses,
-  listRowClasses,
-} from '../../../ui/list-column';
+import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../../ui/list-column';
+import { PageTabs } from '../../../ui/page-tabs';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
 import { useFeedPorts } from '../channel/feed-ports';
@@ -286,7 +281,7 @@ export const DraftsScreen = (): React.JSX.Element => {
       : t(`drafts.tab.${choice}`);
   return (
     <ListPage title={t('drafts.title')}>
-      <ListFilter
+      <PageTabs
         label={t('drafts.tabs')}
         value={tab}
         choices={tabs.map((choice) => ({
@@ -299,18 +294,19 @@ export const DraftsScreen = (): React.JSX.Element => {
           // The list has no push: opening the tab is a reason to ask again.
           if (choice === 'scheduled') void scheduled.refetch();
         }}
-      />
-      {channels.isPending ? (
-        <ListSkeleton label={t('drafts.loading')} />
-      ) : tab === 'drafts' ? (
-        <Drafts byId={byId} />
-      ) : tab === 'sent' ? (
-        <Sent byId={byId} />
-      ) : (
-        <Suspense fallback={<ListSkeleton label={t('scheduled.loading')} />}>
-          <ScheduledList query={scheduled} byId={byId} />
-        </Suspense>
-      )}
+      >
+        {channels.isPending ? (
+          <ListSkeleton label={t('drafts.loading')} />
+        ) : tab === 'drafts' ? (
+          <Drafts byId={byId} />
+        ) : tab === 'sent' ? (
+          <Sent byId={byId} />
+        ) : (
+          <Suspense fallback={<ListSkeleton label={t('scheduled.loading')} />}>
+            <ScheduledList query={scheduled} byId={byId} />
+          </Suspense>
+        )}
+      </PageTabs>
     </ListPage>
   );
 };

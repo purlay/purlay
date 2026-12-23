@@ -135,7 +135,7 @@ const answered = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<vo
 
 const openTab = async (view: Awaited<ReturnType<typeof visit>>): Promise<void> => {
   await person().click(
-    within(view.getByRole('group', { name: /^(Show|Göster)$/ })).getByRole('button', {
+    within(view.getByRole('tablist', { name: /^(Show|Göster)$/ })).getByRole('tab', {
       name: /^(Scheduled|Zamanlananlar)/,
     }),
   );
@@ -151,15 +151,15 @@ const rowAt = (view: Awaited<ReturnType<typeof visit>>, index: number): HTMLElem
 describe('the tab', () => {
   test('says how many are waiting, and none when there are none', async () => {
     const some = await visit([scheduled(FIRST), scheduled(SECOND)]);
-    expect(await some.findByRole('button', { name: 'Scheduled (2)' })).toBeDefined();
+    expect(await some.findByRole('tab', { name: 'Scheduled (2)' })).toBeDefined();
     some.unmount();
     const none = await visit([]);
-    expect(none.getByRole('button', { name: 'Scheduled' })).toBeDefined();
+    expect(none.getByRole('tab', { name: 'Scheduled' })).toBeDefined();
   });
 
   test('is in Turkish', async () => {
     const view = await visit([scheduled(FIRST)], { locale: 'tr' });
-    expect(await view.findByRole('button', { name: 'Zamanlananlar (1)' })).toBeDefined();
+    expect(await view.findByRole('tab', { name: 'Zamanlananlar (1)' })).toBeDefined();
   });
 
   test('opens when the address asks for it, as View scheduled does', async () => {
@@ -181,7 +181,7 @@ describe('the tab', () => {
         },
       },
     });
-    expect(view.queryByRole('button', { name: /^Scheduled/ })).toBeNull();
+    expect(view.queryByRole('tab', { name: /^Scheduled/ })).toBeNull();
   });
 });
 
@@ -524,7 +524,7 @@ describe('sending now', () => {
     expect(view.queryByText('Pool size to 20?')).toBeNull();
     expect(view.getByText('Another one')).toBeDefined();
     expect(view.getByText('Sent in api.')).toBeDefined();
-    expect(view.getByRole('button', { name: 'Scheduled (1)' })).toBeDefined();
+    expect(view.getByRole('tab', { name: 'Scheduled (1)' })).toBeDefined();
   });
 
   test('the row leaves before the server answers', async () => {

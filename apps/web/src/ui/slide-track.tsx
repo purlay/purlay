@@ -84,7 +84,11 @@ export const SlideTrack = ({
       // Fractions of a pixel, from the boxes themselves: a rounded offset left the mark half a pixel off.
       const box = chosen.getBoundingClientRect();
       const origin = track.getBoundingClientRect();
-      const next: Place = { x: box.x - origin.x - track.clientLeft, width: box.width };
+      // From the track's own start, which a strip that has been slid has moved past its edge.
+      const next: Place = {
+        x: box.x - origin.x - track.clientLeft + track.scrollLeft,
+        width: box.width,
+      };
       if (!slide) {
         jump(next, box, origin);
       } else if (!arrived.current) {

@@ -57,8 +57,8 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   channels' unread mentions added up, the same fact as their badges (D-106), and the updates a module wrote (D-286) waiting
   unread, 99+ past that; in Deep Work it draws no count, as the badges draw none (D-15). **Search**. **Mentions**, the inbox
   on its mentions (`?category=mentions`), current only there. And **saved** — the
-  messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen above the list as the
-  inbox's All and Unread are (D-158) — each moved or let go from its row (D-128), and a fourth, **Reminders**, with its
+  messages you kept to come back to, in three tabs, In progress, Archived and Completed — on the
+  line above the list, as the inbox's kinds are (D-489) — each moved or let go from its row (D-128), and a fourth, **Reminders**, with its
   count, where the server reminds (D-315). Chat's other pages are rows at the top of chat's sidebar, in the shape of All
   unreads beside them, so none is lost: **Open questions** (a neutral count: they are the team's, not a summons),
   **Shared**, and **Drafts and sent** (D-215): what the person started and has not sent, on this device, each opening its
@@ -232,6 +232,9 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   scrolls: choosing a view moves its mark and nothing else. Below 900px the bar with the menu button says the name, and the
   page does not repeat it: Chat's head is that bar, with its actions in it; a Projects page's heading stays for a screen
   reader alone. A page has one `h1`, drawn once and read once (`page-head.e2e.ts`).
+- **A list page's parts** (`ui/page-tabs`, D-489) — underlined tabs on one line under the head, as a project's views; what narrows
+  a part is the filter at the line's right end. One stop of Tab, ← → Home End. On a phone the line slides, fades at the edge a
+  name is cut by, and brings the chosen tab into view (`page-tabs.e2e.ts`).
 - **Member list** — collapsed by default. Presence is decoration, not information.
 - **Thread panel (440px)** — on the right of the channel, only while a thread is open (§4, D-122).
   The feed keeps the rest of the width. Restricted guests can continue post-join replies beneath an earlier
@@ -316,8 +319,8 @@ window.
 **The inbox** (D-106, D-153, D-162, D-208). What the person was told in this workspace, newest first, in one
 full-width column like the feed — the shape the open questions, search and saved share (D-158): a
 **category** — **All**, **Mentions**, **Direct**, **Threads** (replies and resolutions) — in the address
-(`?category=`), and **All** or **Unread** beside it, both asked of the server, so what waits is
-found however old — then **Today** and **Earlier**, each a card of rows. A row says who, why and where,
+(`?category=`), a line of tabs, and **All** or **Unread**, the filter at the right end of that line and under it
+where both do not fit (D-489), both asked of the server, so what waits is found however old — then **Today** and **Earlier**, each a card of rows. A row says who, why and where,
 with the message under it in two lines at most; unread is a dot at its edge and the line in full ink,
 read is muted. Opening a row takes the person to the message and reads it; **Mark read**, beside the
 row on a pointer's hover or a keyboard's focus, reads it without going; **Mark all read** in the header
@@ -923,7 +926,8 @@ parent message. Reopening is the same control, inverted.
 
 Reached from the palette (`Cmd+K` → "Open questions") or the workspace header. It lists
 unresolved root messages that have at least one reply, workspace-wide, newest first, grouped by
-channel — backed by `idx_messages_unresolved`.
+channel — backed by `idx_messages_unresolved`. **Show** and **Order** are the lists' filter. A question's quiet line is one
+line: its replies or *Unanswered*, the last reply (heard, not drawn, on a phone), how long it has waited, its owner (D-489).
 
 Opened from a channel's header it is **narrowed to that channel** (`?in=`): only its questions, its
 count on the tab, Feed back to it, and *Show every channel* to widen it again.

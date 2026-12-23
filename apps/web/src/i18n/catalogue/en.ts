@@ -4452,7 +4452,7 @@ export const en = {
 
   // ── Open questions (UX §4.4) ────────────────────────────────────────────
   'questions.title': 'Open questions',
-  'questions.lede': 'Unresolved threads with replies, newest first',
+  'questions.lede': 'Unresolved threads',
   'questions.count': {
     one: '{count} open question',
     other: '{count} open questions',
@@ -4461,7 +4461,7 @@ export const en = {
     'These are the questions your team has not finished answering. Resolve a thread and it leaves this list.',
 
   // ── Open questions, the list (D-98) ─────────────────────────────────────
-  'questions.replies': '{replies} · {when}',
+  'questions.lastReply': 'last {when}',
   'questions.only': 'Only {name}',
   'questions.everyChannel': 'Show every channel',
   'questions.more': 'Load more questions',

@@ -4,6 +4,8 @@
 
 *Amended by D-400: a field's sides are one soft token with Projects' (`field-edge`, 1.6 to 2.4:1) and its bottom its 3:1 boundary (`field-edge-bottom`), in every theme, so the dark themes no longer keep the stronger edge all round.*
 
+*Amended by D-489: a list is narrowed and ordered by the lists' filter; the native select is for a form's field.*
+
 **Context.** Using the product day to day showed seams in how it feels: a ring on a button the mouse had just pressed,
 a date field that was three spinning segments, a view switch that jumped and sat at a different place on each screen,
 light-blue chrome in the dark themes, hard black-looking control edges in the light theme, and a list of choices that

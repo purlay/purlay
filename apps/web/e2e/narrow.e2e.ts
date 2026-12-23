@@ -193,39 +193,41 @@ test.describe('at a phone width', () => {
     }
   });
 
-  test("an open question's excerpt has the row's width: its reply pill is on the author's line", async ({
+  test("an open question's words have the row's whole width: nothing stands beside them", async ({
     page,
     signIn,
     world,
   }) => {
-    // At this width the pill was a column of its own, leaving the question two words a line (#688).
+    // At this width how many replied was a column of its own, leaving the question two words a line (#688).
     await signIn('bob');
     await page.goto(`/w/${world.workspace.slug}/questions`);
     const row = page.getByRole('main').getByRole('listitem').first();
     await expect(row).toBeVisible();
     const measured = await row.evaluate((item) => {
-      const button = item.querySelector('button');
-      if (button === null) throw new Error('no question in the row');
-      const pill = [...button.querySelectorAll('span')].find((span) =>
-        /^\d+ repl/.test(span.textContent),
-      );
-      // The question's words: the row's one block-level line.
-      const excerpt = button.querySelector('span.block');
-      if (pill === undefined || excerpt === null) {
-        throw new Error('the row has no pill or no excerpt');
+      const [words, quiet] = item.querySelectorAll('button span.block');
+      const authorLine = words?.previousElementSibling;
+      if (words === undefined || quiet === undefined || authorLine == null) {
+        throw new Error('the row is not an author, the words and a quiet line');
       }
+      const box = words.getBoundingClientRect();
+      const author = authorLine.getBoundingClientRect();
+      const room = item.getBoundingClientRect();
       return {
-        pillBottom: pill.getBoundingClientRect().bottom,
-        excerptTop: excerpt.getBoundingClientRect().top,
-        excerptRight: excerpt.getBoundingClientRect().right,
-        pillLeft: pill.getBoundingClientRect().left,
+        quietSays: quiet.textContent,
+        besideAuthor: [box.left - author.left, box.right - author.right],
+        shareOfRow: box.width / room.width,
+        authorBottom: author.bottom,
+        top: box.top,
+        bottom: box.bottom,
+        quietTop: quiet.getBoundingClientRect().top,
       };
     });
-    expect(measured.excerptRight, 'the excerpt stops short of the pill').toBeGreaterThan(
-      measured.pillLeft,
-    );
-    expect(measured.pillBottom, 'the pill is beside the excerpt').toBeLessThanOrEqual(
-      measured.excerptTop + 1,
+    expect(measured.quietSays).toMatch(/\d+ repl|Unanswered/);
+    expect(measured.besideAuthor, 'the words are narrower than the line over them').toEqual([0, 0]);
+    expect(measured.shareOfRow, 'a column stands beside the words').toBeGreaterThan(0.75);
+    expect(measured.authorBottom).toBeLessThanOrEqual(measured.top + 1);
+    expect(measured.quietTop, 'the quiet line is beside the words').toBeGreaterThanOrEqual(
+      measured.bottom - 1,
     );
   });
 

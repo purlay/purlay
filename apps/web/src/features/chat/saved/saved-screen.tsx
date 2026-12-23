@@ -34,13 +34,8 @@ import { useToast } from '../../../ui/toast';
 import { ChannelName } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ListPage } from '../../shell/list-page';
-import {
-  ListCard,
-  ListFilter,
-  ListSkeleton,
-  listButtonClasses,
-  listRowClasses,
-} from '../../../ui/list-column';
+import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../../ui/list-column';
+import { PageTabs } from '../../../ui/page-tabs';
 import { useWorkspace } from '../../shell/workspace';
 import { useReminders, useRemindersAvailable } from '../reminders/use-reminders';
 import { RemindersTab } from './reminders-tab';
@@ -325,15 +320,16 @@ export const SavedScreen = (): React.JSX.Element => {
   return (
     <ListPage title={t('saved.title')}>
       {/* Over the rows it chooses, as the inbox's is (D-158); a phone gives it the column's width. */}
-      <ListFilter
+      <PageTabs
         label={t('saved.tabs')}
         value={tab}
         choices={choices}
         onChange={(next) => {
           navigate(`${href('saved', { slug: workspace.slug })}?state=${next}`);
         }}
-      />
-      {tab === 'reminders' ? <RemindersTab /> : <SavedList state={tab} />}
+      >
+        {tab === 'reminders' ? <RemindersTab /> : <SavedList state={tab} />}
+      </PageTabs>
     </ListPage>
   );
 };

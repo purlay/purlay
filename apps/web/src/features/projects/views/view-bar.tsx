@@ -23,6 +23,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
+import { useSlidingStrip } from '../../../ui/sliding-strip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
@@ -107,8 +108,6 @@ export interface ViewBarProps {
 }
 
 const ROVE = 'data-rove';
-/** How near its end a scrolled strip counts as at its end, so a rounding pixel draws no fade. */
-const EDGE_PX = 2;
 /** How far the pointer moves before a press on a tab becomes a drag. */
 const DRAG_FROM_PX = 4;
 /**
@@ -266,23 +265,7 @@ export const ViewBar = memo(function ViewBar({
 
   // The selection line: under the current tab, sliding there from where it is drawn now.
   // A phone's strip: the current tab brought to its middle, and its edges faded while more waits that way.
-  const edges = useCallback((): void => {
-    const row = strip.current;
-    if (row === null) return;
-    const more = row.scrollWidth - row.clientWidth;
-    row.toggleAttribute('data-more-start', more > 0 && row.scrollLeft > EDGE_PX);
-    row.toggleAttribute('data-more-end', more > 0 && row.scrollLeft < more - EDGE_PX);
-  }, []);
-  useLayoutEffect(() => {
-    const row = strip.current;
-    if (row === null || row.scrollWidth <= row.clientWidth) {
-      edges();
-      return;
-    }
-    const tab = row.querySelector<HTMLElement>(`[data-tab="${CSS.escape(currentId)}"]`);
-    if (tab !== null) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
-    edges();
-  }, [currentId, edges, tabs]);
+  const edges = useSlidingStrip(strip, `[data-tab="${CSS.escape(currentId)}"]`, tabs);
 
   const placed = useRef(false);
   useLayoutEffect(() => {

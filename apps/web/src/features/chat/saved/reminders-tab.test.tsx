@@ -96,7 +96,7 @@ describe('the Reminders tab', () => {
   test('lists the reminders soonest first: when, who, where and the words, with the count in the tab', async () => {
     const view = await visit({ listReminders: () => Promise.resolve([SOON, LATER]) });
     const main = within(view.getByRole('main'));
-    expect(main.getByRole('button', { name: 'Reminders (2)' }).getAttribute('aria-pressed')).toBe(
+    expect(main.getByRole('tab', { name: 'Reminders (2)' }).getAttribute('aria-selected')).toBe(
       'true',
     );
     const rows = main.getAllByRole('listitem').map((row) => row.textContent);
@@ -119,7 +119,7 @@ describe('the Reminders tab', () => {
       { listReminders: () => Promise.resolve([SOON]) },
       { path: '/w/acme/saved' },
     );
-    await person().click(view.getByRole('button', { name: 'Reminders (1)' }));
+    await person().click(view.getByRole('tab', { name: 'Reminders (1)' }));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/saved?state=reminders');
     expect(view.getByText('remind words 1')).toBeDefined();
@@ -166,7 +166,7 @@ describe('the Reminders tab', () => {
     await removeFirst(view);
     await settle();
     expect(main.getAllByRole('listitem')).toHaveLength(1);
-    expect(main.getByRole('button', { name: 'Reminders (1)' })).toBeDefined();
+    expect(main.getByRole('tab', { name: 'Reminders (1)' })).toBeDefined();
     view.unmount();
   });
 
@@ -203,7 +203,7 @@ describe('the Reminders tab', () => {
       { path: '/w/acme/saved' },
     );
     const before = reads;
-    await person().click(view.getByRole('button', { name: 'Reminders (1)' }));
+    await person().click(view.getByRole('tab', { name: 'Reminders (1)' }));
     await settle();
     expect(reads).toBeGreaterThan(before);
     view.unmount();
@@ -244,7 +244,7 @@ describe('the Reminders tab', () => {
   test('is in Turkish when the interface is', async () => {
     const view = await visit({ listReminders: () => Promise.resolve([SOON]) }, { locale: 'tr' });
     const main = within(view.getByRole('main'));
-    expect(main.getByRole('button', { name: 'Hatırlatmalar (1)' })).toBeDefined();
+    expect(main.getByRole('tab', { name: 'Hatırlatmalar (1)' })).toBeDefined();
     expect(main.getByRole('button', { name: 'Değiştir…' })).toBeDefined();
     expect(main.getByRole('button', { name: 'Hatırlatmayı kaldır' })).toBeDefined();
     view.unmount();
@@ -261,8 +261,8 @@ describe('where the server does not remind', () => {
       },
       { modules: ['projects'], path: '/w/acme/saved?state=reminders' },
     );
-    expect(view.queryByRole('button', { name: /^Reminders/ })).toBeNull();
-    expect(view.queryByRole('button', { name: /^Hatırlatmalar/ })).toBeNull();
+    expect(view.queryByRole('tab', { name: /^Reminders/ })).toBeNull();
+    expect(view.queryByRole('tab', { name: /^Hatırlatmalar/ })).toBeNull();
     view.unmount();
   });
 });

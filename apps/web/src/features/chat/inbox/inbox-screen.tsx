@@ -26,6 +26,7 @@ import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ListPage } from '../../shell/list-page';
 import { ListCard, ListFilter, ListSkeleton } from '../../../ui/list-column';
+import { PageTabs } from '../../../ui/page-tabs';
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
 import { hasNotices, mentionKindsOf } from '../../../modules/registry';
@@ -237,47 +238,47 @@ export const InboxScreen = (): React.JSX.Element => {
         </>
       }
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <ListFilter
-          label={t('inbox.category.label')}
-          value={category}
-          choices={categoriesOffered(updates).map((choice) => ({
-            value: choice,
-            label: t(`inbox.category.${choice}`),
-            glyph: TAB_GLYPH[choice],
-          }))}
-          onChange={showCategory}
-        />
-        {category !== 'updates' && (
-          // What kind of thing (left) and whether it is read (right) are two questions: apart, so the
-          // second "All" is not read as a sixth kind.
-          // On a phone each takes the column's width, as one filter alone does.
-          <div className="ml-auto max-narrow:ml-0 max-narrow:w-full">
-            <ListFilter
-              label={t('inbox.show')}
-              value={filter}
-              choices={(['all', 'unread'] as const).map((choice) => ({
-                value: choice,
-                label: t(`inbox.filter.${choice}`),
-              }))}
-              onChange={setFilter}
-            />
-          </div>
+      <PageTabs
+        label={t('inbox.category.label')}
+        value={category}
+        choices={categoriesOffered(updates).map((choice) => ({
+          value: choice,
+          label: t(`inbox.category.${choice}`),
+          glyph: TAB_GLYPH[choice],
+        }))}
+        onChange={showCategory}
+        // What kind of thing (the tabs) and whether it is read (a filter) are two questions, drawn as two things, so the second
+        // "All" is not read as a sixth kind.
+        {...(category === 'updates'
+          ? {}
+          : {
+              aside: (
+                <ListFilter
+                  label={t('inbox.show')}
+                  value={filter}
+                  choices={(['all', 'unread'] as const).map((choice) => ({
+                    value: choice,
+                    label: t(`inbox.filter.${choice}`),
+                  }))}
+                  onChange={setFilter}
+                />
+              ),
+            })}
+      >
+        {category === 'all' && updatesWaiting > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              showCategory('updates');
+            }}
+            className="inline-flex items-center gap-2 self-start rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
+          >
+            <Icon name={TAB_GLYPH.updates} size="sm" />
+            {t('inbox.updatesWaiting', { count: updatesWaiting })}
+          </button>
         )}
-      </div>
-      {category === 'all' && updatesWaiting > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            showCategory('updates');
-          }}
-          className="inline-flex items-center gap-2 self-start rounded-row border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
-        >
-          <Icon name={TAB_GLYPH.updates} size="sm" />
-          {t('inbox.updatesWaiting', { count: updatesWaiting })}
-        </button>
-      )}
-      {body}
+        {body}
+      </PageTabs>
     </ListPage>
   );
 };

@@ -643,14 +643,15 @@ jobs:
             budget-browser-s${{ matrix.shard }}-${{ matrix.project }}-
             budget-browser-${{ matrix.project }}-
             budget-browser-s2-${{ matrix.project }}-
-      # A kept measurement of exactly these inputs is the same code: measuring again could only find noise (D-399).
+      # A kept measurement of exactly these inputs is the same code: measuring again could only find noise (D-399). They are
+      # what the measuring tests run, not what the whole suite does (D-496).
       - name: whether this change can move what is measured
         id: unchanged
         if: matrix.part == 'measurements'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          PROOF_FAMILY: browser
+          PROOF_FAMILY: browser-measurements
           MATCHED_KEY: ${{ steps.baseline.outputs.cache-matched-key }}
           REUSE: ${{ vars.CI_PROOF_REUSE }}
           EVENT: ${{ github.event_name }}

@@ -748,7 +748,9 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   module templates, the browser budget and the top-level documents too, and a test walks the imports of the processes
   it measures to hold that none of them loads a file left out (D-442). Of `scripts/` it reads only what its own steps run,
   worked out from the workflow, `package.json` and the imports each time (`scripts/job-scripts.ts`, D-488): nothing is listed, and a
-  script that cannot be followed means it measures. Set the repository variable
+  script that cannot be followed means it measures. The browser measurements are worked out the same way, through Playwright's
+  configuration as well: of `scripts/`, `apps/web/e2e/` and `apps/api/src/testing/` they read what their own tests and server run,
+  and both measurements read their own job of `ci.yml` and not its other jobs (D-496). Set the repository variable
   `CI_PROOF_REUSE=off` to make every leg run.
 
 ---

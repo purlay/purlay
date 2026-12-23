@@ -1,10 +1,11 @@
 /**
- * Which files of `scripts/` a job of `ci.yml` can run: the commands its steps give, followed through `package.json`, through
- * every import, and through every process a file that is loaded starts. It is worked out from the repository each time and
- * listed nowhere, so a measurement's new script is covered on the day it is written (D-488).
+ * Which files a job of `ci.yml` can run: the commands its steps give, followed through `package.json`, through every import,
+ * and through every process a file that is loaded starts; for a job that runs Playwright, through its configuration as well,
+ * and the tests that names (D-496). It is worked out from the repository each time and listed nowhere, so a measurement's new
+ * script is covered on the day it is written (D-488).
  *
  * It errs towards too many: a script whose path is only named counts as run. What it cannot follow is an error and not a
- * shorter answer, for whoever asks leaves the rest of `scripts/` out of a comparison. Of a file that is not source
+ * shorter answer, for whoever asks leaves the rest of the folder out of a comparison. Of a file that is not source
  * (`isFollowed`) it says nothing: a script can read data in ways that are not looked for here.
  */
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -13,11 +14,14 @@ import { dirname, join, relative } from 'node:path';
 const WORKFLOW = '.github/workflows/ci.yml';
 const SOURCE = /\.(ts|tsx|js|mjs)$/;
 
+/** The folders a caller may leave the rest of out (`ci-proof.ts`): a name worked out in one of them could be any of its files. */
+export const NARROWED = ['scripts/', 'apps/web/e2e/', 'apps/api/src/testing/'] as const;
+
 /** The files whose use is looked for: source, by its extension. */
 const FOLLOWED = '(?:ts|tsx|js|mjs|sh|py)';
 const FOLLOWED_FILE = new RegExp(`\\.${FOLLOWED}$`);
 
-/** Whether a file absent from `scriptsOfJob` is known not to be run. Data (`.json`, `.sql`) never is: its readers are not looked for. */
+/** Whether a file absent from `filesOfJob` is known not to be run. Data (`.json`, `.sql`) never is: its readers are not looked for. */
 export const isFollowed = (path: string): boolean => FOLLOWED_FILE.test(path);
 
 /** In a shell line: a file by its path, and a command of `package.json`. */
@@ -28,6 +32,9 @@ const SHELL_COMMAND = /\bbun run ([\w:-]+)/g;
 const QUOTED_FILE = new RegExp(`['"\`]([\\w./-]+\\.${FOLLOWED})['"\`]`, 'g');
 const SPAWNED_COMMAND = /['"`]run['"`],\s*['"`]([\w:-]+)['"`]/g;
 const BUN_SHELL = /\$`([^`]*)`/g;
+/** In Playwright's configuration: the line that starts its server, and the tests it names. */
+const SERVER_LINE = /['"`](bun [^'"`]*)/g;
+const NAMED_TEST = /['"`]\*\*\/([\w-]+\.e2e\.ts)['"`]/g;
 const COMMENT = /^\s*(\/\/|\/?\*)/;
 /** An import whose name is worked out while it runs. */
 const COMPUTED_IMPORT = /\bimport\(\s*(?!['"`][^$'"`]*['"`]\s*[,)])/;
@@ -48,11 +55,21 @@ const shellOf = (workflow: string, job: string): string => {
     .join('\n');
 };
 
+/** A source without the lines that are comments. */
+const codeOf = (text: string): string =>
+  text
+    .split('\n')
+    .filter((line) => !COMMENT.test(line))
+    .join('\n');
+
 const firstOf = (text: string, pattern: RegExp): string[] =>
   [...text.matchAll(pattern)].map((match) => match[1] ?? '');
 
-/** The files of `scripts/` that `job` can run, as paths in the repository at `root`. */
-export const scriptsOfJob = (job: string, root = '.'): ReadonlySet<string> => {
+/**
+ * The files of the repository at `root` that `job` can run, as paths in it. `playwright` is the configuration of the browser
+ * tests the job runs, if it does: `bun run --filter` hides it from the walk, and it names its tests by pattern.
+ */
+export const filesOfJob = (job: string, playwright?: string, root = '.'): ReadonlySet<string> => {
   const top = realpathSync(root);
   const read = (path: string): string => readFileSync(join(top, path), 'utf8');
   const commands = objectOf(
@@ -84,6 +101,14 @@ export const scriptsOfJob = (job: string, root = '.'): ReadonlySet<string> => {
 
   shell(shellOf(read(WORKFLOW), job), '.');
   if (pending.length === 0) throw new Error(`the job ${job} runs no file of this repository`);
+  if (playwright !== undefined) {
+    const code = codeOf(read(playwright));
+    const tests = firstOf(code, NAMED_TEST);
+    if (tests.length === 0) throw new Error(`${playwright} names no test`);
+    pending.push(playwright);
+    for (const name of tests) add(join('e2e', name), dirname(playwright));
+    for (const line of firstOf(code, SERVER_LINE)) shell(line, dirname(playwright));
+  }
 
   for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
     if (seen.has(path)) continue;
@@ -94,14 +119,11 @@ export const scriptsOfJob = (job: string, root = '.'): ReadonlySet<string> => {
     if (path.endsWith('.py')) throw new Error(`${path} is Python, whose imports are not followed`);
     if (path.endsWith('.sh')) shell(text, folder);
     if (!SOURCE.test(path)) continue;
-    const code = text
-      .split('\n')
-      .filter((line) => !COMMENT.test(line))
-      .join('\n');
+    const code = codeOf(text);
     for (const name of firstOf(code, QUOTED_FILE)) add(name, folder);
     for (const name of firstOf(code, SPAWNED_COMMAND)) command(name);
     for (const line of firstOf(code, BUN_SHELL)) shell(line, folder);
-    if (path.startsWith('scripts/') && COMPUTED_IMPORT.test(code))
+    if (NARROWED.some((folder) => path.startsWith(folder)) && COMPUTED_IMPORT.test(code))
       throw new Error(`${path} imports a name it works out, which cannot be followed`);
     const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.ts') ? 'ts' : 'js';
     for (const { path: name } of new Bun.Transpiler({ loader }).scanImports(text)) {
@@ -112,5 +134,5 @@ export const scriptsOfJob = (job: string, root = '.'): ReadonlySet<string> => {
       if (!file.startsWith('..') && !file.split('/').includes('node_modules')) pending.push(file);
     }
   }
-  return new Set([...seen].filter((path) => path.startsWith('scripts/')));
+  return seen;
 };

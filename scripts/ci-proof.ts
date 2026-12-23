@@ -25,7 +25,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run, type Run } from './ci-changes';
-import { isFollowed, scriptsOfJob } from './job-scripts';
+import { filesOfJob, isFollowed, type NARROWED } from './job-scripts';
 
 /** The name of the step a proven leg runs instead of its work; `ci-scope.ts` reads it to tell a leg that ran. */
 export const REUSED_STEP = 'an earlier run proved this job on the same inputs';
@@ -79,24 +79,43 @@ const MUTATIONS: Rule = {
   why: 'the mutation list is applied by `mutations-changed` and the weekly run; nothing else imports it',
 };
 
+/** The client built, the API and its seed started, Playwright's `*.e2e.ts` run: what none of that reads. */
+const BROWSER_TESTS: readonly Rule[] = [
+  {
+    glob: '**/*.test.{ts,tsx}',
+    why: 'Playwright runs `*.e2e.ts` only, the build bundles what the client imports, and no source imports a `bun test` file',
+  },
+  {
+    glob: '**/__snapshots__/*.snap',
+    why: "`bun test`'s snapshots; the browser baselines are images, and stay inputs",
+  },
+  DECISIONS,
+  ...WORKING_DOCUMENTS,
+  MUTATIONS,
+];
+
 /**
  * The families of proven jobs and what each never reads. Everything else is an input, a file added tomorrow included:
  * a rule here is a claim about every file it matches, so it is narrow, and says why.
  */
 export const FAMILIES = {
-  // The Chromium suites and WebKit: the client built, the API and its seed started, Playwright's `*.e2e.ts` run.
-  browser: [
+  // The Chromium suites and WebKit.
+  browser: BROWSER_TESTS,
+  // The tests that write a measurement (D-496). Of the other browser tests, `MEASURED_BY` says.
+  'browser-measurements': [
+    ...BROWSER_TESTS,
     {
-      glob: '**/*.test.{ts,tsx}',
-      why: 'Playwright runs `*.e2e.ts` only, the build bundles what the client imports, and no source imports a `bun test` file',
+      glob: 'apps/web/e2e/__snapshots__/**',
+      why: 'the baselines of screenshots, which no measuring test takes',
     },
     {
-      glob: '**/__snapshots__/*.snap',
-      why: "`bun test`'s snapshots; the browser baselines are images, and stay inputs",
+      glob: 'docs/{*.md,design/**,product/**,changelog/unreleased/**}',
+      why: 'of the documents the build carries the notes of the released versions alone, and the running API none',
     },
-    DECISIONS,
-    ...WORKING_DOCUMENTS,
-    MUTATIONS,
+    {
+      glob: '*.md',
+      why: 'the documents at the top of the repository, which neither the client nor the running API reads',
+    },
   ],
   // The integration suites of `apps/api` and `packages/db` in each cell that lacks a module: no browser, no client test.
   'module-suites': [
@@ -543,24 +562,78 @@ export const fetchArtifact = (
 };
 
 /**
- * The families whose job says for itself which files of `scripts/` it runs, with that job. The rest of `scripts/` cannot move
- * what it measures: the job neither starts nor imports it, and what could change that — the workflow, `package.json`, a
- * script it does run — is an input. Worked out by `scriptsOfJob` and not listed, so a script the job gains is an input at once.
+ * The families whose job says for itself which files of these folders it runs, with that job. The rest of them cannot move
+ * what it measures: the job neither starts nor imports it, and what could change that — the job's definition, `package.json`,
+ * a script it does run — is an input. Worked out by `filesOfJob` and not listed, so a script the job gains is an input at once.
  * So is every file there that is not source: nobody looks for who reads it.
  */
-const RUNS_SCRIPTS_OF: Partial<Record<Family, string>> = {
-  'api-measurements': 'api-measurements',
+const MEASURED_BY: Partial<
+  Record<
+    Family,
+    {
+      readonly job: string;
+      readonly playwright?: string;
+      readonly folders: readonly (typeof NARROWED)[number][];
+    }
+  >
+> = {
+  'api-measurements': { job: 'api-measurements', folders: ['scripts/'] },
+  'browser-measurements': {
+    job: 'browser',
+    playwright: 'apps/web/playwright.config.ts',
+    folders: ['scripts/', 'apps/web/e2e/', 'apps/api/src/testing/'],
+  },
 };
 
-/** Whether `path` can move what `family` measures: what its rules leave in, and of the source in `scripts/` only what its job runs. */
-const measuredInputs = (
+/** Whether `path` can move what `family` measures: what its rules leave in, and of those folders' source only what its job runs. */
+const measuredInputs = (family: Family, files: typeof filesOfJob): ((path: string) => boolean) => {
+  const measured = MEASURED_BY[family];
+  if (measured === undefined) return () => true;
+  const ran = files(measured.job, measured.playwright);
+  return (path) => {
+    // The job runs in one workflow, whose own part in it is compared by itself (`sameJob`).
+    if (path.startsWith('.github/workflows/')) return false;
+    return (
+      !measured.folders.some((folder) => path.startsWith(folder)) ||
+      !isFollowed(path) ||
+      ran.has(path)
+    );
+  };
+};
+
+/** What a workflow says of one job: its definition, and what the workflow sets for every job. */
+const definitionOf = (workflow: string, job: string): string => {
+  const read: unknown = Bun.YAML.parse(workflow);
+  const definition = fieldOf(fieldOf(read, 'jobs'), job);
+  if (definition === undefined) throw new Error(`the workflow has no job ${job}`);
+  return JSON.stringify([fieldOf(read, 'env'), fieldOf(read, 'defaults'), definition]);
+};
+
+/**
+ * Whether two versions of the workflow define the family's job alike: another job's steps move nothing this one measures. A
+ * family without a job of its own is compared by the whole file.
+ */
+const sameJob = (
   family: Family,
-  scripts: (job: string) => ReadonlySet<string>,
-): ((path: string) => boolean) => {
-  const job = RUNS_SCRIPTS_OF[family];
-  if (job === undefined) return () => true;
-  const ran = scripts(job);
-  return (path) => !path.startsWith('scripts/') || !isFollowed(path) || ran.has(path);
+  here: readonly TrackedFile[],
+  base: readonly TrackedFile[],
+  repository: string,
+  spawn: Run,
+): boolean => {
+  const job = MEASURED_BY[family]?.job;
+  if (job === undefined) return true;
+  const [now, before] = [here, base].map(
+    (files) => files.find(({ path }) => path === WORKFLOW)?.blob,
+  );
+  if (now === undefined || before === undefined) return false;
+  if (now === before) return true;
+  const read = spawn(['git', 'cat-file', 'blob', now]);
+  if (read.exitCode !== 0) throw new Error(`git cat-file failed: ${read.stderr}`);
+  const content = ask(spawn, [`repos/${repository}/git/blobs/${before}`, '--jq', '.content']);
+  return (
+    definitionOf(read.stdout, job) ===
+    definitionOf(Buffer.from(content, 'base64').toString('utf8'), job)
+  );
 };
 
 /**
@@ -568,13 +641,13 @@ const measuredInputs = (
  * sides are the same code, and a difference between them is the runner's noise, never a regression, so there is
  * nothing to measure. The base is `BASE_COMMIT` (the commit `api-measurements` measures as main) or the commit in
  * `MATCHED_KEY` (the kept browser measurement a leg is judged against). No base, an unreadable answer, a job whose scripts
- * cannot be worked out,
- * `REUSE=off` or a scheduled run (the weekly one runs everything) is "changed": the measurement runs.
+ * or definition cannot be worked out, `REUSE=off` or a scheduled run (the weekly one runs everything) is "changed": the
+ * measurement runs.
  */
 export const measuredBaseIsThis = (
   environment: Readonly<Record<string, string | undefined>>,
   spawn: Run = run,
-  scripts: (job: string) => ReadonlySet<string> = scriptsOfJob,
+  files: typeof filesOfJob = filesOfJob,
 ): string => {
   const family = environment['PROOF_FAMILY'] ?? '';
   if (!isFamily(family))
@@ -590,16 +663,17 @@ export const measuredBaseIsThis = (
     try {
       const index = spawn(['git', 'ls-files', '--stage', '-z']);
       if (index.exitCode !== 0) throw new Error(`git ls-files failed: ${index.stderr}`);
-      const isInput = measuredInputs(family, scripts);
-      const of = (files: readonly TrackedFile[]): string =>
+      const isInput = measuredInputs(family, files);
+      const of = (tracked: readonly TrackedFile[]): string =>
         fingerprint({
-          files: files.filter(({ path }) => isInput(path)),
+          files: tracked.filter(({ path }) => isInput(path)),
           family,
           leg: '',
           runner: '',
         });
-      same =
-        of(parseIndex(index.stdout)) === of(treeOf(environment['REPOSITORY'] ?? '', base, spawn));
+      const repository = environment['REPOSITORY'] ?? '';
+      const [here, there] = [parseIndex(index.stdout), treeOf(repository, base, spawn)];
+      same = of(here) === of(there) && sameJob(family, here, there, repository, spawn);
     } catch {
       same = false;
     }

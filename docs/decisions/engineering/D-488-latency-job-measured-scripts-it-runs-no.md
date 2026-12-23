@@ -1,5 +1,7 @@
 # D-488. The API's latency is measured for the scripts its job runs and for no other — amends D-442
 
+*Amended by D-496: of `ci.yml` its own job is the input, not the whole file, and `scriptsOfJob` is `filesOfJob`.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-23).** `api-measurements` compares the change with
 main unless the two have the same inputs (D-399, D-442), and every file of `scripts/` but the mutation list was an input. #2454
 changed the demo's server, its tests and a document, which no process of the job starts or imports, and was put out of the

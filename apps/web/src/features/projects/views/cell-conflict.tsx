@@ -247,7 +247,7 @@ const PRESS_ENDS = ['pointerup', 'pointercancel', 'contextmenu'] as const;
 
 /**
  * A line that does not ask is one of the List's lines, never a Tab stop of its own (D-446's one stop): its row takes the focus
- * on the way, → from it enters its buttons (`tree-view.tsx`), ← → Home End walk them, and ← on the first or Escape gives the
+ * on the way, → from it enters its buttons (`list-spanning-rows.tsx`), ← → Home End walk them, and ← on the first or Escape gives the
  * row back (D-458).
  */
 const walkButtons = (event: React.KeyboardEvent<HTMLDivElement>): void => {

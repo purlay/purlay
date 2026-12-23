@@ -10,7 +10,7 @@
  * key chat binds on a message (T, R, ↑, ↓ are chat's there; `global-keys.tsx` claims only chords with a modifier).
  *
  * Pure: which key it is and where; the screen does the rest (`project-screen.tsx`), the views the number keys of their own rows
- * and cards (`tree-view.tsx`, `board-view.tsx`).
+ * and cards (`list-row-keys.ts`, `board-view.tsx`).
  */
 
 /** What a key asks for. */

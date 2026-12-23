@@ -1660,9 +1660,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-list-phone-tap-opens-while-choosing',
     why: 'with rows chosen on a phone a tap opens the item instead of choosing it, so a second row cannot be added to the bar (D-415)',
-    file: 'apps/web/src/features/projects/views/tree-view.tsx',
-    find: '                  if (phone && choosing) {',
-    replace: '                  if (false) {',
+    file: 'apps/web/src/features/projects/views/list-item-row.tsx',
+    find: '  if (phone && choice.choosing) {',
+    replace: '  if (false) {',
     tests: ['apps/web/src/features/projects/views/list-phone-choose.test.tsx'],
   },
   {
@@ -1824,7 +1824,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-sort-full-toast-stacks',
     why: 'a fourth sort asked again stacks another copy of the same toast instead of replacing it (D-432)',
-    file: 'apps/web/src/features/projects/views/tree-view.tsx',
+    file: 'apps/web/src/features/projects/views/list-head.tsx',
     find: "show({ message: t('projects.list.sortFull'), tag: 'sort-full' });",
     replace: "show({ message: t('projects.list.sortFull') });",
     tests: ['apps/web/src/features/projects/views/list-head.test.tsx'],

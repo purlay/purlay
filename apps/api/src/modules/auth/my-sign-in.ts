@@ -15,7 +15,9 @@ import { OIDC_PROVIDER_ID } from './oidc';
 /**
  * The ways an account signs in: its address, whether a link to it signs in — an account made by
  * email, linked to GitHub or not, and never one GitHub made (D-138 §2), nor one Google made while
- * Google is connected (D-251) — and its GitHub account, if any.
+ * Google is connected (D-251), and only where a link is sent: by a server that sends mail, to an address
+ * that is verified (D-179 §4) — and its GitHub account, if any.
+ * `resets` is absent on a server that sends none.
  */
 export const mySignIn = async (
   executor: Executor,
@@ -28,6 +30,7 @@ export const mySignIn = async (
     .selectFrom('users')
     .select([
       'email',
+      'email_verified',
       'github_id',
       'github_login',
       'github_connected_at',
@@ -63,9 +66,14 @@ export const mySignIn = async (
   return {
     email: row.email,
     hasPassword: credential !== undefined,
+    passwordSignIn: credential !== undefined && policy.passwordSignIn,
     canSetPassword:
       credential === undefined && (await mayChooseFirstPassword(executor, userId, resets)),
-    emailLinks: !madeByGitHub(row) && !(googleConnected && madeByGoogle(row)),
+    emailLinks:
+      resets !== undefined &&
+      row.email_verified &&
+      !madeByGitHub(row) &&
+      !(googleConnected && madeByGoogle(row)),
     github: row.github_id === null ? null : { login: row.github_login },
     oidc: providers.has(OIDC_PROVIDER_ID),
     // Linked by its `sub`, whether Google made the account or it was linked by its address (D-251).

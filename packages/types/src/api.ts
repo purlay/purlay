@@ -2388,14 +2388,19 @@ export type PasswordResetPreview = Static<typeof PasswordResetPreview>;
 /**
  * `GET /api/me/sign-in` — the ways the caller signs in (D-176): their address, whether a link sent to
  * it signs them in (an account made by email, linked to GitHub or not — never one GitHub made,
- * D-138 §2), and the GitHub account linked to it, if any (D-179 §5). `login` is null for a GitHub account whose
- * login is not known yet (D-169 §4). Only ever the caller's own.
+ * D-138 §2 — with a verified address, on a server that sends mail), and the GitHub account linked to it, if any
+ * (D-179 §5). `login` is null for a GitHub account whose login is not known yet (D-169 §4). Only ever the caller's own.
  */
 export const MySignIn = Type.Object({
   email: Type.String(),
   emailLinks: Type.Boolean(),
-  /** Whether the account has a password to sign in or to change. */
+  /** Whether the account has a password to change. */
   hasPassword: Type.Boolean(),
+  /**
+   * Whether that password signs in: not where the server turned passwords off (D-239). Absent on a server older than
+   * that: a client says it only where this is `true`.
+   */
+  passwordSignIn: Type.Optional(Type.Boolean()),
   /**
    * Whether the person may choose a first password now with `POST /api/me/password` (D-481). Absent on a server older than
    * that: a client offers it only where this is `true`. A sign-in that is not recent enough is still refused then.

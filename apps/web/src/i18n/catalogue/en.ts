@@ -4709,6 +4709,8 @@ export const en = {
   'settings.account.email': 'Email',
   'settings.account.emailLinks': 'A sign-in link sent to this address signs you in.',
   'settings.account.emailGitHub': 'Your GitHub account’s address. You sign in with GitHub.',
+  'settings.account.passwordSignsIn': 'You can sign in with this address and your password.',
+  'settings.account.passwordSet': 'Set',
   'settings.account.github': 'GitHub',
   'settings.account.githubSignsIn': 'You can sign in with this GitHub account.',
   'settings.account.githubLinked': 'Linked',

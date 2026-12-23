@@ -434,6 +434,87 @@ describe('how you sign in (D-176, D-179 §5)', () => {
     view.unmount();
   });
 
+  test.each([
+    {
+      locale: 'en',
+      emailLinks: true,
+      email: 'A sign-in link sent to this address signs you in.',
+      password: 'You can sign in with this address and your password.',
+    },
+    {
+      locale: 'en',
+      emailLinks: false,
+      email: 'Email links do not sign in to this account.',
+      password: 'You can sign in with this address and your password.',
+    },
+    {
+      locale: 'tr',
+      emailLinks: true,
+      email: 'Bu adrese gönderilen oturum açma bağlantısıyla oturum açarsınız.',
+      password: 'Bu adres ve parolanızla oturum açabilirsiniz.',
+    },
+    {
+      locale: 'tr',
+      emailLinks: false,
+      email: 'Bu hesaba e-posta bağlantısıyla oturum açılamıyor.',
+      password: 'Bu adres ve parolanızla oturum açabilirsiniz.',
+    },
+  ] as const)(
+    'an account with a password has a line that says so ($locale, a link: $emailLinks)',
+    async ({ locale, emailLinks, email, password }) => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/settings/account',
+        locale,
+        api: aSignedInApi({
+          mySignIn: () =>
+            Promise.resolve({
+              email: 'ada@example.test',
+              emailLinks,
+              hasPassword: true,
+              passwordSignIn: true,
+              github: null,
+              oidc: false,
+              google: false,
+              twoFactor: false,
+              twoFactorRequired: false,
+            }),
+        }),
+      });
+      await settle();
+      const card = within(
+        view.getByRole('region', {
+          name: locale === 'en' ? 'How you sign in' : 'Nasıl oturum açıyorsunuz',
+        }),
+      );
+      expect(card.getByText(email)).toBeDefined();
+      expect(card.getByText(password)).toBeDefined();
+      expect(card.queryByRole('button')).toBeNull();
+      await expectNoAxeViolations(view.getByRole('main'));
+      view.unmount();
+    },
+  );
+
+  test('a password that signs nobody in here has no line: turned off on the server, or an older server that does not say', async () => {
+    for (const said of [{ passwordSignIn: false }, {}]) {
+      const { view, card } = await opened({
+        mySignIn: () =>
+          Promise.resolve({
+            email: 'ada@example.test',
+            emailLinks: true,
+            hasPassword: true,
+            ...said,
+            github: null,
+            oidc: false,
+            google: false,
+            twoFactor: false,
+            twoFactorRequired: false,
+          }),
+      });
+      expect(card.queryByText('You can sign in with this address and your password.')).toBeNull();
+      view.unmount();
+    }
+  });
+
   test('the email description does not promise email sign-in for an account linked to single sign-on', async () => {
     const { view, card } = await opened({
       mySignIn: () =>

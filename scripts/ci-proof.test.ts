@@ -27,6 +27,7 @@ import {
   proofKey,
   trusts,
 } from './ci-proof';
+import { filesOfJob } from './job-scripts';
 
 const file = (path: string, blob = 'a'.repeat(40), mode = '100644'): TrackedFile => ({
   mode,
@@ -195,9 +196,12 @@ describe('what each family leaves out', () => {
     .filter((path) => /\.(ts|tsx|mjs|js|py|sh)$/.test(path));
   const isTest = (path: string): boolean => /\.test\.tsx?$/.test(path);
 
+  const MEASURED = filesOfJob('browser', 'apps/web/playwright.config.ts');
+
   /** The files a family's processes load, roughly: where to look for a name of what it leaves out. */
   const REACH: Readonly<Record<Family, (path: string) => boolean>> = {
     browser: (path) => !isTest(path) && /^(apps\/|packages\/|scripts\/[^/]+$)/.test(path),
+    'browser-measurements': (path) => MEASURED.has(path) || path.startsWith('apps/web/src/'),
     'module-suites': (path) =>
       /^(apps\/api\/|packages\/)/.test(path) &&
       (!isTest(path) || path.endsWith('.integration.test.ts')),
@@ -223,6 +227,9 @@ describe('what each family leaves out', () => {
     'apps/web/**': /apps\/web\/|@purlay\/web\b/,
     'docs/**': /docs\//,
     '*.md': /['"`/][\w.-]+\.md['"`]/,
+    'apps/web/e2e/__snapshots__/**': /toHaveScreenshot\(|toMatchSnapshot\(/,
+    'docs/{*.md,design/**,product/**,changelog/unreleased/**}':
+      /docs\/([\w-]+\.md|design|product|changelog\/unreleased)/,
     'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}':
       /packages\/tokens|@purlay\/tokens/,
     'apps/api/src/testing/module-new/templates/**': /module-new\/templates|['"`]templates['"`]/,
@@ -321,6 +328,31 @@ describe('what each family leaves out', () => {
       why: 'a skip names the spike that explains it; nothing is read',
     },
     {
+      family: 'browser-measurements',
+      files: 'apps/web/e2e/support.ts',
+      named: '*',
+      why: 'a skip names the spike that explains it; nothing is read',
+    },
+    {
+      family: 'browser-measurements',
+      files: 'packages/db/src/{client.ts,cli/migrate.ts}',
+      named: 'docs/{*.md,design/**,product/**,changelog/unreleased/**}',
+      why: 'an error message names the document that explains it; nothing is read',
+    },
+    {
+      family: 'browser-measurements',
+      files: 'apps/web/src/features/administration/backups.tsx',
+      named: '*',
+      why: 'a link to the document on the web',
+    },
+    {
+      family: 'browser-measurements',
+      files:
+        'apps/web/src/{features/projects/dashboard/export-dialog.tsx,i18n/catalogue/dashboard-export-*.ts}',
+      named: '*.md',
+      why: 'the name of the file a person downloads',
+    },
+    {
       family: 'schema-web',
       files: 'apps/web/playwright.config.ts',
       named: 'apps/web/e2e/**',
@@ -370,6 +402,16 @@ describe('what each family leaves out', () => {
       expect(found).toEqual([]);
     });
   }
+});
+
+describe('what the browser measurements load', () => {
+  test('is nothing the family leaves out: their tests, the API with its seed, and what judges them (D-496)', () => {
+    const ran = filesOfJob('browser', 'apps/web/playwright.config.ts');
+    // The walk follows the API's modules and the workspace's packages, or it proves nothing.
+    expect(ran).toContain('apps/api/src/features/projects/module.ts');
+    expect(ran).toContain('packages/db/src/index.ts');
+    expect([...ran].filter((path) => excludes('browser-measurements', path))).toEqual([]);
+  });
 });
 
 /**
@@ -1069,6 +1111,108 @@ describe('a measurement against a base with exactly these inputs', () => {
     );
   });
 
+  describe('of the browser', () => {
+    const measuring = { ...environment, PROOF_FAMILY: 'browser-measurements' };
+    const walks = new Map<string, ReadonlySet<string>>();
+    /** The repository's own walk, taken once for every question here: it reads the whole client, half a second a time. */
+    const walkedOnce: typeof filesOfJob = (job, playwright) => {
+      const asked = JSON.stringify([job, playwright]);
+      const files = walks.get(asked) ?? filesOfJob(job, playwright);
+      walks.set(asked, files);
+      return files;
+    };
+    const WORKFLOW = '.github/workflows/ci.yml';
+    const [HERE, THERE] = ['c'.repeat(40), 'd'.repeat(40)];
+    const workflowOf = (over: Record<string, unknown>): string =>
+      JSON.stringify({
+        env: { CI: '1' },
+        jobs: { browser: { steps: [{ run: 'measure' }] }, api: { steps: [{ run: 'test' }] } },
+        ...over,
+      });
+    /** This tree against a base whose workflow is another file: what git and GitHub say each one holds. */
+    const workflowsOf = (here: string, there: string): Run => {
+      const at = (blob: string): TrackedFile[] =>
+        TREE.map((entry) => (entry.path === WORKFLOW ? { ...entry, blob } : entry));
+      const trees = spawnFrom(at(HERE), at(THERE));
+      return (command) => {
+        const asked = command.join(' ');
+        if (asked === `git cat-file blob ${HERE}`) return { exitCode: 0, stdout: here, stderr: '' };
+        if (asked.includes(`git/blobs/${THERE}`))
+          return { exitCode: 0, stdout: Buffer.from(there).toString('base64'), stderr: '' };
+        return trees(command);
+      };
+    };
+
+    test('is not taken for a file nothing it runs reads', () => {
+      for (const path of [
+        'apps/web/e2e/login.e2e.ts',
+        'apps/web/e2e/__snapshots__/linux/chromium-dark/a.png',
+        'apps/api/src/testing/scratch-migrations.ts',
+        'scripts/coverage-floor.ts',
+        'docs/UX.md',
+        'docs/changelog/unreleased/fix-a.md',
+        'CONTRIBUTING.md',
+        '.github/workflows/release.yml',
+      ])
+        expect(
+          measuredBaseIsThis(
+            measuring,
+            spawnFrom([...TREE, file(path, '0'.repeat(40))], TREE),
+            walkedOnce,
+          ),
+          path,
+        ).toBe('unchanged=true');
+    });
+
+    test('is taken for what it measures, what measures it and what judges it', () => {
+      for (const path of [
+        'apps/web/src/features/projects/list.tsx',
+        'apps/api/src/features/projects/items.ts',
+        'apps/web/e2e/projects-performance.e2e.ts',
+        'apps/web/e2e/projects-measuring.ts',
+        'apps/web/e2e/support.ts',
+        'apps/web/e2e/world.json',
+        'apps/web/playwright.config.ts',
+        'apps/api/src/testing/projects-volume.ts',
+        'apps/api/src/cli/budget-browser.ts',
+        'packages/types/src/x.ts',
+        'scripts/demo.ts',
+        'docs/changelog/v0.19.0.md',
+        'bun.lock',
+      ])
+        expect(
+          measuredBaseIsThis(
+            measuring,
+            spawnFrom(
+              [...TREE.filter((entry) => entry.path !== path), file(path, '0'.repeat(40))],
+              TREE,
+            ),
+            walkedOnce,
+          ),
+          path,
+        ).toBe('unchanged=false');
+    });
+
+    test('is not taken when the workflow changed in another job alone (#2478), and is when its own job or what every job is given did', () => {
+      const before = workflowOf({});
+      const steps = { steps: [{ run: 'measure' }] };
+      const otherJob = workflowOf({ jobs: { browser: steps, api: { steps: [] } } });
+      expect(measuredBaseIsThis(measuring, workflowsOf(otherJob, before), walkedOnce)).toBe(
+        'unchanged=true',
+      );
+      for (const now of [
+        workflowOf({ jobs: { browser: { ...steps, 'timeout-minutes': 5 }, api: {} } }),
+        workflowOf({ env: { CI: '2' } }),
+        workflowOf({ defaults: { run: { shell: 'sh' } } }),
+        workflowOf({ jobs: { api: {} } }),
+        'jobs: [',
+      ])
+        expect(measuredBaseIsThis(measuring, workflowsOf(now, before), walkedOnce), now).toBe(
+          'unchanged=false',
+        );
+    });
+  });
+
   test('is always taken on a scheduled run: the weekly run does everything', () => {
     expect(measuredBaseIsThis({ ...environment, EVENT: 'schedule' }, spawnWith(TREE))).toBe(
       'unchanged=false',
@@ -1237,6 +1381,13 @@ describe('the workflow', () => {
   test('runs everything once a week, from main, with reuse switched off', () => {
     const on = (workflow as unknown as { on: { schedule?: { cron: string }[] } }).on;
     expect(on.schedule?.map((entry) => entry.cron)).toEqual(['0 3 * * 1']);
+  });
+
+  test('the browser measurements ask by their own inputs, not by all the suite reads (D-496)', () => {
+    const asks = (workflow.jobs['browser']?.steps ?? []).filter(
+      (step) => step.run === 'bun run ci:proof -- --unchanged',
+    );
+    expect(asks.map((step) => step.env?.['PROOF_FAMILY'])).toEqual(['browser-measurements']);
   });
 
   test('a scheduled run measures against the commit before main’s head', () => {

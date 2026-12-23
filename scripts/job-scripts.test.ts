@@ -89,6 +89,7 @@ describe('the tests a Playwright configuration names', () => {
       'apps/web/playwright.config.ts': config,
       'apps/web/e2e/slow.e2e.ts': "import './helper';\n",
       'apps/web/e2e/helper.ts': 'export {};\n',
+      'apps/web/e2e/named.json': '{"1":["**/slow.e2e.ts"]}',
       'apps/web/e2e/other.e2e.ts': 'export {};\n',
     };
     try {
@@ -109,6 +110,19 @@ describe('the tests a Playwright configuration names', () => {
       PLAYWRIGHT,
       'scripts/judge.ts',
       'scripts/serve.ts',
+    ]);
+  });
+
+  test('are followed when a data file it imports names them (D-498)', () => {
+    const config =
+      "import named from './e2e/named.json' with { type: 'json' };\nconst other = ['**/other.e2e.ts'];\n";
+    expect(files(config)).toEqual([
+      'apps/web/e2e/helper.ts',
+      'apps/web/e2e/named.json',
+      'apps/web/e2e/other.e2e.ts',
+      'apps/web/e2e/slow.e2e.ts',
+      PLAYWRIGHT,
+      'scripts/judge.ts',
     ]);
   });
 

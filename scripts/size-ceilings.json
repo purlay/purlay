@@ -3,7 +3,9 @@
     "lines": 500,
     "functions": 150,
     "complexity": 20,
-    "depth": 3
+    "depth": 3,
+    "waits": 0,
+    "bounds": 0
   },
   "exemptFromLines": {
     "apps/web/src/i18n/catalogue/dashboard-en.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
@@ -46,11 +48,17 @@
       "functions": [260],
       "complexity": [30]
     },
+    "apps/api/src/features/chat/blocks/blocks.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/features/chat/channels/access-projection.ts": {
       "functions": [165]
     },
     "apps/api/src/features/chat/channels/guard.ts": {
       "lines": [525]
+    },
+    "apps/api/src/features/chat/channels/guest-expiry.integration.test.ts": {
+      "waits": [1]
     },
     "apps/api/src/features/chat/channels/guest-expiry.ts": {
       "functions": [195]
@@ -78,8 +86,14 @@
     "apps/api/src/features/chat/incidents/incidents.ts": {
       "lines": [550]
     },
+    "apps/api/src/features/chat/integrations/outgoing-webhooks.concurrency.integration.test.ts": {
+      "bounds": [1]
+    },
     "apps/api/src/features/chat/integrations/unfurl.ts": {
       "complexity": [22]
+    },
+    "apps/api/src/features/chat/integrations/web-previews.integration.test.ts": {
+      "waits": [1]
     },
     "apps/api/src/features/chat/integrations/webhook-dispatcher.ts": {
       "functions": [240]
@@ -87,6 +101,12 @@
     "apps/api/src/features/chat/integrations/webhook.ts": {
       "functions": [190],
       "complexity": [21]
+    },
+    "apps/api/src/features/chat/messages/announcement.concurrency.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/features/chat/messages/concurrency.integration.test.ts": {
+      "waits": [9]
     },
     "apps/api/src/features/chat/messages/edit.ts": {
       "functions": [155]
@@ -101,6 +121,9 @@
     },
     "apps/api/src/features/chat/messages/retention-purge.ts": {
       "depth": [4]
+    },
+    "apps/api/src/features/chat/messages/send-session.integration.test.ts": {
+      "waits": [2]
     },
     "apps/api/src/features/chat/notifications/missed-mail.ts": {
       "lines": [525],
@@ -122,9 +145,60 @@
     "apps/api/src/features/projects/fields.ts": {
       "lines": [725]
     },
+    "apps/api/src/features/projects/http/assignment.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/cap.concurrency.integration.test.ts": {
+      "waits": [4]
+    },
+    "apps/api/src/features/projects/http/events.concurrency.integration.test.ts": {
+      "waits": [3]
+    },
+    "apps/api/src/features/projects/http/fields.concurrency.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/features/projects/http/ideas-convert.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/ideas-decisions.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/ideas-volume.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/features/projects/http/ideas.concurrency.integration.test.ts": {
+      "waits": [3]
+    },
+    "apps/api/src/features/projects/http/labels.concurrency.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/features/projects/http/lead-say.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/links.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/my-work.concurrency.integration.test.ts": {
+      "waits": [3]
+    },
+    "apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/references.concurrency.integration.test.ts": {
+      "bounds": [1]
+    },
     "apps/api/src/features/projects/http/routes.ts": {
       "lines": [700],
       "functions": [600]
+    },
+    "apps/api/src/features/projects/http/saved-views.concurrency.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/features/projects/http/volume.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/features/projects/http/wip-limits.concurrency.integration.test.ts": {
+      "waits": [4]
     },
     "apps/api/src/features/projects/ideas/idea-read.ts": {
       "lines": [675]
@@ -157,6 +231,21 @@
     "apps/api/src/ingress/http/app.ts": {
       "functions": [300]
     },
+    "apps/api/src/ingress/http/deadline.integration.test.ts": {
+      "bounds": [2]
+    },
+    "apps/api/src/ingress/http/github-endpoints.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/ingress/http/github-erasure.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/ingress/http/invitation-mail.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/ingress/http/magic-link-race.integration.test.ts": {
+      "waits": [2]
+    },
     "apps/api/src/ingress/http/rate-limit.ts": {
       "complexity": [36]
     },
@@ -178,11 +267,29 @@
     "apps/api/src/ingress/http/routes/workspace-security-routes.ts": {
       "functions": [175]
     },
+    "apps/api/src/ingress/http/server.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/ingress/http/settings-swap.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/ingress/http/setup.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/ingress/http/workspaces.ts": {
       "lines": [550]
     },
+    "apps/api/src/ingress/ws/socket-limits.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/ingress/ws/socket.ts": {
       "functions": [240]
+    },
+    "apps/api/src/ingress/ws/sockets.integration.test.ts": {
+      "waits": [4]
+    },
+    "apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.ts": {
+      "bounds": [1]
     },
     "apps/api/src/modules/administration/admission.ts": {
       "complexity": [28]
@@ -223,8 +330,24 @@
     "apps/api/src/modules/export/requests.ts": {
       "lines": [525]
     },
+    "apps/api/src/modules/find/find.integration.test.ts": {
+      "bounds": [2]
+    },
+    "apps/api/src/modules/images/fetch-external.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/modules/images/proxy.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/modules/inbox/sink.ts": {
       "functions": [185]
+    },
+    "apps/api/src/modules/jobs/metrics.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/modules/jobs/module-shares.integration.test.ts": {
+      "waits": [3],
+      "bounds": [4]
     },
     "apps/api/src/modules/push/apns.ts": {
       "complexity": [21]
@@ -232,6 +355,9 @@
     "apps/api/src/modules/push/delivery.ts": {
       "functions": [165],
       "complexity": [46]
+    },
+    "apps/api/src/modules/push/push-crash.integration.test.ts": {
+      "waits": [1]
     },
     "apps/api/src/modules/push/sender.ts": {
       "functions": [240]
@@ -242,6 +368,10 @@
     "apps/api/src/modules/quotas/command.ts": {
       "complexity": [24]
     },
+    "apps/api/src/modules/setup/probes.integration.test.ts": {
+      "waits": [5],
+      "bounds": [3]
+    },
     "apps/api/src/modules/setup/probes.ts": {
       "complexity": [21]
     },
@@ -249,8 +379,17 @@
       "lines": [650],
       "complexity": [40, 22]
     },
+    "apps/api/src/modules/setup/verification.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/modules/users/erasure.ts": {
       "functions": [240]
+    },
+    "apps/api/src/modules/workers/module-workers.integration.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/modules/workers/module-workers.test.ts": {
+      "waits": [2]
     },
     "apps/api/src/modules/workspaces/directory/native-auth.ts": {
       "functions": [390],
@@ -310,11 +449,24 @@
       "lines": [550],
       "complexity": [42]
     },
+    "apps/api/src/platform/error-tracking.bounded.test.ts": {
+      "bounds": [1]
+    },
+    "apps/api/src/platform/forbidden-words.test.ts": {
+      "bounds": [1]
+    },
     "apps/api/src/platform/github-app-api.ts": {
       "functions": [210]
     },
+    "apps/api/src/platform/http-body.test.ts": {
+      "waits": [2]
+    },
     "apps/api/src/platform/module-kit/registry.ts": {
       "depth": [4, 4]
+    },
+    "apps/api/src/platform/outbox-drain.integration.test.ts": {
+      "waits": [2],
+      "bounds": [1]
     },
     "apps/api/src/platform/outbox-drain.ts": {
       "functions": [160]
@@ -330,22 +482,162 @@
       "functions": [180],
       "depth": [4]
     },
+    "apps/api/src/platform/request-deadline.test.ts": {
+      "waits": [1],
+      "bounds": [1]
+    },
+    "apps/api/src/platform/suspended-modules.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/platform/tracing.test.ts": {
+      "waits": [1],
+      "bounds": [1]
+    },
+    "apps/api/src/platform/until-migrated.integration.test.ts": {
+      "waits": [3]
+    },
     "apps/api/src/platform/workspace-access.ts": {
       "complexity": [77, 22, 21]
     },
     "apps/api/src/platform/workspace-policy-preview.ts": {
       "functions": [200, 190]
     },
+    "apps/api/src/realtime/entitlement-peers.redis.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/realtime/hub.ts": {
       "lines": [850],
       "functions": [700],
       "complexity": [26]
     },
+    "apps/api/src/realtime/liveness.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/realtime/modules-off-presence.integration.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/realtime/online.ts": {
       "functions": [320]
     },
+    "apps/api/src/realtime/queue.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/realtime/redis-namespace.redis.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/realtime/router.test.ts": {
+      "waits": [1]
+    },
     "apps/api/src/realtime/router.ts": {
       "complexity": [24]
+    },
+    "apps/api/src/realtime/shared-nodes.redis.integration.test.ts": {
+      "waits": [7]
+    },
+    "apps/api/src/realtime/shared.redis.integration.test.ts": {
+      "waits": [9]
+    },
+    "apps/api/src/realtime/shutdown.integration.test.ts": {
+      "waits": [3]
+    },
+    "apps/api/src/realtime/wedge.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/system/company-volume.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/system/entitlement-two-processes.redis.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/system/migrate-on-start.integration.test.ts": {
+      "waits": [5]
+    },
+    "apps/api/src/system/module-set.redis.integration.test.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/system/outbox-two-processes.redis.integration.test.ts": {
+      "waits": [2]
+    },
+    "apps/api/src/testing/cluster-node.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/company-volume-sockets.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/fresh-server.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/github-app-stub.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/module-smoke.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/node-with-wiki-preload.ts": {
+      "waits": [1]
+    },
+    "apps/api/src/testing/push-crash-child.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/about.e2e.ts": {
+      "bounds": [2]
+    },
+    "apps/web/e2e/background-alerts.e2e.ts": {
+      "waits": [2]
+    },
+    "apps/web/e2e/company-server.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/composer.e2e.ts": {
+      "waits": [5]
+    },
+    "apps/web/e2e/edges.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/fixtures.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/fresh.ts": {
+      "waits": [2]
+    },
+    "apps/web/e2e/keyboard-rings-table.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/left-menu.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/projects-buttons.e2e.ts": {
+      "waits": [6]
+    },
+    "apps/web/e2e/projects-focus.e2e.ts": {
+      "waits": [9]
+    },
+    "apps/web/e2e/projects-item-actions.e2e.ts": {
+      "waits": [10]
+    },
+    "apps/web/e2e/projects-persona.e2e.ts": {
+      "waits": [2]
+    },
+    "apps/web/e2e/projects-surfaces.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/ring-walk.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/server-settings.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/support.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/two-factor.e2e.ts": {
+      "waits": [1]
+    },
+    "apps/web/e2e/unread.e2e.ts": {
+      "waits": [2]
+    },
+    "apps/web/scripts/e2e-run.test.ts": {
+      "waits": [1]
     },
     "apps/web/src/app/outlet.tsx": {
       "functions": [160]
@@ -396,6 +688,9 @@
     "apps/web/src/features/alerts/background-alerts.tsx": {
       "functions": [190]
     },
+    "apps/web/src/features/alerts/preferences-context.test.tsx": {
+      "waits": [3]
+    },
     "apps/web/src/features/chat/channel/channel-details.tsx": {
       "lines": [750],
       "functions": [220]
@@ -406,6 +701,9 @@
     },
     "apps/web/src/features/chat/channel/channel-retention.tsx": {
       "functions": [160]
+    },
+    "apps/web/src/features/chat/channel/channel-screen.test.tsx": {
+      "waits": [1]
     },
     "apps/web/src/features/chat/channel/github-feeds.tsx": {
       "functions": [165]
@@ -431,6 +729,9 @@
     },
     "apps/web/src/features/chat/composer/paste-handler.ts": {
       "complexity": [28]
+    },
+    "apps/web/src/features/chat/composer/paste-shapes.test.ts": {
+      "bounds": [1]
     },
     "apps/web/src/features/chat/composer/paste-shapes.ts": {
       "complexity": [22]
@@ -490,6 +791,9 @@
       "functions": [160],
       "complexity": [22]
     },
+    "apps/web/src/features/chat/sidebar/row-menu.test.tsx": {
+      "waits": [2]
+    },
     "apps/web/src/features/chat/threads/github-issue.tsx": {
       "functions": [250],
       "complexity": [36]
@@ -535,6 +839,9 @@
       "functions": [195],
       "complexity": [33, 21]
     },
+    "apps/web/src/features/content/references/item-reference.test.tsx": {
+      "waits": [11]
+    },
     "apps/web/src/features/invitations/invite-screen.tsx": {
       "complexity": [31]
     },
@@ -544,10 +851,19 @@
     "apps/web/src/features/native/native-sign-in-screen.tsx": {
       "functions": [160]
     },
+    "apps/web/src/features/palette/command-palette.test.tsx": {
+      "waits": [2]
+    },
     "apps/web/src/features/palette/command-palette.tsx": {
       "lines": [725],
       "functions": [360],
       "complexity": [38, 25]
+    },
+    "apps/web/src/features/palette/match.test.ts": {
+      "bounds": [1]
+    },
+    "apps/web/src/features/palette/rank.test.ts": {
+      "bounds": [1]
     },
     "apps/web/src/features/palette/use-palette-items.ts": {
       "functions": [220, 175],
@@ -580,6 +896,12 @@
     "apps/web/src/features/projects/dashboard/model.ts": {
       "lines": [575]
     },
+    "apps/web/src/features/projects/dashboard/overview-dashboard-choices.test.tsx": {
+      "waits": [1]
+    },
+    "apps/web/src/features/projects/dashboard/overview-dashboard.test.tsx": {
+      "waits": [7]
+    },
     "apps/web/src/features/projects/dashboard/overview-dashboard.tsx": {
       "lines": [875],
       "functions": [750],
@@ -596,6 +918,9 @@
     },
     "apps/web/src/features/projects/dashboard/weekly-review.tsx": {
       "functions": [175]
+    },
+    "apps/web/src/features/projects/description-editor.test.tsx": {
+      "waits": [3]
     },
     "apps/web/src/features/projects/description-editor.tsx": {
       "lines": [550],
@@ -652,10 +977,16 @@
       "functions": [200],
       "complexity": [24]
     },
+    "apps/web/src/features/projects/item-comments.test.tsx": {
+      "waits": [1]
+    },
     "apps/web/src/features/projects/item-comments.tsx": {
       "lines": [775],
       "functions": [280],
       "complexity": [23]
+    },
+    "apps/web/src/features/projects/item-links.test.tsx": {
+      "waits": [1]
     },
     "apps/web/src/features/projects/item-links.tsx": {
       "lines": [850],
@@ -742,6 +1073,9 @@
     "apps/web/src/features/projects/parts/work-menu.tsx": {
       "lines": [575]
     },
+    "apps/web/src/features/projects/parts/work-toast.test.tsx": {
+      "waits": [8]
+    },
     "apps/web/src/features/projects/project-head.tsx": {
       "lines": [1050],
       "functions": [460],
@@ -758,6 +1092,9 @@
     },
     "apps/web/src/features/projects/projects-sidebar.tsx": {
       "complexity": [24]
+    },
+    "apps/web/src/features/projects/testing/settle-hold.ts": {
+      "waits": [1]
     },
     "apps/web/src/features/projects/views/board-column-head.tsx": {
       "functions": [230],
@@ -778,6 +1115,9 @@
     "apps/web/src/features/projects/views/calendar-model.ts": {
       "depth": [5, 4]
     },
+    "apps/web/src/features/projects/views/calendar-view.test.tsx": {
+      "waits": [5]
+    },
     "apps/web/src/features/projects/views/calendar-view.tsx": {
       "functions": [430],
       "complexity": [34]
@@ -795,6 +1135,9 @@
     },
     "apps/web/src/features/projects/views/fields-popover.tsx": {
       "functions": [330]
+    },
+    "apps/web/src/features/projects/views/list-drag.test.tsx": {
+      "waits": [2]
     },
     "apps/web/src/features/projects/views/list-drag.ts": {
       "functions": [230, 160]
@@ -822,6 +1165,9 @@
       "complexity": [51, 42, 40],
       "depth": [4]
     },
+    "apps/web/src/features/projects/views/timeline-view.test.tsx": {
+      "waits": [17]
+    },
     "apps/web/src/features/projects/views/timeline-view.tsx": {
       "functions": [320],
       "complexity": [37]
@@ -842,6 +1188,9 @@
       "lines": [1050],
       "functions": [525],
       "complexity": [23]
+    },
+    "apps/web/src/features/projects/views/view-types.test.tsx": {
+      "waits": [3]
     },
     "apps/web/src/features/push/push.tsx": {
       "functions": [310]
@@ -949,6 +1298,9 @@
     "apps/web/src/features/settings/security/recovery.tsx": {
       "functions": [185]
     },
+    "apps/web/src/features/setup/setup-screen.test.tsx": {
+      "waits": [1]
+    },
     "apps/web/src/features/setup/setup-screen.tsx": {
       "functions": [165]
     },
@@ -966,6 +1318,9 @@
     "apps/web/src/features/shell/global-keys.tsx": {
       "complexity": [25]
     },
+    "apps/web/src/features/shell/module-nav.test.tsx": {
+      "waits": [1]
+    },
     "apps/web/src/features/shell/tab-title.tsx": {
       "complexity": [27]
     },
@@ -982,6 +1337,9 @@
     },
     "apps/web/src/features/sign-in/second-step-form.tsx": {
       "functions": [200]
+    },
+    "apps/web/src/features/sign-in/sign-in-screen.test.tsx": {
+      "waits": [1]
     },
     "apps/web/src/features/sign-in/sign-in-screen.tsx": {
       "functions": [250],
@@ -1011,16 +1369,37 @@
     "apps/web/src/ui/arrival.ts": {
       "depth": [4]
     },
+    "apps/web/src/ui/clipped-title-tip.test.tsx": {
+      "waits": [3]
+    },
     "apps/web/src/ui/date-field.tsx": {
       "functions": [240]
     },
     "apps/web/src/ui/menu.tsx": {
       "lines": [525]
     },
+    "apps/web/src/ui/overlays.test.tsx": {
+      "waits": [3]
+    },
     "apps/web/src/ui/windowed-rows.tsx": {
       "lines": [750],
       "functions": [575],
       "complexity": [55, 49, 22]
+    },
+    "packages/db/src/client.integration.test.ts": {
+      "waits": [1],
+      "bounds": [1]
+    },
+    "packages/db/src/harness.integration.test.ts": {
+      "bounds": [1]
+    },
+    "packages/db/src/leasing.integration.test.ts": {
+      "waits": [2],
+      "bounds": [1]
+    },
+    "packages/db/src/migrator.integration.test.ts": {
+      "waits": [2],
+      "bounds": [2]
     },
     "packages/db/src/query-columns.ts": {
       "complexity": [32, 28, 22],
@@ -1032,6 +1411,12 @@
     "packages/db/src/statements.ts": {
       "complexity": [27, 23],
       "depth": [5, 5, 4, 4, 4, 4, 4, 4]
+    },
+    "packages/markdown/src/code-references.test.ts": {
+      "bounds": [1]
+    },
+    "packages/markdown/src/item-references.test.ts": {
+      "bounds": [1]
     },
     "packages/markdown/src/item-references.ts": {
       "depth": [4]
@@ -1069,12 +1454,27 @@
     "packages/types/src/projects-tree.ts": {
       "lines": [525]
     },
+    "packages/types/src/projects-views.test.ts": {
+      "bounds": [1]
+    },
     "packages/types/src/projects.ts": {
       "lines": [1150],
       "complexity": [40]
     },
+    "packages/types/src/releases.test.ts": {
+      "bounds": [1]
+    },
     "packages/types/src/releases.ts": {
       "complexity": [21]
+    },
+    "scripts/budget-api.test.ts": {
+      "bounds": [1]
+    },
+    "scripts/database-reachable.test.ts": {
+      "bounds": [1]
+    },
+    "scripts/deploy.test.ts": {
+      "waits": [1]
     }
   }
 }

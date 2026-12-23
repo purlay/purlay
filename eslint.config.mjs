@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
 import { reachPatterns } from './scripts/module-reach.mjs';
-import { readList, sizeCeiling } from './scripts/size-ceilings.mjs';
+import { clockWait, readList, sizeCeiling, TESTS } from './scripts/size-ceilings.mjs';
 import { CORE_IMPORTS_OF_MODULES, webFences, webModuleIds } from './scripts/web-fences.mjs';
 
 // The layering rule two configurations below both need. ESLint replaces a rule
@@ -295,6 +295,7 @@ const ALLOWED_CONSTANTS = JSON.parse(
 const purlay = {
   rules: {
     'size-ceiling': sizeCeiling(readList()),
+    'clock-wait': clockWait(readList()),
     'accountable-disable': {
       meta: { type: 'problem', schema: [] },
       create(context) {
@@ -314,9 +315,11 @@ const purlay = {
                     ? 'A disable names the rule it disables; a blanket one silences rules nobody chose to.'
                     : rules.includes('purlay/size-ceiling')
                       ? 'A size ceiling has no exception: what is over a limit is in scripts/size-ceilings.json, which only shrinks. Make the code smaller. (D-475)'
-                      : !ISSUE_LINK.test(description)
-                        ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
-                        : undefined;
+                      : rules.includes('purlay/clock-wait')
+                        ? 'A test that waits on the clock has no exception: what waits today is in scripts/size-ceilings.json, which only shrinks. Wait for the event, or move a fake clock. (D-498)'
+                        : !ISSUE_LINK.test(description)
+                          ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
+                          : undefined;
               if (problem !== undefined) context.report({ loc: comment.loc, message: problem });
             }
           },
@@ -817,6 +820,7 @@ export default defineConfig([
   {
     files: [
       'eslint.config.mjs',
+      'scripts/clock-waits.mjs',
       'scripts/feature-fences.mjs',
       'scripts/module-reach.mjs',
       'scripts/size-ceilings.mjs',
@@ -937,15 +941,12 @@ export default defineConfig([
   // generates (its size is its source's). The migrations are SQL, which nothing here reads.
   {
     files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
-    ignores: [
-      '**/*.test.{ts,tsx}',
-      '**/*.testing.{ts,tsx}',
-      '**/testing/**',
-      '**/testing.{ts,tsx}',
-      'packages/tokens/src/generated/**',
-    ],
+    ignores: [...TESTS.files, 'packages/tokens/src/generated/**'],
     rules: { 'purlay/size-ceiling': 'error' },
   },
+  // A test waits for an event or moves a fake clock; it does not wait on the machine's clock, nor fail by it (D-498). What did
+  // when the rule came is in the same list, and its number only goes down. The files that measure the browser are left out.
+  { ...TESTS, rules: { 'purlay/clock-wait': 'error' } },
 
   // A raw visual value in a component is a lint error (D-52, D-97). Tests assert on
   // values and the harness builds a DOM, so neither is a component.

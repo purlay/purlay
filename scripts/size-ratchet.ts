@@ -13,7 +13,8 @@
  * that only warns: two changes that are each right can together leave a ceiling high, and neither author can answer for it.
  * The next change to that file is asked.
  *
- * `bun run size:lower` writes the ceilings of the files that shrank past a step. It never raises one and never adds a file.
+ * `bun run size:lower` writes the ceilings of the files that shrank past a step, and of the tests that wait on the clock less
+ * often (D-498). It never raises one and never adds a file.
  */
 import { Linter } from 'eslint';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,15 +26,20 @@ import {
   allowanceOf,
   ceilingOf,
   fits,
+  type Kind,
   LIST,
   MEASURE_NAMES,
   measuring,
   type Measure,
   type SizeList,
   type Sizes,
+  TESTS,
 } from './size-ceilings.mjs';
 
-const pathsOf = (list: SizeList): readonly string[] => [
+/** A list as an earlier commit had it: a measure introduced since is not in its limits. */
+type EarlierList = Omit<SizeList, 'limits'> & { readonly limits: Partial<SizeList['limits']> };
+
+const pathsOf = (list: EarlierList): readonly string[] => [
   ...new Set([...Object.keys(list.ceilings), ...Object.keys(list.exemptFromLines)]),
 ];
 
@@ -57,22 +63,36 @@ const paired = (
   return new Set(takenBy.values());
 };
 
+/** The list without the measures the base does not have; an entry of nothing else is not in it. */
+const inTermsOf = (known: readonly Measure[], list: SizeList): SizeList => ({
+  ...list,
+  ceilings: Object.fromEntries(
+    Object.entries(list.ceilings)
+      .map(([path, sizes]) => [
+        path,
+        Object.fromEntries(known.flatMap((name) => (sizes[name] ? [[name, sizes[name]]] : []))),
+      ])
+      .filter(([, sizes = {}]) => Object.keys(sizes).length > 0),
+  ) as SizeList['ceilings'],
+});
+
 /**
  * Every way the list grew against its base, and every entry that names no file; none when it held or shrank. A path that
- * was `restored` is as the base's history had it, and may be larger than the base has it.
+ * was `restored` is as the base's history had it, and may be larger than the base has it. The change that introduces a
+ * measure freezes what there is of it: the base has no limit on it, so it is not compared, and every other measure is.
  */
 export const raised = (
-  base: SizeList,
-  head: SizeList,
+  base: EarlierList,
+  given: SizeList,
   exists: (path: string) => boolean,
   restored: ReadonlySet<string> = new Set(),
 ): readonly string[] => {
+  const known = MEASURE_NAMES.filter((name) => base.limits[name] !== undefined);
+  const head = inTermsOf(known, given);
   const before = new Set(pathsOf(base));
   const now = pathsOf(head);
   const within = (path: string, basePath: string): readonly Measure[] =>
-    MEASURE_NAMES.filter(
-      (name) => !fits(allowanceOf(head, path)[name], allowanceOf(base, basePath)[name]),
-    );
+    known.filter((name) => !fits(allowanceOf(head, path)[name], allowanceOf(base, basePath)[name]));
   // A restored file takes the place of the one it had moved to before any other new entry may.
   const arrived = now
     .filter((path) => !before.has(path))
@@ -80,10 +100,13 @@ export const raised = (
   const left = [...before].filter((path) => !now.includes(path) && !exists(path));
   const moved = paired(arrived, left, (path, gone) => within(path, gone).length === 0);
   return [
-    ...MEASURE_NAMES.filter((name) => head.limits[name] > base.limits[name]).map(
-      (name) =>
-        `the limit on ${name} went from ${String(base.limits[name])} to ${String(head.limits[name])}`,
-    ),
+    // Not `>`: a limit taken away is no number, and the next change could bring the measure back with new entries.
+    ...known
+      .filter((name) => !(head.limits[name] <= (base.limits[name] ?? 0)))
+      .map(
+        (name) =>
+          `the limit on ${name} went from ${String(base.limits[name])} to ${String(head.limits[name])}`,
+      ),
     ...now
       .filter((path) => before.has(path) && !restored.has(path))
       .flatMap((path) => within(path, path).map((name) => `${path}: its ${name} may not grow`)),
@@ -92,7 +115,7 @@ export const raised = (
       .map(
         (path) => `${path}: a new entry; only a file that moved, no larger than it was, brings one`,
       ),
-    ...now
+    ...pathsOf(given)
       .filter((path) => !exists(path))
       .map((path) => `${path}: no such file; rename its entry if it moved, delete it if not`),
   ];
@@ -119,23 +142,28 @@ export const lowered = (list: SizeList, sizesOf: (path: string) => Sizes): SizeL
 /** What a source text has over the limits, counted as lint counts it, without the types. */
 export const sizesIn = (source: string, path: string, limits: SizeList['limits']): Sizes => {
   let sizes: Sizes | undefined;
-  const rule = measuring(limits, (_context, found) => {
-    sizes = Object.fromEntries(
-      MEASURE_NAMES.filter((name) => found[name].length > 0).map((name) => [
-        name,
-        found[name].map(({ value }) => value),
-      ]),
-    );
+  const measure = (of: Kind): Linter.Config => ({
+    languageOptions: { parser: tseslint.parser },
+    plugins: {
+      size: {
+        rules: {
+          measure: measuring(of, limits, (_context, found) => {
+            sizes = Object.fromEntries(
+              Object.entries(found).flatMap(([name, { sizes: over }]) =>
+                over.length > 0 ? [[name, over]] : [],
+              ),
+            );
+          }),
+        },
+      },
+    },
+    rules: { 'size/measure': 'error' },
   });
   const messages = new Linter().verify(
     source,
     [
-      {
-        files: ['**/*.ts', '**/*.tsx'],
-        languageOptions: { parser: tseslint.parser },
-        plugins: { size: { rules: { measure: rule } } },
-        rules: { 'size/measure': 'error' },
-      },
+      { ...measure('source'), files: ['**/*.ts', '**/*.tsx'], ignores: TESTS.files },
+      { ...measure('tests'), ...TESTS },
     ],
     { filename: path },
   );
@@ -162,7 +190,7 @@ const listOf = (commit: string, git: Git): string | null | undefined => {
 };
 
 /** A file's whole entry as text, to compare; undefined when the list has none. */
-const entryOf = (list: SizeList, path: string): string | undefined =>
+const entryOf = (list: EarlierList, path: string): string | undefined =>
   pathsOf(list).includes(path)
     ? JSON.stringify([list.ceilings[path], list.exemptFromLines[path]])
     : undefined;
@@ -276,7 +304,7 @@ export const main = async (
     console.log('size: the base has no ceilings yet; this change introduces them');
     return 0;
   }
-  const before = JSON.parse(base) as SizeList;
+  const before = JSON.parse(base) as EarlierList;
   const grown = raised(before, list, exists);
   const changed = pathsOf(list).filter(
     (path) => exists(path) && entryOf(list, path) !== entryOf(before, path),
@@ -289,9 +317,9 @@ export const main = async (
   if (problems.length > 0) {
     console.error(
       [
-        `A size ceiling only goes down (D-475). In ${LIST}:`,
+        `A size ceiling only goes down (D-475), and so does what waits on the clock (D-498). In ${LIST}:`,
         ...problems.map((line) => `  - ${line}`),
-        'Put the ceiling back and make the code smaller: move out at least as much as this change adds past it.',
+        'Put the ceiling back and make the code smaller: move out at least as much as this change adds past it. A test waits for the event, or moves a fake clock.',
         restored === undefined
           ? 'If this is a revert: the history that would show it could not be fetched. Run the job again.'
           : 'If this is a revert: a file may grow back only when it and its entry are both exactly as one commit of main had them. One changed since is not; keep it within its ceiling.',
@@ -311,13 +339,13 @@ export const main = async (
   }
   if (event === 'merge_group') {
     console.log(
-      `::warning file=${LIST}::Left a step or more too high, for the next change to each file to lower (D-475): ${high.join(', ')}`,
+      `::warning file=${LIST}::Left a step or more too high, for the next change to each file to lower (D-475, D-498): ${high.join(', ')}`,
     );
     return 0;
   }
   console.error(
     [
-      'This change touches files that are a step or more under their size ceiling (D-475):',
+      'This change touches files that are a step or more under their size ceiling (D-475), or wait on the clock less often than the list allows (D-498):',
       ...high.map((path) => `  - ${path}`),
       `Run \`bun run size:lower\` and commit ${LIST}, so that they cannot grow back.`,
     ].join('\n'),

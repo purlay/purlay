@@ -64,6 +64,10 @@ the first four drafts of this project ended up contradicting each other at the s
     (`bun run size:lower`). A file that moves takes its entry along under the new path. Nothing raises a ceiling or
     adds one, except a revert to exactly what `main` had: lint and `bun run size:ratchet` refuse it, and a disable of
     the rule too. (D-475)
+15. **A test waits for an event or moves a fake clock, never for the machine's.** A fixed wait in the browser suite, a
+    sleep of 50 ms or more, one whose length lint cannot read, and an `expect` on the time something took are refused.
+    What waited so when the rule came is counted for each file in the same list, and the count only goes down. The files
+    that measure the browser (`apps/web/e2e/measuring-files.json`) are left out. (D-498)
 
 ---
 
@@ -190,7 +194,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run db:generate` | Regenerate the database types from the applied migrations |
 | `bun run config:example` | Regenerate `.env.example` from the configuration loader |
 | `bun run lint` · `bun run lint:fix` | The same whole-repository ESLint rules, in serial workspace processes so TypeScript project-service heaps are released between them; `lint:fix` fixes what the linter can fix on its own. The wrapper accepts only `--fix`; custom report options use ESLint directly |
-| `bun run size:lower` · `bun run size:ratchet [<branch>]` | The size ceilings (§1.14, D-475). `size:lower` writes into `scripts/size-ceilings.json` the ceilings of the files that shrank past a step; it never raises a ceiling or adds a file. `size:ratchet` refuses a list that grew, but for a plain revert, and a file this change touched and left a step or more under its ceiling (in the merge queue that is a warning), against its base: the commit HEAD was built on, as CI reads it, or where this branch left the one named (`verify` names `origin/main`) |
+| `bun run size:lower` · `bun run size:ratchet [<branch>]` | The size ceilings (§1.14, D-475) and the counts of what waits on the clock (§1.15, D-498). `size:lower` writes into `scripts/size-ceilings.json` the ceilings of the files that shrank past a step or wait less often; it never raises a ceiling or adds a file. `size:ratchet` refuses a list that grew, but for a plain revert, and a file this change touched and left a step or more under its ceiling (in the merge queue that is a warning), against its base: the commit HEAD was built on, as CI reads it, or where this branch left the one named (`verify` names `origin/main`) |
 | `python3 scripts/check-docs.py -v` | Every cross-document reference, with the title of the section it lands on |
 | `python3 scripts/check-docs.py --write-sections` | Re-lock the section numbering after deliberately renumbering a document |
 

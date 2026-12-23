@@ -74,6 +74,16 @@ describe('a disable must account for itself', () => {
     );
   });
 
+  test('one for a test that waits on the clock is refused too (D-498)', async () => {
+    const [result] = await eslint.lintText(
+      '// eslint-disable-next-line purlay/clock-wait -- the event cannot be seen (#136)\nexport const a = 1;\n',
+      { filePath: 'eslint.config.mjs' },
+    );
+    expect(result?.messages.map((message) => message.message).join()).toContain(
+      'A test that waits on the clock has no exception',
+    );
+  });
+
   test('one that suppresses nothing fails', async () => {
     expect(
       await verdict(
@@ -199,6 +209,7 @@ describe('no comment turns the rules off from inside', () => {
     ['a block for the next line', block(' eslint-disable-next-line\n ')],
     ['one for the judge of disables', line(' eslint-disable-line a, purlay/accountable-disable')],
     ['its names on lines of their own', block(' eslint-disable\n  a,\n  purlay/size-ceiling\n')],
+    ['one for a test that waits', block(' eslint-disable purlay/clock-wait ')],
     ['a rule configured', block(' eslint purlay/size-ceiling: "off" ')],
     ['a rule configured on the next line', block('\n  eslint a: 0 ')],
     [

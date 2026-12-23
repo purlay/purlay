@@ -18,6 +18,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 import { BROWSER_PROJECTS as projects, LOOK_ONLY } from './browser-projects';
 import { TLS_CERT, TLS_DIR, TLS_KEY } from './browser-tls';
+import measuringFilesOf from './e2e/measuring-files.json' with { type: 'json' };
 import { SUITE } from './screenshot-tolerance';
 
 type Project = NonNullable<PlaywrightTestConfig['projects']>[number];
@@ -47,13 +48,10 @@ const chosen = projects.filter((definition) => only === '' || definition.name ==
  * saved views and Board, `3` its Timeline, Calendar, full Board column, New item split and List with Labels shown (the one
  * file of the world took 7.7 of the job's 9 minutes, the longest leg, so it is two), `1` the rest. By file, not by `--shard`,
  * which counts tests: a test added must not move a measurement to another runner unseen.
- * `apps/api/src/cli/budget-browser.ts` judges the same three sets (`--shard`).
+ * `apps/api/src/cli/budget-browser.ts` judges the same three sets (`--shard`). The files are named in a file of their own
+ * because lint reads them too: they alone may wait on the clock and bound a time (D-498).
  */
-const MEASURING_SHARDS = {
-  '1': ['**/performance.e2e.ts', '**/feed-scale.e2e.ts', '**/chat-feed-motion.e2e.ts'],
-  '2': ['**/projects-performance.e2e.ts'],
-  '3': ['**/projects-performance-plan.e2e.ts'],
-} as const;
+const MEASURING_SHARDS = measuringFilesOf.shards;
 
 /**
  * The files that write a measurement `budget:browser` judges, run apart from the rest (D-227):

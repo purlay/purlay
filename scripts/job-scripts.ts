@@ -43,8 +43,9 @@ const TEMPLATE_FILE = new RegExp(`(${PATH})\\b`, 'g');
 const HOLED_LINE = new RegExp(`[\\w}/-]\\.${FOLLOWED}\\b`);
 const SPAWNED_COMMAND = /['"`]run['"`],\s*['"`]([\w:-]+)['"`]/g;
 const BUN_SHELL = /\$`([^`]*)`/g;
-/** In Playwright's configuration: the line that starts its server, and the tests it names. */
+/** In Playwright's configuration: the line that starts its server, the data it imports, and the tests either names. */
 const SERVER_LINE = /['"`](bun [^'"`]*)/g;
+const IMPORTED_DATA = /\bfrom ['"](\.[^'"]+\.json)['"]/g;
 const NAMED_TESTS = /['"`]([^'"`\s$]*(?:\*[^'"`\s$]*|\.e2e\.ts))['"`]/g;
 const ANY_TEST_NAME = /\.e2e\\?\./g;
 /** The pattern of the whole suite, which the configuration falls back to when it is not asked for the measurements. */
@@ -191,7 +192,9 @@ export const filesOfJob = (job: string, playwright?: string, root = '.'): Readon
     const code = codeOf(read(playwright));
     const folder = dirname(playwright);
     const tests = [...new Bun.Glob('e2e/**/*.ts').scanSync(join(top, folder))];
-    pending.push(playwright, ...testsNamedIn(code, tests).map((path) => join(folder, path)));
+    const data = firstOf(code, IMPORTED_DATA).map((name) => read(join(folder, name)));
+    const named = testsNamedIn([code, ...data].join('\n'), tests);
+    pending.push(playwright, ...named.map((path) => join(folder, path)));
     for (const line of firstOf(code, SERVER_LINE)) shell(line, folder);
   }
 

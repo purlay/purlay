@@ -22,7 +22,7 @@ import { lowered, main, raised, sizesIn } from './size-ratchet';
 const eslint = new ESLint();
 await eslint.calculateConfigForFile('eslint.config.mjs');
 
-const LIMITS = { lines: 12, functions: 5, complexity: 3, depth: 1 } as const;
+const LIMITS = { lines: 12, functions: 5, complexity: 3, depth: 1, waits: 0, bounds: 0 } as const;
 const list = (
   ceilings: SizeList['ceilings'] = {},
   exemptFromLines: SizeList['exemptFromLines'] = {},
@@ -188,6 +188,39 @@ describe('what a change may do to the list', () => {
     expect(raised(base, { ...base, limits: { ...LIMITS, lines: 13 } }, here)).toEqual([
       'the limit on lines went from 12 to 13',
     ]);
+  });
+
+  describe('introduce a measure', () => {
+    // As the list was before it counted waits (D-498).
+    const { lines: file, functions, complexity, depth } = LIMITS;
+    const before = { ...base, limits: { lines: file, functions, complexity, depth } };
+    const frozen = (more: SizeList['ceilings']): SizeList => list({ ...base.ceilings, ...more });
+    const waits = { 'a.test.ts': { waits: [3] } } as const;
+
+    test('and freeze what there is of it, once', () => {
+      expect(raised(before, frozen(waits), here)).toEqual([]);
+      expect(raised(base, frozen(waits), here)[0]).toStartWith('a.test.ts: a new entry');
+      expect(raised(frozen(waits), frozen({ 'a.test.ts': { waits: [4] } }), here)).toEqual([
+        'a.test.ts: its waits may not grow',
+      ]);
+    });
+
+    test('and bring no size in with it: not a new entry, not a higher ceiling, not a file that is gone', () => {
+      expect(raised(before, frozen({ ...waits, 'n.ts': { lines: [13] } }), here)).toHaveLength(1);
+      expect(raised(before, frozen({ 'n.ts': { lines: [13], waits: [1] } }), here)[0]).toStartWith(
+        'n.ts: a new entry',
+      );
+      expect(raised(before, frozen({ 'b.ts': { lines: [16], waits: [1] } }), here)).toEqual([
+        'b.ts: its lines may not grow',
+      ]);
+      expect(raised(before, frozen(waits), without('a.test.ts'))[0]).toContain('no such file');
+    });
+
+    test('not take one away, or the next change could bring it back with more in it', () => {
+      const left = Object.entries(LIMITS).filter(([name]) => name !== 'waits');
+      const head: SizeList = { ...base, limits: Object.fromEntries(left) as SizeList['limits'] };
+      expect(raised(base, head, here)).toEqual(['the limit on waits went from 0 to undefined']);
+    });
   });
 
   test('not name a new file, even as another shrinks out of the list', () => {
@@ -563,17 +596,21 @@ describe('the commands, run in a repository they may change', () => {
 });
 
 describe('the repository’s own list and wiring', () => {
-  const ruleOn = async (path: string): Promise<unknown> => {
+  const ruleOn = async (path: string, name = 'size-ceiling'): Promise<unknown> => {
     const config = (await eslint.calculateConfigForFile(path)) as {
       rules: Record<string, unknown>;
     };
-    return config.rules['purlay/size-ceiling'];
+    return config.rules[`purlay/${name}`];
   };
 
-  test('holds every file it names, and what ships', async () => {
+  test('holds every file it names: what ships to its sizes, a test to its waits', async () => {
     const own = readList();
-    for (const path of [...Object.keys(own.ceilings), ...Object.keys(own.exemptFromLines)])
-      expect({ path, rule: await ruleOn(path) }).toEqual({ path, rule: [2] });
+    const paths = [...Object.keys(own.ceilings), ...Object.keys(own.exemptFromLines)];
+    for (const path of paths) {
+      const { waits, bounds } = own.ceilings[path] ?? {};
+      const name = (waits ?? bounds) === undefined ? 'size-ceiling' : 'clock-wait';
+      expect({ path, rule: await ruleOn(path, name) }).toEqual({ path, rule: [2] });
+    }
   });
 
   test('has every ceiling on its step', () => {

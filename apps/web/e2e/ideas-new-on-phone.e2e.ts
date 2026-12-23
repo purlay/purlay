@@ -150,13 +150,17 @@ test.describe('New idea from anywhere on a phone', () => {
     ] as const) {
       await page.setViewportSize({ width, height: 844 });
       await expect(button).toBeVisible({ visible: drawn });
-      expect(
-        await name.evaluate((element) => ({
-          shown: element.clientWidth > 0,
-          cut: element.scrollWidth > element.clientWidth,
-        })),
-        `the name at ${String(width)}px`,
-      ).toEqual({ shown: true, cut: false });
+      // Polled: the stylesheet shows the button before the script has taken the sidebar out, and until then the name has no room.
+      await expect
+        .poll(
+          () =>
+            name.evaluate((element) => ({
+              shown: element.clientWidth > 0,
+              cut: element.scrollWidth > element.clientWidth,
+            })),
+          { message: `the name at ${String(width)}px` },
+        )
+        .toEqual({ shown: true, cut: false });
     }
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(

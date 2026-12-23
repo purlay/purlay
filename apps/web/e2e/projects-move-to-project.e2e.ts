@@ -1,0 +1,159 @@
+/**
+ * An item moved to another project from its panel, through the real server: it leaves this project, so its panel closes and Back
+ * goes to where the person was before it, never to an address that names it here; and while the answer is awaited, the project
+ * read again without it (the server has moved it already) says nothing of it being missing.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test, type Persona } from './fixtures';
+import { addItem, itemRow, makeProject, projectReady, type MadeProject } from './projects-world';
+import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
+
+const MISSING = 'isn’t in this project';
+const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
+
+interface Moving {
+  readonly name: string;
+  readonly made: MadeProject;
+  readonly destination: string;
+  readonly title: string;
+  readonly next: string;
+}
+
+/** Two projects, and in the first an item of the signed-in person's to move, with another after it. */
+const twoProjects = async (
+  api: (persona: Persona) => ApiClient,
+  tenant: Tenant,
+): Promise<Moving> => {
+  const owner = api('dogancan');
+  const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+  const name = uniqueName('Şube');
+  const made = await makeProject(owner, workspace, name);
+  const destination = uniqueName('Depo');
+  await makeProject(owner, workspace, destination);
+  const under = { parentId: made.stages[0]?.id, assigneeId: tenant.userIds.dogancan };
+  const title = uniqueName('Kira sözleşmesi');
+  const next = uniqueName('Kurulum');
+  await addItem(owner, tenant.workspaceId, made.detail.id, title, under);
+  await addItem(owner, tenant.workspaceId, made.detail.id, next, under);
+  return { name, made, destination, title, next };
+};
+
+const moveTo = async (page: Page, destination: string): Promise<void> => {
+  await panelOf(page).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Move to project…' }).press('ArrowRight');
+  await page.getByRole('menuitem', { name: destination, exact: true }).press('Enter');
+};
+
+/** The move said, and nothing said to be missing; the panel gone from the screen and from the address. */
+const expectMoved = async (page: Page, destination: string): Promise<void> => {
+  const toasts = page.locator('[data-work-toasts] > div');
+  await expect(toasts.filter({ hasText: `Moved to ${destination}` })).toHaveCount(1);
+  await expect(toasts.filter({ hasText: MISSING })).toHaveCount(0);
+  await expect(panelOf(page)).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('item')).toBe(false);
+};
+
+test.describe('an item moved to another project from its panel', () => {
+  test('leaves nothing for Back to stop at: from the List to the List, from My work to My work', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const inList = await twoProjects(api, tenant);
+    const inMyWork = await twoProjects(api, tenant);
+    await signIn();
+    await page.goto(inList.made.path);
+    await projectReady(page, inList.name);
+    await itemRow(page, inList.title).getByText(inList.title).click();
+    await expect(panelOf(page)).toBeVisible();
+    await moveTo(page, inList.destination);
+    await expectMoved(page, inList.destination);
+    await expect(itemRow(page, inList.next)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${inList.made.path}$`));
+    await expect(panelOf(page)).toHaveCount(0);
+    await expect(page.getByText(MISSING)).toHaveCount(0);
+
+    const myWork = `/w/${tenant.slug}/projects/mine`;
+    await page.goto(myWork);
+    await shellReady(page);
+    await page.getByRole('main').getByText(inMyWork.title, { exact: true }).last().click();
+    await expect(panelOf(page)).toBeVisible();
+    await moveTo(page, inMyWork.destination);
+    await expectMoved(page, inMyWork.destination);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${myWork}$`));
+    await expect(page.getByText(MISSING)).toHaveCount(0);
+  });
+
+  test('on a phone, leaves nothing for Back to stop at but My work, where its row was opened', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { destination, title } = await twoProjects(api, tenant);
+    await signIn();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const myWork = `/w/${tenant.slug}/projects/mine`;
+    await page.goto(myWork);
+    await shellReady(page);
+    await itemRow(page, title).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Open' }).click();
+    await expect(panelOf(page)).toBeVisible();
+    await moveTo(page, destination);
+    await expectMoved(page, destination);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${myWork}$`));
+    await expect(page.getByText(MISSING)).toHaveCount(0);
+  });
+
+  test('is held in its panel until the move is answered, though the window comes back and the panel is opened again meanwhile', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const { name, made, destination, title, next } = await twoProjects(api, tenant);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, title).getByText(title).click();
+    await expect(panelOf(page)).toBeVisible();
+
+    // The server moves it at once; its answer waits for the test.
+    const answer = Promise.withResolvers<undefined>();
+    const moved = Promise.withResolvers<undefined>();
+    await page.route('**/work-items/*', async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      moved.resolve(undefined);
+      await answer.promise;
+      await route.fulfill({ response });
+    });
+    await moveTo(page, destination);
+    await moved.promise;
+    await panelOf(page).getByRole('button', { name: 'Close' }).click();
+    await expect(itemRow(page, title)).toBeFocused();
+    await page.goBack();
+    await expect(panelOf(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    // Read again without it: its row is gone, and its panel is not.
+    await expect(itemRow(page, title)).toHaveCount(0);
+    await expect(panelOf(page).getByRole('textbox', { name: 'Title' })).toHaveValue(title);
+    await expect(page.getByText(MISSING)).toHaveCount(0);
+
+    answer.resolve(undefined);
+    await expectMoved(page, destination);
+    await expect(itemRow(page, next)).toBeFocused();
+  });
+});

@@ -2297,7 +2297,7 @@ with its reason. Move to stage… goes on to the stages in the palette, the curr
 item's key typed (`KMY-7`, or `7` here) offers Open and its actions whatever else matches. An action runs once the palette has
 closed, from the item. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
-own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the panel closes, and the toast names both, with **Open** to it there.
+own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the panel closes, and the toast names both, with **Open** to it there. Until the move is answered the item stays in its panel; after it, Back goes to where the panel was opened from, never to an address that names the item here.
 
 **The item panel** opens beside the List or Board (over the page on a phone) and is its own address. It holds the title,
 Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's place for it (Move to project, Move

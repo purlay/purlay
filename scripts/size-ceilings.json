@@ -1,0 +1,1094 @@
+{
+  "limits": {
+    "lines": 500,
+    "functions": 150,
+    "complexity": 20,
+    "depth": 3
+  },
+  "exemptFromLines": {
+    "apps/web/src/i18n/catalogue/dashboard-en.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
+    "apps/web/src/i18n/catalogue/dashboard-tr.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
+    "apps/web/src/i18n/catalogue/en.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
+    "apps/web/src/i18n/catalogue/tr.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
+    "packages/tokens/src/pairs.ts": "A data table: one row for each colour and what it is read against, and nothing to extract (D-475).",
+    "packages/types/src/api.ts": "Every endpoint's shapes, which a feature must add to, until each section is a file (#2334).",
+    "packages/types/src/endpoints.ts": "A data table: one row for each endpoint, and nothing to extract (D-475).",
+    "packages/types/src/errors.ts": "Every error code, which a feature must add to, until each module lists its own (#2334)."
+  },
+  "ceilings": {
+    "apps/api/src/cli/budget-browser.ts": {
+      "lines": [525],
+      "complexity": [28]
+    },
+    "apps/api/src/cli/budget-latency.ts": {
+      "lines": [1050],
+      "depth": [4, 4]
+    },
+    "apps/api/src/cli/demo-script.ts": {
+      "functions": [185]
+    },
+    "apps/api/src/cli/demo-seed.ts": {
+      "functions": [250]
+    },
+    "apps/api/src/cli/entitlements-apply.ts": {
+      "depth": [6, 5, 5, 5, 5, 4, 4]
+    },
+    "apps/api/src/cli/export-workspace.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/cli/jobs.ts": {
+      "depth": [4, 4]
+    },
+    "apps/api/src/cli/storage-quota.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/composition.ts": {
+      "lines": [575],
+      "functions": [260],
+      "complexity": [30]
+    },
+    "apps/api/src/features/chat/channels/access-projection.ts": {
+      "functions": [165]
+    },
+    "apps/api/src/features/chat/channels/guard.ts": {
+      "lines": [525]
+    },
+    "apps/api/src/features/chat/channels/guest-expiry.ts": {
+      "functions": [195]
+    },
+    "apps/api/src/features/chat/channels/live-audience.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/features/chat/channels/read-state.ts": {
+      "complexity": [22]
+    },
+    "apps/api/src/features/chat/channels/settings.ts": {
+      "lines": [550]
+    },
+    "apps/api/src/features/chat/channels/workspace-delivery.ts": {
+      "lines": [625],
+      "functions": [600, 155],
+      "complexity": [26]
+    },
+    "apps/api/src/features/chat/http/channels.ts": {
+      "lines": [525]
+    },
+    "apps/api/src/features/chat/http/outgoing-webhooks.ts": {
+      "functions": [160]
+    },
+    "apps/api/src/features/chat/incidents/incidents.ts": {
+      "lines": [550]
+    },
+    "apps/api/src/features/chat/integrations/unfurl.ts": {
+      "complexity": [22]
+    },
+    "apps/api/src/features/chat/integrations/webhook-dispatcher.ts": {
+      "functions": [240]
+    },
+    "apps/api/src/features/chat/integrations/webhook.ts": {
+      "functions": [190],
+      "complexity": [21]
+    },
+    "apps/api/src/features/chat/messages/edit.ts": {
+      "functions": [155]
+    },
+    "apps/api/src/features/chat/messages/knowledge.ts": {
+      "complexity": [26]
+    },
+    "apps/api/src/features/chat/messages/messages.ts": {
+      "lines": [650],
+      "functions": [220],
+      "complexity": [37]
+    },
+    "apps/api/src/features/chat/messages/retention-purge.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/features/chat/notifications/missed-mail.ts": {
+      "lines": [525],
+      "depth": [4]
+    },
+    "apps/api/src/features/chat/scheduled/scheduled.ts": {
+      "complexity": [26]
+    },
+    "apps/api/src/features/chat/shared/shared.ts": {
+      "complexity": [22]
+    },
+    "apps/api/src/features/projects/dashboard-items.ts": {
+      "complexity": [30]
+    },
+    "apps/api/src/features/projects/dashboard.ts": {
+      "lines": [600],
+      "functions": [230]
+    },
+    "apps/api/src/features/projects/fields.ts": {
+      "lines": [725]
+    },
+    "apps/api/src/features/projects/http/routes.ts": {
+      "lines": [700],
+      "functions": [600]
+    },
+    "apps/api/src/features/projects/ideas/idea-read.ts": {
+      "lines": [675]
+    },
+    "apps/api/src/features/projects/list.ts": {
+      "complexity": [29]
+    },
+    "apps/api/src/features/projects/projects.ts": {
+      "lines": [850],
+      "complexity": [46]
+    },
+    "apps/api/src/features/projects/rank.ts": {
+      "complexity": [25]
+    },
+    "apps/api/src/features/projects/saved-views.ts": {
+      "lines": [650],
+      "complexity": [22]
+    },
+    "apps/api/src/features/projects/snapshot.ts": {
+      "functions": [170]
+    },
+    "apps/api/src/features/projects/work-item-github.ts": {
+      "lines": [650]
+    },
+    "apps/api/src/features/projects/work-items.ts": {
+      "lines": [850],
+      "functions": [280],
+      "complexity": [78, 26, 21]
+    },
+    "apps/api/src/ingress/http/app.ts": {
+      "functions": [300]
+    },
+    "apps/api/src/ingress/http/rate-limit.ts": {
+      "complexity": [36]
+    },
+    "apps/api/src/ingress/http/request-hooks.ts": {
+      "functions": [170]
+    },
+    "apps/api/src/ingress/http/routes/company-identity-routes.ts": {
+      "functions": [155]
+    },
+    "apps/api/src/ingress/http/routes/server-routes.ts": {
+      "functions": [210]
+    },
+    "apps/api/src/ingress/http/routes/workspace-provisioning-routes.ts": {
+      "functions": [240]
+    },
+    "apps/api/src/ingress/http/routes/workspace-routes.ts": {
+      "functions": [260]
+    },
+    "apps/api/src/ingress/http/routes/workspace-security-routes.ts": {
+      "functions": [175]
+    },
+    "apps/api/src/ingress/http/workspaces.ts": {
+      "lines": [550]
+    },
+    "apps/api/src/ingress/ws/socket.ts": {
+      "functions": [240]
+    },
+    "apps/api/src/modules/administration/admission.ts": {
+      "complexity": [28]
+    },
+    "apps/api/src/modules/administration/batch-approval.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/modules/audit/server-audit.ts": {
+      "complexity": [21]
+    },
+    "apps/api/src/modules/auth/authentication-evidence-native.ts": {
+      "functions": [340],
+      "complexity": [29]
+    },
+    "apps/api/src/modules/auth/better-auth.ts": {
+      "lines": [1750],
+      "functions": [925],
+      "complexity": [31, 30, 21]
+    },
+    "apps/api/src/modules/auth/native-handoff.ts": {
+      "functions": [250, 230],
+      "complexity": [51]
+    },
+    "apps/api/src/modules/auth/oidc.ts": {
+      "lines": [525],
+      "functions": [250],
+      "complexity": [21]
+    },
+    "apps/api/src/modules/entitlements/apply.ts": {
+      "complexity": [30]
+    },
+    "apps/api/src/modules/entitlements/edition.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/modules/export/download-handoff.ts": {
+      "functions": [250, 195, 185]
+    },
+    "apps/api/src/modules/export/requests.ts": {
+      "lines": [525]
+    },
+    "apps/api/src/modules/inbox/sink.ts": {
+      "functions": [185]
+    },
+    "apps/api/src/modules/push/apns.ts": {
+      "complexity": [21]
+    },
+    "apps/api/src/modules/push/delivery.ts": {
+      "functions": [165],
+      "complexity": [46]
+    },
+    "apps/api/src/modules/push/sender.ts": {
+      "functions": [240]
+    },
+    "apps/api/src/modules/push/workspace-access.ts": {
+      "depth": [4]
+    },
+    "apps/api/src/modules/quotas/command.ts": {
+      "complexity": [24]
+    },
+    "apps/api/src/modules/setup/probes.ts": {
+      "complexity": [21]
+    },
+    "apps/api/src/modules/setup/settings.ts": {
+      "lines": [650],
+      "complexity": [40, 22]
+    },
+    "apps/api/src/modules/users/erasure.ts": {
+      "functions": [240]
+    },
+    "apps/api/src/modules/workspaces/directory/native-auth.ts": {
+      "functions": [390],
+      "complexity": [27]
+    },
+    "apps/api/src/modules/workspaces/directory/native-transaction.ts": {
+      "functions": [280]
+    },
+    "apps/api/src/modules/workspaces/directory/scim-schema.ts": {
+      "functions": [260]
+    },
+    "apps/api/src/modules/workspaces/guest-access.ts": {
+      "complexity": [29]
+    },
+    "apps/api/src/modules/workspaces/identity/native-auth.ts": {
+      "lines": [575],
+      "functions": [480, 330, 330, 280],
+      "complexity": [28, 22],
+      "depth": [4, 4]
+    },
+    "apps/api/src/modules/workspaces/invitation-mail.ts": {
+      "lines": [525],
+      "functions": [155],
+      "complexity": [21]
+    },
+    "apps/api/src/modules/workspaces/invitations.ts": {
+      "lines": [525],
+      "complexity": [23]
+    },
+    "apps/api/src/modules/workspaces/provisioning/directory-sources.ts": {
+      "complexity": [21]
+    },
+    "apps/api/src/modules/workspaces/provisioning/grants.ts": {
+      "complexity": [23]
+    },
+    "apps/api/src/modules/workspaces/provisioning/projection.ts": {
+      "functions": [180],
+      "complexity": [22]
+    },
+    "apps/api/src/modules/workspaces/provisioning/read-access.ts": {
+      "complexity": [23]
+    },
+    "apps/api/src/modules/workspaces/security/access.ts": {
+      "complexity": [36, 25]
+    },
+    "apps/api/src/modules/workspaces/security/mfa-verification.ts": {
+      "functions": [165, 155],
+      "complexity": [33]
+    },
+    "apps/api/src/modules/workspaces/security/policy-tests.ts": {
+      "complexity": [30]
+    },
+    "apps/api/src/platform/backup-evidence.ts": {
+      "complexity": [21]
+    },
+    "apps/api/src/platform/config.ts": {
+      "lines": [550],
+      "complexity": [42]
+    },
+    "apps/api/src/platform/github-app-api.ts": {
+      "functions": [210]
+    },
+    "apps/api/src/platform/module-kit/registry.ts": {
+      "depth": [4, 4]
+    },
+    "apps/api/src/platform/outbox-drain.ts": {
+      "functions": [160]
+    },
+    "apps/api/src/platform/outbox-ledger-command.ts": {
+      "complexity": [24]
+    },
+    "apps/api/src/platform/push-work.ts": {
+      "functions": [210],
+      "complexity": [24]
+    },
+    "apps/api/src/platform/redis.ts": {
+      "functions": [180],
+      "depth": [4]
+    },
+    "apps/api/src/platform/workspace-access.ts": {
+      "complexity": [77, 22, 21]
+    },
+    "apps/api/src/platform/workspace-policy-preview.ts": {
+      "functions": [200, 190]
+    },
+    "apps/api/src/realtime/hub.ts": {
+      "lines": [850],
+      "functions": [700],
+      "complexity": [26]
+    },
+    "apps/api/src/realtime/online.ts": {
+      "functions": [320]
+    },
+    "apps/api/src/realtime/router.ts": {
+      "complexity": [24]
+    },
+    "apps/web/src/app/outlet.tsx": {
+      "functions": [160]
+    },
+    "apps/web/src/data/access-change.ts": {
+      "depth": [4, 4]
+    },
+    "apps/web/src/data/actions.ts": {
+      "functions": [220]
+    },
+    "apps/web/src/data/cache.ts": {
+      "lines": [675],
+      "depth": [5, 4, 4]
+    },
+    "apps/web/src/data/endpoints/github.ts": {
+      "functions": [190]
+    },
+    "apps/web/src/data/endpoints/messages.ts": {
+      "functions": [170]
+    },
+    "apps/web/src/data/endpoints/projects.ts": {
+      "lines": [625],
+      "functions": [330]
+    },
+    "apps/web/src/data/failure.ts": {
+      "functions": [250]
+    },
+    "apps/web/src/data/http-binary.ts": {
+      "complexity": [24],
+      "depth": [5, 5, 5, 4]
+    },
+    "apps/web/src/data/http.ts": {
+      "functions": [185],
+      "complexity": [27]
+    },
+    "apps/web/src/features/administration/batch-approvals.tsx": {
+      "functions": [220]
+    },
+    "apps/web/src/features/administration/preferences.tsx": {
+      "functions": [185]
+    },
+    "apps/web/src/features/administration/problems.tsx": {
+      "functions": [180]
+    },
+    "apps/web/src/features/administration/users.tsx": {
+      "lines": [525],
+      "functions": [210]
+    },
+    "apps/web/src/features/alerts/background-alerts.tsx": {
+      "functions": [190]
+    },
+    "apps/web/src/features/chat/channel/channel-details.tsx": {
+      "lines": [750],
+      "functions": [220]
+    },
+    "apps/web/src/features/chat/channel/channel-header.tsx": {
+      "functions": [210],
+      "complexity": [39]
+    },
+    "apps/web/src/features/chat/channel/channel-retention.tsx": {
+      "functions": [160]
+    },
+    "apps/web/src/features/chat/channel/github-feeds.tsx": {
+      "functions": [170]
+    },
+    "apps/web/src/features/chat/channel/incoming-webhooks.tsx": {
+      "functions": [190]
+    },
+    "apps/web/src/features/chat/channel/message-feed.tsx": {
+      "functions": [320],
+      "complexity": [29]
+    },
+    "apps/web/src/features/chat/channel/outgoing-webhooks.tsx": {
+      "lines": [600],
+      "functions": [270, 155]
+    },
+    "apps/web/src/features/chat/composer/composer-text.ts": {
+      "complexity": [31]
+    },
+    "apps/web/src/features/chat/composer/composer.tsx": {
+      "lines": [1200],
+      "functions": [1100],
+      "complexity": [84, 65, 28]
+    },
+    "apps/web/src/features/chat/composer/paste-handler.ts": {
+      "complexity": [28]
+    },
+    "apps/web/src/features/chat/composer/paste-shapes.ts": {
+      "complexity": [22]
+    },
+    "apps/web/src/features/chat/composer/paste.ts": {
+      "complexity": [29]
+    },
+    "apps/web/src/features/chat/composer/slash-run.ts": {
+      "complexity": [27]
+    },
+    "apps/web/src/features/chat/composer/uploads.tsx": {
+      "functions": [220]
+    },
+    "apps/web/src/features/chat/conversations/new-conversation.tsx": {
+      "functions": [220]
+    },
+    "apps/web/src/features/chat/inbox/inbox-screen.tsx": {
+      "functions": [190],
+      "complexity": [28]
+    },
+    "apps/web/src/features/chat/messages/message-actions.tsx": {
+      "functions": [250],
+      "complexity": [49]
+    },
+    "apps/web/src/features/chat/messages/message-row.tsx": {
+      "functions": [250],
+      "complexity": [69]
+    },
+    "apps/web/src/features/chat/messages/pdf-preview.tsx": {
+      "functions": [300],
+      "complexity": [26]
+    },
+    "apps/web/src/features/chat/messages/pdf-reader.ts": {
+      "functions": [210],
+      "depth": [4]
+    },
+    "apps/web/src/features/chat/search/saved-searches.tsx": {
+      "functions": [160]
+    },
+    "apps/web/src/features/chat/search/search-screen.tsx": {
+      "functions": [250],
+      "complexity": [31]
+    },
+    "apps/web/src/features/chat/settings/integrations.tsx": {
+      "functions": [210],
+      "complexity": [25]
+    },
+    "apps/web/src/features/chat/shared/shared-screen.tsx": {
+      "functions": [220],
+      "complexity": [26]
+    },
+    "apps/web/src/features/chat/sidebar/people-list.tsx": {
+      "functions": [155],
+      "complexity": [22]
+    },
+    "apps/web/src/features/chat/sidebar/row-menu-body.tsx": {
+      "functions": [160],
+      "complexity": [22]
+    },
+    "apps/web/src/features/chat/threads/github-issue.tsx": {
+      "functions": [250],
+      "complexity": [36]
+    },
+    "apps/web/src/features/chat/threads/knowledge-panel.tsx": {
+      "functions": [240],
+      "complexity": [33]
+    },
+    "apps/web/src/features/chat/threads/thread-context.tsx": {
+      "complexity": [26]
+    },
+    "apps/web/src/features/chat/threads/thread.tsx": {
+      "functions": [340],
+      "complexity": [48]
+    },
+    "apps/web/src/features/chat/unreads/unreads-screen.tsx": {
+      "functions": [200],
+      "complexity": [25]
+    },
+    "apps/web/src/features/content/code-block.tsx": {
+      "complexity": [21]
+    },
+    "apps/web/src/features/content/editing/active-formatting.ts": {
+      "complexity": [25],
+      "depth": [4, 4]
+    },
+    "apps/web/src/features/content/editing/rich-document.ts": {
+      "lines": [725],
+      "functions": [320, 200],
+      "complexity": [67],
+      "depth": [4, 4]
+    },
+    "apps/web/src/features/content/editing/rich-editor.tsx": {
+      "lines": [900],
+      "functions": [700, 625]
+    },
+    "apps/web/src/features/content/image-links.tsx": {
+      "depth": [4]
+    },
+    "apps/web/src/features/content/parse-diff.ts": {
+      "complexity": [31]
+    },
+    "apps/web/src/features/content/references/item-picker.tsx": {
+      "functions": [195],
+      "complexity": [33, 21]
+    },
+    "apps/web/src/features/invitations/invite-screen.tsx": {
+      "complexity": [31]
+    },
+    "apps/web/src/features/invitations/welcome-screen.tsx": {
+      "functions": [240]
+    },
+    "apps/web/src/features/native/native-sign-in-screen.tsx": {
+      "functions": [160]
+    },
+    "apps/web/src/features/palette/command-palette.tsx": {
+      "lines": [725],
+      "functions": [360],
+      "complexity": [38, 25]
+    },
+    "apps/web/src/features/palette/use-palette-items.ts": {
+      "functions": [220, 175],
+      "complexity": [34],
+      "depth": [4]
+    },
+    "apps/web/src/features/projects/blocking.ts": {
+      "complexity": [24]
+    },
+    "apps/web/src/features/projects/dashboard/blocked-widget.tsx": {
+      "functions": [180]
+    },
+    "apps/web/src/features/projects/dashboard/charts.tsx": {
+      "lines": [1200],
+      "functions": [370, 250, 160],
+      "complexity": [57]
+    },
+    "apps/web/src/features/projects/dashboard/drill-sheet.tsx": {
+      "lines": [575],
+      "functions": [440],
+      "complexity": [37]
+    },
+    "apps/web/src/features/projects/dashboard/export-dialog.tsx": {
+      "lines": [625],
+      "functions": [230, 200]
+    },
+    "apps/web/src/features/projects/dashboard/hero.tsx": {
+      "functions": [310]
+    },
+    "apps/web/src/features/projects/dashboard/model.ts": {
+      "lines": [575]
+    },
+    "apps/web/src/features/projects/dashboard/overview-dashboard.tsx": {
+      "lines": [875],
+      "functions": [750],
+      "complexity": [71]
+    },
+    "apps/web/src/features/projects/dashboard/portfolio.tsx": {
+      "lines": [600],
+      "functions": [185, 175],
+      "complexity": [35]
+    },
+    "apps/web/src/features/projects/dashboard/summary.tsx": {
+      "functions": [230],
+      "complexity": [26]
+    },
+    "apps/web/src/features/projects/dashboard/weekly-review.tsx": {
+      "functions": [175]
+    },
+    "apps/web/src/features/projects/description-editor.tsx": {
+      "lines": [550],
+      "functions": [340],
+      "complexity": [43]
+    },
+    "apps/web/src/features/projects/edit-project-dialog.tsx": {
+      "functions": [230, 195]
+    },
+    "apps/web/src/features/projects/fields/field-calcs.ts": {
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/fields/field-dialog.tsx": {
+      "lines": [750],
+      "functions": [290, 160],
+      "complexity": [27]
+    },
+    "apps/web/src/features/projects/fields/field-editors.tsx": {
+      "lines": [600],
+      "functions": [180, 175]
+    },
+    "apps/web/src/features/projects/fields/field-management.tsx": {
+      "functions": [220]
+    },
+    "apps/web/src/features/projects/health-words.ts": {
+      "complexity": [23]
+    },
+    "apps/web/src/features/projects/ideas/convert-dialog.tsx": {
+      "lines": [1000],
+      "functions": [360],
+      "complexity": [57]
+    },
+    "apps/web/src/features/projects/ideas/idea-capture.tsx": {
+      "functions": [290],
+      "complexity": [23]
+    },
+    "apps/web/src/features/projects/ideas/idea-decision.tsx": {
+      "functions": [310],
+      "complexity": [32]
+    },
+    "apps/web/src/features/projects/ideas/idea-panel.tsx": {
+      "lines": [650],
+      "functions": [180, 160],
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/ideas/ideas-actions.ts": {
+      "functions": [270]
+    },
+    "apps/web/src/features/projects/ideas/ideas-screen.tsx": {
+      "functions": [340]
+    },
+    "apps/web/src/features/projects/ideas/review-session.tsx": {
+      "lines": [600],
+      "functions": [200],
+      "complexity": [24]
+    },
+    "apps/web/src/features/projects/item-comments.tsx": {
+      "lines": [775],
+      "functions": [280],
+      "complexity": [23]
+    },
+    "apps/web/src/features/projects/item-description.tsx": {
+      "functions": [240],
+      "depth": [5, 5, 4, 4, 4, 4]
+    },
+    "apps/web/src/features/projects/item-links.tsx": {
+      "lines": [850],
+      "functions": [420, 220]
+    },
+    "apps/web/src/features/projects/item-mentions.tsx": {
+      "complexity": [26]
+    },
+    "apps/web/src/features/projects/item-panel.tsx": {
+      "functions": [350],
+      "complexity": [36]
+    },
+    "apps/web/src/features/projects/item-sub-items.tsx": {
+      "functions": [185]
+    },
+    "apps/web/src/features/projects/keys.ts": {
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/my-work/move-menu.tsx": {
+      "functions": [155]
+    },
+    "apps/web/src/features/projects/my-work/my-work-bulk.ts": {
+      "functions": [330]
+    },
+    "apps/web/src/features/projects/my-work/my-work-data.ts": {
+      "functions": [175],
+      "depth": [4]
+    },
+    "apps/web/src/features/projects/my-work/my-work-drag.ts": {
+      "functions": [160],
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/my-work/my-work-row.tsx": {
+      "functions": [270],
+      "complexity": [32]
+    },
+    "apps/web/src/features/projects/my-work/my-work-screen.tsx": {
+      "lines": [1400],
+      "functions": [1050, 440],
+      "complexity": [44, 41, 36]
+    },
+    "apps/web/src/features/projects/new-item-dialog.tsx": {
+      "lines": [650],
+      "functions": [550],
+      "complexity": [83]
+    },
+    "apps/web/src/features/projects/new-project-dialog.tsx": {
+      "lines": [525],
+      "functions": [280],
+      "complexity": [43]
+    },
+    "apps/web/src/features/projects/optimistic-change.ts": {
+      "functions": [155],
+      "complexity": [34],
+      "depth": [4, 4]
+    },
+    "apps/web/src/features/projects/overview-screen.tsx": {
+      "lines": [550],
+      "functions": [390],
+      "complexity": [48]
+    },
+    "apps/web/src/features/projects/overview-table.tsx": {
+      "lines": [1200],
+      "functions": [340, 195],
+      "complexity": [35, 21]
+    },
+    "apps/web/src/features/projects/parts/board-card.tsx": {
+      "functions": [260],
+      "complexity": [77]
+    },
+    "apps/web/src/features/projects/parts/day-picker.tsx": {
+      "lines": [550],
+      "functions": [390],
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/parts/label-picker.tsx": {
+      "functions": [300]
+    },
+    "apps/web/src/features/projects/parts/person-picker.tsx": {
+      "functions": [220]
+    },
+    "apps/web/src/features/projects/parts/phone-cycle.ts": {
+      "complexity": [21]
+    },
+    "apps/web/src/features/projects/parts/place-picker.tsx": {
+      "functions": [175]
+    },
+    "apps/web/src/features/projects/parts/work-menu.tsx": {
+      "lines": [575]
+    },
+    "apps/web/src/features/projects/project-head.tsx": {
+      "lines": [1050],
+      "functions": [460],
+      "complexity": [32]
+    },
+    "apps/web/src/features/projects/project-screen.tsx": {
+      "lines": [1750],
+      "functions": [1200],
+      "complexity": [122, 38]
+    },
+    "apps/web/src/features/projects/project-work.ts": {
+      "lines": [675],
+      "complexity": [25]
+    },
+    "apps/web/src/features/projects/projects-sidebar.tsx": {
+      "complexity": [24]
+    },
+    "apps/web/src/features/projects/views/board-column-head.tsx": {
+      "functions": [230],
+      "complexity": [22]
+    },
+    "apps/web/src/features/projects/views/board-view.tsx": {
+      "lines": [1850],
+      "functions": [1150, 200],
+      "complexity": [41, 25, 24]
+    },
+    "apps/web/src/features/projects/views/bulk-bar.tsx": {
+      "functions": [260]
+    },
+    "apps/web/src/features/projects/views/calendar-day-list.tsx": {
+      "functions": [170]
+    },
+    "apps/web/src/features/projects/views/calendar-grid.tsx": {
+      "lines": [650],
+      "functions": [280]
+    },
+    "apps/web/src/features/projects/views/calendar-model.ts": {
+      "depth": [5, 4]
+    },
+    "apps/web/src/features/projects/views/calendar-view.tsx": {
+      "functions": [430],
+      "complexity": [34]
+    },
+    "apps/web/src/features/projects/views/cell-conflict.tsx": {
+      "functions": [170]
+    },
+    "apps/web/src/features/projects/views/column-head.tsx": {
+      "lines": [750],
+      "functions": [450, 165],
+      "complexity": [22, 22]
+    },
+    "apps/web/src/features/projects/views/field-filter-sections.tsx": {
+      "functions": [195, 170]
+    },
+    "apps/web/src/features/projects/views/fields-popover.tsx": {
+      "functions": [330]
+    },
+    "apps/web/src/features/projects/views/list-drag.ts": {
+      "functions": [230, 160]
+    },
+    "apps/web/src/features/projects/views/list-view.tsx": {
+      "functions": [185, 160]
+    },
+    "apps/web/src/features/projects/views/more-filters-panel.tsx": {
+      "functions": [330],
+      "complexity": [28]
+    },
+    "apps/web/src/features/projects/views/more-filters.ts": {
+      "complexity": [32]
+    },
+    "apps/web/src/features/projects/views/new-view.tsx": {
+      "functions": [175]
+    },
+    "apps/web/src/features/projects/views/stage-cell.tsx": {
+      "functions": [175],
+      "complexity": [31]
+    },
+    "apps/web/src/features/projects/views/timeline-grid.tsx": {
+      "lines": [1450],
+      "functions": [700, 280, 190],
+      "complexity": [51, 42, 40],
+      "depth": [4]
+    },
+    "apps/web/src/features/projects/views/timeline-view.tsx": {
+      "functions": [320],
+      "complexity": [37]
+    },
+    "apps/web/src/features/projects/views/tree-lines.ts": {
+      "lines": [725],
+      "complexity": [28, 22, 21]
+    },
+    "apps/web/src/features/projects/views/tree-view.tsx": {
+      "functions": [260]
+    },
+    "apps/web/src/features/projects/views/use-view-bar.tsx": {
+      "lines": [925],
+      "functions": [775, 165],
+      "complexity": [40, 36]
+    },
+    "apps/web/src/features/projects/views/view-bar.tsx": {
+      "lines": [1100],
+      "functions": [550],
+      "complexity": [23]
+    },
+    "apps/web/src/features/push/push.tsx": {
+      "functions": [310]
+    },
+    "apps/web/src/features/session/session.tsx": {
+      "complexity": [21]
+    },
+    "apps/web/src/features/settings/access/directory.tsx": {
+      "lines": [650],
+      "functions": [240],
+      "complexity": [21]
+    },
+    "apps/web/src/features/settings/access/grants.tsx": {
+      "functions": [170]
+    },
+    "apps/web/src/features/settings/access/people.tsx": {
+      "lines": [525],
+      "functions": [300],
+      "complexity": [41]
+    },
+    "apps/web/src/features/settings/guest-directory.ts": {
+      "functions": [155]
+    },
+    "apps/web/src/features/settings/guest-invitation.tsx": {
+      "functions": [380],
+      "complexity": [26]
+    },
+    "apps/web/src/features/settings/guests.tsx": {
+      "lines": [625],
+      "functions": [250, 230]
+    },
+    "apps/web/src/features/settings/pages/account.tsx": {
+      "functions": [165]
+    },
+    "apps/web/src/features/settings/pages/audit.tsx": {
+      "lines": [725],
+      "functions": [675, 410],
+      "complexity": [98, 25]
+    },
+    "apps/web/src/features/settings/pages/company-connection-editor.tsx": {
+      "functions": [195],
+      "complexity": [31]
+    },
+    "apps/web/src/features/settings/pages/company-domains.tsx": {
+      "functions": [155]
+    },
+    "apps/web/src/features/settings/pages/company-identities.tsx": {
+      "functions": [180]
+    },
+    "apps/web/src/features/settings/pages/company.tsx": {
+      "functions": [340],
+      "complexity": [38]
+    },
+    "apps/web/src/features/settings/pages/export.tsx": {
+      "functions": [190]
+    },
+    "apps/web/src/features/settings/pages/forbidden-words-card.tsx": {
+      "functions": [160]
+    },
+    "apps/web/src/features/settings/pages/general.tsx": {
+      "functions": [170]
+    },
+    "apps/web/src/features/settings/pages/members.tsx": {
+      "functions": [440],
+      "complexity": [22]
+    },
+    "apps/web/src/features/settings/pages/profile.tsx": {
+      "functions": [250]
+    },
+    "apps/web/src/features/settings/pages/quiet-hours-card.tsx": {
+      "functions": [210],
+      "complexity": [23]
+    },
+    "apps/web/src/features/settings/pages/server-channels.tsx": {
+      "functions": [230, 210],
+      "complexity": [26, 23]
+    },
+    "apps/web/src/features/settings/pages/server-github-app.tsx": {
+      "functions": [340],
+      "complexity": [30]
+    },
+    "apps/web/src/features/settings/pages/server-google.tsx": {
+      "functions": [210],
+      "complexity": [23]
+    },
+    "apps/web/src/features/settings/pages/server-oidc.tsx": {
+      "functions": [260],
+      "complexity": [32]
+    },
+    "apps/web/src/features/settings/pages/two-factor-card.tsx": {
+      "functions": [310]
+    },
+    "apps/web/src/features/settings/security/access-screen.tsx": {
+      "functions": [165]
+    },
+    "apps/web/src/features/settings/security/mfa.tsx": {
+      "lines": [525],
+      "functions": [330]
+    },
+    "apps/web/src/features/settings/security/policy.tsx": {
+      "lines": [625],
+      "functions": [360],
+      "complexity": [23]
+    },
+    "apps/web/src/features/settings/security/recovery.tsx": {
+      "functions": [185]
+    },
+    "apps/web/src/features/setup/setup-screen.tsx": {
+      "functions": [165]
+    },
+    "apps/web/src/features/setup/steps/admin-step.tsx": {
+      "functions": [180]
+    },
+    "apps/web/src/features/setup/steps/email-step.tsx": {
+      "functions": [230],
+      "complexity": [50]
+    },
+    "apps/web/src/features/setup/steps/github-step.tsx": {
+      "functions": [195],
+      "complexity": [27]
+    },
+    "apps/web/src/features/shell/global-keys.tsx": {
+      "complexity": [25]
+    },
+    "apps/web/src/features/shell/tab-title.tsx": {
+      "complexity": [27]
+    },
+    "apps/web/src/features/sign-in/password-reset-ask.tsx": {
+      "functions": [200]
+    },
+    "apps/web/src/features/sign-in/password-reset-choose.tsx": {
+      "functions": [250],
+      "complexity": [21]
+    },
+    "apps/web/src/features/sign-in/password-step.tsx": {
+      "functions": [300],
+      "complexity": [30]
+    },
+    "apps/web/src/features/sign-in/second-step-form.tsx": {
+      "functions": [200]
+    },
+    "apps/web/src/features/sign-in/sign-in-screen.tsx": {
+      "functions": [250],
+      "complexity": [54]
+    },
+    "apps/web/src/features/sign-in/sign-up-screen.tsx": {
+      "complexity": [28]
+    },
+    "apps/web/src/features/updates/updates.tsx": {
+      "complexity": [26]
+    },
+    "apps/web/src/realtime/connection.ts": {
+      "lines": [550],
+      "functions": [470],
+      "complexity": [50, 26],
+      "depth": [6, 5, 5, 5, 5, 4, 4, 4, 4, 4]
+    },
+    "apps/web/src/realtime/engine.ts": {
+      "lines": [900],
+      "functions": [775, 180],
+      "complexity": [44],
+      "depth": [4, 4, 4, 4, 4]
+    },
+    "apps/web/src/realtime/pending-store.ts": {
+      "complexity": [24]
+    },
+    "apps/web/src/ui/arrival.ts": {
+      "depth": [4]
+    },
+    "apps/web/src/ui/date-field.tsx": {
+      "functions": [240]
+    },
+    "apps/web/src/ui/menu.tsx": {
+      "lines": [525]
+    },
+    "apps/web/src/ui/windowed-rows.tsx": {
+      "lines": [750],
+      "functions": [575],
+      "complexity": [55, 49, 22]
+    },
+    "packages/db/src/query-columns.ts": {
+      "complexity": [32, 28, 22],
+      "depth": [6, 5, 5, 5, 4, 4, 4, 4, 4]
+    },
+    "packages/db/src/session-token-hashing.ts": {
+      "depth": [4]
+    },
+    "packages/db/src/statements.ts": {
+      "complexity": [27, 23],
+      "depth": [5, 5, 4, 4, 4, 4, 4, 4]
+    },
+    "packages/markdown/src/item-references.ts": {
+      "depth": [4]
+    },
+    "packages/markdown/src/parse.ts": {
+      "functions": [155],
+      "depth": [5, 4, 4, 4]
+    },
+    "packages/markdown/src/shared-links.ts": {
+      "depth": [4]
+    },
+    "packages/markdown/src/web-links.ts": {
+      "depth": [4]
+    },
+    "packages/tokens/src/model.ts": {
+      "lines": [625],
+      "functions": [340],
+      "complexity": [67]
+    },
+    "packages/tokens/src/scale-audit.ts": {
+      "lines": [525],
+      "functions": [250],
+      "complexity": [31, 24, 22],
+      "depth": [4, 4, 4, 4]
+    },
+    "packages/tokens/src/scan.ts": {
+      "lines": [1050],
+      "functions": [525],
+      "complexity": [50, 34, 28, 28, 24, 23, 22, 22],
+      "depth": [4, 4, 4, 4, 4, 4, 4, 4, 4]
+    },
+    "packages/types/src/projects-health.ts": {
+      "complexity": [22]
+    },
+    "packages/types/src/projects-tree.ts": {
+      "lines": [525]
+    },
+    "packages/types/src/projects.ts": {
+      "lines": [1150],
+      "complexity": [40]
+    },
+    "packages/types/src/releases.ts": {
+      "complexity": [21]
+    }
+  }
+}

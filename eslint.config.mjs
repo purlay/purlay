@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
 import { reachPatterns } from './scripts/module-reach.mjs';
+import { readList, sizeCeiling } from './scripts/size-ceilings.mjs';
 import { CORE_IMPORTS_OF_MODULES, webFences, webModuleIds } from './scripts/web-fences.mjs';
 
 // The layering rule two configurations below both need. ESLint replaces a rule
@@ -293,6 +294,7 @@ const ALLOWED_CONSTANTS = JSON.parse(
 
 const purlay = {
   rules: {
+    'size-ceiling': sizeCeiling(readList()),
     'accountable-disable': {
       meta: { type: 'problem', schema: [] },
       create(context) {
@@ -310,9 +312,11 @@ const purlay = {
                   ? 'A disable for a whole file or block hides every later violation in it. Disable one line, for one rule.'
                   : rules.trim() === ''
                     ? 'A disable names the rule it disables; a blanket one silences rules nobody chose to.'
-                    : !ISSUE_LINK.test(description)
-                      ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
-                      : undefined;
+                    : rules.includes('purlay/size-ceiling')
+                      ? 'A size ceiling has no exception: what is over a limit is in scripts/size-ceilings.json, which only shrinks. Make the code smaller. (D-475)'
+                      : !ISSUE_LINK.test(description)
+                        ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
+                        : undefined;
               if (problem !== undefined) context.report({ loc: comment.loc, message: problem });
             }
           },
@@ -590,7 +594,7 @@ const purlay = {
     'no-test-code-import': {
       meta: { type: 'problem', schema: [] },
       create(context) {
-        const TEST_ONLY = /(^|\/)testing(\/|$)|\.testing(\.ts)?$/;
+        const TEST_ONLY = /(^|\/)testing(\/|(\.tsx?)?$)|\.(testing|test)(\.tsx?)?$/;
         const check = (node) => {
           const source = node.source;
           if (source !== null && source !== undefined && typeof source.value === 'string') {
@@ -598,7 +602,7 @@ const purlay = {
               context.report({
                 node: source,
                 message:
-                  'Production code does not import test-only code (a `testing/` directory or a `*.testing.ts` file). Move what it needs out of testing/, or the code in. (D-47)',
+                  'Production code does not import test-only code (a `testing/` directory, a `testing.tsx`, or a `*.testing.ts` or `*.test.ts` file). Move what it needs out of testing/, or the code in. (D-47)',
               });
             }
           }
@@ -815,6 +819,7 @@ export default defineConfig([
       'eslint.config.mjs',
       'scripts/feature-fences.mjs',
       'scripts/module-reach.mjs',
+      'scripts/size-ceilings.mjs',
       'scripts/web-fences.mjs',
     ],
     extends: [tseslint.configs.disableTypeChecked],
@@ -913,11 +918,33 @@ export default defineConfig([
   // that throw on use, and would put real logic where the coverage report does not
   // look (`bunfig.toml` leaves `testing/` out). A rule of its own rather than a
   // pattern in `no-restricted-imports`, which each layering block above replaces
-  // wholesale. (D-47, #245)
+  // wholesale. The size ceilings leave test-only code out, so in the client too it is not a place to put a screen. (D-47,
+  // #245, D-475)
   {
-    files: ['apps/api/src/**/*.ts'],
-    ignores: ['**/*.test.ts', 'apps/api/src/testing/**', '**/*.testing.ts'],
+    files: ['apps/api/src/**/*.ts', 'apps/web/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      'apps/api/src/testing/**',
+      '**/*.testing.{ts,tsx}',
+      'apps/web/src/**/testing/**',
+      'apps/web/src/**/testing.tsx',
+    ],
     rules: { 'purlay/no-test-code-import': 'error' },
+  },
+
+  // A file or a function over its size limit may shrink and not grow (D-475). What ships is held; left out, each by place:
+  // tests and what only tests use (a test file grows by a case, and splitting one hides which cases exist) and what a command
+  // generates (its size is its source's). The migrations are SQL, which nothing here reads.
+  {
+    files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/*.testing.{ts,tsx}',
+      '**/testing/**',
+      '**/testing.{ts,tsx}',
+      'packages/tokens/src/generated/**',
+    ],
+    rules: { 'purlay/size-ceiling': 'error' },
   },
 
   // A raw visual value in a component is a lint error (D-52, D-97). Tests assert on

@@ -137,6 +137,13 @@ jobs:
       - name: lint
         run: bun run lint
 
+      # Lint holds each file over a size limit to its ceiling; this holds the ceilings to the commit this tree was built
+      # on (HEAD's first parent), so that no change raises one, adds a file or lifts a limit (D-475). A push to main is
+      # what the queue checked.
+      - name: the size ceilings only go down
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run size:ratchet
+
       # An export nothing imports is wired up or deleted. The few things knip
       # cannot see are named in knip.jsonc, each with a reason. (#136)
       - name: unused files and exports

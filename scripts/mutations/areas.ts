@@ -19,7 +19,7 @@ export interface Area {
 }
 
 export const AREAS = [
-  { name: 'repo', prefixes: ['.github/', 'docker', 'Dockerfile', 'docs/'] },
+  { name: 'repo', prefixes: ['.github/', 'docker', 'Dockerfile', 'docs/', 'eslint.config.mjs'] },
   { name: 'scripts', prefixes: ['scripts/'] },
   { name: 'packages-db', prefixes: ['packages/db/'] },
   { name: 'packages-markdown', prefixes: ['packages/markdown/'] },

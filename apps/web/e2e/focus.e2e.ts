@@ -77,19 +77,30 @@ test.describe('focus', () => {
     await link.focus();
     const shown = await link.boundingBox();
     expect(shown === null ? -1 : shown.y).toBeGreaterThanOrEqual(0);
-    // It opens over the workspace's blue tile: the 2px ring round it lies whole on the link's own plate.
-    const around = await link.evaluate((element) => {
-      const plate = element.parentElement?.getBoundingClientRect();
+    // It opens over the workspace's blue tile, and its 2px ring lies on a ground of the link's own: what is painted under the
+    // ring, on every side, is a filled box drawn for the link alone, never the tile, the sidebar or the page.
+    const foreign = await link.evaluate((element) => {
       const own = element.getBoundingClientRect();
-      if (plate === undefined) return 0;
-      return Math.min(
-        own.left - plate.left,
-        own.top - plate.top,
-        plate.right - own.right,
-        plate.bottom - own.bottom,
+      const across = [own.left - 1, own.left + own.width / 2, own.right + 1];
+      const down = [own.top - 1, own.top + own.height / 2, own.bottom + 1];
+      const round = across.flatMap((x, column) =>
+        down.flatMap((y, row) => (column === 1 && row === 1 ? [] : [[x, y] as const])),
       );
+      return round.flatMap(([x, y]) => {
+        const under = document.elementFromPoint(x, y);
+        const filled =
+          under !== null && getComputedStyle(under).backgroundColor !== 'rgba(0, 0, 0, 0)';
+        const forTheLink =
+          under !== null &&
+          under !== element &&
+          under.contains(element) &&
+          under.textContent === element.textContent;
+        return filled && forTheLink
+          ? []
+          : [`${String(x)},${String(y)}: ${under?.tagName ?? 'nothing'}`];
+      });
     });
-    expect(around).toBeGreaterThan(2);
+    expect(foreign).toEqual([]);
   });
 
   test('every Tab stop in a channel with a thread open shows a ring', async ({

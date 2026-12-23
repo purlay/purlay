@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chooseBoxClasses } from './tree-row';
+import { chooseBoxClasses } from './row-look';
 
 describe('a box that chooses rows (D-390)', () => {
   test('ticked, it fills with check-fill, which stands 3:1 on a chosen row in every theme; the accent did not in dark', () => {

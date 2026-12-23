@@ -10,8 +10,8 @@ import { cn } from '../../../ui/cn';
 import { timeWords } from '../estimate';
 import { FieldTotalCell, type FieldTotals } from '../fields/field-total';
 import { ITEM_COLUMN, cellColumnsOf, columnOf } from './list-columns';
+import { PINNED_BOX, PINNED_ITEM, ROW_GRID } from './row-look';
 import type { ListTotals } from './tree-lines';
-import { PINNED_BOX, PINNED_ITEM, ROW_GRID } from './tree-row';
 import { TABLE_HEAD_ABOVE } from '../parts/table-frame';
 import type { FootCellAttributes } from '../../../ui/windowed-rows';
 

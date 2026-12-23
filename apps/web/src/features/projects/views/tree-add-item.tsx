@@ -25,7 +25,7 @@ export type AddLineEnd = 'cancel' | 'left';
 
 /**
  * Where a line starts in the List: its title under the keys of the rows it joins, past the select column, the indent of its depth, the
- * chevron's room and its gap (`tree-row.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame), so a title
+ * chevron's room and its gap (`list-title-cell.tsx`), less the form's own 4 either side (`mx-1`, inside the table's frame), so a title
  * made does not jump sideways when it becomes a row.
  */
 const insetOf = (depth: number): string =>

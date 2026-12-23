@@ -51,7 +51,7 @@ import {
 } from './list-columns';
 import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
 import { HeadGlyph, SortHead, SortMark } from './sort-head';
-import { PINNED_ITEM } from './tree-row';
+import { PINNED_ITEM } from './row-look';
 
 /** A head that is no sort: its words, the ring inside it. */
 const HEAD_CELL = 'flex h-full min-w-0 items-center gap-1 focus-visible:-outline-offset-focus';

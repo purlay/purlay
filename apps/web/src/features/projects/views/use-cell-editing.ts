@@ -22,8 +22,8 @@ import {
 } from './cell-edit';
 import { fieldSave, isValueSave, valueSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
+import type { CellEdits } from './row-context';
 import { fadeSaved } from './saved-fade';
-import type { CellEdits } from './tree-row';
 import { useCellConflict, type CellConflict, type SaidHere } from './use-cell-conflict';
 import type { FocusBack } from './use-focus-back';
 import type { ListLines } from './use-list-lines';

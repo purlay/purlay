@@ -49,7 +49,7 @@ export const useListChoice = ({
     [chosen, tree],
   );
   // On a phone a held row is chosen, and while any is, a tap chooses another (D-415): the column of boxes costs a title's
-  // room there (D-383), so it is drawn only while rows are chosen (`data-choosing`, `tree-row.tsx`).
+  // room there (D-383), so it is drawn only while rows are chosen (`data-choosing`, `list-cells.tsx`).
   const choosing = selected.size > 0 && edit;
   // The List holds one hold for all its rows, so a row whose item left under the finger (moved or removed by someone else) is
   // not chosen half a second later: the tree is asked when the half second ends.

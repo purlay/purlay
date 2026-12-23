@@ -15,8 +15,8 @@ import { useWorkToast } from '../parts/work-toast';
 import { ColumnHeads } from './column-head';
 import { ADD_FIELD } from './list-columns';
 import type { ProjectViewProps } from './project-views';
+import { PINNED_BOX, ROW_GRID, chooseBoxClasses } from './row-look';
 import { headSort } from './sort-chain';
-import { PINNED_BOX, ROW_GRID, chooseBoxClasses } from './tree-row';
 import type { ListChoice } from './use-list-choice';
 import type { ListColumns } from './use-list-columns';
 

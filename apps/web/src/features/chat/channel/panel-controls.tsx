@@ -4,11 +4,12 @@
  *
  * On a wide window each is its own button, pressed while its panel is open. On a narrow one a
  * phone's width cannot give a button to each and keep the channel's name readable, so they are one
- * menu instead (`UX.md` §2). Either way the control carries `data-panel-toggle`, and closing a panel
+ * menu instead (`UX.md` §2), as a wide head too narrow for the name does (D-500). Either way the control carries `data-panel-toggle`, and closing a panel
  * puts focus back on whichever is on screen.
  */
 import { useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useNarrow } from '../../shell/narrow';
 import { IconButton } from '../../../ui/icon-button';
 import { Menu, MenuItem, MenuSeparator } from '../../../ui/menu';
 import { PINS_PANEL_ID } from '../pins/pins-panel';
@@ -16,19 +17,84 @@ import { INCIDENT_PANEL_ID } from '../incidents/panel-id';
 import { FILES_PANEL_ID } from './files-panel';
 import { useSidePanel } from './side-panel';
 import { useStar } from './star-toggle';
+import { useFoldFocus } from './use-tight-head';
 import { NotificationLevelItem } from './notification-level-menu';
 import type { Channel } from '@purlay/types';
 
 /** A panel's button while its panel is open: pressed, as a toolbar's toggle is. */
 const toggleClasses = 'aria-pressed:bg-surface-200 aria-pressed:text-ink max-narrow:hidden';
 
+/** The panels' buttons on a wide head; folded away, not taken away, so that what held the focus is still known. */
+const PanelToggles = ({
+  direct,
+  folded,
+}: {
+  readonly direct: boolean;
+  readonly folded: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const side = useSidePanel();
+  const filesOpen = side.panel === 'files';
+  const pinsOpen = side.panel === 'pins';
+  const incidentOpen = side.panel === 'incident';
+  return (
+    <div className={folded ? 'hidden' : 'contents'} data-folded={folded ? '' : undefined}>
+      <IconButton
+        data-folds=""
+        label={t(direct ? 'files.openConversation' : 'files.open')}
+        glyph="file"
+        data-panel-toggle="files"
+        className={toggleClasses}
+        aria-pressed={filesOpen}
+        aria-controls={filesOpen ? FILES_PANEL_ID : undefined}
+        onClick={() => {
+          if (filesOpen) side.close();
+          else side.open('files');
+        }}
+      />
+      <IconButton
+        data-folds=""
+        label={t('pins.open')}
+        glyph="pin"
+        data-panel-toggle="pins"
+        className={toggleClasses}
+        aria-pressed={pinsOpen}
+        aria-controls={pinsOpen ? PINS_PANEL_ID : undefined}
+        onClick={() => {
+          if (pinsOpen) side.close();
+          else side.open('pins');
+        }}
+      />
+      {/* A conversation has no incident (D-137 §1). */}
+      {!direct && (
+        <IconButton
+          data-folds=""
+          label={t('incident.open')}
+          glyph="warning"
+          data-panel-toggle="incident"
+          className={toggleClasses}
+          aria-pressed={incidentOpen}
+          aria-controls={incidentOpen ? INCIDENT_PANEL_ID : undefined}
+          onClick={() => {
+            if (incidentOpen) side.close();
+            else side.open('incident');
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
 export const PanelControls = ({
   direct,
   channel,
+  folded,
   onAddPeople,
 }: {
   readonly direct: boolean;
   readonly channel: Channel;
+  /** A wide head too narrow for the name: the panels and Add people are in the menu, as on a phone (D-500). */
+  readonly folded: boolean;
   /** Opens Add people; null where nobody can be added by this person. */
   readonly onAddPeople: (() => void) | null;
 }): React.JSX.Element => {
@@ -48,57 +114,33 @@ export const PanelControls = ({
   const choose = (panel: 'files' | 'pins' | 'incident' | 'people'): void => {
     chosen.current = panel;
   };
+  const more = useRef<HTMLDivElement>(null);
+  const giveBack = useFoldFocus(folded, side.panel, more);
+  // A window dragged wider takes the menu's button away: an open menu closes with it.
+  const narrow = useNarrow();
   return (
     <>
-      <IconButton
-        label={filesLabel}
-        glyph="file"
-        data-panel-toggle="files"
-        className={toggleClasses}
-        aria-pressed={filesOpen}
-        aria-controls={filesOpen ? FILES_PANEL_ID : undefined}
-        onClick={() => {
-          if (filesOpen) side.close();
-          else side.open('files');
-        }}
-      />
-      <IconButton
-        label={t('pins.open')}
-        glyph="pin"
-        data-panel-toggle="pins"
-        className={toggleClasses}
-        aria-pressed={pinsOpen}
-        aria-controls={pinsOpen ? PINS_PANEL_ID : undefined}
-        onClick={() => {
-          if (pinsOpen) side.close();
-          else side.open('pins');
-        }}
-      />
-      {/* A conversation has no incident (D-137 §1). */}
-      {!direct && (
-        <IconButton
-          label={t('incident.open')}
-          glyph="warning"
-          data-panel-toggle="incident"
-          className={toggleClasses}
-          aria-pressed={incidentOpen}
-          aria-controls={incidentOpen ? INCIDENT_PANEL_ID : undefined}
-          onClick={() => {
-            if (incidentOpen) side.close();
-            else side.open('incident');
-          }}
-        />
-      )}
-      <div className="hidden max-narrow:flex">
+      <PanelToggles direct={direct} folded={folded} />
+      <div ref={more} className={folded ? 'flex' : 'hidden max-narrow:flex'}>
         <Menu
           align="end"
-          returnFocus={() => {
+          gone={!folded && !narrow}
+          returnFocus={(gone) => {
             const panel = chosen.current;
             chosen.current = null;
-            if (panel === null) return true;
+            if (panel === null) {
+              if (!gone) return true;
+              giveBack();
+              return false;
+            }
             // A dialog gives the focus back to what had it as it opened: this menu's button, first.
             if (panel === 'people') {
               onAddPeople?.();
+              return true;
+            }
+            // Chosen while open, it closes, and the focus stays on the menu.
+            if (side.panel === panel) {
+              side.close();
               return true;
             }
             side.open(panel);
@@ -114,6 +156,7 @@ export const PanelControls = ({
         >
           <MenuItem
             glyph="file"
+            current={filesOpen}
             onSelect={() => {
               choose('files');
             }}
@@ -122,6 +165,7 @@ export const PanelControls = ({
           </MenuItem>
           <MenuItem
             glyph="pin"
+            current={pinsOpen}
             onSelect={() => {
               choose('pins');
             }}
@@ -131,6 +175,7 @@ export const PanelControls = ({
           {!direct && (
             <MenuItem
               glyph="warning"
+              current={incidentOpen}
               onSelect={() => {
                 choose('incident');
               }}
@@ -138,7 +183,8 @@ export const PanelControls = ({
               {t('incident.open')}
             </MenuItem>
           )}
-          {setStar !== null && (
+          {/* A wide head keeps the star beside the name and the bell: folded, its menu repeats neither. */}
+          {!folded && setStar !== null && (
             <MenuItem
               glyph="star"
               onSelect={() => {
@@ -148,8 +194,10 @@ export const PanelControls = ({
               {t(channel.starred ? 'star.unstar' : 'star.label')}
             </MenuItem>
           )}
-          {(channel.notificationLevel !== null || onAddPeople !== null) && <MenuSeparator />}
-          <NotificationLevelItem channel={channel} />
+          {((!folded && channel.notificationLevel !== null) || onAddPeople !== null) && (
+            <MenuSeparator />
+          )}
+          {!folded && <NotificationLevelItem channel={channel} />}
           {onAddPeople !== null && (
             <MenuItem
               glyph="add"

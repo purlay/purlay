@@ -23,6 +23,14 @@ composer took 186 px of 844, a third of it a formatting row. In a direct message
    there so that no press meant for one is another's.
 7. **A followed row's time keeps the first line's end**, and on a narrow window no line of its names begins with the dot between them.
 8. **Everything pressed in the header is 44 by 44** on a narrow window, a short name and *Open questions* without a count too.
+9. **A wide window's header too narrow for the name gives up what is used least**, by its own width: under 720 px the topic
+   goes and Files, Pinned, Incident and Add people move into the menu a phone's header has (at 640 the English head still
+   ran past the window). The views keep
+   their words and stand where Open questions has them: there the side after them is two controls wide on both
+   screens (the menu and the bell), the bell's room held where none stands, and the name takes the rest; so the track
+   moves as the window crosses that width, and not between the two screens. The menu repeats neither the star nor the
+   bell, which stay on the head. Beside a panel or a thread the views are a glyph and the name has
+   their room, so the buttons move only under 360 px, where none fits: a window of 1200 and up is as it was.
 
 **Rejected.** The bell and Add people inside the channel's details, as first planned: the level stood below the fold of a long
 dialog, and a direct message has no details. A submenu inside the submenu for muting, as the wide bell's: a third menu over two on a

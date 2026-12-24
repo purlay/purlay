@@ -4,9 +4,11 @@
  * inset, is its page's to give (`WorkPage` in Projects, `ListPage` in Chat). On a narrow window a bar over the page says the
  * name, and the page does not say it again: it has one heading, drawn or not, at every width.
  */
+import { lengthPx } from '@purlay/tokens';
 import type { Ref } from 'react';
 import { Button, type ButtonProps } from './button';
 import { cn } from './cn';
+import { useNarrowerThan } from './use-narrower-than';
 
 const titleClasses = 'm-0 text-page-title text-ink outline-none';
 
@@ -28,6 +30,22 @@ export const viewsLineClasses =
   'flex h-header shrink-0 items-center gap-3 border-b-hairline pr-4 pl-6';
 /** The room on either side of that track. */
 export const viewsSideClasses = 'flex-1 basis-0';
+/**
+ * The side before the track, which holds the name: never less than a channel's name of fourteen letters needs with its glyph
+ * and star, on either screen (D-500). Where the head has less than two such sides, the track stands off its middle, the same
+ * on both. The width is a title's in a reference chip, borrowed.
+ */
+export const viewsNameSideClasses = 'flex-1 basis-0 narrow:min-w-ref-title-max';
+/**
+ * A head narrower than this gives the side after the track the room of two controls and no more, on both screens: a
+ * channel's header holds its menu and its bell there, and the name takes the rest (D-500). Above it the header's sum fits:
+ * its insets 40, its two gaps 24, the name's side 192, the widest track 243 (a count of "100+") and the buttons 189 make 688.
+ */
+export const VIEWS_FIXED_SIDE_UNDER_PX = lengthPx['size-phone'];
+/** A control's room, held where there is no control, so that side is as wide on both screens. */
+export const ControlRoom = (): React.JSX.Element => (
+  <span aria-hidden="true" className="size-control shrink-0" />
+);
 
 const ledeClasses = 'text-control font-normal text-ink-muted max-narrow:hidden';
 
@@ -163,19 +181,32 @@ export const ViewsPageHead = ({
   count,
 }: Omit<BarredPageHeadProps, 'actions'> & {
   readonly views: React.ReactNode;
-}): React.JSX.Element => (
-  <header className="shrink-0">
-    <div className={cn(viewsLineClasses, 'border-transparent', narrowBarClasses)}>
-      {menu}
-      <div
-        data-header-title=""
-        className={cn(viewsSideClasses, 'flex min-w-0 items-center gap-2 narrow:*:ml-2')}
-      >
-        <BarredTitle title={title} titleRef={titleRef} count={count} />
+}): React.JSX.Element => {
+  const { ref, narrower: fixed } = useNarrowerThan(VIEWS_FIXED_SIDE_UNDER_PX);
+  return (
+    <header ref={ref} className="shrink-0">
+      <div className={cn(viewsLineClasses, 'border-transparent', narrowBarClasses)}>
+        {menu}
+        <div
+          data-header-title=""
+          className={cn(viewsNameSideClasses, 'flex min-w-0 items-center gap-2 narrow:*:ml-2')}
+        >
+          <BarredTitle title={title} titleRef={titleRef} count={count} />
+        </div>
+        {views}
+        <div
+          aria-hidden="true"
+          className={cn(fixed ? 'flex gap-1' : viewsSideClasses, 'max-narrow:hidden')}
+        >
+          {fixed && (
+            <>
+              <ControlRoom />
+              <ControlRoom />
+            </>
+          )}
+        </div>
       </div>
-      {views}
-      <div aria-hidden="true" className={cn(viewsSideClasses, 'max-narrow:hidden')} />
-    </div>
-    {children !== undefined && <p className={cn(ledeClasses, '-mt-2 px-8')}>{children}</p>}
-  </header>
-);
+      {children !== undefined && <p className={cn(ledeClasses, '-mt-2 px-8')}>{children}</p>}
+    </header>
+  );
+};

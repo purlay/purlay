@@ -25,12 +25,18 @@ import { PhoneCreateHeadButton } from '../../shell/phone-create';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { IconButton } from '../../../ui/icon-button';
-import { viewsLineClasses, viewsSideClasses } from '../../../ui/page-head';
+import {
+  ControlRoom,
+  viewsLineClasses,
+  viewsNameSideClasses,
+  viewsSideClasses,
+} from '../../../ui/page-head';
 import { SlideTrack } from '../../../ui/slide-track';
 import { titleButtonClasses, titleClasses } from './header-title';
 import { MutedMark, NotificationLevelMenu } from './notification-level-menu';
 import { useMayAddPeople } from './may-add-people';
 import { PanelControls } from './panel-controls';
+import { useTightHead } from './use-tight-head';
 import { PeerHeading } from '../profile/peer-heading';
 import { useOpenThread } from '../threads/thread-context';
 import { useSidePanel } from './side-panel';
@@ -157,6 +163,102 @@ const ChannelViews = ({
   );
 };
 
+/** What the channel is for, after its name: the first to give way where the head is narrow. */
+const TopicLine = ({
+  topic,
+  folded,
+  onOpen,
+}: {
+  readonly topic: Channel['topic'];
+  /** A head too narrow for the name has no room for it at all. */
+  readonly folded: boolean;
+  readonly onOpen: () => void;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (folded) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="h-4 shrink-0 border-l-hairline border-border-subtle max-narrow:hidden"
+      />
+      {/* The topic is part of the same target for a pointer; a key reaches it by the name. */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="min-w-0 flex-1 basis-0 truncate text-left text-label text-ink-muted hover:text-ink max-narrow:hidden"
+        onClick={onOpen}
+      >
+        {topic ?? t('header.noTopic')}
+      </button>
+    </>
+  );
+};
+
+/**
+ * What the header does, in one group at one spacing: the panels it opens, then how this channel notifies and who is in it,
+ * set apart by a hairline. Equal room either side of the views track keeps it where it is on the questions screen too, so
+ * changing views moves nothing but the mark. On a narrow window they touch, and the last is filled: the ring is drawn inward
+ * there, or the filled one covers its neighbour's side of it.
+ */
+const HeaderActions = ({
+  channel,
+  folded,
+  centred,
+  onAddPeople,
+}: {
+  readonly channel: Channel;
+  /** The head is too narrow for the name: the panels and Add people are in the menu. */
+  readonly folded: boolean;
+  /** The views stand between two sides of equal room. */
+  readonly centred: boolean;
+  /** Opens Add people; null where nobody can be added by this person. */
+  readonly onAddPeople: (() => void) | null;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-end gap-1 max-narrow:gap-0 max-narrow:*:focus-visible:-outline-offset-focus',
+        // Folded, it is its two controls and no more: the name has the rest.
+        centred && !folded ? cn(viewsSideClasses, 'max-narrow:flex-none') : 'shrink-0',
+      )}
+    >
+      {/* Where no bell stands, its room is held, so the track is where Open questions has it. */}
+      {folded && centred && channel.notificationLevel === null && <ControlRoom />}
+      <PanelControls
+        direct={channel.type === 'direct_message'}
+        channel={channel}
+        folded={folded}
+        onAddPeople={onAddPeople}
+      />
+      {!folded && (
+        <span
+          aria-hidden="true"
+          className="mx-1 h-4 shrink-0 border-l-hairline border-border-subtle max-narrow:hidden"
+        />
+      )}
+      {/* On a narrow window both are in Channel menu: a finger-sized button each left the name one letter at 360 (D-500). */}
+      <NotificationLevelMenu channel={channel} className="max-narrow:hidden" />
+      {onAddPeople !== null && (
+        // In the menu where the head is too narrow, on a phone and on a wide window alike.
+        <div className={folded ? 'hidden' : 'contents'} data-folded={folded ? '' : undefined}>
+          <IconButton
+            label={t('people.add')}
+            glyph="add"
+            data-folds=""
+            className="max-narrow:hidden"
+            onClick={onAddPeople}
+          />
+        </div>
+      )}
+      {/* What the person can make from anywhere, on a phone alone, last and filled (D-450: New idea). */}
+      <PhoneCreateHeadButton />
+    </div>
+  );
+};
+
 export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { workspace } = useWorkspace();
@@ -189,12 +291,23 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
   const { panel } = useSidePanel();
   const { openId } = useOpenThread();
   const beside = panel !== null || openId !== null;
+  // The views stand between two sides of equal room.
+  const centred = views && !beside;
+  // Where the head is too narrow for the name, what is used least goes into the menu (D-500).
+  const { head, folded } = useTightHead(views && !beside);
 
   return (
     <header
+      ref={head}
       className={cn(viewsLineClasses, 'border-border-subtle max-narrow:gap-1 max-narrow:pl-4')}
     >
-      <div data-header-title="" className={cn(viewsSideClasses, 'flex min-w-0 items-center gap-2')}>
+      <div
+        data-header-title=""
+        className={cn(
+          centred ? viewsNameSideClasses : viewsSideClasses,
+          'flex min-w-0 items-center gap-2',
+        )}
+      >
         <NavToggle />
         {direct && channel.peer !== null ? (
           <Avatar
@@ -271,22 +384,13 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
                 <Icon name="announcement" size="sm" label={t('header.announcement')} />
               </span>
             )}
-            <span
-              aria-hidden="true"
-              className="h-4 shrink-0 border-l-hairline border-border-subtle max-narrow:hidden"
-            />
-            {/* The topic is part of the same target for a pointer; a key reaches it by the name. */}
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
-              className="min-w-0 flex-1 basis-0 truncate text-left text-label text-ink-muted hover:text-ink max-narrow:hidden"
-              onClick={() => {
+            <TopicLine
+              topic={channel.topic}
+              folded={folded}
+              onOpen={() => {
                 setDetails(true);
               }}
-            >
-              {channel.topic ?? t('header.noTopic')}
-            </button>
+            />
             {detailsOpened && (
               <Suspense fallback={null}>
                 <ChannelDetailsDialog channel={channel} open={details} onOpenChange={setDetails} />
@@ -299,40 +403,15 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
       {/* A channel always offers its open questions — they are the product's argument; a
       conversation only while it has some, where an empty view would be one more control. */}
       {views && <ChannelViews channel={channel} openText={openText} beside={beside} />}
-      {/* What the header does, in one group at one spacing: the panels it opens, then how this
-          channel notifies and who is in it, set apart by a hairline. */}
-      {/* Equal room either side of the views track keeps it where it is on the questions screen too,
-          so changing views moves nothing but the mark. On a narrow window they touch, and the last is filled: the ring is
-          drawn inward there, or the filled one covers its neighbour's side of it. */}
-      <div
-        className={cn(
-          'flex items-center justify-end gap-1 max-narrow:gap-0 max-narrow:*:focus-visible:-outline-offset-focus',
-          views && !beside ? cn(viewsSideClasses, 'max-narrow:flex-none') : 'shrink-0',
-        )}
-      >
-        <PanelControls direct={direct} channel={channel} onAddPeople={canAdd ? addPeople : null} />
-        <span
-          aria-hidden="true"
-          className="mx-1 h-4 shrink-0 border-l-hairline border-border-subtle max-narrow:hidden"
-        />
-        {/* On a narrow window both are in Channel menu: a finger-sized button each left the name one letter at 360 (D-500). */}
-        <NotificationLevelMenu channel={channel} className="max-narrow:hidden" />
-        {canAdd && (
-          <>
-            <IconButton
-              label={t('people.add')}
-              glyph="add"
-              className="max-narrow:hidden"
-              onClick={addPeople}
-            />
-            {deferred !== null && (
-              <deferred.AddPeopleDialog channel={channel} open={adding} onOpenChange={setAdding} />
-            )}
-          </>
-        )}
-        {/* What the person can make from anywhere, on a phone alone, last and filled (D-450: New idea). */}
-        <PhoneCreateHeadButton />
-      </div>
+      <HeaderActions
+        channel={channel}
+        folded={folded}
+        centred={centred}
+        onAddPeople={canAdd ? addPeople : null}
+      />
+      {canAdd && deferred !== null && (
+        <deferred.AddPeopleDialog channel={channel} open={adding} onOpenChange={setAdding} />
+      )}
     </header>
   );
 };

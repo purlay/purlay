@@ -3,7 +3,7 @@
  * proof of it may come from, and the workflow that wires both.
  */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { Run } from './ci-changes';
@@ -143,6 +143,7 @@ describe('the fingerprint of what a job reads', () => {
       file('apps/api/src/cli/budget-browser.ts'),
       file('apps/api/src/cli/budget-browser-machine.ts'),
       file('apps/api/src/cli/budget-browser-trials.ts'),
+      file('apps/api/src/cli/budget-in-turn.ts'),
       file('README.md'),
     ];
     const changedIn = (path: string): TrackedFile[] =>
@@ -171,6 +172,8 @@ describe('the fingerprint of what a job reads', () => {
     for (const family of Object.keys(FAMILIES) as Family[]) {
       const before = fingerprintOf(tree, family);
       expect(fingerprintOf(changedIn('scripts/size-ceilings.json'), family), family).toBe(before);
+      // The cohort's job names the few scripts it runs, and this is none of them.
+      if (family === 'cohort-measurements') continue;
       expect(fingerprintOf(changedIn('scripts/size-ceilings.mjs'), family), family).not.toBe(
         before,
       );
@@ -197,6 +200,55 @@ describe('the fingerprint of what a job reads', () => {
   });
 });
 
+const root = join(import.meta.dir, '..');
+const SOURCE = /\.(ts|tsx|js|mjs)$/;
+/** A repository source file named in quotes, as a process is when it is spawned. */
+const QUOTED_SOURCE = /['"]((?:apps|packages|scripts)\/[\w./-]+\.tsx?)['"]/g;
+
+/**
+ * Every repository file reachable from `entries` by a static or literal dynamic import (dependencies are not walked),
+ * and every source file those files name in quotes.
+ */
+const walk = (entries: readonly string[]): { loaded: Set<string>; named: Set<string> } => {
+  const seen = new Set<string>();
+  const named = new Set<string>();
+  const pending = entries.map((entry) => join(root, entry));
+  while (pending.length > 0) {
+    const path = pending.pop();
+    if (path === undefined || seen.has(path)) continue;
+    seen.add(path);
+    if (!SOURCE.test(path)) continue;
+    const text = readFileSync(path, 'utf8');
+    for (const [, quoted = ''] of text.matchAll(QUOTED_SOURCE)) named.add(quoted);
+    const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.ts') ? 'ts' : 'js';
+    for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
+      const target = Bun.resolveSync(specifier, dirname(path));
+      // A runtime's own module (`bun`, `node:fs`) resolves to its name, not to a file.
+      if (!target.startsWith('/')) continue;
+      const workspace = !target.includes('/node_modules/') || target.includes('/@purlay/');
+      if (workspace) pending.push(realpathSync(target));
+    }
+  }
+  return { loaded: new Set([...seen].map((path) => relative(root, path))), named };
+};
+
+const COHORT_SUITE = 'apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.ts';
+/** What every step of the cohort's job starts: the scripts its commands name, and what `bun test` loads before the suite. */
+const COHORT_STARTS = ((): readonly string[] => {
+  const read = (path: string): string => readFileSync(join(root, path), 'utf8');
+  const { jobs } = Bun.YAML.parse(read('.github/workflows/ci.yml')) as {
+    jobs: Record<string, { steps: { run?: string }[] }>;
+  };
+  const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+  const { test: settings } = Bun.TOML.parse(read('bunfig.toml')) as { test: { preload: string[] } };
+  const commands = (jobs['cohort-measurements']?.steps ?? []).flatMap(({ run }) =>
+    [...(run ?? '').matchAll(/\bbun run ([\w:-]+)/g)].map(([, name = '']) => scripts[name] ?? ''),
+  );
+  const files = commands.flatMap((command) => command.match(/[\w./-]+\.ts\b/g) ?? []);
+  return [COHORT_SUITE, ...files, ...settings.preload.map((path) => path.replace('./', ''))];
+})();
+const COHORT = walk(COHORT_STARTS);
+
 /**
  * A tripwire on each family's claims, not a proof of them: no file a family loads names a path the family leaves out,
  * unless it is listed here with why that is no read. A new test that reads a decision, or a client file that reaches into
@@ -222,6 +274,7 @@ describe('what each family leaves out', () => {
     'api-measurements': (path) =>
       !isTest(path) &&
       (/^(apps\/api\/|packages\/)/.test(path) || path.startsWith('scripts/budget-')),
+    'cohort-measurements': (path) => COHORT.loaded.has(path),
     'schema-web': (path) =>
       path.startsWith('apps/web/') || (path.startsWith('packages/') && !isTest(path)),
   };
@@ -235,6 +288,7 @@ describe('what each family leaves out', () => {
     'docs/specs/**': /docs\/specs/,
     'docs/spikes/**': /docs\/spikes/,
     'docs/runbooks/**': /docs\/runbooks/,
+    'scripts/**/*.{ts,mjs,sh,py}': /['"`/]scripts\//,
     'scripts/mutations/**': /scripts\/mutations\/|['"`]\.\/mutations\//,
     'scripts/size-ceilings.json': /size-ceilings\.json/,
     'apps/web/e2e/**': /apps\/web\/e2e|['"`]\.\.?\/e2e['"`/]/,
@@ -248,7 +302,8 @@ describe('what each family leaves out', () => {
     'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}':
       /packages\/tokens|@purlay\/tokens/,
     'apps/api/src/testing/module-new/templates/**': /module-new\/templates|['"`]templates['"`]/,
-    'apps/api/src/cli/budget-browser{,-machine,-trials}.ts': /budget-browser/,
+    'apps/api/src/cli/budget-{browser,browser-machine,browser-trials,in-turn}.ts':
+      /budget-(browser|in-turn)/,
     'scripts/**/*.test.ts': /from ['"][^'"]*\.test(\.ts)?['"]/,
     '**/*.integration.test.ts': /from ['"][^'"]*integration\.test/,
   };
@@ -323,6 +378,18 @@ describe('what each family leaves out', () => {
       files: 'packages/db/src/{client.ts,cli/migrate.ts}',
       named: 'docs/**',
       why: 'an error message names the document that explains it; nothing is read',
+    },
+    {
+      family: 'cohort-measurements',
+      files: 'packages/db/src/client.ts',
+      named: 'docs/**',
+      why: 'an error message names the document that explains it; nothing is read',
+    },
+    {
+      family: 'cohort-measurements',
+      files: 'scripts/job-scripts.ts',
+      named: '*',
+      why: 'the folders a caller may narrow, as text: what the walk makes of them decides whether to measure and is no part of what is',
     },
     {
       family: 'schema-web',
@@ -438,6 +505,82 @@ describe('what the browser measurements load', () => {
   });
 });
 
+describe('what the cohort’s job loads (D-505)', () => {
+  test('is nothing the family leaves out: its commands, the suite, and what `bun test` loads before it', () => {
+    // The walk starts from every command of the job and follows the API's modules, or it proves nothing.
+    expect(COHORT_STARTS).toContain('scripts/ci-latency-reference.ts');
+    expect(COHORT_STARTS).toContain('apps/api/src/testing/workspace-delivery-measurements.ts');
+    expect(COHORT_STARTS).toContain('packages/db/src/testing-preload.ts');
+    expect(COHORT.loaded).toContain('apps/api/src/features/chat/module.ts');
+    expect(COHORT.loaded).toContain('packages/types/src/index.ts');
+    expect([...COHORT.loaded].filter((path) => excludes('cohort-measurements', path))).toEqual([]);
+  });
+
+  test('no file is excepted that the job does not load: an exception kept for nothing measures for nothing', () => {
+    const excepted = FAMILIES['cohort-measurements'].flatMap((rule) =>
+      'except' in rule ? [...new Bun.Glob(rule.except ?? '').scanSync(root)] : [],
+    );
+    expect(excepted).toHaveLength(9);
+    expect(excepted.filter((path) => !COHORT.loaded.has(path))).toEqual([]);
+  });
+});
+
+/** What a measurement compares itself with main for: a folder nobody has judged yet is in it (D-505). */
+describe('the repository’s top folders', () => {
+  const MEASUREMENTS = ['api-measurements', 'browser-measurements', 'cohort-measurements'] as const;
+  const tracked = Bun.spawnSync(['git', 'ls-files'], { cwd: root })
+    .stdout.toString()
+    .split('\n')
+    .filter(Boolean);
+  /** `apps/api`, `packages/db`, `docs`: the folders a person adds one of. */
+  const folderOf = (path: string): string => {
+    const [top = '', next] = path.split('/');
+    return (top === 'apps' || top === 'packages') && next !== undefined ? `${top}/${next}` : top;
+  };
+  const folders = [...new Set(tracked.filter((path) => path.includes('/')).map(folderOf))].sort();
+
+  // A mutation's copy of the tree has no git to say what is tracked.
+  test.skipIf(!existsSync(join(root, '.git')))(
+    'are inputs of every measurement, but the ones named here',
+    () => {
+      expect(folders).toContain('packages/db');
+      const leftOut = (family: Family): readonly string[] =>
+        folders.filter((folder) =>
+          tracked
+            .filter((path) => folderOf(path) === folder)
+            .every((path) => excludes(family, path)),
+        );
+      expect(Object.fromEntries(MEASUREMENTS.map((family) => [family, leftOut(family)]))).toEqual({
+        'api-measurements': ['apps/web', 'docs'],
+        'browser-measurements': [],
+        'cohort-measurements': ['docs'],
+      });
+    },
+  );
+
+  test('are inputs when they are new, wherever they are and whatever is in them', () => {
+    for (const family of MEASUREMENTS)
+      for (const path of ['new/file.ts', 'apps/new/src/index.ts', 'packages/new/x.sql', 'new.toml'])
+        expect(excludes(family, path), `${family}: ${path}`).toBe(false);
+  });
+
+  test('hold every kind of thing the cohort is measured with', () => {
+    for (const path of [
+      'bun.lock',
+      'package.json',
+      'docker-compose.yml',
+      '.github/workflows/ci.yml',
+      'packages/db/migrations/0001_init.sql',
+      'packages/types/src/index.ts',
+      COHORT_SUITE,
+      'apps/api/src/testing/workspace-delivery-measurements.ts',
+      'apps/api/src/cli/budget-in-turn.ts',
+      'scripts/ci-images.ts',
+    ])
+      expect(excludes('cohort-measurements', path), path).toBe(false);
+  });
+});
+
 /**
  * The `api-measurements` family's claim, checked by imports rather than by names: every source file the latency job's
  * processes can load, followed import by import from what it runs, is an input. A process the job starts is named, as a
@@ -456,37 +599,6 @@ describe('what the latency job loads', () => {
     { file: 'apps/api/src/index.ts', startedBy: 'apps/api/src/cli/budget-latency.ts' },
   ] as const;
 
-  const root = join(import.meta.dir, '..');
-  const SOURCE = /\.(ts|tsx|js|mjs)$/;
-  /** A repository source file named in quotes, as a process is when it is spawned. */
-  const QUOTED_SOURCE = /['"]((?:apps|packages|scripts)\/[\w./-]+\.tsx?)['"]/g;
-
-  /**
-   * Every repository file reachable from `entries` by a static or literal dynamic import (dependencies are not walked),
-   * and every source file those files name in quotes.
-   */
-  const walk = (entries: readonly string[]): { loaded: Set<string>; named: Set<string> } => {
-    const seen = new Set<string>();
-    const named = new Set<string>();
-    const pending = entries.map((entry) => join(root, entry));
-    while (pending.length > 0) {
-      const path = pending.pop();
-      if (path === undefined || seen.has(path)) continue;
-      seen.add(path);
-      if (!SOURCE.test(path)) continue;
-      const text = readFileSync(path, 'utf8');
-      for (const [, quoted = ''] of text.matchAll(QUOTED_SOURCE)) named.add(quoted);
-      const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.ts') ? 'ts' : 'js';
-      for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
-        const target = Bun.resolveSync(specifier, dirname(path));
-        // A runtime's own module (`bun`, `node:fs`) resolves to its name, not to a file.
-        if (!target.startsWith('/')) continue;
-        const workspace = !target.includes('/node_modules/') || target.includes('/@purlay/');
-        if (workspace) pending.push(realpathSync(target));
-      }
-    }
-    return { loaded: new Set([...seen].map((path) => relative(root, path))), named };
-  };
   const walked = walk(PROCESSES.map((process) => process.file));
 
   test('each process is still started by the file said to start it', () => {
@@ -1141,6 +1253,73 @@ describe('a measurement against a base with exactly these inputs', () => {
     expect(measuredBaseIsThis({ ...environment, REUSE: 'off' }, spawnWith(TREE))).toBe(
       'unchanged=false',
     );
+  });
+
+  describe('of the cohort (D-505)', () => {
+    const measuring = { ...environment, PROOF_FAMILY: 'cohort-measurements' };
+    const WORKFLOW = '.github/workflows/ci.yml';
+    const against = (path: string): string =>
+      measuredBaseIsThis(
+        measuring,
+        spawnFrom(
+          [...TREE.filter((entry) => entry.path !== path), file(path, '0'.repeat(40))],
+          TREE,
+        ),
+      );
+
+    test('is not taken for a file neither its commands nor its suite reads', () => {
+      for (const path of [
+        'apps/web/src/features/projects/list.tsx',
+        'apps/api/src/features/chat/sends.integration.test.ts',
+        'scripts/demo.ts',
+        'docs/DATA.md',
+        'packages/tokens/src/pairs.ts',
+        '.github/workflows/release.yml',
+      ])
+        expect(against(path), path).toBe('unchanged=true');
+    });
+
+    test('is taken for what it measures and what measures it, a folder nobody has named included', () => {
+      for (const path of [
+        'apps/api/src/realtime/hub.ts',
+        'apps/api/src/testing/rooms.ts',
+        'apps/api/src/testing/workspace-delivery-measurements.ts',
+        COHORT_SUITE,
+        'packages/db/migrations/0400_x.sql',
+        'packages/types/src/x.ts',
+        'apps/web/src/testing/dom-preload.ts',
+        'scripts/ci-images.ts',
+        'scripts/anything.json',
+        'docker-compose.yml',
+        'bun.lock',
+        'services/new/x.ts',
+      ])
+        expect(against(path), path).toBe('unchanged=false');
+    });
+
+    test('is not taken for another job of the workflow, and is for its own', () => {
+      const [HERE, THERE] = ['c'.repeat(40), 'd'.repeat(40)];
+      const workflowOf = (limit: number, others: number): string =>
+        JSON.stringify({
+          jobs: { 'cohort-measurements': { 'timeout-minutes': limit }, api: { steps: others } },
+        });
+      const at = (blob: string): TrackedFile[] =>
+        TREE.map((entry) => (entry.path === WORKFLOW ? { ...entry, blob } : entry));
+      const asked = (now: string): string =>
+        measuredBaseIsThis(measuring, (command) => {
+          const text = command.join(' ');
+          if (text === `git cat-file blob ${HERE}`) return { exitCode: 0, stdout: now, stderr: '' };
+          if (text.includes(`git/blobs/${THERE}`))
+            return {
+              exitCode: 0,
+              stdout: Buffer.from(workflowOf(10, 1)).toString('base64'),
+              stderr: '',
+            };
+          return spawnFrom(at(HERE), at(THERE))(command);
+        });
+      expect(asked(workflowOf(10, 2))).toBe('unchanged=true');
+      expect(asked(workflowOf(9, 1))).toBe('unchanged=false');
+    });
   });
 
   describe('of the browser', () => {

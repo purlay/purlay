@@ -1,5 +1,7 @@
 # D-333. A hot path timed with the others busy is allowed a floor spread of 20 ms, not 10 — amends D-267
 
+*Amended by D-505: the spread is for two sides measured one after the other. Sides measured in turn on one machine are held to one rule without it; this path keeps its 20 ms.*
+
 **Context.** Pull request #1523 changed one sentence of `CONTRIBUTING.md` and failed `api-measurements`: issues' list with
 chat busy was 29.9 ms against main's 18.9 ms from the same runner, past the limit of 28.9 ms. The same thing happened to #1437
 (#1439). D-267 measured the spread of the lowest of three trials for chat's ACK, 7.2 ms over 80 runs, and gave every number the

@@ -52,6 +52,8 @@ export const ALWAYS = [
 /** One kind of file a family never reads, and why that is so. */
 interface Rule {
   readonly glob: string;
+  /** Which of those files the family does read, as a glob: a plain path here would be a file every job runs (`filesOfJob`). */
+  readonly except?: string;
   readonly why: string;
 }
 
@@ -83,6 +85,12 @@ const MUTATIONS: Rule = {
 const SIZE_CEILINGS: Rule = {
   glob: 'scripts/size-ceilings.json',
   why: 'the size ceilings are read by lint, `size:ratchet`, `size:lower` and `verify:enforcement`: `static` and the `scripts` tests run those, no proven job does',
+};
+
+/** Not the package's `package.json` or `tsconfig.json`: what a job's install runs is an input. */
+const TOKEN_VALUES: Rule = {
+  glob: 'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}',
+  why: 'the visual values: the client and the tokens’ own commands load them; in the API only the contract bundle does, a tool',
 };
 
 /** The client built, the API and its seed started, Playwright's `*.e2e.ts` run: what none of that reads. */
@@ -158,20 +166,49 @@ export const FAMILIES = {
       glob: '*.md',
       why: 'the documents at the top of the repository, which the running API does not read either',
     },
-    {
-      // Not its `package.json` or `tsconfig.json`: what the job's install runs is an input.
-      glob: 'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}',
-      why: 'the visual values: the client and the tokens’ own commands load them; in the API only the contract bundle does, a tool',
-    },
+    TOKEN_VALUES,
     {
       glob: 'apps/api/src/testing/module-new/templates/**',
       why: 'the files `module:new` copies into a new module; only the generator reads them',
     },
     {
-      glob: 'apps/api/src/cli/budget-browser{,-machine,-trials}.ts',
-      why: 'the browser measurement’s budget, run by the browser legs; nothing the latency job starts imports it',
+      glob: 'apps/api/src/cli/budget-{browser,browser-machine,browser-trials,in-turn}.ts',
+      why: 'the browser’s budget and the rule of what is measured in turn, run by the browser legs and the cohort’s job; nothing the latency job starts imports them',
     },
     MUTATIONS,
+    SIZE_CEILINGS,
+  ],
+  // The workspace cohort against main's on the same runner (D-505): one integration test of the API, in processes of its own.
+  'cohort-measurements': [
+    {
+      glob: 'apps/web/**',
+      except: 'apps/web/src/testing/{dom-first,dom-preload,radix-preload}.ts',
+      why: 'the API’s own socket hub delivers the cohort inside a `bun test` process, which loads those of the client and no more (`bunfig.toml`)',
+    },
+    {
+      glob: '**/*.test.{ts,tsx}',
+      except: 'apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.{ts,tsx}',
+      why: 'the command runs that one test file by its path, and no `bun test` file imports another',
+    },
+    {
+      // Source alone: who reads a script's data is not looked for. A script the job gains changes the job, which measures.
+      glob: 'scripts/**/*.{ts,mjs,sh,py}',
+      except: 'scripts/{ci-changes,ci-images,ci-latency-reference,ci-proof,job-scripts}.ts',
+      why: 'the job runs those, which start the database and find main; what is measured is the API’s code, which imports no script',
+    },
+    TOKEN_VALUES,
+    {
+      glob: '**/__snapshots__/*.snap',
+      why: "`bun test`'s snapshots, which that one test has none of",
+    },
+    {
+      glob: 'docs/**',
+      why: 'neither the running API nor that test reads a document: only the contract bundle and the module generator do',
+    },
+    {
+      glob: '*.md',
+      why: 'the documents at the top of the repository, which neither the API nor that test reads',
+    },
     SIZE_CEILINGS,
   ],
   // The `web` area of the suite: `apps/web`'s `bun test` files, which load the client and the packages.
@@ -214,7 +251,10 @@ const globOf = (pattern: string): Bun.Glob => {
 
 /** Whether `family` never reads `path`. */
 export const excludes = (family: Family, path: string): boolean =>
-  FAMILIES[family].some((rule) => globOf(rule.glob).match(path));
+  (FAMILIES[family] as readonly Rule[]).some(
+    ({ glob, except }) =>
+      globOf(glob).match(path) && !(except !== undefined && globOf(except).match(path)),
+  );
 
 export interface TrackedFile {
   readonly mode: string;
@@ -588,6 +628,8 @@ const MEASURED_BY: Partial<
   >
 > = {
   'api-measurements': { job: 'api-measurements', folders: ['scripts/'] },
+  // Its own rules name the scripts it runs: the walk cannot follow `module-needs.ts`, which reads sources by worked-out names.
+  'cohort-measurements': { job: 'cohort-measurements', folders: [] },
   'browser-measurements': {
     job: 'browser',
     playwright: 'apps/web/playwright.config.ts',
@@ -599,7 +641,8 @@ const MEASURED_BY: Partial<
 const measuredInputs = (family: Family, files: typeof filesOfJob): ((path: string) => boolean) => {
   const measured = MEASURED_BY[family];
   if (measured === undefined) return () => true;
-  const ran = files(measured.job, measured.playwright);
+  const ran: ReadonlySet<string> =
+    measured.folders.length === 0 ? new Set() : files(measured.job, measured.playwright);
   return (path) => {
     // The job runs in one workflow, whose own part in it is compared by itself (`sameJob`).
     if (path.startsWith('.github/workflows/')) return false;

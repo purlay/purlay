@@ -24,7 +24,7 @@ const seed = (
     content: 'Old handover',
     thread: { replyCount: 1, lastReplyAt: WHEN, resolvedAt: null, resolvedBy: null },
   });
-  const key = keys.unreads(channelId, null, 2);
+  const key = keys.unreads(channelId, null);
   client.setQueryData<Pages>(key, {
     pageParams: [undefined],
     pages: [
@@ -38,7 +38,7 @@ const seed = (
   return key;
 };
 const held = (client: QueryClient): ChannelCatchUp | undefined =>
-  client.getQueryData<Pages>(keys.unreads(IDS.api, null, 2))?.pages[0];
+  client.getQueryData<Pages>(keys.unreads(IDS.api, null))?.pages[0];
 const revision: MessageRevision = {
   channelId: IDS.api,
   messageId: messageIdAt(1),
@@ -94,7 +94,7 @@ describe('live catch-up cache', () => {
   test('revocation removes every private catch-up page of that channel and keeps unrelated channels', () => {
     const client = new QueryClient();
     const gone = seed(client);
-    const older = keys.unreads(IDS.api, messageIdAt(9), 3);
+    const older = keys.unreads(IDS.api, messageIdAt(9));
     client.setQueryData(older, client.getQueryData(gone));
     const remains = seed(client, IDS.deploys);
     channelsRevoked(client, [IDS.api]);

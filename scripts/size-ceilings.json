@@ -507,7 +507,6 @@
       "complexity": [48]
     },
     "apps/web/src/features/chat/unreads/unreads-screen.tsx": {
-      "functions": [200],
       "complexity": [25]
     },
     "apps/web/src/features/content/code-block.tsx": {

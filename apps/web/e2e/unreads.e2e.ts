@@ -1,6 +1,7 @@
 /** Catch up without silently reading messages outside the page the person saw (D-216). */
 import { messageId, type Channel, type MessagePage } from '@purlay/types';
-import { expect, test, workspaceFor } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 
 test('a never-read channel starts at its first unread and advances only through the displayed page', async ({
   newcomer,
@@ -100,19 +101,20 @@ test('a waiting thread keeps live edits and a deleted parent, then opens its act
 for (const theme of ['light', 'dark']) {
   for (const width of [320, 768, 1440]) {
     test(`unreads preserve file-only content and usable controls in ${theme} at ${String(width)} pixels @look`, async ({
-      page,
-      signIn,
-      room,
-      tenant,
-      api,
-      asPerson,
+      newcomer,
       expectNoAxe,
     }, info) => {
-      const made = await room({ members: ['dogancan', 'alice'] });
-      const name = `satin-alma-tedarik-planlama-ve-vardiya-bildirimleri-${made.id.slice(-12)}`;
-      await api('dogancan').patch(`/api/channels/${made.id}`, { name });
-      const writer = await asPerson('alice');
-      await writer.goto(made.path);
+      // A workspace of their own: in the demo one, a message another test sends to a channel above adds its height over this one.
+      const viewer = await newcomer('unreads-viewer');
+      const sender = await newcomer('unreads-writer');
+      const workspace = await workspaceFor(viewer, sender);
+      const name = 'satin-alma-tedarik-planlama-ve-vardiya-bildirimleri-2026-kis-ekb';
+      const made = await viewer.api.post<Channel>(`/api/workspaces/${workspace.id}/channels`, {
+        name,
+      });
+      await sender.api.join(made.id);
+      const writer = await sender.page();
+      await writer.goto(`/w/${workspace.slug}/c/${made.id}`);
       await expect(writer.getByRole('textbox', { name: `Message ${name}` })).toBeVisible();
       await writer.locator('input[type="file"]').setInputFiles({
         name: 'Vardiya-planı.csv',
@@ -124,8 +126,8 @@ for (const theme of ['light', 'dark']) {
       ).toHaveCount(0);
       await writer.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(writer.getByRole('link', { name: /Download Vardiya-planı\.csv/ })).toBeVisible();
-      await signIn();
-      await page.goto(`/w/${tenant.slug}/unreads`);
+      const page = await viewer.page();
+      await page.goto(`/w/${workspace.slug}/unreads`);
       await page.evaluate((value) => {
         localStorage.setItem('purlay.theme', value);
       }, theme);
@@ -149,17 +151,128 @@ for (const theme of ['light', 'dark']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      await expectNoAxe();
+      await expectNoAxe(page.locator('html'));
       await page.screenshot({
         path: info.outputPath(`unreads-${theme}-${String(width)}.png`),
         // Keep the visible controls as evidence; accumulated offscreen unreads can
         // exceed WebKit's full-page image dimension limit in the shared suite.
         fullPage: false,
       });
-      expect((await api('dogancan').channelState(made.id))?.unreadCount).toBe(1);
+      const channels = await viewer.api.get<Channel[]>(`/api/workspaces/${workspace.id}/channels`);
+      expect(channels.find((one) => one.id === made.id)?.state?.unreadCount).toBe(1);
     });
   }
 }
+
+/** Two channels waiting, one card over the other, and the answers of the first held back when a test says. */
+const twoCards = async (
+  newcomer: (label: string) => Promise<Newcomer>,
+  words: number,
+  prepare: (page: Page) => Promise<void> = () => Promise.resolve(),
+): Promise<{
+  readonly page: Page;
+  readonly above: Locator;
+  readonly below: Locator;
+  readonly topOf: (part: Locator) => Promise<number>;
+  readonly say: (content: string) => Promise<unknown>;
+  readonly hold: () => () => void;
+}> => {
+  const viewer = await newcomer('unreads-reader');
+  const writer = await newcomer('unreads-sender');
+  const workspace = await workspaceFor(viewer, writer);
+  const channel = async (name: string, messages: number): Promise<string> => {
+    const { id } = await viewer.api.post<Channel>(`/api/workspaces/${workspace.id}/channels`, {
+      name,
+    });
+    await writer.api.join(id);
+    for (let index = 1; index <= messages; index += 1)
+      await writer.api.say(id, `${name} ${String(index)}`);
+    return id;
+  };
+  const first = await channel('aksam-vardiyasi', words);
+  await channel('sabah-vardiyasi', 12);
+  const page = await viewer.page();
+  await prepare(page);
+  let held: Promise<void> | undefined;
+  await page.route(`**/api/channels/${first}/unreads*`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/w/${workspace.slug}/unreads`);
+  const card = (name: string): Locator => page.getByRole('region', { name, exact: true });
+  const above = card('aksam-vardiyasi');
+  const below = card('sabah-vardiyasi');
+  await expect(above.getByText('aksam-vardiyasi 1', { exact: true })).toBeVisible();
+  await expect(below.getByText('sabah-vardiyasi 12', { exact: true })).toBeVisible();
+  return {
+    page,
+    above,
+    below,
+    topOf: async (part) => Math.round((await part.boundingBox())?.y ?? Number.NaN),
+    say: (content) => writer.api.say(first, content),
+    hold: () => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      held = promise.then(() => undefined);
+      return (): void => {
+        resolve(undefined);
+      };
+    },
+  };
+};
+
+test('a message arriving leaves the card it comes to as it is until it is there (#2560)', async ({
+  newcomer,
+}) => {
+  const { above, below, topOf, say, hold } = await twoCards(newcomer, 3);
+  const before = await topOf(below);
+  const go = hold();
+  await say('Kamyon yolda');
+  await expect(above.getByText('4 new', { exact: true })).toBeVisible();
+  await expect(above.getByText('aksam-vardiyasi 3', { exact: true })).toBeVisible();
+  expect(await topOf(below)).toBe(before);
+  await expect(above.getByRole('button', { name: 'Mark read' })).toBeVisible();
+  go();
+  await expect(above.getByText('Kamyon yolda', { exact: true })).toBeVisible();
+  await expect(above.getByText('aksam-vardiyasi 1', { exact: true })).toBeVisible();
+});
+
+for (const anchors of [true, false])
+  test(`a message arriving over what is in view leaves the page where the person reads, ${anchors ? 'with' : 'without'} the browser’s own scroll anchoring (#2560)`, async ({
+    newcomer,
+  }) => {
+    const { page, above, below, topOf, say } = await twoCards(newcomer, 12, async (opened) => {
+      if (anchors) return;
+      // As the older Safari we support answers and does (D-113): the property is unknown, and nothing is held.
+      await opened.addInitScript(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...asked: [string, string?]): boolean =>
+          asked[0] !== 'overflow-anchor' && supports(...(asked as [string, string]));
+        addEventListener('DOMContentLoaded', () => {
+          const rule = new CSSStyleSheet();
+          rule.replaceSync('* { overflow-anchor: none }');
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
+        });
+      });
+    });
+    const read = below.getByText('sabah-vardiyasi 6', { exact: true });
+    await read.evaluate((line) => {
+      line.scrollIntoView({ block: 'center' });
+    });
+    await expect(above.getByRole('button', { name: 'Mark read' })).not.toBeInViewport();
+    const before = await topOf(read);
+    const height = async (): Promise<number> => (await above.boundingBox())?.height ?? 0;
+    const short = await height();
+    await say('Kamyon yolda');
+    await expect(above.getByText('Kamyon yolda', { exact: true })).toBeAttached();
+    expect(await height()).toBeGreaterThan(short);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
+    );
+    expect(await topOf(read)).toBe(before);
+  });
 
 test('joining after history shows only subsequent unread messages', async ({
   page,

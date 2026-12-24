@@ -5,19 +5,34 @@
  * - **Only what is new**: the server's oldest unread roots in the membership's join/historical scope,
  *   20 at a time, plus separately paginated waiting threads (D-282).
  * - **Mark read reads what was shown**, up to its newest: nothing the person did not see is marked read,
- *   and a channel with more waiting shows its next page.
+ *   and a channel with more waiting shows its next page. It goes by the messages drawn, not by the count, which a new
+ *   message moves before the message itself is here.
+ * - **What is shown stays while it is asked again** (#2560): a new message joins the card with its answer, and the card does
+ *   not fall back to its loading shape, which would move everything under it twice.
  * - **Replies wait in their threads** (D-147): their roots provide context; the primary link opens the
  *   exact first unread reply. A thread read leaves the feed and other threads waiting.
  * - **Quiet channels are not here**: one set to tell nothing (D-107) is not asking to be caught up on.
  * - **In the sidebar's order**, so a channel is where the person expects it; the state is the channels'
  *   cache, so a frame that reads one elsewhere takes it off this screen too.
  */
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
-import { CATCH_UP_PAGE, type Channel, type Message, type UnreadThread } from '@purlay/types';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+} from '@tanstack/react-query';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  CATCH_UP_PAGE,
+  type Channel,
+  type ChannelCatchUp,
+  type Message,
+  type UnreadThread,
+} from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useActions } from '../../../data/actions-provider';
 import { useApi } from '../../../data/api-provider';
+import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useChannels, useMembers } from '../../../data/queries';
@@ -25,7 +40,8 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
-import { ListCard, ListSkeleton } from '../../../ui/list-column';
+import { cn } from '../../../ui/cn';
+import { ListCard, listRowClasses, ListSkeleton } from '../../../ui/list-column';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
@@ -36,6 +52,7 @@ import { authorOf } from '../../../lib/author';
 import { useSession } from '../../session/session';
 import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
+import { useHeldPlace } from './held-place';
 import { waitingChannels } from './waiting';
 import { BlockedMessageNote } from '../profile/block-person';
 import { Attachments } from '../messages/attachments';
@@ -153,6 +170,152 @@ const Line = ({
   );
 };
 
+/** The channel is not the person's to read any more: left, deleted or closed to them. */
+const isClosed = (failure: unknown): boolean =>
+  isApiError(failure) && (failure.status === 403 || failure.status === 404);
+
+type ChannelUnreadsPage = UseInfiniteQueryResult<InfiniteData<ChannelCatchUp, string | undefined>>;
+
+/** A channel's new messages past the person's position, asked for again whenever their count is not the one asked for. */
+const useChannelUnreads = (
+  channelId: string,
+  position: string | null,
+  unread: number,
+): ChannelUnreadsPage => {
+  const api = useApi();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const askedFor = useRef(unread);
+  const page = useInfiniteQuery({
+    queryKey: keys.unreads(channelId, position),
+    queryFn: async ({ pageParam, signal }) => {
+      if (pageParam === undefined)
+        // From the cache: a frame asks again before this card has drawn the count it brought.
+        askedFor.current =
+          client
+            .getQueryData<Channel[]>(keys.channels(workspace.id))
+            ?.find((channel) => channel.id === channelId)?.state?.unreadCount ?? unread;
+      return await api.unreads(
+        channelId,
+        { limit: UNREADS_PAGE, ...(pageParam === undefined ? {} : { afterThread: pageParam }) },
+        signal,
+      );
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextThreadCursor ?? undefined,
+    // Kept from an earlier visit, it may be behind the count by now.
+    staleTime: 0,
+  });
+  const { refetch, isFetching } = page;
+  useEffect(() => {
+    // A frame has the list asked for again by itself (`channelStateChanged`); a count that came with the channel list has not.
+    if (!isFetching && askedFor.current !== unread) void refetch({ cancelRefetch: false });
+  }, [unread, isFetching, refetch]);
+  return page;
+};
+
+/** Marks read what is drawn, up to `newest`; what came since waits. */
+const MarkShownRead = ({
+  channelId,
+  newest,
+}: {
+  readonly channelId: string;
+  readonly newest: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { markRead } = useActions();
+  const { show } = useToast();
+  const describe = useDescribeFailure();
+  const [reading, setReading] = useState(false);
+  return (
+    <span className="ml-auto">
+      <Button
+        variant="ghost"
+        glyph="confirm"
+        busy={reading}
+        onClick={() => {
+          setReading(true);
+          markRead(channelId, newest)
+            .catch((failure: unknown) => {
+              show({ message: `${t('unreads.readFailed')} ${describe(failure)}` });
+            })
+            .finally(() => {
+              setReading(false);
+            });
+        }}
+      >
+        {t('unreads.markRead')}
+      </Button>
+    </span>
+  );
+};
+
+const FailureRow = ({ onRetry }: { readonly onRetry: () => void }): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <li
+      className={cn(
+        'flex items-center gap-3 px-5 py-3 text-label text-danger-text max-narrow:px-4',
+        listRowClasses,
+      )}
+    >
+      {t('unreads.failed')}
+      <Button variant="secondary" onClick={onRetry}>
+        {t('common.retry')}
+      </Button>
+    </li>
+  );
+};
+
+/** The threads with unread replies under the messages, a page at a time. */
+const WaitingThreads = ({
+  page,
+  threads,
+  names,
+  repository,
+}: {
+  readonly page: ChannelUnreadsPage;
+  readonly threads: readonly UnreadThread[];
+  readonly names: ReadonlyMap<string, string>;
+  readonly repository: string | null;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      {threads.length > 0 && (
+        <li className="border-t-hairline border-border-subtle px-5 py-3">
+          <h3 className="text-label font-semibold text-ink-muted">{t('unreads.threadsTitle')}</h3>
+        </li>
+      )}
+      {threads.map((thread) => (
+        <Line
+          key={`thread-${thread.root.id}`}
+          message={thread.root}
+          unreadThread={thread}
+          names={names}
+          repository={repository}
+        />
+      ))}
+      {page.hasNextPage && (
+        <li className="px-5 py-3">
+          {page.isFetchNextPageError && (
+            <p className="mb-2 text-label text-danger-text">{t('unreads.failed')}</p>
+          )}
+          <Button
+            variant="secondary"
+            busy={page.isFetchingNextPage}
+            onClick={() => {
+              void page.fetchNextPage();
+            }}
+          >
+            {page.isFetchNextPageError ? t('common.retry') : t('unreads.moreThreads')}
+          </Button>
+        </li>
+      )}
+    </>
+  );
+};
+
 const ChannelUnreads = ({
   channel,
   names,
@@ -162,29 +325,13 @@ const ChannelUnreads = ({
 }): React.JSX.Element | null => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const api = useApi();
-  const { markRead } = useActions();
-  const { show } = useToast();
-  const describe = useDescribeFailure();
   const title = useChannelTitle(channel);
   const headingId = useId();
-  const [reading, setReading] = useState(false);
   const state = channel.state;
   const position = state?.lastReadMessageId ?? null;
   const unread = state?.unreadCount ?? 0;
-  // Keyed by the position and the count: read elsewhere, or a new message, and it is asked again.
   const client = useQueryClient();
-  const page = useInfiniteQuery({
-    queryKey: keys.unreads(channel.id, position, unread),
-    queryFn: async ({ pageParam, signal }) =>
-      await api.unreads(
-        channel.id,
-        { limit: UNREADS_PAGE, ...(pageParam === undefined ? {} : { afterThread: pageParam }) },
-        signal,
-      ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextThreadCursor ?? undefined,
-  });
+  const page = useChannelUnreads(channel.id, position, unread);
   const threads = useMemo(
     () => [
       ...new Map(
@@ -201,6 +348,14 @@ const ChannelUnreads = ({
   const shown = roots?.data ?? [];
   const newest = shown.at(-1);
   const failed = page.isError && !page.isFetchNextPageError;
+  // An answer that failed leaves what was shown, but never what is no longer the person's to read.
+  const closed = isClosed(page.error);
+  const bare = closed || (failed && page.data === undefined);
+  const retry = (): void => {
+    // What a closed channel said is let go, so no later failure brings it back.
+    if (closed) void client.resetQueries({ queryKey: keys.unreads(channel.id, position) });
+    else void page.refetch();
+  };
   return (
     <ListCard
       headingId={headingId}
@@ -229,26 +384,8 @@ const ChannelUnreads = ({
           <span className="shrink-0 text-caption text-ink-muted tabular-nums">
             {t('unreads.count', { count: unread })}
           </span>
-          {newest !== undefined && !failed && (
-            <span className="ml-auto">
-              <Button
-                variant="ghost"
-                glyph="confirm"
-                busy={reading}
-                onClick={() => {
-                  setReading(true);
-                  markRead(channel.id, newest.id)
-                    .catch((failure: unknown) => {
-                      show({ message: `${t('unreads.readFailed')} ${describe(failure)}` });
-                    })
-                    .finally(() => {
-                      setReading(false);
-                    });
-                }}
-              >
-                {t('unreads.markRead')}
-              </Button>
-            </span>
+          {newest !== undefined && !bare && (
+            <MarkShownRead channelId={channel.id} newest={newest.id} />
           )}
         </div>
       }
@@ -267,18 +404,8 @@ const ChannelUnreads = ({
             </span>
           </LoadingStatus>
         </li>
-      ) : failed ? (
-        <li className="flex items-center gap-3 px-5 py-3 text-label text-danger-text max-narrow:px-4">
-          {t('unreads.failed')}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void page.refetch();
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        </li>
+      ) : bare ? (
+        <FailureRow onRetry={retry} />
       ) : (
         <>
           {shown.map((message) => (
@@ -289,39 +416,13 @@ const ChannelUnreads = ({
               repository={channel.codeRepository}
             />
           ))}
-          {threads.length > 0 && (
-            <li className="border-t-hairline border-border-subtle px-5 py-3">
-              <h3 className="text-label font-semibold text-ink-muted">
-                {t('unreads.threadsTitle')}
-              </h3>
-            </li>
-          )}
-          {threads.map((thread) => (
-            <Line
-              key={`thread-${thread.root.id}`}
-              message={thread.root}
-              unreadThread={thread}
-              names={names}
-              repository={channel.codeRepository}
-            />
-          ))}
-          {page.hasNextPage && (
-            <li className="px-5 py-3">
-              {page.isFetchNextPageError && (
-                <p className="mb-2 text-label text-danger-text">{t('unreads.failed')}</p>
-              )}
-              <Button
-                variant="secondary"
-                busy={page.isFetchingNextPage}
-                onClick={() => {
-                  void page.fetchNextPage();
-                }}
-              >
-                {page.isFetchNextPageError ? t('common.retry') : t('unreads.moreThreads')}
-              </Button>
-            </li>
-          )}
-          {shown.length === 0 && threads.length === 0 && (
+          <WaitingThreads
+            page={page}
+            threads={threads}
+            names={names}
+            repository={channel.codeRepository}
+          />
+          {shown.length === 0 && threads.length === 0 && !failed && (
             <li className="flex flex-wrap items-center gap-3 px-5 py-3 text-label text-ink-muted">
               {t('unreads.changed')}
               <Button
@@ -335,6 +436,7 @@ const ChannelUnreads = ({
               </Button>
             </li>
           )}
+          {failed && <FailureRow onRetry={retry} />}
           {roots?.nextCursor != null && (
             <li className="px-5 py-3 not-first:border-t-hairline border-border-subtle">
               <Link
@@ -351,6 +453,20 @@ const ChannelUnreads = ({
     </ListCard>
   );
 };
+
+const WaitingCards = ({
+  channels,
+  names,
+}: {
+  readonly channels: readonly Channel[];
+  readonly names: ReadonlyMap<string, string>;
+}): React.JSX.Element => (
+  <div ref={useHeldPlace()} className="flex flex-col gap-6">
+    {channels.map((channel) => (
+      <ChannelUnreads key={channel.id} channel={channel} names={names} />
+    ))}
+  </div>
+);
 
 export const UnreadsScreen = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -384,11 +500,7 @@ export const UnreadsScreen = (): React.JSX.Element => {
           body={t('unreads.empty.body')}
         />
       ) : (
-        <div className="flex flex-col gap-6">
-          {waiting.map((channel) => (
-            <ChannelUnreads key={channel.id} channel={channel} names={names} />
-          ))}
-        </div>
+        <WaitingCards channels={waiting} names={names} />
       )}
     </ListPage>
   );

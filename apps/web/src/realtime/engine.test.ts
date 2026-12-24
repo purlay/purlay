@@ -3681,7 +3681,7 @@ describe('every family of cached reads is read again after the gap a frame can f
       where: 'none',
       key: keys.webLinkPreview(CH, 'message', 'https://docs.example/report'),
     },
-    unreads: { where: 'both', key: keys.unreads(CH, null, 1) },
+    unreads: { where: 'both', key: keys.unreads(CH, null) },
     search: { where: 'answer', key: keys.search(WS, 'words', null, null) },
     shared: { where: 'all', key: keys.shared(WS, { view: 'links' }) },
     saved: { where: 'open', key: keys.saved(WS) },

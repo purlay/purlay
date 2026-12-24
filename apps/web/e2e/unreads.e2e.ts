@@ -236,13 +236,40 @@ test('a message arriving leaves the card it comes to as it is until it is there 
   await expect(above.getByText('aksam-vardiyasi 1', { exact: true })).toBeVisible();
 });
 
+test('Retry keeps the focus while it waits, and hands it to the message it brought (#2560)', async ({
+  newcomer,
+}) => {
+  const { page, above, say, hold } = await twoCards(newcomer, 2);
+  let refusing = true;
+  await page.route('**/api/channels/*/unreads*', async (route) => {
+    if (refusing)
+      await route.fulfill({ status: 400, json: { error: { code: 'VALIDATION_FAILED' } } });
+    else await route.fallback();
+  });
+  await say('Kamyon yolda');
+  const retry = above.getByRole('button', { name: 'Retry' });
+  await expect(above.getByRole('alert')).toHaveText('What is new here could not be loaded');
+  await expect(above.getByText('aksam-vardiyasi 2', { exact: true })).toBeVisible();
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  refusing = false;
+  const go = hold();
+  await page.keyboard.press('Enter');
+  await expect(retry).toBeDisabled();
+  go();
+  const line = above.getByRole('listitem').filter({ hasText: 'Kamyon yolda' });
+  await expect(line.getByRole('link', { name: 'Open message' })).toBeFocused();
+});
+
 for (const anchors of [true, false])
   test(`a message arriving over what is in view leaves the page where the person reads, ${anchors ? 'with' : 'without'} the browser’s own scroll anchoring (#2560)`, async ({
     newcomer,
   }) => {
     const { page, above, below, topOf, say } = await twoCards(newcomer, 12, async (opened) => {
       if (anchors) return;
-      // As the older Safari we support answers and does (D-113): the property is unknown, and nothing is held.
+      // As a browser without scroll anchoring answers and does: the property is unknown, and nothing is held.
       await opened.addInitScript(() => {
         const supports = CSS.supports.bind(CSS);
         CSS.supports = (...asked: [string, string?]): boolean =>

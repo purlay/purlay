@@ -1,6 +1,6 @@
 /**
  * Keeps the line a person reads where it is while a card above it grows or goes (#2560). A browser with scroll anchoring does
- * this by itself and is left to it; the older Safari versions the client supports (D-113) have none.
+ * this by itself and is left to it; not every browser the client supports (D-113) has it: by MDN's data Safari does since 27.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 

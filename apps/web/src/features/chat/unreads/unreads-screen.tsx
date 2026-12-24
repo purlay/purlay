@@ -32,6 +32,7 @@ import {
 import { Icon } from '../../../components/icon';
 import { useActions } from '../../../data/actions-provider';
 import { useApi } from '../../../data/api-provider';
+import { unreadsRefused } from '../../../data/cache';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -40,8 +41,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
-import { cn } from '../../../ui/cn';
-import { ListCard, listRowClasses, ListSkeleton } from '../../../ui/list-column';
+import { ListCard, ListSkeleton } from '../../../ui/list-column';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
@@ -52,6 +52,7 @@ import { authorOf } from '../../../lib/author';
 import { useSession } from '../../session/session';
 import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
+import { FailureRow } from './failure-row';
 import { useHeldPlace } from './held-place';
 import { waitingChannels } from './waiting';
 import { BlockedMessageNote } from '../profile/block-person';
@@ -195,15 +196,21 @@ const useChannelUnreads = (
           client
             .getQueryData<Channel[]>(keys.channels(workspace.id))
             ?.find((channel) => channel.id === channelId)?.state?.unreadCount ?? unread;
-      return await api.unreads(
-        channelId,
-        { limit: UNREADS_PAGE, ...(pageParam === undefined ? {} : { afterThread: pageParam }) },
-        signal,
-      );
+      try {
+        return await api.unreads(
+          channelId,
+          { limit: UNREADS_PAGE, ...(pageParam === undefined ? {} : { afterThread: pageParam }) },
+          signal,
+        );
+      } catch (failure) {
+        if (isClosed(failure)) unreadsRefused(client, channelId);
+        throw failure;
+      }
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextThreadCursor ?? undefined,
-    // Kept from an earlier visit, it may be behind the count by now.
+    // Kept from an earlier visit, it may be behind the count by now. Asked again, every page of threads loaded is, one after
+    // the other: a page's cursor is in the answer before it, and a reply can move a thread from one page to another.
     staleTime: 0,
   });
   const { refetch, isFetching } = page;
@@ -247,23 +254,6 @@ const MarkShownRead = ({
         {t('unreads.markRead')}
       </Button>
     </span>
-  );
-};
-
-const FailureRow = ({ onRetry }: { readonly onRetry: () => void }): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <li
-      className={cn(
-        'flex items-center gap-3 px-5 py-3 text-label text-danger-text max-narrow:px-4',
-        listRowClasses,
-      )}
-    >
-      {t('unreads.failed')}
-      <Button variant="secondary" onClick={onRetry}>
-        {t('common.retry')}
-      </Button>
-    </li>
   );
 };
 
@@ -348,14 +338,16 @@ const ChannelUnreads = ({
   const shown = roots?.data ?? [];
   const newest = shown.at(-1);
   const failed = page.isError && !page.isFetchNextPageError;
-  // An answer that failed leaves what was shown, but never what is no longer the person's to read.
-  const closed = isClosed(page.error);
-  const bare = closed || (failed && page.data === undefined);
-  const retry = (): void => {
-    // What a closed channel said is let go, so no later failure brings it back.
-    if (closed) void client.resetQueries({ queryKey: keys.unreads(channel.id, position) });
-    else void page.refetch();
-  };
+  // Nothing to show and a read that failed: the row stays, busy, while it is asked again.
+  const bare = page.data === undefined && page.errorUpdateCount > 0;
+  const failure = (
+    <FailureRow
+      busy={page.isFetching}
+      onRetry={() => {
+        void page.refetch({ cancelRefetch: false });
+      }}
+    />
+  );
   return (
     <ListCard
       headingId={headingId}
@@ -384,13 +376,13 @@ const ChannelUnreads = ({
           <span className="shrink-0 text-caption text-ink-muted tabular-nums">
             {t('unreads.count', { count: unread })}
           </span>
-          {newest !== undefined && !bare && (
-            <MarkShownRead channelId={channel.id} newest={newest.id} />
-          )}
+          {newest !== undefined && <MarkShownRead channelId={channel.id} newest={newest.id} />}
         </div>
       }
     >
-      {page.isPending ? (
+      {bare ? (
+        failure
+      ) : page.isPending ? (
         // The shape of the row that will land here: its avatar, its author line and its words.
         <li className="px-5 py-3 max-narrow:px-4">
           <LoadingStatus label={t('unreads.loading')} className="flex gap-3">
@@ -404,8 +396,6 @@ const ChannelUnreads = ({
             </span>
           </LoadingStatus>
         </li>
-      ) : bare ? (
-        <FailureRow onRetry={retry} />
       ) : (
         <>
           {shown.map((message) => (
@@ -436,7 +426,7 @@ const ChannelUnreads = ({
               </Button>
             </li>
           )}
-          {failed && <FailureRow onRetry={retry} />}
+          {failed && failure}
           {roots?.nextCursor != null && (
             <li className="px-5 py-3 not-first:border-t-hairline border-border-subtle">
               <Link

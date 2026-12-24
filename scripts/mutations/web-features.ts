@@ -2397,8 +2397,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'unreads-closed-channel-still-shown',
     why: 'a channel closed to the person goes on showing its messages in All unreads after the server refused them',
     file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
-    find: 'const bare = closed ||',
-    replace: 'const bare =',
+    find: 'if (isClosed(failure)) unreadsRefused(client, channelId);',
+    replace: '',
     tests: ['apps/web/src/features/chat/unreads/unreads-screen.test.tsx'],
   },
   {

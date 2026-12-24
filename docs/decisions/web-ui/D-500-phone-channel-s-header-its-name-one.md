@@ -11,7 +11,7 @@ composer took 186 px of 844, a third of it a formatting row. In a direct message
    the spans of a mute under them. It is the same in a direct message. Changing it takes three taps where it took two.
 2. **A channel that tells nothing says so beside its name** there: the 16 px struck-through bell, not a button, named as the bell is
    (*Notifications: nothing until 14:00*). It is drawn only for Nothing or a mute. The name gives way first; the mark is never cut.
-3. **A phone's formatting row is behind `Aa`** (720 px and under). It is closed at first and stays as this browser left it, kept as
+3. **A phone's formatting row is behind `Aa`** (720 px and under). It is closed at first and stays as this browser left it, one choice for every composer on the page, kept as
    the Markdown choice is. Its keys work either way. A wider window always draws the row. Where the buttons under the text
    have no line between them, what sends takes a second one, at its end, and none is past the card: with the delivery choice
    narrower than 360 px (a direct message, or a channel as soon as a name is being written, `@b`), and near the length

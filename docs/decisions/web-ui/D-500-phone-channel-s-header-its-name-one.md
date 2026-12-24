@@ -23,6 +23,8 @@ composer took 186 px of 844, a third of it a formatting row. In a direct message
    there so that no press meant for one is another's.
 7. **A followed row's time keeps the first line's end**, and on a narrow window no line of its names begins with the dot between them.
 8. **Everything pressed in the header is 44 by 44** on a narrow window, a short name and *Open questions* without a count too.
+9. **A wide window's header decides by its own width**: narrower than 720 px it draws the views as beside a panel, the
+   questions' glyph and count, and a channel's name of fourteen letters is whole from 900 px up.
 
 **Rejected.** The bell and Add people inside the channel's details, as first planned: the level stood below the fold of a long
 dialog, and a direct message has no details. A submenu inside the submenu for muting, as the wide bell's: a third menu over two on a

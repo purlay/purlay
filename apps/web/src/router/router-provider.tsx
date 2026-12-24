@@ -55,6 +55,8 @@ export const useLocationNow = (): Router['getSnapshot'] => useRouter().getSnapsh
 
 type LinkProps<N extends RouteName> = Omit<React.ComponentPropsWithoutRef<'a'>, 'href'> & {
   readonly to: N;
+  /** The link itself, for one who has to hand it the focus. */
+  readonly ref?: React.Ref<HTMLAnchorElement>;
   /** A query for the address, without its `?` (`narrowedTo` in `routes.ts`). */
   readonly search?: string;
 } & (keyof RouteParams<N> extends never

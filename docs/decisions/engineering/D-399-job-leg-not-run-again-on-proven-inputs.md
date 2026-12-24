@@ -12,6 +12,8 @@
 
 *Amended by D-442: the api-measurements family also leaves out the tokens, the module templates, the browser budget and the top-level documents, and a test walks the measured processes' imports to hold that.*
 
+*Amended by D-505: `cohort-measurements` is a family of its own (item 1 said it is never proven, and it is not): its job measures nothing when the main it is compared with has the same inputs, as item 7 has it for the latency.*
+
 *Amended 2026-12-23: every family also leaves out the size ceilings (`scripts/size-ceilings.json`, D-475). Each pull request that makes a file smaller changes them, and only lint and the ceilings' own commands and tests read them.*
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-12)**, from the request to stop

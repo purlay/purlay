@@ -385,13 +385,15 @@ jobs:
           path: .proof
           key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # The same native cohort as the functional suites, measured alone. Every eligible module cell and
-  # both session kinds run in fresh sequential processes with the unchanged 200 ms bound. A complete
-  # over-budget case gets D-227's one fresh confirmation; every other failure refuses immediately.
+  # The same native cohort as the functional suites, measured alone: every eligible module cell and both session kinds, in
+  # fresh sequential processes. The runners differ by more than a slowdown does, so main's cohort is measured on the same
+  # one in turn with the change's, up to four times each, and the change is refused when it is slower than that or crosses
+  # the unchanged 200 ms line where main does not (D-505). A failed process or an invalid receipt refuses at once.
   cohort-measurements:
     needs: [changes, scope]
     if: needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'
     runs-on: ubuntu-26.04
+    # Four cases of about nine seconds a side: two minutes with one round of each, six with all four of every case.
     timeout-minutes: 10
     permissions:
       contents: read
@@ -403,11 +405,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The weekly run reads the commit before main's head.
+          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # A push compares with the last commit whose push passed this job, so what slipped in is not the next push's main (#73).
+      # A file of its own: the commit `api-measurements` keeps says nothing of the cohort.
+      - name: the last commit whose push passed the cohort
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/cohort-passed
+          key: budget-cohort-passed-${{ github.sha }}
+          restore-keys: budget-cohort-passed-
+      - name: which commit is main for this comparison
+        id: reference
+        env:
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          BEFORE: ${{ github.event.before }}
+          PASSED_FILE: .budget/cohort-passed
+        run: bun run ci:latency-reference
+      # A main with exactly the inputs of this measurement is the same code, and a difference would be the runner's (D-399).
+      - name: whether this change can move what is measured
+        id: unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: cohort-measurements
+          BASE_COMMIT: ${{ steps.reference.outputs.commit }}
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+          EVENT: ${{ github.event_name }}
+        run: bun run ci:proof -- --unchanged
       - name: pull the database images
+        if: steps.unchanged.outputs.unchanged != 'true'
         # Two minutes for the copy and two and a half of waits for Docker Hub, with room: a stall beyond is not waited out.
         timeout-minutes: 6
         env:
@@ -419,10 +453,23 @@ jobs:
           CI_DB_MIRROR: ${{ vars.CI_DB_MIRROR }}
         run: bun run ci:images -- pull postgres
       - name: start the database
+        if: steps.unchanged.outputs.unchanged != 'true'
         run: bun run db:up:postgres
-      - name: every native workspace cohort stays below 200 ms
+      - name: check out main's comparison source
+        if: steps.unchanged.outputs.unchanged != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.reference.outputs.commit }}
+          path: .budget/main-source
+          persist-credentials: false
+      - name: install main's pinned dependencies
+        if: steps.unchanged.outputs.unchanged != 'true'
+        working-directory: .budget/main-source
+        run: bun install --frozen-lockfile
+      - name: every native workspace cohort is as fast as main's on this runner
+        if: steps.unchanged.outputs.unchanged != 'true'
         id: cohort
-        run: bun run budget:workspace-cohort
+        run: bun run budget:workspace-cohort -- --main-source .budget/main-source
       - name: keep every native cohort measurement
         if: always() && steps.cohort.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -432,6 +479,19 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
+      # Nothing measured, for the inputs are those of a commit that passed, is passed as well.
+      - name: write this commit as the last whose push passed the cohort
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/cohort-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as the last whose push passed the cohort
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/cohort-passed
+          key: budget-cohort-passed-${{ github.sha }}
 
   # The mutations this pull request adds or changes, each applied to a copy of the tree and required to be caught
   # (`CONTRIBUTING.md` §5). `mutations.test.ts` only sees that an entry still applies; an equivalent or broken
@@ -1305,8 +1365,8 @@ jobs:
           path: .budget/browser-passed
           key: budget-browser-passed-s${{ matrix.leg.shard }}-${{ matrix.leg.project }}-${{ github.sha }}
 
-  # The API's latency is compared with main measured on the same runner (#1439), so no number is promoted: only which commit
-  # passed, which is what the next push that measures compares with.
+  # The API's latency and the workspace cohort are compared with main measured on the same runner (#1439, D-505), so no number
+  # is promoted: only which commit passed, which is what the next push that measures compares with.
   promote-latency:
     needs: scope
     if: github.run_attempt == 1 && needs.scope.outputs.promote != ''
@@ -1329,6 +1389,16 @@ jobs:
         with:
           path: .budget/main-passed
           key: budget-latency-passed-${{ github.sha }}
+      - name: write this commit as the last whose push passed the cohort
+        env:
+          COMMIT: ${{ github.sha }}
+          PASSED_FILE: .budget/cohort-passed
+        run: bun run ci:latency-reference -- --passed
+      - name: keep this commit as the last whose push passed the cohort
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .budget/cohort-passed
+          key: budget-cohort-passed-${{ github.sha }}
 
   # The required check named `verify`: the static checks and every test, as one verdict (#791). It runs
   # whatever happened before it — a job whose dependency failed is skipped by default, and branch protection

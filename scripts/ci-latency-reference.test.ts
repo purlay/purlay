@@ -61,6 +61,27 @@ describe('the commit the latency budgets measure as main, on the same runner (#1
     );
   });
 
+  test('a pull request reads the main it was merged into from its checkout, and takes the event’s when that is no merge', () => {
+    const head =
+      (...parents: string[]): Run =>
+      (command) => {
+        expect(command).toEqual(['git', 'cat-file', '-p', 'HEAD']);
+        const lines = parents.map((parent) => `parent ${parent}\n`).join('');
+        return {
+          exitCode: 0,
+          stdout: `tree ${PASSED}\n${lines}author a\n\nparent ${PASSED}\n`,
+          stderr: '',
+        };
+      };
+    const pull = { EVENT: 'pull_request', PULL_REQUEST_BASE: PULL_BASE };
+    expect(main(pull, [], head(QUEUE_BASE, BEFORE))).toBe(`commit=${QUEUE_BASE}`);
+    // A branch's own commit has one parent, which is the change before it and not main.
+    expect(main(pull, [], head(BEFORE))).toBe(`commit=${PULL_BASE}`);
+    expect(main(pull, [], () => ({ exitCode: 128, stdout: '', stderr: '' }))).toBe(
+      `commit=${PULL_BASE}`,
+    );
+  });
+
   test('a scheduled run reads the commit before its checkout’s head, and is refused when git cannot say', () => {
     const git =
       (exitCode: number): Run =>

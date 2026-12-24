@@ -4745,6 +4745,8 @@ export const en = {
     'Signing in with GitHub, Google or single sign-on does not ask for a code: it relies on that provider’s own security.',
   'settings.account.twoFactor.required':
     'This server requires it of an account with a password, so it stays on.',
+  'settings.account.twoFactor.noPassword':
+    'Changing this takes a password, and this account has none. The server’s administrator can turn it off for you.',
   'settings.account.twoFactor.status': 'Status',
   'settings.account.twoFactor.on': 'On',
   'settings.account.twoFactor.off': 'Off',

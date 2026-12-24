@@ -43,7 +43,7 @@ import { DevicesCard } from './devices-card';
 import { MyDataCard } from './export';
 import { GitHubWriteCard } from './github-issues';
 import { SetPasswordCard } from './set-password-card';
-import { TwoFactorCard } from './two-factor-card';
+import { TwoFactorCard, TwoFactorWithoutPassword } from './two-factor-card';
 import { useRuns, useSession } from '../../session/session';
 import { CompanyIdentitiesCard } from './company-identities';
 import { CompanySessionNotice } from './company-parts';
@@ -138,21 +138,24 @@ const SignInCard = (): React.JSX.Element => {
 
 /**
  * Only an account that has a password has one to change, or to guard with a second step (D-236). One that has none may set
- * its first where the server says so (D-481); nothing is drawn for the others, whose provider guards their way in.
+ * its first where the server says so (D-481). Without one, a step that is on is still said, with whom to ask (D-504 §2);
+ * nothing else is drawn, since the provider guards the way in.
  */
 const PasswordSection = (): React.JSX.Element | null => {
   const signIn = useMySignIn();
-  if (signIn.data?.canSetPassword === true) return <SetPasswordCard email={signIn.data.email} />;
-  return signIn.data?.hasPassword === true ? (
+  if (signIn.data === undefined) return null;
+  const { email, hasPassword, canSetPassword, twoFactor, twoFactorRequired } = signIn.data;
+  return hasPassword ? (
     <>
-      <ChangePasswordCard email={signIn.data.email} />
-      <TwoFactorCard
-        email={signIn.data.email}
-        enabled={signIn.data.twoFactor}
-        required={signIn.data.twoFactorRequired}
-      />
+      <ChangePasswordCard email={email} />
+      <TwoFactorCard email={email} enabled={twoFactor} required={twoFactorRequired} />
     </>
-  ) : null;
+  ) : (
+    <>
+      {canSetPassword === true && <SetPasswordCard email={email} />}
+      {twoFactor && <TwoFactorWithoutPassword />}
+    </>
+  );
 };
 
 export const AccountPage = (): React.JSX.Element => {

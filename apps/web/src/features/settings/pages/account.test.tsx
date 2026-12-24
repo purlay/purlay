@@ -646,9 +646,36 @@ describe('change password', () => {
         }),
     });
     expect(without.queryByRole('region', { name: 'Password' })).toBeNull();
+    expect(without.queryByRole('region', { name: 'Two-step verification' })).toBeNull();
     without.unmount();
     const view = await open(withPassword);
     expect(view.getByRole('region', { name: 'Password' })).toBeDefined();
+    await expectNoAxeViolations(view.container);
+  });
+
+  test('an account single sign-on took the password of is told that its second step is on, and whom to ask', async () => {
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve({
+          email: 'a@example.test',
+          emailLinks: true,
+          hasPassword: false,
+          canSetPassword: false,
+          github: null,
+          oidc: true,
+          google: false,
+          twoFactor: true,
+          twoFactorRequired: false,
+        }),
+    });
+    const card = within(view.getByRole('region', { name: 'Two-step verification' }));
+    expect(card.getByText('On')).toBeDefined();
+    expect(card.getByText(en['settings.account.twoFactor.noPassword'])).toBeDefined();
+    // Its provider signs it in, and asks for no code of ours.
+    expect(card.getByText(en['settings.account.twoFactor.otherWays'])).toBeDefined();
+    // Nothing here that the server would refuse.
+    expect(card.queryAllByRole('button')).toEqual([]);
+    expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
     await expectNoAxeViolations(view.container);
   });
 

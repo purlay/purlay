@@ -299,6 +299,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/focus-home.test.ts'],
   },
   {
+    id: 'focus-taken-by-a-late-editor-on-a-phone',
+    why: 'on a phone an editor that comes late opens the keyboard over the page a navigation has just given the focus (#697)',
+    file: 'apps/web/src/ui/focus-home.ts',
+    find: '    if (pageKeepsFocus()) return false;\n',
+    replace: '',
+    tests: ['apps/web/src/ui/focus-home.test.ts'],
+  },
+  {
     id: 'focus-taken-from-a-made-channel',
     why: 'on a phone a channel just made has the focus on the page, not in its message box (#2550)',
     file: 'apps/web/src/ui/main.tsx',

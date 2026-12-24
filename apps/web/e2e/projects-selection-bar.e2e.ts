@@ -138,6 +138,17 @@ const fitsAt = async (
   }
 };
 
+/** At each width: the bar whole, and 44 for a finger on every button of it. */
+const fingerFitsAt = async (page: Page, bar: Locator): Promise<void> => {
+  for (const width of [721, 900, 1024, 1440]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    // From 721 to 900 the sidebar comes a frame late: the bar is whole without it, then cut until it is measured for its list.
+    await drawnAt(page, width);
+    await expect.poll(() => notWhole(bar), `past the frame at ${String(width)}`).toEqual([]);
+    expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
+  }
+};
+
 /** The person's session in a browser of another language or pointer. */
 const onScreen = async (
   browser: Browser,
@@ -323,11 +334,7 @@ test.describe('the bar for chosen rows fits its list', () => {
       const bar = barOf(page, ENGLISH);
       await bar.getByRole('button', { name: 'Mark done', exact: true }).click();
       await expect(bar.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
-      for (const width of [721, 900, 1024, 1440]) {
-        await page.setViewportSize({ width, height: HEIGHT });
-        await expect.poll(() => notWhole(bar)).toEqual([]);
-        expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
-      }
+      await fingerFitsAt(page, bar);
     });
   });
 });
@@ -439,11 +446,7 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
       );
       await itemRow(page, TITLES[0]).getByRole('checkbox').click();
       const bar = barOf(page, ENGLISH);
-      for (const width of [721, 900, 1024, 1440]) {
-        await page.setViewportSize({ width, height: HEIGHT });
-        await expect.poll(() => notWhole(bar)).toEqual([]);
-        expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
-      }
+      await fingerFitsAt(page, bar);
       await page.setViewportSize({ width: 900, height: HEIGHT });
       const more = bar.getByRole('button', { name: 'More', exact: true });
       await more.tap();

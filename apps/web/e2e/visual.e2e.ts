@@ -145,6 +145,11 @@ test.describe('the overlays over a conversation', () => {
     await expect(dialog).toBeVisible();
     // On a narrow window the dialog fills the screen, and the toaster draws inside it.
     await hideToasts(page);
+    // The room's name, unique to the run, shows behind the dialog's rounded corner. Hidden, not masked: a mask is
+    // painted over the dialog too.
+    await page.locator('[data-header-title]').evaluate((title: HTMLElement) => {
+      title.style.visibility = 'hidden';
+    });
     await expect(dialog).toHaveScreenshot('shortcuts.png', STILL);
   });
 });

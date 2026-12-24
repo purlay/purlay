@@ -1,16 +1,17 @@
 /**
  * What the sign-in card asks for, one step at a time: the address and password, the second step's code where the account asks
- * for one (D-236), and the sentence that a link is on its way. Each step has its own title, which is the page's heading. What
+ * for one (D-236), the code before a provider is linked (D-506), and the sentence that a link is on its way. Each step has its own title, which is the page's heading. What
  * stands beside the password — the other ways in, the company's door, the line about new accounts (`beside`) — belongs to
  * that step and leaves with it. What was typed is kept here, so coming back to the password finds it.
  */
-import { SIGN_IN_LINK_TTL_MINUTES } from '@purlay/types';
+import { SIGN_IN_LINK_TTL_MINUTES, type LinkedProvider } from '@purlay/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { useOnline } from '../../ui/online';
 import { DoorSteps } from './door-steps';
+import { FirstLinkStep } from './first-link-step';
 import { OfflineLine } from './offline-line';
 import { PasswordStep, type Typed } from './password-step';
 import { pointsFinely } from './pointer';
@@ -25,9 +26,14 @@ type Step =
       readonly said: string | null;
     }
   | { readonly at: 'code' }
+  | { readonly at: 'first-link'; readonly provider: LinkedProvider }
   | { readonly at: 'sent' };
 
 interface SignInStepsProps {
+  /** The provider that sent the person here for their code, before it is linked; the first step then. */
+  readonly firstLink: LinkedProvider | null;
+  /** The person went back from that step: the address no longer says it. */
+  readonly onFirstLinkLeft: () => void;
   readonly withPassword: boolean;
   /** Whether this server can send a link, as the page's own read of `/api/auth/methods` says. */
   readonly mail: boolean;
@@ -97,6 +103,8 @@ interface Visit {
 }
 
 export const SignInSteps = ({
+  firstLink,
+  onFirstLinkLeft,
   withPassword,
   mail,
   forgot,
@@ -115,7 +123,10 @@ export const SignInSteps = ({
   const [typed, setTyped] = useState<Typed>(() => ({ email: heldAddress(), password: '' }));
   const [visit, setVisit] = useState<Visit>(() => ({
     key: 0,
-    step: { at: 'password', focus: focusOnArrival(heldAddress()), said: null },
+    step:
+      firstLink === null
+        ? { at: 'password', focus: focusOnArrival(heldAddress()), said: null }
+        : { at: 'first-link', provider: firstLink },
     back: false,
   }));
   const go = (step: Step, back: boolean): void => {
@@ -177,12 +188,25 @@ export const SignInSteps = ({
       case 'code':
         return (
           <SecondStepForm
-            email={typed.email}
+            whose={{ email: typed.email }}
             identify={identify}
             onSignedIn={onSignedIn}
             onRestart={(over) => {
               const said = over ? t('signIn.code.expired') : null;
               go({ at: 'password', focus: 'password', said }, true);
+            }}
+            onOffline={goToOffline}
+          />
+        );
+      case 'first-link':
+        return (
+          <FirstLinkStep
+            provider={step.provider}
+            identify={identify}
+            onSignedIn={onSignedIn}
+            onRestart={(said) => {
+              go({ at: 'password', focus: 'email', said }, true);
+              onFirstLinkLeft();
             }}
             onOffline={goToOffline}
           />

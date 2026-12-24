@@ -839,6 +839,12 @@ export const tr = {
   'signIn.code.locked': {
     other: 'Çok fazla yanlış kod girildi. {count} dakika sonra yeniden deneyin.',
   },
+  'signIn.firstLink.named':
+    'Bu kod, {name} adlı {provider} hesabını Purlay hesabınıza bağlar. Sonrasında {provider} ile girişte kod istenmez.',
+  'signIn.firstLink.addressed':
+    'Bu kod, {name} {provider} hesabını Purlay hesabınıza bağlar. Sonrasında {provider} ile girişte kod istenmez.',
+  'signIn.firstLink.over':
+    'Hiçbir şey bağlanmadı: ya çok uzun sürdü ya da çok fazla yanlış kod girildi. {provider} ile yeniden başlayın.',
   'signIn.createAccount.prompt': 'Hesabınız yok mu?',
   'signIn.createAccount.action': 'Hesap oluştur',
   'signIn.byInvitation': 'Hesaplar davetle açılır.',
@@ -4655,7 +4661,7 @@ export const tr = {
   'settings.account.twoFactor.description':
     'Oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',
   'settings.account.twoFactor.otherWays':
-    'GitHub, Google ya da tek oturum açma ile girişte kod istenmez; o sağlayıcının kendi güvenliği geçerlidir.',
+    'GitHub, Google ya da tek oturum açma ile girişte kod yalnızca bir kez, hesabınıza bağlanırken istenir. Sonrasında o sağlayıcının kendi güvenliği geçerlidir.',
   'settings.account.twoFactor.required':
     'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor; bu yüzden açık kalır.',
   'settings.account.twoFactor.noPassword':
@@ -5579,6 +5585,7 @@ export const tr = {
   'admin.audit.action.server.account_suspended': 'Hesap askıya alındı',
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
   'admin.audit.action.account.password_set': 'Kişi ilk parolasını belirledi',
+  'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',
   'admin.audit.action.account.export_downloaded': 'Kişisel veri dışa aktarımı indirildi',
   'admin.audit.action.server.workspace_purged': 'Silinen çalışma alanının verileri temizlendi',

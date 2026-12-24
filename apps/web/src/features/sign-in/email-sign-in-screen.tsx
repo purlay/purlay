@@ -104,7 +104,7 @@ const CodeStep = ({
       <div ref={step} className="flex w-full flex-col gap-4">
         {!online && <OfflineLine line={offline} onGone={backFromOffline} />}
         <SecondStepForm
-          email={email}
+          whose={{ email }}
           identify={readIdentity}
           onSignedIn={() => {
             onSignedIn(step.current?.querySelector<HTMLElement>('button[type="submit"]') ?? null);

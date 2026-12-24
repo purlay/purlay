@@ -1,9 +1,11 @@
 // The signed-in person: ways in, passwords and two-step verification, sessions, profile.
 import {
+  AUTH_BASE_PATH,
   AuthMethods,
   BackupCodes,
   DeviceSessionList,
   EmailSignInPreview,
+  FIRST_LINK_ROUTE,
   MeResponse,
   MySignIn,
   NativeAuthorizeResponse,
@@ -11,10 +13,13 @@ import {
   PasswordSignInAnswer,
   Profile,
   TwoFactorEnrolment,
+  WaitingLinkAnswer,
   type EmailSignInRequest,
+  type LinkedProvider,
   type NativeAuthorizeRequest,
   type PasswordResetRequest,
   type UpdateProfileRequest,
+  type WaitingLink,
 } from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
@@ -51,8 +56,17 @@ export interface AccountApi {
     email: string;
     password: string;
   }) => Promise<'signed-in' | 'second-step'>;
-  /** A sign-in's second step: a code from the app, or a backup code; sets the session (D-236, D-504). */
-  readonly verifySignInCode: (input: { code: string; kind: 'app' | 'backup' }) => Promise<void>;
+  /**
+   * A sign-in's second step: a code from the app, or a backup code; sets the session (D-236, D-504). `linking` is the
+   * provider the page said the code links (D-506); a code sent without it links nothing.
+   */
+  readonly verifySignInCode: (input: {
+    code: string;
+    kind: 'app' | 'backup';
+    linking?: LinkedProvider;
+  }) => Promise<void>;
+  /** The identity that waits for this browser's code before it is linked, or null (D-506). Spends nothing. */
+  readonly waitingLink: (signal?: AbortSignal) => Promise<WaitingLink | null>;
   /** Starts turning two-step verification on: the password, then the key and the backup codes (D-236). */
   readonly startTwoFactor: (password: string) => Promise<TwoFactorEnrolment>;
   /** Turns it on with the first right code from the app; the session stays the same (D-236). */
@@ -116,11 +130,20 @@ export const createAccountApi = (http: Http): AccountApi => ({
       .twoFactorRedirect === true
       ? 'second-step'
       : 'signed-in',
-  verifySignInCode: ({ code, kind }) =>
+  verifySignInCode: ({ code, kind, linking }) =>
     http.library(
       kind === 'app' ? '/auth/two-factor/verify-totp' : '/auth/two-factor/verify-backup-code',
-      { code },
+      { code, ...(linking === undefined ? {} : { linking }) },
     ),
+  waitingLink: async (signal) =>
+    (
+      await http.request(
+        'GET',
+        `${AUTH_BASE_PATH}${FIRST_LINK_ROUTE}`,
+        WaitingLinkAnswer,
+        options({}, signal),
+      )
+    ).link,
   startTwoFactor: (password) =>
     http.libraryRequest('/auth/two-factor/enable', TwoFactorEnrolment, { password }),
   confirmTwoFactor: (code) => http.library('/auth/two-factor/verify-totp', { code }),

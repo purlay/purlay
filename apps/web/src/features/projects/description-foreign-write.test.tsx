@@ -118,6 +118,8 @@ const run = async (inProject: boolean): Promise<string> => {
     import('./project-screen'),
     import('./opened-item'),
     import('./item-route'),
+    // The panel is a part of its own, looked for once below: on a busy machine it had not come by then (as in #2079).
+    import('./item-panel'),
   ]);
   const view = await renderApp(
     <>

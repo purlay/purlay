@@ -173,8 +173,10 @@ for (const viewport of [
     // The page never loaded again, nothing of the motion is left on it, and the keyboard is in the workspace.
     expect(loads).toBe(1);
     await expect(page.locator('html[data-handoff]')).toHaveCount(0);
-    // Where opening a channel puts it, as from anywhere else.
-    await expect(page.getByRole('textbox', { name: /^Message/ })).toBeFocused();
+    // Where opening a channel puts it, as from anywhere else: on a phone the page, with no keyboard over it (#697).
+    const messageBox = page.getByRole('textbox', { name: /^Message/ });
+    await expect(messageBox).toBeVisible();
+    await expect(viewport.width === 390 ? page.getByRole('main') : messageBox).toBeFocused();
     await context.close();
   });
 }

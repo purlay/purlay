@@ -47,7 +47,7 @@ const turns = async (): Promise<void> => {
 
 const wordsIn = (text: string): string[] => text.match(/\bw\d+\b/g) ?? [];
 
-type Answer = 'ok' | 'stale' | 'lost' | 'refused';
+type Answer = 'ok' | 'stale' | 'lost' | 'refused' | 'refusedForGood';
 
 interface Offer {
   readonly text: string;
@@ -91,6 +91,9 @@ const aPage = (): Page => {
   };
   let item = held;
   let here = true;
+  let readable = true;
+  /** What a read asked for a while ago, and still on its way, will show. */
+  let oldRead = held;
   let word = 0;
 
   store.subscribe(() => {
@@ -114,6 +117,7 @@ const aPage = (): Page => {
         waiting.push(resolve);
       });
       if (answer === 'refused') throw new TypeError('Failed to fetch');
+      if (answer === 'refusedForGood') throw new ApiError(403, 'FORBIDDEN', 'not yours to change');
       // Somebody's change of another field lands just before.
       if (answer === 'stale') held = { ...held, updatedAt: at() };
       if (against !== held.updatedAt) throw new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
@@ -122,9 +126,9 @@ const aPage = (): Page => {
       if (answer === 'lost') throw new TypeError('Failed to fetch');
       return held;
     },
-    read: () => Promise.resolve(held),
+    read: () => Promise.resolve(readable ? held : null),
     reread: (): Promise<void> => {
-      readAgain();
+      if (readable) readAgain();
       return Promise.resolve();
     },
     say: {
@@ -150,8 +154,9 @@ const aPage = (): Page => {
   };
   const anOffer = (random: () => number): [number, Offer] | undefined =>
     [...offers][Math.floor(random() * offers.size)];
-  const theirs = (): void => {
-    held = { ...held, body: `theirs ${String(clock)}`, updatedAt: at() };
+  const theirs = (body = `theirs ${String(clock)}`): void => {
+    held = { ...held, body, bodyFormat: 'markdown', updatedAt: at() };
+    for (const each of wordsIn(body)) landed.add(each);
   };
   const steps: Readonly<Record<string, (random: () => number) => void>> = {
     write: () => {
@@ -185,6 +190,7 @@ const aPage = (): Page => {
     answerStale: answerWith('stale'),
     answerLost: answerWith('lost'),
     answerRefused: answerWith('refused'),
+    answerRefusedForGood: answerWith('refusedForGood'),
     close: () => {
       panel?.hide();
       panel?.writer.closed();
@@ -197,7 +203,20 @@ const aPage = (): Page => {
       panel.writer.readBack();
     },
     read: () => {
-      if (panel !== null) readAgain();
+      if (panel !== null && readable) readAgain();
+    },
+    unreadable: () => {
+      readable = false;
+    },
+    readableAgain: () => {
+      readable = true;
+    },
+    askOldRead: () => {
+      oldRead = held;
+    },
+    oldReadComes: () => {
+      item = oldRead;
+      panel?.writer.readBack();
     },
     useMine: (random) => {
       const [id, taken] = anOffer(random) ?? [];
@@ -221,7 +240,14 @@ const aPage = (): Page => {
     signedInAgain: () => {
       here = true;
     },
-    theirs,
+    theirs: () => {
+      theirs();
+    },
+    /** Somebody else writes just what is in the field, or in an offer. */
+    theirsTheSame: (random) => {
+      const same = random() < 0.5 ? field() : anOffer(random)?.[1].text;
+      if (same !== undefined && same !== '' && same.length < LONG.length) theirs(same);
+    },
     /** What makes an offer once it is answered: written while somebody else writes, and left. */
     conflict: (random) => {
       steps['write']?.(random);
@@ -269,6 +295,7 @@ const OFTEN = [
   'open',
   'signedInAgain',
   'signedInAgain',
+  'readableAgain',
 ];
 
 const walk = async (

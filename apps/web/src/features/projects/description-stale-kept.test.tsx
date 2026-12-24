@@ -4,12 +4,13 @@
  */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import { itemKeyOf, type MeResponse, type WorkItem } from '@purlay/types';
+import { itemKeyOf, WORK_ITEM_BODY_MAX, type MeResponse, type WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { renderApp } from '../../testing/render';
@@ -600,13 +601,98 @@ describe('a text that gave way to somebody else’s (#2490)', () => {
     await done(server, first);
   });
 
-  test('is offered until they save: what they write next is theirs to keep', async () => {
+  test('is offered until they press Save, not when the field is only left', async () => {
     const server = aServer();
     const first = await givenWay(server);
     await person().type(first.field(), ' ve benim');
     await first.moveOn();
     expect(server.bodyOf(id(6))).toBe(`${THEIRS} ve benim`);
+    expect(offersIn(first.view)).toHaveLength(1);
+    await person().type(first.field(), ' olsun');
+    first.view.getByRole('button', { name: 'Use mine' }).focus();
+    await settle();
+    await person().type(first.field(), ' artık');
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} ve benim olsun artık`);
     expect(first.view.queryAllByRole('button', { name: 'Use mine' }).length).toBe(0);
+    await done(server, first);
+  });
+
+  test('leaving the field for the Save button, whose save takes the button away, puts the focus back in the field', async () => {
+    const server = aServer();
+    server.mood = 'silent';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    const save = within(first.panel).getByRole('button', { name: 'Save' });
+    act(() => {
+      save.focus();
+    });
+    server.mood = 'takes';
+    await server.answer();
+    expect(save.isConnected).toBe(false);
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    expectFocusOn(first.field());
+    await done(server, first);
+  });
+
+  test('taken by Save while the focus is on it, it gives the focus back', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' ve benim');
+    server.mood = 'silent';
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    act(() => {
+      first.field().focus();
+      first.view.getByRole('button', { name: 'Use mine' }).focus();
+    });
+    server.mood = 'takes';
+    await server.answer();
+    expect(offersIn(first.view)).toEqual([]);
+    expectFocusOn(first.field());
+    await done(server, first);
+  });
+
+  test('taken while another save is out, and refused, it is offered again', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'silent';
+    await first.moveOn();
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    // Left again before the answer: what is asked for the field is not in the other's place.
+    await person().type(first.field(), ' daha');
+    await first.moveOn();
+    server.mood = 'stale';
+    await server.answer();
+    await settle();
+    expect(server.sent).toContain(STORED + MINE);
+    expect(first.field().value).toBe(`${THEIRS} başka daha`);
+    expect(offersIn(first.view)).toHaveLength(1);
+    server.mood = 'takes';
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    await done(server, first);
+  });
+
+  test('over the limit, Use mine beside another text keeps it offered, and Copy gives that text', async () => {
+    const long = 'ğ'.repeat(WORK_ITEM_BODY_MAX + 1);
+    const server = aServer();
+    server.mood = 'silent';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    fireEvent.change(first.field(), { target: { value: long } });
+    server.theirs(id(6), THEIRS);
+    server.mood = 'takes';
+    await server.answer();
+    await person().type(first.field(), ' başka');
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(copiedFrom(must(toastsSaying(/limit|characters/i)[0]))).toEqual([long]);
+    expect(offersIn(first.view)).toHaveLength(1);
+    expect(first.field().value).toBe(`${THEIRS} başka`);
     await done(server, first);
   });
 

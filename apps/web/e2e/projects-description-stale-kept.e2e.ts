@@ -219,6 +219,43 @@ test('a description that gave way to somebody else’s is offered until it is cl
   expect(await stored()).toBe('yine onların');
 });
 
+for (const width of [390, 1440])
+  test(`at ${String(width)} an offer is reached by Tab from the field written in, whose own save leaves it there`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { description, offer, stored, giveWay } = await openForConflict(page, {
+      api,
+      signIn,
+      tenant,
+    });
+    await giveWay('onların sözü');
+    await description.click();
+    await expect(description).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' ve benim');
+    const useMine = offer.getByRole('button', { name: 'Use mine' });
+    await page.keyboard.press('Tab');
+    await expect.poll(stored).toBe('onların sözü ve benim');
+    await expect(offer).toBeVisible();
+    // Beside the panel, which covers the page, Tab goes round both; Safari's own Tab passes the panel's buttons by, its Option+Tab
+    // does not. At a desk the toast is reached from the page.
+    if (width === 390)
+      await expect(async () => {
+        await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+        await expect(useMine).toBeFocused({ timeout: 50 });
+      }).toPass({ intervals: [0], timeout: 15_000 });
+    else await useMine.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(stored).toBe(MINE);
+    await expect(offer).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
+  });
+
 for (const [width, height, undos] of [
   // Room for one, and too low for what is drawn: the offer is what goes under the foot, until the others have gone.
   [360, 180, 1],

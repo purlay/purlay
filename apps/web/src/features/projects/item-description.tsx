@@ -1,5 +1,5 @@
 /** The item panel's description (`item-panel.tsx`), written formatted (D-384): saved by its button and when the person leaves it. */
-import { useId } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef } from 'react';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { MarkdownText } from './markdown-text';
@@ -8,6 +8,32 @@ import { WorkButton } from './parts/work-button';
 import type { OptimisticChanges } from './optimistic-change';
 import { useDescriptionDraft } from './use-description-draft';
 import { characters } from './work-item-text';
+
+/**
+ * The Save button goes as what was written lands. Reached by Tab, whose leaving the field is that save, it would take the focus
+ * with it to the page: the focus goes back to the field, a Tab before it.
+ */
+const useFocusBackFromSave = (
+  drawn: boolean,
+): {
+  readonly section: React.Ref<HTMLElement>;
+  readonly saveButton: React.Ref<HTMLSpanElement>;
+} => {
+  const section = useRef<HTMLElement>(null);
+  const wentWithFocus = useRef(false);
+  const saveButton = useCallback((holder: HTMLSpanElement | null) => {
+    if (holder === null) return undefined;
+    return (): void => {
+      wentWithFocus.current = holder.contains(document.activeElement);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (drawn || !wentWithFocus.current) return;
+    wentWithFocus.current = false;
+    section.current?.querySelector<HTMLElement>('[role="textbox"], textarea')?.focus();
+  }, [drawn]);
+  return { section, saveButton };
+};
 
 /**
  * The description: saved by its button, not on every key, against the item as it was read, and saved as well when the person
@@ -48,13 +74,15 @@ export const Description = ({
     readOnly,
     changes,
   });
+  const canSave = !readOnly && draft !== null;
+  const { section, saveButton } = useFocusBackFromSave(canSave);
   const heading = (
     <h3 id={id} className="m-0 text-row font-semibold text-ink">
       {t('projects.panel.description')}
     </h3>
   );
   return (
-    <section aria-labelledby={id} className="mt-8">
+    <section ref={section} aria-labelledby={id} className="mt-8">
       {readOnly ? (
         <>
           <div className="mb-3 flex min-h-control items-center gap-2">{heading}</div>
@@ -101,23 +129,25 @@ export const Description = ({
           })}
         </p>
       )}
-      {!readOnly && draft !== null && (
+      {canSave && (
         <div className="mt-2 flex justify-end">
-          <WorkButton
-            tier="primary"
-            height="control"
-            disabled={tooLong}
-            aria-busy={busy || undefined}
-            // A press keeps the focus in the text, so the press is the one save, not a blur's save and then the press's.
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-            onClick={() => {
-              save(draft);
-            }}
-          >
-            {t('projects.panel.description.save')}
-          </WorkButton>
+          <span ref={saveButton} className="contents">
+            <WorkButton
+              tier="primary"
+              height="control"
+              disabled={tooLong}
+              aria-busy={busy || undefined}
+              // A press keeps the focus in the text, so the press is the one save, not a blur's save and then the press's.
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                save();
+              }}
+            >
+              {t('projects.panel.description.save')}
+            </WorkButton>
+          </span>
         </div>
       )}
     </section>

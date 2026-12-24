@@ -122,7 +122,7 @@ export const requestDetail = (t: Translate, failure: unknown): { readonly detail
  */
 const workToast: WorkToast = {
   dismiss: (id): void => {
-    workStore.getState().dismiss(id);
+    putAway(id);
   },
   whenGone,
   show: ({ face, glyph, tone, ...input }): number => {
@@ -144,6 +144,18 @@ const workToast: WorkToast = {
 };
 
 export const useWorkToast = (): WorkToast => workToast;
+
+/** Puts a toast away. The stack drawn does it, so that the focus in one that is taken away goes back to where it came from. */
+let putAway: (id: number) => void = workStore.getState().dismiss;
+
+const usePutAwayBy = (leave: (id: number) => void): void => {
+  useEffect(() => {
+    putAway = leave;
+    return (): void => {
+      putAway = workStore.getState().dismiss;
+    };
+  }, [leave]);
+};
 
 /** The stacks drawn now: none while no Projects screen is open. */
 let drawnStacks = 0;
@@ -246,6 +258,7 @@ export const WorkToaster = ({
   }, [release]);
   useHeldWhileCovered(hold);
   const { ref: stack, leave, act } = useToastStack(dismiss);
+  usePutAwayBy(leave);
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
   const endHold = (id: number): void => {

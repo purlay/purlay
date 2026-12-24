@@ -15,6 +15,11 @@ long name.
    is drawn. An error waits for nothing and is drawn over what is there, but never more than three in a stack: the oldest that is not being read goes, as at a desk, or fourteen refusals offline cover the page. An error with no action said again in the same words renews the one there, at any width, its words drawn anew so that a screen reader hears it again. My work's errors have a `tag` each and are not joined, only held to three. Of words without an action and of messages the three
    newest wait; an Undo is never dropped unseen, and a view's delete held for it is still sent as the page is left. At a desk
    all are drawn and a fourth takes the oldest away, as before.
+   **One that waits for the person** (`closeLabel`: Use mine, whose text is nowhere else, D-384) stands beside all these. It has
+   no time, is not counted, and neither a fourth toast nor an error takes it away; an Undo after it does not wait for it. Only
+   another of its kind does, where there is little room. It is drawn at the foot, under the others, so it does not move as they come
+   and go, and in a window too low for all it is the one that is cut until they have gone. Its Close gives the focus back as
+   Escape does (#2490).
 2. **A toast is used without leaving what covers the page**, in one place for both stacks and every dialog (`ui/toast-round`): a
    press or a focus in a toast is not one outside the dialog, Tab goes round the dialog and the toasts, and Escape in a toast puts
    that toast away and gives the focus back. This holds at a desk too.

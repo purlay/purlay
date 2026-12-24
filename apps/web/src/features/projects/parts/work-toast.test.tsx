@@ -379,6 +379,33 @@ describe('the Projects toast', () => {
       expect(waiting()).toBeUndefined();
     });
 
+    test('at a desk it is no one of the three, stands under them, and its Close gives the focus back to where it came from', () => {
+      const { container, toast } = mount();
+      const field = document.createElement('button');
+      document.body.append(field);
+      act(() => {
+        field.focus();
+        toast().show({ message: 'Theirs', closeLabel: 'Close' });
+        for (const n of [1, 2, 3, 4]) toast().show({ message: `Toast ${String(n)}` });
+      });
+      const drawn = stack(container).filter((each) => !each.className.includes('-out'));
+      expect(drawn.map((each) => each.textContent)).toEqual([
+        'Toast 2',
+        'Toast 3',
+        'Toast 4',
+        'Theirs',
+      ]);
+      const close = drawn.at(-1)?.querySelector('button');
+      act(() => {
+        close?.focus();
+      });
+      act(() => {
+        close?.click();
+      });
+      expectFocusOn(field);
+      field.remove();
+    });
+
     test('the keyboard focus in an action toast holds it past its time, and it runs again from the full time once focus leaves', async () => {
       jest.useFakeTimers();
       const { container, toast } = mount();

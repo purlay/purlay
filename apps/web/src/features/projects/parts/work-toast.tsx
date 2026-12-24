@@ -10,7 +10,7 @@ import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { useHeldWhileCovered } from '../../../ui/over-toasts';
-import { createToastStore, type Toast, type ToastState } from '../../../ui/toast';
+import { createToastStore, waitsForPerson, type Toast, type ToastState } from '../../../ui/toast';
 import { TOASTS, useToastStack } from '../../../ui/toast-round';
 import {
   aToast,
@@ -94,11 +94,14 @@ export const ACTION_TOAST_MS = 12_000;
 /** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
 const workStore = createToastStore(browserSchedule);
 
-/** At most three at once at a desk: the oldest goes when a fourth comes. On a narrow window what is drawn stays, and more wait. */
+/**
+ * At most three at once at a desk, beside those that wait for the person: the oldest goes when a fourth comes. On a narrow
+ * window what is drawn stays, and more wait.
+ */
 const say = (input: Parameters<ToastState['show']>[0]): number => {
   const id = workStore.getState().show(input);
   const { toasts, dismiss } = workStore.getState();
-  const passing = toasts.filter((toast) => toast.closeLabel === undefined);
+  const passing = toasts.filter((toast) => !waitsForPerson(toast));
   if (!isNarrow()) for (const old of passing.slice(0, -TOASTS_MAX)) dismiss(old.id);
   return id;
 };
@@ -205,6 +208,20 @@ const CloseToast = ({
   </button>
 );
 
+interface Drawn {
+  readonly toast: Toast;
+  readonly out: boolean;
+}
+
+/**
+ * As they came, those that wait for the person last, at the foot: what comes and goes over them moves none of them, and in a
+ * window too low for all it is they that go under its foot until the others have gone, never an Undo or an error.
+ */
+const inOrder = (drawn: readonly Drawn[]): readonly Drawn[] => [
+  ...drawn.filter(({ toast }) => !waitsForPerson(toast)),
+  ...drawn.filter(({ toast }) => waitsForPerson(toast)),
+];
+
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = ({
   hoverHoldMs = HOVER_HOLD_MS,
@@ -228,7 +245,7 @@ export const WorkToaster = ({
     };
   }, [release]);
   useHeldWhileCovered(hold);
-  const { ref: stack, act } = useToastStack(dismiss);
+  const { ref: stack, leave, act } = useToastStack(dismiss);
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
   const endHold = (id: number): void => {
@@ -269,10 +286,10 @@ export const WorkToaster = ({
     fit(fits);
   }, [fit, fits]);
   useEffect(keepFocusClearSoon, [live, leaving, footNarrow]);
-  const drawn = [
+  const drawn = inOrder([
     ...leaving.map((toast) => ({ toast, out: true })),
     ...live.map((toast) => ({ toast, out: false })),
-  ];
+  ]);
   return (
     <div
       ref={stack}
@@ -353,7 +370,7 @@ export const WorkToaster = ({
             <CloseToast
               label={toast.closeLabel}
               onClose={() => {
-                dismiss(toast.id);
+                leave(toast.id);
               }}
             />
           )}

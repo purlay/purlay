@@ -696,7 +696,6 @@
       "functions": [220]
     },
     "apps/web/src/features/chat/channel/channel-header.tsx": {
-      "functions": [175],
       "complexity": [31]
     },
     "apps/web/src/features/chat/channel/channel-retention.tsx": {

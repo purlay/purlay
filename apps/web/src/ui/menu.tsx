@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { Kbd } from './kbd';
+import { useOpenUntilGone } from './use-open-until-gone';
 import { VisuallyHidden } from './visually-hidden';
 
 // Grows out of the control it opened from, and leaves a little faster (D-211). A long one scrolls inside the room the window
@@ -157,8 +158,11 @@ interface MenuProps {
   /** Where it opens; from the rail, to the right. */
   readonly side?: 'top' | 'right' | 'bottom' | 'left';
   readonly children: React.ReactNode;
-  /** Whether focus returns to the trigger on close: not when the item chosen put it elsewhere. */
-  readonly returnFocus?: () => boolean;
+  /**
+   * Whether focus returns to the trigger on close: not when the item chosen put it elsewhere, nor when the menu closed
+   * because its button left (`gone`).
+   */
+  readonly returnFocus?: (gone: boolean) => boolean;
   /** Told when it opens and closes: a message's bar stays drawn while its menu is open. */
   readonly onOpenChange?: (open: boolean) => void;
   /** What it must stay inside besides the window: a feed, so it never covers the composer below. */
@@ -172,6 +176,8 @@ interface MenuProps {
    * and a button drawn anew would have dropped it.
    */
   readonly dormant?: boolean;
+  /** Its button has left the page: an open menu closes, having nothing to stand by. `onOpenChange` is not told of it. */
+  readonly gone?: boolean;
 }
 
 /** What Radix's trigger says of a closed menu, so a dormant trigger is the same button. */
@@ -190,16 +196,20 @@ export const Menu = ({
   onOpenChange,
   boundary,
   dormant = false,
+  gone = false,
 }: MenuProps): React.JSX.Element => {
+  const { open, setOpen, closedAsGone } = useOpenUntilGone(gone);
   // From opening until it has closed, closing motion and all: Radix gives focus back after the content is gone.
   const [live, setLive] = useState(false);
   const [focused, setFocused] = useState(false);
   if (dormant && !live && !focused) return cloneElement(trigger, closedTrigger);
   return (
     <RadixMenu.Root
-      onOpenChange={(open) => {
-        if (open) setLive(true);
-        onOpenChange?.(open);
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setLive(true);
+        onOpenChange?.(next);
       }}
     >
       <RadixMenu.Trigger
@@ -224,7 +234,7 @@ export const Menu = ({
           onKeyDown={chooseByKey}
           onCloseAutoFocus={(event) => {
             setLive(false);
-            if (returnFocus?.() === false) event.preventDefault();
+            if (returnFocus?.(closedAsGone) === false) event.preventDefault();
           }}
         >
           <ScrollCues>{children}</ScrollCues>
@@ -325,6 +335,8 @@ interface MenuItemProps {
   readonly chosenByKey?: true;
   readonly tone?: keyof typeof toneClasses;
   readonly disabled?: boolean;
+  /** What it opens is open now. */
+  readonly current?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -347,6 +359,11 @@ const chooseByKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
   item.click();
 };
 
+/** A row that is checked: a screen reader hears that what it opens is open. */
+const CurrentRow = (
+  props: React.ComponentProps<typeof RadixMenu.CheckboxItem>,
+): React.JSX.Element => <RadixMenu.CheckboxItem {...props} checked />;
+
 export const MenuItem = ({
   onSelect,
   glyph,
@@ -354,28 +371,34 @@ export const MenuItem = ({
   chosenByKey,
   tone = 'default',
   disabled = false,
+  current = false,
   children,
-}: MenuItemProps): React.JSX.Element => (
-  <RadixMenu.Item
-    className={cn(itemClasses, toneClasses[tone])}
-    onSelect={onSelect}
-    disabled={disabled}
-    {...(chosenByKey === true && shortcut !== undefined
-      ? { 'data-menu-key': shortcut.toLocaleLowerCase('en'), 'aria-keyshortcuts': shortcut }
-      : {})}
-  >
-    {glyph === undefined ? null : <Icon name={glyph} />}
-    <span className="flex-1">{children}</span>
-    {shortcut === undefined ? null : chosenByKey === true ? (
-      // Its key is said as a key (aria-keyshortcuts), not read as a letter of its name.
-      <span aria-hidden="true">
+}: MenuItemProps): React.JSX.Element => {
+  // What the item opens is open: said with a check, and choosing it still closes the menu.
+  const Row = current ? CurrentRow : RadixMenu.Item;
+  return (
+    <Row
+      className={cn(itemClasses, toneClasses[tone])}
+      onSelect={onSelect}
+      disabled={disabled}
+      {...(chosenByKey === true && shortcut !== undefined
+        ? { 'data-menu-key': shortcut.toLocaleLowerCase('en'), 'aria-keyshortcuts': shortcut }
+        : {})}
+    >
+      {glyph === undefined ? null : <Icon name={glyph} />}
+      <span className="flex-1">{children}</span>
+      {shortcut === undefined ? null : chosenByKey === true ? (
+        // Its key is said as a key (aria-keyshortcuts), not read as a letter of its name.
+        <span aria-hidden="true">
+          <Kbd>{shortcut}</Kbd>
+        </span>
+      ) : (
         <Kbd>{shortcut}</Kbd>
-      </span>
-    ) : (
-      <Kbd>{shortcut}</Kbd>
-    )}
-  </RadixMenu.Item>
-);
+      )}
+      {current && <Icon name="confirm" />}
+    </Row>
+  );
+};
 
 interface MenuSubProps {
   readonly glyph?: GlyphName;

@@ -42,6 +42,7 @@ import type { ComposerInput, ComposerKeyEvent, ComposerPasteEvent } from './comp
 import { editorValue } from './rich-document';
 import type { MarkdownKind, Selection } from './editing-text';
 import { emoticonEndingAt } from './emoticons';
+import { enterAfterComposition } from './enter-after-composition';
 import { formattingRanges } from '@purlay/markdown';
 import { activeFormatting } from './active-formatting';
 import {
@@ -357,6 +358,7 @@ export const RichEditor = (props: Props): React.JSX.Element => {
         doc: readRichDocument(current.current.hidden ? '' : current.current.value),
         plugins: [
           history(),
+          enterAfterComposition(),
           inputRules({
             rules: [
               markRule(/(?:^|\s)(\*\*([^*]+)\*\*)$/, 'strong', 2),

@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> | --promote]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> | --promote] [--server-only]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -18,23 +18,28 @@
  *
  * **What jumped is judged against main on the same runner** (D-497, before it D-227 and D-443). A run can be slow for its
  * machine or for a bad minute, and neither is a change. So a run whose numbers jumped asks for main's code (`--needs-main`),
- * and the verdict (`--main-source <checkout>`) measures the tests behind those numbers again, main and the change in turn, up
- * to three times each, and compares the middle of each side (`budget-browser-trials.ts`): a slow machine slows main as much,
- * a slower change is slower than main wherever it runs. A trial that fails, or a number either side did not measure, is a
- * failure and never a pass, and a run cleared by main is never kept, so the history stays what normal runners measure.
+ * and the verdict (`--main-source <checkout>`) measures the tests behind those numbers again, main and the change in turn, by
+ * the rule of every time that has main's beside it (`budget-in-turn.ts`, D-505): a slow machine slows main as much, a slower
+ * change is slower than main wherever it runs. A trial that fails, or a number either side did not measure, is a failure and
+ * never a pass, and a run cleared by main is never kept, so the history stays what normal runners measure.
+ *
+ * **Where only the server's code changed (`--server-only`, D-505)**, the client is main's and only a number that waits for the
+ * server can have moved. There is no first look then: one number does not tell a slow machine from a slow change, so those are
+ * measured against main at once, and a leg that has none measures nothing.
  *
  * **Main does not measure again a commit the merge queue measured** (D-472): `--promote` takes the queue's numbers into
  * main's history as main's own would be, after whatever main has kept since. It is no verdict, the queue gave that: numbers
  * past the limit of the history by now are left out of it and fail nothing. It says which (`kept`), so that a commit whose
  * numbers were left out does not become the one the next regression on main is measured against.
  */
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { dig, readJson, testOf } from './budget-browser-files';
 import { jumpedOnOneMachine, machineOf, type Machine } from './budget-browser-machine';
-import { forget, inTurn, judgeTrials, runTests } from './budget-browser-trials';
+import { benchOf, takeTrials, type Bench } from './budget-browser-trials';
 import { optionOf } from './budget-latency';
 import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
 import { handOver } from './pipeline-answer';
+import { stopSignal } from './stop-signal';
 
 /**
  * The measuring files run on up to three runners a project (#1713): one pass of them all took 10 to 11.6 minutes, and a
@@ -80,7 +85,13 @@ const frameTimes = (
 ];
 
 export const MEASURES = [
-  { name: 'cold load, median of five', file: 'cold-load', at: ['elapsed'] },
+  {
+    name: 'cold load, median of five',
+    file: 'cold-load',
+    at: ['elapsed'],
+    waitsForServer:
+      'performance.e2e.ts cold load to an interactive channel with a warm cache is under a second and a half',
+  },
   {
     name: 'keystroke to the document, median',
     file: 'keystroke-to-paint',
@@ -276,6 +287,8 @@ export const MEASURES = [
   readonly shard: Shard;
   /** Printed beside the judged numbers and never judged: it can neither regress nor go missing. */
   readonly context?: true;
+  /** The test of a number that has the server's time in it, by its full title: what a change to the server alone can slow. */
+  readonly waitsForServer?: string;
 }[];
 
 /** The measures a shard owns; with none named, all of them. */
@@ -285,24 +298,6 @@ const ownedBy = (shard: Shard | undefined): typeof MEASURES =>
 export type Measured = Readonly<Record<string, number>>;
 
 const FROM = 'apps/web/test-results/performance';
-
-const dig = (value: unknown, path: readonly string[]): unknown =>
-  path.reduce<unknown>(
-    (inside, key) =>
-      typeof inside === 'object' && inside !== null
-        ? (inside as Record<string, unknown>)[key]
-        : undefined,
-    value,
-  );
-
-const readJson = async (file: string): Promise<unknown> => {
-  try {
-    return JSON.parse(await readFile(file, 'utf8')) as unknown;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
-};
 
 /**
  * What one project measured, by name; a measure it did not take is absent, not zero. A file without a number it should hold is
@@ -491,18 +486,69 @@ export const judge = (
   return { regressed: missing || pastLimit.length > 0, pastLimit, missing, lines };
 };
 
-/** The test that wrote `file`, by its full title, as the browser tests keep it beside the numbers (`record`, `support.ts`). */
-const testOf = async (folder: string, file: string, project: string): Promise<string> => {
-  const name = `${file}-${project}.test.txt`;
-  try {
-    return (await readFile(join(folder, name), 'utf8')).trim();
-  } catch (error) {
-    throw new Error(`${name} does not say which test measured it`, { cause: error });
-  }
-};
-
 /** Every trial of the last look, for whoever reads a run that failed. */
 const TRIALS_FILE = '.budget/browser-trials.json';
+
+/** The verdict of the trials: each of these numbers, by the test that writes it, against main's in turn on this runner. */
+const againstMain = async (
+  titles: ReadonlyMap<string, string>,
+  { project, shard, folder, mainSource, unused, trialsFile }: LastLook,
+  bench: Bench,
+): Promise<Said> => {
+  const folders = { main: join(mainSource, FROM), change: folder };
+  return await takeTrials(
+    {
+      titles,
+      run: { project, shard },
+      sources: { main: mainSource, change: '.' },
+      folders,
+      files: ownedBy(shard).map(({ file }) => file),
+      read: (side) => measured(folders[side], project, shard, side === 'main'),
+      unused,
+      trialsFile,
+    },
+    bench,
+  );
+};
+
+interface LastLook {
+  readonly project: string;
+  readonly shard: Shard | undefined;
+  readonly folder: string;
+  readonly mainSource: string;
+  /** Whether this leg has run no browser before. */
+  readonly unused: boolean;
+  readonly trialsFile: string;
+}
+
+/** What a change to the server alone is held to: asks for main, judges against it, or says there is nothing to measure. */
+const judgeServerOnly = async (
+  args: readonly string[],
+  look: Omit<LastLook, 'mainSource' | 'unused'>,
+  bench: Bench,
+): Promise<Said> => {
+  const titles = new Map(
+    ownedBy(look.shard).flatMap(({ name, waitsForServer }) =>
+      waitsForServer === undefined ? [] : [[name, waitsForServer]],
+    ),
+  );
+  const only = 'only the server changed: the client is main’s, and only what waits for the server';
+  if (titles.size === 0)
+    return { lines: [`${only} could be slower, which this leg does not measure (D-505)`], code: 0 };
+  if (args.includes('--needs-main'))
+    return { lines: [`${only} is measured, main beside it`], code: 0, outputs: { main: 'true' } };
+  const mainSource = optionOf(args, '--main-source');
+  if (mainSource === undefined)
+    return { lines: ['--server-only takes --needs-main or --main-source <checkout>'], code: 1 };
+  return await againstMain(titles, { ...look, mainSource, unused: true }, bench);
+};
+
+/** What the command prints, its exit code, and what it hands to the pipeline. */
+interface Said {
+  readonly lines: readonly string[];
+  readonly code: number;
+  readonly outputs?: Readonly<Record<string, string>>;
+}
 
 /**
  * The command: read, judge against `--keep` if it exists, and keep the run only if it passed. A run whose numbers jumped is
@@ -511,13 +557,9 @@ const TRIALS_FILE = '.budget/browser-trials.json';
  */
 export const main = async (
   args: readonly string[],
-  measureAgain: typeof runTests = runTests,
+  bench: Bench = benchOf(),
   trialsFile: string = TRIALS_FILE,
-): Promise<{
-  readonly lines: readonly string[];
-  readonly code: number;
-  readonly outputs?: Readonly<Record<string, string>>;
-}> => {
+): Promise<Said> => {
   const project = optionOf(args, '--project');
   if (project === undefined) return { lines: ['budget:browser needs --project <name>'], code: 1 };
   const named = optionOf(args, '--shard');
@@ -529,6 +571,8 @@ export const main = async (
     };
   }
   const folder = optionOf(args, '--from') ?? FROM;
+  if (args.includes('--server-only'))
+    return await judgeServerOnly(args, { project, shard, folder, trialsFile }, bench);
   const now = await measured(folder, project, shard);
   if (Object.keys(now).length === 0) {
     return { lines: [`budget:browser — nothing was measured for ${project}`], code: 1 };
@@ -568,36 +612,16 @@ export const main = async (
   const titles = new Map<string, string>();
   for (const { name, file } of ownedBy(shard))
     if (pastLimit.includes(name)) titles.set(name, await testOf(folder, file, project));
-  const files = ownedBy(shard).map(({ file }) => file);
-  let failed: string | undefined;
-  const trials = await inTurn(pastLimit, async (side, names) => {
-    if (failed !== undefined) return {};
-    const [source, written] =
-      side === 'main' ? [mainSource, join(mainSource, FROM)] : ['.', folder];
-    await forget(written, project, files);
-    const asked = new Set(names.flatMap((name) => titles.get(name) ?? []));
-    const exit = await measureAgain(source, { project, shard }, [...asked]);
-    if (exit !== 0) {
-      failed = `measuring ${side} again failed (exit ${String(exit)})`;
-      return {};
-    }
-    return await measured(written, project, shard, side === 'main');
-  });
-  await Bun.write(trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
-  if (failed !== undefined) return { lines: [...lines, failed], code: 1 };
-  const verdict = judgeTrials(trials);
-  return {
-    lines: [
-      ...lines,
-      'the numbers jumped; the middle of their trials, main and the change measured in turn on this runner:',
-      ...verdict.lines,
-    ],
-    code: verdict.regressed ? 1 : 0,
-  };
+  const verdict = await againstMain(
+    titles,
+    { project, shard, folder, mainSource, unused: false, trialsFile },
+    bench,
+  );
+  return { lines: [...lines, 'the numbers jumped:', ...verdict.lines], code: verdict.code };
 };
 
 if (import.meta.main) {
-  const { lines, code, outputs } = await main(process.argv.slice(2));
+  const { lines, code, outputs } = await main(process.argv.slice(2), benchOf(stopSignal()));
   const handed = handOver(outputs, code, process.env['GITHUB_OUTPUT']);
   for (const line of [...lines, ...handed.lines]) console.log(line);
   process.exit(handed.code);

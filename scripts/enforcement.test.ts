@@ -132,6 +132,8 @@ describe('the local verify runs everything CI runs', () => {
   // Steps that set the machine up rather than check the code.
   const setup = /bun install|actions\/|uses:|^docker compose exec -T postgres createdb\b/;
   const controlFlow = /^(?:if .+; then|else|fi)$/;
+  // A line that only says something checks nothing: no substitution, redirect or second command can be in it.
+  const saysOnly = /^echo "[^"$`\\]*"$/;
   const parsed = Bun.YAML.parse(workflow) as {
     jobs: Record<string, { steps?: readonly { run?: string }[] }>;
   };
@@ -139,7 +141,8 @@ describe('the local verify runs everything CI runs', () => {
     .flatMap((job) => job.steps ?? [])
     .flatMap((step) => (step.run ?? '').split('\n'))
     .map((line) => line.trim())
-    .filter((command) => command !== '' && !setup.test(command) && !controlFlow.test(command));
+    .filter((command) => command !== '' && !setup.test(command) && !controlFlow.test(command))
+    .filter((command) => !saysOnly.test(command));
 
   test('CI actually runs something', () => {
     expect(ciCommands.length).toBeGreaterThan(3);

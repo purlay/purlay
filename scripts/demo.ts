@@ -29,6 +29,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { SQL } from 'bun';
+import { endingItsChildren } from './demo-children';
 import { connectionEnds } from './connection-ends';
 import { startFront, type DocumentEvent } from './demo-server';
 
@@ -87,13 +88,18 @@ const say = (line: string): void => {
   process.stdout.write(`${line}\n`);
 };
 
+// From the first of them on: a stop while the client is built or the world is seeded takes that along too.
+const held = endingItsChildren();
+
 const run = async (command: string[], env: Record<string, string> = {}): Promise<void> => {
-  const process_ = Bun.spawn(command, {
-    cwd: root,
-    env: { ...process.env, ...env },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
+  const process_ = held.hold(
+    Bun.spawn(command, {
+      cwd: root,
+      env: { ...process.env, ...env },
+      stdout: 'inherit',
+      stderr: 'inherit',
+    }),
+  );
   const code = await process_.exited;
   if (code !== 0) throw new Error(`${command.join(' ')} exited with ${String(code)}`);
 };
@@ -195,34 +201,36 @@ const github = Bun.serve({
   },
 });
 say(`starting the API on :${String(apiPort)}…`);
-const api = Bun.spawn(['bun', '--no-env-file', 'run', 'apps/api/src/index.ts'], {
-  cwd: root,
-  env: {
-    ...process.env,
-    NODE_ENV: 'development',
-    PORT: String(apiPort),
-    LOG_LEVEL: 'warn',
-    APP_URL: origin,
-    DATABASE_URL: demoUrl,
-    GITHUB_CLIENT_ID: 'demo',
-    GITHUB_CLIENT_SECRET: 'demo',
-    GITHUB_API_URL: `http://127.0.0.1:${String(github.port)}`,
-    ENCRYPTION_KEY: DEVELOPMENT_KEY,
-    // A sandbox: the browser tests' outsiders make workspaces of their own (D-124, D-155).
-    WORKSPACE_CREATORS: '*',
-    // One process on one revision is every reader there is, so a person's demo attests it and shows access policies
-    // and access management working (D-310, D-311). The browser tests' worlds keep them off: they test the refusal.
-    ...(databaseName.startsWith('purlay_e2e')
-      ? {}
-      : { WORKSPACE_ACCESS_READY: 'true', WORKSPACE_PROVISIONING_READY: 'true' }),
-    ...(servedModules === undefined ? {} : { MODULES: servedModules }),
-    ...(files === null ? {} : { STORAGE_DIRECTORY: files }),
-    // The API serves the build itself, as the image does (D-61).
-    CLIENT_DIST: join(root, 'apps/web/dist'),
-  },
-  stdout: 'inherit',
-  stderr: 'inherit',
-});
+const api = held.hold(
+  Bun.spawn(['bun', '--no-env-file', 'run', 'apps/api/src/index.ts'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      PORT: String(apiPort),
+      LOG_LEVEL: 'warn',
+      APP_URL: origin,
+      DATABASE_URL: demoUrl,
+      GITHUB_CLIENT_ID: 'demo',
+      GITHUB_CLIENT_SECRET: 'demo',
+      GITHUB_API_URL: `http://127.0.0.1:${String(github.port)}`,
+      ENCRYPTION_KEY: DEVELOPMENT_KEY,
+      // A sandbox: the browser tests' outsiders make workspaces of their own (D-124, D-155).
+      WORKSPACE_CREATORS: '*',
+      // One process on one revision is every reader there is, so a person's demo attests it and shows access policies
+      // and access management working (D-310, D-311). The browser tests' worlds keep them off: they test the refusal.
+      ...(databaseName.startsWith('purlay_e2e')
+        ? {}
+        : { WORKSPACE_ACCESS_READY: 'true', WORKSPACE_PROVISIONING_READY: 'true' }),
+      ...(servedModules === undefined ? {} : { MODULES: servedModules }),
+      ...(files === null ? {} : { STORAGE_DIRECTORY: files }),
+      // The API serves the build itself, as the image does (D-61).
+      CLIENT_DIST: join(root, 'apps/web/dist'),
+    },
+    stdout: 'inherit',
+    stderr: 'inherit',
+  }),
+);
 
 const ready = async (): Promise<boolean> => {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -286,16 +294,12 @@ if (preview) {
   for (const line of previewSummary) say(line);
 }
 
-const stop = async (): Promise<void> => {
-  api.kill();
+held.closingWith(async () => {
   await github.stop(true);
   await front.stop(true);
   rmSync(directory, { recursive: true, force: true });
-  process.exit(0);
-};
-process.on('SIGINT', () => void stop());
-process.on('SIGTERM', () => void stop());
+});
 // Keeps a manifest a test wrote readable after exit; nothing else is left behind.
 if (manifestPath !== undefined) writeFileSync(`${manifestPath}.ready`, origin);
 await api.exited;
-await stop();
+await held.end();

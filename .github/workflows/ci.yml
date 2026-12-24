@@ -570,9 +570,9 @@ jobs:
     # dark one (D-497), and are three shards, by file and not by test (`MEASURING_SHARDS`, `playwright.config.ts`). The second
     # and third are the projects' 5 000-item world, in two files because its one file was the longest leg of the run; the
     # narrow project does not measure it, so it keeps one leg, as `exclude` says. A third shard is `include`d, not listed.
-    # A measuring leg whose numbers jumped runs the tests that took them up to six times more, main's and the change's in
-    # turn: with every judged test of the second shard to be run again that is 27 minutes, on a slow runner whose pass took
-    # 10, so the measuring legs get 50. A leg with nothing to run again takes 5 to 13.
+    # A measuring leg whose numbers jumped runs the tests that took them up to eight times more, main's and the change's in
+    # turn on servers that stay up (D-505): with every judged test of the second shard to be run again that is about half an
+    # hour, on a slow runner whose pass took 10, so the measuring legs get 50. A leg with nothing to run again takes 5 to 13.
     strategy:
       fail-fast: false
       matrix:
@@ -726,10 +726,27 @@ jobs:
           REUSE: ${{ vars.CI_PROOF_REUSE }}
           EVENT: ${{ github.event_name }}
         run: bun run ci:proof -- --unchanged
+      # Where all that differs is the server's code, the client is main's and only a number that waits for the server can have
+      # moved (D-505): those alone are measured, main beside them. Never on main, whose runs are the next baseline.
+      - name: whether only the server changed
+        id: server
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PROOF_FAMILY: client-measurements
+          MATCHED_KEY: ${{ steps.baseline.outputs.cache-matched-key }}
+          REUSE: ${{ vars.CI_PROOF_REUSE }}
+          EVENT: ${{ github.event_name }}
+        run: bun run ci:proof -- --unchanged
+      # In a step, for scope to read: main's push of this entry then measures for itself, as no number of the client was taken.
+      - name: only what waits for the server is measured
+        if: matrix.part == 'measurements' && steps.server.outputs.unchanged == 'true'
+        run: echo "Only the server changed. Main measures this commit itself (D-505)."
       # The measuring tests by themselves, on one worker: inside the parallel run another test competed
       # for the runner while they measured, and the same code's cold load read anywhere from 86 to 178 ms.
       - name: the browser measurements, alone
-        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.server.outputs.unchanged != 'true'
         run: bun run test:e2e -- --workers=1
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
@@ -739,12 +756,12 @@ jobs:
       - name: the browser budgets hold against main's last measurement
         id: budget
         if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --needs-main
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --needs-main ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
       # Numbers that jumped are judged against main on this same runner (D-443, #1933): main's kept runs were measured on
       # other machines, and a slow one measured the projects' List at three times them with no change to the projects. A slow
       # machine slows main as much; a slower change is slower than main wherever it runs. One trial of each is not enough:
       # the same code measured twice on one runner differed by 30%. The tests that took those numbers, and no others, are run
-      # for main and for the change in turn, and the middle of each is compared (D-497). Main is the commit `api-measurements` measures as main (`ci:latency-reference`): a pull request's
+      # for main and for the change in turn, by the rule of every time main is measured beside (D-497, D-505). Main is the commit `api-measurements` measures as main (`ci:latency-reference`): a pull request's
       # base, a queue entry's group base, a push the last commit whose push passed these measurements, so a regression that
       # reached main is still measured against the code before it. Only a run whose numbers jumped pays for these steps.
       - name: the last commit whose push passed these measurements
@@ -777,11 +794,11 @@ jobs:
         run: bun install --frozen-lockfile
       - name: the browser budgets hold against main measured in turn on this runner
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
       # The numbers themselves, when they held: main's push of the commit a queue entry measured takes them from here (D-472).
       # Not those of a machine so slow that main was measured beside it, which no history holds (D-443).
       - name: keep the numbers this leg took
-        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'
+        if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.server.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-measurements-${{ matrix.project }}-${{ matrix.shard }}

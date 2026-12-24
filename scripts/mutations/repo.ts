@@ -244,12 +244,20 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
+    id: 'browser-measurements-a-push-measures-the-server-alone',
+    why: 'main’s push of a change to the server measures its cold load alone, and the baseline of every other number is not made (D-505)',
+    file: '.github/workflows/ci.yml',
+    find: "steps.unchanged.outputs.unchanged != 'true' && github.event_name != 'push'",
+    replace: "steps.unchanged.outputs.unchanged != 'true'",
+    tests: ['scripts/browser-measurement.test.ts'],
+  },
+  {
     id: 'browser-measurements-alone-on-every-worker',
     why: 'the measurements run apart from the suite but on every worker, competing with each other for the runner (D-227)',
     file: '.github/workflows/ci.yml',
-    find: "steps.unchanged.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=1",
+    find: "steps.server.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=1",
     replace:
-      "steps.unchanged.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=2",
+      "steps.server.outputs.unchanged != 'true'\n        run: bun run test:e2e -- --workers=2",
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {

@@ -87,7 +87,6 @@ interface Props {
   readonly value: string;
   readonly input: RefObject<RichInput | null>;
   readonly hidden: boolean;
-  readonly autoFocus: boolean;
   readonly label: string;
   readonly description: string;
   readonly placeholder: string;
@@ -863,7 +862,6 @@ export const RichEditor = (props: Props): React.JSX.Element => {
     };
     externalUpdate.current = updateExternal;
     view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
-    if (current.current.autoFocus && !current.current.hidden) view.focus();
     current.current.onReady();
     return (): void => {
       current.current.input.current = null;

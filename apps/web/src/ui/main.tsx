@@ -41,6 +41,13 @@ export const MainFocus = createContext<MainFocusState>({
  */
 export const keepFocusFor: { current: string | null } = { current: null };
 
+/**
+ * The address whose own field keeps the focus in any window, a narrow one too: a page just made to be written in (a new channel,
+ * #2550). It holds while that is the address, since more than one part may ask (`Main` as it mounts, the frame, the sidebar's
+ * overlay as it closes), and ends with the next one.
+ */
+export const fieldFocusFor: { current: string | null } = { current: null };
+
 /** On a heading a page focuses as what it opened: `takeFocus` leaves the focus there. */
 export const KEEPS_FOCUS = 'data-keeps-focus';
 
@@ -54,12 +61,14 @@ export const KEEPS_FOCUS = 'data-keeps-focus';
 export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void => {
   const kept = keepFocusFor.current;
   keepFocusFor.current = null;
+  const fieldAsked = fieldFocusFor.current === window.location.pathname;
+  if (!fieldAsked) fieldFocusFor.current = null;
   if (main === null) return;
   if (kept !== null && kept === window.location.pathname) return;
   const current = document.activeElement;
   if (current !== null && current !== main && main.contains(current)) {
     // A heading the new page put focus on says what was opened, and opens no keyboard: it keeps it in any window (#2367).
-    if (keepsField || current.hasAttribute(KEEPS_FOCUS)) return;
+    if (keepsField || fieldAsked || current.hasAttribute(KEEPS_FOCUS)) return;
   }
   main.focus();
 };

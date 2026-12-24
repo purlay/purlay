@@ -42,7 +42,7 @@ import { GroupFace } from '../../ui/group-face';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
-import { focusHome } from '../../ui/dialog';
+import { focusHome } from '../../ui/focus-home';
 import { Kbd, keyHintsClasses } from '../../ui/kbd';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';

@@ -82,7 +82,6 @@ const mount = (value = '', overrides: Partial<ComponentProps<typeof RichEditor>>
     value,
     input,
     hidden: false,
-    autoFocus: true,
     label: 'Write a message',
     description: 'hints',
     placeholder: 'Write here',
@@ -99,7 +98,9 @@ const mount = (value = '', overrides: Partial<ComponentProps<typeof RichEditor>>
     onKeyDown: (): void => undefined,
     onPaste: (): void => undefined,
     onUseSource: fallback,
-    onReady: (): void => undefined,
+    onReady: (): void => {
+      input.current?.focus();
+    },
     bounds: (line) => ({ minimum: line, maximum: line * 10 }),
     className: 'min-w-0 flex-1 overflow-y-auto',
     ...overrides,

@@ -27,7 +27,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
-import { openerOf } from '../../ui/dialog';
+import { openerOf } from '../../ui/focus-home';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';

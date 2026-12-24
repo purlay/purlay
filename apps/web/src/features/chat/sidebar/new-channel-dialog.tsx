@@ -17,6 +17,7 @@ import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { Icon } from '../../../components/icon';
 import { Dialog } from '../../../ui/dialog';
+import { fieldFocusFor } from '../../../ui/main';
 import { TextField } from '../../../ui/text-field';
 import { useWorkspace } from '../../shell/workspace';
 import { CHANNEL_NAME_MAX } from '@purlay/types';
@@ -76,7 +77,10 @@ export const NewChannelDialog = ({
         ...(secret ? { type: 'private' as const } : {}),
       });
       change(false);
-      navigate(href('channel', { slug: workspace.slug, channelId: channel.id }));
+      const address = href('channel', { slug: workspace.slug, channelId: channel.id });
+      // The first message is what comes next, on a phone too.
+      fieldFocusFor.current = address;
+      navigate(address);
     } catch (failure) {
       setBusy(false);
       if (isApiError(failure) && failure.code === 'CHANNEL_NAME_TAKEN') {

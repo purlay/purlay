@@ -1,9 +1,9 @@
 /** Which focus a navigation takes for `<main>` and which it leaves: a new page's own field or heading (#697, #2367). */
 import { installDom } from '../testing/dom';
-import { describe, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { expectFocusOn } from '../testing/focus';
-import { KEEPS_FOCUS, takeFocus } from './main';
+import { fieldFocusFor, KEEPS_FOCUS, takeFocus } from './main';
 
 installDom();
 
@@ -38,5 +38,19 @@ describe('takeFocus', () => {
     heading.focus();
     takeFocus(main, false);
     expectFocusOn(heading);
+  });
+
+  test('leaves the field of an address it was asked for, however often it is asked there, and no longer', () => {
+    const { main, field } = page();
+    fieldFocusFor.current = window.location.pathname;
+    field.focus();
+    takeFocus(main, false);
+    takeFocus(main, false);
+    expectFocusOn(field);
+
+    fieldFocusFor.current = '/somewhere/else';
+    takeFocus(main, false);
+    expectFocusOn(main);
+    expect(fieldFocusFor.current).toBeNull();
   });
 });

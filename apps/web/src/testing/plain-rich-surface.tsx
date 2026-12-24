@@ -74,12 +74,11 @@ export const PlainRichSurface = (props: Props): React.JSX.Element => {
   const made = useRef(props);
   made.current = props;
   useEffect(() => {
-    const { input, onReady, autoFocus } = made.current;
+    const { input, onReady } = made.current;
     if (field.current === null) return;
     input.current = handleOver(field.current, (text, caret) => {
       made.current.onChange(text, { start: caret, end: caret });
     });
-    if (autoFocus) field.current.focus();
     onReady();
     return (): void => {
       input.current = null;

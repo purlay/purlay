@@ -8,7 +8,8 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { cn } from '../../../ui/cn';
-import { firstControl, openerOf } from '../../../ui/dialog';
+import { firstControl } from '../../../ui/dialog';
+import { openerOf } from '../../../ui/focus-home';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';

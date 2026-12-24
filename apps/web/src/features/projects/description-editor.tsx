@@ -387,7 +387,6 @@ export const DescriptionEditor = ({
         value={value}
         input={input}
         hidden={false}
-        autoFocus={false}
         label={label}
         description={describedBy ?? ''}
         placeholder={placeholder}

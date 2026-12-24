@@ -163,7 +163,7 @@ for (const width of [320, 390]) {
   });
 }
 
-test('in a window too low for it,the top of an empty channel can still be scrolled to', async ({
+test('in a window too low for it, the top of an empty channel can still be scrolled to', async ({
   newcomer,
 }) => {
   const owner = await newcomer('low-owner');

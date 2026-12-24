@@ -4,6 +4,8 @@
 limit still five an hour, now counted in the database. §2 and §3 are replaced: one verified address is one
 account, and a GitHub sign-in is no longer refused because an email account has the address.
 
+*Amended by D-504:* a link into an account with two-step verification on is spent and then asks for the code; the session follows it.
+
 **Context.** D-11 kept magic links for Phase 2 and D-38 fixed the anchor they resolve against:
 `users.email`, the GitHub account's primary verified address, `NOT NULL UNIQUE`. D-5 named the risk —
 "same email via two providers, therefore the same person" is a classic account takeover — and the issue

@@ -18,8 +18,15 @@ export const TWO_FACTOR_FAILURES_BEFORE_LOCK = 10;
 export const TWO_FACTOR_LOCK_MINUTES = 15;
 
 /**
- * `POST /auth/sign-in/email`'s answer, as far as the client reads it: `twoFactorRedirect` is `true` when the
- * password was right and the account asks for its second step — no session yet, only the challenge's cookie.
+ * Wrong codes an account may be sent on an open session — to turn the step off, or for new backup codes — in a
+ * window of `TWO_FACTOR_LOCK_MINUTES`, whichever clients send them (D-504). Apart from the sign-in's own lock.
+ */
+export const TWO_FACTOR_CHANGE_FAILURES = 10;
+
+/**
+ * `POST /auth/sign-in/email`'s answer, as far as the client reads it, and `POST /auth/email/consume`'s where it has
+ * a body (D-504): `twoFactorRedirect` is `true` when the password or the link was right and the account asks for its
+ * second step — no session yet, only the challenge's cookie.
  */
 export const PasswordSignInAnswer = Type.Object({
   twoFactorRedirect: Type.Optional(Type.Boolean()),

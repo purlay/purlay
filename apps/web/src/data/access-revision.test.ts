@@ -85,7 +85,7 @@ describe('content access tickets', () => {
         anApi({
           signOut: () => Promise.resolve(),
           eraseAccount: () => Promise.resolve(),
-          consumeEmailSignIn: () => Promise.resolve(),
+          consumeEmailSignIn: () => Promise.resolve('signed-in' as const),
         }),
         client,
       );

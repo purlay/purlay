@@ -4,7 +4,7 @@
  * for a spec and stopped after it. One place for it, since two specs that each started their own would
  * each be the one that forgot a change to the other (`CONTRIBUTING.md` §6.1).
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -90,6 +90,25 @@ export const startFresh = async (port: number, secure = false): Promise<FreshSer
     );
   }
   return { manifest: JSON.parse(readFileSync(file, 'utf8')) as Manifest, stop };
+};
+
+/**
+ * Runs one statement on the scratch database of the fresh server at `port`, through Bun's own client: the browser suite
+ * holds no database connection of its own.
+ */
+export const onFreshDatabase = (port: number, statement: string): void => {
+  const url = new URL(
+    process.env['DATABASE_URL'] ?? 'postgres://purlay:purlay@localhost:5432/postgres',
+  );
+  url.pathname = `/purlay_e2e_fresh_${String(port)}`;
+  execFileSync(
+    'bun',
+    ['--no-env-file', '-e', `await Bun.sql.unsafe(${JSON.stringify(statement)});`],
+    {
+      cwd: join(import.meta.dirname, '../../..'),
+      env: { ...process.env, DATABASE_URL: url.toString() },
+    },
+  );
 };
 
 /** A letter as the relay took it: who it went to and its text, the encoding of the transport undone. */

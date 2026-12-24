@@ -229,19 +229,20 @@ describe('integration: two-step verification required of an account with a passw
       cookie,
       body: { password: PASSWORD },
     });
-    const key = keyOf(((await started.json()) as { totpURI: string }).totpURI);
+    const { totpURI, backupCodes } = (await started.json()) as {
+      totpURI: string;
+      backupCodes: string[];
+    };
     const confirmed = await request(optional, 'POST', '/auth/two-factor/verify-totp', {
       cookie,
-      body: { code: codeAt(key, systemClock.now().getTime()) },
+      body: { code: codeAt(keyOf(totpURI), systemClock.now().getTime()) },
     });
     expect(confirmed.status).toBe(200);
 
     const server = aServer(REQUIRED);
     expect((await request(server, 'GET', '/api/workspaces', { cookie })).status).toBe(200);
-    const off = await request(server, 'POST', '/auth/two-factor/disable', {
-      cookie,
-      body: { password: PASSWORD },
-    });
+    const body = { password: PASSWORD, code: backupCodes[0] };
+    const off = await request(server, 'POST', '/auth/two-factor/disable', { cookie, body });
     expect([off.status, await codeOf(off)]).toEqual([403, 'TWO_FACTOR_REQUIRED']);
     const still = await db
       .selectFrom('users')
@@ -250,10 +251,7 @@ describe('integration: two-step verification required of an account with a passw
       .executeTakeFirstOrThrow();
     expect(still.two_factor_enabled).toBe(true);
     // Optional again, it may go.
-    const gone = await request(optional, 'POST', '/auth/two-factor/disable', {
-      cookie,
-      body: { password: PASSWORD },
-    });
+    const gone = await request(optional, 'POST', '/auth/two-factor/disable', { cookie, body });
     expect(gone.status).toBe(200);
   });
 

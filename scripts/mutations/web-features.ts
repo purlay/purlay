@@ -2309,7 +2309,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'sign-in-link-invitation-dropped',
     why: 'somebody invited signs in by email and lands on an empty home, the invitation lost',
     file: 'apps/web/src/features/sign-in/email-sign-in-screen.tsx',
-    find: '      if (link.invitation !== null) keepInvitation(link.invitation, ports);\n',
+    find: '  if (link.invitation !== null) keepInvitation(link.invitation, ports);\n',
     replace: '',
     tests: ['apps/web/src/features/sign-in/email-sign-in.test.tsx'],
   },

@@ -7,10 +7,8 @@
  *
  * Its own server and scratch database (`fresh.ts`); run once, light and wide.
  */
-import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { portFor, startFresh, type FreshServer } from './fresh';
+import { onFreshDatabase, portFor, startFresh, type FreshServer } from './fresh';
 import { skipReleaseNotes } from './support';
 
 const PORT = portFor(160);
@@ -30,25 +28,6 @@ test.beforeAll(async ({}, info) => {
 test.afterAll(() => {
   fresh?.stop();
 });
-
-/**
- * Runs one statement on this spec's own scratch database, as the fresh server names it (`fresh-server.ts`), through
- * Bun's own client: the browser suite holds no database connection of its own.
- */
-const onTheServersDatabase = (statement: string): void => {
-  const url = new URL(
-    process.env['DATABASE_URL'] ?? 'postgres://purlay:purlay@localhost:5432/postgres',
-  );
-  url.pathname = `/purlay_e2e_fresh_${String(PORT)}`;
-  execFileSync(
-    'bun',
-    ['--no-env-file', '-e', `await Bun.sql.unsafe(${JSON.stringify(statement)});`],
-    {
-      cwd: join(import.meta.dirname, '../../..'),
-      env: { ...process.env, DATABASE_URL: url.toString() },
-    },
-  );
-};
 
 test('an idle timeout chosen on the page signs out a session left unused, at its next action', async ({
   browser,
@@ -88,7 +67,7 @@ test('an idle timeout chosen on the page signs out a session left unused, at its
   expect((await page.request.get('/api/me')).status()).toBe(200);
 
   // Two hours pass unused: the session's own row says so, as they would have left it.
-  onTheServersDatabase(`UPDATE sessions SET last_used_at = now() - interval '2 hours'`);
+  onFreshDatabase(PORT, `UPDATE sessions SET last_used_at = now() - interval '2 hours'`);
 
   // The next action: the sign-in screen, and the server answers as to somebody signed out.
   await page.getByRole('link', { name: 'Back to Purlay' }).click();

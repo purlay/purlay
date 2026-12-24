@@ -9,7 +9,7 @@ import { act, fireEvent } from '@testing-library/react';
 import type { EmailSignInRequest } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
-import { ApiError } from '../../data/errors';
+import { ApiError, LibraryFailure } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { WORKSPACE, aSession, aSignedInApi } from '../../testing/fixtures';
@@ -63,8 +63,23 @@ const signedOut = (overrides: Partial<Api>): Api => {
     ...(overrides.consumeEmailSignIn === undefined
       ? {}
       : {
-          consumeEmailSignIn: async (token: string, invitation?: string): Promise<void> => {
-            await overrides.consumeEmailSignIn?.(token, invitation);
+          consumeEmailSignIn: async (
+            token: string,
+            invitation?: string,
+          ): Promise<'signed-in' | 'second-step'> => {
+            const reached = await overrides.consumeEmailSignIn?.(token, invitation);
+            signedIn = reached === 'signed-in';
+            return reached ?? 'signed-in';
+          },
+        }),
+    ...(overrides.verifySignInCode === undefined
+      ? {}
+      : {
+          verifySignInCode: async (input: {
+            code: string;
+            kind: 'app' | 'backup';
+          }): Promise<void> => {
+            await overrides.verifySignInCode?.(input);
             signedIn = true;
           },
         }),
@@ -311,7 +326,7 @@ describe('a sign-in link, opened', () => {
       consumeEmailSignIn: async (token, invitation) => {
         consumed.push(token);
         invitations.push(invitation);
-        await Promise.resolve();
+        return await Promise.resolve('signed-in' as const);
       },
     });
     expect(window.location.hash).toBe('');
@@ -338,7 +353,7 @@ describe('a sign-in link, opened', () => {
       `#${TOKEN}~${CHALLENGE}~${STATE}`,
       {
         previewEmailSignIn: () => Promise.resolve({ email: 'ada@example.test' }),
-        consumeEmailSignIn: () => Promise.resolve(),
+        consumeEmailSignIn: () => Promise.resolve('signed-in' as const),
       },
       'en',
       '?platform=ios',
@@ -369,7 +384,7 @@ describe('a sign-in link, opened', () => {
         `#${TOKEN}~${CHALLENGE}~${STATE}`,
         {
           previewEmailSignIn: () => Promise.resolve({ email: 'ada@example.test' }),
-          consumeEmailSignIn: () => Promise.resolve(),
+          consumeEmailSignIn: () => Promise.resolve('signed-in' as const),
         },
         'en',
         '?platform=ios',
@@ -393,7 +408,9 @@ describe('a sign-in link, opened', () => {
       const view = await open(`#${TOKEN}`, {
         previewEmailSignIn: () => Promise.resolve({ email: 'ada@example.test' }),
         consumeEmailSignIn: () =>
-          refused ? Promise.reject(new ApiError(0, 'NETWORK', 'offline')) : Promise.resolve(),
+          refused
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve('signed-in' as const),
       });
       const press = async (): Promise<void> => {
         act(() => {
@@ -417,7 +434,7 @@ describe('a sign-in link, opened', () => {
     window.sessionStorage.setItem(NATIVE_KEY, 'held');
     const view = await open(`#${TOKEN}`, {
       previewEmailSignIn: () => Promise.resolve({ email: 'ada@example.test' }),
-      consumeEmailSignIn: () => Promise.resolve(),
+      consumeEmailSignIn: () => Promise.resolve('signed-in' as const),
     });
     act(() => {
       fireEvent.click(view.getByRole('button', { name: 'Sign in' }));
@@ -480,7 +497,7 @@ describe('a sign-in link, opened', () => {
         consumeEmailSignIn: async () => {
           calls += 1;
           if (calls === 1) throw new ApiError(0, 'NETWORK', 'offline');
-          await Promise.resolve();
+          return await Promise.resolve('signed-in' as const);
         },
       },
       'tr',
@@ -537,6 +554,138 @@ describe('a sign-in link, opened', () => {
     expect(view.getByRole('note').textContent).toBe(
       'You are signed in on this page as dogancan@example.test; this link signs you in instead.',
     );
+  });
+
+  describe('an account with two-step verification on (D-504)', () => {
+    /** The link opened and pressed: the code's step, and what was asked on the way. */
+    const asked = async (
+      hash: string,
+      verifySignInCode: Api['verifySignInCode'],
+      search = '',
+      locale: 'en' | 'tr' = 'en',
+    ): Promise<{ view: Awaited<ReturnType<typeof renderApp>>; previews: () => number }> => {
+      let previews = 0;
+      const view = await open(
+        hash,
+        {
+          previewEmailSignIn: () => {
+            previews += 1;
+            return previews === 1
+              ? Promise.resolve({ email: 'ada@example.test' })
+              : Promise.reject(new ApiError(404, 'SIGN_IN_LINK_NOT_FOUND', 'spent'));
+          },
+          consumeEmailSignIn: () => Promise.resolve('second-step' as const),
+          verifySignInCode,
+        },
+        locale,
+        search,
+      );
+      await person().click(
+        view.getByRole('button', { name: locale === 'en' ? 'Sign in' : 'Oturum aç' }),
+      );
+      await settle();
+      return { view, previews: () => previews };
+    };
+
+    test('is asked for its code on the link’s own page, and only the code signs in, with the invitation', async () => {
+      const sent: { code: string; kind: 'app' | 'backup' }[] = [];
+      const { view, previews } = await asked(`#${TOKEN}.${INVITATION}`, async (input) => {
+        sent.push(input);
+        await Promise.resolve();
+      });
+      expect(view.getByRole('heading', { level: 1 }).textContent).toBe('Two-step verification');
+      expect(view.getByText('ada@example.test')).toBeDefined();
+      expectFocusOn(view.getByLabelText('Code'));
+      // Nothing is signed in yet, and what the link carried is not this tab's yet either.
+      expect(here(view)).toBe('/sign-in/email');
+      expect(window.sessionStorage.getItem(KEY)).toBeNull();
+      await expectNoAxeViolations(view.container);
+
+      await person().type(view.getByLabelText('Code'), '123456');
+      await settle();
+      expect(sent).toEqual([{ code: '123456', kind: 'app' }]);
+      expect(window.sessionStorage.getItem(KEY)).toBe(INVITATION);
+      expect(here(view)).toBe('/invite');
+      // The link was spent by then: nothing asked about it again.
+      expect(previews()).toBe(1);
+    });
+
+    test('the native application’s pair waits for the code too', async () => {
+      const { view } = await asked(
+        `#${TOKEN}~${CHALLENGE}~${STATE}`,
+        () => Promise.resolve(),
+        '?platform=ios',
+      );
+      expect(window.sessionStorage.getItem(NATIVE_KEY)).toBeNull();
+      await person().type(view.getByLabelText('Code'), '123456');
+      await settle();
+      expect(here(view)).toBe('/sign-in/native');
+    });
+
+    test('a person with no app and no backup code reads what to do, beside the backup code', async () => {
+      const { view } = await asked(`#${TOKEN}`, () => Promise.resolve());
+      const words =
+        'No backup codes left either? The server’s administrator can turn two-step verification off for you. If that is you, run admin:reset-password on the server.';
+      expect(view.queryByText(words)).toBeNull();
+      await person().click(view.getByRole('button', { name: 'Use a backup code instead' }));
+      expect(view.getByText(words)).toBeDefined();
+      await expectNoAxeViolations(view.container);
+    });
+
+    test.each([
+      'INVALID_TWO_FACTOR_COOKIE',
+      'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
+      'TOTP_NOT_ENABLED',
+      'BACKUP_CODES_NOT_ENABLED',
+    ])('a step that is over (%s) says the link is spent, and leads to a new one', async (code) => {
+      const { view } = await asked(`#${TOKEN}`, () =>
+        Promise.reject(new LibraryFailure(400, code)),
+      );
+      await person().type(view.getByLabelText('Code'), '123456');
+      await settle();
+      expect(
+        view.getByText(
+          'That took too long, or too many codes were wrong. The link works once — ask for a new one.',
+        ),
+      ).toBeDefined();
+      const back = view.getByRole('button', { name: 'Back to sign in' });
+      expectFocusOn(back);
+      await person().click(back);
+      expect(here(view)).toBe('/sign-in');
+    });
+
+    test('Start over goes to the sign-in card, in Turkish as in English', async () => {
+      const { view } = await asked(`#${TOKEN}`, () => Promise.resolve(), '', 'tr');
+      expect(view.getByRole('heading', { level: 1 }).textContent).toBe('İki adımlı doğrulama');
+      await person().click(view.getByRole('button', { name: 'Baştan başla' }));
+      expect(here(view)).toBe('/sign-in');
+    });
+
+    test('with no connection the code is not sent: focus goes to the sentence, and back to the code after', async () => {
+      const sent: string[] = [];
+      const { view } = await asked(`#${TOKEN}`, async ({ code }) => {
+        sent.push(code);
+        await Promise.resolve();
+      });
+      const connection = (up: boolean): void => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: up });
+        act(() => {
+          window.dispatchEvent(new Event(up ? 'online' : 'offline'));
+        });
+      };
+      try {
+        connection(false);
+        fireEvent.change(view.getByLabelText('Code'), { target: { value: '123456' } });
+        await settle();
+        expect(sent).toEqual([]);
+        expect(document.activeElement?.textContent).toContain('offline');
+        connection(true);
+        await settle();
+        expectFocusOn(view.getByLabelText('Code'));
+      } finally {
+        connection(true);
+      }
+    });
   });
 
   test('nobody signed in is told nothing more', async () => {

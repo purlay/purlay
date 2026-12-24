@@ -15,7 +15,7 @@ import {
   requestSignInLink,
   type SignInLinkDependencies,
 } from '../../modules/auth/magic-link';
-import { CLIENT_ADDRESS_HEADER } from '../../modules/auth/better-auth';
+import { CLIENT_ADDRESS_HEADER, type SpentLink } from '../../modules/auth/better-auth';
 import { validated } from './validate';
 
 /** `POST /auth/email` — a link asked for; `client` is the asker's address as the edge keys it. */
@@ -36,13 +36,14 @@ export const previewSignIn = async (
 
 /**
  * `POST /auth/email/consume` — the link spent and a session opened. Answers the session's cookie and
- * nothing else; the session keeps the address and the browser this server decided on.
+ * nothing else; the session keeps the address and the browser this server decided on. For an account with
+ * two-step verification on it answers the challenge's cookie instead, and says so (D-504).
  */
 export const consumeSignIn = async (
   dependencies: Pick<SignInLinkDependencies, 'database' | 'clock' | 'links'>,
   body: unknown,
   meta: { readonly userAgent?: string | undefined; readonly ipAddress?: string | undefined },
-): Promise<{ readonly setCookie: readonly string[] }> => {
+): Promise<SpentLink> => {
   const { token, invitation } = validated(EmailSignInConsume, body);
   const headers = new Headers();
   if (meta.userAgent !== undefined) headers.set('user-agent', meta.userAgent);

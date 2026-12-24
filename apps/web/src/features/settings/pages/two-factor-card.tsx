@@ -1,11 +1,12 @@
 /**
- * Two-step verification (D-236), on Sessions & account — only for an account that has a password, which is what
- * it protects; the card says that GitHub, single sign-on and a link rely on their own provider.
+ * Two-step verification (D-236), on Sessions & account — only for an account that has a password, which every
+ * change here asks for; the card says that GitHub, Google and single sign-on rely on their own provider.
  *
  * - **Turning it on**: the password first, then the key as a QR code, as text to type and as an `otpauth://`
  *   link, and a code from the app — nothing is on until that code is right. Then the backup codes, this once,
  *   with a button that copies them.
- * - **Turning it off** and **new backup codes** ask for the password each time.
+ * - **Turning it off** and **new backup codes** ask for the password and a code each time (D-504): the app's
+ *   current one, or a backup code that was not used.
  *
  * A wrong password is said on its field and a wrong code on its; a wait is told in minutes. The session in
  * this tab is the same one before and after: nothing here signs anybody out.
@@ -30,8 +31,11 @@ import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { SettingsCard, SettingsRow } from '../page';
 import { TwoFactorQr } from './two-factor-qr';
 
-/** The code's field: six digits, with room for the spaces some apps show and a paste carries, taken out. */
-const CODE_FIELD_MAX = 16;
+/** The code's field: six digits, or a backup code, with room for the spaces some apps show and a paste carries. */
+const CODE_FIELD_MAX = 32;
+
+/** As it is sent: the spaces, which are never part of a code, taken out. */
+const withoutSpaces = (code: string): string => code.replace(/\s+/g, '');
 
 /** What the password is asked for. */
 type Purpose = 'start' | 'stop' | 'codes';
@@ -53,7 +57,8 @@ const HINTS: Readonly<Record<Purpose, PlainKey>> = {
   codes: 'settings.account.twoFactor.newCodesHint',
 };
 
-const refusalOf = (caught: unknown): Said => {
+/** `wrongCode` is the step's own sentence for a code refused: what to do next differs from one to the other. */
+const refusalOf = (caught: unknown, wrongCode: PlainKey): Said => {
   if (!isLibraryFailure(caught)) return { field: 'form', key: 'settings.account.twoFactor.failed' };
   if (caught.status === 429) {
     return { field: 'form', minutes: Math.max(1, Math.ceil((caught.retryAfter ?? 60) / 60)) };
@@ -62,7 +67,7 @@ const refusalOf = (caught: unknown): Said => {
     return { field: 'password', key: 'settings.account.twoFactor.wrongPassword' };
   }
   if (caught.code === 'INVALID_CODE') {
-    return { field: 'code', key: 'settings.account.twoFactor.wrongCode' };
+    return { field: 'code', key: wrongCode };
   }
   if (caught.code === 'NETWORK') {
     return { field: 'form', key: 'settings.account.twoFactor.unreachable' };
@@ -73,6 +78,35 @@ const refusalOf = (caught: unknown): Said => {
 /** The key an `otpauth://` link carries, in groups of four, as an app's "enter a key" screen takes it. */
 const keyOf = (totpURI: string): string =>
   (new URL(totpURI).searchParams.get('secret') ?? '').replace(/(.{4})(?=.)/g, '$1 ');
+
+/** The backup codes, the one time they are shown: as the step goes on, and again when new ones are made. */
+const BackupCodes = ({
+  codes,
+  turnedOn,
+}: {
+  readonly codes: readonly string[];
+  readonly turnedOn: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-label={t('settings.account.twoFactor.codesTitle')}
+      className="flex flex-col gap-4 px-6 py-5 max-narrow:px-4 max-narrow:py-4"
+    >
+      {turnedOn && (
+        <p role="status" className="text-label text-success-text">
+          {t('settings.account.twoFactor.onNow')}
+        </p>
+      )}
+      <p className="text-body text-ink">{t('settings.account.twoFactor.codesHint')}</p>
+      <ul className="grid max-w-field grid-cols-2 gap-2 font-mono text-body text-ink max-narrow:max-w-none">
+        {codes.map((one) => (
+          <li key={one}>{one}</li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 export const TwoFactorCard = ({
   email,
@@ -113,13 +147,13 @@ export const TwoFactorCard = ({
   };
 
   /** One request at a time, its refusal said where it belongs. */
-  const attempt = async (work: () => Promise<void>): Promise<void> => {
+  const attempt = async (work: () => Promise<void>, wrongCode: PlainKey): Promise<void> => {
     setBusy(true);
     setSaid(null);
     try {
       await work();
     } catch (caught) {
-      setSaid(refusalOf(caught));
+      setSaid(refusalOf(caught, wrongCode));
     } finally {
       setBusy(false);
     }
@@ -130,27 +164,32 @@ export const TwoFactorCard = ({
   };
 
   const withPassword = async (purpose: Purpose): Promise<void> => {
+    const proof = { password, code: withoutSpaces(code) };
+    if (purpose !== 'start' && proof.code === '') {
+      setSaid({ field: 'code', key: 'settings.account.twoFactor.missingCode' });
+      return;
+    }
     await attempt(async () => {
       if (purpose === 'start') {
         go({ kind: 'scan', enrolment: await api.startTwoFactor(password) });
       } else if (purpose === 'codes') {
-        const { backupCodes } = await api.newBackupCodes(password);
+        const { backupCodes } = await api.newBackupCodes(proof);
         go({ kind: 'codes', codes: backupCodes, turnedOn: false });
       } else {
-        await api.stopTwoFactor(password);
+        await api.stopTwoFactor(proof);
         go({ kind: 'idle' });
         setDone('settings.account.twoFactor.offNow');
         await reread();
       }
-    });
+    }, 'settings.account.twoFactor.wrongProof');
   };
 
   const confirm = async (enrolment: TwoFactorEnrolment): Promise<void> => {
     await attempt(async () => {
-      await api.confirmTwoFactor(code.replace(/\s+/g, ''));
+      await api.confirmTwoFactor(withoutSpaces(code));
       go({ kind: 'codes', codes: enrolment.backupCodes, turnedOn: true });
       await reread();
-    });
+    }, 'settings.account.twoFactor.wrongCode');
   };
 
   const copyCodes = (codes: readonly string[]): void => {
@@ -217,6 +256,21 @@ export const TwoFactorCard = ({
               setSaid(null);
             }}
           />
+          {step.purpose !== 'start' && (
+            <TextField
+              label={t('settings.account.twoFactor.eitherCode')}
+              value={code}
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={CODE_FIELD_MAX}
+              {...words('code')}
+              onChange={(event) => {
+                setCode(event.target.value);
+                setSaid(null);
+              }}
+            />
+          )}
           {formProblem}
         </form>
       );
@@ -269,24 +323,7 @@ export const TwoFactorCard = ({
       );
     }
     if (step.kind === 'codes') {
-      return (
-        <section
-          aria-label={t('settings.account.twoFactor.codesTitle')}
-          className="flex flex-col gap-4 px-6 py-5 max-narrow:px-4 max-narrow:py-4"
-        >
-          {step.turnedOn && (
-            <p role="status" className="text-label text-success-text">
-              {t('settings.account.twoFactor.onNow')}
-            </p>
-          )}
-          <p className="text-body text-ink">{t('settings.account.twoFactor.codesHint')}</p>
-          <ul className="grid max-w-field grid-cols-2 gap-2 font-mono text-body text-ink max-narrow:max-w-none">
-            {step.codes.map((one) => (
-              <li key={one}>{one}</li>
-            ))}
-          </ul>
-        </section>
-      );
+      return <BackupCodes codes={step.codes} turnedOn={step.turnedOn} />;
     }
     return (
       <SettingsRow

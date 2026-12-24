@@ -53,6 +53,13 @@ export interface Http {
     schema: S,
     body: unknown,
   ) => Promise<Static<S>>;
+  /** For an endpoint that may have nothing to say: null where it answers `204`, else what satisfies `schema`. */
+  readonly requestMaybe: <S extends TSchema>(
+    method: Method,
+    path: string,
+    schema: S,
+    options?: RequestOptions,
+  ) => Promise<Static<S> | null>;
   /** For an endpoint whose answer is not read (a sign-out). */
   readonly send: (method: Method, path: string, options?: RequestOptions) => Promise<void>;
   /** A GET whose answer is text, not JSON: a file's words, read to be shown (D-210). */
@@ -208,6 +215,36 @@ export type FetchPort = (input: string, init: RequestInit) => Promise<Response>;
  */
 export const WRITE_DEADLINE_MS = 30_000;
 
+/** One upload sent, its progress told, its answer read and checked; `address` opens the request and sets its headers. */
+const uploaded = async <S extends TSchema>(
+  request: UploadRequest,
+  schema: S,
+  bytes: Blob,
+  onProgress: UploadOptions['onProgress'],
+  failure: (status: number, text: string) => ApiError,
+  address: (request: UploadRequest) => void,
+): Promise<Static<S>> =>
+  await new Promise<Static<S>>((resolve, reject) => {
+    address(request);
+    request.upload.onprogress = (event): void => {
+      if (event.lengthComputable) onProgress?.(event.loaded, event.total);
+    };
+    request.onload = (): void => {
+      try {
+        if (request.status < 200 || request.status > 299) {
+          throw failure(request.status, request.responseText);
+        }
+        resolve(answerOf(request.status, request.responseText, schema));
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    };
+    request.onerror = (): void => {
+      reject(new ApiError(0, 'NETWORK', 'The request did not reach the server.'));
+    };
+    request.send(bytes);
+  });
+
 export const createHttp = (
   fetchFn: FetchPort,
   // Looked up when an upload is made, not when the client is: the build prerenders with no window.
@@ -353,6 +390,15 @@ export const createHttp = (
       const { status, text } = await libraryCall(path, body);
       return answerOf(status, text, schema);
     },
+    requestMaybe: async <S extends TSchema>(
+      method: Method,
+      path: string,
+      schema: S,
+      options: RequestOptions = {},
+    ): Promise<Static<S> | null> => {
+      const { status, text } = await call(method, path, options);
+      return status === 204 ? null : answerOf(status, text, schema);
+    },
     send: async (method: Method, path: string, options: RequestOptions = {}): Promise<void> => {
       await call(method, path, options);
     },
@@ -375,30 +421,12 @@ export const createHttp = (
       bytes: Blob,
       { query, onProgress, activity }: UploadOptions,
     ): Promise<Static<S>> =>
-      await new Promise<Static<S>>((resolve, reject) => {
-        const request = newUpload();
+      await uploaded(newUpload(), schema, bytes, onProgress, failure, (request) => {
         request.open('POST', withQuery(path, query));
         request.setRequestHeader('accept', 'application/json');
         request.setRequestHeader('content-type', 'application/octet-stream');
         for (const [name, value] of Object.entries(activityHeaders(activity)))
           request.setRequestHeader(name, value);
-        request.upload.onprogress = (event): void => {
-          if (event.lengthComputable) onProgress?.(event.loaded, event.total);
-        };
-        request.onload = (): void => {
-          try {
-            if (request.status < 200 || request.status > 299) {
-              throw failure(request.status, request.responseText);
-            }
-            resolve(answerOf(request.status, request.responseText, schema));
-          } catch (error) {
-            reject(error instanceof Error ? error : new Error(String(error)));
-          }
-        };
-        request.onerror = (): void => {
-          reject(new ApiError(0, 'NETWORK', 'The request did not reach the server.'));
-        };
-        request.send(bytes);
       }),
   };
 };

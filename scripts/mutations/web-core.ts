@@ -703,9 +703,9 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'guest-ticket-link-signin-not-notified',
     why: 'A successful identity cache clear notifies mounted optimistic content after removing its old resources.',
     file: 'apps/web/src/data/actions.ts',
-    find: '    signInByLink: async (token, invitation): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n',
+    find: "    signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> => {\n      await settleHeldWrites(client);\n      const reached = await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n      return reached;\n    },\n",
     replace:
-      '    signInByLink: async (token, invitation): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      forgetPersonalData(storage);\n    },\n',
+      "    signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> => {\n      await settleHeldWrites(client);\n      const reached = await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      forgetPersonalData(storage);\n      return reached;\n    },\n",
     tests: ['apps/web/src/data/access-revision.test.ts'],
   },
   {

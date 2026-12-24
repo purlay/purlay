@@ -15,7 +15,7 @@ import { fixedClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
 import { aRecordingLogger, aRecordingOutbox, NOW } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
-import type { SignInLinks } from './better-auth';
+import type { SignInLinks, SpentLink } from './better-auth';
 import { attempt } from '../../testing/attempt';
 import { consumeSignInLink, requestSignInLink } from './magic-link';
 
@@ -167,9 +167,9 @@ describe('integration: spending a link, as decided', () => {
       google: false,
       outbox: aRecordingOutbox(),
       issue: () => Promise.resolve(),
-      spend: (token): Promise<readonly string[]> => {
+      spend: (token): Promise<SpentLink> => {
         asked.push(token);
-        return Promise.resolve(['a-session-cookie']);
+        return Promise.resolve({ setCookie: ['a-session-cookie'], secondStep: false });
       },
     };
   };
@@ -202,6 +202,7 @@ describe('integration: spending a link, as decided', () => {
       // The control: a proven account's link is handed to the library.
       expect(await consumeSignInLink(dependencies, proven, new Headers())).toEqual({
         setCookie: ['a-session-cookie'],
+        secondStep: false,
       });
       expect(library.asked).toEqual([proven]);
     });
@@ -291,9 +292,9 @@ describe('integration: an account single sign-on is linked to is signed into by 
         google: false,
         outbox: aRecordingOutbox(),
         issue: () => Promise.resolve(),
-        spend: (token): Promise<readonly string[]> => {
+        spend: (token): Promise<SpentLink> => {
           library.asked.push(token);
-          return Promise.resolve(['a-session-cookie']);
+          return Promise.resolve({ setCookie: ['a-session-cookie'], secondStep: false });
         },
       };
       const token = 'c'.repeat(64);
@@ -404,9 +405,9 @@ describe('integration: an account Google made is told to use Google (D-251)', ()
         google: true,
         outbox: aRecordingOutbox(),
         issue: () => Promise.resolve(),
-        spend: (token): Promise<readonly string[]> => {
+        spend: (token): Promise<SpentLink> => {
           library.asked.push(token);
-          return Promise.resolve(['a-session-cookie']);
+          return Promise.resolve({ setCookie: ['a-session-cookie'], secondStep: false });
         },
       };
       const token = 'd'.repeat(64);

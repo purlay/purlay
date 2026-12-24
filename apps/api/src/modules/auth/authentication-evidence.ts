@@ -191,12 +191,18 @@ export const copyWorkspaceAuthenticationAssurances = async (
 const primaryChallengeKey = async (identifier: string): Promise<string> =>
   `native-primary-2fa:${await tokenDigest(identifier)}`;
 
+/** What a second step may follow (D-236, D-504): the password, or the link sent to the account's address. */
+export interface SecondStepPrimary {
+  readonly method: 'password' | 'email_link';
+  readonly authenticatedAt: Date;
+}
+
 /** Native verification.value remains its user ID; primary proof has its own hashed, expiring record. */
 export const rememberSecondFactorPrimary = async (
   executor: Executor,
   identifier: string,
   userId: string,
-  authenticatedAt: Date,
+  primary: SecondStepPrimary,
   expiresAt: Date,
 ): Promise<void> => {
   await executor
@@ -205,9 +211,9 @@ export const rememberSecondFactorPrimary = async (
       id: crypto.randomUUID(),
       identifier: await primaryChallengeKey(identifier),
       value: JSON.stringify({
-        method: 'password',
+        method: primary.method,
         userId,
-        authenticatedAt: authenticatedAt.toISOString(),
+        authenticatedAt: primary.authenticatedAt.toISOString(),
       }),
       expires_at: expiresAt,
     })
@@ -240,7 +246,7 @@ export const consumeSecondFactorPrimary = async (
     typeof value !== 'object' ||
     value === null ||
     !('method' in value) ||
-    value.method !== 'password' ||
+    (value.method !== 'password' && value.method !== 'email_link') ||
     !('userId' in value) ||
     value.userId !== userId ||
     !('authenticatedAt' in value) ||
@@ -249,5 +255,5 @@ export const consumeSecondFactorPrimary = async (
     return undefined;
   const authenticatedAt = new Date(value.authenticatedAt);
   if (!Number.isFinite(authenticatedAt.getTime())) return undefined;
-  return { method: 'password', authenticatedAt };
+  return { method: value.method, authenticatedAt };
 };

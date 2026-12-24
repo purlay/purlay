@@ -22,9 +22,8 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     id: 'enrolment-gate-lifted-before-codes-seen',
     why: 'the backup codes vanish the moment the second step is on, before the person could keep them (D-239)',
     file: 'apps/web/src/features/settings/pages/two-factor-card.tsx',
-    find: "      await api.confirmTwoFactor(code.replace(/\\s+/g, ''));\n",
-    replace:
-      "      await api.confirmTwoFactor(code.replace(/\\s+/g, ''));\n      onTurnedOn?.();\n",
+    find: '      await api.confirmTwoFactor(withoutSpaces(code));\n',
+    replace: '      await api.confirmTwoFactor(withoutSpaces(code));\n      onTurnedOn?.();\n',
     tests: ['apps/web/src/features/session/two-factor-enrolment.test.tsx'],
   },
   {

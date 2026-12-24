@@ -197,6 +197,23 @@ describe('a failure', () => {
   });
 });
 
+describe('an answer that may have nothing to say', () => {
+  test('is null for a 204, what satisfies the schema otherwise, and a failure as any other', async () => {
+    const nothing = http(() => new Response(null, { status: 204 }));
+    expect(await nothing.client.requestMaybe('POST', '/x', Thing, { body: {} })).toBeNull();
+    const something = http(() => answer(200, { id: 'a' }));
+    expect(await something.client.requestMaybe('POST', '/x', Thing)).toEqual({ id: 'a' });
+    const unread = http(() => answer(200, { id: 7 }));
+    expect(
+      await unread.client.requestMaybe('POST', '/x', Thing).catch((e: unknown) => e),
+    ).toMatchObject({ code: 'MALFORMED' });
+    const refused = http(() => answer(401, { error: { code: 'UNAUTHENTICATED', message: 'no' } }));
+    expect(
+      await refused.client.requestMaybe('POST', '/x', Thing).catch((e: unknown) => e),
+    ).toMatchObject({ code: 'UNAUTHENTICATED' });
+  });
+});
+
 describe('send', () => {
   test('does not read the answer, but still reports a failure', async () => {
     const ok = http(() => new Response(null, { status: 204 }));

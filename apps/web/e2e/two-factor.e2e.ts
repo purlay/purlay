@@ -10,7 +10,7 @@
  */
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { codeFor } from './authenticator';
-import { portFor, startFresh, type FreshServer } from './fresh';
+import { onFreshDatabase, portFor, startFresh, type FreshServer } from './fresh';
 import { skipReleaseNotes } from './support';
 
 const PORT = portFor(90);
@@ -115,7 +115,8 @@ test('the administrator turns it on, and then signs in with the password and a c
   // The app's code is sent by its last digit, with no press.
   await signingIn.getByLabel('Code').fill(codeFor(shownKey, 5));
   await expect(answerIn(signingIn)).toBeVisible();
-  await signingIn.getByLabel('Code').fill(codeFor(shownKey));
+  // The next period's, which the server takes already: this one's turned the step on, and a code is used once.
+  await signingIn.getByLabel('Code').fill(codeFor(shownKey, 1));
   await expect(signingIn).not.toHaveURL(/\/sign-in/);
   expect((await signingIn.request.get('/api/me')).status()).toBe(200);
   await signingIn.context().close();
@@ -146,6 +147,11 @@ for (const viewport of [
     if (fresh === null || authenticatorKey === '') throw new Error('it was never turned on');
     // The codes asked for just before are counted too: a person would not type five in ten seconds.
     await new Promise((resolve) => setTimeout(resolve, CODE_WINDOW_MS));
+    // No code was used yet of the periods to come: as a new key leaves the row, with the key it had.
+    onFreshDatabase(
+      PORT,
+      `UPDATE two_factors SET secret = secret || 'x'; UPDATE two_factors SET secret = left(secret, -1)`,
+    );
     const context = await browser.newContext({ baseURL: fresh.manifest.origin, viewport });
     await skipReleaseNotes(context);
     const page = await context.newPage();

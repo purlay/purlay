@@ -336,10 +336,12 @@ keeps a row here per person who began to turn it on, under Purlay's names (`crea
   sign-in, and beginning again replaces its key.
 - **The lockout is the library's.** `failed_verification_count` counts wrong codes in a row at sign-in, across
   challenges and kinds of code; at ten, `locked_until` is fifteen minutes on, and a right code resets both.
-- **One row a person** (`two_factors_user_key`), `ON DELETE CASCADE`; turning it off deletes the row, and so do
-  erasure and the server's `admin:reset-password`.
+- **A code used once on an open session** (D-504). `last_assurance_counter` is the last period of the app a code was used
+  for; turning the step off and new backup codes take only a later one.
+- **One row a person** (`two_factors_user_key`), `ON DELETE CASCADE`; turning it off deletes the row, whether the person or
+  an administrator does it, and so do erasure and the server's `admin:reset-password`.
 
-The challenge a right password opens is a row of `verifications` (`2fa-` and a random id, its `value` the user's
+The challenge a right password or a mailed link opens is a row of `verifications` (`2fa-` and a random id, its `value` the user's
 id, with a `2fa-attempts-` row beside it counting that challenge's codes), for ten minutes. Instance-wide; never
 exported.
 
@@ -4401,7 +4403,7 @@ is a workspace's, with its workspace required; the server's settings belong to n
 trail of their own, append-only on the same terms (I-9). It says who, which setting and when — the
 action names both (`server.github_connected`, `server.github_disconnected`, `server.smtp_connected`,
 `server.smtp_disconnected`, `server.sign_up_changed`, `server.workspace_creators_changed`, `server.account_suspended` and
-`server.account_restored` (with `target_user_id`, whose account, D-233), `account.export_requested` and
+`server.account_restored` (with `target_user_id`, whose account, D-233), `server.two_factor_turned_off` (the same, D-504), `account.export_requested` and
 `account.export_downloaded` (a person's export of their own data, the person as actor and `target_user_id`, D-241), `server.admin_password_reset`, written by
 `bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), `account.password_set`, written when a person gives their own account its first password (D-481; the same two), and `server.workspace_purged`
 (with `target_workspace_id`, written by `purge:workspaces` with no actor once a deleted workspace's content is gone,

@@ -367,7 +367,7 @@ describe('signing out', () => {
         },
         consumeEmailSignIn: () => {
           asked.push('sign in');
-          return Promise.resolve();
+          return Promise.resolve('signed-in' as const);
         },
       }),
       client,
@@ -406,25 +406,30 @@ describe('erasing one’s own account (D-139 §5)', () => {
 });
 
 describe('signing in by a link (D-138 §4)', () => {
-  test('spends it, then forgets whoever this page held: the cache, and the drafts kept by conversation', async () => {
-    const { client } = world();
-    client.setQueryData(keys.me, { user, memberships: [] });
-    const storage = memoryStorage({ 'purlay.draft.a': 'theirs', 'purlay.theme': 'dark' });
-    const spent: string[] = [];
-    await createActions(
-      anApi({
-        consumeEmailSignIn: (token) => {
-          spent.push(token);
-          return Promise.resolve();
-        },
-      }),
-      client,
-      storage,
-    ).signInByLink('a'.repeat(64));
-    expect(spent).toEqual(['a'.repeat(64)]);
-    expect(client.getQueryCache().getAll()).toHaveLength(0);
-    expect(Object.keys(storage.data)).toEqual(['purlay.theme']);
-  });
+  // The second step still to come changes nothing here (D-504): the cookie of whoever was here is gone with the link.
+  test.each(['signed-in', 'second-step'] as const)(
+    'spends it (%s), then forgets whoever this page held: the cache, and the drafts kept by conversation',
+    async (reached) => {
+      const { client } = world();
+      client.setQueryData(keys.me, { user, memberships: [] });
+      const storage = memoryStorage({ 'purlay.draft.a': 'theirs', 'purlay.theme': 'dark' });
+      const spent: string[] = [];
+      const answered = await createActions(
+        anApi({
+          consumeEmailSignIn: (token) => {
+            spent.push(token);
+            return Promise.resolve(reached);
+          },
+        }),
+        client,
+        storage,
+      ).signInByLink('a'.repeat(64));
+      expect(answered).toBe(reached);
+      expect(spent).toEqual(['a'.repeat(64)]);
+      expect(client.getQueryCache().getAll()).toHaveLength(0);
+      expect(Object.keys(storage.data)).toEqual(['purlay.theme']);
+    },
+  );
 
   test('a refused link forgets nothing', async () => {
     const { client } = world();

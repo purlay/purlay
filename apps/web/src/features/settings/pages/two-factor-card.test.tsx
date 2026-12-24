@@ -1,8 +1,8 @@
 /**
  * Two-step verification on Sessions & account (D-236), through the real frame at the page's address: drawn only
  * for an account with a password; turned on by the password, then a code from the app, after which the backup
- * codes are shown once and copied; turned off and new backup codes by the password; each refusal said where it
- * belongs; and the accessibility audit at every step.
+ * codes are shown once and copied; turned off and new backup codes by the password and a code (D-504); each
+ * refusal said where it belongs; and the accessibility audit at every step.
  */
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
@@ -36,6 +36,8 @@ const ENROLMENT: TwoFactorEnrolment = {
     'otpauth://totp/Purlay%20(purlay.test):admin%40example.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Purlay+(purlay.test)&digits=6&period=30',
   backupCodes: Array.from({ length: 10 }, (_, n) => `code${String(n)}-abcde`),
 };
+
+const EITHER_CODE = 'Code from the app, or a backup code';
 
 const signIn = (overrides: Partial<MySignIn> = {}): MySignIn => ({
   email: 'admin@example.test',
@@ -88,7 +90,7 @@ describe('two-step verification', () => {
     expect(here.getByText('Off')).toBeDefined();
     expect(
       here.getByText(
-        'It protects your password. Signing in with GitHub, Google, single sign-on or an emailed link relies on that provider’s own security.',
+        'Signing in with GitHub, Google or single sign-on does not ask for a code: it relies on that provider’s own security.',
       ),
     ).toBeDefined();
     expect(here.getByRole('button', { name: 'Turn on…' })).toBeDefined();
@@ -170,13 +172,13 @@ describe('two-step verification', () => {
     expect(reads).toBeGreaterThan(1);
   });
 
-  test('when on: turning it off takes the password, and says so', async () => {
+  test('when on: turning it off takes the password and a code, and says so', async () => {
     let enabled = true;
-    const sent: string[] = [];
+    const sent: { password: string; code: string }[] = [];
     const view = await open({
       mySignIn: () => Promise.resolve(signIn({ twoFactor: enabled })),
-      stopTwoFactor: (password) => {
-        sent.push(password);
+      stopTwoFactor: (proof) => {
+        sent.push(proof);
         enabled = false;
         return Promise.resolve();
       },
@@ -185,14 +187,54 @@ describe('two-step verification', () => {
     expect(here.getByText('On')).toBeDefined();
     await press(here, 'Turn off…');
     expect(
-      here.getByText('Confirm with your password. Your password alone will sign you in again.'),
+      here.getByText(
+        'Confirm with your password and a code. After this, signing in no longer asks for a code.',
+      ),
     ).toBeDefined();
+    await expectNoAxeViolations(view.container);
     await typeInto(here, 'Your password', 'the right one 123');
+    await typeInto(here, EITHER_CODE, ' 123 456 ');
     await press(here, 'Continue');
-    expect(sent).toEqual(['the right one 123']);
+    expect(sent).toEqual([{ password: 'the right one 123', code: '123456' }]);
     expect(here.getByRole('status').textContent).toBe('Two-step verification is off.');
     expect(here.getByText('Off')).toBeDefined();
     await expectNoAxeViolations(view.container);
+  });
+
+  test('no code sent asks for one on its field, without asking the server; turning it on asks for none', async () => {
+    const sent: string[] = [];
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ twoFactor: true })),
+      stopTwoFactor: ({ code }) => {
+        sent.push(code);
+        return Promise.reject(new LibraryFailure(400, 'INVALID_CODE'));
+      },
+    });
+    const here = card(view);
+    await press(here, 'Turn off…');
+    await typeInto(here, 'Your password', 'the right one 123');
+    await typeInto(here, EITHER_CODE, '  ');
+    await press(here, 'Continue');
+    expect(here.getByText('Enter the code.')).toBeDefined();
+    expect(sent).toEqual([]);
+
+    // Wrong and used already are one answer of the server's: the sentence names both, and what to do.
+    await typeInto(here, EITHER_CODE, 'abcde-fghij');
+    await press(here, 'Continue');
+    expect(sent).toEqual(['abcde-fghij']);
+    expect(
+      here.getByText(
+        'That code is not right, or it was used already. Wait for the app’s next code, or use another backup code.',
+      ),
+    ).toBeDefined();
+    expect(here.getByLabelText(EITHER_CODE).getAttribute('aria-invalid')).toBe('true');
+    expect(here.getByLabelText('Your password').hasAttribute('aria-invalid')).toBe(false);
+    await expectNoAxeViolations(view.container);
+    view.unmount();
+
+    const off = await open({ mySignIn: () => Promise.resolve(signIn()) });
+    await press(card(off), 'Turn on…');
+    expect(card(off).queryByLabelText(EITHER_CODE)).toBeNull();
   });
 
   test('required by the server (D-239): on, it is not offered to be turned off, and says why', async () => {
@@ -209,18 +251,24 @@ describe('two-step verification', () => {
     await expectNoAxeViolations(view.container);
   });
 
-  test('when on: new backup codes take the password, and are shown once without calling it newly on', async () => {
+  test('when on: new backup codes take the password and a code, and are shown once without calling it newly on', async () => {
+    const sent: { password: string; code: string }[] = [];
     const view = await open({
       mySignIn: () => Promise.resolve(signIn({ twoFactor: true })),
-      newBackupCodes: () => Promise.resolve({ backupCodes: ['fresh-00001', 'fresh-00002'] }),
+      newBackupCodes: (proof) => {
+        sent.push(proof);
+        return Promise.resolve({ backupCodes: ['fresh-00001', 'fresh-00002'] });
+      },
     });
     const here = card(view);
     await press(here, 'New backup codes…');
     expect(
-      here.getByText('Confirm with your password. Your old backup codes stop working.'),
+      here.getByText('Confirm with your password and a code. Your old backup codes stop working.'),
     ).toBeDefined();
     await typeInto(here, 'Your password', 'the right one 123');
+    await typeInto(here, EITHER_CODE, 'abcde-fghij');
     await press(here, 'Continue');
+    expect(sent).toEqual([{ password: 'the right one 123', code: 'abcde-fghij' }]);
     const shown = within(here.getByRole('region', { name: 'Backup codes' }));
     expect(shown.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'fresh-00001',
@@ -240,6 +288,7 @@ describe('two-step verification', () => {
     const here = card(view);
     await press(here, 'New backup codes…');
     await typeInto(here, 'Your password', 'the right one 123');
+    await typeInto(here, EITHER_CODE, '123456');
     await press(here, 'Continue');
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,

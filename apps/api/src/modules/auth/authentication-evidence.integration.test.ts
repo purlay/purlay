@@ -195,7 +195,7 @@ describe('integration: native authentication evidence', () => {
     expect(await evidenceFor(owner?.sessionId ?? '')).toEqual(original);
   });
 
-  test('password first-step time survives a native challenge; wrong code and repeated native200 create no later MFA event', async () => {
+  test('password first-step time survives a native challenge; a wrong code and one used again create no later MFA event', async () => {
     const world = await passwordUser();
     const key = await establishedFactor(world);
     const browser = jar();
@@ -239,7 +239,7 @@ describe('integration: native authentication evidence', () => {
       false,
     );
     world.clock.advance(60_000);
-    expect((await post(world.auth, browser, '/two-factor/verify-totp', { code })).status).toBe(200);
+    expect((await post(world.auth, browser, '/two-factor/verify-totp', { code })).status).toBe(401);
     expect(await evidenceFor(owner?.sessionId ?? '')).toEqual(original);
   });
 
@@ -348,7 +348,7 @@ describe('integration: native authentication evidence', () => {
         async (browser) => await post(world.auth, browser, '/two-factor/verify-totp', { code }),
       ),
     );
-    expect(answered.map((response) => response.status)).toEqual([200, 200]);
+    expect(answered.map((response) => response.status).sort()).toEqual([200, 401]);
     expect(
       await clone.db
         .selectFrom('session_authentication_evidence')
@@ -578,20 +578,22 @@ describe('integration: native authentication evidence', () => {
     const world = await passwordUser();
     const now = systemClock.now();
     const identifier = `2fa-${crypto.randomUUID()}`;
-    await rememberSecondFactorPrimary(
-      clone.db,
-      identifier,
-      world.userId,
-      now,
-      new Date(now.getTime() + 60_000),
-    );
-    expect(await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now)).toEqual({
-      method: 'password',
-      authenticatedAt: now,
-    });
-    expect(
-      await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now),
-    ).toBeUndefined();
+    for (const method of ['password', 'email_link'] as const) {
+      const primary = { method, authenticatedAt: now };
+      await rememberSecondFactorPrimary(
+        clone.db,
+        identifier,
+        world.userId,
+        primary,
+        new Date(now.getTime() + 60_000),
+      );
+      expect(await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now)).toEqual(
+        primary,
+      );
+      expect(
+        await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now),
+      ).toBeUndefined();
+    }
     for (const value of [
       'bad-json',
       '{}',
@@ -612,7 +614,7 @@ describe('integration: native authentication evidence', () => {
         clone.db,
         key,
         world.userId,
-        now,
+        { method: 'password', authenticatedAt: now },
         new Date(now.getTime() + 60_000),
       );
       await clone.db
@@ -690,10 +692,10 @@ describe('integration: native authentication evidence', () => {
     const matched = /\/sign-in\/email#([0-9a-f]{64})/u.exec(text);
     expect(matched).not.toBeNull();
     const browser = jar();
-    const cookies = await links.spend(matched?.[1] ?? '', browser.headers());
-    expect(cookies).toBeDefined();
+    const spent = await links.spend(matched?.[1] ?? '', browser.headers());
+    expect(spent?.secondStep).toBe(false);
     const headers = new Headers();
-    for (const cookie of cookies ?? []) headers.append('set-cookie', cookie);
+    for (const cookie of spent?.setCookie ?? []) headers.append('set-cookie', cookie);
     browser.accept(new Response(null, { headers }));
     expect(
       (await evidenceFor((await sessionFromHeaders(auth, browser.headers()))?.sessionId ?? ''))

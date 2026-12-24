@@ -920,9 +920,9 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'sign-in-link-spend-outside-one-transaction',
     why: 'a link’s spend is several transactions, so a refusal at its end undoes none of what came first',
     file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: '                const { headers: answered } = await runWithTransaction(\n                  adapter,\n                  async () =>\n                    await api.magicLinkVerify({\n                      query: { token },\n                      headers: companyCookies.independentHeaders(headers),\n                      returnHeaders: true,\n                    }),\n                );\n',
+    find: '                const { headers: answered, response } = await runWithTransaction(\n                  adapter,\n                  async () =>\n                    await api.magicLinkVerify({\n                      query: { token },\n                      headers: companyCookies.independentHeaders(headers),\n                      returnHeaders: true,\n                    }),\n                );\n',
     replace:
-      '                void adapter;\n                const { headers: answered } = await api.magicLinkVerify({ query: { token }, headers: companyCookies.independentHeaders(headers), returnHeaders: true });\n',
+      '                void adapter;\n                const { headers: answered, response } = await api.magicLinkVerify({ query: { token }, headers: companyCookies.independentHeaders(headers), returnHeaders: true });\n',
     tests: ['apps/api/src/ingress/http/magic-link-guard.integration.test.ts'],
   },
   {
@@ -1032,8 +1032,8 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'two-factor-device-trusted',
     why: 'a client asks to be trusted for thirty days and skips the second step after (D-236)',
     file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: '  if (path === VERIFY_CODE) return { context: { body: { ...sent, trustDevice: false } } };\n',
-    replace: '',
+    find: "...(used ? { code: '' } : {}), trustDevice: false }",
+    replace: "...(used ? { code: '' } : {}) }",
     tests: ['apps/api/src/ingress/http/two-factor.integration.test.ts'],
   },
   {
@@ -1091,5 +1091,13 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     find: '    if (path === DISABLE_TWO_FACTOR && twoFactorRequired) {',
     replace: '    if (path === DISABLE_TWO_FACTOR && false) {',
     tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
+  },
+  {
+    id: 'two-factor-used-code-signs-in',
+    why: "the app's code that was used already opens another session (D-504)",
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: "...(used ? { code: '' } : {}), ",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/second-step.integration.test.ts'],
   },
 ];

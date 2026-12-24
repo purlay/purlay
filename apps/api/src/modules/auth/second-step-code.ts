@@ -1,0 +1,90 @@
+/**
+ * A code of the second step weighed on an open session (D-504): beside the password, to turn two-step verification
+ * off or to make new backup codes. The sign-in library weighs a code only as it signs somebody in, so this is ours,
+ * over the library's own rows and under its own seal.
+ *
+ * - **Either kind of code**: the authenticator app's, of this period or the one beside it, or an unused backup code.
+ * - **Once.** The app's code counts only past the last period that was used (`last_assurance_counter`), which a
+ *   sign-in moves too; a backup code goes with the change it allowed, since both changes replace or delete them all.
+ *   The caller holds the factor's row, so two requests with one code are weighed one after the other.
+ * - **Counted** for the account, whichever clients send them: `TWO_FACTOR_CHANGE_FAILURES` wrong ones in a window, and
+ *   then none is weighed until it closes. Apart from the sign-in's own lock, so whoever holds a session cannot use it
+ *   to keep the person from signing in.
+ */
+import { base32 } from '@better-auth/utils/base32';
+import { symmetricDecrypt } from 'better-auth/crypto';
+import type { Executor } from '@purlay/db';
+import { TWO_FACTOR_CHANGE_FAILURES, TWO_FACTOR_LOCK_MINUTES } from '@purlay/types';
+import type { Clock } from '../../platform/clock';
+import { counted, uncounted } from './counters';
+import type { Attempt, Throttled } from './password-attempts';
+import { matchingWorkspaceTotpCounter } from './workspace-totp';
+
+const WINDOW_MS = TWO_FACTOR_LOCK_MINUTES * 60 * 1000;
+
+/** The counter of an account's codes on an open session, which an erasure deletes with the rest of the person. */
+export const secondStepAttemptsKey = (userId: string): string => `purlay:second-step:${userId}`;
+
+/** One code about to be weighed, counted now; the caller gives it back unless it was wrong (`giveBack`). */
+export const countCodeAttempt = async (
+  database: Executor,
+  clock: Clock,
+  userId: string,
+): Promise<Attempt | Throttled> => {
+  const now = clock.now();
+  const key = secondStepAttemptsKey(userId);
+  const { count, closes } = await counted(database, key, now, WINDOW_MS);
+  if (count <= TWO_FACTOR_CHANGE_FAILURES) return { keys: [key] };
+  // Refused, not weighed: no guess was made, so nothing stays counted for it.
+  await uncounted(database, key, now);
+  return { retryAfterSeconds: Math.max(1, Math.ceil((closes - now.getTime()) / 1000)) };
+};
+
+/** What the library seals its rows with, as its context hands it over. */
+export type LibrarySecret = Parameters<typeof symmetricDecrypt>[0]['key'];
+
+/** The authenticator app's key, opened: an imported one is kept in base32, one the library made as it is. */
+export const authenticatorKey = async (key: LibrarySecret, sealed: string): Promise<Uint8Array> => {
+  const clear = await symmetricDecrypt({ key, data: sealed });
+  return clear.startsWith('base32:')
+    ? base32.decode(clear.slice(7).toUpperCase())
+    : new TextEncoder().encode(clear);
+};
+
+/** An account's second step as its row holds it, read under the caller's lock. */
+export interface SecondFactor {
+  readonly secret: string;
+  readonly backup_codes: string;
+  readonly last_assurance_counter: string | number | bigint | null;
+}
+
+/** What a right code was: the app's, with the period it is of, or a backup code. */
+export type RightCode =
+  { readonly kind: 'app'; readonly counter: number } | { readonly kind: 'backup' };
+
+/** Whether the app's code of a period was used already: not past the last period that was. No period, no use. */
+export const isUsedPeriod = (
+  last: SecondFactor['last_assurance_counter'],
+  counter: number | null,
+): boolean => counter !== null && last !== null && BigInt(counter) <= BigInt(last);
+
+/** Whether `code` is one the person may use now; `undefined` for a wrong, an expired or a used one. */
+export const weighedCode = async (
+  key: LibrarySecret,
+  factor: SecondFactor,
+  code: string,
+  now: Date,
+): Promise<RightCode | undefined> => {
+  const counter = await matchingWorkspaceTotpCounter(
+    await authenticatorKey(key, factor.secret),
+    code,
+    now,
+  );
+  if (counter !== null) {
+    return isUsedPeriod(factor.last_assurance_counter, counter)
+      ? undefined
+      : { kind: 'app', counter };
+  }
+  const kept: unknown = JSON.parse(await symmetricDecrypt({ key, data: factor.backup_codes }));
+  return Array.isArray(kept) && kept.includes(code) ? { kind: 'backup' } : undefined;
+};

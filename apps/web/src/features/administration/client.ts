@@ -53,6 +53,8 @@ export const createAdministrationClient = (
   audit: (query: ServerAuditQuery, signal?: AbortSignal) => Promise<ServerAuditPage>;
   role: (id: string, isServerAdmin: boolean) => Promise<void>;
   revokeSessions: (id: string) => Promise<void>;
+  /** For a person who lost their app and their backup codes (D-504). */
+  turnOffTwoFactor: (id: string) => Promise<void>;
   quota: (id: string, quotaBytes: number) => Promise<void>;
   workspaceModule: (id: string, body: ServerWorkspaceModuleRequest) => Promise<void>;
   modules: (signal?: AbortSignal) => Promise<ServerModules>;
@@ -119,6 +121,9 @@ export const createAdministrationClient = (
     },
     revokeSessions: async (id): Promise<void> => {
       await write(`/api/server/users/${encodeURIComponent(id)}/revoke-sessions`, {});
+    },
+    turnOffTwoFactor: async (id): Promise<void> => {
+      await write(`/api/server/users/${encodeURIComponent(id)}/two-factor/off`, {});
     },
     quota: async (id, quotaBytes): Promise<void> => {
       await write(`/api/server/workspaces/${encodeURIComponent(id)}/quota`, { quotaBytes });

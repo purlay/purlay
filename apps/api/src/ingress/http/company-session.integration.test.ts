@@ -10,7 +10,7 @@ import {
 } from '@purlay/db';
 import { AuthMethods, MeResponse, MembershipList } from '@purlay/types';
 import { systemClock } from '../../platform/clock';
-import { COMPANY_SESSION_COOKIE, readCookie } from '../../platform/cookies';
+import { COMPANY_SESSION_COOKIE, readCookie, SESSION_COOKIE } from '../../platform/cookies';
 import { sessionFromHeaders } from '../../modules/auth/sessions';
 import { testDependencies } from '../../testing/doubles';
 import { aRoom } from '../../testing/rooms';
@@ -107,6 +107,82 @@ describe('integration: company session authority', () => {
       .where('user_id', '=', world.companySession.userId)
       .execute();
     expect(kept.map((row) => row.endpoint)).toEqual([independent]);
+  });
+
+  test('a company session keeps its reach', async () => {
+    const world = await signInCompanyNative(clone.db);
+    const value = readCookie(world.cookie, COMPANY_SESSION_COOKIE);
+    const other = readCookie(world.memberCookie, SESSION_COOKIE);
+    if (value === undefined || other === undefined) throw new Error('Missing session cookies');
+    const ask = async (path: string, cookie: string, body?: unknown): Promise<number> =>
+      (
+        await world.auth.handler(
+          new Request(`https://purlay.test/auth${path}`, {
+            headers: headers(cookie),
+            ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+          }),
+        )
+      ).status;
+    const change = async (cookie: string): Promise<number> =>
+      await ask('/change-password', cookie, {
+        currentPassword: 'unused',
+        newPassword: 'independent-credential-123',
+      });
+    for (const company of [`=${value}`, `="${value}"`, ` = "${value}"`]) {
+      for (const beside of [`=${other}`, ` =${other}`, `\t= "${other}"`]) {
+        const cookie = `${SESSION_COOKIE}${beside}; ${COMPANY_SESSION_COOKIE}${company}`;
+        const owner = await sessionFromHeaders(world.auth, headers(cookie));
+        expect(owner?.sessionId).toBe(world.companySession.sessionId);
+        expect(await change(cookie)).toBe(403);
+      }
+    }
+    // The native clients' form, under the first name.
+    const native = `${SESSION_COOKIE}=${value}`;
+    for (const cookie of [
+      native,
+      `${COMPANY_SESSION_COOKIE}=; ${native}`,
+      `${native}; ${COMPANY_SESSION_COOKIE}=`,
+      `${COMPANY_SESSION_COOKIE}=""; ${native}`,
+      `${COMPANY_SESSION_COOKIE} = ; ${native}`,
+      `${COMPANY_SESSION_COOKIE}; ${native}`,
+    ]) {
+      const owner = await sessionFromHeaders(world.auth, headers(cookie));
+      expect(owner?.sessionId).toBe(world.companySession.sessionId);
+      expect({
+        read: await ask('/get-session', cookie),
+        list: await ask('/list-sessions', cookie),
+        end: await ask('/revoke-other-sessions', cookie, {}),
+        change: await change(cookie),
+      }).toEqual({ read: 200, list: 403, end: 403, change: 403 });
+    }
+    // One that is not the company's own is nobody, whatever stands beside it.
+    for (const beside of [`=${other}`, ` =${other}`]) {
+      const cookie = `${SESSION_COOKIE}${beside}; ${COMPANY_SESSION_COOKIE}=another`;
+      expect(await sessionFromHeaders(world.auth, headers(cookie))).toBeUndefined();
+      expect(await change(cookie)).toBe(401);
+    }
+  });
+
+  test('a company session past its end is nobody’s on every route but the ones that open or end one', async () => {
+    const world = await signInCompanyNative(clone.db);
+    const ask = async (path: string, method = 'GET'): Promise<Response> =>
+      await world.auth.handler(
+        new Request(`https://purlay.test/auth${path}`, {
+          method,
+          headers: headers(world.cookie),
+          ...(method === 'POST' ? { body: '{}' } : {}),
+        }),
+      );
+    expect((await ask('/ok')).status).toBe(403);
+    await clone.db
+      .updateTable('sessions')
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where('id', '=', world.companySession.sessionId)
+      .execute();
+    expect((await ask('/ok')).status).toBe(401);
+    const read = await ask('/get-session');
+    expect([read.status, await read.json()]).toEqual([200, null]);
+    expect((await ask('/sign-out', 'POST')).status).toBe(200);
   });
 
   test('company sign-in grants only the issuing workspace, even for an existing server administrator', async () => {

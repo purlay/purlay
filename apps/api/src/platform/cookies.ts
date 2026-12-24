@@ -107,15 +107,27 @@ export const clearedCompanySessionCookie = (): string =>
 export const sessionCookie = (value: string, maxAgeSeconds: number): string =>
   `${SESSION_COOKIE}=${value}; ${ATTRIBUTES}; Max-Age=${String(maxAgeSeconds)}`;
 
-/** One cookie's value out of a request's `Cookie` header, if it carries one. */
+/**
+ * One cookie's value out of a request's `Cookie` header, if it carries one: the first of its name,
+ * read as the library reads it. Left encoded as it was sent.
+ */
 export const readCookie = (cookieHeader: string | null, name: string): string | undefined => {
   if (cookieHeader === null) return undefined;
   for (const part of cookieHeader.split(';')) {
     const separator = part.indexOf('=');
     if (separator === -1) continue;
     if (part.slice(0, separator).trim() !== name) continue;
-    const value = part.slice(separator + 1).trim();
+    const written = part.slice(separator + 1).trim();
+    const value = written.startsWith('"') ? written.slice(1, -1) : written;
     return value === '' ? undefined : value;
   }
   return undefined;
 };
+
+/** A `Cookie` header without the named ones; the others as they were. */
+export const withoutCookies = (cookieHeader: string | null, names: readonly string[]): string =>
+  (cookieHeader ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part !== '' && !names.includes((part.split('=')[0] ?? '').trim()))
+    .join('; ');

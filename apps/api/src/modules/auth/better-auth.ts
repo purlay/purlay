@@ -53,7 +53,7 @@ import {
   TWO_FACTOR_LOCK_MINUTES,
   type PasswordOwner,
 } from '@purlay/types';
-import { isTransaction, sessionTokenDigest, sessionTokenHashing, type Executor } from '@purlay/db';
+import { isTransaction, sessionTokenHashing, type Executor } from '@purlay/db';
 import { readCapped } from '../../platform/http-body';
 import type { Clock } from '../../platform/clock';
 import {
@@ -63,6 +63,7 @@ import {
   SESSION_COOKIE,
   STATE_COOKIE,
   TWO_FACTOR_COOKIE,
+  withoutCookies,
 } from '../../platform/cookies';
 import {
   publication,
@@ -94,6 +95,7 @@ import {
   NO_SESSION_LIFETIME,
   type SessionLifetime,
 } from './session-lifetime';
+import { callerOf, nobody, type Caller } from './caller';
 import { SESSION_CLOCK, requireSessionFromHeaders } from './sessions';
 import {
   companySessionCookies,
@@ -563,47 +565,6 @@ const githubOptions = (
   },
 });
 
-/**
- * The session a request's cookie names, as its row: the id and the person. The cookie is the client's
- * and unverified — one that does not decode, or names no row, names nobody. Read with a statement of
- * ours (aliased, so a test can tell it from the library's).
- */
-const callerSession = async (
-  database: Executor,
-  headers: Headers | undefined,
-): Promise<
-  | {
-      readonly id: string;
-      readonly userId: string;
-      readonly createdAt: Date;
-      readonly lastUsedAt: Date;
-    }
-  | undefined
-> => {
-  const cookie = readCookie(headers?.get('cookie') ?? null, SESSION_COOKIE);
-  if (cookie === undefined) return undefined;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(cookie);
-  } catch {
-    return undefined;
-  }
-  const [raw = ''] = decoded.split('.');
-  const row = await database
-    .selectFrom('sessions as sessions_ended')
-    .select([
-      'sessions_ended.id',
-      'sessions_ended.user_id',
-      'sessions_ended.created_at',
-      'sessions_ended.last_used_at',
-    ])
-    .where('sessions_ended.token_hash', '=', sessionTokenDigest(raw))
-    .executeTakeFirst();
-  return row === undefined
-    ? undefined
-    : { id: row.id, userId: row.user_id, createdAt: row.created_at, lastUsedAt: row.last_used_at };
-};
-
 /** Every session of the person, by the person: one indexed read, however many they hold. */
 const sessionIdsOf = async (database: Executor, userId: string): Promise<string[]> =>
   (
@@ -1049,15 +1010,13 @@ const fieldOf = (body: unknown, field: string): unknown =>
     : undefined;
 
 /**
- * Whose password a request sets: the person its session cookie names (a change), as their address and
- * name — what the policy says a password may not contain.
+ * Whose password a request sets: the caller (a change), as their address and name — what the policy says a
+ * password may not contain.
  */
 const ownerSetting = async (
   database: Executor,
-  headers: Headers | undefined,
+  { userId }: Caller,
 ): Promise<(PasswordOwner & { readonly id: string }) | undefined> => {
-  const userId = (await callerSession(database, headers))?.userId;
-  if (userId === undefined) return undefined;
   const row = await database
     .selectFrom('users')
     .select(['id', 'email', 'display_name'])
@@ -1338,11 +1297,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
    * sign-in goes on as from a browser that holds nothing (D-244). One read, and only while a rule is on.
    */
   const lapsedCallerEnded = async (
-    headers: Headers | undefined,
-    executor: Executor = deps.database,
+    readCaller: () => Promise<Caller | undefined>,
+    executor: Executor,
   ): Promise<void> => {
     if (!lifetimeLimited(lifetime)) return;
-    const caller = await callerSession(executor, headers);
+    const caller = await readCaller();
     if (caller !== undefined && lapsed(lifetime, caller, SESSION_CLOCK.now())) {
       await endLapsed(caller.id, executor);
     }
@@ -1405,6 +1364,37 @@ export const createAuth = (deps: AuthDependencies): Auth => {
   };
 
   /**
+   * What a company's session reaches of the library's routes (D-309): signing in independently, and its own
+   * read and company routes while its company still vouches for it. Everything else is refused, and so is
+   * everything else for a company cookie whose session is gone.
+   */
+  const companyCallerHeld = async (
+    path: string,
+    caller: Caller | undefined,
+    executor: Executor,
+  ): Promise<void> => {
+    if (path.startsWith('/sign-in/') || path.startsWith('/callback/')) return;
+    const open =
+      path === '/get-session' || path === '/company/sign-in' || path === '/company/callback';
+    if (caller === undefined) {
+      if (open) return;
+      throw nobody();
+    }
+    const row = await executor
+      .selectFrom('sessions')
+      .select('company_workspace_id')
+      .where('id', '=', caller.id)
+      .executeTakeFirst();
+    if (row?.company_workspace_id == null) return;
+    if (!open)
+      throw new APIError('FORBIDDEN', {
+        message: 'Sign in independently to manage account credentials.',
+      });
+    if ((await readSessionAuthority(executor, caller.id, caller.userId)) === undefined)
+      throw new APIError('UNAUTHORIZED', { message: 'Sign in again to continue.' });
+  };
+
+  /**
    * Before a route that weighs or sets a password (D-179 §4): a new one held to the policy, and an
    * attempt at the current one counted — refused with `429` and `Retry-After` past the throttle, before
    * the library hashes anything. Turning two-step verification on or off and new backup codes weigh the
@@ -1419,6 +1409,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     headers: Headers | undefined,
     body: unknown,
     weighing: SignInRound | undefined,
+    readCaller: () => Promise<Caller | undefined>,
   ): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
     if (path !== SIGN_IN_WITH_PASSWORD && !SESSION_PASSWORD_PATHS.has(path)) {
       return undefined;
@@ -1433,9 +1424,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // As the library looks the account up.
       address = email.toLowerCase();
     } else {
-      const owner = await ownerSetting(deps.database, headers);
-      // Nobody's: the library refuses it as it would — no session, no such reset.
-      if (owner === undefined) return undefined;
+      // A route for a session's holder alone: with none, nothing is weighed and the route is not reached.
+      const caller = await readCaller();
+      const owner = caller === undefined ? undefined : await ownerSetting(deps.database, caller);
+      if (owner === undefined) throw nobody();
       const refused = refusedPassword(fieldOf(body, 'newPassword'), owner);
       if (refused !== undefined) throw refused;
       address = owner.email;
@@ -1711,55 +1703,29 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // goes on, told by the library's own hooks alone.
       before: createAuthMiddleware(async (ctx) => {
         const database = authenticationEvidence.executor() ?? deps.database;
+        const readCaller = async (): Promise<Caller | undefined> =>
+          await callerOf(database, ctx, deps.secret);
         // Only the verified company-cookie bridge supplies both names. Independent requests and
         // sign-out keep the existing fail-open announcement watch; an observer failure cannot trap a session.
-        const source =
-          ctx.path === '/sign-out' ||
-          readCookie(ctx.headers?.get('cookie') ?? null, COMPANY_SESSION_COOKIE) === undefined
-            ? undefined
-            : await callerSession(database, ctx.headers);
-        if (source !== undefined) {
-          const row = await database
-            .selectFrom('sessions')
-            .select('company_workspace_id')
-            .where('id', '=', source.id)
-            .executeTakeFirst();
-          if (row?.company_workspace_id != null) {
-            const independentSignIn =
-              ctx.path.startsWith('/sign-in/') || ctx.path.startsWith('/callback/');
-            const allowed =
-              independentSignIn ||
-              ctx.path === '/get-session' ||
-              ctx.path === '/sign-out' ||
-              ctx.path === '/company/sign-in' ||
-              ctx.path === '/company/callback';
-            if (!allowed)
-              throw new APIError('FORBIDDEN', {
-                message: 'Sign in independently to manage account credentials.',
-              });
-            if (
-              !independentSignIn &&
-              ctx.path !== '/sign-out' &&
-              (await readSessionAuthority(database, source.id, source.userId)) === undefined
-            )
-              throw new APIError('UNAUTHORIZED', { message: 'Sign in again to continue.' });
-          }
-        }
+        if (
+          ctx.path !== '/sign-out' &&
+          readCookie(ctx.headers?.get('cookie') ?? null, COMPANY_SESSION_COOKIE) !== undefined
+        )
+          await companyCallerHeld(ctx.path, await readCaller(), database);
         policyRefusal(ctx.path);
-        await lapsedCallerEnded(ctx.headers, database);
+        await lapsedCallerEnded(readCaller, database);
         const round = signInRounds.getStore();
-        const changed = await passwordWeighed(ctx.path, ctx.headers, ctx.body, round);
+        const changed = await passwordWeighed(ctx.path, ctx.headers, ctx.body, round, readCaller);
         if (round !== undefined && ctx.path === CHANGE_PASSWORD) {
-          const caller = await callerSession(database, ctx.headers);
-          if (caller !== undefined) round.keeping = { userId: caller.userId, sessionId: caller.id };
+          const caller = await readCaller();
+          if (caller === undefined) throw nobody();
+          round.keeping = { userId: caller.userId, sessionId: caller.id };
         }
         const unrotated =
-          round !== undefined && ROTATING_PATHS.has(ctx.path)
-            ? await callerSession(database, ctx.headers)
-            : undefined;
+          round !== undefined && ROTATING_PATHS.has(ctx.path) ? await readCaller() : undefined;
         if (round !== undefined && ENDING_PATHS.has(ctx.path)) {
           try {
-            const userId = (await callerSession(database, ctx.headers))?.userId;
+            const userId = (await readCaller())?.userId;
             if (userId !== undefined) {
               round.ending = { userId, sessionIds: await sessionIdsOf(database, userId) };
             }
@@ -2242,15 +2208,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         : await companyCookies.nativeHeaders(request.headers);
       const nativeHeaders = verified ?? new Headers(request.headers);
       if (verified === undefined) {
-        const remaining = (nativeHeaders.get('cookie') ?? '')
-          .split(';')
-          .map((part) => part.trim())
-          .filter(
-            (part) =>
-              !part.startsWith(`${SESSION_COOKIE}=`) &&
-              !part.startsWith(`${COMPANY_SESSION_COOKIE}=`),
-          );
-        nativeHeaders.set('cookie', remaining.join('; '));
+        nativeHeaders.set(
+          'cookie',
+          withoutCookies(nativeHeaders.get('cookie'), [SESSION_COOKIE, COMPANY_SESSION_COOKIE]),
+        );
       }
       let response = await directoryNative.around(
         request,

@@ -1,0 +1,273 @@
+/** A time compared with main's on one machine: in turn, no more often than the verdict needs, refused on two things (D-505). */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { inTurn, judgeTrials, type Trial, type Trials } from './budget-in-turn';
+
+const LINE = 200;
+
+/** Hands out each side's trials in order, and keeps which side was asked for which numbers. */
+const measuring = (
+  main: readonly Trial[],
+  change: readonly Trial[],
+): {
+  readonly asked: (readonly [string, readonly string[]])[];
+  readonly measure: Parameters<typeof inTurn>[1];
+} => {
+  const left = { main: [...main], change: [...change] };
+  const asked: (readonly [string, readonly string[]])[] = [];
+  return {
+    asked,
+    measure: (side, names): Promise<Trial> => {
+      asked.push([side, names]);
+      return Promise.resolve(left[side].shift() ?? {});
+    },
+  };
+};
+const values = (name: string, each: readonly number[]): Trial[] =>
+  each.map((value) => ({ [name]: value }));
+const trialsOf = (main: readonly (number | null)[], change: readonly (number | null)[]): Trials =>
+  new Map([['a', { main, change }]]);
+/** What the rule makes of these trials: how many rounds it took of them, and whether it refused. */
+const settled = async (
+  main: readonly number[],
+  change: readonly number[],
+  line?: number,
+): Promise<{ readonly rounds: number; readonly regressed: boolean }> => {
+  const { asked, measure } = measuring(values('a', main), values('a', change));
+  const trials = await inTurn(['a'], measure, line);
+  return { rounds: asked.length / 2, regressed: judgeTrials(trials, line).regressed };
+};
+
+describe('measuring in turn', () => {
+  test('alternates main and the change, so what drifts on the machine drifts for both', async () => {
+    const { asked, measure } = measuring(
+      values('a', [100, 101, 102, 103]),
+      values('a', [140, 141, 142, 143]),
+    );
+    const trials = await inTurn(['a'], measure);
+    expect(asked.map(([side]) => side)).toEqual(
+      Array.from({ length: 4 }, () => ['main', 'change']).flat(),
+    );
+    expect([...trials]).toEqual([
+      ['a', { main: [100, 101, 102, 103], change: [140, 141, 142, 143] }],
+    ]);
+  });
+
+  test('ends after one round when the change is near main, and only then', async () => {
+    expect(await settled([100], [105])).toEqual({ rounds: 1, regressed: false });
+    expect(await settled([100], [60])).toEqual({ rounds: 1, regressed: false });
+    expect((await settled([100, 100, 100, 100], [106, 100, 100, 100])).rounds).toBe(3);
+  });
+
+  test('refuses nothing before the last round, however far apart the sides are', async () => {
+    expect(await settled([100, 100, 100, 100], [900, 900, 900, 900])).toEqual({
+      rounds: 4,
+      regressed: true,
+    });
+  });
+
+  test('stops only where no trial still to come could have refused the change', async () => {
+    // Every three rounds on a grid around the limits, with every fourth: stopping at three must agree with going on.
+    const grid = [80, 100, 120, 130, 150];
+    let stopped = 0;
+    for (const m1 of grid)
+      for (const m2 of grid)
+        for (const m3 of grid)
+          for (const c1 of grid)
+            for (const c2 of grid)
+              for (const c3 of grid) {
+                const { rounds, regressed } = await settled([m1, m2, m3], [c1, c2, c3]);
+                if (rounds !== 3) continue;
+                stopped++;
+                expect(regressed).toBe(false);
+                for (const m4 of [1, ...grid])
+                  for (const c4 of [...grid, 10_000])
+                    if (judgeTrials(trialsOf([m1, m2, m3, m4], [c1, c2, c3, c4])).regressed)
+                      throw new Error(
+                        `stopped at ${String([m1, m2, m3])}, ${String([c1, c2, c3])}`,
+                      );
+              }
+    expect(stopped).toBeGreaterThan(1000);
+  });
+
+  test('measures again only the numbers still open', async () => {
+    const { asked, measure } = measuring(
+      [{ a: 100, b: 100 }, { b: 100 }, { b: 100 }],
+      [{ a: 100, b: 110 }, { b: 100 }, { b: 100 }],
+    );
+    const trials = await inTurn(['a', 'b'], measure);
+    expect(asked.map(([, names]) => names)).toEqual([
+      ['a', 'b'],
+      ['a', 'b'],
+      ['b'],
+      ['b'],
+      ['b'],
+      ['b'],
+    ]);
+    expect(judgeTrials(trials).regressed).toBe(false);
+  });
+
+  test('stops at once for a number a side did not measure: its verdict is given', async () => {
+    const { asked, measure } = measuring([{}], values('a', [100]));
+    const trials = await inTurn(['a'], measure);
+    expect(asked).toHaveLength(2);
+    expect(judgeTrials(trials).regressed).toBe(true);
+  });
+});
+
+describe('the verdict', () => {
+  const HUNDREDS = [100, 100, 100, 100];
+
+  test('is by the middle of each side: a bad trial on either fails nothing and hides nothing', () => {
+    expect(judgeTrials(trialsOf(HUNDREDS, [100, 100, 100, 900])).regressed).toBe(false);
+    expect(judgeTrials(trialsOf([100, 100, 100, 900], [130, 130, 130, 130])).regressed).toBe(true);
+  });
+
+  test('believes a middle past its line only when the quickest trial is past its own', () => {
+    expect(judgeTrials(trialsOf(HUNDREDS, [114, 140, 140, 140])).regressed).toBe(false);
+    expect(judgeTrials(trialsOf(HUNDREDS, [116, 140, 140, 140])).regressed).toBe(true);
+  });
+
+  test('lets a quarter more pass, and nothing past it', () => {
+    expect(judgeTrials(trialsOf(HUNDREDS, [125, 125, 125, 125])).regressed).toBe(false);
+    expect(judgeTrials(trialsOf(HUNDREDS, [126, 126, 126, 126])).regressed).toBe(true);
+  });
+
+  test('of a small number asks for 5 ms and 10, which one machine’s own swing is under', () => {
+    expect(judgeTrials(trialsOf([4, 4, 4, 4], [10, 10, 10, 10])).regressed).toBe(false);
+    expect(judgeTrials(trialsOf([9, 9, 9, 9], [14, 14, 14, 14])).regressed).toBe(false);
+    expect(judgeTrials(trialsOf([9, 9, 9, 9], [15, 15, 15, 15])).regressed).toBe(true);
+  });
+
+  test('says what it measured on both sides, and why it refuses', () => {
+    expect(judgeTrials(trialsOf(HUNDREDS, [130, 130, 130, 130])).lines).toEqual([
+      'a: 130.0 ms (130.0, 130.0, 130.0, 130.0), main 100.0 ms (100.0, 100.0, 100.0, 100.0) — REGRESSED: 1.30 times main',
+    ]);
+  });
+
+  test('of nothing is a failure, and so is a number either side missed in any trial', () => {
+    expect(judgeTrials(new Map()).regressed).toBe(true);
+    expect(judgeTrials(trialsOf([], [])).regressed).toBe(true);
+    expect(judgeTrials(trialsOf([100, 100], [100, null])).lines).toEqual([
+      'a: not measured in every trial — REGRESSED',
+    ]);
+    expect(judgeTrials(trialsOf([100, null], [100, 100])).lines).toEqual([
+      'a: main did not measure it here — REGRESSED',
+    ]);
+  });
+});
+
+describe('a line main holds', () => {
+  test('is not crossed, however little slower the change is', async () => {
+    expect(await settled([195, 196, 197, 198], [200, 201, 202, 203], LINE)).toEqual({
+      rounds: 4,
+      regressed: true,
+    });
+    expect((await settled([195], [200])).rounds).toBe(1);
+  });
+
+  test('is crossed only when every trial of both sides says so', async () => {
+    expect(await settled([195, 201, 201], [200, 201, 201], LINE)).toEqual({
+      rounds: 3,
+      regressed: false,
+    });
+    expect(await settled([195, 196, 196], [200, 199, 199], LINE)).toEqual({
+      rounds: 3,
+      regressed: false,
+    });
+  });
+
+  test('refuses nothing before the last round either: one that is no longer crossed is measured on', async () => {
+    // Near main in its first round, across the line, and then far from it: two rounds say neither.
+    expect(await settled([198, 110, 110, 110], [203, 190, 190, 190], LINE)).toEqual({
+      rounds: 4,
+      regressed: true,
+    });
+    expect(await settled([198, 110, 198, 198], [203, 190, 198, 198], LINE)).toEqual({
+      rounds: 4,
+      regressed: false,
+    });
+    const grid = [110, 150, 190, 198, 203, 240];
+    for (const m1 of grid)
+      for (const m2 of grid)
+        for (const m3 of grid)
+          for (const c1 of grid)
+            for (const c2 of grid)
+              for (const c3 of grid) {
+                const main = [m1, m2, m3, m3];
+                const change = [c1, c2, c3, c3];
+                const { rounds, regressed } = await settled(main, change, LINE);
+                if (regressed && rounds < 4)
+                  throw new Error(
+                    `refused after ${String(rounds)}: ${String(main)}, ${String(change)}`,
+                  );
+              }
+  });
+
+  test('refuses no change on a machine where main is past it too: the change is compared alone', async () => {
+    expect(await settled([212], [214], LINE)).toEqual({ rounds: 1, regressed: false });
+    expect((await settled([212, 212, 212, 212], [280, 280, 280, 280], LINE)).regressed).toBe(true);
+  });
+});
+
+/**
+ * The 160 cohort jobs GitHub kept on 2026-12-24: the first p95 of every module with independent and company sessions, then
+ * of chat alone. The two cells run the same code, so each job holds two pairs of one machine measuring one thing twice.
+ */
+describe('on the recorded cohort jobs', () => {
+  const RECORDED = JSON.parse(
+    readFileSync(join(import.meta.dir, '../testing/workspace-delivery-recorded.json'), 'utf8'),
+  ) as readonly (readonly number[])[];
+  const PAIRS = [0, 1].map((session) =>
+    RECORDED.map((job) => {
+      const [first, second] = [job[session] ?? NaN, job[session + 2] ?? NaN];
+      const level = Math.sqrt(first * second);
+      return { level, sides: [first / level, second / level] as const };
+    }),
+  );
+  /** Four rounds as this job's machine would have run them, their noise its own and that of the three jobs after it. */
+  const cases = PAIRS.flatMap((pairs) =>
+    pairs.flatMap(({ level }, at) =>
+      [0, 1].map((main) => {
+        const noise = [0, 1, 2, 3].map(
+          (step) => pairs[(at + step) % pairs.length]?.sides ?? [1, 1],
+        );
+        return {
+          main: noise.map((sides) => level * (sides[main] ?? NaN)),
+          change: noise.map((sides) => level * (sides[1 - main] ?? NaN)),
+        };
+      }),
+    ),
+  );
+  /** What share of the cases are refused with the change made `times` as slow. */
+  const refused = async (times: number): Promise<number> => {
+    let count = 0;
+    for (const { main, change } of cases)
+      if (
+        (
+          await settled(
+            main,
+            change.map((value) => value * times),
+            LINE,
+          )
+        ).regressed
+      )
+        count++;
+    return count / cases.length;
+  };
+
+  test('are what the numbers here say: a runner past the line is not a change past it', () => {
+    expect(RECORDED).toHaveLength(160);
+    expect(RECORDED.filter((job) => job.some((value) => value >= LINE))).toHaveLength(5);
+  });
+
+  test('unchanged code is refused on none of their machines, the slow ones included', async () => {
+    expect(await refused(1)).toBe(0);
+  });
+
+  test('a change 1.3 times as slow is refused in most cases, one half as slow again in all but a few', async () => {
+    expect(await refused(1.3)).toBeGreaterThan(0.7);
+    expect(await refused(1.5)).toBeGreaterThan(0.99);
+  });
+});

@@ -2,6 +2,8 @@
 
 *Amended by D-473: the one look catches a slowdown of two times more often than the two did, with the machine taken out of the numbers.*
 
+*Amended by D-505: `promote-latency` keeps the commit as passed for the workspace cohort too, which main's next push that measures is compared with.*
+
 **Decided under the owner's direction of 2026-12-22** (what is green is not run again, and the gates stay reliable). The queue
 moves main to the very commit it tested, and main's push then took every measurement of it again, because main's numbers are
 the next baselines (D-332): about 58 runner-minutes and 10 to 30 minutes of waiting per merge. A release, which moves no code,

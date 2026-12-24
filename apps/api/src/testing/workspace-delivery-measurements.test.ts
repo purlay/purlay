@@ -1,21 +1,23 @@
-import { describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { bundledModules } from '../composition';
 import { moduleCells } from './module-cells';
 import { needsReader } from './module-needs';
 import {
-  CohortBudgetExceeded,
   cohortMode,
   cohortReceiptPath,
   main,
   measure,
   measurementCells,
   receiptP95,
+  type Options,
 } from './workspace-delivery-measurements';
 
+const REPOSITORY = resolve(import.meta.dir, '../../../..');
+const SUITE = 'apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.ts';
 const identity = { runId: 'this-run', modules: 'chat', company: true };
 interface Receipt {
   complete: boolean;
@@ -33,28 +35,17 @@ const rejected = async (promise: Promise<unknown>): Promise<unknown> => {
     return error;
   }
 };
-const receipt = (given = identity): Receipt => ({
+const receipt = (given = identity, p95 = 199.99): Receipt => ({
   complete: true,
   measurement: { ...given, mode: 'measure' },
   nativeSources: [12, 120],
   factualSelects: [7, 14],
-  fanout: { sources: 120, sent: 120, receipts: 120, receiptP95Ms: 199.99 },
+  fanout: { sources: 120, sent: 120, receipts: 120, receiptP95Ms: p95 },
   productFanoutBudgetMs: 200,
 });
 
-type Failure =
-  | 'missing'
-  | 'stale'
-  | 'failed'
-  | 'incomplete'
-  | 'counts'
-  | 'malformed'
-  | 'nan'
-  | 'zero'
-  | 'negative'
-  | 'fake-budget-error'
-  | 'budget';
-const unconfirmable: readonly Failure[] = [
+/** Each way a process gives no measurement, whatever number it wrote. */
+const FAILURES = [
   'missing',
   'stale',
   'failed',
@@ -64,17 +55,17 @@ const unconfirmable: readonly Failure[] = [
   'nan',
   'zero',
   'negative',
-  'fake-budget-error',
-];
+  'thrown',
+] as const;
+type Failure = (typeof FAILURES)[number];
 const failCase = async (kind: Failure, given: typeof identity, path: string): Promise<number> => {
   if (kind === 'missing') return 0;
-  if (kind === 'fake-budget-error') throw new CohortBudgetExceeded(212);
+  if (kind === 'thrown') throw new Error('no such command');
   if (kind === 'malformed') {
     await writeFile(path, '{broken');
     return 0;
   }
-  const value = receipt(given);
-  value.fanout.receiptP95Ms = 212;
+  const value = receipt(given, 120);
   if (kind === 'stale') value.measurement.runId = 'earlier-run';
   if (kind === 'incomplete') value.complete = false;
   if (kind === 'counts') value.factualSelects = [7, 13];
@@ -84,6 +75,67 @@ const failCase = async (kind: Failure, given: typeof identity, path: string): Pr
   await writeFile(path, JSON.stringify(value));
   return kind === 'failed' ? 1 : 0;
 };
+
+let owned = '';
+/** A checkout of main as the command looks at one: the same fixture, and the modules it has. */
+let mainSource = '';
+let runs = 0;
+beforeAll(async () => {
+  owned = await mkdtemp(join(tmpdir(), 'workspace-cohort-test-'));
+  mainSource = join(owned, 'main');
+  await mkdir(join(mainSource, dirname(SUITE)), { recursive: true });
+  await writeFile(join(mainSource, 'package.json'), '{}');
+  await writeFile(join(mainSource, SUITE), readFileSync(join(REPOSITORY, SUITE)));
+  for (const { manifest } of bundledModules)
+    await mkdir(join(mainSource, 'apps/api/src/features', manifest.id), { recursive: true });
+});
+afterAll(async () => {
+  await rm(owned, { recursive: true });
+});
+
+type Run = Options['run'];
+interface Kept {
+  readonly modules: string;
+  readonly company: boolean;
+  readonly against: string;
+  readonly verdict: string;
+  readonly refused: boolean;
+  readonly attempts: readonly {
+    readonly side: string;
+    readonly runId: string;
+    readonly receipt: string;
+    readonly p95?: number;
+    readonly error?: string;
+  }[];
+}
+/** One run of the command over processes that only write receipts, and all that it kept. */
+const measuring = async (
+  run: Run,
+  options: Omit<Options, 'run'> = {},
+  environment: Record<string, string> = {},
+): Promise<{ readonly code: number; readonly folder: string; readonly kept: readonly Kept[] }> => {
+  const folder = join(owned, `run-${String(++runs)}`);
+  const code = await measure(environment, { folder, run, ...options });
+  const kept = JSON.parse(await readFile(join(folder, 'summary.json'), 'utf8')) as Kept[];
+  return { code, folder, kept };
+};
+/** Processes whose p95 is given by the side and by how many times that side of the case has run before. */
+const answering = (p95: (side: 'main' | 'change', round: number) => number): Run => {
+  const taken = new Map<string, number>();
+  return async ({ identity: given, receipt: path, source }) => {
+    const side = source === mainSource ? 'main' : 'change';
+    const key = `${given.modules}/${String(given.company)}/${side}`;
+    const round = taken.get(key) ?? 0;
+    taken.set(key, round + 1);
+    await writeFile(path, JSON.stringify(receipt(given, p95(side, round))));
+    return 0;
+  };
+};
+const sidesOf = (kept: readonly Kept[]): readonly (readonly string[])[] =>
+  kept.map(({ attempts }) => attempts.map(({ side }) => side));
+const CASES = measurementCells().length * 2;
+const everyCase = <T>(value: T): T[] => Array.from({ length: CASES }, () => value);
+const ROUND = ['main', 'change'];
 
 describe('the native cohort measurement', () => {
   test('direct runs are strict; only explicit functional and measurement modes are accepted', () => {
@@ -118,11 +170,9 @@ describe('the native cohort measurement', () => {
   });
 
   test('derives every eligible cell from the exact suite and its needs, including all modules', () => {
-    const suite = resolve(
-      import.meta.dir,
-      '../ingress/ws/workspace-delivery-batch.integration.test.ts',
+    const needs = needsReader(bundledModules.map(({ manifest }) => manifest.id))(
+      resolve(REPOSITORY, SUITE),
     );
-    const needs = needsReader(bundledModules.map(({ manifest }) => manifest.id))(suite);
     expect(needs.length).toBeGreaterThan(0);
     const expected = moduleCells(bundledModules).filter((cell) =>
       needs.every((id) => cell.ids.includes(id)),
@@ -133,32 +183,11 @@ describe('the native cohort measurement', () => {
     expect(measurementCells().some((cell) => cell.setting === undefined)).toBe(true);
   });
 
-  test('each complete matching receipt must hold the unchanged 200 ms line', () => {
-    expect(receiptP95(receipt(), identity)).toBe(199.99);
-    for (const p95 of [0, -1, NaN, Infinity, 200, 200.01, 212])
-      expect(() =>
-        receiptP95({ ...receipt(), fanout: { ...receipt().fanout, receiptP95Ms: p95 } }, identity),
-      ).toThrow();
-  });
-
-  test('only a complete valid finite over-budget receipt produces the typed confirmation failure', async () => {
-    const slow = receipt();
-    slow.fanout.receiptP95Ms = 200;
-    expect(() => receiptP95(slow, identity)).toThrow(CohortBudgetExceeded);
-    for (const p95 of [NaN, Infinity, 0, -1]) {
-      const error = await rejected(
-        Promise.resolve().then(() =>
-          receiptP95({ ...slow, fanout: { ...slow.fanout, receiptP95Ms: p95 } }, identity),
-        ),
-      );
-      expect(error).toBeInstanceOf(Error);
-      expect(error).not.toBeInstanceOf(CohortBudgetExceeded);
-    }
-    const incomplete = await rejected(
-      Promise.resolve().then(() => receiptP95({ ...slow, complete: false }, identity)),
-    );
-    expect(incomplete).toBeInstanceOf(Error);
-    expect(incomplete).not.toBeInstanceOf(CohortBudgetExceeded);
+  test('a complete matching receipt gives its p95, past the line or not; one that is no time gives none', () => {
+    for (const p95 of [0.1, 199.99, 200, 212])
+      expect(receiptP95(receipt(identity, p95), identity)).toBe(p95);
+    for (const p95 of [0, -1, NaN, Infinity])
+      expect(() => receiptP95(receipt(identity, p95), identity)).toThrow('finite and positive');
   });
 
   test('refuses stale identity, partial fixtures, missing deliveries and unbounded factual reads', () => {
@@ -189,171 +218,344 @@ describe('the native cohort measurement', () => {
     for (const candidate of bad) expect(() => receiptP95(candidate, identity)).toThrow();
   });
 
-  test('runs both cases exactly once per eligible cell, sequentially, with fresh identities and receipts', async () => {
-    const owned = await mkdtemp(join(tmpdir(), 'workspace-cohort-test-'));
-    const seen: { modules: string; company: boolean; runId: string }[] = [];
+  test('runs every case of every eligible cell one at a time, with fresh identities and receipts', async () => {
+    const seen: { modules: string; company: boolean; runId: string; path: string }[] = [];
     let active = 0;
     let maximum = 0;
-    try {
-      expect(
-        await measure({}, join(owned, 'run'), async (_cell, given, path) => {
-          active++;
-          maximum = Math.max(maximum, active);
-          await Promise.resolve();
-          seen.push(given);
-          await writeFile(path, JSON.stringify(receipt(given)));
-          active--;
+    const { code, kept } = await measuring(
+      async ({ identity: given, receipt: path }) => {
+        active++;
+        maximum = Math.max(maximum, active);
+        await Promise.resolve();
+        seen.push({ ...given, path });
+        await writeFile(path, JSON.stringify(receipt(given, 120)));
+        active--;
+        return 0;
+      },
+      { main: mainSource },
+    );
+    expect(code).toBe(0);
+    expect(maximum).toBe(1);
+    expect(kept.map(({ modules, company }) => ({ modules, company }))).toEqual(
+      measurementCells().flatMap((cell) =>
+        [false, true].map((company) => ({ modules: cell.setting ?? 'all', company })),
+      ),
+    );
+    expect(new Set(seen.map(({ runId }) => runId)).size).toBe(CASES * 2);
+    expect(new Set(seen.map(({ path }) => path)).size).toBe(CASES * 2);
+  });
+
+  test('refuses a process that failed and a receipt that is none, on either side, and never takes it again', async () => {
+    for (const kind of FAILURES) {
+      for (const failing of ['main', 'change']) {
+        const { code, kept } = await measuring(
+          async ({ identity: given, receipt: path, source }) => {
+            if ((source === mainSource ? 'main' : 'change') === failing)
+              return await failCase(kind, given, path);
+            await writeFile(path, JSON.stringify(receipt(given, 120)));
+            return 0;
+          },
+          { main: mainSource },
+        );
+        expect(code, `${kind} on ${failing}`).toBe(1);
+        expect(sidesOf(kept)).toEqual(everyCase(failing === 'main' ? ['main'] : ROUND));
+        for (const { verdict } of kept) expect(verdict).toContain(`${failing} was not measured`);
+      }
+    }
+  });
+
+  test('writes only into a folder of its own', async () => {
+    const borrowed = join(owned, 'borrowed.json');
+    await writeFile(borrowed, 'keep');
+    const run: Run = () => Promise.resolve(0);
+    expect(await rejected(measure({}, { folder: owned, run }))).toBeInstanceOf(Error);
+    expect(await readFile(borrowed, 'utf8')).toBe('keep');
+  });
+});
+
+describe('against main, in turn on one machine (D-505)', () => {
+  test('one round settles a change as fast as main, on a machine far past the line too', async () => {
+    const { code, kept } = await measuring(
+      answering((side) => (side === 'main' ? 231 : 235)),
+      { main: mainSource },
+    );
+    expect(code).toBe(0);
+    expect(sidesOf(kept)).toEqual(everyCase(ROUND));
+    expect(kept.every(({ against }) => against === 'main')).toBe(true);
+  });
+
+  test('a slower change is refused under the line, after four rounds of main and the change in turn', async () => {
+    const { code, kept, folder } = await measuring(
+      answering((side, round) => (side === 'main' ? 100 : 140) + round),
+      { main: mainSource },
+    );
+    expect(code).toBe(1);
+    expect(sidesOf(kept)).toEqual(everyCase([...ROUND, ...ROUND, ...ROUND, ...ROUND]));
+    for (const { refused, verdict, attempts } of kept) {
+      expect(refused).toBe(true);
+      expect(verdict).toContain('REGRESSED: 1.39 times main');
+      for (const attempt of attempts) {
+        const written = JSON.parse(await readFile(attempt.receipt, 'utf8')) as Receipt;
+        expect(attempt.receipt.startsWith(folder)).toBe(true);
+        expect(written.measurement.runId).toBe(attempt.runId);
+        expect(written.fanout.receiptP95Ms).toBe(attempt.p95 ?? NaN);
+      }
+    }
+  });
+
+  test('a bad minute of the machine refuses nothing', async () => {
+    const { code } = await measuring(
+      answering((side, round) => (side === 'change' && round < 2 ? 260 : 110)),
+      { main: mainSource },
+    );
+    expect(code).toBe(0);
+  });
+
+  test('the 200 ms line stays: a change over it where main is under it in every round is refused', async () => {
+    const { code, kept } = await measuring(
+      answering((side) => (side === 'main' ? 195 : 203)),
+      { main: mainSource },
+    );
+    expect(code).toBe(1);
+    expect(kept[0]?.verdict).toContain('past 200 ms, which main holds here');
+  });
+
+  test('says in the job’s summary what each side took, and how far that is from the level that does not move', async () => {
+    const page = join(owned, 'summary.md');
+    await measuring(
+      answering((side) => (side === 'main' ? 220 : 224)),
+      { main: mainSource },
+      { GITHUB_STEP_SUMMARY: page },
+    );
+    const written = await readFile(page, 'utf8');
+    expect(written).toContain('| all, independent | 224.0 | 220.0 | holds against main | 2.00× |');
+    expect(written).toContain('refuses nothing');
+  });
+
+  test('a cancelled run starts nothing more, and refuses', async () => {
+    const stopping = new AbortController();
+    let started = 0;
+    const { code } = await measuring(
+      (_one, _environment, stop) => {
+        started++;
+        expect(stop).toBe(stopping.signal);
+        stopping.abort(new Error('stopped by SIGTERM'));
+        return Promise.resolve(137);
+      },
+      { main: mainSource, stop: stopping.signal },
+    );
+    expect(code).toBe(1);
+    expect(started).toBe(1);
+  });
+});
+
+describe('against the line alone (D-227)', () => {
+  test('is what a run without main is held to, and one whose main measures another fixture or lacks the module', async () => {
+    const other = join(owned, 'other-fixture');
+    await mkdir(join(other, dirname(SUITE)), { recursive: true });
+    const none = join(owned, 'no-fixture');
+    const alone = join(owned, 'no-module');
+    await mkdir(join(alone, dirname(SUITE)), { recursive: true });
+    await writeFile(join(alone, SUITE), readFileSync(join(REPOSITORY, SUITE)));
+    await writeFile(join(other, SUITE), '// another fixture');
+    const heldTo = async (source: string | undefined): Promise<Record<string, string>> => {
+      const { kept } = await measuring(
+        async ({ identity: given, receipt: path }) => {
+          await writeFile(path, JSON.stringify(receipt(given, 120)));
           return 0;
-        }),
-      ).toBe(0);
-      expect(maximum).toBe(1);
-      expect(seen.map(({ modules, company }) => ({ modules, company }))).toEqual(
-        measurementCells().flatMap((cell) =>
-          [false, true].map((company) => ({ modules: cell.setting ?? 'all', company })),
-        ),
+        },
+        { main: source },
       );
-      expect(new Set(seen.map(({ runId }) => runId)).size).toBe(seen.length);
-      expect(JSON.parse(await readFile(join(owned, 'run/summary.json'), 'utf8'))).toHaveLength(
-        seen.length,
-      );
-    } finally {
-      await rm(owned, { recursive: true });
-    }
+      return Object.fromEntries(kept.map(({ modules, against }) => [modules, against]));
+    };
+    const cells = measurementCells().map((cell) => cell.setting ?? 'all');
+    const each = (against: string): Record<string, string> =>
+      Object.fromEntries(cells.map((cell) => [cell, against]));
+    expect(await heldTo(undefined)).toEqual(each('line'));
+    expect(await heldTo(none)).toEqual(each('line'));
+    expect(await heldTo(other)).toEqual(each('line'));
+    // Every module is a cell main has too, whatever modules it is made of there.
+    expect(await heldTo(alone)).toEqual({ ...each('line'), all: 'main' });
   });
 
-  test('zero tests, stale receipts and failed processes refuse the run without retrying a case', async () => {
-    const owned = await mkdtemp(join(tmpdir(), 'workspace-cohort-refusal-'));
-    try {
-      for (const kind of unconfirmable) {
-        let cases = 0;
-        expect(
-          await measure({}, join(owned, kind), async (_cell, given, path) => {
-            cases++;
-            return await failCase(kind, given, path);
-          }),
-        ).toBe(1);
-        expect(cases).toBe(measurementCells().length * 2);
-      }
-      const borrowed = join(owned, 'borrowed.json');
-      await writeFile(borrowed, 'keep');
-      expect(await rejected(measure({}, owned, () => Promise.resolve(0)))).toBeInstanceOf(Error);
-      expect(await readFile(borrowed, 'utf8')).toBe('keep');
-    } finally {
-      await rm(owned, { recursive: true });
-    }
+  test('a first look past the line is measured once more, and the second decides', async () => {
+    const cleared = await measuring(answering((_side, round) => (round === 0 ? 212 : 199.99)));
+    expect(cleared.code).toBe(0);
+    expect(sidesOf(cleared.kept)).toEqual(everyCase(['change', 'change']));
+    const refused = await measuring(answering(() => 200));
+    expect(refused.code).toBe(1);
+    expect(sidesOf(refused.kept)).toEqual(everyCase(['change', 'change']));
+    const held = await measuring(answering(() => 199.99));
+    expect(held.code).toBe(0);
+    expect(sidesOf(held.kept)).toEqual(everyCase(['change']));
   });
+});
 
-  test('D-227 confirms an initial budget failure once with a fresh identity and file, preserving both judgments', async () => {
-    const owned = await mkdtemp(join(tmpdir(), 'workspace-cohort-confirmation-'));
-    const calls = new Map<string, number>();
-    try {
-      expect(
-        await measure({}, join(owned, 'run'), async (_cell, given, path) => {
-          const key = `${given.modules}/${String(given.company)}`;
-          const count = (calls.get(key) ?? 0) + 1;
-          calls.set(key, count);
-          const value = receipt(given);
-          value.fanout.receiptP95Ms = count === 1 ? 212 : 199.99;
-          await writeFile(path, JSON.stringify(value));
-          return 0;
-        }),
-      ).toBe(0);
-      expect([...calls.values()]).toEqual(measurementCells().flatMap(() => [2, 2]));
-      const summary = JSON.parse(await readFile(join(owned, 'run/summary.json'), 'utf8')) as {
-        attempts: { kind: string; runId: string; receipt: string; p95: number; error?: string }[];
-        p95: number;
-        error?: string;
-      }[];
-      expect(summary).toHaveLength(measurementCells().length * 2);
-      for (const result of summary) {
-        expect(result.error).toBeUndefined();
-        expect(result.p95).toBe(199.99);
-        expect(result.attempts).toHaveLength(2);
-        const first = result.attempts[0];
-        const second = result.attempts[1];
-        if (first === undefined || second === undefined) throw new Error('Missing trial');
-        expect(first.kind).toBe('initial');
-        expect(first.p95).toBe(212);
-        expect(first.error).toContain('received 212');
-        expect(second.kind).toBe('confirmation');
-        expect(second.error).toBeUndefined();
-        expect(second.runId).not.toBe(first.runId);
-        expect(second.receipt).not.toBe(first.receipt);
-        for (const attempt of [first, second]) {
-          const kept = JSON.parse(await readFile(attempt.receipt, 'utf8')) as Receipt;
-          expect(kept.measurement.runId).toBe(attempt.runId);
-          expect(kept.fanout.receiptP95Ms).toBe(attempt.p95);
-          expect(kept.complete).toBe(true);
-        }
-      }
-    } finally {
-      await rm(owned, { recursive: true });
-    }
-  });
-
-  test('any failed confirmation refuses with no third attempt, including stale, partial, nonzero and repeated budget failures', async () => {
-    const owned = await mkdtemp(join(tmpdir(), 'workspace-cohort-confirmation-refusal-'));
-    try {
-      for (const kind of [...unconfirmable, 'budget'] as const) {
-        const calls = new Map<string, number>();
-        expect(
-          await measure({}, join(owned, kind), async (_cell, given, path) => {
-            const key = `${given.modules}/${String(given.company)}`;
-            const count = (calls.get(key) ?? 0) + 1;
-            calls.set(key, count);
-            return await failCase(count === 1 ? 'budget' : kind, given, path);
-          }),
-        ).toBe(1);
-        expect([...calls.values()]).toEqual(measurementCells().flatMap(() => [2, 2]));
-        const summary = JSON.parse(await readFile(join(owned, kind, 'summary.json'), 'utf8')) as {
-          attempts: unknown[];
-          error?: string;
-        }[];
-        for (const result of summary) {
-          expect(result.attempts).toHaveLength(2);
-          expect(result.error).toBeDefined();
-        }
-      }
-    } finally {
-      await rm(owned, { recursive: true });
-    }
-  });
-
+describe('the command', () => {
   test('without a database the local command is explicit and CI refuses before running anything', async () => {
     let ran = false;
     const run = (): Promise<number> => {
       ran = true;
       return Promise.resolve(0);
     };
-    expect(await main({}, run)).toEqual({
+    expect(await main({}, [], run)).toEqual({
       line: 'budget:workspace-cohort — DATABASE_URL is not set: the workspace cohort was NOT measured.',
       code: 0,
     });
-    expect((await main({ CI: 'true' }, run)).code).toBe(1);
+    expect((await main({ CI: 'true' }, [], run)).code).toBe(1);
     expect(
-      (await main({ CI: 'true', DATABASE_URL: 'postgres://none@127.0.0.1:1/none' }, run)).code,
+      (await main({ CI: 'true', DATABASE_URL: 'postgres://none@127.0.0.1:1/none' }, [], run)).code,
     ).toBe(1);
-    expect(await rejected(main({ PURLAY_WORKSPACE_COHORT: 'typo' }, run))).toBeInstanceOf(Error);
+    expect(await rejected(main({ PURLAY_WORKSPACE_COHORT: 'typo' }, [], run))).toBeInstanceOf(
+      Error,
+    );
     expect(ran).toBe(false);
+  });
+
+  test('takes main’s checkout or nothing: an option misspelt, given no folder or a folder that is none is refused', async () => {
+    const listening = Bun.listen({
+      hostname: '127.0.0.1',
+      port: 0,
+      socket: { data: () => undefined },
+    });
+    const environment = { DATABASE_URL: `postgres://x@127.0.0.1:${String(listening.port)}/x` };
+    const asked: (string | undefined)[] = [];
+    const run: Parameters<typeof main>[2] = (_environment, options) => {
+      asked.push(options.main);
+      return Promise.resolve(0);
+    };
+    try {
+      await main(environment, ['--main-source', mainSource], run);
+      await main(environment, [], run);
+      expect(asked).toEqual([mainSource, undefined]);
+      for (const args of [
+        ['--main-sources', mainSource],
+        ['--main-source'],
+        ['--main-source', ''],
+        ['--main-source', join(owned, 'nowhere')],
+        ['--main-source', mainSource, 'more'],
+      ])
+        expect(await rejected(main(environment, args, run)), String(args)).toBeInstanceOf(Error);
+      expect(asked).toHaveLength(2);
+    } finally {
+      listening.stop(true);
+    }
   });
 });
 
-test('the required isolated job is mapped, records every result and is part of local verify', () => {
-  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const job =
-    /^ {2}cohort-measurements:\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/m.exec(workflow)?.[1] ?? '';
-  expect(job).toMatch(/^ {4}needs: \[changes, scope\]$/m);
-  // Skipped by a light change (D-409, D-410), and by a queue entry whose pull request's run measured its very tree (D-469).
-  expect(job).toMatch(
-    /^ {4}if: needs\.changes\.outputs\.modules == 'true' && needs\.scope\.outputs\.light != 'true' && needs\.scope\.outputs\.measured != 'true'$/m,
-  );
-  expect(job).toContain('run: bun run budget:workspace-cohort');
-  expect(job).toContain('path: .budget/workspace-cohort');
-  expect(job).toContain('if-no-files-found: error');
-  expect(job).toContain('retention-days: 7');
-  expect(job).not.toContain('continue-on-error');
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
-    scripts: Record<string, string>;
+describe('the required isolated job', () => {
+  const workflow = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+    jobs: Record<
+      string,
+      {
+        needs: string[];
+        if: string;
+        'timeout-minutes': number;
+        permissions: Record<string, string>;
+        steps: {
+          id?: string;
+          name?: string;
+          if?: string;
+          run?: string;
+          uses?: string;
+          'continue-on-error'?: unknown;
+          with?: Record<string, unknown>;
+          env?: Record<string, string>;
+        }[];
+      }
+    >;
   };
-  expect(pkg.scripts['verify']).toContain('&& bun run budget:workspace-cohort &&');
+  const ON_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
+  const job = workflow.jobs['cohort-measurements'];
+  if (job === undefined) throw new Error('the workflow has no cohort job');
+  const at = (what: string): number => {
+    const found = job.steps.findIndex((step) =>
+      `${step.id ?? ''} ${step.run ?? ''}`.includes(what),
+    );
+    expect(found, what).toBeGreaterThan(-1);
+    return found;
+  };
+
+  test('is mapped, and is part of local verify', () => {
+    expect(job.needs).toEqual(['changes', 'scope']);
+    // Skipped by a light change (D-409, D-410), and by a queue entry whose pull request's run measured its very tree (D-469).
+    expect(job.if).toBe(
+      "needs.changes.outputs.modules == 'true' && needs.scope.outputs.light != 'true' && needs.scope.outputs.measured != 'true'",
+    );
+    expect(job['timeout-minutes']).toBe(10);
+    expect(job.permissions).toEqual({ contents: 'read', packages: 'read' });
+    expect(job.steps.some((step) => step['continue-on-error'] !== undefined)).toBe(false);
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts['verify']).toContain('&& bun run budget:workspace-cohort &&');
+  });
+
+  test('measures against the commit the change lands on, unless that one has the same inputs', () => {
+    const [reference, unchanged, measured] = [
+      at('ci:latency-reference'),
+      at('ci:proof -- --unchanged'),
+      at('budget:workspace-cohort -- --main-source .budget/main-source'),
+    ];
+    expect(reference).toBeLessThan(unchanged);
+    expect(job.steps[unchanged]?.env).toMatchObject({
+      PROOF_FAMILY: 'cohort-measurements',
+      BASE_COMMIT: '${{ steps.reference.outputs.commit }}',
+    });
+    // Everything after the question is asked by it: a step without the condition would pay for what is not measured. But
+    // for keeping the commit as passed, which a push that has the same inputs as one that passed is too.
+    for (const step of job.steps.slice(unchanged + 1))
+      expect(step.if, step.name).toBe(
+        step.uses?.startsWith('actions/upload-artifact@') === true
+          ? "always() && steps.cohort.outcome != 'skipped'"
+          : step.name?.endsWith('as the last whose push passed the cohort') === true
+            ? ON_MAIN
+            : "steps.unchanged.outputs.unchanged != 'true'",
+      );
+    expect(measured).toBeGreaterThan(unchanged);
+  });
+
+  test('a push measures against the last commit whose push passed it, so what slipped in is not the next one’s main', () => {
+    const { steps } = job;
+    const named = (name: string): (typeof steps)[number] => {
+      const found = steps.find((step) => step.name === name);
+      if (found === undefined) throw new Error(`the cohort job has no step “${name}”`);
+      return found;
+    };
+    const restore = named('the last commit whose push passed the cohort');
+    const write = named('write this commit as the last whose push passed the cohort');
+    const keep = named('keep this commit as the last whose push passed the cohort');
+    expect(restore.if).toBe("github.event_name == 'push'");
+    expect(restore.with?.['restore-keys']).toBe('budget-cohort-passed-');
+    expect(restore.with?.['key']).toBe('budget-cohort-passed-${{ github.sha }}');
+    expect(keep.with).toEqual({ path: restore.with?.['path'], key: restore.with?.['key'] });
+    expect(write.run).toBe('bun run ci:latency-reference -- --passed');
+    expect(write.env).toEqual({
+      COMMIT: '${{ github.sha }}',
+      PASSED_FILE: String(restore.with?.['path']),
+    });
+    const reference = steps.find((step) => step.id === 'reference');
+    expect(reference?.env?.['PASSED_FILE']).toBe(String(restore.with?.['path']));
+    // Kept only after the comparison passed: kept before it, a regression would be the next push's main.
+    const order = [restore, reference, steps[at('--main-source')], write, keep].map((step) =>
+      step === undefined ? -1 : steps.indexOf(step),
+    );
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(new Set(order).size).toBe(order.length);
+    // The queue's run of the same commit stands for main's (D-472), and says that it passed as the push would have.
+    const promoted = workflow.jobs['promote-latency']?.steps ?? [];
+    for (const { if: own, ...step } of [write, keep]) {
+      expect(own).toBe(ON_MAIN);
+      expect(promoted).toContainEqual(step);
+    }
+  });
+
+  test('keeps every receipt of both sides', () => {
+    const kept = job.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
+    expect(kept?.with).toMatchObject({
+      path: '.budget/workspace-cohort',
+      'if-no-files-found': 'error',
+      'retention-days': 7,
+    });
+  });
 });

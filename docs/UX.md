@@ -220,7 +220,9 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   narrowed to the channel (§4.4). In a channel it is always there, being the product's argument; a
   conversation (a direct message or a group) carries it only while it has open questions, since an
   empty view there is one more control. The name is cut with an ellipsis before anything is drawn
-  over it, and the topic gives way before the name. The channel's **name opens its
+  over it, and the topic gives way before the name. Where the header of a wide window is narrower than 720 px, the
+  sidebar open or not, and beside a panel or a thread, the two views are the questions' glyph and count alone, which
+  says its words in a tooltip, and the name has the room they held (D-500). The channel's **name opens its
   details** (and so does the topic, for a pointer) — see *Channel details* below.
 - **Feed** — the single column: the whole width beside the sidebar, its rows from the left edge as
   Slack's are, never centred with empty margins (D-175, D-177).

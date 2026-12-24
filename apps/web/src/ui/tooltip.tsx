@@ -78,6 +78,8 @@ interface TooltipProps {
    * control inside such a dialog would otherwise open under it, unseen.
    */
   readonly layer?: 'page' | 'dialog';
+  /** Nothing to say for now: the trigger stays the same element, so a focus it has is kept. */
+  readonly off?: boolean;
 }
 
 export const slipClasses =
@@ -90,14 +92,15 @@ export const Tooltip = ({
   side = 'top',
   look = 'card',
   layer = 'page',
+  off = false,
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
     <RadixTooltip.Root
-      open={open}
+      open={open && !off}
       onOpenChange={(next) => {
-        setOpen(next && mayOpen(trigger.current));
+        setOpen(next && !off && mayOpen(trigger.current));
       }}
     >
       <RadixTooltip.Trigger

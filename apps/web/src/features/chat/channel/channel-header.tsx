@@ -9,7 +9,7 @@
  * (`use-open-count.ts`), so the two cannot disagree.
  */
 import { nameOf } from '../../../lib/author';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useDeferred } from '../../../app/deferred-door';
 import type { Channel } from '@purlay/types';
 import { Icon } from '../../../components/icon';
@@ -31,8 +31,8 @@ import { titleButtonClasses, titleClasses } from './header-title';
 import { MutedMark, NotificationLevelMenu } from './notification-level-menu';
 import { PanelControls } from './panel-controls';
 import { PeerHeading } from '../profile/peer-heading';
-import { useOpenThread } from '../threads/thread-context';
-import { useSidePanel } from './side-panel';
+import { useCompactViews } from './use-compact-views';
+import { Tooltip } from '../../../ui/tooltip';
 import { StarToggle } from './star-toggle';
 import { usePresence } from '../../../realtime/realtime-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -57,9 +57,9 @@ export const activeSegmentClasses = 'text-ink max-narrow:hidden';
 /** The track the two segments sit in; the title before it takes the room, so it sits at the right. */
 export const segmentTrackClasses =
   'flex shrink-0 gap-1 rounded-xl bg-surface-200 p-1 max-narrow:bg-transparent max-narrow:p-0';
-/** The track beside a panel: the questions alone, as on a narrow window. */
+/** The track where the head is narrow: the questions alone, as on a narrow window. */
 const compactTrackClasses = 'flex shrink-0';
-/** The questions beside a panel: a glyph and its count, a control as tall as the actions beside it. */
+/** The questions in that track: a glyph and its count, a control as tall as the actions beside it. */
 const compactQuestionsClasses =
   'inline-flex h-control items-center gap-1 whitespace-nowrap rounded-md px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-narrow:h-touch max-narrow:min-w-touch max-narrow:justify-center';
 
@@ -102,26 +102,36 @@ export const ChannelName = ({ channel }: { readonly channel: Channel }): React.J
 const ChannelViews = ({
   channel,
   openText,
-  beside,
+  compact,
 }: {
   readonly channel: Channel;
   readonly openText: string | null;
-  /** A panel or a thread is open beside the conversation: the glyph alone. */
-  readonly beside: boolean;
+  /** The head has no room for the words: the glyph and its count alone. */
+  readonly compact: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const questionsName =
     openText === null ? t('header.questions') : `${t('header.questions')} ${openText}`;
+  // A window dragged narrower takes Feed away: the focus it held goes to the view that stays, not to the page.
+  const questions = useRef<HTMLAnchorElement>(null);
+  const feed = useCallback(
+    (link: HTMLAnchorElement | null): (() => void) =>
+      () => {
+        if (document.activeElement === link) questions.current?.focus();
+      },
+    [],
+  );
   return (
     <SlideTrack
       as="nav"
       memory="views"
       aria-label={t('header.views')}
-      className={beside ? compactTrackClasses : segmentTrackClasses}
+      className={compact ? compactTrackClasses : segmentTrackClasses}
     >
-      {!beside && (
+      {!compact && (
         <Link
+          ref={feed}
           to="channel"
           params={{ slug: workspace.slug, channelId: channel.id }}
           aria-current="page"
@@ -130,28 +140,32 @@ const ChannelViews = ({
           {t('header.feed')}
         </Link>
       )}
-      <Link
-        to="questions"
-        params={{ slug: workspace.slug }}
-        search={narrowedTo(channel.id)}
-        aria-label={questionsName}
-        className={beside ? compactQuestionsClasses : cn(segmentClasses, 'text-ink-muted')}
-      >
-        {/* On a narrow window the glyph stands for the words, which the link's name still says:
-          a phone's width cannot give them room and keep the channel's name readable (#624). */}
-        <span
-          aria-hidden="true"
-          className={beside ? 'inline-flex' : 'hidden max-narrow:inline-flex'}
+      {/* The words say it in the full track; the glyph alone needs a tip (D-500). */}
+      <Tooltip content={questionsName} off={!compact}>
+        <Link
+          ref={questions}
+          to="questions"
+          params={{ slug: workspace.slug }}
+          search={narrowedTo(channel.id)}
+          aria-label={questionsName}
+          className={compact ? compactQuestionsClasses : cn(segmentClasses, 'text-ink-muted')}
         >
-          <Icon name="open-question" />
-        </span>
-        {!beside && <span className="max-narrow:hidden">{t('header.questions')}</span>}
-        {/* A space the eye does not need but the text does: what is shown reads as its name. */}
-        {openText !== null && ' '}
-        {openText !== null && (
-          <span className="text-caption text-ink-muted tabular-nums">{openText}</span>
-        )}
-      </Link>
+          {/* On a narrow window the glyph stands for the words, which the link's name still says:
+            a phone's width cannot give them room and keep the channel's name readable (#624). */}
+          <span
+            aria-hidden="true"
+            className={compact ? 'inline-flex' : 'hidden max-narrow:inline-flex'}
+          >
+            <Icon name="open-question" />
+          </span>
+          {!compact && <span className="max-narrow:hidden">{t('header.questions')}</span>}
+          {/* A space the eye does not need but the text does: what is shown reads as its name. */}
+          {openText !== null && ' '}
+          {openText !== null && (
+            <span className="text-caption text-ink-muted tabular-nums">{openText}</span>
+          )}
+        </Link>
+      </Tooltip>
     </SlideTrack>
   );
 };
@@ -183,15 +197,14 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
   const addPeople = (): void => {
     setAdding(true);
   };
-  // With a panel or a thread beside it the conversation is about half as wide, and a track of words
-  // centred between the name and the actions left the name no room at all: the views drop to the
-  // narrow window's glyph, and the track gives up its centre to the name.
-  const { panel } = useSidePanel();
-  const { openId } = useOpenThread();
-  const beside = panel !== null || openId !== null;
+  // Where the head is narrow, as beside a panel or a thread, a track of words centred between the name
+  // and the actions left the name no room at all: the views drop to the narrow window's glyph, and the
+  // track gives up its centre to the name.
+  const { head, compact } = useCompactViews();
 
   return (
     <header
+      ref={head}
       className={cn(viewsLineClasses, 'border-border-subtle max-narrow:gap-1 max-narrow:pl-4')}
     >
       <div data-header-title="" className={cn(viewsSideClasses, 'flex min-w-0 items-center gap-2')}>
@@ -298,7 +311,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
       </div>
       {/* A channel always offers its open questions — they are the product's argument; a
       conversation only while it has some, where an empty view would be one more control. */}
-      {views && <ChannelViews channel={channel} openText={openText} beside={beside} />}
+      {views && <ChannelViews channel={channel} openText={openText} compact={compact} />}
       {/* What the header does, in one group at one spacing: the panels it opens, then how this
           channel notifies and who is in it, set apart by a hairline. */}
       {/* Equal room either side of the views track keeps it where it is on the questions screen too,
@@ -307,7 +320,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
       <div
         className={cn(
           'flex items-center justify-end gap-1 max-narrow:gap-0 max-narrow:*:focus-visible:-outline-offset-focus',
-          views && !beside ? cn(viewsSideClasses, 'max-narrow:flex-none') : 'shrink-0',
+          views && !compact ? cn(viewsSideClasses, 'max-narrow:flex-none') : 'shrink-0',
         )}
       >
         <PanelControls direct={direct} channel={channel} onAddPeople={canAdd ? addPeople : null} />

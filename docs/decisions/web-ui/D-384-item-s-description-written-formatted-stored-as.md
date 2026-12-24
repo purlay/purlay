@@ -44,9 +44,11 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    offers to copy it, and it is there at the next opening. So is one refused as stale each time it is sent, the description
    itself untouched (#2490). A text is kept, for the page's life, from the moment it is sent until it lands, is put back to
    what is stored, is written further, or gives way to somebody else's. Use mine then holds it, in a toast that waits until
-   the person closes it, takes it or saves the description again: it names its item, has a Close, and a
+   the person closes it, takes it or presses Save on another (leaving the field saves too, and takes no offer away): it names its item, has a Close, and a
    later toast neither pushes it out nor waits for it (D-494). What is written belongs to the item, not to the panel: closed and opened again while a save
-   is out, the panel goes on with the same text and the same save, so one conflict is offered once. A
+   is out, the panel goes on with the same text and the same save, so one conflict is offered once. Each text not known to be on
+   the server is an entry of its own in one record per item, in the field, offered or asked for again; none is written over by
+   another, and each offer and each Copy names its own. A
    text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page, forgets
    it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and the same
    person signing in again on that page finds it, in the field or in its toast.

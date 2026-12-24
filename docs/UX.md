@@ -1300,8 +1300,9 @@ show at once there, Projects' stand over Chat's, and in a low window what is dra
 next wait their turn, but for an error, of which a stack shows three at most; the same error with no action said again is the one toast, its time begun again (D-494). A sheet that leaves less than 240 over it has them over its row of buttons, and slides so that
 the field with the focus is never under one.
 
-**What comes late takes the focus only from where it was left** (`ui/focus-home.ts`): a closing dialog gives it back to its opener, and a
-message box whose editor has just loaded takes it, only while the person has not gone on to something else. On a phone a navigation leaves it on the page (#697), however late
+**What comes late takes the focus only from where it was left** (`ui/focus-home.ts`): a closing dialog (`ui/dialog.tsx`, and Projects'
+`work-dialog.tsx`) gives it back to its opener or where its caller says, a message box whose editor has just loaded takes it, and New channel's Name takes it as
+the name is refused, only while the person has not gone on to something else. New item and the image viewer, drawn by themselves, give it back whenever they close. On a phone a navigation leaves it on the page (#697), however late
 the message box comes; a channel just made is the one exception.
 
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first

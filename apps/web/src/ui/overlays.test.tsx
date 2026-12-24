@@ -201,6 +201,48 @@ describe('Dialog', () => {
     });
   });
 
+  test.each([
+    ['gives the focus to where its caller says', false, 'Asked'],
+    ['leaves the focus with whatever has taken it meanwhile', true, 'Next'],
+  ])('closing, it %s', async (_what, goneOn, expected) => {
+    const Page = (): React.JSX.Element => {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <input aria-label="Asked" />
+          <input aria-label="Next" />
+          <Dialog
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              // Once the dialog no longer holds the focus in, and before it gives it back.
+              if (goneOn)
+                queueMicrotask(() =>
+                  document.querySelector<HTMLElement>('[aria-label="Next"]')?.focus(),
+                );
+            }}
+            title="Rename"
+            description="Its name"
+            closeLabel="Close"
+            returnFocus={() => document.querySelector<HTMLElement>('[aria-label="Asked"]')}
+          >
+            <input aria-label="Name" />
+          </Dialog>
+        </>
+      );
+    };
+    const { getByLabelText, queryByRole } = await renderApp(<Page />);
+    await person().keyboard('{Escape}');
+    await waitFor(() => {
+      expect(queryByRole('dialog')).toBeNull();
+    });
+    // Radix gives the focus back on the next turn.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expectFocusOn(getByLabelText(expected));
+  });
+
   test('the close button closes it', async () => {
     const { getByRole, queryByRole } = await renderApp(<Harness />);
     await person().click(getByRole('button', { name: 'Open' }));

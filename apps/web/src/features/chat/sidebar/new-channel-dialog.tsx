@@ -5,10 +5,11 @@
  * `genel-sohbet` (`channel-name.ts`, D-123) — and checked against it before a round trip; the server stays the authority, and what it
  * refuses comes back into the same field: a taken name as "taken", a field it names as
  * "invalid", anything else as one line under the form. The form is left as it was on a
- * failure, so nothing typed is lost to a retry.
+ * failure, so nothing typed is lost to a retry, and the focus goes to Name, unless the person has
+ * gone on to another field: the button that sent it was busy, and a busy button holds no focus.
  */
 import { useDescribeFailure } from '../../../data/failure';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useActions } from '../../../data/actions-provider';
 import { isApiError } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -17,6 +18,7 @@ import { useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { Icon } from '../../../components/icon';
 import { Dialog } from '../../../ui/dialog';
+import { focusStays } from '../../../ui/focus-home';
 import { fieldFocusFor } from '../../../ui/main';
 import { TextField } from '../../../ui/text-field';
 import { useWorkspace } from '../../shell/workspace';
@@ -49,6 +51,12 @@ export const NewChannelDialog = ({
   const privateHint = useId();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const mayMoveFocus = useRef<(() => boolean) | null>(null);
+  // Once the message is drawn, so that it is read with the field.
+  useLayoutEffect(() => {
+    if (problem !== null && mayMoveFocus.current?.() === true) nameField.current?.focus();
+  }, [problem]);
 
   const change = (next: boolean): void => {
     if (!next) {
@@ -63,6 +71,7 @@ export const NewChannelDialog = ({
 
   const submit = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
+    mayMoveFocus.current = focusStays();
     const wanted = finishedChannelName(name);
     if (!CHANNEL_NAME.test(wanted)) {
       setProblem({ field: 'name', message: t('newChannel.invalid') });
@@ -123,6 +132,7 @@ export const NewChannelDialog = ({
         className="flex flex-col gap-4"
       >
         <TextField
+          ref={nameField}
           label={t('newChannel.name')}
           hint={t('newChannel.nameHint')}
           value={name}

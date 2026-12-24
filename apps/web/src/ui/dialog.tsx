@@ -28,7 +28,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLayoutEffect, useRef } from 'react';
 import { cn } from './cn';
-import { focusHome, rememberHome } from './focus-home';
+import { focusHome, isNowhere, rememberHome } from './focus-home';
 import { IconButton } from './icon-button';
 import { coversFoot } from './window-foot';
 
@@ -206,7 +206,7 @@ export const Dialog = ({
             }}
             onCloseAutoFocus={(event) => {
               // Ours when we know where; Radix's own return otherwise, rather than nowhere.
-              const asked = returnFocus?.();
+              const asked = isNowhere() ? returnFocus?.() : null;
               if (asked?.isConnected === true) {
                 event.preventDefault();
                 asked.focus();

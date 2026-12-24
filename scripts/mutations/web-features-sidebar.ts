@@ -51,6 +51,14 @@ export const WEB_FEATURES_SIDEBAR: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
   },
   {
+    id: 'new-channel-refused-with-the-focus-nowhere',
+    why: 'a name that is taken, sent by a click, leaves the focus on nothing: the busy button that had it was disabled',
+    file: 'apps/web/src/features/chat/sidebar/new-channel-dialog.tsx',
+    find: ' nameField.current?.focus();',
+    replace: ' return;',
+    tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
+  },
+  {
     id: 'personal-groups-old-account-paints',
     why: 'A late group response populates the next account’s cache.',
     file: 'apps/web/src/features/chat/sidebar/group-actions.ts',

@@ -3,10 +3,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
+import { isNowhere } from '../../../ui/focus-home';
 import { listRowClasses } from '../../../ui/list-column';
-
-const isNowhere = (): boolean =>
-  document.activeElement === null || document.activeElement === document.body;
 
 const FOCUSABLE = 'a[href], button:not(:disabled)';
 

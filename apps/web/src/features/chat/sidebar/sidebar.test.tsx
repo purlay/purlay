@@ -1072,13 +1072,29 @@ describe('a new channel', () => {
       new Error('boom') as unknown as ApiError,
       'was not created',
     ],
-  ])('%s is said in words, and what was typed stays', async (_why, failure, words) => {
-    const view = await open(aSignedInApi({ createChannel: () => Promise.reject(failure) }));
+  ])(
+    '%s is said in words, what was typed stays, and Name has the focus',
+    async (_why, failure, words) => {
+      const view = await open(aSignedInApi({ createChannel: () => Promise.reject(failure) }));
+      await fill(view, 'platform');
+      await person().click(view.getByRole('button', { name: 'Create channel' }));
+      await settle();
+      expect(view.getAllByRole('alert').some((a) => a.textContent.includes(words))).toBe(true);
+      expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('platform');
+      expectFocusOn(view.getByLabelText('Name'));
+    },
+  );
+
+  test('a refusal leaves the focus with somebody who has gone on to the topic', async () => {
+    const answer = Promise.withResolvers<never>();
+    const view = await open(aSignedInApi({ createChannel: () => answer.promise }));
     await fill(view, 'platform');
     await person().click(view.getByRole('button', { name: 'Create channel' }));
+    await person().click(view.getByLabelText('Topic'));
+    answer.reject(new ApiError(409, 'CHANNEL_NAME_TAKEN', 'x'));
     await settle();
-    expect(view.getAllByRole('alert').some((a) => a.textContent.includes(words))).toBe(true);
-    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('platform');
+    expect(view.getByRole('alert').textContent).toContain('already exists');
+    expectFocusOn(view.getByLabelText('Topic'));
   });
 
   test('Escape closes it, forgets what was typed, and gives focus back to the button', async () => {

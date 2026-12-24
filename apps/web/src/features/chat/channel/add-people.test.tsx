@@ -15,6 +15,7 @@ import {
   IDS,
   ME,
   WHEN,
+  aSession,
   aChannel,
   someChannels,
   NO_PROFILE,
@@ -50,6 +51,39 @@ describe('the button', () => {
     await person().keyboard('{Escape}');
     expect(view.queryByRole('dialog')).toBeNull();
     expectFocusOn(view.getByRole('button', { name: 'Channel menu' }));
+    view.unmountAll();
+  });
+
+  test('is not offered to a guest, whom the server refuses: not in the header, not with the members', async () => {
+    const session = aSession();
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        me: () =>
+          Promise.resolve({
+            ...session,
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role: 'member' as const,
+              access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null },
+            })),
+          }),
+        channelMembers: () =>
+          Promise.resolve([ME, ALICE].map((user) => ({ user, joinedAt: WHEN }))),
+      },
+    });
+    expect(view.queryByRole('button', { name: 'Add people' })).toBeNull();
+    await person().click(view.getByRole('button', { name: 'Channel menu' }));
+    expect(view.getByRole('menuitem', { name: 'Files in this channel' })).toBeDefined();
+    expect(view.queryByRole('menuitem', { name: 'Add people' })).toBeNull();
+    await person().keyboard('{Escape}');
+    await person().click(view.getByRole('button', { name: 'api' }));
+    await settle();
+    const dialog = await view.findByRole('dialog', { name: 'Details of #api' });
+    await person().click(within(dialog).getByRole('tab', { name: /^Members/ }));
+    await settle();
+    expect(within(dialog).getByText('Alice')).toBeDefined();
+    expect(within(dialog).queryByRole('button', { name: 'Add people' })).toBeNull();
     view.unmountAll();
   });
 

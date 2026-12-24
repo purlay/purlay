@@ -50,6 +50,7 @@ import { ChannelRetentionSection } from './channel-retention';
 import { CHANNEL_NAME, finishedChannelName } from './channel-name';
 import { typeChannelName } from './name-field';
 import { useLeaveRefusal } from './leave';
+import { useMayAddPeople } from './may-add-people';
 import { LEVELS, useChooseLevel } from './notification-level-menu';
 import { Checkbox, Radio } from '../../../ui/checkbox';
 import { SlideTrack } from '../../../ui/slide-track';
@@ -289,6 +290,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
   const api = useApi();
   const { user } = useSession();
   const { workspace, access } = useWorkspace();
+  const mayAdd = useMayAddPeople(channel);
   const actor = useWorkspaceRole();
   const people = useMembers(workspace.id);
   const members = useChannelMembers(channel.id);
@@ -353,7 +355,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
         <h3 id={headingId} className={sectionTitle}>
           {t('details.members', { number: format.number(all.length) })}
         </h3>
-        {channel.state !== null && (
+        {mayAdd && (
           <Button
             glyph="add"
             onClick={() => {

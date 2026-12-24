@@ -29,6 +29,7 @@ import { viewsLineClasses, viewsSideClasses } from '../../../ui/page-head';
 import { SlideTrack } from '../../../ui/slide-track';
 import { titleButtonClasses, titleClasses } from './header-title';
 import { MutedMark, NotificationLevelMenu } from './notification-level-menu';
+import { useMayAddPeople } from './may-add-people';
 import { PanelControls } from './panel-controls';
 import { PeerHeading } from '../profile/peer-heading';
 import { useOpenThread } from '../threads/thread-context';
@@ -164,8 +165,7 @@ export const ChannelHeader = ({ channel }: { readonly channel: Channel }): React
   // This channel's open questions, not the workspace's: the number beside its name is its own.
   const open = useOpenCount(workspace.id, channel.id);
   const direct = channel.type === 'direct_message';
-  // A member brings people in (D-104); a direct message is between its two people.
-  const canAdd = !direct && channel.state !== null;
+  const canAdd = useMayAddPeople(channel);
   const [adding, setAdding] = useState(false);
   const [details, setDetailsOpen] = useState(false);
   const [detailsOpened, setDetailsOpened] = useState(false);

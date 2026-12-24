@@ -12,7 +12,7 @@
  * server would refuse.
  */
 import { useDescribeFailure } from '../../../data/failure';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Channel } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useActions } from '../../../data/actions-provider';
@@ -79,7 +79,7 @@ export const BrowseChannelsDialog = ({
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** Opens New channel, once this dialog has closed. */
+  /** Opens New channel, as this dialog closes. */
   readonly onCreate: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -91,8 +91,6 @@ export const BrowseChannelsDialog = ({
   const describe = useDescribeFailure();
   const [joining, setJoining] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  /** New channel was asked for: it opens when this has closed. */
-  const creating = useRef(false);
   // A dialog opened again starts from every channel, not from the last search.
   const openChange = (next: boolean): void => {
     if (!next) setQuery('');
@@ -131,10 +129,6 @@ export const BrowseChannelsDialog = ({
       title={t('browse.title')}
       description={t('browse.description')}
       closeLabel={t('common.close')}
-      onClosed={() => {
-        if (creating.current) onCreate();
-        creating.current = false;
-      }}
     >
       {channels.isPending ? (
         <SectionLoading flush label={t('browse.loading')} />
@@ -152,8 +146,8 @@ export const BrowseChannelsDialog = ({
         <NothingToJoin
           channels={channels.data}
           onCreate={() => {
-            creating.current = true;
             openChange(false);
+            onCreate();
           }}
         />
       ) : (

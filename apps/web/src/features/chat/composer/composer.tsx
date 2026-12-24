@@ -58,6 +58,7 @@ import { isApiError } from '../../../data/errors';
 import { useRunsIfAny, useSession } from '../../session/session';
 import { lastOwnMessage, useEditing } from '../messages/editing';
 import { cn } from '../../../ui/cn';
+import { lateFocus } from '../../../ui/focus-home';
 import { IconButton } from '../../../ui/icon-button';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -292,6 +293,8 @@ const Inner = ({
     latest,
   );
 
+  // The formatted editor is a chunk of its own: when it comes, the person may have gone on.
+  const [mayFocusLate] = useState(lateFocus);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
@@ -1135,7 +1138,6 @@ const Inner = ({
                     input={richField}
                     itemLinks={itemLinks}
                     hidden={sourceMode}
-                    autoFocus={autoFocus}
                     value={text}
                     label={fieldLabel}
                     description={hintsId}
@@ -1164,6 +1166,7 @@ const Inner = ({
                       setRichReady(true);
                       const queued = pendingLink.current;
                       const editor = richField.current;
+                      if (autoFocus && !sourceMode && mayFocusLate()) editor?.focus();
                       const formats = pendingFormats.current;
                       pendingFormats.current = [];
                       if (editor !== null && !sourceMode)

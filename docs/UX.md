@@ -204,8 +204,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   what it is before it is joined: its name, and on one quiet line how many people are in it (*12
   members*) and its topic, cut with an ellipsis; **Join** on the row joins and goes there. Past eight
   channels a **Find a channel** field narrows them by name and topic; it is empty each time the dialog
-  opens (D-167). With none left to join it says so and offers **New channel**, which opens once this dialog has closed and
-  gives the focus back to **Browse channels**; a guest, who cannot make a channel, is told an admin can add them to others.
+  opens (D-167). With none left to join it says so and offers **New channel**, which opens as this dialog closes, so
+  what is typed at once is in its name, and gives the focus back to **Browse channels**; a channel made has the focus in its message box, on a phone too; a guest, who cannot make a channel, is told an admin can add them to others.
 - **A row's context menu** (D-165) — a right click on a channel, a person's conversation or a group,
   Shift+F10 or the ContextMenu key on a focused row, or a finger held on it, opens what can be done to
   it without opening it, and only what applies and the person may do: **Mark as read** while it is
@@ -1300,6 +1300,9 @@ or an idea panel's foot, and on a narrow window over a phone's sheet and Chat's 
 show at once there, Projects' stand over Chat's, and in a low window what is drawn stays and the
 next wait their turn, but for an error, of which a stack shows three at most; the same error with no action said again is the one toast, its time begun again (D-494). A sheet that leaves less than 240 over it has them over its row of buttons, and slides so that
 the field with the focus is never under one.
+
+**What comes late takes the focus only from where it was left** (`ui/focus-home.ts`): a closing dialog gives it back to its opener, and a
+message box whose editor has just loaded takes it, only while the person has not gone on to something else.
 
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the

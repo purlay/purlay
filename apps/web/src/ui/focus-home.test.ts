@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
-import { focusHome, openerOf } from './dialog';
+import { focusHome, lateFocus, openerOf, rememberHome } from './focus-home';
+import { MAIN_ID } from './main';
 
 installDom();
 
@@ -76,5 +77,51 @@ describe('focusHome', () => {
     const goHome = focusHome(byId('button'));
     byId('button').remove();
     expect(goHome()).toBe(false);
+  });
+
+  test('leaves the focus with whatever has taken it meanwhile', () => {
+    document.body.innerHTML = '<button id="button"></button><input id="next" />';
+    const goHome = focusHome(byId('button'));
+    byId('next').focus();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('next'));
+  });
+
+  test('from a dialog that is closing is where that dialog came from; from one still open, what was pressed in it', () => {
+    document.body.innerHTML = `
+      <button id="button"></button>
+      <div role="dialog" data-state="open" id="first"><button id="inside"></button></div>`;
+    rememberHome(byId('first'), focusHome(byId('button')));
+    expect(focusHome(byId('inside'))()).toBe(true);
+    expectFocusOn(byId('inside'));
+
+    byId('first').dataset['state'] = 'closed';
+    const goHome = focusHome(byId('inside'));
+    byId('first').remove();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('button'));
+  });
+});
+
+describe('lateFocus', () => {
+  const page = `<main id="${MAIN_ID}" tabindex="-1"></main><a href="#x" id="link"></a><button id="button"></button>`;
+
+  test('may be taken from where it was, from nowhere, and from the page itself', () => {
+    document.body.innerHTML = page;
+    byId('link').focus();
+    const mayTake = lateFocus();
+    expect(mayTake()).toBe(true);
+    byId('link').blur();
+    expect(mayTake()).toBe(true);
+    byId(MAIN_ID).focus();
+    expect(mayTake()).toBe(true);
+  });
+
+  test('is not taken from somebody who has gone on', () => {
+    document.body.innerHTML = page;
+    byId('link').focus();
+    const mayTake = lateFocus();
+    byId('button').focus();
+    expect(mayTake()).toBe(false);
   });
 });

@@ -34,7 +34,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { isModuleMatch } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { IconButton } from '../../ui/icon-button';
-import { MAIN_ID } from '../../ui/main';
+import { MAIN_ID, takeFocus } from '../../ui/main';
 import { NarrowPortContext, useNarrow } from './narrow';
 
 interface Nav {
@@ -166,7 +166,7 @@ export const NavProvider = ({
 export const returnFocus = (nav: Nav): void => {
   if (nav.arrived.current) {
     nav.arrived.current = false;
-    document.getElementById(MAIN_ID)?.focus();
+    takeFocus(document.getElementById(MAIN_ID), false);
     return;
   }
   nav.toggle.current?.focus();

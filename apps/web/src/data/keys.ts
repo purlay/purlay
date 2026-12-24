@@ -68,6 +68,7 @@ export const keys = {
   releaseNotes: (version: string) => ['release-notes', version] as const,
   /** Which ways in this server offers (D-138 §6). */
   authMethods: ['auth-methods'] as const,
+  waitingLink: ['waiting-link'] as const,
   /** Whether the server is open to setup (D-179 §4). */
   setupStatus: ['setup-status'] as const,
   /** A sign-in link's address, read before it is spent (D-138 §4). */

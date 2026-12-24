@@ -393,6 +393,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
+    id: 'first-link-code-without-its-provider',
+    why: 'the page says what the code links and does not send it, so no code is ever right (D-506)',
+    file: 'apps/web/src/features/sign-in/second-step-form.tsx',
+    find: "'linking' in whose ? { code, kind, linking: whose.linking } : { code, kind };",
+    replace: "'linking' in whose ? { code, kind } : { code, kind };",
+    tests: ['apps/web/src/features/sign-in/first-link-step.test.tsx'],
+  },
+  {
     id: 'guest-bookmark-late-acceptance-recreates-link',
     why: 'A late accepted reply must not recreate its old private bookmark.',
     file: 'apps/web/src/features/chat/bookmarks/bookmark-bar.tsx',

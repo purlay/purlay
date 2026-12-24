@@ -15,7 +15,8 @@
  * quietly and a person who has one is sent on. `?reason=ended` is how the client
  * explains that it got here because the session ended, and `?error=<reason>` is how the
  * API says why the round trip through GitHub did not finish — one sentence per reason in
- * `SignInFailure` (D-121); each says what to do, none blames.
+ * `SignInFailure` (D-121); each says what to do, none blames. `?link=<provider>` is where it sends a person whose
+ * account asks for its code before that provider is linked to it (D-506).
  *
  * The server's side stands beside the steps in the navigation's own tone, with the name and the host of the server the
  * password is typed for, and becomes a row in the card's head in a narrow or a short window. The card stands at the top and
@@ -26,7 +27,7 @@ import { InstanceRules, useInstanceInfo } from '../session/admission';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { signInFailureIn, type MeResponse, type SignInFailure } from '@purlay/types';
+import { firstLinkIn, signInFailureIn, type MeResponse, type SignInFailure } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -105,6 +106,17 @@ const sentenceFor = (failure: SignInFailure, mail: boolean): SentenceKey => {
       return 'signIn.failed';
   }
 };
+
+type InstanceInfo = ReturnType<typeof useInstanceInfo>;
+
+/** What the server says about who may sign in and whom to ask; nothing where it says neither. */
+const rulesOf = (instance: InstanceInfo): InstanceInfo =>
+  instance !== undefined &&
+  (instance.allowedEmailDomains.length > 0 ||
+    instance.requireAccountApproval ||
+    instance.supportUrl !== null)
+    ? instance
+    : undefined;
 
 /** Whether the card has been drawn since the page was loaded. */
 let arrived = false;
@@ -238,11 +250,7 @@ export const SignInScreen = (): React.JSX.Element => {
     arrived = true;
   }, []);
 
-  const hasRules =
-    instance !== undefined &&
-    (instance.allowedEmailDomains.length > 0 ||
-      instance.requireAccountApproval ||
-      instance.supportUrl !== null);
+  const rules = rulesOf(instance);
   const anotherWay = oidc !== null || github || google || methods.isError;
 
   const beside = (
@@ -331,7 +339,7 @@ export const SignInScreen = (): React.JSX.Element => {
         {methods.data?.signUp === 'invite-only' && (
           <p className="text-pretty">{t('signIn.byInvitation')}</p>
         )}
-        {hasRules && <InstanceRules info={instance} />}
+        {rules !== undefined && <InstanceRules info={rules} />}
       </div>
     </>
   );
@@ -352,6 +360,10 @@ export const SignInScreen = (): React.JSX.Element => {
             <ServerIdentity displayName={instance?.displayName} />
           </div>
           <SignInSteps
+            firstLink={firstLinkIn(search)}
+            onFirstLinkLeft={() => {
+              navigate(href('signIn'), { replace: true });
+            }}
             withPassword={methods.data?.password !== false}
             mail={mail}
             {...(forgot === undefined ? {} : { forgot })}

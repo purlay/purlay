@@ -830,6 +830,13 @@ export const en = {
     one: 'Too many wrong codes. Try again in {count} minute.',
     other: 'Too many wrong codes. Try again in {count} minutes.',
   },
+  // What the code links, by the name GitHub knows the person by, and by an address at the other providers.
+  'signIn.firstLink.named':
+    'This code links the {provider} account {name} to your Purlay account. After that, {provider} signs you in without a code.',
+  'signIn.firstLink.addressed':
+    'This code links the {provider} account {name} to your Purlay account. After that, {provider} signs you in without a code.',
+  'signIn.firstLink.over':
+    'Nothing was linked: that took too long, or too many codes were wrong. Start again with {provider}.',
   'signIn.createAccount.prompt': 'No account yet?',
   'signIn.createAccount.action': 'Create an account',
   'signIn.byInvitation': 'Accounts are created by invitation.',
@@ -4751,7 +4758,7 @@ export const en = {
   'settings.account.twoFactor.description':
     'Signing in also asks for a code from an authenticator app on your phone.',
   'settings.account.twoFactor.otherWays':
-    'Signing in with GitHub, Google or single sign-on does not ask for a code: it relies on that provider’s own security.',
+    'Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
   'settings.account.twoFactor.required':
     'This server requires it of an account with a password, so it stays on.',
   'settings.account.twoFactor.noPassword':
@@ -5672,6 +5679,7 @@ export const en = {
   'admin.audit.action.server.account_suspended': 'Account suspended',
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
   'admin.audit.action.account.password_set': 'First password set by the person',
+  'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',
   'admin.audit.action.account.export_downloaded': 'Personal data export downloaded',
   'admin.audit.action.server.workspace_purged': 'Deleted workspace purged',

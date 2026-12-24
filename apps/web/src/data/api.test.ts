@@ -1500,6 +1500,14 @@ describe('the endpoints', () => {
       ['/auth/two-factor/verify-backup-code', { code: 'abcde-12345' }],
     ]);
 
+    const linking = harness({ token: 'unread' });
+    await linking.api.verifySignInCode({ code: '123456', kind: 'app', linking: 'google' });
+    expect(linking.calls[0]?.body).toEqual({ code: '123456', linking: 'google' });
+    const waiting = harness({ link: { provider: 'github', name: 'ada' } });
+    expect(await waiting.api.waitingLink()).toEqual({ provider: 'github', name: 'ada' });
+    expect(waiting.calls[0]).toMatchObject({ method: 'GET', url: '/auth/first-link' });
+    expect(await harness({ link: null }).api.waitingLink()).toBeNull();
+
     const enrolment = { totpURI: 'otpauth://totp/x?secret=AAAA', backupCodes: ['a-b'] };
     const started = harness(enrolment);
     expect(await started.api.startTwoFactor('pw')).toEqual(enrolment);

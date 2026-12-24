@@ -1,7 +1,8 @@
 /**
  * The second step where it is asked beside a password's sign-in (D-504), through the screens and against a real server that
  * sends mail: a link opened by an account with two-step verification asks for a code on its own page, refuses a wrong one
- * and signs in with the right one; and turning it off asks for the password and a code, after which a link signs in alone.
+ * and signs in with the right one; GitHub, vouching for the account's address, is linked to it by a code and signs in
+ * without one afterwards (D-506); and turning it off asks for the password and a code, after which a link signs in alone.
  * The letter that says it was turned off is read in the mailbox.
  *
  * Its own server and scratch database (`fresh.ts`), in Chromium and in WebKit, whose cookies and focus are their own.
@@ -27,8 +28,8 @@ let fresh: FreshServer | null = null;
 /** The browser that did the setup, signed in as the administrator, and the key its account's codes are made from. */
 let administrator: BrowserContext | null = null;
 let authenticatorKey = '';
-/** One of the account's backup codes, for the change made after the app's codes of the moment are used. */
-let backupCode = '';
+/** The account's backup codes, for what comes after the app's codes of the moment are used. */
+let backupCodes: readonly string[] = [];
 
 test.describe.configure({ mode: 'serial' });
 
@@ -82,11 +83,12 @@ test.beforeAll(async ({ browser }, info) => {
   await send('/setup/invite');
   await send('/setup/finish');
   // Turned on as `two-factor.e2e.ts` does through the screen; here it is only where the tests begin.
-  const { totpURI, backupCodes } = JSON.parse(
-    await send('/auth/two-factor/enable', { password: PASSWORD }),
-  ) as { totpURI: string; backupCodes: string[] };
-  backupCode = backupCodes[0] ?? '';
-  authenticatorKey = new URL(totpURI).searchParams.get('secret') ?? '';
+  const enrolment = JSON.parse(await send('/auth/two-factor/enable', { password: PASSWORD })) as {
+    totpURI: string;
+    backupCodes: string[];
+  };
+  backupCodes = enrolment.backupCodes;
+  authenticatorKey = new URL(enrolment.totpURI).searchParams.get('secret') ?? '';
   await send('/auth/two-factor/verify-totp', { code: codeFor(authenticatorKey) });
 });
 
@@ -132,6 +134,38 @@ test('a mailed link asks for the code on its own page, and only the right one si
   await page.context().close();
 });
 
+test('GitHub is linked by a code the first time, says what it links, and signs in without one after', async ({
+  browser,
+}) => {
+  if (fresh === null) throw new Error('the server did not start');
+  const { origin, mailbox } = fresh.manifest;
+  const page = await (await newBrowser(browser, origin)).newPage();
+  const press = async (on: Page): Promise<void> => {
+    await on.goto('/sign-in');
+    await on.getByRole('link', { name: 'Continue with GitHub' }).click();
+  };
+  await press(page);
+  await expect(page).toHaveURL(/\/sign-in\?link=github$/);
+  await expect(
+    codeStep(page).getByText(/This code links the GitHub account ayse to/),
+  ).toBeVisible();
+  await expect(page.getByLabel('Code')).toBeFocused();
+  expect((await page.request.get('/api/me')).status()).toBe(401);
+
+  await page.getByRole('button', { name: 'Use a backup code instead' }).click();
+  await page.getByLabel('Backup code').fill(backupCodes[1] ?? '');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page).toHaveURL(/\/w\/acme-engineering/);
+  const letter = await letterWith(mailbox, /GitHub now signs in to your Purlay account/);
+  expect(letter.to).toEqual([EMAIL]);
+  await page.context().close();
+
+  const again = await (await newBrowser(browser, origin)).newPage();
+  await press(again);
+  await expect(again).toHaveURL(/\/w\/acme-engineering/);
+  await again.context().close();
+});
+
 test('turning it off takes the password and a code; a letter says so, and a link then signs in alone', async ({
   browser,
 }) => {
@@ -148,7 +182,7 @@ test('turning it off takes the password and a code; a letter says so, and a link
   await card.getByRole('button', { name: 'Continue' }).click();
   await expect(card.getByText(/That code is not right, or it was used already/)).toBeVisible();
 
-  await code.fill(backupCode);
+  await code.fill(backupCodes[0] ?? '');
   await card.getByRole('button', { name: 'Continue' }).click();
   await expect(card.getByText('Off', { exact: true })).toBeVisible();
   // The tab that turned it off is still signed in, on the same session.

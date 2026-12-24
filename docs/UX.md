@@ -632,7 +632,8 @@ it. On a narrow window the navigation opens as the sidebar does.
   code, in one field; what was wrong is said at its field — where the server requires it
   (D-239), there is no *Turn off*, and the card says the server requires it. At sign-in, after a right
   password, the form asks for the app's code, or a backup code instead; a wrong code is one sentence, a spent
-  or expired step says to start over, and a lock says for how long.
+  or expired step says to start over, and a lock says for how long. The card says that GitHub, Google and single sign-on
+  ask for a code only once, to be linked (D-506).
   Next, *Where you are signed in* (D-193): each live session, the one used last first — a Mac by the name it
   sent (*Purlay for Mac* without one), any browser as *Web browser*, each with when it was signed in and, but
   for this one, when it was last active. This one is marked *This device* and has no button; every other has
@@ -2005,6 +2006,12 @@ and the card becomes the workspace (§9).
 page leads to the same step on the same card. The link is spent by then, so the way out differs: *Start over*, or a step that ran
 out, says that the link works once and offers **Back to sign in** for a new one. The invitation or the application the link
 came with waits on the page, and goes on once the code is right.
+
+**A provider's first link asks for the code** (D-506). GitHub, Google or single sign-on, pressed for the first time for an account with
+two-step verification on, comes back to the same step on the same card. In place of whose sign-in it is, it says what the code links:
+the provider by the name on its button, and the GitHub name or the address, which breaks over lines and is never cut. Until the
+server has said what waits there is no field; a read that failed says why and **Try again** leads to the same waiting code. A step
+that ran out says that nothing was linked, and **Start over** leads to the first step.
 
 **A forgotten password** (D-363). Under the password field, where the server can send mail, **Forgot your
 password?** goes to `/sign-in/reset` carrying the typed address in memory only; where passwords sign in but

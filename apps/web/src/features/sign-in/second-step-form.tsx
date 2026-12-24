@@ -1,7 +1,7 @@
 /**
- * The second step of a sign-in with a password (D-236) or a mailed link (D-504), a step of its own on the card: the first
- * was right and the account asks for a code, from the authenticator app or one of the backup codes. Nothing is signed in
- * until the code is right.
+ * The second step of a sign-in with a password (D-236) or a mailed link (D-504), or before a provider is linked (D-506),
+ * a step of its own on the card: the first was right and the account asks for a code, from the authenticator app or one of
+ * the backup codes. Nothing is signed in until the code is right.
  *
  * The app's code is sent as its last digit is entered, once for each code entered; a backup code waits for its button. A
  * wrong code is one sentence and the field again. A challenge that is over — ten minutes passed, five wrong codes spent
@@ -12,10 +12,15 @@
  * Beside a backup code stands what a person does who has none left: ask an administrator, or, for an administrator, the
  * server's own command.
  */
-import { TWO_FACTOR_CODE_DIGITS, TWO_FACTOR_LOCK_MINUTES } from '@purlay/types';
+import {
+  TWO_FACTOR_CODE_DIGITS,
+  TWO_FACTOR_LOCK_MINUTES,
+  type LinkedProvider,
+} from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '../../components/icon';
+import type { Api } from '../../data/api';
 import { useApi } from '../../data/api-provider';
 import { isLibraryFailure } from '../../data/errors';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -50,8 +55,13 @@ const withoutSpaces = (value: string): string => value.replace(/\s+/g, '');
 const isWholeAppCode = (code: string): boolean =>
   code.length === TWO_FACTOR_CODE_DIGITS && /^\d+$/.test(code);
 
+/** What the person checks before the code: whose sign-in it is, or what the code links to their account. */
+type Whose =
+  | { readonly email: string }
+  | { readonly linking: LinkedProvider; readonly label: string; readonly name: string };
+
 interface SecondStepFormProps {
-  readonly email: string;
+  readonly whose: Whose;
   readonly identify: () => Promise<boolean>;
   readonly onSignedIn: () => void;
   /** Back to the first step: `over` when the challenge ended by itself, which that step says; not when asked. */
@@ -59,27 +69,45 @@ interface SecondStepFormProps {
   readonly onOffline: () => void;
 }
 
-/** Whose sign-in it is: the address stands out in the sentence, for it is what the person checks. */
+/** What a code is sent with: a link's says which provider its page showed, and the server compares. */
+const answerWith = (
+  code: string,
+  kind: 'app' | 'backup',
+  whose: Whose,
+): Parameters<Api['verifySignInCode']>[0] =>
+  'linking' in whose ? { code, kind, linking: whose.linking } : { code, kind };
+
+/** Where the name goes in its sentence; no name holds it, so the sentence is cut at one place. */
+const NAME = '\u0000';
+
+/** The sentence about whose sign-in it is: the name stands out in it, for it is what the person checks. */
 const WhoseSignIn = ({
   id,
-  email,
+  whose,
 }: {
   readonly id: string;
-  readonly email: string;
+  readonly whose: Whose;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [before = '', after = ''] = t('signIn.link.as', { email }).split(email);
+  const [before = '', after = ''] = (
+    'linking' in whose
+      ? t(whose.linking === 'github' ? 'signIn.firstLink.named' : 'signIn.firstLink.addressed', {
+          provider: whose.label,
+          name: NAME,
+        })
+      : t('signIn.link.as', { email: NAME })
+  ).split(NAME);
   return (
     <p id={id} className="mb-5 break-words text-label font-normal text-ink-muted">
       {before}
-      <b className="font-medium text-ink">{email}</b>
+      <b className="font-medium text-ink">{'linking' in whose ? whose.name : whose.email}</b>
       {after}
     </p>
   );
 };
 
 export const SecondStepForm = ({
-  email,
+  whose,
   identify,
   onSignedIn,
   onRestart,
@@ -167,7 +195,7 @@ export const SecondStepForm = ({
     setPhase('busy');
     announce('polite', t('signIn.code.busy'));
     try {
-      await api.verifySignInCode({ code: sent, kind });
+      await api.verifySignInCode(answerWith(sent, kind, whose));
       setPhase('done');
       if (await identify()) {
         onSignedIn();
@@ -217,7 +245,7 @@ export const SecondStepForm = ({
           ? t('signIn.code.appHint', { digits: TWO_FACTOR_CODE_DIGITS })
           : t('signIn.code.backupHint')}
       </p>
-      <WhoseSignIn id={whoseId} email={email} />
+      <WhoseSignIn id={whoseId} whose={whose} />
       <div className={kind === 'app' ? 'sign-in-code' : undefined}>
         <TextField
           ref={field}

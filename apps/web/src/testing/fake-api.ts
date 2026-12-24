@@ -126,6 +126,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   changePassword: unexpected('changePassword'),
   setFirstPassword: unexpected('setFirstPassword'),
   verifySignInCode: unexpected('verifySignInCode'),
+  waitingLink: unexpected('waitingLink'),
   startTwoFactor: unexpected('startTwoFactor'),
   confirmTwoFactor: unexpected('confirmTwoFactor'),
   stopTwoFactor: unexpected('stopTwoFactor'),

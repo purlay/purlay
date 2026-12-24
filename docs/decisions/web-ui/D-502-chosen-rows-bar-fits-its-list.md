@@ -21,7 +21,7 @@ and Clear on the other, and could not be pressed.
 5. **The toasts go under what the bar opens.** They stand just above the bar (D-449), where its menus open, and lay over them for as
    long as they were shown, up to 12 s after every change. The menu keeps the page's layer, under every dialog and the command
    palette, and the toasts come down to it while it is open; raised over the toasts it would be over the palette too.
-   Their clocks stand still meanwhile and start again from the full time, or an Undo would be gone before it was seen.
+   Their clocks stand still meanwhile and start again from the full time, or an Undo would be gone before it was seen. On a narrow window none makes way for an error (D-494) until then, and an Undo not at all.
 6. **A dialog opened by its key over a Projects menu closes the menu**, the command palette (⌘K) and the shortcuts (⌘/), and gives
    the focus back to the menu's button as it closes. Chat's menus stay open under it, and the focus goes back to their item.
 7. **The focus stays on the bar as the window is resized**, also from a menu or a picker the bar opened: it closes if its button

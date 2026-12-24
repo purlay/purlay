@@ -83,7 +83,7 @@ test.describe('the command palette', () => {
     signIn,
     room,
   }) => {
-    test.skip(isNarrow(page), 'a narrow window has no palette key to press');
+    test.skip(isNarrow(page), 'the account’s menu is inside the sidebar’s drawer there');
     const target = await room({
       members: ['dogancan', 'alice'],
       messages: [{ by: 'alice', text: 'a message with a menu' }],

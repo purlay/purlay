@@ -581,6 +581,21 @@ describe('a stack with little room', () => {
     expect(clock.pending()).toBe(2);
   });
 
+  test('under a menu none makes way; once it has gone the oldest that can be missed does, never an Undo', () => {
+    const { store, clock, drawn } = low(1);
+    store.getState().show({ message: 'Moved', durationMs: 12_000, ...undo });
+    store.getState().hold(true);
+    for (const message of ['One', 'Two', 'Three'])
+      store.getState().show({ message, tone: 'error' });
+    expect(drawn()).toEqual(['Moved', 'One', 'Two', 'Three']);
+    store.getState().hold(false);
+    expect(drawn()).toEqual(['Moved', 'Two', 'Three']);
+    clock.advance(11_999);
+    expect(drawn()).toEqual(['Moved']);
+    clock.advance(1);
+    expect(drawn()).toEqual([]);
+  });
+
   test('at a desk no error is taken away by the store', () => {
     const { store, drawn } = low(Infinity);
     for (const message of ['One', 'Two', 'Three', 'Four'])

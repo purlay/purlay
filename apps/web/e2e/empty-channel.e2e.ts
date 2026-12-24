@@ -122,6 +122,8 @@ for (const size of SIZES) {
     const page = await pageOf(owner);
     await page.setViewportSize(size);
     await page.goto(`/w/${workspace.slug}/c/${fresh.id}`);
+    // The composer takes the focus once its editor has come; coming after Enter, it would be what the dialog gives it back to.
+    await expect(page.getByRole('textbox', { name: 'Message fresh' })).toBeFocused();
     const opener = (await openNav(page)).getByRole('button', { name: 'Browse channels' });
     const browser = page.getByRole('dialog', { name: 'Browse channels' });
     const form = page.getByRole('dialog', { name: 'New channel' });

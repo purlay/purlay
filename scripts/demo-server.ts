@@ -171,6 +171,8 @@ const proxy = async (
   } finally {
     clearTimeout(timer);
   }
+  // The probe: every answer of the API is 100 ms late.
+  if (url.pathname.startsWith('/api')) await Bun.sleep(100);
   const answer = forwardedHeaders(upstream.headers);
   answer.delete('content-length');
   return new Response(upstream.body, { status: upstream.status, headers: answer });
@@ -381,7 +383,8 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
           client.data.queue.length = 0;
         });
         upstream.addEventListener('message', (event) => {
-          client.send(event.data as string);
+          // The probe: every message of the API is 100 ms late, in its order.
+          setTimeout(() => client.send(event.data as string), 100);
         });
         upstream.addEventListener('close', (event) => {
           client.close(forwardableCode(event.code));

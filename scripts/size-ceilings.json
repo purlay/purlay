@@ -415,7 +415,7 @@
     },
     "apps/web/src/features/chat/channel/message-feed.tsx": {
       "functions": [320],
-      "complexity": [28]
+      "complexity": [27]
     },
     "apps/web/src/features/chat/channel/outgoing-webhooks.tsx": {
       "lines": [600],

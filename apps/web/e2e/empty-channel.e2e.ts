@@ -14,6 +14,9 @@ const SIZES = [
   { width: 390, height: 844 },
 ] as const;
 
+/** The longest name the server takes. */
+const LONGEST_CHANNEL_NAME = 64;
+
 const pageOf = async (person: Newcomer): Promise<Page> => {
   const page = await person.page();
   await skipReleaseNotes(page.context());
@@ -88,7 +91,79 @@ test('an empty channel says to each person what they can do there, and an archiv
   await expectNoAxe(memberPage.getByRole('main'));
 });
 
-test('in a window too low for it, the top of an empty channel can still be scrolled to', async ({
+test('at the top of its messages a guest is told what they see, and a member that the channel begins there', async ({
+  newcomer,
+  world,
+}) => {
+  const owner = await newcomer('top-owner');
+  const guest = await newcomer('top-guest');
+  const workspace = await workspaceFor(owner);
+  const shared = await makeChannel(owner, workspace.id, 'shared-with-guests');
+  await owner.api.say(shared.id, 'Written before the guest came');
+  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [shared.id]);
+  await owner.api.say(shared.id, 'Written after the guest came');
+
+  const beginning = 'This is the beginning of the channel';
+  const sinceJoining = 'You see what was sent after you joined';
+  for (const { person, said, unsaid } of [
+    { person: owner, said: beginning, unsaid: sinceJoining },
+    { person: guest, said: sinceJoining, unsaid: beginning },
+  ]) {
+    const page = await pageOf(person);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/w/${workspace.slug}/c/${shared.id}`);
+    await expect(page.getByText('Written after the guest came')).toBeVisible();
+    await expect(page.getByText(said, { exact: true })).toBeVisible();
+    await expect(page.getByText(unsaid)).toHaveCount(0);
+
+    // The row over the messages is one height whatever it says: the longer Turkish has one line there too.
+    await page.addInitScript(() => {
+      localStorage.setItem('purlay.locale', 'tr');
+    });
+    await page.reload();
+    const turkish = page.getByText(
+      person === guest ? 'Katılmanızdan sonrasını görüyorsunuz' : 'Kanalın başı burası',
+      { exact: true },
+    );
+    await expect(turkish).toBeVisible();
+    expect(await turkish.evaluate((element) => element.getClientRects().length)).toBe(1);
+  }
+});
+
+for (const width of [320, 390]) {
+  test(`the longest channel name is whole in the bar to join it, ${String(width)} wide`, async ({
+    newcomer,
+  }) => {
+    const owner = await newcomer('long-owner');
+    const member = await newcomer('long-member');
+    const workspace = await workspaceFor(owner, member);
+    const name = 'm'.repeat(LONGEST_CHANNEL_NAME);
+    const long = await makeChannel(owner, workspace.id, name);
+    const page = await pageOf(member);
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto(`/w/${workspace.slug}/c/${long.id}`);
+
+    const notice = page.getByText(`You are reading #${name} without being a member.`);
+    await expect(notice).toBeVisible();
+    // Its letters, not its box: a word that does not break leaves the box as it is and runs out of it.
+    const drawn = await notice.evaluate((element) => {
+      const letters = document.createRange();
+      letters.selectNodeContents(element);
+      const { left, right } = letters.getBoundingClientRect();
+      return { left, right };
+    });
+    expect(drawn.left).toBeGreaterThanOrEqual(0);
+    expect(drawn.right).toBeLessThanOrEqual(width);
+    await expectNoSidewaysScroll(page);
+
+    const join = page.getByRole('button', { name: 'Join channel' });
+    await expect(join).toBeInViewport({ ratio: 1 });
+    await join.click();
+    await expect(page.getByRole('textbox', { name: `Message ${name}` })).toBeVisible();
+  });
+}
+
+test('in a window too low for it,the top of an empty channel can still be scrolled to', async ({
   newcomer,
 }) => {
   const owner = await newcomer('low-owner');

@@ -3759,6 +3759,7 @@ export const tr = {
   'feed.linkMissing': 'Bu mesaj artık yok ya da onu göremiyorsunuz.',
   'feed.start': 'Kanalın başı burası',
   'feed.startConversation': 'Konuşmanın başı burası',
+  'feed.startGuest': 'Katılmanızdan sonrasını görüyorsunuz',
   'channel.join.notice': '#{name} kanalını üye olmadan okuyorsunuz.',
   'channel.join.action': 'Kanala katıl',
   'channel.join.failed': 'Kanala katılınamadı.',

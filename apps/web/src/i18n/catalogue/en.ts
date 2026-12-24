@@ -3831,6 +3831,7 @@ export const en = {
   'feed.linkMissing': 'That message no longer exists, or you can’t see it.',
   'feed.start': 'This is the beginning of the channel',
   'feed.startConversation': 'This is the beginning of the conversation',
+  'feed.startGuest': 'You see what was sent after you joined',
   'channel.join.notice': 'You are reading #{name} without being a member.',
   'channel.join.action': 'Join channel',
   'channel.join.failed': 'Could not join the channel.',

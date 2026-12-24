@@ -159,6 +159,14 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     ],
   },
   {
+    id: 'guest-start-called-the-channels',
+    why: 'a guest reads that the channel begins where only their own view does, and takes what is older for not there (#2551)',
+    file: 'apps/web/src/features/chat/channel/empty-feed.ts',
+    find: "  return guest ? 'feed.startGuest' : 'feed.start';\n",
+    replace: "  return 'feed.start';\n",
+    tests: ['apps/web/src/features/chat/channel/empty-feed.test.ts'],
+  },
+  {
     id: 'guest-thread-hidden-root-read-receipt',
     why: 'An earlier container advances a strict channel read receipt.',
     file: 'apps/web/src/features/chat/channel/feed-model.ts',

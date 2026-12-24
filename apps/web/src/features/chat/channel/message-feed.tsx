@@ -68,10 +68,10 @@ const useDeliveryAnnouncer = (items: readonly FeedItem[]): string => {
 export interface MessageFeedProps {
   readonly channelId: string;
   readonly channelName: string;
-  /** A direct message: its top is the beginning of a conversation, not of a channel. */
   readonly conversation: boolean;
-  /** What an empty feed says to this person (`empty-feed.ts`). */
+  /** What an empty feed says to this person, and the top of one with messages (`empty-feed.ts`). */
   readonly emptyBody: PlainKey;
+  readonly start: PlainKey;
   /**
    * The read position when the channel was opened, frozen by the screen for as long as it
    * stays open; `undefined` when there was nothing unread to mark.
@@ -99,6 +99,7 @@ export const MessageFeed = ({
   channelName,
   conversation,
   emptyBody,
+  start,
   markerAfter,
   readAtOpen,
   member,
@@ -351,7 +352,7 @@ export const MessageFeed = ({
           ) : feed.isFetchingNextPage ? (
             <span role="status">{t('feed.olderLoading')}</span>
           ) : feed.hasNextPage ? null : (
-            <span>{t(conversation ? 'feed.startConversation' : 'feed.start')}</span>
+            <span>{t(start)}</span>
           )}
         </div>
         <FeedList

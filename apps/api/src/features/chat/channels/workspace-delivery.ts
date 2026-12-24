@@ -84,6 +84,7 @@ export const workspaceFrameProjector = (
         if (groups.get(workspaceId) === batch) groups.delete(workspaceId);
         void (async (): Promise<void> => {
           try {
+            // The probe: a changed file, and no work added.
             const active = batch.filter((row) => !row.signal.aborted);
             const routed = await channelRoutes.get(frame);
             // Routing supplies only an epoch hint; the final statement still checks current visibility and policy.

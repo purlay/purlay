@@ -657,6 +657,44 @@ test('formatted paste and table editing stay within the supported message gramma
   await expect(source(page)).toHaveValue(/\|.*\|[\s\S]*\n\nafter the table$/);
 });
 
+test('Turkish text pasted and typed, undone and redone, is sent as written', async ({
+  page,
+  signIn,
+  room,
+  api,
+}) => {
+  const made = await room();
+  await signIn();
+  await page.goto(made.path);
+  await rich(page).focus();
+  await rich(page).evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Şişli’de çığ: İIıi ĞğÜüÖö');
+    data.setData('text/html', '<p>Şişli’de <strong>çığ</strong>: İIıi ĞğÜüÖö</p>');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(rich(page)).toHaveText('Şişli’de çığ: İIıi ĞğÜüÖö');
+  await rich(page).press('ControlOrMeta+z');
+  await expect(rich(page)).toHaveText('');
+  await rich(page).press('ControlOrMeta+Shift+z');
+  await expect(rich(page).locator('strong')).toHaveText('çığ');
+  await rich(page).press('Shift+Enter');
+  await rich(page).pressSequentially('Iğdır’da ışık söndü');
+  await rich(page).press('Enter');
+  await expect
+    .poll(async () =>
+      (
+        await api('dogancan').get<{ data: { content: string }[] }>(
+          `/api/channels/${made.id}/messages`,
+        )
+      ).data.map((item) => item.content),
+    )
+    // Shift+Enter is a hard break, which Markdown writes as two spaces before the line's end.
+    .toContain('Şişli’de **çığ**: İIıi ĞğÜüÖö  \nIğdır’da ışık söndü');
+});
+
 test('a face converts on a newline, Backspace restores it, and send converts a closing face', async ({
   page,
   signIn,

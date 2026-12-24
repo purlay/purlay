@@ -85,6 +85,9 @@ export const workspaceFrameProjector = (
         void (async (): Promise<void> => {
           try {
             const active = batch.filter((row) => !row.signal.aborted);
+            // The probe: 30 ms of work for each of the cohort's two batches.
+            const until = performance.now() + 30;
+            while (performance.now() < until);
             const routed = await channelRoutes.get(frame);
             // Routing supplies only an epoch hint; the final statement still checks current visibility and policy.
             const workspace =

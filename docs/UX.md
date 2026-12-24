@@ -1605,7 +1605,7 @@ missing specified behaviour and does not merge.
 
 | View | Empty | Loading | Error |
 |---|---|---|---|
-| Channel feed | "No messages yet" in the middle of the feed + composer focused, and under it what this person can do: say what the channel is for, join it to write, read what the owners and admins post, or, for a guest, see only what is sent after they joined. An archived channel, or one left or taken away, says so in the same place | Skeleton rows, no spinner | "Couldn't load messages · Retry" — the composer stays usable |
+| Channel feed | "No messages yet" in the middle of the feed + composer focused, and under it what this person can do: say what the channel is for, join it to write, read what the owners and admins post, or, for a guest, see only what is sent after they joined, which is also what the top of their messages says in place of "This is the beginning of the channel". An archived channel, or one left or taken away, says so in the same place | Skeleton rows, no spinner | "Couldn't load messages · Retry" — the composer stays usable |
 | Browse channels | "Nothing to join", or "No channels yet" where there is none, + **New channel** (never to a guest); no match for what was typed names it | Skeleton rows | Retry |
 | Search | "No matches for `<query>`" + scope hint: where it looked, and whose words (D-166) | Inline progress in the input | Retry, query preserved |
 | Notifications | "Nothing needs you" | Skeleton | Retry |

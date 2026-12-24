@@ -1,6 +1,7 @@
 /**
- * What an empty feed says under "No messages yet" (`UX.md` §8): the first thing this person can do there. It never points at
- * a composer they are not given, nor calls a channel new to a guest, who is not shown what was written before they were let in.
+ * What a feed says where it holds no message (`UX.md` §8): under "No messages yet", the first thing this person can do there;
+ * at the top of its messages, what begins there. It never points at a composer they are not given, nor calls a guest's view
+ * the beginning of the channel, who is not shown what was written before they were let in.
  */
 import type { PlainKey } from '../../../i18n/types';
 
@@ -19,4 +20,13 @@ export const emptyFeedBody = ({ conversation, guest, mayPost, member }: Reader):
   if (!mayPost) return 'state.feed.empty.reader';
   if (!member) return 'state.feed.empty.visitor';
   return 'state.feed.empty.body';
+};
+
+/** Over the oldest message. To a guest it does not say whether there is anything older (#2551). */
+export const feedStart = ({
+  conversation,
+  guest,
+}: Pick<Reader, 'conversation' | 'guest'>): PlainKey => {
+  if (conversation) return 'feed.startConversation';
+  return guest ? 'feed.startGuest' : 'feed.start';
 };

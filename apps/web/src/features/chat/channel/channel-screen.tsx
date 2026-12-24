@@ -44,7 +44,7 @@ import { useWorkspaceRole } from '../../settings/role';
 import { useGone } from '../../../realtime/realtime-provider';
 import { ChannelHeader, useChannelTitle } from './channel-header';
 import { GoneChannel } from './empty-channel';
-import { emptyFeedBody } from './empty-feed';
+import { emptyFeedBody, feedStart } from './empty-feed';
 import { MessageFeed } from './message-feed';
 import { ThreadsProvider, useOpenThread } from '../threads/thread-context';
 import { cn } from '../../../ui/cn';
@@ -68,7 +68,7 @@ const JoinBar = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
       ref={composerAtFoot}
       className="flex flex-wrap items-center gap-3 border-t-hairline border-border-subtle px-4 py-3"
     >
-      <p className="text-body text-ink-muted">
+      <p className="min-w-0 text-body text-ink-muted wrap-anywhere">
         {t('channel.join.notice', { name: channel.name ?? '' })}
       </p>
       <Button
@@ -138,6 +138,7 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
   const { t } = useI18n();
   const { search, navigate } = useRoute();
   const member = channel.state !== null;
+  const guest = access.kind === 'guest';
   const role = useWorkspaceRole();
   const conversation = channel.type === 'direct_message';
   const mayPost = !channel.onlyAdminsPost || role === 'owner' || role === 'admin';
@@ -191,12 +192,8 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
                   channelId={channel.id}
                   channelName={title}
                   conversation={conversation}
-                  emptyBody={emptyFeedBody({
-                    conversation,
-                    guest: access.kind === 'guest',
-                    mayPost,
-                    member,
-                  })}
+                  emptyBody={emptyFeedBody({ conversation, guest, mayPost, member })}
+                  start={feedStart({ conversation, guest })}
                   markerAfter={member && opened.unread && !followedLink ? opened.after : undefined}
                   readAtOpen={opened.after}
                   member={member}

@@ -592,8 +592,8 @@ export const channelStateChanged = (
   // authorized read; do not retain an unowned map of counters for channels that are not cached.
   if (known.length === 0) readAgain(client, families.channels);
   readAgain(client, families.followedThreads);
-  // A reused count can still describe a newer snapshot, including a receipt from another tab.
-  readAgain(client, keys.unreads(channelId, state.lastReadMessageId, state.unreadCount));
+  // The same count can still describe a newer snapshot, including a receipt from another tab.
+  readAgain(client, keys.unreads(channelId, state.lastReadMessageId));
 };
 
 /**

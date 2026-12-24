@@ -9,7 +9,8 @@ import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
 import { ApiError } from '../../../data/errors';
-import { keys } from '../../../data/keys';
+import { channelStateChanged } from '../../../data/cache';
+import { families } from '../../../data/keys';
 import {
   BOB,
   IDS,
@@ -392,37 +393,6 @@ describe('the screen', () => {
     expect(view.queryByText('What is new here could not be loaded')).toBeNull();
   });
 
-  test('a failed refresh cannot mark a cached message read while that message is hidden', async () => {
-    let offline = false;
-    const view = await visit([aChannel(IDS.api, 'api', { state: state(messageIdAt(1), 1) })], {
-      unreads: () =>
-        offline
-          ? Promise.reject(new Error('offline'))
-          : Promise.resolve(
-              catchUp({
-                data: [aMessage(2, { content: 'Waiting delivery update' })],
-                nextCursor: null,
-              }),
-            ),
-    });
-    expect(view.getByRole('button', { name: 'Mark read' })).toBeDefined();
-    offline = true;
-    await act(async () => {
-      await view.world.client.invalidateQueries({
-        queryKey: keys.unreads(IDS.api, messageIdAt(1), 1),
-      });
-    });
-    await settle();
-    expect(view.getByText('What is new here could not be loaded')).toBeDefined();
-    expect(view.queryByText('Waiting delivery update')).toBeNull();
-    expect(view.queryByRole('button', { name: 'Mark read' })).toBeNull();
-    offline = false;
-    await person().click(view.getByRole('button', { name: 'Retry' }));
-    await settle();
-    expect(view.getByText('Waiting delivery update')).toBeDefined();
-    expect(view.getByRole('button', { name: 'Mark read' })).toBeDefined();
-  });
-
   test('an empty server page offers a channel-state refresh without claiming everything was read', async () => {
     let refreshed = false;
     const channels = (): Channel[] => [
@@ -493,5 +463,178 @@ describe('the screen', () => {
     const sidebar = within(view.getByRole('complementary', { name: 'Workspace' }));
     await person().click(sidebar.getByRole('link', { name: 'All unreads' }));
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/unreads');
+  });
+});
+
+describe('while a channel’s new messages are asked for again (#2560)', () => {
+  type Asked = Readonly<{
+    answer: (messages: readonly string[]) => Promise<void>;
+    fail: (failure: Error) => Promise<void>;
+  }>;
+
+  /** The channel's card, its count moved by the frames a test says, each question answered when the test says. */
+  const waitingCard = async (): Promise<{
+    readonly view: Awaited<ReturnType<typeof visit>>;
+    readonly asked: Asked[];
+    readonly reads: string[];
+    readonly moved: (position: string | null, unread: number) => Promise<void>;
+    readonly listed: (unread: number) => Promise<void>;
+  }> => {
+    const asked: Asked[] = [];
+    const reads: string[] = [];
+    let held = state(messageIdAt(1), 1);
+    const view = await visit([aChannel(IDS.api, 'api', { state: held })], {
+      channels: () => Promise.resolve([aChannel(IDS.api, 'api', { state: held })]),
+      unreads: (): Promise<ChannelCatchUp> => {
+        const answered = Promise.withResolvers<ChannelCatchUp>();
+        const settled = async (act_: () => void): Promise<void> => {
+          await act(async () => {
+            act_();
+            await settle();
+          });
+        };
+        asked.push({
+          answer: (messages): Promise<void> =>
+            settled(() => {
+              answered.resolve(
+                catchUp({
+                  data: messages.map((content, index) => aMessage(index + 2, { content })),
+                  nextCursor: null,
+                }),
+              );
+            }),
+          fail: (failure): Promise<void> =>
+            settled(() => {
+              answered.reject(failure);
+            }),
+        });
+        return answered.promise;
+      },
+      markRead: (_channel, id) => {
+        reads.push(id);
+        return Promise.resolve({ lastReadMessageId: id, unreadCount: 1, unreadMentionCount: 0 });
+      },
+    });
+    return {
+      view,
+      asked,
+      reads,
+      moved: async (position, unread): Promise<void> => {
+        held = state(position, unread);
+        await act(async () => {
+          channelStateChanged(view.world.client, IDS.api, must(held));
+          await settle();
+        });
+      },
+      listed: async (unread): Promise<void> => {
+        held = state(messageIdAt(1), unread);
+        await act(async () => {
+          await view.world.client.invalidateQueries({ queryKey: families.channels });
+          await settle();
+        });
+      },
+    };
+  };
+  const must = <T,>(value: T | null | undefined): T => {
+    if (value == null) throw new Error('missing');
+    return value;
+  };
+
+  test('a message arriving leaves those shown where they are, and joins them with the answer', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    expect(asked).toHaveLength(2);
+    expect(view.getByText('Teslimat gecikti')).toBeDefined();
+    expect(view.queryByText('Loading what is new')).toBeNull();
+    await must(asked[1]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(view.getByText('Teslimat gecikti')).toBeDefined();
+    expect(view.getByText('Kamyon yolda')).toBeDefined();
+    // One message, one question.
+    expect(asked).toHaveLength(2);
+  });
+
+  test('a count that came with the channel list, not a frame, asks again too', async () => {
+    const { view, asked, listed } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await listed(2);
+    expect(view.getByText('2 new')).toBeDefined();
+    expect(asked).toHaveLength(2);
+    await must(asked[1]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(view.getByText('Kamyon yolda')).toBeDefined();
+    expect(asked).toHaveLength(2);
+  });
+
+  test('Mark read goes by the messages drawn, not by the count, which may be ahead', async () => {
+    const { view, asked, reads, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    expect(view.getByText('2 new')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Mark read' }));
+    await settle();
+    expect(reads).toEqual([messageIdAt(2)]);
+  });
+
+  test('an answer that fails keeps them and says so, and Retry asks again', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    const tries = asked.length;
+    await must(asked.at(-1)).fail(new ApiError(400, 'VALIDATION_FAILED', 'refused'));
+    expect(view.getByText('Teslimat gecikti')).toBeDefined();
+    expect(view.getByText('What is new here could not be loaded')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked.length).toBeGreaterThan(tries);
+    await must(asked.at(-1)).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(view.getByText('Kamyon yolda')).toBeDefined();
+    expect(view.queryByText('What is new here could not be loaded')).toBeNull();
+  });
+
+  for (const [status, code] of [
+    [403, 'FORBIDDEN'],
+    [404, 'CHANNEL_NOT_FOUND'],
+  ] as const)
+    test(`a channel closed to the person meanwhile (${String(status)}) shows its messages no more`, async () => {
+      const { view, asked, moved } = await waitingCard();
+      await must(asked[0]).answer(['Teslimat gecikti']);
+      await moved(messageIdAt(1), 2);
+      await must(asked.at(-1)).fail(new ApiError(status, code, 'closed'));
+      expect(view.queryByText('Teslimat gecikti')).toBeNull();
+      expect(view.queryByRole('button', { name: 'Mark read' })).toBeNull();
+      // Nor does a later failure of another kind bring them back.
+      await person().click(view.getByRole('button', { name: 'Retry' }));
+      await settle();
+      await must(asked.at(-1)).fail(new ApiError(400, 'VALIDATION_FAILED', 'refused'));
+      expect(view.getByText('What is new here could not be loaded')).toBeDefined();
+      expect(view.queryByText('Teslimat gecikti')).toBeNull();
+    });
+
+  test('read elsewhere, what was shown is not kept for what is new past there', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(2), 1);
+    expect(view.queryByText('Teslimat gecikti')).toBeNull();
+    expect(asked).toHaveLength(2);
+  });
+
+  test('an answer that was on its way when another message came does not have the last word', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    await moved(messageIdAt(1), 3);
+    await must(asked[1]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(asked).toHaveLength(3);
+    await must(asked[2]).answer(['Teslimat gecikti', 'Kamyon yolda', 'Kapıda']);
+    expect(view.getByText('Kapıda')).toBeDefined();
+    expect(asked).toHaveLength(3);
+  });
+
+  test('a count that moved while nothing had loaded asks again', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).fail(new ApiError(400, 'VALIDATION_FAILED', 'refused'));
+    await moved(messageIdAt(1), 2);
+    await must(asked[1]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(view.getByText('Kamyon yolda')).toBeDefined();
   });
 });

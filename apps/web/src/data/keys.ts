@@ -121,11 +121,11 @@ export const keys = {
   /** What modules told the person in a workspace, the core's inbox (D-286): every view of it under this prefix. */
   inbox: (workspaceId: string) => ['inbox', workspaceId] as const,
   /**
-   * A channel's new messages past a read position (D-216), keyed by the position and the count: read
-   * elsewhere or added to, it is asked again.
+   * A channel's new messages past a read position (D-216), keyed by the position: read elsewhere, it is another list. A new
+   * message is no other list but more of this one, so what is shown stays while it is asked again (#2560).
    */
-  unreads: (channelId: string, position: string | null, count: number) =>
-    ['unreads', channelId, position ?? 'start', count] as const,
+  unreads: (channelId: string, position: string | null) =>
+    ['unreads', channelId, position ?? 'start'] as const,
   unreadsFor: (channelId: string) => ['unreads', channelId] as const,
   /** One message, read for the card a link to it is drawn as (D-217). */
   message: (messageId: string) => ['message', messageId] as const,

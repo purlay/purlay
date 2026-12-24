@@ -16,6 +16,13 @@
   is marked read. Found end to end: a channel whose unread are replies — unread by D-147 although the feed
   is read past them — showed a count and nothing under it; it now says the replies wait in their threads,
   and opens the channel, since a reply is read in its thread.
+- **A card keeps what it shows while it is asked again** (#2560): a new message joins it with its answer. The list is kept by
+  channel and read position, not by the count: keyed by both, each message was a new list, so the card fell back to its
+  loading shape and what was under it moved twice. An answer that fails leaves the messages, says so and offers Retry; one
+  that says the channel is closed to the person takes them away; another read position starts anew. **Mark read** goes by
+  the messages drawn, never by the count, which can be ahead of them for a moment.
+- **The page keeps its place** when a card above what is read grows or goes: the browser's scroll anchoring, and for the
+  older Safari versions (D-113), which have none, the screen's own (`held-place.ts`).
 - **No endpoint was added.**
 
 **Considered and rejected.** Reading the whole channel from here (it would mark read what was not shown);

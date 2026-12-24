@@ -294,13 +294,31 @@ describe('the browser job', () => {
     expect(alone).toBeGreaterThan(-1);
     // Not measured again only when main's kept measurement is of exactly these inputs (D-399).
     expect(steps[alone]?.if).toBe(
-      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'",
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.server.outputs.unchanged != 'true'",
     );
     expect(steps[alone]?.env?.['PURLAY_E2E_PERFORMANCE']).toBe('only');
     // Each leg its own files, by the matrix's shard: `budget:browser` is told the same one.
     expect(steps[alone]?.env?.['PURLAY_E2E_MEASURING_SHARD']).toBe('${{ matrix.shard }}');
     expect(steps[alone]?.env?.['PURLAY_E2E_PROJECT']).toBe(
       steps[suite]?.env?.['PURLAY_E2E_PROJECT'],
+    );
+  });
+
+  // D-505: the client is main's then, and one number does not tell a slow machine from a slow change.
+  test('leaves the first pass out where only the server changed, and judges what waits for it beside main', () => {
+    const server = steps.find((step) => step.id === 'server');
+    expect(server?.run).toBe('bun run ci:proof -- --unchanged');
+    // Never on main: its runs are the baseline of the next change, whole.
+    expect(server?.if).toBe(
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && github.event_name != 'push'",
+    );
+    const flag = "${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}";
+    const judged = steps.filter((step) => step.run?.startsWith('bun run budget:browser') === true);
+    expect(judged).toHaveLength(2);
+    for (const step of judged) expect(step.run).toEndWith(` ${flag}`);
+    // The leg asks for main by itself, so what fetches main and judges needs no condition of its own.
+    expect(steps[budget]?.if).toBe(
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'",
     );
   });
 
@@ -322,7 +340,7 @@ describe('the browser job', () => {
     const verdict = named('the browser budgets hold against main measured in turn on this runner');
     const kept = named("keep this measurement as main's baseline");
     expect(steps[budget]?.id).toBe('budget');
-    expect(steps[budget]?.run).toEndWith(' --needs-main');
+    expect(steps[budget]?.run).toContain(' --needs-main ');
     // In this order, after the first look and before anything is kept.
     expect([budget, reference, checkout, install, verdict, kept]).toEqual(
       [budget, reference, checkout, install, verdict, kept].toSorted((a, b) => a - b),

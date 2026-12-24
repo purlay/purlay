@@ -51,14 +51,6 @@ export const API_TESTING: readonly Mutation[] = [
     tests: ['apps/api/src/testing/workspace-delivery-measurements.test.ts'],
   },
   {
-    id: 'workspace-cohort-second-signal-ends-the-cleaning',
-    why: 'the second signal of a cancelled job kills the command while it drops its databases (D-505).',
-    file: 'apps/api/src/testing/workspace-delivery-measurements.ts',
-    find: '    process.on(signal, () => {',
-    replace: '    process.once(signal, () => {',
-    tests: ['apps/api/src/testing/workspace-delivery-databases.integration.test.ts'],
-  },
-  {
     id: 'workspace-cohort-skips-confirmation',
     why: 'An over-budget first look without main is refused without a second real measurement, so a slow minute fails a change (D-227).',
     file: 'apps/api/src/testing/workspace-delivery-measurements.ts',

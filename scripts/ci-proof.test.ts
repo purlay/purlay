@@ -12,6 +12,7 @@ import {
   cli,
   FAMILIES,
   REUSED_STEP,
+  DECIDES_WHAT_IS_DRAWN,
   type Context,
   type Family,
   type Proof,
@@ -142,6 +143,7 @@ describe('the fingerprint of what a job reads', () => {
       ),
       file('apps/api/src/cli/budget-browser.ts'),
       file('apps/api/src/cli/budget-browser-machine.ts'),
+      file('apps/api/src/cli/budget-browser-servers.ts'),
       file('apps/api/src/cli/budget-browser-trials.ts'),
       file('apps/api/src/cli/budget-in-turn.ts'),
       file('README.md'),
@@ -222,7 +224,8 @@ const walk = (entries: readonly string[]): { loaded: Set<string>; named: Set<str
     for (const [, quoted = ''] of text.matchAll(QUOTED_SOURCE)) named.add(quoted);
     const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.ts') ? 'ts' : 'js';
     for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
-      const target = Bun.resolveSync(specifier, dirname(path));
+      // A client's file may ask the bundler for another's text (`mark.svg?raw`).
+      const target = Bun.resolveSync(specifier.replace(/\?\w+$/, ''), dirname(path));
       // A runtime's own module (`bun`, `node:fs`) resolves to its name, not to a file.
       if (!target.startsWith('/')) continue;
       const workspace = !target.includes('/node_modules/') || target.includes('/@purlay/');
@@ -268,6 +271,7 @@ describe('what each family leaves out', () => {
   const REACH: Readonly<Record<Family, (path: string) => boolean>> = {
     browser: (path) => !isTest(path) && /^(apps\/|packages\/|scripts\/[^/]+$)/.test(path),
     'browser-measurements': (path) => MEASURED.has(path) || path.startsWith('apps/web/src/'),
+    'client-measurements': (path) => MEASURED.has(path) || path.startsWith('apps/web/src/'),
     'module-suites': (path) =>
       /^(apps\/api\/|packages\/)/.test(path) &&
       (!isTest(path) || path.endsWith('.integration.test.ts')),
@@ -294,6 +298,7 @@ describe('what each family leaves out', () => {
     'apps/web/e2e/**': /apps\/web\/e2e|['"`]\.\.?\/e2e['"`/]/,
     'apps/api/**': /apps\/api\/|@purlay\/api\b/,
     'apps/web/**': /apps\/web\/|@purlay\/web\b/,
+    'apps/api/src/**': /apps\/api\/src\/(?!cli\/|testing\/)|@purlay\/api\b/,
     'docs/**': /docs\//,
     '*.md': /['"`/][\w.-]+\.md['"`]/,
     'apps/web/e2e/__snapshots__/**': /toHaveScreenshot\(|toMatchSnapshot\(/,
@@ -302,8 +307,7 @@ describe('what each family leaves out', () => {
     'packages/tokens/{src/**,tokens.json,exceptions.json,scale-debt.json,README.md}':
       /packages\/tokens|@purlay\/tokens/,
     'apps/api/src/testing/module-new/templates/**': /module-new\/templates|['"`]templates['"`]/,
-    'apps/api/src/cli/budget-{browser,browser-machine,browser-trials,in-turn}.ts':
-      /budget-(browser|in-turn)/,
+    'apps/api/src/cli/budget-{browser,browser-*,in-turn}.ts': /budget-(browser|in-turn)/,
     'scripts/**/*.test.ts': /from ['"][^'"]*\.test(\.ts)?['"]/,
     '**/*.integration.test.ts': /from ['"][^'"]*integration\.test/,
   };
@@ -441,6 +445,18 @@ describe('what each family leaves out', () => {
       why: 'the name of the file a person downloads',
     },
     {
+      family: 'client-measurements',
+      files: '{scripts/demo.ts,apps/api/src/cli/budget-latency.ts}',
+      named: 'apps/api/src/**',
+      why: 'starts the API: the server itself, which is what this family leaves out',
+    },
+    {
+      family: 'client-measurements',
+      files: 'apps/web/e2e/modules-{none,projects}.e2e.ts',
+      named: 'apps/api/src/**',
+      why: 'the tests of a server with fewer modules, which write no measurement',
+    },
+    {
       family: 'schema-web',
       files: 'apps/web/playwright.config.ts',
       named: 'apps/web/e2e/**',
@@ -454,10 +470,15 @@ describe('what each family leaves out', () => {
     },
   ];
 
+  /** The client's own family is the browser's measurements less the server: what is allowed of those is of it. */
+  const isOf = (named: Family | '*', family: Family): boolean =>
+    named === '*' ||
+    named === family ||
+    (family === 'client-measurements' && named === 'browser-measurements');
   const allowed = (family: Family, path: string, named: string): boolean =>
     ALLOWED.some(
       (entry) =>
-        (entry.family === '*' || entry.family === family) &&
+        isOf(entry.family, family) &&
         new Bun.Glob(entry.files).match(path) &&
         (entry.named === '*' || entry.named === named),
     );
@@ -505,6 +526,71 @@ describe('what the browser measurements load', () => {
   });
 });
 
+describe('the client the browser measures (D-505)', () => {
+  test('is another with a file of the server that decides what is drawn: a flag, a module, a permission, the size of a page', () => {
+    for (const path of [
+      'apps/api/src/platform/config.ts',
+      'apps/api/src/ingress/http/route-context.ts',
+      'apps/api/src/composition.ts',
+      'apps/api/src/ingress/http/routes/client-routes.ts',
+      'apps/api/src/modules/entitlements/edition.ts',
+      'apps/api/src/modules/setup/settings.ts',
+      'apps/api/src/features/projects/module.ts',
+      'apps/api/src/features/chat/channels/access-capabilities.ts',
+      'apps/api/src/platform/pagination.ts',
+    ]) {
+      expect(excludes('client-measurements', path), path).toBe(false);
+    }
+    for (const path of [
+      'apps/api/src/features/projects/work-items.ts',
+      'apps/api/src/platform/outbox.ts',
+      'apps/api/src/modules/workspaces/members.ts',
+    ]) {
+      expect(excludes('client-measurements', path), path).toBe(true);
+    }
+  });
+
+  test('names no file of the server that is not there: a moved one would leave the list in silence', () => {
+    for (const pattern of DECIDES_WHAT_IS_DRAWN) {
+      const names = /\{([^}]+)\}/.exec(pattern)?.[1]?.split(',') ?? [''];
+      for (const name of names) {
+        const one = pattern.replace(/\{[^}]+\}/, name);
+        const found = [...new Bun.Glob(`apps/api/src/${one}`).scanSync(root)];
+        expect(found, one).not.toEqual([]);
+      }
+    }
+  });
+
+  test('is built of nothing its family leaves out: no file of it is the API’s', () => {
+    const { loaded } = walk(['apps/web/src/main.tsx', 'apps/web/vite.config.ts']);
+    expect(loaded).toContain('packages/types/src/index.ts');
+    expect(loaded).toContain('apps/web/src/features/chat/channel/message-feed.tsx');
+    expect([...loaded].filter((path) => excludes('client-measurements', path))).toEqual([]);
+  });
+
+  test('is another with a file of the client, a contract, a migration, the seed or the budget, and not with one of the server', () => {
+    for (const path of [
+      'apps/web/src/main.tsx',
+      'apps/web/e2e/performance.e2e.ts',
+      'packages/types/src/index.ts',
+      'packages/db/migrations/0001_init.sql',
+      'apps/api/src/cli/demo-seed.ts',
+      'apps/api/src/cli/budget-browser.ts',
+      'apps/api/src/testing/doubles.ts',
+      'apps/api/package.json',
+      'scripts/demo.ts',
+      'bun.lock',
+    ])
+      expect(excludes('client-measurements', path), path).toBe(false);
+    expect(excludes('client-measurements', 'apps/api/src/features/chat/messages/messages.ts')).toBe(
+      true,
+    );
+    expect(
+      excludes('browser-measurements', 'apps/api/src/features/chat/messages/messages.ts'),
+    ).toBe(false);
+  });
+});
+
 describe('what the cohort’s job loads (D-505)', () => {
   test('is nothing the family leaves out: its commands, the suite, and what `bun test` loads before it', () => {
     // The walk starts from every command of the job and follows the API's modules, or it proves nothing.
@@ -527,7 +613,12 @@ describe('what the cohort’s job loads (D-505)', () => {
 
 /** What a measurement compares itself with main for: a folder nobody has judged yet is in it (D-505). */
 describe('the repository’s top folders', () => {
-  const MEASUREMENTS = ['api-measurements', 'browser-measurements', 'cohort-measurements'] as const;
+  const MEASUREMENTS = [
+    'api-measurements',
+    'browser-measurements',
+    'client-measurements',
+    'cohort-measurements',
+  ] as const;
   const tracked = Bun.spawnSync(['git', 'ls-files'], { cwd: root })
     .stdout.toString()
     .split('\n')
@@ -553,6 +644,7 @@ describe('the repository’s top folders', () => {
       expect(Object.fromEntries(MEASUREMENTS.map((family) => [family, leftOut(family)]))).toEqual({
         'api-measurements': ['apps/web', 'docs'],
         'browser-measurements': [],
+        'client-measurements': [],
         'cohort-measurements': ['docs'],
       });
     },
@@ -1590,7 +1682,10 @@ describe('the workflow', () => {
     const asks = (workflow.jobs['browser']?.steps ?? []).filter(
       (step) => step.run === 'bun run ci:proof -- --unchanged',
     );
-    expect(asks.map((step) => step.env?.['PROOF_FAMILY'])).toEqual(['browser-measurements']);
+    expect(asks.map((step) => step.env?.['PROOF_FAMILY'])).toEqual([
+      'browser-measurements',
+      'client-measurements',
+    ]);
   });
 
   test('a scheduled run measures against the commit before main’s head', () => {

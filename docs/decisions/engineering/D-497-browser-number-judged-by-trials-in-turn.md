@@ -1,5 +1,7 @@
 # D-497. A browser number that jumped is judged by trials of main and the change in turn, in one theme — amends D-49, D-227, D-443, D-473, D-496
 
+*Amended by D-505: the trials are up to four a side, against servers that stay up, and the change's quickest has to be slower than main's quickest as well. The first look is as it is here.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-23)** (#2481). A number that regressed on two looks
 was judged against main measured once on the same runner (D-443). One pass against one is not a comparison when the same code
 differs that much from pass to pass: #2478 divides the API's test job, and failed in the merge queue with the List's scroll at

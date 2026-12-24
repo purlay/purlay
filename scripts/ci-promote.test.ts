@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { GATED } from './ci-gate';
-import { MEASURING_STEP, measurementsOf } from './ci-scope';
+import { MEASURING_STEP, measurementsOf, SERVER_ONLY_STEP } from './ci-scope';
 
 interface Step {
   readonly id?: string;
@@ -51,7 +51,7 @@ describe('a measuring leg of the browser', () => {
     const kept = step('browser', 'keep the numbers this leg took');
     // Not after main was measured beside it: those are a slow machine's, and no history holds them (D-443).
     expect(kept.if).toBe(
-      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'",
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.server.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'",
     );
     expect(kept.with?.['name']).toBe(
       measurementsOf({ project: '${{ matrix.project }}', shard: 0 }).replace(
@@ -63,6 +63,12 @@ describe('a measuring leg of the browser', () => {
     expect(kept.with?.['if-no-files-found']).toBe('error');
     const { steps } = job('browser');
     expect(steps.indexOf(kept)).toBeGreaterThan(steps.findIndex((one) => one.id === 'budget'));
+  });
+
+  test('says in a step of its own that only what waits for the server was measured: scope reads no output', () => {
+    expect(step('browser', SERVER_ONLY_STEP).if).toBe(
+      "matrix.part == 'measurements' && steps.server.outputs.unchanged == 'true'",
+    );
   });
 
   test('takes them in the step scope reads', () => {
@@ -119,7 +125,8 @@ describe('main’s push of the commit the queue measured', () => {
       'promote-browser',
       'the numbers join main’s history if they hold against it',
     );
-    expect(forLeg(taken.run)).toBe(judged.run?.replace('--needs-main', '--promote'));
+    // Without what a leg says of a change to the server alone: no push asks that, and such a leg kept no numbers.
+    expect(forLeg(taken.run)).toBe(judged.run?.replace(/--needs-main .*$/, '--promote'));
   });
 
   test('writes nothing for a leg whose numbers main’s history did not take: the next slow change is not cleared by it', () => {

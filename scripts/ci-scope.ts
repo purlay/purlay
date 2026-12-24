@@ -44,6 +44,12 @@ export const MEASURING_STEP = 'the browser measurements, alone';
 /** The step before it, which asks whether the leg has anything to measure: `MEASURING_STEP` is skipped only by its answer. */
 export const UNCHANGED_STEP = 'whether this change can move what is measured';
 
+/**
+ * The step a measuring leg runs when it measured only what waits for the server (D-505): no number of the client was taken, so
+ * main's push measures for itself, or the next change to the client would be held to a main nobody measured.
+ */
+export const SERVER_ONLY_STEP = 'only what waits for the server is measured';
+
 /** The artifact a measuring leg keeps its numbers in when they held, and only then (`ci.yml`). */
 export const measurementsOf = (leg: MeasuringLeg): string =>
   `browser-measurements-${leg.project}-${String(leg.shard)}`;
@@ -189,13 +195,14 @@ const treeOfCommit = (repository: string, commit: string, spawn: Run): string =>
 /**
  * A job of a run as GitHub reports it: how it ended, whether it only reused a proof (`REUSED_STEP` succeeded), how its
  * `MEASURING_STEP` ended ('' when GitHub lists no such step), and whether it asked if it had anything to measure
- * (`UNCHANGED_STEP` succeeded).
+ * (`UNCHANGED_STEP` succeeded), and whether it measured only what waits for the server (`SERVER_ONLY_STEP` succeeded).
  */
 interface Job {
   readonly conclusion: string;
   readonly reused: boolean;
   readonly measuring: string;
   readonly asked: boolean;
+  readonly serverOnly: boolean;
 }
 
 /**
@@ -238,15 +245,22 @@ const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> =>
       `repos/${repository}/actions/runs/${id}/jobs`,
       '--paginate',
       '--jq',
-      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t\\(${ended(MEASURING_STEP)} | first // "")\\t${succeeded(UNCHANGED_STEP)}"`,
+      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t\\(${ended(MEASURING_STEP)} | first // "")\\t${succeeded(UNCHANGED_STEP)}\t${succeeded(SERVER_ONLY_STEP)}"`,
     ])
       .split('\n')
       .filter(Boolean)
       .map((line) => {
-        const [name = '', conclusion = '', reused, measuring = '', asked] = line.split('\t');
+        const [name = '', conclusion = '', reused, measuring = '', asked, serverOnly] =
+          line.split('\t');
         return [
           name,
-          { conclusion, reused: reused === 'true', measuring, asked: asked === 'true' },
+          {
+            conclusion,
+            reused: reused === 'true',
+            measuring,
+            asked: asked === 'true',
+            serverOnly: serverOnly === 'true',
+          },
         ] as const;
       }),
   );
@@ -600,7 +614,8 @@ const artifactsOf = (repository: string, id: string, spawn: Run): ReadonlySet<st
  * commit, measured once. The queue compared it with the commit the entry was built on, so that commit must have passed on
  * main itself: promoted over a base that did not, the base's regression would become what the next change is held to (#73).
  * Every leg that took numbers must have kept them, and a leg keeps them only when they held against main's history: a
- * machine so slow that main had to be measured beside it (D-443) feeds no history, and main measures.
+ * machine so slow that main had to be measured beside it (D-443) feeds no history, and main measures. So it does after a leg
+ * that measured only what waits for the server (D-505).
  *
  * A light entry was not measured and has no code to be: main keeps its base's baseline. Whatever is not certain is measured.
  */
@@ -644,6 +659,12 @@ export const queueMeasurements = (
     );
     if (silent !== undefined) {
       return refused(`${silent[0]} of the queue's run ${run} does not say whether it measured`);
+    }
+    const partial = measuring.find(([, job]) => job.serverOnly);
+    if (partial !== undefined) {
+      return refused(
+        `${partial[0]} of the queue's run ${run} measured only what waits for the server`,
+      );
     }
     const legs = measuring.flatMap(([name, job]) => {
       const [, project = '', shard] = MEASURING_LEG.exec(name) ?? [];

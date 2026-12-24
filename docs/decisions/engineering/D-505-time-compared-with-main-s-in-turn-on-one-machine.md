@@ -1,4 +1,4 @@
-# D-505. A time is compared with main's in turn on one machine, and not at all when main is the same code — amends D-227, D-333, D-399, D-472
+# D-505. A time is compared with main's in turn on one machine, and not at all when main is the same code — amends D-227, D-333, D-399, D-472, D-496, D-497
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-24)** (#2559, #2562). The workspace cohort was held to
 200 ms on whatever runner it got (D-227): a slow runner fails unchanged code, as in run 51507958232, and a fast one hides a change a
@@ -38,8 +38,24 @@ beside the change's (117 passes).
    job's summary gives each case as a multiple of its level above, which does not move. One run says little there: the runner's speed is
    in it. Refusing on it needs a comparison with the last release on one machine (#2502).
 
-The browser's trials take the rule over in a change of its own (#2562). `budget:latency` keeps its own trials and D-333's spread: this
-decision changes what is asked of two sides taken in turn, and the latency's are taken one after the other.
+7. **The browser's trials are judged by the same rule**, and are taken against two servers that stay up: main's and the change's are
+   built, seeded and started once each, on ports of their own, and the tests alternate between them one by one. Before, each trial built
+   and seeded again, and ran every suspected test before the other side ran any.
+8. **Where only the server's code changed, the cold load alone is measured**, main beside it, at once and without the first look: one
+   number does not tell a slow machine from a slow change. Legs that do not measure it measure nothing. `client-measurements` in
+   `scripts/ci-proof.ts` says what the server's code is: `apps/api/src` without its commands, its seed, its test helpers and the
+   files that decide what is drawn (`DECIDES_WHAT_IS_DRAWN`: the flags and their defaults, the modules and who is entitled to them,
+   what a person may do, the size of a page). Those, the contracts, the migrations and everything not named are the client's inputs.
+   A push to main measures all, as its numbers are the next baseline, and so it does after a queue entry that measured only the
+   server: such a leg says so in a step of its own, and `ci:scope` refuses the queue's run as main's measurement.
+
+`budget:latency` keeps its own trials and D-333's spread: this decision changes what is asked of two sides taken in turn, and the
+latency's are taken one after the other.
+
+**That only the cold load waits for the server** was tried in CI (2026-12-24, run 51528580185): every answer and every socket message of
+the API came 100 ms late. The cold load read 308.4 ms against main's 165.0 on one runner. No other number of the three legs
+jumped, and all but three were at or under the slowest of main's. The furthest past it was the Timeline's scroll with links, 29.9 ms against
+26.6, on a runner 1.11 times as slow as main's.
 
 **What it does, by a model** drawn from those jobs and legs. These are rates of the model, not failures counted in CI:
 
@@ -61,8 +77,11 @@ decision changes what is asked of two sides taken in turn, and the latency's are
 slowdowns of 1.5 times are caught, and about a third of those of 1.3 (D-497). A better rule for the trials does not raise that. The cohort
 has no first look and no such loss. Its 47% is what one case, 1.25 times as slow, leaves: that is the limit itself.
 
-A slow minute of main's own in the first round clears a slower change: the rule spends one round on what looks alike, and the model's
-rates have that in them.
+A slow minute of main's own in the first round clears a slower change, in the cohort and in the browser: the rule spends one round on what
+looks alike, and the model's rates have that in them. And a server that sends the client far more of the same, by an unchanged contract, can slow
+what the client draws: where the server alone changed, the entry's own look at the cold load is all that sees it before it lands, and
+main's push, which measures everything, is the first that would see the rest. The list of files that decide what is drawn was read off
+the code by hand: an answer that starts to decide it elsewhere has to be added.
 
 While the cohort's own process fails on main, every change that would be measured against it is refused, the repair and a revert too:
 there is no time to compare with. What to do then: the repair adds a check of what was broken to the cohort's test as well. Its test is
@@ -70,12 +89,18 @@ then not main's, and it is held to the line alone (item 3).
 
 **Cost.** Four cases take about 36 s a side. A job that compares measures for 106 s on average and takes about 137 s, where it took 61;
 four rounds of every case take about six minutes, and the job's limit stays at ten. Of 234 earlier
-runs of the job, 111 were of a change with main's inputs, by its paths: nothing would have been measured in them.
+runs of the job, 111 were of a change with main's inputs, by its paths: nothing would have been measured in them. Of 268 changes the
+browser was measured for, at most 31 changed the server alone, 20 of them among the queue's 93 (counted before the files that decide what
+is drawn were taken out of it): they cost the cold load's trials on two of four legs in place of a pass of 5 to 13 minutes on each,
+and main's push of each measures everything, which the queue's numbers would have spared it. The trials of a suspected leg save the build and the seed of each, about 18 seconds, and most of the
+rounds of unchanged code; the job's limit stays at 50 minutes. If every number of the second shard went all four rounds, a leg would
+come close to it (an estimate, not measured): a leg past the limit fails, it never passes.
 
 **Rejected.** *A higher line:* it hides the slowdowns the line is for (D-48). *Measuring again until it passes:* D-49; here main is
 measured as often as the change, and four rounds are the most. *Main kept from another run:* the runners differ more than the
 slowdowns looked for. *Dividing by how long the fixture took to prepare:* that is product code too, and a change to it would move
-its own yardstick. *The middle alone, of more rounds:* a machine that is slow for minutes is slow in the middle as well.
+its own yardstick. *Comparing the two builds of the client by their bytes:* it has to build both to learn what the paths say at
+once, and it says nothing of the tests and the seed. *The middle alone, of more rounds:* a machine that is slow for minutes is slow in the middle as well.
 
 **Cost of reversing.** The cohort's job in `ci.yml` without main's steps, the command without `--main-source`, and the family in
-`ci-proof.ts`; the 200 ms line alone is still in the command.
+`ci-proof.ts`; the 200 ms line alone is still in the command. For the browser, the step that asks whether only the server changed, and its family.

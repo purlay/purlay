@@ -537,6 +537,20 @@ describe('the push of the commit the merge queue measured (D-472)', () => {
     );
   });
 
+  test('measures when a leg of the queue measured only what waits for the server: main’s baseline is its own to renew (D-505)', () => {
+    // As GitHub reports such a leg: its pass skipped, with numbers of its own to measure or with none.
+    const jobs = withJob(
+      'browser (chromium-dark, measurements, 2)',
+      'success\tfalse\tskipped\ttrue\ttrue',
+    );
+    const artifacts = ARTIFACTS.slice(0, 2);
+    expect(verdict(queued({ jobs, artifacts }))).toBe(saying(true));
+    const all = JOBS.map((line) =>
+      line.replace(`\t${MEASURED}`, '\tsuccess\tfalse\tskipped\ttrue\ttrue'),
+    );
+    expect(verdict(queued({ jobs: all, artifacts: ['area-api\tfalse'] }))).toBe(saying(true));
+  });
+
   test('measures when a leg does not show that it had nothing to measure: its steps are not there, or do not say it', () => {
     const leg = 'browser (chromium-dark, measurements, 2)';
     for (const steps of ['', '\tfalse\t\tfalse', '\tfalse\tskipped\tfalse', '\tfalse\t\ttrue']) {

@@ -3362,6 +3362,11 @@ export const tr = {
   'projects.panel.description.copy': 'Kopyala',
   'projects.panel.description.notSavedKept':
     'Açıklama kaydedilmedi. Yazdığınız metin burada tutuluyor; yeniden kaydedin.',
+  'projects.panel.description.otherKept': 'Açıklama için yazdığınız öteki metin burada tutuluyor.',
+  'projects.panel.description.refusedKept':
+    'Bu açıklamayı artık değiştiremezsiniz. Yazdığınız metin burada tutuluyor.',
+  'projects.panel.description.offerWords': '“{words}”',
+  'projects.panel.description.offerEmpty': 'Boş bir açıklama',
   'projects.panel.description.editorUnavailable':
     'Biçimlendirme araçları yüklenemedi. Yine de buraya Markdown olarak yazabilirsiniz.',
   'projects.panel.subItemsDone': { other: '{count} işten {done} tanesi bitti' },

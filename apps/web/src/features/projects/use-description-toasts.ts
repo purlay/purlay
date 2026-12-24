@@ -1,5 +1,6 @@
 /** What the item panel's description says of a save that did not land (`use-description-draft.ts`), each in the Projects toast. */
 import { useQueryClient } from '@tanstack/react-query';
+import { excerptOf } from '@purlay/markdown';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
 import { isPersonHere, isPersonLast, watchPerson } from '../../data/person-here';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -8,6 +9,7 @@ import type { DescriptionTools } from './description-writer';
 import {
   ACTION_TOAST_MS,
   requestDetail,
+  useWorkCopier,
   useWorkToast,
   type WorkToastInput,
 } from './parts/work-toast';
@@ -18,41 +20,38 @@ import { characters } from './work-item-text';
 /** How long the toast saying somebody else's change of a field stays: long enough to read it and reach Use mine. */
 export const CONFLICT_TOAST_MS = 7000;
 
-export const useDescriptionToasts = ({
-  item: { title },
-  itemKey,
-  people,
-  store,
-}: {
-  readonly item: WorkItem;
-  /** The item's key, or none where its project has none. */
-  readonly itemKey: string;
-  readonly people: readonly User[];
-  readonly store: UnsavedStore;
-}): DescriptionTools['say'] => {
-  const { t } = useI18n();
+/** How much of an offered text its toast shows: some three lines at 390. */
+const OFFER_WORDS_MAX = 60;
+
+/** How a text begins, on one line without the marks of its writing: two offers of one item are told apart by it. */
+const beginningOf = ({ written: { text, format } }: UnsavedText): string => {
+  const asWritten = text.replace(/\s+/gu, ' ').trim();
+  // A text of marks alone (a divider, an empty heading) has no words, and is not empty: it is shown as written.
+  const words = (format === 'markdown' ? excerptOf(text) : '') || asWritten;
+  const signs = Array.from(words);
+  if (signs.length <= OFFER_WORDS_MAX) return words;
+  const cut = signs.slice(0, OFFER_WORDS_MAX + 1).join('');
+  // At the end of a word, or within one longer than all there is room for.
+  const end = cut.lastIndexOf(' ');
+  const kept = end > 0 ? cut.slice(0, end) : signs.slice(0, OFFER_WORDS_MAX).join('');
+  return `${kept.replace(/[\s.,;:]+$/u, '')}…`;
+};
+
+/** The text as it is now, wherever it is; each toast speaks of its own. */
+const textIn = (store: UnsavedStore, id: number): UnsavedText | undefined =>
+  store.read().texts.find((each) => each.id === id);
+
+/**
+ * Shows the offer of a text for as long as the text is offered: taken away with a session that ends by itself, and shown again
+ * when they are back. Closed, the text is dropped.
+ */
+const useStandingOffer = (store: UnsavedStore) => {
   const { show, dismiss, whenGone } = useWorkToast();
   const client = useQueryClient();
   const userId = useSession().user.id;
-  const describe = useDescribeWorkFailure();
-  /** Shows a toast whose action holds what the person wrote, while they are here. */
-  const showTheirs = (input: WorkToastInput): void => {
-    if (!isPersonHere(client, userId)) return;
-    const toast = show(input);
-    const putAway = (): void => {
-      dismiss(toast);
-    };
-    whenGone(toast, watchPerson(client, userId, { away: putAway, gone: putAway }));
-  };
-  /** The text as it is now, wherever it is; each toast speaks of its own. */
-  const textOf = (id: number): UnsavedText | undefined =>
-    store.read().texts.find((each) => each.id === id);
-  /**
-   * Shows the offer of a text for as long as the text is offered: taken away with a session that ends by itself, and shown again
-   * when they are back. Closed, the text is dropped.
-   */
-  const offer = (id: number, input: WorkToastInput, use: () => void, close: () => void): void => {
+  return (id: number, input: WorkToastInput, act: () => void, close: () => void): void => {
     if (!isPersonLast(client, userId)) return;
+    const refused = textIn(store, id)?.refused;
     let drawn: number | null = null;
     const hide = (): void => {
       const toast = drawn;
@@ -71,10 +70,12 @@ export const useDescriptionToasts = ({
       const toast = show({
         ...input,
         onAction: (): void => {
-          // From here the text is not this toast's, which goes by itself.
-          stop();
-          drawn = null;
-          use();
+          if (input.staysOnAction !== true) {
+            // From here the text is not this toast's, which goes by itself.
+            drawn = null;
+            stop();
+          }
+          act();
         },
       });
       drawn = toast;
@@ -87,9 +88,49 @@ export const useDescriptionToasts = ({
     };
     const stopWatching = watchPerson(client, userId, { away: hide, back: draw, gone: end });
     const stopReading = store.subscribe(() => {
-      if (textOf(id)?.state !== 'offered') end();
+      const text = textIn(store, id);
+      // Refused for good since, it is offered in another toast, to be copied.
+      if (text?.state !== 'offered' || text.refused !== refused) end();
     });
     if (isPersonHere(client, userId)) draw();
+  };
+};
+
+export const useDescriptionToasts = ({
+  item: { title },
+  itemKey,
+  people,
+  store,
+}: {
+  readonly item: WorkItem;
+  /** The item's key, or none where its project has none. */
+  readonly itemKey: string;
+  readonly people: readonly User[];
+  readonly store: UnsavedStore;
+}): DescriptionTools['say'] => {
+  const { t } = useI18n();
+  const { show, dismiss, whenGone } = useWorkToast();
+  const client = useQueryClient();
+  const userId = useSession().user.id;
+  const describe = useDescribeWorkFailure();
+  const copy = useWorkCopier();
+  const offer = useStandingOffer(store);
+  /** Shows a toast whose action holds what the person wrote, while they are here. */
+  const showTheirs = (input: WorkToastInput): void => {
+    if (!isPersonHere(client, userId)) return;
+    const toast = show(input);
+    const putAway = (): void => {
+      dismiss(toast);
+    };
+    whenGone(toast, watchPerson(client, userId, { away: putAway, gone: putAway }));
+  };
+  /** Over the words of an offer, which may stand beside another item's: which item. */
+  const itemName = itemKey === '' ? title : `${itemKey} · ${title}`;
+  const beginning = (text: UnsavedText): string => {
+    const words = beginningOf(text);
+    return words === ''
+      ? t('projects.panel.description.offerEmpty')
+      : t('projects.panel.description.offerWords', { words });
   };
   const kept = ({ id, written }: UnsavedText, message: string, failure?: unknown): void => {
     showTheirs({
@@ -102,7 +143,7 @@ export const useDescriptionToasts = ({
       actionLabel: t('projects.panel.description.copy'),
       onAction: (): void => {
         void navigator.clipboard
-          .writeText((textOf(id)?.written ?? written).text)
+          .writeText((textIn(store, id)?.written ?? written).text)
           .catch(() => undefined);
       },
     });
@@ -121,23 +162,46 @@ export const useDescriptionToasts = ({
         ...requestDetail(t, failure),
       });
     },
-    offer: ({ id, theirs }, use, close): void => {
+    offer: (text, use, close): void => {
+      const { id, theirs } = text;
       const by = people.find((person) => person.id === theirs?.updatedBy);
       offer(
         id,
         {
-          // It waits, so it may stand beside another item's.
-          title: itemKey === '' ? title : `${itemKey} · ${title}`,
-          message: t('projects.panel.conflict', {
-            name: by?.displayName ?? t('projects.comments.former'),
-            fields: t('projects.work.field.description'),
-          }),
+          title: itemName,
+          message:
+            theirs === null
+              ? t('projects.panel.description.otherKept')
+              : t('projects.panel.conflict', {
+                  name: by?.displayName ?? t('projects.comments.former'),
+                  fields: t('projects.work.field.description'),
+                }),
+          detail: beginning(text),
           ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
           // The only place the text is now, so no time takes it away.
           closeLabel: t('common.close'),
           actionLabel: t('projects.panel.useMine'),
         },
         use,
+        close,
+      );
+    },
+    refused: (text, close): void => {
+      const { id, written } = text;
+      offer(
+        id,
+        {
+          title: itemName,
+          tone: 'error',
+          message: t('projects.panel.description.refusedKept'),
+          detail: beginning(text),
+          closeLabel: t('common.close'),
+          actionLabel: t('projects.panel.description.copy'),
+          staysOnAction: true,
+        },
+        () => {
+          copy(written.text, t('common.copied'));
+        },
         close,
       );
     },

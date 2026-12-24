@@ -70,6 +70,8 @@ interface ToastInput {
    * it offers is nowhere else (#2490). Only the Projects toaster draws it; the shell's has a Close on every toast.
    */
   readonly closeLabel?: string;
+  /** Its action takes nothing away: the toast stays for it to be done again, as a text only here is copied again (#2554). */
+  readonly staysOnAction?: boolean;
 }
 
 interface ToastAction {
@@ -96,6 +98,7 @@ export interface Toast {
   readonly firstAction: ToastAction | null;
   readonly durationMs: number;
   readonly closeLabel?: string;
+  readonly staysOnAction?: boolean;
 }
 
 const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>

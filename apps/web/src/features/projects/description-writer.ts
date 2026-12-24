@@ -93,6 +93,8 @@ export interface DescriptionTools {
   readonly say: {
     /** Offers a text that gave way, for as long as it is offered. */
     readonly offer: (text: UnsavedText, use: () => void, close: () => void) => void;
+    /** Offers a text the person may no longer save, to be copied, for as long as it is offered. */
+    readonly refused: (text: UnsavedText, close: () => void) => void;
     readonly tooLong: (text: UnsavedText) => void;
     readonly stale: (text: UnsavedText, failure: unknown) => void;
     readonly failed: (failure: unknown) => void;
@@ -102,12 +104,10 @@ export interface DescriptionTools {
 export interface DescriptionWriter {
   /** The field's text changed; `null` when it is put back to what is stored. */
   readonly change: (written: DescriptionText | null) => void;
-  /** The Save button: once it lands, what was offered then is not theirs to choose any more. */
+  /** The Save button: once it lands, what was offered then and no choice has set aside is not theirs to choose any more. */
   readonly save: () => void;
-  /** The field was left: saved when it changed, kept and said when it may not be. What is offered stays. */
+  /** The field was left, or its panel closed: saved when it changed, kept and said when it may not be. What is offered stays. */
   readonly leave: () => void;
-  /** The panel was closed. */
-  readonly closed: () => void;
   /** The item was read: what it holds is not unsaved. */
   readonly readBack: () => void;
 }
@@ -118,12 +118,49 @@ export const fieldText = ({ texts }: Pick<Unsaved, 'texts'>): UnsavedText | unde
 export const isTooLong = ({ written }: UnsavedText): boolean =>
   bodyProblem(written.text) === 'tooLong';
 
+/** The item is gone from the person or no longer theirs to change: sent again, the save would be refused again. */
+const isRefusedForGood = (outcome: SaveOutcome): boolean =>
+  outcome.kind === 'failed' &&
+  isApiError(outcome.failure) &&
+  (outcome.failure.status === 403 || outcome.failure.status === 404);
+
+/** A kept text as the table of D-384 names it. */
+type KeptKind = 'field' | 'saved' | 'offered' | 'setAside' | 'refused';
+
+const kindOf = ({ state, landed, refused, aside }: UnsavedText): KeptKind => {
+  if (state === 'field') return landed ? 'saved' : 'field';
+  if (refused) return 'refused';
+  return aside ? 'setAside' : 'offered';
+};
+
+/** The table's Save column: what pressing Save takes away once the field's text lands (#2554). */
+const GOES_WITH_SAVE: Readonly<Record<KeptKind, boolean>> = {
+  field: false,
+  saved: false,
+  offered: true,
+  setAside: false,
+  refused: false,
+};
+
+const isReplaceable = (text: UnsavedText): boolean => GOES_WITH_SAVE[kindOf(text)];
+
+/**
+ * The table's last column, for a text whose words the server has. The field's stays, as saved, until the item is read back. One
+ * set aside stays while the field's text is still to be saved over it, for the server may not hold its words after that. Every
+ * other goes.
+ */
+const isToBeReplaced = (text: UnsavedText, texts: readonly UnsavedText[]): boolean =>
+  kindOf(text) === 'setAside' &&
+  texts.some((each) => kindOf(each) === 'field' && each.id !== text.id);
+
 let nextId = 1;
 let nextTurn = 1;
 
 interface RecordChanges {
   readonly textOf: (id: number) => UnsavedText | undefined;
-  readonly add: (text: Omit<UnsavedText, 'id'>) => void;
+  readonly add: (
+    text: Pick<UnsavedText, 'written' | 'against' | 'base' | 'state'> & Partial<UnsavedText>,
+  ) => number;
   readonly update: (id: number, change: Partial<UnsavedText>) => void;
   readonly remove: (gone: (text: UnsavedText) => boolean) => void;
   readonly unqueue: (id: number) => void;
@@ -132,15 +169,18 @@ interface RecordChanges {
 }
 
 /** The record's own changes: each leaves every other text as it is. */
-const changesOf = ({ read, set, shown }: UnsavedStore): RecordChanges => {
+const changesOf = ({ read, set }: UnsavedStore): RecordChanges => {
   const keep = (texts: readonly UnsavedText[]): void => {
     const queue = read().queue.filter(({ id }) => texts.some((each) => each.id === id));
     set({ texts, queue });
   };
   return {
     textOf: (id: number): UnsavedText | undefined => read().texts.find((each) => each.id === id),
-    add: (text: Omit<UnsavedText, 'id'>): void => {
-      set({ texts: [...read().texts, { ...text, id: nextId++ }] });
+    add: (text): number => {
+      const id = nextId++;
+      const rest = { over: null, theirs: null, aside: false, refused: false, landed: false };
+      set({ texts: [...read().texts, { ...rest, ...text, id }] });
+      return id;
     },
     update: (id: number, change: Partial<UnsavedText>): void => {
       set({ texts: read().texts.map((each) => (each.id === id ? { ...each, ...change } : each)) });
@@ -152,12 +192,21 @@ const changesOf = ({ read, set, shown }: UnsavedStore): RecordChanges => {
       set({ queue: read().queue.filter((each) => each.id !== id) });
     },
     landed: ({ written, replaces }: Sending, at: string): void => {
-      const next = { against: at, base: written.text };
+      const { texts } = read();
+      const next = { against: at, base: written.text, over: written };
+      // The field's own text is what was sent: nothing is left to be saved over one set aside with the same words.
+      const last = texts.some(
+        (each) => each.state === 'field' && sameDescription(each.written, written),
+      );
       keep(
-        read().texts.flatMap((each) => {
+        texts.flatMap((each) => {
           const has = sameDescription(each.written, written);
-          if (has && each.state === 'field' && shown()) return [{ ...each, ...next, landed: true }];
-          const replaced = each.state === 'offered' && replaces.includes(each.id);
+          // Kept until the item is read back, whether or not a panel shows it: one opened before that reads the item of before, and
+          // a text written on from there would go over this one unseen, their own save carrying its time on (#2554).
+          if (has && each.state === 'field') return [{ ...each, ...next, landed: true }];
+          if (has && !last && isToBeReplaced(each, texts)) return [{ ...each, ...next }];
+          // Set aside since Save was pressed over it, chosen and written further perhaps, it is not replaced any more.
+          const replaced = isReplaceable(each) && replaces.includes(each.id);
           return has || each.landed || replaced ? [] : [{ ...each, ...next }];
         }),
       );
@@ -179,8 +228,10 @@ const settle = async (
     readonly offer: (id: number) => void;
   },
 ): Promise<void> => {
-  const { textOf, update, unqueue, landed } = changesOf(store);
+  const { textOf, update, remove, unqueue, landed } = changesOf(store);
   const text = textOf(id);
+  // Set aside while its save was out, it is offered already.
+  const offered = text?.state === 'offered';
   if (outcome.kind === 'saved') {
     landed({ id, written, replaces: store.read().out?.replaces ?? [] }, outcome.at);
     if (here()) await reread();
@@ -196,22 +247,26 @@ const settle = async (
       theirs: current,
       against: current.updatedAt,
       base: current.body,
+      over: null,
     });
     if (here()) await reread();
+    if (!offered) offer(id);
+  } else if (isRefusedForGood(outcome)) {
+    unqueue(id);
+    // The same words refused before are this notice's now: two alike could not be told apart.
+    remove((each) => each.id !== id && each.refused && sameDescription(each.written, text.written));
+    update(id, { state: 'offered', refused: true });
+    // Offered already, as Use mine: that would only be refused again.
     offer(id);
+    if (here()) await reread();
   } else {
-    update(id, {
-      against: outcome.at,
-      ...(text.state === 'asked' ? { state: 'offered' as const } : {}),
-    });
-    offer(id);
-    if (!here()) return;
+    update(id, { against: outcome.at });
+    if (!here() || offered) return;
     if (outcome.kind === 'failed') {
       say.failed(outcome.failure);
       return;
     }
-    if (text.state === 'field' && sameDescription(text.written, written))
-      say.stale(text, outcome.failure);
+    if (sameDescription(text.written, written)) say.stale(text, outcome.failure);
     await reread();
   }
 };
@@ -228,15 +283,18 @@ export const descriptionWriter = (
   const offer = (id: number): void => {
     const text = textOf(id);
     if (text?.state !== 'offered') return;
-    tools().say.offer(
-      text,
-      () => {
-        useMine(id);
-      },
-      () => {
-        remove((each) => each.id === id && each.state === 'offered');
-      },
-    );
+    const close = (): void => {
+      remove((each) => each.id === id && each.state === 'offered');
+    };
+    if (text.refused) tools().say.refused(text, close);
+    else
+      tools().say.offer(
+        text,
+        () => {
+          useMine(id);
+        },
+        close,
+      );
   };
 
   const sendNext = async (): Promise<void> => {
@@ -277,23 +335,35 @@ export const descriptionWriter = (
     void sendNext();
   };
 
-  /** Into the field while that is as stored, or else beside what is being written there: neither takes the other's place. */
+  /** What the field holds, or the server from the person's own save, gives way to a text they chose; the text to offer. */
+  const setAside = (chosen: UnsavedText): number | null => {
+    const field = fieldText(read());
+    if (field !== undefined && !field.landed) {
+      // Its save, if it is out, is let land: the chosen one goes after it.
+      unqueue(field.id);
+      update(field.id, { state: 'offered', aside: true, theirs: null });
+      return field.id;
+    }
+    remove((each) => each.state === 'field');
+    const { over: written, against, base } = chosen;
+    if (written === null) return null;
+    const same = read().texts.find((each) => sameDescription(each.written, written));
+    if (same !== undefined) {
+      if (same.id !== chosen.id) update(same.id, { aside: true });
+      return null;
+    }
+    return add({ written, against, base, state: 'offered', aside: true });
+  };
+
+  /** Into the field, and saved: it and what it takes the place of change places, so neither is written over by the other. */
   const useMine = (id: number): void => {
     const text = textOf(id);
     if (text?.state !== 'offered') return;
-    const field = fieldText(read());
-    const free = field === undefined || field.landed;
-    if (free) {
-      remove((each) => each.state === 'field');
-      update(id, { state: 'field' });
-    }
-    if (isTooLong(text)) {
-      tools().say.tooLong(text);
-      offer(id);
-      return;
-    }
-    if (!free) update(id, { state: 'asked' });
-    ask(text, []);
+    const before = setAside(text);
+    update(id, { state: 'field', aside: false });
+    if (before !== null) offer(before);
+    if (isTooLong(text)) tools().say.tooLong(text);
+    else ask(text, []);
   };
 
   const leave = (): void => {
@@ -319,38 +389,30 @@ export const descriptionWriter = (
       // change of the description by somebody else since is refused, shown and offered as Use mine, never written over unseen.
       else if (text === undefined) {
         const { updatedAt, body } = tools().item;
-        add({
-          written,
-          against: updatedAt,
-          base: body,
-          state: 'field',
-          theirs: null,
-          landed: false,
-        });
+        add({ written, against: updatedAt, base: body, state: 'field' });
       } else update(text.id, { written, landed: false });
     },
     save: (): void => {
       const { texts } = read();
       const text = fieldText({ texts });
       if (text === undefined) return;
-      const offered = texts.filter(({ state }) => state === 'offered').map(({ id }) => id);
+      const offered = texts.filter(isReplaceable).map(({ id }) => id);
       if (isTooLong(text)) tools().say.tooLong(text);
       else if (text.landed) remove(({ id }) => offered.includes(id));
       else ask(text, offered);
     },
-    closed: (): void => {
-      // Landed, and only waiting to be read back: the item has it.
-      if (fieldText(read())?.landed === true) remove((each) => each.state === 'field');
-      else leave();
-    },
     readBack: (): void => {
       const { item } = tools();
       const stored = { text: item.body, format: item.bodyFormat };
-      const { out } = read();
+      const { out, texts } = read();
+      // One read before the last write known of, their own or another's, says nothing of what the server holds since, nor does
+      // any while a save is out.
+      const isLatest = out === null && texts.every(({ against }) => item.updatedAt >= against);
       remove(
         (each) =>
           each.id !== out?.id &&
-          (sameDescription(each.written, stored) ||
+          !isToBeReplaced(each, texts) &&
+          ((sameDescription(each.written, stored) && (each.landed || isLatest)) ||
             // Its save is behind the item read: somebody has written since.
             (each.landed && item.updatedAt > each.against)),
       );

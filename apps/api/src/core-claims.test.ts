@@ -1,3 +1,4 @@
+// The probe: a test the cohort does not run.
 /**
  * The core's claims (`platform/module-kit/core-claims.ts`) are held to the code that answers them, so that the overlap check of a bundle
  * (`registry.ts`) compares a module with what the core really has, and a claim the core takes later is not missed.

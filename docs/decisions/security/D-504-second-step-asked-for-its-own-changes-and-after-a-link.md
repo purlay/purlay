@@ -1,5 +1,7 @@
 # D-504. The second step is asked for its own changes and after a mailed link, and each change is told by letter — amends D-236, D-239, D-138
 
+*Amended by D-506: the first link of a provider asks for the code too.*
+
 **Decided (the maintainer, 2026-12-23).** D-236 gave an account with a password a second step at its password's sign-in. This says
 where else the step is asked, how a person hears that it changed, and who lets back in somebody who lost it.
 

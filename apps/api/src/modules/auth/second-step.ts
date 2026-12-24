@@ -18,7 +18,7 @@ import {
 import type { Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
-import type { Outbox } from '../../platform/mail';
+import type { MailMessage, Outbox } from '../../platform/mail';
 import {
   BEGIN_SECOND_STEP,
   SECOND_STEP_CHANGES,
@@ -33,7 +33,9 @@ import {
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
+import { identityLinkedLetter } from './identity-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
+import type { SignInLocale } from './sign-in-letters';
 import { SESSION_CLOCK } from './sessions';
 
 /** The two routes that take a code: at sign-in, and the first of them to turn the step on. */
@@ -132,6 +134,8 @@ interface SecondStepDependencies {
   readonly log: Pick<Logger, 'error'>;
   readonly mailer: Outbox | undefined;
   readonly baseUrl: string;
+  /** What the single sign-on button is called here; unset, its default in the person's language. */
+  readonly oidc: { readonly name?: string | undefined } | undefined;
   /** Where the request's own statements go: the transaction its change is made in, while one is open. */
   readonly executor: () => Executor;
   /** What the library seals its rows with. */
@@ -288,10 +292,13 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
   };
 
   /**
-   * Tells the person by a letter that their second step changed, once that is committed: in their language, to an
+   * Tells the person by a letter what changed about their sign-in, once that is committed: in their language, to an
    * address that was proven, and nothing where the server sends no mail. Never thrown: the change is made.
    */
-  const tell: SecondStepGuard['tell'] = async (userId, change) => {
+  const write = async (
+    userId: string,
+    letter: (to: string, locale: SignInLocale) => MailMessage,
+  ): Promise<void> => {
     if (mailer === undefined) return;
     try {
       const person = await database
@@ -302,11 +309,14 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
         .where('deleted_at', 'is', null)
         .executeTakeFirst();
       if (person === undefined) return;
-      const locale = person.locale === 'tr' ? 'tr' : 'en';
-      mailer.post(secondStepLetter(person.email, locale, change, deps.baseUrl), 'second-step');
+      mailer.post(letter(person.email, person.locale === 'tr' ? 'tr' : 'en'), 'second-step');
     } catch (error) {
-      log.error('a change of two-step verification could not be told by mail', { err: error });
+      log.error('a change of how a person signs in could not be told by mail', { err: error });
     }
+  };
+
+  const tell: SecondStepGuard['tell'] = async (userId, change) => {
+    await write(userId, (to, locale) => secondStepLetter(to, locale, change, deps.baseUrl));
   };
 
   /** After an answer: what was counted in it and was no wrong guess is given back, and a change made is told. */
@@ -323,6 +333,12 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     }
     const made = ok ? changeMade(round) : undefined;
     if (made !== undefined) await tell(made.userId, made.change);
+    const linked = ok ? round.linked : undefined;
+    if (linked !== undefined) {
+      await write(linked.userId, (to, locale) =>
+        identityLinkedLetter(to, locale, { ...linked, oidcName: deps.oidc?.name }, deps.baseUrl),
+      );
+    }
   };
 
   return { count, weigh, answered, spend, settle, tell };

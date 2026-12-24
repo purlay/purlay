@@ -47,6 +47,8 @@ import {
   passwordProblem,
   SIGN_IN_LINK_TTL_MINUTES,
   SIGN_IN_PATH,
+  FIRST_LINK_ROUTE,
+  type LinkedProvider,
   type PasswordOwner,
 } from '@purlay/types';
 import { isTransaction, sessionTokenHashing, type Executor } from '@purlay/db';
@@ -71,6 +73,15 @@ import type { Logger } from '../../platform/logging';
 import type { Outbox } from '../../platform/mail';
 import { linkOpens } from '../workspaces/invitations';
 import { randomToken, tokenDigest } from '../../platform/tokens';
+import { linkProof } from './authentication-evidence';
+import {
+  challenged,
+  firstLinks,
+  passwordWithdrawn,
+  PROVIDER_CALLBACK,
+  secondStepRequired,
+  waitingLinkRoute,
+} from './first-link';
 import type { GitHubProfile } from './github';
 import {
   availableUsername,
@@ -118,6 +129,7 @@ import { linkLetter, type SignInLocale } from './sign-in-letters';
 import { heldTransaction, rememberingTransactions } from './sign-up-transaction';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
 import {
+  accountKeyOf,
   createOidcProvider,
   OIDC_PROVIDER_ID,
   type OidcCredentials,
@@ -321,6 +333,60 @@ const invitationCarried = (
   context?.path === LINK_SPEND_PATH && owner.twoFactorEnabled !== true
     ? round?.emailInvitation
     : undefined;
+
+/** The invitation this sign-in presented, by its mailed link or by the browser's passport; none for most. */
+const invitationPresented = async (
+  deps: Pick<AuthDependencies, 'clock'>,
+  executor: Executor,
+  owner: { readonly email: string; readonly twoFactorEnabled?: boolean | null },
+  round: SignInRound | undefined,
+  context: {
+    readonly path?: string;
+    readonly headers?: Headers | undefined;
+    readonly request?: Request | undefined;
+  } | null,
+): Promise<string | undefined> => {
+  let invitationId = round?.browserInvitationId;
+  const carried = invitationCarried(context, round, owner);
+  if (carried !== undefined) {
+    const digest = await tokenDigest(carried);
+    // The verified owner presented this actual bearer link in this sign-in. A passport
+    // somebody else requested for their address never proves invitation use.
+    invitationId = (
+      await executor
+        .selectFrom('workspace_invitations')
+        .innerJoin('workspaces', 'workspaces.id', 'workspace_invitations.workspace_id')
+        .select('workspace_invitations.id')
+        .where('workspace_invitations.token_hash', 'in', [digest, `guest:${digest}`])
+        .where((eb) => linkOpens(eb, deps.clock.now()))
+        .where((eb) =>
+          eb.or([
+            eb('workspace_invitations.access_kind', '=', 'member'),
+            eb('workspace_invitations.guest_email', '=', normalisedMailbox(owner.email) ?? ''),
+          ]),
+        )
+        .executeTakeFirst()
+    )?.id;
+  } else if (
+    invitationId === undefined &&
+    (context?.path?.startsWith('/callback/') === true || round?.linked !== undefined)
+  ) {
+    const headers = context?.headers ?? context?.request?.headers;
+    const passportId = await passportAllows(executor, deps.clock, {
+      cookie: readCookie(headers?.get('cookie') ?? null, INVITE_COOKIE),
+      email: owner.email,
+    });
+    if (passportId !== undefined)
+      invitationId = (
+        await executor
+          .selectFrom('invitation_passports')
+          .select('invitation_id')
+          .where('id', '=', passportId)
+          .executeTakeFirstOrThrow()
+      ).invitation_id;
+  }
+  return invitationId;
+};
 
 /** Opened around every request the handler serves; nothing outside it can carry a GitHub sign-in. */
 const signInRounds = new AsyncLocalStorage<SignInRound>();
@@ -815,84 +881,6 @@ export const admittedByPassport = async (
 };
 
 /**
- * Whom a provider's account may be added to (D-200 §3, §6; D-179 §3; D-251), decided where the library makes the
- * row:
- *
- * - **An account has one single sign-on identity.** The library links a callback it does not know to the
- *   account whose address matches, and never asks whether that account already has an identity at the provider:
- *   a new subject carrying a recycled or changed address would be added beside the old one and sign in as the
- *   person who left. The subject decides, not the address — a second subject is refused.
- * - **So has it one Google identity**, by the same rule: another `sub` of Google's on the address is refused.
- * - **So has it one GitHub identity**, by the same rule: a GitHub account is linked by its verified address
- *   only to an account that has none, its `github_id` null. Another GitHub id — beside an `accounts` row or the
- *   column `recordGitHubSignIn` would overwrite — is refused, or whoever takes over the address at GitHub
- *   signs in as the person it was.
- * - **Neither GitHub nor Google is a way past single sign-on.** An account single sign-on is linked to is signed
- *   into by it alone, as an emailed link is refused it (`magic-link.ts`): neither is linked to one by address.
- *
- * Thrown, so the callback answers a reason of the library's (`identity_conflict`) and nothing is written.
- */
-const refusedIdentityConflict = async (
-  database: Executor,
-  account: { readonly userId: string; readonly providerId: string; readonly accountId: string },
-): Promise<void> => {
-  const { providerId } = account;
-  if (
-    providerId !== OIDC_PROVIDER_ID &&
-    providerId !== GOOGLE_PROVIDER_ID &&
-    providerId !== 'github'
-  )
-    return;
-  const held = await database
-    .selectFrom('accounts')
-    .select(['provider_id', 'account_id'])
-    .where('user_id', '=', account.userId)
-    .where('provider_id', 'in', [OIDC_PROVIDER_ID, GOOGLE_PROVIDER_ID])
-    .execute();
-  const sso = held.filter((row) => row.provider_id === OIDC_PROVIDER_ID);
-  const conflict =
-    providerId === OIDC_PROVIDER_ID
-      ? sso.some((row) => row.account_id !== account.accountId)
-      : providerId === GOOGLE_PROVIDER_ID
-        ? sso.length > 0 ||
-          held.some(
-            (row) => row.provider_id === GOOGLE_PROVIDER_ID && row.account_id !== account.accountId,
-          )
-        : sso.length > 0 || (await holdsAnotherGitHubIdentity(database, account));
-  if (conflict) {
-    throw new APIError('FORBIDDEN', {
-      code: 'identity_conflict',
-      message: 'That account signs in another way.',
-    });
-  }
-};
-
-/**
- * Single sign-on linked to an account that chose a password for itself (D-481) takes the password with it: the account is
- * signed into by the provider alone from now on (D-200 §6), and a password would still open it for somebody the provider
- * has let go. The server administrator keeps theirs, the way in when the provider is down. The person's row is held
- * first, so a password being set at the same moment is either seen here or refused there.
- */
-const passwordWithdrawn = async (
-  executor: Executor,
-  account: { readonly userId: string; readonly providerId: string },
-): Promise<void> => {
-  if (account.providerId !== OIDC_PROVIDER_ID) return;
-  const person = await executor
-    .selectFrom('users')
-    .select('is_server_admin')
-    .where('id', '=', account.userId)
-    .forUpdate()
-    .executeTakeFirst();
-  if (person === undefined || person.is_server_admin) return;
-  await executor
-    .deleteFrom('accounts')
-    .where('user_id', '=', account.userId)
-    .where('provider_id', '=', 'credential')
-    .execute();
-};
-
-/**
  * Google's say before the library links or makes anything (D-251): an existing account is linked by its address
  * only where the address is Google's to vouch for (`authoritativeForGoogle`) — a Gmail address, or one in the
  * Workspace domain the token names in `hd`. Any other is refused as unverified (`GOOGLE_EMAIL_UNVERIFIED`, the
@@ -929,27 +917,6 @@ const googleAdmission =
       message: 'Google does not vouch for that address.',
     });
   };
-
-/** The account already has a GitHub identity, and it is not this one. */
-const holdsAnotherGitHubIdentity = async (
-  database: Executor,
-  account: { readonly userId: string; readonly accountId: string },
-): Promise<boolean> => {
-  const linked = await database
-    .selectFrom('accounts')
-    .select('account_id')
-    .where('user_id', '=', account.userId)
-    .where('provider_id', '=', 'github')
-    .execute();
-  if (linked.some((row) => row.account_id !== account.accountId)) return true;
-  const owner = await database
-    .selectFrom('users')
-    .select('github_id')
-    .where('id', '=', account.userId)
-    .executeTakeFirst();
-  const kept = owner?.github_id ?? null;
-  return kept !== null && kept !== account.accountId;
-};
 
 /** Refused as the provider's own switch refused: the callback maps it to `signup-closed`. */
 const signupClosed = (): APIError =>
@@ -1179,10 +1146,13 @@ type LinkApi = InferAPI<ReturnType<typeof magicLink>['endpoints']>;
  */
 export const CLIENT_ADDRESS_HEADER = 'x-purlay-client-address';
 
-/** The library's response, and whether it was a GitHub sign-up lost to the same account made at once. */
+/** The library's response, and what Purlay's answer to a provider's callback goes by beside it. */
 export interface AuthAnswer {
   readonly response: Response;
+  /** Whether it was a sign-up lost to the same account made at once. */
   readonly lostSignUpRace: boolean;
+  /** The provider whose identity now waits for the account's code, the challenge's cookie in `response` (D-506). */
+  readonly firstLink: LinkedProvider | undefined;
 }
 
 /**
@@ -1493,6 +1463,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     log,
     mailer,
     baseUrl: deps.baseUrl,
+    oidc: settings.oidc,
     executor: () => authenticationEvidence.executor() ?? deps.database,
     secret: async () => (await instance.$context).secretConfig,
   });
@@ -1516,6 +1487,17 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       });
     }
   };
+
+  const firstLink = firstLinks({
+    clock: deps.clock,
+    connected: ({ provider, accountId }): boolean => {
+      if (provider === 'github') return settings.github !== undefined;
+      if (provider === 'google') return settings.google !== undefined;
+      return (
+        settings.oidc !== undefined && accountId.startsWith(accountKeyOf(settings.oidc.issuer, ''))
+      );
+    },
+  });
 
   /** The name an authenticator app files the key under (D-236): this server's, so two servers' keys differ. */
   const issuer = `Purlay (${new URL(deps.baseUrl).host})`;
@@ -1792,6 +1774,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         // A password weighed: counted only if it was wrong. A failure to give it back is written down,
         // and costs the person one guess of their allowance, never the answer they were given.
         const round = signInRounds.getStore();
+        const waits = round?.primaryAuthentication?.proof.link !== undefined;
+        if (ctx.path === PROVIDER_CALLBACK && waits) await challenged(ctx);
         const attempt = round?.attempt;
         secondStep.answered(round, ctx.context.returned);
         if (round !== undefined && attempt !== undefined) {
@@ -1861,6 +1845,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // `twoFactorBody`; the routes that weigh a password are counted (`passwordWeighed`); the session is never
       // replaced (`unrotated`).
       twoFactorPlugin(issuer, LINK_SPEND_PATH),
+      waitingLinkRoute(deps.database, deps.secret),
       // Sign-in by link, only where there is a relay to send one (D-138 §6). The library's link
       // (`url`, a `GET` to its own route with the token in the query) is never sent: Purlay's page
       // carries the token in its fragment, shows the address, and spends it only on *Sign in*.
@@ -1919,9 +1904,19 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // credential held for nothing. The columns exist because the schema check demands them.
       account: {
         create: {
-          before: async (account) => {
-            await refusedIdentityConflict(deps.database, account);
-            await passwordWithdrawn(heldTransaction() ?? deps.database, account);
+          before: async (account, context) => {
+            const executor = heldTransaction() ?? deps.database;
+            const round = signInRounds.getStore();
+            const link = await firstLink.waiting(executor, account, context?.path, round?.profile);
+            if (link !== undefined) {
+              if (round !== undefined)
+                round.primaryAuthentication = {
+                  userId: account.userId,
+                  proof: linkProof(link, deps.clock.now()),
+                };
+              throw secondStepRequired();
+            }
+            await passwordWithdrawn(executor, account);
             return { data: withoutTokens(account) };
           },
         },
@@ -2039,49 +2034,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             const executor =
               authenticationEvidence.executor() ?? heldTransaction() ?? deps.database;
             const round = signInRounds.getStore();
-            let invitationId = round?.browserInvitationId;
-            const carried = invitationCarried(context, round, owner);
-            if (carried !== undefined) {
-              const digest = await tokenDigest(carried);
-              // The verified owner presented this actual bearer link in this sign-in. A passport
-              // somebody else requested for their address never proves invitation use.
-              invitationId = (
-                await executor
-                  .selectFrom('workspace_invitations')
-                  .innerJoin('workspaces', 'workspaces.id', 'workspace_invitations.workspace_id')
-                  .select('workspace_invitations.id')
-                  .where('workspace_invitations.token_hash', 'in', [digest, `guest:${digest}`])
-                  .where((eb) => linkOpens(eb, deps.clock.now()))
-                  .where((eb) =>
-                    eb.or([
-                      eb('workspace_invitations.access_kind', '=', 'member'),
-                      eb(
-                        'workspace_invitations.guest_email',
-                        '=',
-                        normalisedMailbox(owner.email) ?? '',
-                      ),
-                    ]),
-                  )
-                  .executeTakeFirst()
-              )?.id;
-            } else if (
-              invitationId === undefined &&
-              context?.path.startsWith('/callback/') === true
-            ) {
-              const headers = context.headers ?? context.request?.headers;
-              const passportId = await passportAllows(executor, deps.clock, {
-                cookie: readCookie(headers?.get('cookie') ?? null, INVITE_COOKIE),
-                email: owner.email,
-              });
-              if (passportId !== undefined)
-                invitationId = (
-                  await executor
-                    .selectFrom('invitation_passports')
-                    .select('invitation_id')
-                    .where('id', '=', passportId)
-                    .executeTakeFirstOrThrow()
-                ).invitation_id;
-            }
+            const invitationId = await invitationPresented(deps, executor, owner, round, context);
             // A GitHub sign-in: the columns that are ours, written before its session exists.
             const profile = signInRounds.getStore()?.profile;
             if (profile !== undefined) {
@@ -2133,6 +2086,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     clock: deps.clock,
     instance,
     round: () => signInRounds.getStore(),
+    link: firstLink.made,
     verifiedMethod: (path) => {
       const round = signInRounds.getStore();
       if (path === LINK_SPEND_PATH && round !== undefined) return 'email_link';
@@ -2222,6 +2176,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         path.startsWith('/callback/') ||
         path === VERIFY_CODE ||
         path === VERIFY_BACKUP_CODE ||
+        path === FIRST_LINK_ROUTE ||
         path === '/magic-link/verify';
       const verified = independent
         ? companyCookies.independentHeaders(request.headers)
@@ -2251,7 +2206,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       }
       response = await companyCookies.publicResponse(response, companyPresented, independent);
       await secondStep.settle(round, response.ok);
-      return { response, lostSignUpRace: await lostSignUpRace(round, response) };
+      return {
+        response,
+        lostSignUpRace: await lostSignUpRace(round, response),
+        firstLink: round.primaryAuthentication?.proof.link?.provider,
+      };
     });
   };
 

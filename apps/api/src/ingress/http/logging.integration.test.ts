@@ -536,7 +536,8 @@ describe('integration: the log', () => {
           );
         if (property === 'handler') return () => Promise.resolve(answer());
         if (property === 'answer') {
-          return () => Promise.resolve({ response: answer(), lostSignUpRace: false });
+          return () =>
+            Promise.resolve({ response: answer(), lostSignUpRace: false, firstLink: undefined });
         }
         if (property === 'routeOf' || property === '$ERROR_CODES' || property === 'github') {
           return real[property];

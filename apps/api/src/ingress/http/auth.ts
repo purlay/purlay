@@ -34,12 +34,14 @@ import { AppError } from '../../platform/errors';
 import type { Executor } from '@purlay/db';
 import {
   AUTH_BASE_PATH,
+  firstLinkHref,
   GOOGLE_CALLBACK,
   OIDC_CALLBACK,
   SIGN_IN_CALLBACK,
   SIGN_IN_PATH,
   signInFailureHref,
   type ErrorCode,
+  type LinkedProvider,
   type SignInFailure,
 } from '@purlay/types';
 import type { Config } from '../../platform/config';
@@ -95,7 +97,7 @@ export interface AuthResponse {
 const SOCIAL_SIGN_IN = `${AUTH_BASE_PATH}/sign-in/social`;
 
 /** The providers a sign-in can go through, by the name the library knows each by. */
-export type SignInProvider = 'github' | 'oidc' | 'google';
+export type SignInProvider = LinkedProvider;
 
 const NOT_SET_UP: Readonly<Record<SignInProvider, string>> = {
   github: 'GitHub sign-in is not set up on this server.',
@@ -340,7 +342,7 @@ const asResponse = (answer: AuthResponse, extraCookies: readonly string[] = []):
 const callbackAnswer = (
   { config, log }: Pick<AuthDependencies, 'config' | 'log'>,
   request: Request,
-  { response: answered, lostSignUpRace }: AuthAnswer,
+  { response: answered, lostSignUpRace, firstLink }: AuthAnswer,
   provider: SignInProvider,
 ): Response => {
   const sentRound = readCookie(request.headers.get('cookie'), RETRY_COOKIE) !== undefined;
@@ -349,6 +351,16 @@ const callbackAnswer = (
     ...answered.headers.getSetCookie(),
     ...(sentRound ? [clearedRetryCookie()] : []),
   ];
+  // An identity waits for the account's code (D-506): to the page that asks for it, the challenge's cookie with it.
+  if (firstLink !== undefined) {
+    return asResponse(
+      {
+        setCookie: [clearedStateCookie()],
+        location: `${config.APP_URL}${firstLinkHref(firstLink)}`,
+      },
+      cookies,
+    );
+  }
   // Two tabs of one person made the account at once and this one lost (D-78): its state is spent,
   // so it is sent round again — GitHub authorises without a prompt, and the library now finds the
   // account. Once: a tab that was sent round already and loses again is told it failed (R28).

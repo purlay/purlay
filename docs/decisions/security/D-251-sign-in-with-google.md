@@ -1,5 +1,7 @@
 # D-251. Sign in with Google, as a way in of its own — builds on D-31, D-138, D-179, D-200, D-239
 
+*Amended by D-506: an account with two-step verification on gives its code before a provider is linked to it.*
+
 **Context.** A person with a Google account and no wish to use GitHub had two ways in: a link by email, and the one
 generic single-sign-on slot of D-200 — which a server gives to its organisation's provider (Okta, Entra ID), and which
 holds one provider at a time. Google is where most of those people already are. The work is not the screen but three
@@ -48,7 +50,7 @@ own way of being believed — and the checks are D-200's, not a second copy of t
    address of an account Google is already linked to is refused (`identity_conflict`), never added beside the first.
    An account that has an `oidc` account row is not linked to Google by address either (`identity_conflict`), as
    GitHub is not (D-200 §6): the provider that decides who still works there is not bypassed. The check is one
-   (`refusedIdentityConflict`) for the three providers.
+   (`conflicts`, `first-link.ts`) for the three providers.
 6. **A Google-made account is not sent a link while Google is connected.** The address's letter is the word "use
    Google" (English and Turkish, `sign-in-letters.ts`) instead of a link, asked and answered `202` as for any
    address, and a link already sent is refused when spent (`fateOf` is asked again). An account made by email keeps

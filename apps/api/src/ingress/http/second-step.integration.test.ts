@@ -668,8 +668,8 @@ describe('integration: what a change of the step does when something else fails 
     expect(await enabled(account.user.userId)).toBe(false);
     // One for turning it on, one for turning it off.
     expect(errorsOf(server).map((line) => line['msg'])).toEqual([
-      'a change of two-step verification could not be told by mail',
-      'a change of two-step verification could not be told by mail',
+      'a change of how a person signs in could not be told by mail',
+      'a change of how a person signs in could not be told by mail',
     ]);
     expect(JSON.stringify(server.lines)).not.toContain(account.user.email);
   });

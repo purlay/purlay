@@ -37,6 +37,7 @@ const nativeBridge = async (): Promise<{
     instance: native,
     round: () => undefined,
     verifiedMethod: () => undefined,
+    link: () => Promise.reject(new Error('nothing is linked here')),
   });
   await capture.around('/get-session', () => Promise.resolve(new Response(null)));
   return { native, capture };

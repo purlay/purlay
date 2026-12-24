@@ -10,6 +10,8 @@ import {
   SIGN_IN_PATH,
   SignInFailure,
   signInFailureHref,
+  firstLinkHref,
+  firstLinkIn,
   signInFailureIn,
 } from './sign-in';
 
@@ -30,6 +32,23 @@ describe('where GitHub sends the browser back (D-179, R13)', () => {
     expect(GOOGLE_START_PATH).toBe('/auth/google');
     expect(GOOGLE_CALLBACK).toBe('/auth/callback/google');
     expect(GOOGLE_ISSUER).toBe('https://accounts.google.com');
+  });
+});
+
+describe('the address a first link’s code is asked at (D-506)', () => {
+  test.each(['github', 'google', 'oidc'] as const)(
+    '%s is written on it and read back',
+    (provider) => {
+      const address = new URL(firstLinkHref(provider), 'https://purlay.test');
+      expect(address.pathname).toBe('/sign-in');
+      expect(firstLinkIn(address.search)).toBe(provider);
+    },
+  );
+
+  test('no provider, or a word that is none, asks for no code', () => {
+    for (const search of ['', '?link=', '?link=gitlab', '?error=failed']) {
+      expect(firstLinkIn(search)).toBeNull();
+    }
   });
 });
 

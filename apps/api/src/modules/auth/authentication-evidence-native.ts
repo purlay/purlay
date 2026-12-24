@@ -1,6 +1,7 @@
 /** Capture evidence at genuine native authentication boundaries, including retained-session MFA. */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { betterAuth } from 'better-auth';
+import { isAPIError } from 'better-auth/api';
 import {
   getCurrentAdapter,
   getCurrentDBAdapterAsyncLocalStorage,
@@ -19,8 +20,12 @@ import {
   recordPrimaryAuthentication,
   rememberSecondFactorPrimary,
   retainUnknownAuthentication,
+  waitingLinkOf,
+  type FirstLink,
   type SecondStepPrimary,
 } from './authentication-evidence';
+import { challengeOver, nameTheWaitingPerson, type LinkMade } from './first-link';
+import { fieldOf } from './request-field';
 import { authenticatorKey, isUsedPeriod } from './second-step-code';
 
 const PASSWORD = '/sign-in/email';
@@ -29,7 +34,7 @@ const RECOVERY = '/two-factor/verify-backup-code';
 const nativeMfaPath = (path: string): boolean => path === TOTP || path === RECOVERY;
 
 /** The ways in that ask for the second step (D-236, D-504), and what each proves by itself. */
-const FIRST_STEPS: ReadonlyMap<string, SecondStepPrimary['method']> = new Map([
+const FIRST_STEPS: ReadonlyMap<string, 'password' | 'email_link'> = new Map([
   [PASSWORD, 'password'],
   ['/magic-link/verify', 'email_link'],
 ]);
@@ -72,7 +77,13 @@ interface MfaCapture {
 export interface NativeAuthenticationRound {
   primaryAuthentication?: PrimaryCapture | undefined;
   authenticationChallenge?: string | undefined;
+  /** Whom an identity behind that challenge waits for: the challenge's own row names nobody (D-506). */
+  linkedPerson?: string | undefined;
   nativeMfa?: MfaCapture | undefined;
+  /** What the page that asked for the code said it was linking, as it was sent (D-506). */
+  linking?: unknown;
+  /** The identity this request's code linked. */
+  linked?: LinkMade | undefined;
 }
 
 interface NativeEvidenceDependencies {
@@ -83,6 +94,8 @@ interface NativeEvidenceDependencies {
   readonly verifiedMethod: (
     path: string,
   ) => Exclude<SessionAuthenticationMethod, 'company_oidc' | 'password'> | undefined;
+  /** Links the identity a right code was asked for, or refuses before it writes anything (D-506). */
+  readonly link: (executor: Executor, userId: string, link: FirstLink) => Promise<LinkMade>;
 }
 
 interface NativeEvidenceCapture {
@@ -132,6 +145,55 @@ const lockIndependentEvidenceSession = async (
     .forShare()
     .executeTakeFirst();
   return source?.company_workspace_id === null;
+};
+
+/** Whom this browser's challenge is for, noted on the round with it; nobody when it is over. */
+const challengedPerson = async (
+  executor: Executor,
+  round: NativeAuthenticationRound,
+  identifier: string | null | false,
+): Promise<string | undefined> => {
+  if (typeof identifier !== 'string') return undefined;
+  const now = SESSION_CLOCK.now();
+  const challenge = await executor
+    .selectFrom('verifications')
+    .select('value')
+    .where('identifier', '=', identifier)
+    .where('expires_at', '>', now)
+    .executeTakeFirst();
+  if (challenge === undefined) return undefined;
+  round.authenticationChallenge = identifier;
+  round.linkedPerson = (await waitingLinkOf(executor, identifier, now))?.userId;
+  return round.linkedPerson ?? challenge.value;
+};
+
+/** The app's code of this period is used: neither it nor one before it is taken again. The factor's row is locked. */
+const keepAsUsed = async (executor: Executor, factorId: string, counter: number): Promise<void> => {
+  await executor
+    .updateTable('two_factors')
+    .set({ last_assurance_counter: counter })
+    .where('id', '=', factorId)
+    .execute();
+};
+
+/**
+ * The first step a right code follows, spent before anything is written: a request answered with a refusal commits what
+ * it did (`around`). No row, one past its time or of another kind, and a page that said something else than what waits: no
+ * session, by any way in, and nothing linked.
+ */
+const firstStepSpent = async (
+  executor: Executor,
+  round: NativeAuthenticationRound | undefined,
+  userId: string,
+  link: NativeEvidenceDependencies['link'],
+): Promise<SecondStepPrimary> => {
+  const identifier = round?.authenticationChallenge;
+  if (round === undefined || identifier === undefined) throw challengeOver();
+  const now = SESSION_CLOCK.now();
+  const primary = await consumeSecondFactorPrimary(executor, identifier, userId, now);
+  if (primary === undefined || primary.link?.provider !== round.linking) throw challengeOver();
+  if (primary.link !== undefined) round.linked = await link(executor, userId, primary.link);
+  return primary;
 };
 
 export const nativeAuthenticationEvidence = (
@@ -193,6 +255,7 @@ export const nativeAuthenticationEvidence = (
       },
     });
     context.adapter = evidenceAdapter;
+    nameTheWaitingPerson(context.internalAdapter, dependencies.round);
     const create = context.internalAdapter.createSession.bind(context.internalAdapter);
     context.internalAdapter.createSession = async (
       ...args: Parameters<typeof create>
@@ -206,31 +269,36 @@ export const nativeAuthenticationEvidence = (
           proof: { method: firstStep, authenticatedAt: clock.now() },
         };
       return await runWithTransaction(context.adapter, async () => {
+        const executor = evidenceTransaction(database);
+        if (nativeMfaPath(path) && round?.nativeMfa?.retainedSessionId === undefined) {
+          if (executor === undefined) throw new Error('Native authentication transaction was lost');
+          let primary: SecondStepPrimary | undefined;
+          try {
+            primary = await firstStepSpent(executor, round, args[0], dependencies.link);
+            const session = await create(...args);
+            await recordPrimaryAuthentication(executor, session.id, args[0], primary);
+            return session;
+          } catch (error) {
+            if (!isAPIError(error)) throw error;
+            // A refusal would commit the link without its session: a failure takes both back.
+            if (primary?.link !== undefined)
+              throw new Error('A linked identity got no session', { cause: error });
+            // The code was right, so it is used, refused or not: a backup code is gone by now as well (D-506).
+            const mfa = round?.nativeMfa;
+            if (mfa !== undefined && mfa.counter !== null)
+              await keepAsUsed(executor, mfa.factorId, mfa.counter);
+            throw error;
+          }
+        }
         const session = await create(...args);
         if (round === undefined) return session;
-        const executor = evidenceTransaction(database);
         if (executor === undefined) throw new Error('Native authentication transaction was lost');
-        if (
-          nativeMfaPath(path) &&
-          round.nativeMfa?.retainedSessionId === undefined &&
-          round.authenticationChallenge !== undefined
-        ) {
-          const primary = await consumeSecondFactorPrimary(
-            executor,
-            round.authenticationChallenge,
-            args[0],
-            SESSION_CLOCK.now(),
-          );
-          if (primary !== undefined)
-            await recordPrimaryAuthentication(executor, session.id, args[0], primary);
-        } else {
-          const method = dependencies.verifiedMethod(path);
-          if (method !== undefined)
-            await recordPrimaryAuthentication(executor, session.id, args[0], {
-              method,
-              authenticatedAt: clock.now(),
-            });
-        }
+        const method = dependencies.verifiedMethod(path);
+        if (method !== undefined)
+          await recordPrimaryAuthentication(executor, session.id, args[0], {
+            method,
+            authenticatedAt: clock.now(),
+          });
         return session;
       });
     };
@@ -326,8 +394,8 @@ export const nativeAuthenticationEvidence = (
       if (
         path === undefined ||
         primary === undefined ||
-        primary.proof.method !== FIRST_STEPS.get(path) ||
-        value.value !== primary.userId ||
+        (primary.proof.link === undefined &&
+          (primary.proof.method !== FIRST_STEPS.get(path) || value.value !== primary.userId)) ||
         !/^2fa-[A-Za-z0-9_-]{20}$/u.test(value.identifier)
       )
         return;
@@ -359,6 +427,7 @@ export const nativeAuthenticationEvidence = (
       }
       const round = dependencies.round();
       if (!nativeMfaPath(path) || round === undefined) return;
+      round.linking = fieldOf(body, 'linking');
       const executor = evidenceTransaction(database);
       if (executor === undefined) return;
       const context = await ready;
@@ -369,20 +438,12 @@ export const nativeAuthenticationEvidence = (
       let userId = found?.user.id;
       const retainedSessionId = found?.session.id;
       if (found !== null) {
+        // Signed in already, so the code is this session's and no identity waits for it.
+        if (round.linking !== undefined) throw challengeOver();
         if (!(await lockIndependentEvidenceSession(executor, found.session.id, found.user.id)))
           return;
       } else {
-        const identifier = await readChallenge();
-        if (typeof identifier !== 'string') return;
-        const challenge = await executor
-          .selectFrom('verifications')
-          .select('value')
-          .where('identifier', '=', identifier)
-          .where('expires_at', '>', SESSION_CLOCK.now())
-          .executeTakeFirst();
-        if (challenge === undefined) return;
-        round.authenticationChallenge = identifier;
-        userId = challenge.value;
+        userId = await challengedPerson(executor, round, await readChallenge());
       }
       if (userId === undefined) return;
       const owner = await executor
@@ -456,11 +517,7 @@ export const nativeAuthenticationEvidence = (
       if (mfa.method === 'totp') {
         if (mfa.counter === null || isUsedPeriod(factor.last_assurance_counter, mfa.counter))
           return;
-        await executor
-          .updateTable('two_factors')
-          .set({ last_assurance_counter: mfa.counter })
-          .where('id', '=', factor.id)
-          .execute();
+        await keepAsUsed(executor, factor.id, mfa.counter);
       }
       await retainUnknownAuthentication(executor, sessionId, mfa.userId);
       const verifiedAt = clock.now();

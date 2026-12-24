@@ -339,21 +339,24 @@ describe('integration: asking for a link is answered alike whatever the address 
   test('the answer does not wait for the account: the time of a known and an unknown address is one', async () => {
     const server = aServer();
     const holder = await aPasswordAccount();
-    const samples = async (email: (n: number) => string): Promise<number> => {
-      const times: number[] = [];
-      for (let n = 0; n < 25; n += 1) {
-        const started = performance.now();
-        await post(server, '/auth/password-reset', { email: email(n), locale: 'en' });
-        times.push(performance.now() - started);
-        await server.app.settled();
-        // A fresh window every time: the counters are not what is measured.
-        await sql`delete from rate_limits`.execute(db);
-      }
-      return times.toSorted((a, b) => a - b)[12] ?? 0;
+    const timeOf = async (email: string): Promise<number> => {
+      const started = performance.now();
+      await post(server, '/auth/password-reset', { email, locale: 'en' });
+      const took = performance.now() - started;
+      await server.app.settled();
+      // A fresh window every time: the counters are not what is measured.
+      await sql`delete from rate_limits`.execute(db);
+      return took;
     };
-    const known = await samples(() => holder.email);
-    const unknown = await samples((n) => `nobody-${String(n)}@example.test`);
-    const ratio = known / unknown;
+    const median = (times: readonly number[]): number => times.toSorted((a, b) => a - b)[12] ?? 0;
+    const known: number[] = [];
+    const unknown: number[] = [];
+    // In turns, so a load that comes or goes meanwhile is on both.
+    for (let n = 0; n < 25; n += 1) {
+      known.push(await timeOf(holder.email));
+      unknown.push(await timeOf(`nobody-${String(n)}@example.test`));
+    }
+    const ratio = median(known) / median(unknown);
     expect(ratio).toBeGreaterThan(0.4);
     expect(ratio).toBeLessThan(2.5);
   });

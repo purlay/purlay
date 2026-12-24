@@ -24,7 +24,9 @@ import {
 
 afterEach(forgetUnsavedDescriptions);
 
-const WALKS = 1_500;
+/** The walks of one test, and the seeds each begins after: a test each, so the slowest runner stays far from the limit. */
+const WALKS = 300;
+const PARTS = [0, 300, 600, 900, 1_200];
 const STEPS = 60;
 const USER = aSession().user.id;
 const LONG = 'ğ'.repeat(WORK_ITEM_BODY_MAX);
@@ -61,6 +63,8 @@ interface Page {
   readonly store: UnsavedStore;
   readonly offers: ReadonlyMap<number, Offer>;
   readonly waiting: readonly unknown[];
+  /** Leaves nothing on the page for the next walk, which goes and costs the same whatever was walked before it. */
+  readonly end: () => void;
   /** The words that are nowhere any more, and that nobody dropped. */
   readonly lost: () => readonly string[];
 }
@@ -96,7 +100,7 @@ const aPage = (): Page => {
   let oldRead = held;
   let word = 0;
 
-  store.subscribe(() => {
+  const stopReading = store.subscribe(() => {
     for (const [id, { text }] of offers) {
       const kept = store.read().texts.find((each) => each.id === id);
       if (kept?.state === 'offered') continue;
@@ -272,6 +276,12 @@ const aPage = (): Page => {
     store,
     offers,
     waiting,
+    end: (): void => {
+      panel?.hide();
+      panel = null;
+      stopReading();
+      forgetUnsavedDescriptions();
+    },
     lost: (): string[] => {
       const there = reachable();
       return Array.from({ length: word }, (_, index) => `w${String(index + 1)}`).filter(
@@ -328,16 +338,19 @@ const walk = async (
   }
   const { out, queue } = page.store.read();
   if (out !== null || queue.length > 0) throw new Error(`seed ${String(seed)}: a save never ended`);
-  forgetUnsavedDescriptions();
+  page.end();
   return { offered, copied: page.copies.length };
 };
 
 describe('a description’s texts, in any order of what can happen (#2490)', () => {
-  test('none ends without being saved, offered or dropped by the person', async () => {
-    const walks = [];
-    for (let seed = 1; seed <= WALKS; seed += 1) walks.push(await walk(seed));
-    // The walks go where the texts are many: two offers at once, and texts said to be kept.
-    expect(walks.filter(({ offered }) => offered >= 2).length).toBeGreaterThan(WALKS / 20);
-    expect(walks.filter(({ copied }) => copied > 0).length).toBeGreaterThan(WALKS / 20);
-  });
+  test.each(PARTS)(
+    'none ends without being saved, offered or dropped by the person, from seed %d on',
+    async (before) => {
+      const walks = [];
+      for (let seed = before + 1; seed <= before + WALKS; seed += 1) walks.push(await walk(seed));
+      // The walks go where the texts are many: two offers at once, and texts said to be kept.
+      expect(walks.filter(({ offered }) => offered >= 2).length).toBeGreaterThan(WALKS / 20);
+      expect(walks.filter(({ copied }) => copied > 0).length).toBeGreaterThan(WALKS / 20);
+    },
+  );
 });

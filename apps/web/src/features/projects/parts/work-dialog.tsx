@@ -6,10 +6,10 @@
  * (`ui/dialog`): in to the first control, back to whatever opened it.
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { firstControl } from '../../../ui/dialog';
-import { openerOf } from '../../../ui/focus-home';
+import { focusHome, rememberHome } from '../../../ui/focus-home';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
@@ -55,7 +55,11 @@ export const WorkDialog = ({
   titleRef,
   pinnedFooter = false,
 }: WorkDialogProps): React.JSX.Element => {
-  const returnTo = useRef<HTMLElement | null>(null);
+  const goHome = useRef<(() => boolean) | null>(null);
+  // Before Radix moves the focus in, as in the shared dialog.
+  useLayoutEffect(() => {
+    goHome.current = focusHome(document.activeElement);
+  }, []);
   return (
     <RadixDialog.Root
       open
@@ -73,9 +77,9 @@ export const WorkDialog = ({
                 narrow ? 'max-w-dialog' : 'max-w-dialog-wide',
               )}
               onOpenAutoFocus={(event) => {
-                returnTo.current = openerOf(document.activeElement);
                 const content = event.currentTarget;
                 if (!(content instanceof HTMLElement)) return;
+                if (goHome.current !== null) rememberHome(content, goHome.current);
                 const first = firstControl(content);
                 if (
                   (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement) &&
@@ -103,15 +107,11 @@ export const WorkDialog = ({
                   onClose();
               }}
               onCloseAutoFocus={(event) => {
-                const opener = returnTo.current;
-                if (opener?.isConnected !== true) {
+                if (goHome.current?.() !== true) {
                   if (returnFocus === undefined) return;
-                  event.preventDefault();
                   returnFocus();
-                  return;
                 }
                 event.preventDefault();
-                opener.focus();
               }}
             >
               <div

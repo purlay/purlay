@@ -48,6 +48,92 @@ const Opened = (): React.JSX.Element => {
   );
 };
 
+/** A page whose button opens the dialog; `onClosed` runs as it is asked to close, `lost` takes the button away meanwhile. */
+const Page = ({
+  onClosed = nothing,
+  lost = false,
+}: {
+  readonly onClosed?: () => void;
+  readonly lost?: boolean;
+}): React.JSX.Element => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {!(lost && open) && (
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Edit
+        </button>
+      )}
+      <input aria-label="Next" />
+      <input aria-label="Fallback" />
+      {open && (
+        <WorkDialog
+          onClose={() => {
+            setOpen(false);
+            onClosed();
+          }}
+          title="Edit project"
+          description="Its name and lead"
+          closeLabel="Close"
+          footer={null}
+          returnFocus={() => {
+            document.querySelector<HTMLElement>('[aria-label="Fallback"]')?.focus();
+          }}
+        >
+          <input aria-label="Name" />
+        </WorkDialog>
+      )}
+    </>
+  );
+};
+
+/** Opens the dialog from the page's button and closes it again. */
+const openAndClose = async (page: React.JSX.Element): Promise<void> => {
+  const view = await renderApp(page);
+  const opener = view.getByRole('button', { name: 'Edit' });
+  act(() => {
+    opener.focus();
+  });
+  fireEvent.click(opener);
+  await settle();
+  fireEvent.keyDown(view.getByRole('textbox', { name: 'Name' }), { key: 'Escape' });
+  await settle();
+  expect(view.queryByRole('dialog')).toBeNull();
+};
+
+const focusedName = (): string | null | undefined =>
+  document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent;
+
+describe('where the Projects dialog leaves the focus as it closes', () => {
+  test('on what opened it', async () => {
+    await openAndClose(<Page />);
+    expect(focusedName()).toBe('Edit');
+  });
+
+  test('where the caller says, once what opened it has gone', async () => {
+    await openAndClose(<Page lost />);
+    // The button is drawn again as the dialog closes, but it is another one.
+    expect(focusedName()).toBe('Fallback');
+  });
+
+  test('with whatever has taken it meanwhile', async () => {
+    await openAndClose(
+      <Page
+        onClosed={() => {
+          // Once the dialog no longer holds the focus in, and before it gives it back.
+          queueMicrotask(() => document.querySelector<HTMLElement>('[aria-label="Next"]')?.focus());
+        }}
+      />,
+    );
+    expect(focusedName()).toBe('Next');
+  });
+});
+
 describe('the Projects dialog', () => {
   test('a tip open over it: one Escape closes it', async () => {
     const view = await renderApp(<Opened />);

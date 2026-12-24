@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
-import { focusHome, lateFocus, openerOf, rememberHome } from './focus-home';
+import { focusHome, focusStays, lateFocus, openerOf, rememberHome } from './focus-home';
 import { fieldFocusFor, MAIN_ID, takeFocus } from './main';
 
 installDom();
@@ -100,6 +100,21 @@ describe('focusHome', () => {
     byId('first').remove();
     expect(goHome()).toBe(true);
     expectFocusOn(byId('button'));
+  });
+});
+
+describe('focusStays', () => {
+  test('where it was when asked, or nowhere since; not once it is on something else, the page’s own part included', () => {
+    document.body.innerHTML = `<main id="${MAIN_ID}" tabindex="-1"></main><button id="button"></button><input id="next" />`;
+    byId('button').focus();
+    const stays = focusStays();
+    expect(stays()).toBe(true);
+    byId('button').blur();
+    expect(stays()).toBe(true);
+    byId('next').focus();
+    expect(stays()).toBe(false);
+    byId(MAIN_ID).focus();
+    expect(stays()).toBe(false);
   });
 });
 

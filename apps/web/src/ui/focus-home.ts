@@ -2,17 +2,24 @@
  * Who has the focus while something is still on its way: a dialog that is closing, an editor whose code has not come.
  *
  * **What comes late takes the focus only from where it was left.** A person who has gone on (pressed a button, begun to type in
- * the next window) keeps it. So a dialog that closes gives the focus back only while nothing else has taken it (`focusHome`), and
- * an editor that arrives takes it only if the person is where they were when it was asked for (`lateFocus`).
+ * the next window) keeps it. So a dialog that closes gives the focus back only while nothing else has taken it (`focusHome`),
+ * an editor that arrives takes it only if the person is where they were when it was asked for (`lateFocus`), and so does a field
+ * whose value was refused (`focusStays`).
  */
 import { MAIN_ID, pageKeepsFocus } from './main';
 
 /** Where each open dialog sends the focus as it closes, for the dialog it hands on to. */
 const homes = new WeakMap<Element, () => boolean>();
 
-/** Nothing on the page has the focus: what had it has gone, or nothing had. */
-const isNowhere = (active: Element | null): boolean =>
+/** Nothing on the page has the focus: what had it has gone or was disabled (a busy button), or nothing had. */
+export const isNowhere = (active: Element | null = document.activeElement): boolean =>
   active === null || active === document.body || !active.isConnected;
+
+/** Asked as something is sent or begins to load; answers, once it is back, whether the person has not gone on since. */
+export const focusStays = (): (() => boolean) => {
+  const from = document.activeElement;
+  return () => isNowhere() || document.activeElement === from;
+};
 
 /**
  * Where focus goes back to when a dialog closes: what opened it — or, for an item of a menu, the
@@ -41,7 +48,7 @@ export const focusHome = (active: Element | null): (() => boolean) => {
   if (handedOn !== undefined) return handedOn;
   const opener = openerOf(active);
   return () => {
-    if (!isNowhere(document.activeElement)) return true;
+    if (!isNowhere()) return true;
     if (opener === null || !(active instanceof HTMLElement)) return false;
     return [active, opener].some((home) => {
       // A menu on its way out is still drawn while it fades.
@@ -64,10 +71,9 @@ export const rememberHome = (dialog: Element, goHome: () => boolean): void => {
  * focus over its fields, as on a phone.
  */
 export const lateFocus = (): (() => boolean) => {
-  const from = document.activeElement;
+  const stays = focusStays();
   return () => {
     if (pageKeepsFocus()) return false;
-    const now = document.activeElement;
-    return isNowhere(now) || now === from || now?.id === MAIN_ID;
+    return stays() || document.activeElement?.id === MAIN_ID;
   };
 };

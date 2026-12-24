@@ -158,6 +158,33 @@ for (const size of SIZES) {
       if (size.width === 1440) await expectPageGivenBack(page);
     });
 
+    test('a taken name sent by a click gives the focus to Name, read with why, unless the person has gone on', async ({
+      newcomer,
+    }) => {
+      const { page, form, name } = await aWorld(newcomer, size);
+      await expect(messageBox(page, 'fresh')).toBeFocused();
+      await pressEnterOn((await openNav(page)).getByRole('button', { name: 'New channel' }));
+      await name.fill('fresh');
+      const create = form.getByRole('button', { name: 'Create channel' });
+      await create.click();
+      await expect(name).toHaveAccessibleDescription(/already exists/);
+      await expect(name).toBeFocused();
+
+      const answer = Promise.withResolvers<undefined>();
+      await page.route(/\/api\/workspaces\/[^/]+\/channels$/, async (route) => {
+        if (route.request().method() === 'POST') await answer.promise;
+        await route.continue();
+      });
+      await create.click();
+      await expect(create).toBeDisabled();
+      const topic = form.getByRole('textbox', { name: 'Topic' });
+      await topic.click();
+      answer.resolve(undefined);
+      await expect(name).toHaveAccessibleDescription(/already exists/);
+      await expect(create).toBeEnabled();
+      await expect(topic).toBeFocused();
+    });
+
     for (const from of ['the sidebar', 'Browse channels'] as const) {
       test(`a channel made from ${from} has the focus in its message box`, async ({ newcomer }) => {
         const { page, opener, browser, name } = await aWorld(newcomer, size);

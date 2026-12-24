@@ -48,6 +48,7 @@ const user: ServerUserPage['data'][number] = {
   emailVerified: true,
   admissionState: 'approved',
   isServerAdmin: false,
+  twoFactor: false,
   createdAt: stamp,
   lastSeenAt: null,
   suspendedAt: null,

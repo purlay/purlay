@@ -5,12 +5,13 @@
  * that step and leaves with it. What was typed is kept here, so coming back to the password finds it.
  */
 import { SIGN_IN_LINK_TTL_MINUTES } from '@purlay/types';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { useOnline } from '../../ui/online';
 import { DoorSteps } from './door-steps';
+import { OfflineLine } from './offline-line';
 import { PasswordStep, type Typed } from './password-step';
 import { pointsFinely } from './pointer';
 import { heldAddress, releaseAddress } from './reset-handoff';
@@ -86,38 +87,6 @@ const LinkSent = ({
         {t('signIn.email.another')}
       </Button>
     </section>
-  );
-};
-
-/**
- * The sentence that there is no connection. It goes when the connection comes back; focus that was on it then goes back to the
- * step (`onGone`), never to the page. Looked at before the sentence leaves the page, which is when it still has the focus.
- */
-const OfflineLine = ({
-  line,
-  onGone,
-}: {
-  readonly line: React.RefObject<HTMLParagraphElement | null>;
-  readonly onGone: () => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  useLayoutEffect(() => {
-    const element = line.current;
-    return (): void => {
-      if (element !== null && document.activeElement === element) onGone();
-    };
-  }, [line, onGone]);
-  return (
-    <p
-      ref={line}
-      tabIndex={-1}
-      className="flex items-start gap-2 text-left text-label text-ink-muted"
-    >
-      <span className="mt-0-5 inline-flex shrink-0">
-        <Icon name="info" />
-      </span>
-      {t('signIn.offline')}
-    </p>
   );
 };
 
@@ -211,7 +180,8 @@ export const SignInSteps = ({
             email={typed.email}
             identify={identify}
             onSignedIn={onSignedIn}
-            onRestart={(said) => {
+            onRestart={(over) => {
+              const said = over ? t('signIn.code.expired') : null;
               go({ at: 'password', focus: 'password', said }, true);
             }}
             onOffline={goToOffline}

@@ -124,6 +124,47 @@ export const revokeServerUserSessions = async (
   return ended;
 };
 
+/**
+ * Two-step verification turned off for a person who lost their app and their backup codes (D-504): whether it was on.
+ * Their sessions stay open and nothing else of the account changes. Never the administrator's own account: with a
+ * session alone it would be a way around the code that turning it off asks of everybody.
+ */
+export const turnOffServerUserTwoFactor = async (
+  tx: Transaction,
+  clock: Clock,
+  admin: ServerAdminSession,
+  userId: string,
+): Promise<boolean> => {
+  await lockServerAdministrator(tx, admin);
+  if (userId === admin.userId)
+    throw new AppError({
+      code: 'FORBIDDEN',
+      message: 'Turn off your own two-step verification in your account settings.',
+    });
+  const user = await tx
+    .selectFrom('users')
+    .select('two_factor_enabled')
+    .where('id', '=', userId)
+    .where('deleted_at', 'is', null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (user === undefined)
+    throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
+  if (!user.two_factor_enabled) return false;
+  await tx.deleteFrom('two_factors').where('user_id', '=', userId).execute();
+  await tx
+    .updateTable('users')
+    .set({ two_factor_enabled: false, updated_at: clock.now() })
+    .where('id', '=', userId)
+    .execute();
+  await recordServerAudit(tx, clock, {
+    actorUserId: admin.userId,
+    action: 'server.two_factor_turned_off',
+    targetUserId: userId,
+  });
+  return true;
+};
+
 export const changeServerQuota = async (
   tx: Transaction,
   clock: Clock,

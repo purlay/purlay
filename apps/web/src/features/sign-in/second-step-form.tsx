@@ -1,12 +1,16 @@
 /**
- * The second step of a password sign-in (D-236), a step of its own on the card: the password was right and the account asks
- * for a code, from the authenticator app or one of the backup codes. Nothing is signed in until the code is right.
+ * The second step of a sign-in with a password (D-236) or a mailed link (D-504), a step of its own on the card: the first
+ * was right and the account asks for a code, from the authenticator app or one of the backup codes. Nothing is signed in
+ * until the code is right.
  *
  * The app's code is sent as its last digit is entered, once for each code entered; a backup code waits for its button. A
- * wrong code is one sentence and the field again. A challenge that is over — ten minutes passed, or five wrong codes spent
- * it — sends the person back to the password with a sentence that says so (`onRestart`). Too many wrong codes in a row hold
- * the step: the field takes nothing, so no code is typed and dropped, and focus goes to *Start over*, the one thing that
- * still works.
+ * wrong code is one sentence and the field again. A challenge that is over — ten minutes passed, five wrong codes spent
+ * it, or the step was turned off meanwhile — sends the person back to the first step, which says so (`onRestart`). Too
+ * many wrong codes in a row hold the step: the field takes nothing, so no code is typed and dropped, and focus goes to
+ * *Start over*, the one thing that still works.
+ *
+ * Beside a backup code stands what a person does who has none left: ask an administrator, or, for an administrator, the
+ * server's own command.
  */
 import { TWO_FACTOR_CODE_DIGITS, TWO_FACTOR_LOCK_MINUTES } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -30,10 +34,13 @@ import { useWait } from './use-wait';
 const CODE_FIELD_MAX = 32;
 const SECONDS_IN_MINUTE = 60;
 
-/** The library's answers that mean this challenge is over: the password is asked again. */
+/** The library's answers that mean this challenge is over: the first step is asked again. */
 const CHALLENGE_OVER: ReadonlySet<string> = new Set([
   'INVALID_TWO_FACTOR_COOKIE',
   'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
+  // Turned off since the first step: no code is asked any more, and the first step alone signs in.
+  'TOTP_NOT_ENABLED',
+  'BACKUP_CODES_NOT_ENABLED',
 ]);
 
 type HoldReason = 'signIn.code.locked' | 'signIn.password.tooMany';
@@ -47,10 +54,29 @@ interface SecondStepFormProps {
   readonly email: string;
   readonly identify: () => Promise<boolean>;
   readonly onSignedIn: () => void;
-  /** Back to the password: with a sentence when the challenge ended by itself, without one when asked. */
-  readonly onRestart: (said: string | null) => void;
+  /** Back to the first step: `over` when the challenge ended by itself, which that step says; not when asked. */
+  readonly onRestart: (over: boolean) => void;
   readonly onOffline: () => void;
 }
+
+/** Whose sign-in it is: the address stands out in the sentence, for it is what the person checks. */
+const WhoseSignIn = ({
+  id,
+  email,
+}: {
+  readonly id: string;
+  readonly email: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const [before = '', after = ''] = t('signIn.link.as', { email }).split(email);
+  return (
+    <p id={id} className="mb-5 break-words text-label font-normal text-ink-muted">
+      {before}
+      <b className="font-medium text-ink">{email}</b>
+      {after}
+    </p>
+  );
+};
 
 export const SecondStepForm = ({
   email,
@@ -99,7 +125,7 @@ export const SecondStepForm = ({
   const refused = (caught: unknown): void => {
     if (isLibraryFailure(caught)) {
       if (CHALLENGE_OVER.has(caught.code)) {
-        onRestart(t('signIn.code.expired'));
+        onRestart(true);
         return;
       }
       if (caught.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
@@ -161,8 +187,6 @@ export const SecondStepForm = ({
     working.current = false;
   };
 
-  // The address stands out in the sentence: it is what the person checks.
-  const [before = '', after = ''] = t('signIn.link.as', { email }).split(email);
   return (
     <form
       noValidate
@@ -181,7 +205,7 @@ export const SecondStepForm = ({
         className="-mt-1-5 mb-3 -ml-2 inline-flex min-h-8 w-fit cursor-pointer items-center gap-1-5 rounded-sm px-2 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink aria-disabled:cursor-progress"
         onClick={() => {
           if (working.current) return;
-          onRestart(null);
+          onRestart(false);
         }}
       >
         <Icon name="back" />
@@ -193,11 +217,7 @@ export const SecondStepForm = ({
           ? t('signIn.code.appHint', { digits: TWO_FACTOR_CODE_DIGITS })
           : t('signIn.code.backupHint')}
       </p>
-      <p id={whoseId} className="mb-5 break-words text-label font-normal text-ink-muted">
-        {before}
-        <b className="font-medium text-ink">{email}</b>
-        {after}
-      </p>
+      <WhoseSignIn id={whoseId} email={email} />
       <div className={kind === 'app' ? 'sign-in-code' : undefined}>
         <TextField
           ref={field}
@@ -210,6 +230,8 @@ export const SecondStepForm = ({
             ? { inputMode: 'numeric' as const, autoComplete: 'one-time-code' }
             : { autoComplete: 'off' })}
           maxLength={CODE_FIELD_MAX}
+          // The button's height under it, on the link's card as on the sign-in card.
+          className="h-input max-narrow:h-touch"
           autoCapitalize="none"
           spellCheck={false}
           enterKeyHint="done"
@@ -257,6 +279,11 @@ export const SecondStepForm = ({
       >
         {t(kind === 'app' ? 'signIn.code.useBackup' : 'signIn.code.useApp')}
       </Button>
+      {kind === 'backup' && (
+        <p className="mt-4 text-pretty text-label font-normal text-ink-muted">
+          {t('signIn.code.noneLeft')}
+        </p>
+      )}
     </form>
   );
 };

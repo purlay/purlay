@@ -29,6 +29,7 @@ const userColumns = [
   'email_verified',
   'admission_state',
   'is_server_admin',
+  'two_factor_enabled',
   'suspended_at',
   'created_at',
   'last_seen_at',
@@ -42,6 +43,7 @@ const userView = (row: {
   email_verified: boolean;
   admission_state: string;
   is_server_admin: boolean;
+  two_factor_enabled: boolean;
   suspended_at: Date | null;
   created_at: Date;
   last_seen_at: Date | null;
@@ -56,6 +58,7 @@ const userView = (row: {
       ? row.admission_state
       : 'approved',
   isServerAdmin: row.is_server_admin,
+  twoFactor: row.two_factor_enabled,
   suspendedAt: iso(row.suspended_at),
   createdAt: row.created_at.toISOString(),
   lastSeenAt: iso(row.last_seen_at),

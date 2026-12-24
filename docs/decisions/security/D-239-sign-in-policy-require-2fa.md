@@ -1,5 +1,7 @@
 # D-239. The sign-in policy: two-step verification required of a password, and passwords turned off — builds on D-236, D-200, D-179 §4; closes #867
 
+*Amended by D-504: a mailed link into an account whose second step is on asks for its code. The rule here still asks nothing of an account without a password.*
+
 **Decided (the owner gave the decision to the maintainer, 2026-11-01).** D-236 made two-step verification
 something each person with a password chooses; a server's administrator could not require it, and with single
 sign-on connected (D-200) could not stop a password from being a way in at all. Two rules join who may sign up on

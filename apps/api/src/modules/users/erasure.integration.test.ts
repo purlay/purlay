@@ -154,7 +154,7 @@ describe('integration: erasing an account', () => {
           db,
           `${person.userId}:pending-second-factor`,
           person.userId,
-          NOW,
+          { method: 'password', authenticatedAt: NOW },
           new Date(NOW.getTime() + 300_000),
         );
       }

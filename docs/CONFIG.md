@@ -187,6 +187,13 @@ ended by the server within about half a minute — the command has no way to tel
 the database every thirty seconds which sessions still exist — and the same is true of a session removed
 by SQL.
 
+**Somebody who lost their authenticator app and their backup codes** (D-504) is let back in by an administrator:
+Administration → Users, the person, **Turn off two-step verification**. They then sign in with their password or a link and
+turn it on again. An administrator who lost both asks another administrator, or uses the command above. The same two ways are
+the answer **after `ENCRYPTION_KEY` was rotated**: the keys and backup codes kept in the database were sealed under the old one,
+so no code is right until the step is turned off and on again, or the old key is put back. The log then says
+`a second step could not be opened`, never a value.
+
 **Locked out with password sign-in off** (D-239). Administration → Server can turn password sign-in off while
 GitHub or single sign-on serves, and refuses to disconnect the last of them while it is off. Should the provider
 still stop letting the administrator in — the provider down or misconfigured, its secret one a rotated

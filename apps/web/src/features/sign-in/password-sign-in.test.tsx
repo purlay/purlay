@@ -275,16 +275,18 @@ describe('the second step, for an account with two-step verification on (D-236)'
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
   });
 
-  test.each(['INVALID_TWO_FACTOR_COOKIE', 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE'])(
-    'a challenge that is over (%s) asks for the password again, and says why',
-    async (code) => {
-      const view = await asked(() => Promise.reject(new LibraryFailure(401, code)));
-      await enter(view, 'Code', '654321');
-      expect(answerAt(view.getByLabelText('Password'))).toBe(
-        'Enter your password again: that took too long, or too many codes were wrong.',
-      );
-    },
-  );
+  test.each([
+    'INVALID_TWO_FACTOR_COOKIE',
+    'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
+    'TOTP_NOT_ENABLED',
+    'BACKUP_CODES_NOT_ENABLED',
+  ])('a challenge that is over (%s) asks for the password again, and says why', async (code) => {
+    const view = await asked(() => Promise.reject(new LibraryFailure(401, code)));
+    await enter(view, 'Code', '654321');
+    expect(answerAt(view.getByLabelText('Password'))).toBe(
+      'Enter your password again: that took too long, or too many codes were wrong.',
+    );
+  });
 
   test('Start over goes back to the password, saying nothing', async () => {
     const view = await asked(() => Promise.resolve());

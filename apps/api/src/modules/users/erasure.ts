@@ -38,6 +38,7 @@ import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
 import { firstPasswordKey } from '../auth/first-password';
+import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
 import { forgetGitHubConnectionOf } from '../github/erasure';
 import type { Hooks } from '../../platform/hooks';
@@ -172,6 +173,11 @@ export const eraseAccount = async (
   await executor.deleteFrom('rate_limits').where('key', '=', inviterMailKey(person.id)).execute();
   // And how many times a first password was tried for the account (D-481), under their id the same way.
   await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();
+  // And the codes of the second step counted on the person's open sessions (D-504), under their id as well.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', '=', secondStepAttemptsKey(person.id))
+    .execute();
   // Held now, in this order, and ended last: a trail row naming a session already deleted would be
   // refused by its key. Deleting them nulls that `session_id` in this same transaction (D-116 as
   // amended by D-179), so the trail of an erasure keeps who acted, not the session.

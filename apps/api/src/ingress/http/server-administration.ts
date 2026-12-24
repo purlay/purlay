@@ -59,6 +59,7 @@ import {
   changeWorkspaceModule,
   lockServerAdministrator,
   revokeServerUserSessions,
+  turnOffServerUserTwoFactor,
 } from '../../modules/administration/changes';
 import type { EntitlementCatalogue } from '../../modules/entitlements/apply';
 import {
@@ -372,6 +373,21 @@ export const writeAdministrationSessions = async (
   await publishAfterCommit(deps.log, [
     [publication('SESSION_ENDED', () => publishSessionsEnded(deps.bus, deps.clock, ended))],
   ]);
+};
+/** `POST /api/server/users/:userId/two-factor/off` (D-504): off for somebody else, and the person told by a letter. */
+export const turnOffAdministrationTwoFactor = async (
+  deps: AccountDependencies,
+  request: Request,
+  userId: string,
+  body: unknown,
+): Promise<void> => {
+  const admin = await guard(deps, request);
+  const id = validated(Uuid, userId);
+  validated(ServerEmptyRequest, body);
+  const wasOn = await atomicallyOn(deps.database)(
+    async (tx) => await turnOffServerUserTwoFactor(tx, deps.clock, admin, id),
+  );
+  if (wasOn) await deps.auth.tellSecondStep(id, 'off-by-administrator');
 };
 
 export const readAdministrationMail = async (

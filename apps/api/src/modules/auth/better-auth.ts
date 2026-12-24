@@ -32,7 +32,6 @@ import {
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import type { OAuthProvider } from '@better-auth/core/oauth2';
 import { magicLink } from 'better-auth/plugins/magic-link';
-import { twoFactor } from 'better-auth/plugins/two-factor';
 import type { GithubOptions, GithubProfile } from 'better-auth/social-providers';
 import { runWithTransaction } from '@better-auth/core/context';
 import {
@@ -48,9 +47,6 @@ import {
   passwordProblem,
   SIGN_IN_LINK_TTL_MINUTES,
   SIGN_IN_PATH,
-  TWO_FACTOR_CHALLENGE_MINUTES,
-  TWO_FACTOR_FAILURES_BEFORE_LOCK,
-  TWO_FACTOR_LOCK_MINUTES,
   type PasswordOwner,
 } from '@purlay/types';
 import { isTransaction, sessionTokenHashing, type Executor } from '@purlay/db';
@@ -86,7 +82,7 @@ import {
   shapedUsername,
   usernameFrom,
 } from './identity';
-import { countAttempt, giveBack, type Attempt } from './password-attempts';
+import { countAttempt, giveBack } from './password-attempts';
 import { revokeOtherSessionsById } from './revoke-other-sessions';
 import {
   endLapsedSession,
@@ -108,10 +104,16 @@ import { workspaceDirectoryNative } from '../workspaces/directory/native-auth';
 import type { WorkspaceChannels } from '../workspaces/channels-port';
 import type { MemberDepartures } from '../workspaces/member-departures';
 import { COMPANY_PROVIDER_PREFIX } from '../workspaces/identity/catalogue';
+import { BEGIN_SECOND_STEP, nativeAuthenticationEvidence } from './authentication-evidence-native';
+import { fieldOf } from './request-field';
 import {
-  nativeAuthenticationEvidence,
-  type NativeAuthenticationRound,
-} from './authentication-evidence-native';
+  secondStepGuard,
+  twoFactorPlugin,
+  VERIFY_BACKUP_CODE,
+  VERIFY_CODE,
+  type SecondStepRound,
+} from './second-step';
+import type { SecondStepChange } from './second-step-letters';
 import { linkLetter, type SignInLocale } from './sign-in-letters';
 import { heldTransaction, rememberingTransactions } from './sign-up-transaction';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
@@ -286,7 +288,7 @@ export const deriveAuthSecret = (encryptionKey: string): string =>
  * One request through the library, as far as Purlay's own columns care: the GitHub account the
  * provider's call vouched for, and whether the library made an account for it.
  */
-interface SignInRound extends NativeAuthenticationRound {
+interface SignInRound extends SecondStepRound {
   admissionRefused?: boolean;
   browserInvitationId?: string | undefined;
   emailInvitation?: string | undefined;
@@ -300,14 +302,25 @@ interface SignInRound extends NativeAuthenticationRound {
   ending?: { readonly userId: string; readonly sessionIds: readonly string[] };
   /** A change of password: the caller's own session, kept while the person's others end after it. */
   keeping?: { readonly userId: string; readonly sessionId: string } | undefined;
-  /** A password weighed in this request, counted until it proves not to have been a wrong guess. */
-  attempt?: Attempt | undefined;
   /**
    * Turning two-step verification on or off (D-236): the id of the caller's session, which the library would
    * replace with a new one. Kept, and the new one undone after the request, so the session stays the same row.
    */
   unrotated?: string | undefined;
 }
+
+/**
+ * The invitation a mailed link carried, where spending the link signs its person in. Not where the second step is
+ * still to come (D-504): nobody is signed in yet, and joining records it.
+ */
+const invitationCarried = (
+  context: { readonly path?: string } | null,
+  round: SignInRound | undefined,
+  owner: { readonly twoFactorEnabled?: boolean | null },
+): string | undefined =>
+  context?.path === LINK_SPEND_PATH && owner.twoFactorEnabled !== true
+    ? round?.emailInvitation
+    : undefined;
 
 /** Opened around every request the handler serves; nothing outside it can carry a GitHub sign-in. */
 const signInRounds = new AsyncLocalStorage<SignInRound>();
@@ -973,11 +986,8 @@ const OTHER_SESSIONS_NOT_ENDED = 'OTHER_SESSIONS_NOT_ENDED';
 const PASSWORD_SIGN_IN_DISABLED = 'PASSWORD_SIGN_IN_DISABLED';
 
 /** Two-step verification's routes (D-236), as the library's hooks see them named. */
-const ENABLE_TWO_FACTOR = '/two-factor/enable';
 const DISABLE_TWO_FACTOR = '/two-factor/disable';
 const NEW_BACKUP_CODES = '/two-factor/generate-backup-codes';
-const VERIFY_CODE = '/two-factor/verify-totp';
-const VERIFY_BACKUP_CODE = '/two-factor/verify-backup-code';
 
 /**
  * The routes that weigh the password of the person a session names: each attempt counted with the sign-in's
@@ -985,7 +995,7 @@ const VERIFY_BACKUP_CODE = '/two-factor/verify-backup-code';
  */
 const SESSION_PASSWORD_PATHS: ReadonlySet<string> = new Set([
   CHANGE_PASSWORD,
-  ENABLE_TWO_FACTOR,
+  BEGIN_SECOND_STEP,
   DISABLE_TWO_FACTOR,
   NEW_BACKUP_CODES,
 ]);
@@ -1003,11 +1013,6 @@ const WRONG_GUESSES: ReadonlySet<string> = new Set([
   'INVALID_EMAIL_OR_PASSWORD',
   'INVALID_PASSWORD',
 ]);
-
-const fieldOf = (body: unknown, field: string): unknown =>
-  typeof body === 'object' && body !== null
-    ? (body as Readonly<Record<string, unknown>>)[field]
-    : undefined;
 
 /**
  * Whose password a request sets: the caller (a change), as their address and name — what the policy says a
@@ -1045,18 +1050,23 @@ const refusedPassword = (password: unknown, owner: PasswordOwner): APIError | un
  * What a client does not choose about two-step verification (D-236), set here whatever it sent: a code from an
  * authenticator app, never another method, under the server's own name (`issuer`); no device trusted to skip
  * the step from then on (`trustDevice`); and no backup code spent without the session it was spent for
- * (`disableSession`). A body that is not an object is left to the library's refusal.
+ * (`disableSession`). An app's code that was used already (`usedBefore`, D-504) goes on as no code, so the library
+ * refuses and counts it as any wrong one. A body that is not an object is left to the library's refusal.
  */
 const twoFactorBody = (
   path: string,
   body: unknown,
   issuer: string,
+  round: SecondStepRound | undefined,
 ): { context: { body: Record<string, unknown> } } | undefined => {
   if (typeof body !== 'object' || body === null) return undefined;
   const sent = body as Readonly<Record<string, unknown>>;
   // Each field set to a value: the library merges what a hook returns over the body, and skips an undefined.
-  if (path === ENABLE_TWO_FACTOR) return { context: { body: { ...sent, method: 'totp', issuer } } };
-  if (path === VERIFY_CODE) return { context: { body: { ...sent, trustDevice: false } } };
+  if (path === BEGIN_SECOND_STEP) return { context: { body: { ...sent, method: 'totp', issuer } } };
+  if (path === VERIFY_CODE) {
+    const used = round?.nativeMfa?.usedBefore === true;
+    return { context: { body: { ...sent, ...(used ? { code: '' } : {}), trustDevice: false } } };
+  }
   if (path === VERIFY_BACKUP_CODE) {
     return { context: { body: { ...sent, trustDevice: false, disableSession: false } } };
   }
@@ -1126,14 +1136,21 @@ export interface SignInLinks {
   /** A link to `email`, made by the library and mailed as `APP_URL/sign-in/email#<token>`. */
   readonly issue: (email: string, letter: LinkLetter) => Promise<void>;
   /**
-   * The link spent and a session opened, in one transaction: the session's cookies — or nothing, for a
-   * link the library would not spend. A spend that fails leaves the link as it was.
+   * The link spent and a session opened, in one transaction: the session's cookies — or, for an account that asks
+   * for its second step, the challenge's and no session (D-504) — or nothing, for a link the library would not
+   * spend. A spend that fails leaves the link as it was.
    */
   readonly spend: (
     token: string,
     headers: Headers,
     invitation?: string,
-  ) => Promise<readonly string[] | undefined>;
+  ) => Promise<SpentLink | undefined>;
+}
+
+/** What a spent link came to: the cookies to set, and whether they are a challenge's rather than a session's. */
+export interface SpentLink {
+  readonly setCookie: readonly string[];
+  readonly secondStep: boolean;
 }
 
 /**
@@ -1232,6 +1249,11 @@ export type Auth = ReturnType<typeof betterAuth> & {
    * where the policy asks nothing.
    */
   readonly owesTwoFactor: (userId: string) => Promise<boolean>;
+  /**
+   * Tells the person by a letter that their second step changed (D-504), once that is committed: in their language,
+   * to an address that was proven, and nothing where the server sends no mail. Never thrown: the change is made.
+   */
+  readonly tellSecondStep: (userId: string, change: SecondStepChange) => Promise<void>;
   /** How long a session lives on this instance (D-244). */
   readonly sessionLifetime: SessionLifetime;
   /**
@@ -1459,6 +1481,16 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         }
       : undefined;
   };
+
+  const secondStep = secondStepGuard({
+    database: deps.database,
+    clock: deps.clock,
+    log,
+    mailer,
+    baseUrl: deps.baseUrl,
+    executor: () => authenticationEvidence.executor() ?? deps.database,
+    secret: async () => (await instance.$context).secretConfig,
+  });
 
   /**
    * What the sign-in policy refuses of the library's routes (D-239), before anything is weighed or counted: a
@@ -1715,6 +1747,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         policyRefusal(ctx.path);
         await lapsedCallerEnded(readCaller, database);
         const round = signInRounds.getStore();
+        await secondStep.count(round, ctx, readCaller);
         const changed = await passwordWeighed(ctx.path, ctx.headers, ctx.body, round, readCaller);
         if (round !== undefined && ctx.path === CHANGE_PASSWORD) {
           const caller = await readCaller();
@@ -1743,7 +1776,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         // prepareMfa's nested get-session runs the native after-hook too. Publish the outer
         // retention marker only after that lookup, so the inner request cannot consume it.
         if (round !== undefined && unrotated !== undefined) round.unrotated = unrotated.id;
-        return changed ?? twoFactorBody(ctx.path, ctx.body, issuer);
+        await secondStep.weigh(round, ctx);
+        return changed ?? twoFactorBody(ctx.path, ctx.body, issuer, round);
       }),
       // … and every one of them gone after it, told — once its transaction has committed, as the
       // request is answered; one rolled back left its rows, and nothing is told. Read again by the
@@ -1754,6 +1788,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         // and costs the person one guess of their allowance, never the answer they were given.
         const round = signInRounds.getStore();
         const attempt = round?.attempt;
+        secondStep.answered(round, ctx.context.returned);
         if (round !== undefined && attempt !== undefined) {
           round.attempt = undefined;
           const returned: unknown = ctx.context.returned;
@@ -1785,6 +1820,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
           isAPIError(ctx.context.returned),
           ctx.context.newSession?.session.id,
         );
+        await secondStep.spend(round, ctx.context.returned);
         const ending = round?.ending;
         if (ending === undefined) return;
         try {
@@ -1816,33 +1852,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
           ]),
       revokeOtherSessionsById(sessionsEnded),
       // Two-step verification for an account with a password (D-236): a code from an authenticator app after
-      // the password, or a backup code. What a client may not choose is set by `twoFactorBody`; the routes
-      // that weigh a password are counted (`passwordWeighed`); the session is never replaced (`unrotated`).
-      twoFactor({
-        issuer,
-        schema: {
-          user: { fields: { twoFactorEnabled: 'two_factor_enabled' } },
-          twoFactor: {
-            modelName: 'two_factors',
-            fields: {
-              userId: 'user_id',
-              backupCodes: 'backup_codes',
-              failedVerificationCount: 'failed_verification_count',
-              lockedUntil: 'locked_until',
-            },
-          },
-        },
-        // Sealed under the server's derived secret, as the key is: a copy of the table spends no code.
-        backupCodeOptions: { storeBackupCodes: 'encrypted' },
-        // The library's own numbers, said here so a change of its defaults is not a change of ours: ten wrong
-        // codes in a row at sign-in, across challenges, lock the second step for fifteen minutes.
-        accountLockout: {
-          enabled: true,
-          maxFailedAttempts: TWO_FACTOR_FAILURES_BEFORE_LOCK,
-          durationSeconds: TWO_FACTOR_LOCK_MINUTES * 60,
-        },
-        twoFactorCookieMaxAge: TWO_FACTOR_CHALLENGE_MINUTES * 60,
-      }),
+      // the password or a mailed link (D-504), or a backup code. What a client may not choose is set by
+      // `twoFactorBody`; the routes that weigh a password are counted (`passwordWeighed`); the session is never
+      // replaced (`unrotated`).
+      twoFactorPlugin(issuer, LINK_SPEND_PATH),
       // Sign-in by link, only where there is a relay to send one (D-138 §6). The library's link
       // (`url`, a `GET` to its own route with the token in the query) is never sent: Purlay's page
       // carries the token in its fragment, shows the address, and spends it only on *Sign in*.
@@ -1996,10 +2009,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
               email: string;
               deletedAt?: Date | null;
               suspendedAt?: Date | null;
+              twoFactorEnabled?: boolean | null;
             }>({
               model: 'user',
               where: [{ field: 'id', value: session.userId }],
-              select: ['email', 'deletedAt', 'suspendedAt'],
+              select: ['email', 'deletedAt', 'suspendedAt', 'twoFactorEnabled'],
             });
             // No account, one erased, or one suspended (D-233): refused by every way in the library has —
             // GitHub, a password, a link, single sign-on, the second step (D-236). Thrown as the 401 the
@@ -2021,8 +2035,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
               authenticationEvidence.executor() ?? heldTransaction() ?? deps.database;
             const round = signInRounds.getStore();
             let invitationId = round?.browserInvitationId;
-            if (context?.path === LINK_SPEND_PATH && round?.emailInvitation !== undefined) {
-              const digest = await tokenDigest(round.emailInvitation);
+            const carried = invitationCarried(context, round, owner);
+            if (carried !== undefined) {
+              const digest = await tokenDigest(carried);
               // The verified owner presented this actual bearer link in this sign-in. A passport
               // somebody else requested for their address never proves invitation use.
               invitationId = (
@@ -2230,6 +2245,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         response = new Response(response.body, { status: response.status, headers });
       }
       response = await companyCookies.publicResponse(response, companyPresented, independent);
+      await secondStep.settle(round, response.ok);
       return { response, lostSignUpRace: await lostSignUpRace(round, response) };
     });
   };
@@ -2253,7 +2269,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
           headers: new Headers(),
         });
       },
-      spend: async (token, headers, invitation): Promise<readonly string[] | undefined> =>
+      spend: async (token, headers, invitation): Promise<SpentLink | undefined> =>
         await signInRounds.run(
           { profile: undefined, made: false, emailInvitation: invitation },
           async () => {
@@ -2263,7 +2279,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             // whole, its link left as it was, and the second try finds the account or the next name.
             for (let tried = 0; ; tried += 1) {
               try {
-                const { headers: answered } = await runWithTransaction(
+                const { headers: answered, response } = await runWithTransaction(
                   adapter,
                   async () =>
                     await api.magicLinkVerify({
@@ -2272,13 +2288,15 @@ export const createAuth = (deps: AuthDependencies): Auth => {
                       returnHeaders: true,
                     }),
                 );
-                return (
-                  await companyCookies.publicResponse(
-                    new Response(null, { headers: answered }),
-                    readCookie(headers.get('cookie'), COMPANY_SESSION_COOKIE) !== undefined,
-                    true,
-                  )
-                ).headers.getSetCookie();
+                const shown = await companyCookies.publicResponse(
+                  new Response(null, { headers: answered }),
+                  readCookie(headers.get('cookie'), COMPANY_SESSION_COOKIE) !== undefined,
+                  true,
+                );
+                return {
+                  setCookie: shown.headers.getSetCookie(),
+                  secondStep: 'twoFactorRedirect' in response,
+                };
               } catch (error) {
                 if (tried === 0 && uniqueViolation(error)) continue;
                 // The guard above: something past every check of Purlay's reached it, and is said.
@@ -2320,6 +2338,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     google: settings.google !== undefined,
     signUp: settings.signUp,
     signInPolicy: policy,
+    tellSecondStep: secondStep.tell,
     sessionLifetime: lifetime,
     endLapsedSession: endLapsed,
     owesTwoFactor: async (userId): Promise<boolean> => {

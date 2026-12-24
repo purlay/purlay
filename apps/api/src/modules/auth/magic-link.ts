@@ -33,7 +33,7 @@ import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import { tokenDigest } from '../../platform/tokens';
 import { counted } from './counters';
-import type { SignInLinks } from './better-auth';
+import type { SignInLinks, SpentLink } from './better-auth';
 import { OIDC_PROVIDER_ID } from './oidc';
 import { githubLetter, googleLetter } from './sign-in-letters';
 
@@ -280,18 +280,19 @@ export const previewSignInLink = async (
 };
 
 /**
- * Spends a link and opens a session: the cookies to set. Shown first, by the same rules, so a link
- * whose account may not sign in by it is refused before the library is asked — which would spend it,
- * and for an account never proven, take its password with it.
+ * Spends a link and opens a session, or asks for the account's second step (D-504): the cookies to set, and
+ * which of the two they are. Shown first, by the same rules, so a link whose account may not sign in by it is
+ * refused before the library is asked — which would spend it, and for an account never proven, take its
+ * password with it.
  */
 export const consumeSignInLink = async (
   dependencies: Pick<SignInLinkDependencies, 'database' | 'clock' | 'links'>,
   token: string,
   headers: Headers,
   invitation?: string,
-): Promise<{ readonly setCookie: readonly string[] }> => {
+): Promise<SpentLink> => {
   await previewSignInLink(dependencies, token);
-  const setCookie = await dependencies.links?.spend(token, headers, invitation);
-  if (setCookie === undefined) throw linkNotFound();
-  return { setCookie };
+  const spent = await dependencies.links?.spend(token, headers, invitation);
+  if (spent === undefined) throw linkNotFound();
+  return spent;
 };

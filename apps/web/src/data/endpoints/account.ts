@@ -19,6 +19,12 @@ import {
 import type { Http } from '../http';
 import { at, options } from './request';
 
+/** What a change of two-step verification that is on asks for: the password, and a code from the app or a backup code. */
+interface SecondStepProof {
+  readonly password: string;
+  readonly code: string;
+}
+
 export interface AccountApi {
   readonly me: (signal?: AbortSignal) => Promise<MeResponse>;
   /** Which ways in this server offers: GitHub always, email when mail is configured (D-138 §6). */
@@ -45,16 +51,16 @@ export interface AccountApi {
     email: string;
     password: string;
   }) => Promise<'signed-in' | 'second-step'>;
-  /** The second step of a password sign-in: a code from the app, or a backup code; sets the session (D-236). */
+  /** A sign-in's second step: a code from the app, or a backup code; sets the session (D-236, D-504). */
   readonly verifySignInCode: (input: { code: string; kind: 'app' | 'backup' }) => Promise<void>;
   /** Starts turning two-step verification on: the password, then the key and the backup codes (D-236). */
   readonly startTwoFactor: (password: string) => Promise<TwoFactorEnrolment>;
   /** Turns it on with the first right code from the app; the session stays the same (D-236). */
   readonly confirmTwoFactor: (code: string) => Promise<void>;
-  /** Turns it off, with the password (D-236). */
-  readonly stopTwoFactor: (password: string) => Promise<void>;
-  /** New backup codes, with the password; the old ones are spent (D-236). */
-  readonly newBackupCodes: (password: string) => Promise<BackupCodes>;
+  /** Turns it off, with the password and a code from the app or a backup code (D-236, D-504). */
+  readonly stopTwoFactor: (proof: SecondStepProof) => Promise<void>;
+  /** New backup codes, with the same two; the old ones are spent (D-236, D-504). */
+  readonly newBackupCodes: (proof: SecondStepProof) => Promise<BackupCodes>;
   /** Change the caller's password, ending every other session; a refusal is a `LibraryFailure`. */
   readonly changePassword: (input: {
     currentPassword: string;
@@ -64,8 +70,11 @@ export interface AccountApi {
   readonly setFirstPassword: (password: string) => Promise<void>;
   /** The address a link was sent to, without spending it (D-138 §4). */
   readonly previewEmailSignIn: (token: string, signal?: AbortSignal) => Promise<EmailSignInPreview>;
-  /** Spends the link; the answer sets the session cookie. */
-  readonly consumeEmailSignIn: (token: string, invitation?: string) => Promise<void>;
+  /** Spends the link: signed in with the session cookie set, or the account's second step first (D-504), as a password's. */
+  readonly consumeEmailSignIn: (
+    token: string,
+    invitation?: string,
+  ) => Promise<'signed-in' | 'second-step'>;
   /** The ways the caller signs in: their address, and the GitHub account linked to it, if any (D-176, D-179 §5). */
   readonly mySignIn: (signal?: AbortSignal) => Promise<MySignIn>;
   /** Where the caller is signed in, the one used last first (D-193). */
@@ -115,9 +124,9 @@ export const createAccountApi = (http: Http): AccountApi => ({
   startTwoFactor: (password) =>
     http.libraryRequest('/auth/two-factor/enable', TwoFactorEnrolment, { password }),
   confirmTwoFactor: (code) => http.library('/auth/two-factor/verify-totp', { code }),
-  stopTwoFactor: (password) => http.library('/auth/two-factor/disable', { password }),
-  newBackupCodes: (password) =>
-    http.libraryRequest('/auth/two-factor/generate-backup-codes', BackupCodes, { password }),
+  stopTwoFactor: (proof) => http.library('/auth/two-factor/disable', proof),
+  newBackupCodes: (proof) =>
+    http.libraryRequest('/auth/two-factor/generate-backup-codes', BackupCodes, proof),
   changePassword: (input) =>
     http.library('/auth/change-password', { ...input, revokeOtherSessions: true }),
   setFirstPassword: (password) =>
@@ -129,12 +138,15 @@ export const createAccountApi = (http: Http): AccountApi => ({
       EmailSignInPreview,
       options({ body: { token } }, signal),
     ),
-  consumeEmailSignIn: (token, invitation) =>
-    http.send(
+  consumeEmailSignIn: async (token, invitation): Promise<'signed-in' | 'second-step'> => {
+    const answer = await http.requestMaybe(
       'POST',
       '/auth/email/consume',
+      PasswordSignInAnswer,
       options({ body: { token, ...(invitation === undefined ? {} : { invitation }) } }),
-    ),
+    );
+    return answer?.twoFactorRedirect === true ? 'second-step' : 'signed-in';
+  },
   mySignIn: (signal) => http.request('GET', '/api/me/sign-in', MySignIn, options({}, signal)),
   mySessions: (signal) =>
     http.request('GET', '/api/me/sessions', DeviceSessionList, options({}, signal)),

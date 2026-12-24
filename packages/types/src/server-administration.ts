@@ -33,6 +33,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.admin_granted'),
   Type.Literal('server.admin_revoked'),
   Type.Literal('server.sessions_revoked'),
+  Type.Literal('server.two_factor_turned_off'),
   Type.Literal('server.quota_changed'),
   Type.Literal('server.smtp_tested'),
   Type.Literal('server.admission_policy_changed'),
@@ -164,6 +165,8 @@ export const ServerUser = Type.Object({
   emailVerified: Type.Boolean(),
   admissionState: AdmissionState,
   isServerAdmin: Type.Boolean(),
+  /** Whether two-step verification is on, so an administrator can turn it off for somebody who lost both (D-504). */
+  twoFactor: Type.Boolean(),
   suspendedAt: Type.Union([Timestamp, Type.Null()]),
   createdAt: Timestamp,
   lastSeenAt: Type.Union([Timestamp, Type.Null()]),

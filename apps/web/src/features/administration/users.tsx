@@ -12,11 +12,11 @@ import { ChangeFailure } from '../settings/server-parts';
 import { useServerClient } from '../settings/server-context';
 import { useSession } from '../session/session';
 import { keys } from '../../data/keys';
+import { AccountActions, type AccountAction } from './account-actions';
 import { useAdministrationClient } from './context';
 import { Empty, Facts, Pagination, QueryState, usePages } from './parts';
 import { BatchApprovals } from './batch-approvals';
 
-type AccountAction = 'grant' | 'revoke' | 'endSessions' | 'suspend' | 'approve' | 'deny';
 export const Users = (): React.JSX.Element => {
   const { t } = useI18n();
   const [q, setQ] = useState('');
@@ -78,27 +78,9 @@ export const Users = (): React.JSX.Element => {
   );
 };
 
-/** Why an account cannot be made an administrator yet, or null when it can. */
-const grantBlocked = (
-  user: ServerUser,
-):
-  | 'admin.grant.blocked.suspended'
-  | 'admin.grant.blocked.unverified'
-  | 'admin.grant.blocked.unapproved'
-  | null =>
-  user.suspendedAt !== null
-    ? 'admin.grant.blocked.suspended'
-    : !user.emailVerified
-      ? 'admin.grant.blocked.unverified'
-      : user.admissionState !== 'approved'
-        ? 'admin.grant.blocked.unapproved'
-        : null;
-
 /**
- * One account: a checkbox for a pending one in its own leading column, who it is, then what can be done to it,
- * the state's own decision (approve, deny) first. A grant the account cannot take yet is disabled, and the reason
- * is said under the buttons and tied to the button — a pointer that never hovers, a finger, never sees a tip —
- * on a line of its own, so it does not sit between two buttons as if it were one.
+ * One account: a checkbox for a pending one in its own leading column, who it is, then what can be done to it
+ * (`account-actions.tsx`).
  */
 const AccountRow = ({
   user,
@@ -125,9 +107,7 @@ const AccountRow = ({
   readonly onRestore: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const blocked = grantBlocked(user);
   const describedBy = `account-${user.id}`;
-  const reasonId = `grant-why-${user.id}`;
   const status =
     user.admissionState !== 'approved'
       ? t(`admin.${user.admissionState}`)
@@ -165,85 +145,14 @@ const AccountRow = ({
             {status} · {t(user.emailVerified ? 'admin.verified' : 'admin.unverified')}
           </p>
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            {user.admissionState !== 'approved' && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  onAsk('approve');
-                }}
-              >
-                {t('admin.approve')}
-              </Button>
-            )}
-            <Button disabled={busy} onClick={onDetails}>
-              {t('admin.details')}
-            </Button>
-            {user.isServerAdmin ? (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  onAsk('revoke');
-                }}
-              >
-                {t('admin.revoke')}
-              </Button>
-            ) : (
-              <Button
-                disabled={busy || blocked !== null}
-                onClick={() => {
-                  onAsk('grant');
-                }}
-                {...(blocked === null ? {} : { 'aria-describedby': reasonId })}
-              >
-                {t('admin.grant')}
-              </Button>
-            )}
-            <Button
-              disabled={busy}
-              onClick={() => {
-                onAsk('endSessions');
-              }}
-            >
-              {t('admin.endSessions')}
-            </Button>
-            {user.admissionState === 'approved' &&
-              !user.isServerAdmin &&
-              !self &&
-              (user.suspendedAt === null ? (
-                <Button
-                  variant="dangerQuiet"
-                  disabled={busy}
-                  onClick={() => {
-                    onAsk('suspend');
-                  }}
-                >
-                  {t('settings.server.accounts.suspend')}
-                </Button>
-              ) : (
-                <Button disabled={busy} onClick={onRestore}>
-                  {t('settings.server.accounts.lift')}
-                </Button>
-              ))}
-            {user.admissionState === 'pending' && (
-              <Button
-                variant="dangerQuiet"
-                disabled={busy}
-                onClick={() => {
-                  onAsk('deny');
-                }}
-              >
-                {t('admin.deny')}
-              </Button>
-            )}
-          </div>
-          {blocked !== null && !user.isServerAdmin && (
-            <p id={reasonId} className="text-caption text-ink-muted">
-              {t(blocked)}
-            </p>
-          )}
-        </div>
+        <AccountActions
+          user={user}
+          busy={busy}
+          self={self}
+          onDetails={onDetails}
+          onAsk={onAsk}
+          onRestore={onRestore}
+        />
       </div>
     </li>
   );
@@ -300,6 +209,7 @@ const UserList = ({
       else if (action === 'grant' || action === 'revoke')
         await client.role(user.id, action === 'grant');
       else if (action === 'endSessions') await client.revokeSessions(user.id);
+      else if (action === 'twoFactorOff') await client.turnOffTwoFactor(user.id);
       else if (action === 'restore') await providers.lift(user.id);
       else await providers.suspend(user.id);
       setAsking(null);
@@ -412,7 +322,9 @@ const UserList = ({
                         ? 'admin.confirmRevoke'
                         : asking.action === 'endSessions'
                           ? 'admin.confirmSessions'
-                          : 'admin.confirmSuspend',
+                          : asking.action === 'twoFactorOff'
+                            ? 'admin.confirmTwoFactorOff'
+                            : 'admin.confirmSuspend',
                 { name: asking.user.displayName },
               )
         }

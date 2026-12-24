@@ -627,7 +627,8 @@ it. On a narrow window the navigation opens as the sidebar does.
   Then **Two-step verification** (D-236), for an account with a password only — other ways in say their
   provider keeps them: off, *Turn on* asks for the password, then shows the key as a QR code, as text and as
   an `otpauth://` link, and is on only after a right code from the app; the ten backup codes are shown once,
-  with **Copy**. On, *New backup codes* and *Turn off* each ask for the password — where the server requires it
+  with **Copy**. On, *New backup codes* and *Turn off* each ask for the password and a code (D-504), from the app or a backup
+  code, in one field; what was wrong is said at its field — where the server requires it
   (D-239), there is no *Turn off*, and the card says the server requires it. At sign-in, after a right
   password, the form asks for the app's code, or a backup code instead; a wrong code is one sentence, a spent
   or expired step says to start over, and a lock says for how long.
@@ -1987,11 +1988,16 @@ live region, which the card empties as it leaves (the hand-off's sentence a few 
 **Its steps.** A right password of an account with two-step verification leads to the code: its own title, whose sign-in it is,
 **Start over**, and a field that sends itself at the app's sixth digit (a backup code waits for **Verify**); the field is read with
 what to enter and whose sign-in it is, only a wrong code empties it, and while a code is checked **Start over** and the other kind
-of code read unavailable. The password is not kept while the code or a link is asked. A link asked for leads to *Check your
+of code read unavailable. Beside a backup code the form says whom to ask when both are lost: an administrator of the server (D-504). The password is not kept while the code or a link is asked. A link asked for leads to *Check your
 email*, with the address and **Use another address**, which comes back to the address as typed. A person who left the card while
 it asked is not carried anywhere by its answer. The step that leaves goes
 the way the person goes, out in 100ms, and the next comes in over 200ms. Signed in, the button says so once the identity is read,
 and the card becomes the workspace (§9).
+
+**A link asks for the code too** (D-504). When the account a mailed link opens has two-step verification on, **Sign in** on the link's
+page leads to the same step on the same card. The link is spent by then, so the way out differs: *Start over*, or a step that ran
+out, says that the link works once and offers **Back to sign in** for a new one. The invitation or the application the link
+came with waits on the page, and goes on once the code is right.
 
 **A forgotten password** (D-363). Under the password field, where the server can send mail, **Forgot your
 password?** goes to `/sign-in/reset` carrying the typed address in memory only; where passwords sign in but

@@ -728,6 +728,8 @@ export const tr = {
   'signIn.link.submit': 'Oturum aç',
   'signIn.link.missing': 'Bu bağlantı eksik — e-postanızdan yeniden açın ya da yenisini isteyin.',
   'signIn.link.notFound': 'Bu bağlantı kullanılmış ya da süresi dolmuş — yenisini isteyin.',
+  'signIn.link.codeOver':
+    'Çok uzun sürdü ya da çok fazla yanlış kod girildi. Bağlantı bir kez işe yarar — yenisini isteyin.',
   'signIn.link.failed': 'Oturum açma tamamlanamadı.',
   'signIn.link.back': 'Oturum açmaya dön',
   'signIn.native': '{app} uygulamasına devam etmek için oturum açın.',
@@ -828,6 +830,8 @@ export const tr = {
   'signIn.code.missing': 'Kodu girin.',
   'signIn.code.useBackup': 'Bunun yerine yedek kod kullan',
   'signIn.code.useApp': 'Uygulamadaki kodu kullan',
+  'signIn.code.noneLeft':
+    'Yedek kodunuz da mı kalmadı? Sunucunun yöneticisi iki adımlı doğrulamanızı kapatabilir. Yönetici sizseniz sunucuda admin:reset-password komutunu çalıştırın.',
   'signIn.code.restart': 'Baştan başla',
   'signIn.code.wrong': 'Bu kod doğru değil. Yeniden deneyin.',
   'signIn.code.expired':
@@ -4646,9 +4650,9 @@ export const tr = {
   'settings.account.firstPassword.failed': 'Parola belirlenmedi.',
   'settings.account.twoFactor.title': 'İki adımlı doğrulama',
   'settings.account.twoFactor.description':
-    'Parolanızdan sonra, oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',
+    'Oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',
   'settings.account.twoFactor.otherWays':
-    'Parolanızı korur. GitHub, Google, tek oturum açma ya da e-postayla gelen bağlantıyla oturum açmada o sağlayıcının kendi güvenliği geçerlidir.',
+    'GitHub, Google ya da tek oturum açma ile girişte kod istenmez; o sağlayıcının kendi güvenliği geçerlidir.',
   'settings.account.twoFactor.required':
     'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor; bu yüzden açık kalır.',
   'settings.account.twoFactor.status': 'Durum',
@@ -4660,9 +4664,10 @@ export const tr = {
   'settings.account.twoFactor.password': 'Parolanız',
   'settings.account.twoFactor.startHint': 'Siz olduğunuzu parolanızla doğrulayın.',
   'settings.account.twoFactor.stopHint':
-    'Parolanızla doğrulayın. Bundan sonra yalnızca parolanızla oturum açabilirsiniz.',
+    'Parolanız ve bir kodla doğrulayın. Bundan sonra oturum açarken kod istenmez.',
   'settings.account.twoFactor.newCodesHint':
-    'Parolanızla doğrulayın. Eski yedek kodlarınız artık işe yaramaz.',
+    'Parolanız ve bir kodla doğrulayın. Eski yedek kodlarınız artık işe yaramaz.',
+  'settings.account.twoFactor.eitherCode': 'Uygulamadaki kod ya da bir yedek kod',
   'settings.account.twoFactor.continue': 'Devam et',
   'settings.account.twoFactor.scan':
     'Bu QR kodunu doğrulama uygulamanızla tarayın ya da anahtarı elle girin. Sonra uygulamanın gösterdiği kodu yazın.',
@@ -4680,6 +4685,9 @@ export const tr = {
   'settings.account.twoFactor.offNow': 'İki adımlı doğrulama kapalı.',
   'settings.account.twoFactor.wrongPassword': 'Bu, parolanız değil.',
   'settings.account.twoFactor.wrongCode': 'Bu kod doğru değil. Uygulamaya bakıp yeniden deneyin.',
+  'settings.account.twoFactor.missingCode': 'Kodu girin.',
+  'settings.account.twoFactor.wrongProof':
+    'Bu kod doğru değil ya da daha önce kullanıldı. Uygulamanın sonraki kodunu bekleyin ya da başka bir yedek kod kullanın.',
   'settings.account.twoFactor.tooMany': {
     other: 'Çok fazla deneme yapıldı. {count} dakika sonra yeniden deneyin.',
   },
@@ -5572,6 +5580,7 @@ export const tr = {
   'admin.audit.action.server.admin_granted': 'Yönetici yetkisi verildi',
   'admin.audit.action.server.admin_revoked': 'Yönetici yetkisi kaldırıldı',
   'admin.audit.action.server.sessions_revoked': 'Hesabın oturumları sonlandırıldı',
+  'admin.audit.action.server.two_factor_turned_off': 'İki adımlı doğrulama kapatıldı',
   'admin.audit.action.server.quota_changed': 'Çalışma alanının depolama kotası değiştirildi',
   'admin.audit.action.server.module_granted': 'Çalışma alanına modül verildi',
   'admin.audit.action.server.module_withdrawn': 'Çalışma alanından modül geri alındı',
@@ -5684,11 +5693,14 @@ export const tr = {
   'admin.grant.blocked.unapproved': 'Hesap henüz onaylanmadı.',
   'admin.revoke': 'Yönetici yetkisini kaldır',
   'admin.endSessions': 'Tüm oturumları kapat',
+  'admin.twoFactorOff': 'İki adımlı doğrulamayı kapat',
   'admin.confirmTitle': 'Hesap değişikliğini onayla',
   'admin.confirmGrant': '{name}, sunucudaki hesapları, ayarları ve kotaları yönetebilecek.',
   'admin.confirmRevoke':
     '{name}, sunucu yönetimine erişimini kaybedecek. Çalışma alanı rolleri korunur.',
   'admin.confirmSessions': '{name} için tüm açık oturumlar kapatılacak. Yeniden oturum açabilir.',
+  'admin.confirmTwoFactorOff':
+    '{name} oturum açarken artık kod girmeyecek ve yedek kodları işe yaramayacak. İsteyenin gerçekten bu kişi olduğundan emin olun.',
   'admin.confirmSuspend':
     '{name} için tüm oturumlar kapanacak ve askı kaldırılana kadar oturum açamayacak.',
   'admin.saved': 'Değişiklik kaydedildi',

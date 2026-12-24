@@ -199,6 +199,9 @@ const anEnrolledAccount = async (server: Server, name: string): Promise<Enrolled
   return { user, cookie, key, backupCodes };
 };
 
+/** The app's code of the next period, accepted already: the one of this period turned the step on. */
+const unusedCode = (account: Pick<Enrolled, 'key'>): string => codeAt(account.key, now(), 1);
+
 /** The password, right: the challenge's cookie, and no session. */
 const challenged = async (server: Server, user: TestUser): Promise<string> => {
   const answered = await signInWithPassword(server, user);
@@ -368,11 +371,21 @@ describe('integration: signing in with the second step (D-236)', () => {
     expect(await bodyOf(wrong)).toMatchObject({ code: 'INVALID_CODE' });
     expect(cookieOf(wrong, SESSION_COOKIE)).toBeUndefined();
 
+    // The code that turned the step on is used: refused as a wrong one is.
+    const used = await post(
+      server,
+      '/auth/two-factor/verify-totp',
+      { code: codeAt(key, now()) },
+      { cookie: challenge },
+    );
+    expect(used.status).toBe(401);
+    expect(await bodyOf(used)).toMatchObject({ code: 'INVALID_CODE' });
+
     // A device asked to be trusted is not: nothing of that is set.
     const right = await post(
       server,
       '/auth/two-factor/verify-totp',
-      { code: codeAt(key, now()), trustDevice: true },
+      { code: unusedCode({ key }), trustDevice: true },
       { cookie: challenge },
     );
     expect(right.status).toBe(200);
@@ -452,7 +465,7 @@ describe('integration: signing in with the second step (D-236)', () => {
     const spent = await post(
       server,
       '/auth/two-factor/verify-totp',
-      { code: codeAt(key, now()) },
+      { code: unusedCode({ key }) },
       { cookie: first },
     );
     expect(spent.status).toBe(400);
@@ -466,7 +479,7 @@ describe('integration: signing in with the second step (D-236)', () => {
     // Ten in a row: the step is locked, for a new challenge too, whatever the code.
     const challenge = await challenged(server, user);
     for (const [path, code] of [
-      ['verify-totp', codeAt(key, now())],
+      ['verify-totp', unusedCode({ key })],
       ['verify-backup-code', backupCodes[0]],
     ] as const) {
       const locked = await post(
@@ -497,7 +510,7 @@ describe('integration: signing in with the second step (D-236)', () => {
     const refused = await post(
       server,
       '/auth/two-factor/verify-totp',
-      { code: codeAt(suspended.key, now()) },
+      { code: unusedCode(suspended) },
       { cookie: challenge },
     );
     // Refused as any sign-in of a suspended account is, never a 500 (#857).
@@ -531,7 +544,7 @@ describe('integration: signing in with the second step (D-236)', () => {
     const after = await post(
       server,
       '/auth/two-factor/verify-totp',
-      { code: codeAt(erased.key, now()) },
+      { code: unusedCode(erased) },
       { cookie: pending },
     );
     expect(after.ok).toBe(false);
@@ -543,12 +556,13 @@ describe('integration: signing in with the second step (D-236)', () => {
 describe('integration: turning it off and new backup codes need the password (D-236)', () => {
   test('off: a wrong password changes nothing; the right one turns it off, keeps the session, and signs in by password alone', async () => {
     const server = aServer();
-    const { user, cookie } = await anEnrolledAccount(server, 'tf-off');
+    const { user, cookie, backupCodes } = await anEnrolledAccount(server, 'tf-off');
+    const code = backupCodes[0];
     const before = await sessionIds(user.userId);
     const wrong = await post(
       server,
       '/auth/two-factor/disable',
-      { password: 'not the password at all' },
+      { password: 'not the password at all', code },
       { cookie },
     );
     expect(wrong.status).toBe(400);
@@ -556,7 +570,12 @@ describe('integration: turning it off and new backup codes need the password (D-
     expect(await enabled(user.userId)).toBe(true);
 
     server.published.splice(0);
-    const off = await post(server, '/auth/two-factor/disable', { password: PASSWORD }, { cookie });
+    const off = await post(
+      server,
+      '/auth/two-factor/disable',
+      { password: PASSWORD, code },
+      { cookie },
+    );
     expect(off.status).toBe(200);
     expect(await enabled(user.userId)).toBe(false);
     expect(await db.selectFrom('two_factors').where('user_id', '=', user.userId).execute()).toEqual(
@@ -578,7 +597,7 @@ describe('integration: turning it off and new backup codes need the password (D-
     const wrong = await post(
       server,
       '/auth/two-factor/generate-backup-codes',
-      { password: 'not the password at all' },
+      { password: 'not the password at all', code: backupCodes[0] },
       { cookie },
     );
     expect(wrong.status).toBe(400);
@@ -587,7 +606,7 @@ describe('integration: turning it off and new backup codes need the password (D-
     const fresh = await post(
       server,
       '/auth/two-factor/generate-backup-codes',
-      { password: PASSWORD },
+      { password: PASSWORD, code: backupCodes[0] },
       { cookie },
     );
     expect(fresh.status).toBe(200);
@@ -597,7 +616,7 @@ describe('integration: turning it off and new backup codes need the password (D-
     const old = await post(
       server,
       '/auth/two-factor/verify-backup-code',
-      { code: backupCodes[0] },
+      { code: backupCodes[1] },
       { cookie: await challenged(server, user) },
     );
     expect(old.status).toBe(401);
@@ -612,20 +631,40 @@ describe('integration: turning it off and new backup codes need the password (D-
 
   test('a wrong password on these routes is a guess like a sign-in’s, from the same client: the tenth is refused', async () => {
     const server = aServer();
-    const { user, cookie } = await anEnrolledAccount(server, 'tf-count');
+    const { user, cookie, backupCodes } = await anEnrolledAccount(server, 'tf-count');
+    const off = await aPasswordAccount('tf-count-off');
+    const offCookie = await signedIn(server, off);
+    // Right each time and never spent: only the password is wrong.
+    const code = backupCodes[0];
     const client = aClient();
-    const paths = ['disable', 'generate-backup-codes', 'enable'];
+    const paths = ['disable', 'generate-backup-codes'];
+    const beginning = aClient();
     for (let n = 0; n < PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT; n += 1) {
       // Past the library's own three a client in ten seconds on these routes: counted all the same.
       await sql`delete from rate_limits where key not like 'purlay:%'`.execute(db);
       const wrong = await post(
         server,
         `/auth/two-factor/${paths[n % paths.length] ?? 'disable'}`,
-        { password: `not it ${String(n)} at all` },
+        { password: `not it ${String(n)} at all`, code },
         { cookie, client },
       );
-      expect(wrong.status).toBe(400);
+      expect([wrong.status, (await bodyOf(wrong))['code']]).toEqual([400, 'INVALID_PASSWORD']);
+      // Beginning the step weighs a password while it is off; on, it is refused before one is.
+      const begun = await post(
+        server,
+        '/auth/two-factor/enable',
+        { password: `not it ${String(n)} at all` },
+        { cookie: offCookie, client: beginning },
+      );
+      expect([begun.status, (await bodyOf(begun))['code']]).toEqual([400, 'INVALID_PASSWORD']);
     }
+    const heldToo = await post(
+      server,
+      '/auth/sign-in/email',
+      { email: off.email, password: PASSWORD },
+      { client: beginning },
+    );
+    expect(heldToo.status).toBe(429);
     const refused = await post(
       server,
       '/auth/sign-in/email',
@@ -637,7 +676,7 @@ describe('integration: turning it off and new backup codes need the password (D-
     const disable = await post(
       server,
       '/auth/two-factor/disable',
-      { password: PASSWORD },
+      { password: PASSWORD, code },
       { cookie, client },
     );
     expect(disable.status).toBe(429);

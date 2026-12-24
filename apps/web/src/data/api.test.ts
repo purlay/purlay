@@ -1410,9 +1410,13 @@ describe('the endpoints', () => {
     expect(await shown.api.previewEmailSignIn(token)).toEqual({ email: 'a@example.test' });
     expect(shown.calls[0]).toEqual({ method: 'POST', url: '/auth/email/preview', body: { token } });
 
-    const spent = harness(null);
-    await spent.api.consumeEmailSignIn(token);
+    const spent = harness({});
+    expect(await spent.api.consumeEmailSignIn(token)).toBe('signed-in');
     expect(spent.calls[0]).toEqual({ method: 'POST', url: '/auth/email/consume', body: { token } });
+    // An account with two-step verification is asked for its code first (D-504), as after a password.
+    expect(await harness({ twoFactorRedirect: true }).api.consumeEmailSignIn(token)).toBe(
+      'second-step',
+    );
     await spent.api.consumeEmailSignIn(token, 'b'.repeat(64));
     expect(spent.calls[1]).toEqual({
       method: 'POST',
@@ -1513,17 +1517,19 @@ describe('the endpoints', () => {
     });
 
     const stopped = harness({ status: true });
-    await stopped.api.stopTwoFactor('pw');
+    await stopped.api.stopTwoFactor({ password: 'pw', code: '123456' });
     expect(stopped.calls[0]).toMatchObject({
       url: '/auth/two-factor/disable',
-      body: { password: 'pw' },
+      body: { password: 'pw', code: '123456' },
     });
 
     const renewed = harness({ status: true, backupCodes: ['c-d'] });
-    expect((await renewed.api.newBackupCodes('pw')).backupCodes).toEqual(['c-d']);
+    expect((await renewed.api.newBackupCodes({ password: 'pw', code: 'a-b' })).backupCodes).toEqual(
+      ['c-d'],
+    );
     expect(renewed.calls[0]).toMatchObject({
       url: '/auth/two-factor/generate-backup-codes',
-      body: { password: 'pw' },
+      body: { password: 'pw', code: 'a-b' },
     });
   });
 

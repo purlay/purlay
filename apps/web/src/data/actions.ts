@@ -85,8 +85,14 @@ export interface Actions {
   readonly signOut: (scope?: 'here' | 'everywhere') => Promise<void>;
   /** Erases the person's own account (D-139 §5), and forgets them here as signing out does. */
   readonly eraseAccount: (confirm: string) => Promise<void>;
-  /** In by a sign-in link (D-138 §4): whoever this page held before is forgotten, as on sign-out. */
-  readonly signInByLink: (token: string, invitation?: string) => Promise<void>;
+  /**
+   * In by a sign-in link (D-138 §4), or as far as the account's second step (D-504): whoever this page held before
+   * is forgotten either way, as on sign-out — the link's answer ended their cookie here.
+   */
+  readonly signInByLink: (
+    token: string,
+    invitation?: string,
+  ) => Promise<'signed-in' | 'second-step'>;
 }
 
 export const createActions = (
@@ -317,14 +323,15 @@ export const createActions = (
       advanceAccessRevision(client);
       forgetPersonalData(storage);
     },
-    signInByLink: async (token, invitation): Promise<void> => {
+    signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> => {
       await settleHeldWrites(client);
-      await api.consumeEmailSignIn(token, invitation);
+      const reached = await api.consumeEmailSignIn(token, invitation);
       // The person may not be who was signed in on this page a moment ago: what is cached and what
       // was kept are theirs, for the same reasons as on sign-out.
       client.clear();
       advanceAccessRevision(client);
       forgetPersonalData(storage);
+      return reached;
     },
   };
 };

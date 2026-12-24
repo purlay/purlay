@@ -16,7 +16,7 @@ import { limitKeyFor } from '../../../platform/client-key';
 import { clientAddress, peerOf, type PeerSource } from '../client-address';
 import { Elysia, type AnyElysia } from 'elysia';
 import type { RouteContext } from '../route-context';
-import { respond } from '../route-answers';
+import { respond, respondToLink } from '../route-answers';
 
 export const signInRoutes = (
   context: RouteContext,
@@ -118,7 +118,7 @@ export const signInRoutes = (
       })
       .post('/auth/email/preview', async ({ body }) => await previewSignIn(signInLinks(), body))
       .post('/auth/email/consume', async ({ request, body, set, server }) =>
-        respond(
+        respondToLink(
           set,
           await consumeSignIn(signInLinks(), body, {
             userAgent: request.headers.get('user-agent') ?? undefined,

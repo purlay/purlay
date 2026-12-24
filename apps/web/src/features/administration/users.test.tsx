@@ -245,6 +245,43 @@ describe('server account operations', () => {
     ).toEqual({ userIds: [second.id] });
     view.unmount();
   });
+  test('two-step verification is turned off for somebody else who has it on, after it is confirmed', async () => {
+    let on = true;
+    const view = await renderAdministration('users', (call) => {
+      if (call.method === 'GET' && call.path.startsWith('/api/server/users?'))
+        return adminJson({
+          data: [
+            { ...account, twoFactor: on },
+            { ...account, id: ADMIN_USER.id, displayName: 'Me Myself', twoFactor: true },
+          ],
+          nextCursor: null,
+        });
+      if (call.path.endsWith('/two-factor/off')) {
+        on = false;
+        return new Response(null, { status: 204 });
+      }
+      return undefined;
+    });
+    // One's own is not offered here: it asks for one's password and a code, on Sessions & account.
+    await person().click(
+      await view.findByRole('button', { name: 'Turn off two-step verification' }),
+    );
+    const dialog = within(view.getByRole('dialog'));
+    expect(
+      dialog.getByText(
+        `${account.displayName} will sign in without a code, and their backup codes stop working. Make sure it is really them who asked.`,
+      ),
+    ).toBeDefined();
+    expect(view.calls.some((call) => call.method !== 'GET')).toBe(false);
+    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    expect(await view.findByText('Change saved')).toBeDefined();
+    expect(view.calls.find((call) => call.method !== 'GET')).toMatchObject({
+      method: 'POST',
+      path: `/api/server/users/${account.id}/two-factor/off`,
+    });
+    expect(view.queryByRole('button', { name: 'Turn off two-step verification' })).toBeNull();
+    view.unmount();
+  });
   test.each(['grant', 'revoke', 'endSessions', 'suspend', 'approve', 'deny'] as const)(
     '%s requires confirmation and posts only its defined change',
     async (action) => {

@@ -1,5 +1,4 @@
 /** Capture evidence at genuine native authentication boundaries, including retained-session MFA. */
-import { symmetricDecrypt } from 'better-auth/crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { betterAuth } from 'better-auth';
 import {
@@ -9,7 +8,6 @@ import {
   runWithAdapter,
   tryGetCurrentAuthEndpointContext,
 } from '@better-auth/core/context';
-import { base32 } from '@better-auth/utils/base32';
 import { isTransaction, type Executor } from '@purlay/db';
 import type { SessionAuthenticationMethod } from '@purlay/types/workspace-security';
 import type { Clock } from '../../platform/clock';
@@ -21,26 +19,53 @@ import {
   recordPrimaryAuthentication,
   rememberSecondFactorPrimary,
   retainUnknownAuthentication,
-  type PrimaryAuthenticationProof,
+  type SecondStepPrimary,
 } from './authentication-evidence';
+import { authenticatorKey, isUsedPeriod } from './second-step-code';
 
 const PASSWORD = '/sign-in/email';
 const TOTP = '/two-factor/verify-totp';
 const RECOVERY = '/two-factor/verify-backup-code';
 const nativeMfaPath = (path: string): boolean => path === TOTP || path === RECOVERY;
 
+/** The ways in that ask for the second step (D-236, D-504), and what each proves by itself. */
+const FIRST_STEPS: ReadonlyMap<string, SecondStepPrimary['method']> = new Map([
+  [PASSWORD, 'password'],
+  ['/magic-link/verify', 'email_link'],
+]);
+
+/** The route that makes a key and backup codes, none of them asked for until a first code confirms the key. */
+export const BEGIN_SECOND_STEP = '/two-factor/enable';
+
+/** The changes of the second step that a code allows: weighed and made in one transaction (D-504). */
+export const SECOND_STEP_CHANGES: ReadonlyMap<string, 'off' | 'new-codes'> = new Map([
+  ['/two-factor/disable', 'off'],
+  ['/two-factor/generate-backup-codes', 'new-codes'],
+]);
+
+/** The routes whose reads and writes are one transaction, with what the hooks around them read and write. */
+const inOneTransaction = (path: string): boolean =>
+  path === PASSWORD ||
+  path === BEGIN_SECOND_STEP ||
+  nativeMfaPath(path) ||
+  SECOND_STEP_CHANGES.has(path);
+
 interface PrimaryCapture {
   readonly userId: string;
-  readonly proof: PrimaryAuthenticationProof;
+  readonly proof: SecondStepPrimary;
 }
 
 interface MfaCapture {
   readonly userId: string;
   readonly retainedSessionId: string | undefined;
+  /** Whether the step was on before this code, read under the person's lock: off, the code turns it on. */
+  readonly wasOn: boolean;
   readonly factorId: string;
   readonly secret: string;
   readonly method: 'totp' | 'recovery';
   readonly counter: number | null;
+  /** Whether the app's code is of a period that was used already. */
+  readonly usedBefore: boolean;
 }
 
 /** Stored only in the native request's existing AsyncLocalStorage round. */
@@ -174,10 +199,11 @@ export const nativeAuthenticationEvidence = (
     ): ReturnType<typeof create> => {
       const round = dependencies.round();
       const path = tryGetCurrentAuthEndpointContext()?.path ?? '';
-      if (round !== undefined && path === PASSWORD)
+      const firstStep = FIRST_STEPS.get(path);
+      if (round !== undefined && firstStep !== undefined)
         round.primaryAuthentication = {
           userId: args[0],
-          proof: { method: 'password', authenticatedAt: clock.now() },
+          proof: { method: firstStep, authenticatedAt: clock.now() },
         };
       return await runWithTransaction(context.adapter, async () => {
         const session = await create(...args);
@@ -213,7 +239,7 @@ export const nativeAuthenticationEvidence = (
 
   const around = async (path: string, body: () => Promise<Response>): Promise<Response> => {
     const context = await ready;
-    if (path !== PASSWORD && !nativeMfaPath(path)) return await body();
+    if (!inOneTransaction(path)) return await body();
     const failure = new Error('Native authentication failed before commit');
     const admitted = Promise.withResolvers<undefined>();
     const completed = Promise.withResolvers<{
@@ -298,8 +324,9 @@ export const nativeAuthenticationEvidence = (
     challenge: async (path, value): Promise<void> => {
       const primary = dependencies.round()?.primaryAuthentication;
       if (
-        path !== PASSWORD ||
-        primary?.proof.method !== 'password' ||
+        path === undefined ||
+        primary === undefined ||
+        primary.proof.method !== FIRST_STEPS.get(path) ||
         value.value !== primary.userId ||
         !/^2fa-[A-Za-z0-9_-]{20}$/u.test(value.identifier)
       )
@@ -310,7 +337,7 @@ export const nativeAuthenticationEvidence = (
         executor,
         value.identifier,
         primary.userId,
-        primary.proof.authenticatedAt,
+        primary.proof,
         value.expiresAt,
       );
     },
@@ -360,14 +387,14 @@ export const nativeAuthenticationEvidence = (
       if (userId === undefined) return;
       const owner = await executor
         .selectFrom('users')
-        .select('id')
+        .select('two_factor_enabled')
         .where('id', '=', userId)
         .forNoKeyUpdate()
         .executeTakeFirst();
       if (owner === undefined) return;
       const factor = await executor
         .selectFrom('two_factors')
-        .select(['id', 'secret'])
+        .select(['id', 'secret', 'last_assurance_counter'])
         .where('user_id', '=', userId)
         .forUpdate()
         .executeTakeFirst();
@@ -380,19 +407,18 @@ export const nativeAuthenticationEvidence = (
         'code' in body &&
         typeof body.code === 'string'
       ) {
-        const clear = await symmetricDecrypt({ key: context.secretConfig, data: factor.secret });
-        const secret = clear.startsWith('base32:')
-          ? base32.decode(clear.slice(7).toUpperCase())
-          : new TextEncoder().encode(clear);
+        const secret = await authenticatorKey(context.secretConfig, factor.secret);
         counter = await matchingWorkspaceTotpCounter(secret, body.code, SESSION_CLOCK.now());
       }
       round.nativeMfa = {
         userId,
         retainedSessionId,
+        wasOn: owner.two_factor_enabled,
         factorId: factor.id,
         secret: factor.secret,
         method: path === TOTP ? 'totp' : 'recovery',
         counter,
+        usedBefore: isUsedPeriod(factor.last_assurance_counter, counter),
       };
     },
     after: async (path, failed, madeSessionId): Promise<void> => {
@@ -426,11 +452,7 @@ export const nativeAuthenticationEvidence = (
         .executeTakeFirst();
       if (factor?.verified !== true || factor.secret !== mfa.secret) return;
       if (mfa.method === 'totp') {
-        if (
-          mfa.counter === null ||
-          (factor.last_assurance_counter !== null &&
-            BigInt(factor.last_assurance_counter) >= BigInt(mfa.counter))
-        )
+        if (mfa.counter === null || isUsedPeriod(factor.last_assurance_counter, mfa.counter))
           return;
         await executor
           .updateTable('two_factors')

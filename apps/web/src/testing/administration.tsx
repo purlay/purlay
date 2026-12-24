@@ -23,6 +23,7 @@ export const ADMIN_USER: ServerUser = {
   email: 'ada@example.test',
   emailVerified: true,
   isServerAdmin: false,
+  twoFactor: false,
   admissionState: 'approved',
   createdAt: ADMIN_STAMP,
   lastSeenAt: null,

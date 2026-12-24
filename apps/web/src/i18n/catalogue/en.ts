@@ -713,6 +713,8 @@ export const en = {
   'signIn.link.missing':
     'This link is not complete — open it again from your email, or ask for a new one.',
   'signIn.link.notFound': 'This link has been used or has expired — ask for a new one.',
+  'signIn.link.codeOver':
+    'That took too long, or too many codes were wrong. The link works once — ask for a new one.',
   'signIn.link.failed': 'Signing in did not finish.',
   'signIn.link.back': 'Back to sign in',
   'signIn.native': 'Sign in to continue to {app}.',
@@ -818,6 +820,8 @@ export const en = {
   'signIn.code.missing': 'Enter the code.',
   'signIn.code.useBackup': 'Use a backup code instead',
   'signIn.code.useApp': 'Use the code from your app',
+  'signIn.code.noneLeft':
+    'No backup codes left either? The server’s administrator can turn two-step verification off for you. If that is you, run admin:reset-password on the server.',
   'signIn.code.restart': 'Start over',
   'signIn.code.wrong': 'That code is not right. Try again.',
   'signIn.code.expired':
@@ -4742,9 +4746,9 @@ export const en = {
   'settings.account.firstPassword.failed': 'The password was not set.',
   'settings.account.twoFactor.title': 'Two-step verification',
   'settings.account.twoFactor.description':
-    'After your password, signing in asks for a code from an authenticator app on your phone.',
+    'Signing in also asks for a code from an authenticator app on your phone.',
   'settings.account.twoFactor.otherWays':
-    'It protects your password. Signing in with GitHub, Google, single sign-on or an emailed link relies on that provider’s own security.',
+    'Signing in with GitHub, Google or single sign-on does not ask for a code: it relies on that provider’s own security.',
   'settings.account.twoFactor.required':
     'This server requires it of an account with a password, so it stays on.',
   'settings.account.twoFactor.status': 'Status',
@@ -4756,9 +4760,10 @@ export const en = {
   'settings.account.twoFactor.password': 'Your password',
   'settings.account.twoFactor.startHint': 'Confirm it is you with your password.',
   'settings.account.twoFactor.stopHint':
-    'Confirm with your password. Your password alone will sign you in again.',
+    'Confirm with your password and a code. After this, signing in no longer asks for a code.',
   'settings.account.twoFactor.newCodesHint':
-    'Confirm with your password. Your old backup codes stop working.',
+    'Confirm with your password and a code. Your old backup codes stop working.',
+  'settings.account.twoFactor.eitherCode': 'Code from the app, or a backup code',
   'settings.account.twoFactor.continue': 'Continue',
   'settings.account.twoFactor.scan':
     'Scan this QR code with your authenticator app, or enter the key by hand. Then enter the code the app shows.',
@@ -4776,6 +4781,9 @@ export const en = {
   'settings.account.twoFactor.offNow': 'Two-step verification is off.',
   'settings.account.twoFactor.wrongPassword': 'That is not your password.',
   'settings.account.twoFactor.wrongCode': 'That code is not right. Check the app and try again.',
+  'settings.account.twoFactor.missingCode': 'Enter the code.',
+  'settings.account.twoFactor.wrongProof':
+    'That code is not right, or it was used already. Wait for the app’s next code, or use another backup code.',
   'settings.account.twoFactor.tooMany': {
     one: 'Too many attempts. Try again in {count} minute.',
     other: 'Too many attempts. Try again in {count} minutes.',
@@ -5665,6 +5673,7 @@ export const en = {
   'admin.audit.action.server.admin_granted': 'Administrator access granted',
   'admin.audit.action.server.admin_revoked': 'Administrator access revoked',
   'admin.audit.action.server.sessions_revoked': 'Account sessions ended',
+  'admin.audit.action.server.two_factor_turned_off': 'Two-step verification turned off',
   'admin.audit.action.server.quota_changed': 'Workspace storage quota changed',
   'admin.audit.action.server.module_granted': 'Module granted to a workspace',
   'admin.audit.action.server.module_withdrawn': 'Module withdrawn from a workspace',
@@ -5777,12 +5786,15 @@ export const en = {
   'admin.grant.blocked.unapproved': 'The account has not been approved yet.',
   'admin.revoke': 'Remove administrator access',
   'admin.endSessions': 'Sign out everywhere',
+  'admin.twoFactorOff': 'Turn off two-step verification',
   'admin.confirmTitle': 'Confirm account change',
   'admin.confirmGrant':
     '{name} will be able to manage accounts, settings and quotas across the server.',
   'admin.confirmRevoke':
     '{name} will lose server administration access. Workspace roles stay the same.',
   'admin.confirmSessions': 'Every active session for {name} will end. They can sign in again.',
+  'admin.confirmTwoFactorOff':
+    '{name} will sign in without a code, and their backup codes stop working. Make sure it is really them who asked.',
   'admin.confirmSuspend': '{name} will be signed out and unable to sign in until restored.',
   'admin.saved': 'Change saved',
   'admin.verified': 'Email verified',

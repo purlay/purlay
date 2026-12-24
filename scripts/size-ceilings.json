@@ -195,12 +195,12 @@
     },
     "apps/api/src/modules/auth/authentication-evidence-native.ts": {
       "functions": [340],
-      "complexity": [29]
+      "complexity": [28]
     },
     "apps/api/src/modules/auth/better-auth.ts": {
       "lines": [1700],
       "functions": [925],
-      "complexity": [30, 21]
+      "complexity": [27, 21]
     },
     "apps/api/src/modules/auth/native-handoff.ts": {
       "functions": [250, 230],
@@ -378,7 +378,7 @@
       "depth": [5, 5, 5, 4]
     },
     "apps/web/src/data/http.ts": {
-      "functions": [185],
+      "functions": [180],
       "complexity": [27]
     },
     "apps/web/src/features/administration/batch-approvals.tsx": {
@@ -391,7 +391,6 @@
       "functions": [180]
     },
     "apps/web/src/features/administration/users.tsx": {
-      "lines": [525],
       "functions": [210]
     },
     "apps/web/src/features/alerts/background-alerts.tsx": {

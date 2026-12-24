@@ -28,6 +28,7 @@ import {
   writeAdministrationModuleSuspension,
   readAdministrationModules,
   writeAdministrationQuota,
+  turnOffAdministrationTwoFactor,
   writeAdministrationSessions,
   type AdministrationDependencies,
   type ModuleGrantDependencies,
@@ -159,6 +160,11 @@ export const serverRoutes = (
       })
       .post('/api/server/users/:userId/revoke-sessions', async ({ request, params, body, set }) => {
         await writeAdministrationSessions(administration, request, params.userId, body);
+        set.status = 204;
+        return '';
+      })
+      .post('/api/server/users/:userId/two-factor/off', async ({ request, params, body, set }) => {
+        await turnOffAdministrationTwoFactor(administration, request, params.userId, body);
         set.status = 204;
         return '';
       })

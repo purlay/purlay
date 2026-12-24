@@ -149,8 +149,9 @@ describe('integration: company-reauth', () => {
     expect(jar.has(TWO_FACTOR_COOKIE)).toBe(true);
     expect(jar.has(SESSION_COOKIE)).toBe(false);
     expect(jar.has(COMPANY_SESSION_COOKIE)).toBe(true);
+    // The next period's, accepted already: this one's turned the step on.
     const verified = await post('/two-factor/verify-totp', jar.headers(), {
-      code: codeAt(key, systemClock.now().getTime()),
+      code: codeAt(key, systemClock.now().getTime(), 1),
     });
     expect(verified.status).toBe(200);
     jar.accept(verified);
@@ -176,10 +177,10 @@ describe('integration: company-reauth', () => {
     const token = /\/sign-in\/email#([0-9a-f]{64})/.exec(JSON.stringify(outbox.posted))?.[1];
     if (token === undefined) throw new Error('No private sign-in token');
     const jar = browserJar(world.cookie);
-    const lines = await links.spend(token, jar.headers());
-    expect(lines).toBeDefined();
+    const spent = await links.spend(token, jar.headers());
+    expect(spent?.secondStep).toBe(false);
     const headers = new Headers();
-    for (const line of lines ?? []) headers.append('set-cookie', line);
+    for (const line of spent?.setCookie ?? []) headers.append('set-cookie', line);
     jar.accept(new Response(null, { headers }));
     expect(jar.has(COMPANY_SESSION_COOKIE)).toBe(false);
     const owner = await sessionFromHeaders(auth, jar.headers());

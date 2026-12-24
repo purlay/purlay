@@ -153,7 +153,7 @@ const QUOTED_QUERY_LENGTH = 32;
  * Where the focus goes back when the palette closes: what had it, or its menu's button where the menu has closed (`focusHome`);
  * for a List cell's editor (which the palette's focus closes, its words saved), the cell it edited, which stays (D-448).
  */
-const paletteHome = (active: Element | null): (() => HTMLElement | null) => {
+const paletteHome = (active: Element | null): (() => boolean) => {
   const cell =
     active?.closest(`[${CELL_EDITOR}]`) == null ? null : document.querySelector('[data-editing]');
   return focusHome(cell ?? active);
@@ -769,7 +769,7 @@ const Row = ({
 export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRuns('chat');
-  const returnTo = useRef<(() => HTMLElement | null) | null>(null);
+  const goHome = useRef<(() => boolean) | null>(null);
   // What runs once the palette has gone (an item action), after its return of focus or in place of it.
   const then = useRef<Then | null>(null);
   const describe = useDescribeFailure();
@@ -799,7 +799,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
           className="fixed inset-x-4 top-1/6 z-palette mx-auto flex max-w-palette animate-overlay-in flex-col overflow-hidden rounded-overlay border-hairline border-border-subtle bg-surface-100 text-ink shadow-float"
           onOpenAutoFocus={() => {
             // Before Radix moves focus in, the active element is still the opener.
-            returnTo.current = paletteHome(document.activeElement);
+            goHome.current = paletteHome(document.activeElement);
           }}
           onEscapeKeyDown={(event) => {
             // On a second list Escape steps back to the first; on the first it closes.
@@ -810,7 +810,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             const next = then.current;
             then.current = null;
             // The opener may be gone (a row taken away while the palette was open): the focus is then left to the page.
-            if (next?.after !== 'close') returnTo.current?.()?.focus();
+            if (next?.after !== 'close') goHome.current?.();
             if (next !== null) void runAfterClose(next.run);
           }}
         >

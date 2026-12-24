@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../testing/dom';
+import { expectFocusOn } from '../testing/focus';
 import { focusHome, openerOf } from './dialog';
 
 installDom();
@@ -40,27 +41,40 @@ describe('openerOf', () => {
 describe('focusHome', () => {
   const page = `
     <button id="button"></button>
-    <div role="menu" aria-labelledby="button" id="menu"><div role="menuitem" id="item"></div></div>`;
+    <div role="menu" aria-labelledby="button" id="menu"><div role="menuitem" tabindex="-1" id="item"></div></div>`;
 
   test('is the item itself while its menu is still open, so the arrow keys go on in it', () => {
     document.body.innerHTML = page;
-    expect(focusHome(byId('item'))()).toBe(byId('item'));
+    expect(focusHome(byId('item'))()).toBe(true);
+    expectFocusOn(byId('item'));
   });
 
   test('is the menu’s button once the menu has gone, or is on its way out', () => {
     document.body.innerHTML = page;
-    const home = focusHome(byId('item'));
+    const goHome = focusHome(byId('item'));
     byId('menu').dataset['state'] = 'closed';
-    expect(home()).toBe(byId('button'));
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('button'));
+    byId('button').blur();
     byId('menu').remove();
-    expect(home()).toBe(byId('button'));
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('button'));
   });
 
-  test('is nothing where nothing had the focus, or all of it has gone', () => {
+  test('is the menu’s button where the item is there but takes no focus: hidden, or inert', () => {
     document.body.innerHTML = page;
-    expect(focusHome(document.body)()).toBeNull();
-    const home = focusHome(byId('button'));
+    const goHome = focusHome(byId('item'));
+    // A hidden or an inert element ignores the call, which this document does not know of.
+    byId('item').focus = (): void => undefined;
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('button'));
+  });
+
+  test('is nowhere, and says so, where nothing had the focus or all of it has gone', () => {
+    document.body.innerHTML = page;
+    expect(focusHome(document.body)()).toBe(false);
+    const goHome = focusHome(byId('button'));
     byId('button').remove();
-    expect(home()).toBeNull();
+    expect(goHome()).toBe(false);
   });
 });

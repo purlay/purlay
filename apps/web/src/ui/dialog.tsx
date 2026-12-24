@@ -103,19 +103,20 @@ export const openerOf = (active: Element | null): HTMLElement | null => {
 };
 
 /**
- * Where the focus goes back to once what opened over `active` closes, read as it opens and asked as it closes: `active` itself
- * if it is still there (an item of a menu that stayed open, where the arrow keys go on), else its opener.
+ * Gives the focus back once what opened over `active` closes; made as it opens, called as it closes. To `active` itself if it
+ * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener. Says whether either did.
  */
-export const focusHome = (active: Element | null): (() => HTMLElement | null) => {
+export const focusHome = (active: Element | null): (() => boolean) => {
   const opener = openerOf(active);
-  return () => {
-    if (opener === null || !(active instanceof HTMLElement)) return null;
-    // A menu on its way out is still drawn while it fades.
-    const stays =
-      active.isConnected && active.closest('[role="menu"][data-state="closed"]') === null;
-    const home = stays ? active : opener;
-    return home.isConnected ? home : null;
-  };
+  if (opener === null || !(active instanceof HTMLElement)) return () => false;
+  return () =>
+    [active, opener].some((home) => {
+      // A menu on its way out is still drawn while it fades.
+      if (home.closest('[role="menu"][data-state="closed"]') !== null) return false;
+      // One that has gone, is hidden or inert ignores the call.
+      home.focus();
+      return home.contains(document.activeElement);
+    });
 };
 
 /**
@@ -142,7 +143,7 @@ export const Dialog = ({
   size = 'default',
   returnFocus,
 }: DialogProps): React.JSX.Element => {
-  const returnTo = useRef<(() => HTMLElement | null) | null>(null);
+  const goHome = useRef<(() => boolean) | null>(null);
   const close = useRef<HTMLButtonElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -153,7 +154,7 @@ export const Dialog = ({
             className={cn(contentClasses, sizeClasses[size].content)}
             onOpenAutoFocus={(event) => {
               // Fired before Radix moves focus in, so the active element is still the opener.
-              returnTo.current = focusHome(document.activeElement);
+              goHome.current = focusHome(document.activeElement);
               // A dialog with nothing to fill in (a list to read) would give its first focus to
               // the close button, whose tooltip then takes the first Escape (#623): the dialog
               // itself takes it instead, and Tab still reaches Close.
@@ -178,10 +179,11 @@ export const Dialog = ({
             }}
             onCloseAutoFocus={(event) => {
               // Ours when we know where; Radix's own return otherwise, rather than nowhere.
-              const opener = returnFocus?.() ?? returnTo.current?.();
-              if (opener?.isConnected !== true) return;
-              event.preventDefault();
-              opener.focus();
+              const asked = returnFocus?.();
+              if (asked?.isConnected === true) {
+                event.preventDefault();
+                asked.focus();
+              } else if (goHome.current?.() === true) event.preventDefault();
             }}
           >
             {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}

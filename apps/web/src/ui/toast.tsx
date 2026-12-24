@@ -177,12 +177,15 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         start(first.id);
       }
     };
-    /** An error is drawn at once, so where room is counted the oldest make way for it: never one being read. */
-    const makeWay = (newest: number): void => {
-      if (room === Infinity) return;
+    /**
+     * An error is drawn at once, so where room is counted the oldest that may go make way for it: never one being read, and none
+     * while the stack is covered.
+     */
+    const makeWay = (mayGo: (toast: Toast) => boolean): void => {
+      if (room === Infinity || allHeld) return;
       for (;;) {
         const { toasts } = get();
-        const oldest = toasts.find((toast) => toast.id !== newest && !paused.has(toast.id));
+        const oldest = toasts.find((toast) => mayGo(toast) && !paused.has(toast.id));
         if (toasts.length <= TOASTS_MAX || oldest === undefined) return;
         get().dismiss(oldest.id);
       }
@@ -213,7 +216,7 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
             toasts: [...toasts, toast],
             waiting: waiting.filter((entry) => entry.id !== id),
           });
-          makeWay(id);
+          makeWay((entry) => entry.id !== id);
         } else if (waiting.some((entry) => entry.id === id)) set({ waiting: waiting.map(inPlace) });
         else set({ waiting: newestWaiting([...waiting, toast]) });
         fillRoom();
@@ -247,6 +250,8 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         if (held === allHeld) return;
         allHeld = held;
         for (const { id } of get().toasts) (held ? stop : start)(id);
+        // What came meanwhile was not seen, so an Undo among it stays for its time.
+        makeWay(canBeMissed);
       },
     };
   });

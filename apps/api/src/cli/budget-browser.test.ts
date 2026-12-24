@@ -13,7 +13,8 @@ import {
   type Measured,
 } from './budget-browser';
 import { machineOf } from './budget-browser-machine';
-import { judgeTrials } from './budget-browser-trials';
+import type { Bench } from './budget-browser-trials';
+import { judgeTrials } from './budget-in-turn';
 import { handOver } from './pipeline-answer';
 
 const folderWith = (files: Record<string, unknown>): string => {
@@ -520,7 +521,13 @@ describe('the week’s failures, through the first look as it is now (D-497)', (
   );
 });
 
-describe('numbers that jumped, judged against main measured in turn on this runner (D-497)', () => {
+/** A bench whose servers are no servers; what a test does with it is its own. */
+const benchWith = (runTest: Bench['runTest']): Bench => ({
+  start: () => Promise.resolve({ stop: () => Promise.resolve() }),
+  runTest,
+});
+
+describe('numbers that jumped, judged against main measured in turn on this runner (D-497, D-505)', () => {
   const SWITCH = 'channel switch, median';
   const FOLDER = 'apps/web/test-results/performance';
   const TITLE = 'performance.e2e.ts interaction latency switching channels (cached)';
@@ -545,7 +552,7 @@ describe('numbers that jumped, judged against main measured in turn on this runn
   };
   interface Asked {
     readonly source: string;
-    readonly titles: readonly string[];
+    readonly title: string;
   }
   /** The verdict on 300 ms, main keeping 140: every trial's number by its side, in turn, and what was run for it. */
   const verdict = async (
@@ -579,18 +586,15 @@ describe('numbers that jumped, judged against main measured in turn on this runn
           '--main-source',
           mainSource,
         ],
-        (source, run, titles) => {
+        benchWith(({ side, source, run, title }) => {
           expect(run).toEqual({ project: 'chromium-dark', shard: undefined });
-          asked.push({ source: source === mainSource ? 'main' : source, titles });
-          const [side, into] =
-            source === mainSource
-              ? (['main', join(mainSource, FOLDER)] as const)
-              : (['change', folder] as const);
+          asked.push({ source: source === mainSource ? 'main' : source, title });
+          const into = side === 'main' ? join(mainSource, FOLDER) : folder;
           const p50 = left[side].shift();
           if (typeof p50 === 'number')
             writeFileSync(join(into, 'channel-switch-chromium-dark.json'), JSON.stringify({ p50 }));
           return Promise.resolve(exit);
-        },
+        }),
         trialsFile,
       );
       const recorded = Bun.file(trialsFile);
@@ -608,26 +612,40 @@ describe('numbers that jumped, judged against main measured in turn on this runn
   test('pass when main is as slow here, by the middle of both, with only the test that wrote the number run', async () => {
     // #2478: one trial of unchanged code at 195.1 ms against one of main's at 128.6 was a failure.
     const { result, asked, kept, recorded } = await verdict({
-      main: [128.6, 150, 160],
-      change: [195.1, 150, 155],
+      main: [128.6, 150, 160, 150],
+      change: [195.1, 150, 155, 150],
     });
     expect(result.code).toBe(0);
     expect(result.lines.slice(-2)).toEqual([
-      'the numbers jumped; the middle of their trials, main and the change measured in turn on this runner:',
-      `${SWITCH}: 155.0 ms (195.1, 150.0, 155.0), main 150.0 ms (128.6, 150.0, 160.0)`,
+      'the middle of the trials, main and the change measured in turn on this runner:',
+      `${SWITCH}: 152.5 ms (195.1, 150.0, 155.0, 150.0), main 150.0 ms (128.6, 150.0, 160.0, 150.0)`,
     ]);
-    expect(asked.map(({ source }) => source)).toEqual(['main', '.', 'main', '.', 'main', '.']);
-    for (const { titles } of asked) expect(titles).toEqual([TITLE]);
-    expect(recorded).toEqual({ [SWITCH]: { main: [128.6, 150, 160], change: [195.1, 150, 155] } });
+    expect(asked.map(({ source }) => source)).toEqual([
+      'main',
+      '.',
+      'main',
+      '.',
+      'main',
+      '.',
+      'main',
+      '.',
+    ]);
+    for (const { title } of asked) expect(title).toBe(TITLE);
+    expect(recorded).toEqual({
+      [SWITCH]: { main: [128.6, 150, 160, 150], change: [195.1, 150, 155, 150] },
+    });
     // A slow runner's numbers are not adopted: the history stays what ordinary runners measured.
     expect(kept).toBe(false);
   });
 
   test('fail when the change is slower than main here too, and keep nothing', async () => {
-    const { result, kept } = await verdict({ main: [150, 160], change: [300, 290] });
+    const { result, kept } = await verdict({
+      main: [150, 160, 155, 150],
+      change: [300, 290, 310, 295],
+    });
     expect(result.code).toBe(1);
     expect(result.lines.at(-1)).toBe(
-      `${SWITCH}: 295.0 ms (300.0, 290.0), main 155.0 ms (150.0, 160.0) — REGRESSED`,
+      `${SWITCH}: 297.5 ms (300.0, 290.0, 310.0, 295.0), main 152.5 ms (150.0, 160.0, 155.0, 150.0) — REGRESSED: 1.95 times main`,
     );
     expect(kept).toBe(false);
   });
@@ -635,7 +653,7 @@ describe('numbers that jumped, judged against main measured in turn on this runn
   test('fail when a side did not measure the number: nothing it wrote before is read as a trial', async () => {
     const change = await verdict({ main: [150], change: [null] });
     expect(change.result.code).toBe(1);
-    expect(change.result.lines.at(-1)).toContain('not measured again in every trial — REGRESSED');
+    expect(change.result.lines.at(-1)).toContain('not measured in every trial — REGRESSED');
     const main_ = await verdict({ main: [null], change: [150] });
     expect(main_.result.code).toBe(1);
     expect(main_.result.lines.at(-1)).toContain('main did not measure it here — REGRESSED');
@@ -665,7 +683,7 @@ describe('numbers that jumped, judged against main measured in turn on this runn
         '--main-source',
         folder,
       ],
-      () => Promise.resolve(0),
+      benchWith(() => Promise.resolve(0)),
     ).then(
       () => null,
       (error: unknown) => error,
@@ -675,9 +693,12 @@ describe('numbers that jumped, judged against main measured in turn on this runn
 
   /** The first look alone, with these arguments: nothing may be measured. */
   const looked = async (folder: string, keep: string, ...more: string[]): ReturnType<typeof main> =>
-    await main(['--project', 'chromium-dark', '--from', folder, '--keep', keep, ...more], () => {
-      throw new Error('measured');
-    });
+    await main(
+      ['--project', 'chromium-dark', '--from', folder, '--keep', keep, ...more],
+      benchWith(() => {
+        throw new Error('measured');
+      }),
+    );
 
   test('ask for main with --needs-main, pass, and keep nothing', async () => {
     const keep = await keptWith(140);
@@ -738,6 +759,88 @@ describe('numbers that jumped, judged against main measured in turn on this runn
     // Nothing to hand over: the command's own code, and nothing written.
     expect(handOver(undefined, 1, undefined, write)).toEqual({ code: 1, lines: [] });
     expect(written).toHaveLength(1);
+  });
+});
+
+describe('a change to the server alone (D-505)', () => {
+  const COLD = 'cold load, median of five';
+  const FOLDER = 'apps/web/test-results/performance';
+  /** Judges the first shard with these cold loads, taken in turn; nothing was measured before, and what is run is told. */
+  const judged = async (
+    loads: { readonly main: readonly number[]; readonly change: readonly number[] },
+    ...more: string[]
+  ): Promise<{
+    readonly said: Awaited<ReturnType<typeof main>>;
+    readonly run: readonly string[];
+  }> => {
+    const [source, folder] = [mkdtempSync(join(tmpdir(), 'purlay-budget-main-')), folderWith({})];
+    mkdirSync(join(source, FOLDER), { recursive: true });
+    const left = { main: [...loads.main], change: [...loads.change] };
+    const run: string[] = [];
+    try {
+      const said = await main(
+        ['--project', 'chromium-dark', '--from', folder, '--server-only', ...more].concat(
+          more.includes('--needs-main') ? [] : ['--main-source', source],
+        ),
+        benchWith(({ side, title }) => {
+          run.push(`${side}: ${title}`);
+          const elapsed = left[side].shift();
+          const into = side === 'main' ? join(source, FOLDER) : folder;
+          writeFileSync(join(into, 'cold-load-chromium-dark.json'), JSON.stringify({ elapsed }));
+          return Promise.resolve(0);
+        }),
+        join(source, 'trials.json'),
+      );
+      return { said, run };
+    } finally {
+      rmSync(source, { recursive: true, force: true });
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+
+  test('asks for main at once, where there is a number that waits for the server, and passes where there is none', async () => {
+    const asks = await judged({ main: [], change: [] }, '--shard', '1', '--needs-main');
+    expect(asks.said).toMatchObject({ code: 0, outputs: { main: 'true' } });
+    for (const shard of ['2', '3']) {
+      const none = await judged({ main: [], change: [] }, '--shard', shard, '--needs-main');
+      expect(none.said.code, shard).toBe(0);
+      expect(none.said.outputs, shard).toBeUndefined();
+      expect(none.said.lines.join('\n')).toContain('which this leg does not measure (D-505)');
+      expect(none.run).toEqual([]);
+    }
+  });
+
+  test('is judged by that number alone against main, whose first use of the browser is not a trial', async () => {
+    // The first of each side is thrown away: main's pays for a browser no test of this leg has started yet.
+    const held = await judged({ main: [180, 100], change: [115, 102] }, '--shard', '1');
+    expect(held.said.code).toBe(0);
+    expect(held.said.lines.at(-1)).toBe(`${COLD}: 102.0 ms (102.0), main 100.0 ms (100.0)`);
+    expect(held.run).toHaveLength(4);
+    expect(new Set(held.run).size).toBe(2);
+    const slower = await judged(
+      { main: [180, 100, 101, 99, 100], change: [160, 150, 151, 149, 152] },
+      '--shard',
+      '1',
+    );
+    expect(slower.said.code).toBe(1);
+    expect(slower.said.lines.at(-1)).toEndWith('— REGRESSED: 1.50 times main');
+  });
+
+  test('is a failure with nobody to compare it with', async () => {
+    const said = await main(['--project', 'chromium-dark', '--shard', '1', '--server-only']);
+    expect(said.code).toBe(1);
+  });
+
+  test('runs a test that is there, by the whole of its title', () => {
+    const named = SHARDED_MEASURES.flatMap(({ waitsForServer }) => waitsForServer ?? []);
+    expect(named.length).toBeGreaterThan(0);
+    const source = readFileSync('apps/web/e2e/performance.e2e.ts', 'utf8');
+    for (const title of named) {
+      const [, group = '', name = ''] = /^performance\.e2e\.ts (cold load) (.+)$/.exec(title) ?? [];
+      const at = source.indexOf(`test.describe('${group}'`);
+      expect(at, title).toBeGreaterThan(-1);
+      expect(source.indexOf(`test('${name}'`), title).toBeGreaterThan(at);
+    }
   });
 });
 

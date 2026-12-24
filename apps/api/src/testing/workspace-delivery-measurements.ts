@@ -9,6 +9,7 @@ import { resolve, isAbsolute } from 'node:path';
 import { createConnection } from 'node:net';
 import { inTurn, judgeTrials, type Side } from '../cli/budget-in-turn';
 import { BUDGETS, middleOf } from '../cli/budget-latency-verdict';
+import { stopSignal } from '../cli/stop-signal';
 import { bundledModules } from '../composition';
 import { moduleCells, type ModuleCell } from './module-cells';
 import { needsReader } from './module-needs';
@@ -392,14 +393,8 @@ export const main = async (
 };
 
 if (import.meta.main) {
-  const stopping = new AbortController();
-  // Heard for as long as the process lives: a cancelled job is told twice, and the second must not end the cleaning.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-    process.on(signal, () => {
-      stopping.abort(new Error(`stopped by ${signal}`));
-    });
   try {
-    const result = await main(process.env, Bun.argv.slice(2), measureInProcesses, stopping.signal);
+    const result = await main(process.env, Bun.argv.slice(2), measureInProcesses, stopSignal());
     if (result.line !== null)
       (result.code === 0 ? process.stdout : process.stderr).write(`${result.line}\n`);
     process.exit(result.code);

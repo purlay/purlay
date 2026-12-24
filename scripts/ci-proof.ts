@@ -109,6 +109,42 @@ const BROWSER_TESTS: readonly Rule[] = [
   SIZE_CEILINGS,
 ];
 
+/** Of the browser tests, those that write a measurement. */
+const MEASURING_TESTS: readonly Rule[] = [
+  ...BROWSER_TESTS,
+  {
+    glob: 'apps/web/e2e/__snapshots__/**',
+    why: 'the baselines of screenshots, which no measuring test takes',
+  },
+  {
+    glob: 'docs/{*.md,design/**,product/**,changelog/unreleased/**}',
+    why: 'of the documents the build carries the notes of the released versions alone, and the running API none',
+  },
+  {
+    glob: '*.md',
+    why: 'the documents at the top of the repository, which neither the client nor the running API reads',
+  },
+];
+
+/**
+ * Of the server's code (`apps/api/src`), what decides which screens, doors and controls a client draws: the flags and their
+ * defaults, which modules run and who is entitled to them, what a person may do, how much a page holds, and the answers made
+ * of those. A change here can change what is drawn by an unchanged client, so it is one of the client's inputs (D-505).
+ */
+// Globs, every one: a plain path written here would be taken for a file this job runs (`filesOfJob`).
+export const DECIDES_WHAT_IS_DRAWN: readonly string[] = [
+  '{index,composition,realtime/module-set,features/projects/gate}.ts',
+  'platform/{config,pagination,suspended-modules,entitled-workspaces,workspace-access,workspace-access-facts}.ts',
+  'platform/module-kit/**',
+  'ingress/http/{app,server,route-context,module-routes,client-info,client-policy,auth-methods,setup,workspaces}.ts',
+  'ingress/http/routes/**',
+  'modules/{entitlements,setup}/**',
+  'modules/workspaces/{workspaces,creators,guest-access,guest-readiness}.ts',
+  'features/*/module.ts',
+  'features/*/http/wiring.ts',
+  'features/chat/channels/{access-capabilities,access-projection,guest-scope}.ts',
+];
+
 /**
  * The families of proven jobs and what each never reads. Everything else is an input, a file added tomorrow included:
  * a rule here is a claim about every file it matches, so it is narrow, and says why.
@@ -117,19 +153,15 @@ export const FAMILIES = {
   // The Chromium suites and WebKit.
   browser: BROWSER_TESTS,
   // The tests that write a measurement (D-496). Of the other browser tests, `MEASURED_BY` says.
-  'browser-measurements': [
-    ...BROWSER_TESTS,
+  'browser-measurements': MEASURING_TESTS,
+  // What the browser measures of a client that is main's (D-505): of the inputs above, the server's own code is not one. What a
+  // change to it can slow is named beside the numbers (`waitsForServer`, `budget-browser.ts`), and is measured.
+  'client-measurements': [
+    ...MEASURING_TESTS,
     {
-      glob: 'apps/web/e2e/__snapshots__/**',
-      why: 'the baselines of screenshots, which no measuring test takes',
-    },
-    {
-      glob: 'docs/{*.md,design/**,product/**,changelog/unreleased/**}',
-      why: 'of the documents the build carries the notes of the released versions alone, and the running API none',
-    },
-    {
-      glob: '*.md',
-      why: 'the documents at the top of the repository, which neither the client nor the running API reads',
+      glob: 'apps/api/src/**',
+      except: `apps/api/src/{cli/**,testing/**,${DECIDES_WHAT_IS_DRAWN.join(',')}}`,
+      why: 'the API: the client imports none of it, and what it sends is by contracts of `packages/types`, which stay an input like the seed and the budget itself. Not the files that decide what is drawn (`DECIDES_WHAT_IS_DRAWN`)',
     },
   ],
   // The integration suites of `apps/api` and `packages/db` in each cell that lacks a module: no browser, no client test.
@@ -172,7 +204,7 @@ export const FAMILIES = {
       why: 'the files `module:new` copies into a new module; only the generator reads them',
     },
     {
-      glob: 'apps/api/src/cli/budget-{browser,browser-machine,browser-trials,in-turn}.ts',
+      glob: 'apps/api/src/cli/budget-{browser,browser-*,in-turn}.ts',
       why: 'the browser’s budget and the rule of what is measured in turn, run by the browser legs and the cohort’s job; nothing the latency job starts imports them',
     },
     MUTATIONS,
@@ -611,6 +643,13 @@ export const fetchArtifact = (
     throw new Error(`${artifact} of run ${proof} could not be downloaded: ${done.stderr}`);
 };
 
+/** The job of the browser’s measurements, and of its client’s alone. */
+const BROWSER_MEASURING = {
+  job: 'browser',
+  playwright: 'apps/web/playwright.config.ts',
+  folders: ['scripts/', 'apps/web/e2e/', 'apps/api/src/testing/'],
+} as const;
+
 /**
  * The families whose job says for itself which files of these folders it runs, with that job. The rest of them cannot move
  * what it measures: the job neither starts nor imports it, and what could change that — the job's definition, `package.json`,
@@ -630,11 +669,8 @@ const MEASURED_BY: Partial<
   'api-measurements': { job: 'api-measurements', folders: ['scripts/'] },
   // Its own rules name the scripts it runs: the walk cannot follow `module-needs.ts`, which reads sources by worked-out names.
   'cohort-measurements': { job: 'cohort-measurements', folders: [] },
-  'browser-measurements': {
-    job: 'browser',
-    playwright: 'apps/web/playwright.config.ts',
-    folders: ['scripts/', 'apps/web/e2e/', 'apps/api/src/testing/'],
-  },
+  'browser-measurements': BROWSER_MEASURING,
+  'client-measurements': BROWSER_MEASURING,
 };
 
 /** Whether `path` can move what `family` measures: what its rules leave in, and of those folders' source only what its job runs. */

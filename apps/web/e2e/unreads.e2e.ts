@@ -241,7 +241,9 @@ test('Retry keeps the focus while it waits, and hands it to the message it broug
 }) => {
   const { page, above, say, hold } = await twoCards(newcomer, 2);
   let refusing = true;
+  let refusal = Promise.resolve<undefined>(undefined);
   await page.route('**/api/channels/*/unreads*', async (route) => {
+    await refusal;
     if (refusing)
       await route.fulfill({ status: 400, json: { error: { code: 'VALIDATION_FAILED' } } });
     else await route.fallback();
@@ -251,7 +253,12 @@ test('Retry keeps the focus while it waits, and hands it to the message it broug
   await expect(above.getByRole('alert')).toHaveText('What is new here could not be loaded');
   await expect(above.getByText('aksam-vardiyasi 2', { exact: true })).toBeVisible();
   await retry.focus();
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  refusal = promise;
   await page.keyboard.press('Enter');
+  // Seen busy first: a moment after the key it is still drawn as it was, and what is pressed then asks for nothing.
+  await expect(retry).toBeDisabled();
+  resolve(undefined);
   await expect(retry).toBeEnabled();
   await expect(retry).toBeFocused();
   refusing = false;

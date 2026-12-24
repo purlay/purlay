@@ -21,7 +21,7 @@ export type Side = 'main' | 'change';
 /** What one trial measured, by the number's name. */
 export type Trial = Readonly<Record<string, number>>;
 /** One number's trials on each side, in the order they were taken; `null` is a trial that did not measure it. */
-type Taken = Readonly<Record<Side, readonly (number | null)[]>>;
+export type Taken = Readonly<Record<Side, readonly (number | null)[]>>;
 export type Trials = ReadonlyMap<string, Taken>;
 
 const measuredIn = (trials: readonly (number | null)[]): readonly number[] =>

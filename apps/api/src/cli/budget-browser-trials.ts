@@ -1,107 +1,22 @@
 /**
- * The last look of `budget:browser` (D-497): the numbers that jumped past main's kept ones are measured again on this runner,
- * main and the change in turn, and each side is the middle of its trials, as `budget:latency` judges its own last look (D-491).
- *
- * Only the tests that write those numbers run, so a trial costs less than the whole shard. One trial against one failed
- * unchanged code: on one machine the same code ran up to a fifth apart from one trial to the next.
+ * The last look of `budget:browser` (D-497, D-505): the numbers asked about are measured again on this runner, main and the
+ * change in turn, against a server of each that stays up (`budget-browser-servers.ts`). Only the tests that write them run, one
+ * at a time, so the two sides of a number are measured seconds apart. How often, and what the trials say, is `budget-in-turn.ts`.
  */
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { jumpedOnOneMachine } from './budget-browser-machine';
-import { middleOf } from './budget-latency-verdict';
+import {
+  measuringEnvironment,
+  SERVED_CONFIG,
+  startServers,
+  type MeasuringRun,
+  type Servers,
+} from './budget-browser-servers';
+import { inTurn, judgeTrials, type Side, type Taken, type Trial } from './budget-in-turn';
 
-/** How many times each side is measured, unless two trials have already settled every number. */
-const ROUNDS = 3;
-/**
- * How many times main's number, both measured in turn on one machine, is a regression. In a model drawn from the runners
- * main was measured on (2026-12-19 to 2026-12-23), the middle of three trials of unchanged code is past it in 0.2% of numbers.
- */
-const FACTOR = 1.25;
-
-const isSlower = (value: number, before: number): boolean =>
-  jumpedOnOneMachine(value, before, FACTOR);
-
-type Side = 'main' | 'change';
-/** What one trial measured, by the number's name. */
-export type Trial = Readonly<Record<string, number>>;
-/** One number's trials on each side, in the order they were taken; `null` is a trial that did not measure it. */
-type Taken = Readonly<Record<Side, readonly (number | null)[]>>;
-export type Trials = ReadonlyMap<string, Taken>;
-
-const NOT_YET: Taken = { main: [], change: [] };
-
-const measuredIn = (trials: readonly (number | null)[]): readonly number[] =>
-  trials.filter((value) => value !== null);
-
-/**
- * Whether another trial could still change a number's verdict. The middle of three lies between any two of them, so when
- * both ends of the first two give one verdict, a third would give it too. A side that did not measure it is settled: failed.
- */
-const isOpen = ({ main, change }: Taken): boolean => {
-  const [before, value] = [measuredIn(main), measuredIn(change)];
-  if (before.length < main.length || value.length < change.length) return false;
-  if (value.length < ROUNDS - 1) return true;
-  if (value.length === ROUNDS) return false;
-  const canPass = !isSlower(Math.min(...value), Math.max(...before));
-  const canFail = isSlower(Math.max(...value), Math.min(...before));
-  return canPass && canFail;
-};
-
-/** Measures main and the change in turn, each time only the numbers a trial can still decide, up to `ROUNDS` times. */
-export const inTurn = async (
-  names: readonly string[],
-  measure: (side: Side, names: readonly string[]) => Promise<Trial>,
-): Promise<Trials> => {
-  const trials = new Map<string, Taken>(names.map((name) => [name, NOT_YET]));
-  for (;;) {
-    const open = [...trials].filter(([, taken]) => isOpen(taken));
-    if (open.length === 0) return trials;
-    const asked = open.map(([name]) => name);
-    const main = await measure('main', asked);
-    const change = await measure('change', asked);
-    for (const [name, taken] of open) {
-      trials.set(name, {
-        main: [...taken.main, main[name] ?? null],
-        change: [...taken.change, change[name] ?? null],
-      });
-    }
-  }
-};
-
-const listed = (values: readonly number[]): string =>
-  values.map((value) => value.toFixed(1)).join(', ');
-
-const verdictOn = (
-  name: string,
-  { main, change }: Taken,
-): { readonly worse: boolean; readonly line: string } => {
-  const [before, value] = [measuredIn(main), measuredIn(change)];
-  if (value.length < change.length)
-    return { worse: true, line: `${name}: not measured again in every trial — REGRESSED` };
-  if (before.length < main.length)
-    return { worse: true, line: `${name}: main did not measure it here — REGRESSED` };
-  const [now, was] = [middleOf(value), middleOf(before)];
-  const worse = isSlower(now, was);
-  return {
-    worse,
-    line: `${name}: ${now.toFixed(1)} ms (${listed(value)}), main ${was.toFixed(1)} ms (${listed(before)})${worse ? ' — REGRESSED' : ''}`,
-  };
-};
-
-/** Each number, the middle of the change's trials against the middle of main's. No number at all is a failure too. */
-export const judgeTrials = (
-  trials: Trials,
-): { readonly regressed: boolean; readonly lines: readonly string[] } => {
-  const verdicts = [...trials].map(([name, taken]) => verdictOn(name, taken));
-  return {
-    regressed: verdicts.length === 0 || verdicts.some(({ worse }) => worse),
-    lines: verdicts.map(({ line }) => line),
-  };
-};
-
-/** Full titles as Playwright's `--grep` takes them: each whole, so none is found as the end of a longer one. */
-export const grepOf = (titles: readonly string[]): string =>
-  titles.map((title) => ` ${title.replaceAll(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)}$`).join('|');
+/** A full title as Playwright's `--grep` takes it: whole, so it is not found as the end of a longer one. */
+export const grepOf = (title: string): string =>
+  ` ${title.replaceAll(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)}$`;
 
 type Spawn = (
   command: string[],
@@ -110,17 +25,25 @@ type Spawn = (
     env: Record<string, string | undefined>;
     stdout: 'inherit';
     stderr: 'inherit';
+    signal?: AbortSignal;
   },
 ) => { readonly exited: Promise<number> };
 
+export interface TrialOfTest {
+  readonly side: Side;
+  /** The checkout the test and its server are of. */
+  readonly source: string;
+  readonly run: MeasuringRun;
+  readonly title: string;
+}
+
 /**
- * Runs the tests of these titles in the checkout at `source`, alone on one worker (D-227), and answers the exit code. A
- * checkout that has none of them passes having measured nothing, which the verdict refuses.
+ * Runs the test of this title, alone on one worker (D-227), and answers the exit code. A checkout that does not have it passes
+ * having measured nothing, which the verdict refuses.
  */
-export const runTests = async (
-  source: string,
-  run: { readonly project: string; readonly shard: number | undefined },
-  titles: readonly string[],
+export const runTest = async (
+  { side, source, run, title }: TrialOfTest,
+  stopping?: AbortSignal,
   spawn: Spawn = Bun.spawn,
 ): Promise<number> =>
   await spawn(
@@ -129,21 +52,18 @@ export const runTests = async (
       '--no-env-file',
       // This tree's, whichever side is measured: main's may be from before it ended a run that does not exit (D-499).
       join(import.meta.dir, '../../../web/scripts/e2e-run.ts'),
+      `--config=${SERVED_CONFIG}`,
       '--workers=1',
       '--pass-with-no-tests',
       '--grep',
-      grepOf(titles),
+      grepOf(title),
     ],
     {
       cwd: join(source, 'apps/web'),
-      env: {
-        ...process.env,
-        PURLAY_E2E_PROJECT: run.project,
-        PURLAY_E2E_PERFORMANCE: 'only',
-        PURLAY_E2E_MEASURING_SHARD: run.shard === undefined ? undefined : String(run.shard),
-      },
+      env: { ...process.env, ...measuringEnvironment(side, run) },
       stdout: 'inherit',
       stderr: 'inherit',
+      ...(stopping === undefined ? {} : { signal: stopping }),
     },
   ).exited;
 
@@ -155,4 +75,81 @@ export const forget = async (
 ): Promise<void> => {
   for (const file of new Set(files))
     await rm(join(folder, `${file}-${project}.json`), { force: true });
+};
+
+/** What the trials are taken with; a test gives its own. */
+export interface Bench {
+  readonly start: (sources: Readonly<Record<Side, string>>, run: MeasuringRun) => Promise<Servers>;
+  readonly runTest: (trial: TrialOfTest) => Promise<number>;
+}
+
+/** The real servers and tests, ended when the command is told to stop. */
+export const benchOf = (stopping?: AbortSignal): Bench => ({
+  start: (sources, run) => startServers(sources, run, stopping),
+  runTest: (trial) => runTest(trial, stopping),
+});
+
+export interface Asked {
+  /** The numbers to judge, each with the full title of the test that writes it. */
+  readonly titles: ReadonlyMap<string, string>;
+  readonly run: MeasuringRun;
+  readonly sources: Readonly<Record<Side, string>>;
+  /** Where each side's tests write their numbers, and the names of the files. */
+  readonly folders: Readonly<Record<Side, string>>;
+  readonly files: readonly string[];
+  readonly read: (side: Side) => Promise<Trial>;
+  /** Whether no browser ran on this machine yet: each test is then run once a side for nothing, or main’s first pays for it. */
+  readonly unused: boolean;
+  /** Every trial is written here, for whoever reads a run that failed. */
+  readonly trialsFile: string;
+}
+
+/** Every number's trials, one test at a time, or why they ended: a test that failed on a side. */
+const measureAll = async (
+  { titles, run, sources, folders, files, read, unused }: Asked,
+  bench: Bench,
+): Promise<{ readonly trials: ReadonlyMap<string, Taken>; readonly failed?: string }> => {
+  const trials = new Map<string, Taken>();
+  let failed: string | undefined;
+  for (const title of new Set(titles.values())) {
+    const names = [...titles].filter(([, its]) => its === title).map(([name]) => name);
+    const measure = async (side: Side): Promise<Trial> => {
+      if (failed !== undefined) return {};
+      await forget(folders[side], run.project, files);
+      const exit = await bench.runTest({ side, source: sources[side], run, title });
+      if (exit === 0) return await read(side);
+      failed = `measuring ${side} again failed (exit ${String(exit)})`;
+      return {};
+    };
+    if (unused) for (const side of ['main', 'change'] as const) await measure(side);
+    for (const [name, taken] of await inTurn(names, measure)) trials.set(name, taken);
+    if (failed !== undefined) return { trials, failed };
+  }
+  return { trials };
+};
+
+/**
+ * The verdict on these numbers, as the command says it. A server that does not start and a test that fails refuse the change on
+ * either side.
+ */
+export const takeTrials = async (
+  asked: Asked,
+  bench: Bench,
+): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
+  let servers: Servers;
+  try {
+    servers = await bench.start(asked.sources, asked.run);
+  } catch (error) {
+    return { lines: [error instanceof Error ? error.message : String(error)], code: 1 };
+  }
+  try {
+    const { trials, failed } = await measureAll(asked, bench);
+    await Bun.write(asked.trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
+    if (failed !== undefined) return { lines: [failed], code: 1 };
+    const { regressed, lines } = judgeTrials(trials);
+    const what = 'the middle of the trials, main and the change measured in turn on this runner:';
+    return { lines: [what, ...lines], code: regressed ? 1 : 0 };
+  } finally {
+    await servers.stop();
+  }
 };

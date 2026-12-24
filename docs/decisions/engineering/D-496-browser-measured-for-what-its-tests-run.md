@@ -2,6 +2,8 @@
 
 *Amended by D-497: four ways of starting a script that were passed over in silence are followed, or are an error.*
 
+*Amended by D-505: of a change to the server alone, only the cold load is measured.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-23).** The browser's measuring legs compare a change
 with main's kept numbers unless both have the same inputs (D-399), and those inputs were everything the whole browser suite can
 read. #2478 divides the API's test job and touches no product code. It was measured all the same, and was put out of the merge

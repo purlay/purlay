@@ -51,7 +51,7 @@ describe('a measuring leg of the browser', () => {
     const kept = step('browser', 'keep the numbers this leg took');
     // Not after main was measured beside it: those are a slow machine's, and no history holds them (D-443).
     expect(kept.if).toBe(
-      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'",
+      "matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true' && steps.server.outputs.unchanged != 'true' && steps.budget.outputs.main != 'true'",
     );
     expect(kept.with?.['name']).toBe(
       measurementsOf({ project: '${{ matrix.project }}', shard: 0 }).replace(
@@ -119,7 +119,8 @@ describe('main’s push of the commit the queue measured', () => {
       'promote-browser',
       'the numbers join main’s history if they hold against it',
     );
-    expect(forLeg(taken.run)).toBe(judged.run?.replace('--needs-main', '--promote'));
+    // Without what a leg says of a change to the server alone: no push asks that, and such a leg kept no numbers.
+    expect(forLeg(taken.run)).toBe(judged.run?.replace(/--needs-main .*$/, '--promote'));
   });
 
   test('writes nothing for a leg whose numbers main’s history did not take: the next slow change is not cleared by it', () => {

@@ -215,6 +215,23 @@ describe('a line main holds', () => {
  * The 160 cohort jobs GitHub kept on 2026-12-24: the first p95 of every module with independent and company sessions, then
  * of chat alone. The two cells run the same code, so each job holds two pairs of one machine measuring one thing twice.
  */
+describe('on the browser trials the rule before refused (D-497)', () => {
+  // Each as CI measured it, in three rounds or two: job 159193763713 was of a client byte for byte main's, the other two of a
+  // Calendar made slower on purpose.
+  const refused = (main: readonly number[], change: readonly number[]): boolean =>
+    judgeTrials(new Map([['a', { main, change }]])).regressed;
+
+  test('unchanged code is not refused: its quickest trial is main’s', () => {
+    expect(refused([225.6, 151.8, 150.4], [246.7, 160.9, 205])).toBe(false);
+    expect(refused([184.8, 183.1, 271.4], [305.7, 260.8, 189.2])).toBe(false);
+  });
+
+  test('code made slower still is', () => {
+    expect(refused([88.4, 90.3, 91.4], [118.2, 112.3, 114])).toBe(true);
+    expect(refused([83.6, 84.7], [111.3, 124.7])).toBe(true);
+  });
+});
+
 describe('on the recorded cohort jobs', () => {
   const RECORDED = JSON.parse(
     readFileSync(join(import.meta.dir, '../testing/workspace-delivery-recorded.json'), 'utf8'),

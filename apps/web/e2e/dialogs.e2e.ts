@@ -285,6 +285,8 @@ for (const size of SIZES) {
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await expect(opener).toBeFocused();
+      // The list may be on its way once more: its answer is waited for, not cut off by the test's end.
+      await page.unrouteAll({ behavior: 'wait' });
     });
 
     test('the release notes scroll in their own list to the last of them, never past it', async ({

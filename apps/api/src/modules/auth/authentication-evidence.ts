@@ -1,5 +1,8 @@
 /** Immutable primary authentication facts, separate from session issuance and retained MFA updates. */
+import { Type, type Static } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
 import { sql, type Executor } from '@purlay/db';
+import type { LinkedProvider } from '@purlay/types';
 import type { SessionAuthenticationMethod } from '@purlay/types/workspace-security';
 import { tokenDigest } from '../../platform/tokens';
 
@@ -191,13 +194,88 @@ export const copyWorkspaceAuthenticationAssurances = async (
 const primaryChallengeKey = async (identifier: string): Promise<string> =>
   `native-primary-2fa:${await tokenDigest(identifier)}`;
 
-/** What a second step may follow (D-236, D-504): the password, or the link sent to the account's address. */
-export interface SecondStepPrimary {
-  readonly method: 'password' | 'email_link';
-  readonly authenticatedAt: Date;
-}
+const vouchedFor = {
+  /** The identity as `accounts.account_id` keeps it. */
+  accountId: Type.String({ minLength: 1 }),
+  /** The account's address the provider vouched for, which the identity was matched by. */
+  address: Type.String({ minLength: 1 }),
+};
 
-/** Native verification.value remains its user ID; primary proof has its own hashed, expiring record. */
+/** An outside identity that waits for the account's second step before it is linked (D-506). Never a token. */
+export const FirstLink = Type.Union([
+  Type.Object({
+    provider: Type.Literal('github'),
+    ...vouchedFor,
+    profile: Type.Object({
+      id: Type.Number(),
+      login: Type.String(),
+      name: Type.Union([Type.String(), Type.Null()]),
+      avatarUrl: Type.Union([Type.String(), Type.Null()]),
+    }),
+  }),
+  Type.Object({
+    provider: Type.Union([Type.Literal('google'), Type.Literal('oidc')]),
+    ...vouchedFor,
+  }),
+]);
+export type FirstLink = Static<typeof FirstLink>;
+
+/** What each provider's sign-in is written as. */
+const LINK_METHOD = {
+  github: 'github',
+  google: 'google',
+  oidc: 'server_oidc',
+} as const satisfies Record<LinkedProvider, SessionAuthenticationMethod>;
+
+/**
+ * What a second step may follow: the password, the link sent to the account's address (D-236, D-504), or a provider's
+ * word on an identity that is not linked yet (D-506), which then waits here with it.
+ */
+export type SecondStepPrimary =
+  | {
+      readonly method: 'password' | 'email_link';
+      readonly authenticatedAt: Date;
+      readonly link?: undefined;
+    }
+  | {
+      readonly method: (typeof LINK_METHOD)[LinkedProvider];
+      readonly authenticatedAt: Date;
+      readonly link: FirstLink;
+    };
+
+export const linkProof = (link: FirstLink, authenticatedAt: Date): SecondStepPrimary => ({
+  method: LINK_METHOD[link.provider],
+  authenticatedAt,
+  link,
+});
+
+/** The row as it is kept: one kind or the other, and a row of any other shape proves nothing. */
+const WaitingProof = Type.Union([
+  Type.Object(
+    {
+      method: Type.Union([Type.Literal('password'), Type.Literal('email_link')]),
+      userId: Type.String(),
+      authenticatedAt: Type.String(),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    { link: FirstLink, userId: Type.String(), authenticatedAt: Type.String() },
+    { additionalProperties: false },
+  ),
+]);
+
+const waitingProofOf = (encoded: string | undefined): Static<typeof WaitingProof> | undefined => {
+  if (encoded === undefined) return undefined;
+  try {
+    const value: unknown = JSON.parse(encoded);
+    return Value.Check(WaitingProof, value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The proof has its own hashed, expiring record, apart from the library's row of the challenge. */
 export const rememberSecondFactorPrimary = async (
   executor: Executor,
   identifier: string,
@@ -211,10 +289,10 @@ export const rememberSecondFactorPrimary = async (
       id: crypto.randomUUID(),
       identifier: await primaryChallengeKey(identifier),
       value: JSON.stringify({
-        method: primary.method,
+        ...(primary.link === undefined ? { method: primary.method } : { link: primary.link }),
         userId,
         authenticatedAt: primary.authenticatedAt.toISOString(),
-      }),
+      } satisfies Static<typeof WaitingProof>),
       expires_at: expiresAt,
     })
     .execute();
@@ -226,7 +304,7 @@ export const consumeSecondFactorPrimary = async (
   identifier: string,
   userId: string,
   now: Date,
-): Promise<PrimaryAuthenticationProof | undefined> => {
+): Promise<SecondStepPrimary | undefined> => {
   const rows = await executor
     .deleteFrom('verifications')
     .where('identifier', '=', await primaryChallengeKey(identifier))
@@ -234,26 +312,27 @@ export const consumeSecondFactorPrimary = async (
     .returning('value')
     .execute();
   if (rows.length !== 1) return undefined;
-  const encoded = rows[0]?.value;
-  if (encoded === undefined) return undefined;
-  let value: unknown;
-  try {
-    value = JSON.parse(encoded);
-  } catch {
-    return undefined;
-  }
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('method' in value) ||
-    (value.method !== 'password' && value.method !== 'email_link') ||
-    !('userId' in value) ||
-    value.userId !== userId ||
-    !('authenticatedAt' in value) ||
-    typeof value.authenticatedAt !== 'string'
-  )
-    return undefined;
-  const authenticatedAt = new Date(value.authenticatedAt);
+  const waiting = waitingProofOf(rows[0]?.value);
+  if (waiting?.userId !== userId) return undefined;
+  const authenticatedAt = new Date(waiting.authenticatedAt);
   if (!Number.isFinite(authenticatedAt.getTime())) return undefined;
-  return { method: value.method, authenticatedAt };
+  return 'link' in waiting
+    ? linkProof(waiting.link, authenticatedAt)
+    : { method: waiting.method, authenticatedAt };
+};
+
+/** The identity a challenge holds and the person it waits for, read and left where they are. */
+export const waitingLinkOf = async (
+  executor: Executor,
+  identifier: string,
+  now: Date,
+): Promise<{ readonly userId: string; readonly link: FirstLink } | undefined> => {
+  const row = await executor
+    .selectFrom('verifications')
+    .select('value')
+    .where('identifier', '=', await primaryChallengeKey(identifier))
+    .where('expires_at', '>', now)
+    .executeTakeFirst();
+  const waiting = waitingProofOf(row?.value);
+  return waiting !== undefined && 'link' in waiting ? waiting : undefined;
 };

@@ -49,6 +49,42 @@ export const SIGN_IN_LINK_TTL_MINUTES = 15;
 /** How long a password-reset link opens (D-363 §3): the server's expiry and every sentence that names it. */
 export const PASSWORD_RESET_TTL_MINUTES = 30;
 
+/** Whose identities a person signs in with beside their address: the closed word an address or a request may carry. */
+export const LinkedProvider = Type.Union([
+  Type.Literal('github'),
+  Type.Literal('google'),
+  Type.Literal('oidc'),
+]);
+export type LinkedProvider = Static<typeof LinkedProvider>;
+
+/**
+ * The library's route, under `AUTH_BASE_PATH`, that says which identity waits behind this browser's own challenge
+ * (D-506), and its answer. `name` is what the person knows it by: the GitHub name, or the address.
+ */
+export const FIRST_LINK_ROUTE = '/first-link';
+export const WaitingLink = Type.Object({ provider: LinkedProvider, name: Type.String() });
+export type WaitingLink = Static<typeof WaitingLink>;
+export const WaitingLinkAnswer = Type.Object({ link: Type.Union([WaitingLink, Type.Null()]) });
+
+/** The query parameter that says the sign-in goes on with the account's code before a provider is linked. */
+const FIRST_LINK_PARAM = 'link';
+
+const PROVIDERS: ReadonlySet<string> = new Set(
+  LinkedProvider.anyOf.map((literal) => literal.const),
+);
+
+const isProvider = (value: string): value is LinkedProvider => PROVIDERS.has(value);
+
+/** Where the browser is sent for the account's code before the provider's identity is linked. A path. */
+export const firstLinkHref = (provider: LinkedProvider): string =>
+  `${SIGN_IN_PATH}?${new URLSearchParams([[FIRST_LINK_PARAM, provider]]).toString()}`;
+
+/** The provider an address says waits for the code, or null. Whose identity it is, is never read from an address. */
+export const firstLinkIn = (search: string): LinkedProvider | null => {
+  const value = new URLSearchParams(search).get(FIRST_LINK_PARAM);
+  return value !== null && isProvider(value) ? value : null;
+};
+
 /** The query parameter the reason travels in. */
 const FAILURE_PARAM = 'error';
 

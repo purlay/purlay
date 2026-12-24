@@ -32,7 +32,7 @@ import { inviterMailKey } from '../workspaces/invitation-mail';
 import { aUserRow } from '../../testing/users';
 import { chatUserErased } from '../../features/chat/channels/user-hooks';
 import { channelPins, pinMessage } from '../../features/chat/pins/pins';
-import { rememberSecondFactorPrimary } from '../auth/authentication-evidence';
+import { linkProof, rememberSecondFactorPrimary } from '../auth/authentication-evidence';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -155,6 +155,24 @@ describe('integration: erasing an account', () => {
           `${person.userId}:pending-second-factor`,
           person.userId,
           { method: 'password', authenticatedAt: NOW },
+          new Date(NOW.getTime() + 300_000),
+        );
+      }
+      const { email } = await db
+        .selectFrom('users')
+        .select('email')
+        .where('id', '=', ada.userId)
+        .executeTakeFirstOrThrow();
+      // Identities that wait for a code (D-506): the person's own, and one vouched for under their address.
+      for (const [waitsFor, address] of [
+        [ada.userId, 'before@example.test'],
+        [crypto.randomUUID(), email],
+      ] as const) {
+        await rememberSecondFactorPrimary(
+          db,
+          `${waitsFor}:waiting-identity`,
+          waitsFor,
+          linkProof({ provider: 'google', accountId: `g-${waitsFor}`, address }, NOW),
           new Date(NOW.getTime() + 300_000),
         );
       }

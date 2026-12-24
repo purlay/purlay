@@ -20,6 +20,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
+    id: 'erasure-keeps-an-identity-that-waits',
+    why: 'an outside identity vouched for under the erased address waits on for its code (D-506)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: " or lower((value::jsonb) #>> '{link,address}') = ${person.email} end",
+    replace: ' end',
+    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
+  },
+  {
     id: 'erasure-keeps-password-attempts',
     why: 'an erased address keeps counters under its digest',
     file: 'apps/api/src/modules/users/erasure.ts',
@@ -39,7 +47,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-keeps-pending-primary-proof',
     why: 'Pending password second step does not retain erased identity.',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: "       or case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')\n               then (value::jsonb) ->> 'userId' end = ${person.id}",
+    find: "       or case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')\n               then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end",
     replace: '',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },

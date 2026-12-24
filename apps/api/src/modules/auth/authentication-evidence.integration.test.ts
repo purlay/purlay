@@ -27,9 +27,11 @@ import { sessionFromHeaders } from './sessions';
 import { tokenDigest } from '../../platform/tokens';
 import {
   consumeSecondFactorPrimary,
+  linkProof,
   recordPrimaryAuthentication,
   rememberSecondFactorPrimary,
   retainUnknownAuthentication,
+  type FirstLink,
 } from './authentication-evidence';
 
 let clone: ClonedDatabase;
@@ -243,7 +245,7 @@ describe('integration: native authentication evidence', () => {
     expect(await evidenceFor(owner?.sessionId ?? '')).toEqual(original);
   });
 
-  test('a legacy native challenge without primary metadata remains unknown after genuine MFA', async () => {
+  test('a native challenge whose primary metadata is gone opens no session', async () => {
     const world = await passwordUser();
     const key = await establishedFactor(world);
     const browser = jar();
@@ -252,17 +254,18 @@ describe('integration: native authentication evidence', () => {
       .deleteFrom('verifications')
       .where('identifier', 'like', 'native-primary-2fa:%')
       .execute();
-    const verified = await post(world.auth, browser, '/two-factor/verify-totp', {
+    const refused = await post(world.auth, browser, '/two-factor/verify-totp', {
       code: codeAt(key, Date.now()),
     });
-    expect(verified.status).toBe(200);
-    browser.accept(verified);
-    const proof = await evidenceFor(
-      (await sessionFromHeaders(world.auth, browser.headers()))?.sessionId ?? '',
-    );
-    expect(proof?.method).toBeNull();
-    expect(proof?.authenticated_at).toBeNull();
-    expect(proof?.global_mfa_method).toBe('totp');
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ code: 'INVALID_TWO_FACTOR_COOKIE' });
+    expect(
+      await clone.db
+        .selectFrom('sessions')
+        .select('id')
+        .where('user_id', '=', world.userId)
+        .execute(),
+    ).toEqual([]);
   });
 
   test('enrollment verification retains an unknown session and changes only its actual global-MFA proof', async () => {
@@ -594,9 +597,29 @@ describe('integration: native authentication evidence', () => {
         await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now),
       ).toBeUndefined();
     }
+    const profile = { id: 7, login: 'ada', name: null, avatarUrl: null };
+    const links: readonly FirstLink[] = [
+      { provider: 'github', accountId: '7', address: world.email, profile },
+      { provider: 'google', accountId: 'g-7', address: world.email },
+      { provider: 'oidc', accountId: 'https://id.example|7', address: world.email },
+    ];
+    for (const link of links) {
+      const primary = linkProof(link, now);
+      const until = new Date(now.getTime() + 60_000);
+      await rememberSecondFactorPrimary(clone.db, identifier, world.userId, primary, until);
+      expect(await consumeSecondFactorPrimary(clone.db, identifier, world.userId, now)).toEqual(
+        primary,
+      );
+    }
+    const waiting = { userId: world.userId, authenticatedAt: now.toISOString() };
     for (const value of [
       'bad-json',
       '{}',
+      // A kind this release does not know, two kinds at once, and an identity that is not whole.
+      JSON.stringify({ ...waiting, method: 'passkey' }),
+      JSON.stringify({ ...waiting, link: { ...links[1], provider: 'gitlab' } }),
+      JSON.stringify({ ...waiting, method: 'password', link: links[1] }),
+      JSON.stringify({ ...waiting, link: { ...links[0], profile: undefined } }),
       JSON.stringify({
         method: 'github',
         userId: world.userId,

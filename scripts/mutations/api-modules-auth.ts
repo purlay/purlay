@@ -8,6 +8,12 @@ const OIDC = 'apps/api/src/modules/auth/oidc.ts';
 
 const GOOGLE = 'apps/api/src/modules/auth/google.ts';
 
+const FIRST_LINK = 'apps/api/src/modules/auth/first-link.ts';
+
+const EVIDENCE_NATIVE = 'apps/api/src/modules/auth/authentication-evidence-native.ts';
+
+const FIRST_LINK_TESTS = 'apps/api/src/ingress/http/first-link.integration.test.ts';
+
 const GOOGLE_TESTS = 'apps/api/src/modules/auth/google.test.ts';
 
 export const API_MODULES_AUTH: readonly Mutation[] = [
@@ -411,6 +417,78 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/authentication-evidence-lock.integration.test.ts'],
   },
   {
+    id: 'first-link-allowed-not-asked-again',
+    why: 'what changed between the callback and the code is not seen: the link is made all the same (D-506)',
+    file: FIRST_LINK,
+    find: '      if (!(await allowed(executor, userId, link))) throw challengeOver();\n',
+    replace: '',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-by-another-path',
+    why: 'an identity posted to the sign-in waits as if a browser could be sent to the page for the code (D-506)',
+    file: FIRST_LINK,
+    find: 'link === undefined || path !== PROVIDER_CALLBACK',
+    replace: 'link === undefined',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-github-id-of-another',
+    why: 'a GitHub account another account holds is waited for, its code asked, and the link refused every time (D-506)',
+    file: FIRST_LINK,
+    find: "      !(provider === 'github' && (await isGitHubIdOfAnother(executor, { userId, accountId }))) &&\n",
+    replace: '',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-linking-not-compared',
+    why: 'a code links what its page did not say, or signs in where the page said it links (D-506)',
+    file: EVIDENCE_NATIVE,
+    find: 'primary === undefined || primary.link?.provider !== round.linking',
+    replace: 'primary === undefined',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-no-letter',
+    why: 'the person is not told that another provider signs in to their account (D-506)',
+    file: 'apps/api/src/modules/auth/second-step.ts',
+    find: '    const linked = ok ? round.linked : undefined;\n',
+    replace: '    const linked = undefined;\n',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-no-trail',
+    why: 'the audit trail does not say that a provider was linked (D-506)',
+    file: FIRST_LINK,
+    find: "        action: 'account.identity_linked',",
+    replace: "        action: 'account.password_set',",
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-over-an-open-session',
+    why: 'a code sent to link on an open session is taken for that session’s own (D-506)',
+    file: EVIDENCE_NATIVE,
+    find: '        if (round.linking !== undefined) throw challengeOver();\n',
+    replace: '',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-provider-gone',
+    why: 'a provider this server no longer takes is linked all the same (D-506)',
+    file: FIRST_LINK,
+    find: 'person === undefined || !connected(link)',
+    replace: 'person === undefined',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
+    id: 'first-link-refused-code-not-used',
+    why: 'the app’s code of a refused request signs in a second time, though a backup code would be gone (D-506)',
+    file: EVIDENCE_NATIVE,
+    find: '              await keepAsUsed(executor, mfa.factorId, mfa.counter);\n            throw error;',
+    replace: '              await Promise.resolve();\n            throw error;',
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
     id: 'first-password-for-an-unproven-address',
     why: 'whoever typed somebody’s address gives it a password (D-481 §2)',
     file: 'apps/api/src/modules/auth/first-password.ts',
@@ -523,6 +601,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
   },
   {
+    id: 'first-step-not-on-record',
+    why: 'a right code whose first step nobody recorded opens a session (D-506)',
+    file: EVIDENCE_NATIVE,
+    find: '  if (primary === undefined || primary.link?.provider !== round.linking) throw challengeOver();\n',
+    replace: "  if (primary === undefined) return { method: 'password', authenticatedAt: now };\n",
+    tests: [FIRST_LINK_TESTS],
+  },
+  {
     id: 'github-identity-overwritten-by-a-racing-sign-in',
     why: "two callbacks of different GitHub accounts for one address both pass the link check, and the later one overwrites the account's github_id (D-179 §3)",
     file: 'apps/api/src/modules/auth/identity.ts',
@@ -545,6 +631,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '    .set({ github_login: login })\n',
     replace: '    .set({ updated_at: sql<Date>`updated_at` })\n',
     tests: ['apps/api/src/ingress/http/workspace-creators.integration.test.ts'],
+  },
+  {
+    id: 'github-second-identity-linked-by-address',
+    why: 'a second GitHub account with the verified address of an account that has a GitHub identity is linked to it and signs in as the person it was (D-179 §3)',
+    file: FIRST_LINK,
+    find: ' || (await holdsAnotherGitHubIdentity(database, account));\n',
+    replace: ';\n',
+    tests: ['apps/api/src/ingress/http/auth.integration.test.ts'],
   },
   {
     id: 'google-admit-not-asked',
@@ -571,11 +665,36 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [GOOGLE_TESTS],
   },
   {
+    id: 'google-identity-conflict-skipped',
+    why: 'Google is linked by address to an account that has a single sign-on identity or another Google one, though neither may be (D-251)',
+    file: FIRST_LINK,
+    find: '): Promise<boolean> => {\n  const held = await database',
+    replace:
+      '): Promise<boolean> => {\n  if (provider === GOOGLE_PROVIDER_ID) return false;\n  const held = await database',
+    tests: [GOOGLE_SIGN_IN_TESTS],
+  },
+  {
     id: 'google-newcomer-address-always-proven',
     why: 'an account Google makes at an address Google merely knows is stored verified, so GitHub or single sign-on links into it by that address (D-251 §3)',
     file: GOOGLE,
     find: "  emailVerified: (claims, email) => authoritativeForGoogle(email, claims['hd']),\n",
     replace: '  emailVerified: () => true,\n',
+    tests: [GOOGLE_SIGN_IN_TESTS],
+  },
+  {
+    id: 'google-owned-account-linked-by-address',
+    why: 'Google signs in to an account single sign-on owns by address, past the provider that decides who still works there (D-251)',
+    file: FIRST_LINK,
+    find: '      ? sso.length > 0 ||\n        held.some(',
+    replace: '      ? false ||\n        held.some(',
+    tests: [GOOGLE_SIGN_IN_TESTS],
+  },
+  {
+    id: 'google-second-sub-linked-by-address',
+    why: 'a second Google sub carrying the address of an account Google is linked to is added beside the first, and signs in as the person it was (D-251)',
+    file: FIRST_LINK,
+    find: '(row) => row.provider_id === GOOGLE_PROVIDER_ID && row.account_id !== account.accountId,',
+    replace: '(row) => row.provider_id === GOOGLE_PROVIDER_ID && false,',
     tests: [GOOGLE_SIGN_IN_TESTS],
   },
   {
@@ -877,11 +996,27 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [OIDC_TESTS],
   },
   {
+    id: 'oidc-owned-account-linked-to-github',
+    why: 'GitHub signs in to an account single sign-on owns by address, past the provider that decides who still works there',
+    file: FIRST_LINK,
+    find: '      : sso.length > 0 || (await holdsAnotherGitHubIdentity(database, account));\n',
+    replace: '      : false || (await holdsAnotherGitHubIdentity(database, account));\n',
+    tests: [OIDC_TESTS],
+  },
+  {
     id: 'oidc-pkce-not-required-of-the-provider',
     why: 'a provider that ignores the PKCE challenge is accepted: a stolen code redeems at the callback',
     file: OIDC,
     find: "!(strings(challenges) ?? []).includes('S256')",
     replace: 'false',
+    tests: [OIDC_TESTS],
+  },
+  {
+    id: 'oidc-second-subject-linked-by-address',
+    why: 'a recycled or changed address with a new subject is added beside the old identity, and signs in as the person who left',
+    file: FIRST_LINK,
+    find: '    ? sso.some((row) => row.account_id !== account.accountId)\n',
+    replace: '    ? false\n',
     tests: [OIDC_TESTS],
   },
   {
@@ -1332,6 +1467,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
       'apps/api/src/ingress/http/magic-link.integration.test.ts',
       'apps/api/src/ingress/http/magic-link-race.integration.test.ts',
     ],
+  },
+  {
+    id: 'single-sign-on-takes-the-administrator-password',
+    why: 'the administrator is left with no way in when the provider is down (D-481 §3, D-200 R30)',
+    file: FIRST_LINK,
+    find: '  if (person === undefined || person.is_server_admin) return false;',
+    replace: '  if (person === undefined) return false;',
+    tests: ['apps/api/src/ingress/http/oidc-sign-in.integration.test.ts'],
   },
   {
     id: 'suspended-account-resolves',

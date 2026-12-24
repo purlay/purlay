@@ -27,6 +27,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.account_suspended'),
   Type.Literal('server.account_restored'),
   Type.Literal('account.password_set'),
+  Type.Literal('account.identity_linked'),
   Type.Literal('account.export_requested'),
   Type.Literal('account.export_downloaded'),
   Type.Literal('server.workspace_purged'),

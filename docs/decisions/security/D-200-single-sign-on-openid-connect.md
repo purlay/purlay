@@ -1,5 +1,7 @@
 # D-200. Single sign-on by OpenID Connect, as a third way in — builds on D-31, D-138, D-179, D-191; closes #88
 
+*Amended by D-506: an account with two-step verification on gives its code before a provider is linked to it.*
+
 *D-481: linking single sign-on to an account takes away a password the person had chosen for it (§6); the server administrator keeps theirs.*
 
 **Context.** D-31 moved SSO from a permanent non-goal to "OIDC, only if an operator asks", and D-179 made the library

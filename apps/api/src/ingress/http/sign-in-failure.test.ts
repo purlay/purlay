@@ -34,7 +34,8 @@ const aLibraryThatAnswers = (answer: () => Response): Auth =>
     get: (_target, property): unknown => {
       if (property === 'handler') return () => Promise.resolve(answer());
       if (property === 'answer') {
-        return () => Promise.resolve({ response: answer(), lostSignUpRace: false });
+        return () =>
+          Promise.resolve({ response: answer(), lostSignUpRace: false, firstLink: undefined });
       }
       if (property === 'routeOf') return () => `${AUTH_BASE_PATH}/*`;
       // A GitHub app is connected: what these tests are about is what the library answers to it.

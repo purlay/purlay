@@ -77,6 +77,28 @@ const invalid = (field: string, says: string): AppError =>
 /** What runs inside the transaction of an erased account, for each module that keeps something of a person. */
 export type UserErased = Hooks<[Transaction, string, (task: AfterErasure) => void]>;
 
+/**
+ * The library's one-time tokens never carry the address in `identifier` (`magic-link:<digest>`,
+ * `reset-password:<token>`); a magic link's `value` holds it as JSON, and a password reset's holds the
+ * user's id. Matched here, before the address is replaced below: the address read out of the JSON and
+ * compared whole, so no other address is a near miss of it, and a value that is not JSON — a reset's —
+ * is stepped over, never cast (the `case` decides before the cast is made). An outside identity that waits
+ * for the second step (D-506) goes by its person and by the address its provider vouched for.
+ */
+const forgetOneTimeTokens = async (
+  executor: Transaction,
+  person: { readonly id: string; readonly email: string },
+): Promise<void> => {
+  await sql`delete from verifications
+    where value = ${person.id}
+       or case when pg_input_is_valid(value, 'jsonb')
+               then lower((value::jsonb) ->> 'email') end = ${person.email}
+       or case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')
+               then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end`.execute(
+    executor,
+  );
+};
+
 export const eraseAccount = async (
   executor: Transaction,
   clock: Clock,
@@ -131,17 +153,7 @@ export const eraseAccount = async (
   // Locks in the order every other writer takes them, so none can close a cycle with this: the
   // sessions (a send holds its session, then the person's row), the workspaces in id order (a role
   // change holds its workspace, then names its actor), and only then the person's row.
-  // The library's one-time tokens never carry the address in `identifier` (`magic-link:<digest>`,
-  // `reset-password:<token>`); a magic link's `value` holds it as JSON, and a password reset's holds the
-  // user's id. Matched here, before the address is replaced below: the address read out of the JSON and
-  // compared whole, so no other address is a near miss of it, and a value that is not JSON — a reset's —
-  // is stepped over, never cast (the `case` decides before the cast is made).
-  await sql`delete from verifications
-    where value = ${person.id}
-       or case when pg_input_is_valid(value, 'jsonb')
-               then lower((value::jsonb) ->> 'email') end = ${person.email}
-       or case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')
-               then (value::jsonb) ->> 'userId' end = ${person.id}`.execute(executor);
+  await forgetOneTimeTokens(executor, person);
   // And how many links the address was sent this hour, from whichever clients: kept under its digest.
   await executor
     .deleteFrom('rate_limits')

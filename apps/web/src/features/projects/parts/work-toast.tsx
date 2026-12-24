@@ -5,7 +5,7 @@
  * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
  * so the shell carries none of it.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
@@ -42,6 +42,8 @@ export interface WorkToastInput {
   readonly durationMs?: number;
   /** Waits until it is closed or its action taken, with a Close of this name: what it offers is nowhere else (#2490). */
   readonly closeLabel?: string;
+  /** Its action leaves it there, with the focus, to be done again. */
+  readonly staysOnAction?: boolean;
   /** A toast of the same tag replaces the one before rather than piling up. */
   readonly tag?: string;
 }
@@ -205,19 +207,54 @@ const toastClasses =
  */
 const CloseToast = ({
   label,
+  describedBy,
   onClose,
 }: {
   readonly label: string;
+  readonly describedBy: string | undefined;
   readonly onClose: () => void;
 }): React.JSX.Element => (
   <button
     type="button"
     aria-label={label}
+    aria-describedby={describedBy}
     className="relative ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-check text-toast-ink-muted after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 hover:text-toast-ink max-phone:ml-2 max-phone:after:size-touch"
     onClick={onClose}
   >
     <WorkGlyph name="close" size="sm" />
   </button>
+);
+
+/** A toast's lead and words; `id` names the words for the buttons they describe. */
+const ToastWords = ({
+  toast,
+  id,
+}: {
+  readonly toast: Toast;
+  readonly id: string | undefined;
+}): React.JSX.Element => (
+  <>
+    {toast.lead === undefined ? null : (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'mt-hair inline-flex shrink-0',
+          toast.tone === 'error' ? 'text-toast-danger' : 'text-toast-ink-muted',
+        )}
+      >
+        {toast.lead}
+      </span>
+    )}
+    <span key={toast.said} id={id} className="min-w-0 flex-1 break-words">
+      {toast.title === undefined ? null : (
+        <strong className="block truncate font-semibold">{toast.title}</strong>
+      )}
+      {toast.message}
+      {toast.detail === undefined ? null : (
+        <span className="block text-toast-ink-muted">{toast.detail}</span>
+      )}
+    </span>
+  </>
 );
 
 interface Drawn {
@@ -299,6 +336,10 @@ export const WorkToaster = ({
     fit(fits);
   }, [fit, fits]);
   useEffect(keepFocusClearSoon, [live, leaving, footNarrow]);
+  // Two that wait for the person have buttons of the same names: each is described by its own toast's words.
+  const stackId = useId();
+  const wordsId = (toast: Toast): string | undefined =>
+    waitsForPerson(toast) ? `${stackId}-${String(toast.id)}` : undefined;
   const drawn = inOrder([
     ...leaving.map((toast) => ({ toast, out: true })),
     ...live.map((toast) => ({ toast, out: false })),
@@ -347,33 +388,16 @@ export const WorkToaster = ({
               resume(toast.id);
           }}
         >
-          {toast.lead === undefined ? null : (
-            <span
-              aria-hidden="true"
-              className={cn(
-                'mt-hair inline-flex shrink-0',
-                toast.tone === 'error' ? 'text-toast-danger' : 'text-toast-ink-muted',
-              )}
-            >
-              {toast.lead}
-            </span>
-          )}
-          <span key={toast.said} className="min-w-0 flex-1 break-words">
-            {toast.title === undefined ? null : (
-              <strong className="block truncate font-semibold">{toast.title}</strong>
-            )}
-            {toast.message}
-            {toast.detail === undefined ? null : (
-              <span className="block text-toast-ink-muted">{toast.detail}</span>
-            )}
-          </span>
+          <ToastWords toast={toast} id={wordsId(toast)} />
           {action === null || out ? null : (
             <button
               type="button"
+              aria-describedby={wordsId(toast)}
               // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24), and on a phone 44 by 44 at least.
               className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
               onClick={() => {
-                act(toast.id, action.run);
+                if (toast.staysOnAction === true) action.run();
+                else act(toast.id, action.run);
               }}
             >
               {action.label}
@@ -382,6 +406,7 @@ export const WorkToaster = ({
           {toast.closeLabel === undefined || out ? null : (
             <CloseToast
               label={toast.closeLabel}
+              describedBy={wordsId(toast)}
               onClose={() => {
                 leave(toast.id);
               }}

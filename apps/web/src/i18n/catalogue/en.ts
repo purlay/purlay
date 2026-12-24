@@ -3428,6 +3428,11 @@ export const en = {
   'projects.panel.description.copy': 'Copy it',
   'projects.panel.description.notSavedKept':
     'The description wasn’t saved. Your text is kept here; save it again.',
+  'projects.panel.description.otherKept': 'Your other text for the description is kept here.',
+  'projects.panel.description.refusedKept':
+    'You can’t change this description any more. Your text is kept here.',
+  'projects.panel.description.offerWords': '“{words}”',
+  'projects.panel.description.offerEmpty': 'An empty description',
   'projects.panel.description.editorUnavailable':
     'The formatting tools didn’t load. You can still write here, as Markdown.',
   'projects.panel.subItemsDone': { one: '{done} of {count} done', other: '{done} of {count} done' },

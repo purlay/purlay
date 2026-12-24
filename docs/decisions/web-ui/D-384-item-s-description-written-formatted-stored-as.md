@@ -43,15 +43,29 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    back holds what they wrote. A description over the limit is never dropped on leaving: a toast says it was not saved and
    offers to copy it, and it is there at the next opening. So is one refused as stale each time it is sent, the description
    itself untouched (#2490). A text is kept, for the page's life, from the moment it is sent until it lands, is put back to
-   what is stored, is written further, or gives way to somebody else's. Use mine then holds it, in a toast that waits until
-   the person closes it, takes it or presses Save on another (leaving the field saves too, and takes no offer away): it names its item, has a Close, and a
-   later toast neither pushes it out nor waits for it (D-494). What is written belongs to the item, not to the panel: closed and opened again while a save
-   is out, the panel goes on with the same text and the same save, so one conflict is offered once. Each text not known to be on
-   the server is an entry of its own in one record per item, in the field, offered or asked for again; none is written over by
-   another, and each offer and each Copy names its own. A
-   text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page, forgets
-   it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and the same
-   person signing in again on that page finds it, in the field or in its toast.
+   what is stored, is written further, or gives way to somebody else's. Use mine then holds it, in a toast that names its item,
+   has a Close, and that a later toast neither pushes out nor waits for (D-494). What is written belongs to the item, not to
+   the panel: closed and opened again while a save is out, the panel goes on with the same text and the same save, so one
+   conflict is offered once; and a text whose save landed is what the panel shows until the item is read back, so nothing is
+   written on from the item of before. Each text not known to be on the server is an entry of its own in one record per item,
+   in the field or offered; none is written over by another, and each offer and each Copy names its own. Use mine and the
+   field's text change places: the chosen one is in the field and is saved, and what they had written in the field, or had just
+   saved from it, is the offer; a text that was chosen is not written over by one that was not. Each Use mine puts one text in
+   the field and at most one in an offer, so choosing adds no offers. An offer shows the first words of its text, so two of one
+   item are told apart. Refused because the person may no longer change the item, or it is gone, a text is offered to be
+   copied. A text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page,
+   forgets it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and
+   the same person signing in again on that page finds it, in the field or in its toast.
+
+   **When a kept text goes** (#2554). Leaving the field or closing its panel saves the field's text and takes nothing away.
+
+   | Kept text | Save pressed, once it lands | Use mine on another | Use mine on it | Close | The server has its words |
+   |---|---|---|---|---|---|
+   | In the field, not saved yet | is the one saved | set aside | no offer | no offer | stays, as saved |
+   | Saved, not read back yet | stays | goes: its words are what is offered | no offer | no offer | goes once the item is read back |
+   | Offered: gave way to somebody else's change | goes | stays; set aside if the server held its words from the person's own save | into the field | goes | goes |
+   | Set aside by Use mine, even after Save was pressed over it | stays | stays | into the field | goes | goes, once no other text is still to be saved over it |
+   | Refused for good (403, 404) | stays | stays | Copy only | goes | goes; the same words refused again are one notice |
 7. **Made when it is needed.** The editor is made when the person reaches the field (its module fetched once the page is
    idle), so opening the panel or the New item dialog costs what it did. The field keeps the focus until the editor made
    under it takes it. If the editor's code cannot be fetched, the text is written in a field for it, in its own format, and

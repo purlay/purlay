@@ -252,9 +252,238 @@ for (const width of [390, 1440])
     else await useMine.focus();
     await page.keyboard.press('Enter');
     await expect.poll(stored).toBe(MINE);
-    await expect(offer).toHaveCount(0);
+    // The one saved a moment ago gave way to the chosen one, and is the offer now.
+    await expect(offer).toHaveCount(1);
+    await expect(offer).toContainText('“onların sözü ve benim”');
     await expect(page.locator('body')).not.toBeFocused();
   });
+
+for (const width of [390, 1440])
+  test(`at ${String(width)} Use mine and the text in the field change places, and the offer says which text it holds`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { panel, description, offer, stored, giveWay } = await openForConflict(page, {
+      api,
+      signIn,
+      tenant,
+    });
+    await giveWay('onların sözü');
+    await description.click();
+    await expect(description).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' ve henüz kaydedilmemiş sözüm');
+    const other = 'onların sözü ve henüz kaydedilmemiş sözüm';
+    await offer.getByRole('button', { name: 'Use mine' }).click();
+    await expect(description).toHaveText(MINE);
+    await expect.poll(stored).toBe(MINE);
+    await expect(offer).toHaveCount(1);
+    await expect(offer).toContainText(`“${other}”`);
+    await expect(offer).toBeInViewport({ ratio: 1 });
+    // For a screen reader on the button too: two offers' buttons have one name.
+    await expect(offer.getByRole('button', { name: 'Use mine' })).toHaveAccessibleDescription(
+      new RegExp(`“${other}”`, 'u'),
+    );
+
+    // The field left again saves nothing over the chosen one.
+    await description.click();
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toBeHidden();
+    expect(await stored()).toBe(MINE);
+
+    await itemRow(page, TITLE).getByText(TITLE).click();
+    await offer.getByRole('button', { name: 'Use mine' }).click();
+    await expect(description).toHaveText(other);
+    await expect.poll(stored).toBe(other);
+  });
+
+/** Holds every write of an item from now on, until the returned function lets them go on. */
+const holdSaves = async (page: Page): Promise<() => void> => {
+  const held = Promise.withResolvers<undefined>();
+  await page.route('**/work-items/*', async (route) => {
+    if (route.request().method() === 'PATCH') await held.promise;
+    await route.fallback();
+  });
+  return () => {
+    held.resolve(undefined);
+  };
+};
+
+/**
+ * Writes on at the end of what the field holds. Not by a click: a second one at the same spot soon after the first is a double
+ * click to the editor, which selects a word, and the writing would take its place.
+ */
+const writeOn = async (page: Page, description: Locator, words: string): Promise<void> => {
+  await description.focus();
+  await expect(description).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(words);
+};
+
+for (const width of [390, 1440]) {
+  test(`at ${String(width)} a text chosen while a save is out, written on and set aside again, outlives that save`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { panel, description, offer, stored, giveWay } = await openForConflict(page, {
+      api,
+      signIn,
+      tenant,
+    });
+    await giveWay('onların sözü');
+    await writeOn(page, description, ' başka');
+    const release = await holdSaves(page);
+    // Asked for in place of the offer there is now.
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+    const useMine = offer.getByRole('button', { name: 'Use mine' });
+    await useMine.click();
+    await expect(description).toHaveText(MINE);
+    await writeOn(page, description, ' devam');
+    await useMine.click();
+    await expect(description).toHaveText('onların sözü başka');
+    release();
+    await expect.poll(stored).toBe('onların sözü başka');
+    await expect(offer).toHaveCount(1);
+    await expect(offer).toContainText(`“${MINE} devam”`);
+    await useMine.click();
+    await expect.poll(stored).toBe(`${MINE} devam`);
+  });
+
+  test(`at ${String(width)} Save pressed after Use mine, while a save is out, keeps the text never sent`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { panel, description, offer, stored, giveWay } = await openForConflict(page, {
+      api,
+      signIn,
+      tenant,
+    });
+    const save = panel.getByRole('button', { name: 'Save', exact: true });
+    await giveWay('onların sözü');
+    await writeOn(page, description, ' başka');
+    const release = await holdSaves(page);
+    await save.click();
+    await writeOn(page, description, ' daha');
+    await offer.getByRole('button', { name: 'Use mine' }).click();
+    await expect(description).toHaveText(MINE);
+    await save.click();
+    release();
+    await expect.poll(stored).toBe(MINE);
+    // Read back, the field has nothing left to save.
+    await expect(save).toHaveCount(0);
+    await expect(offer).toHaveCount(1);
+    await expect(offer).toContainText('“onların sözü başka daha”');
+  });
+}
+
+test('a description refused for good is still offered once the right is back and a later one saves', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { panel, description, stored } = await openForConflict(page, { api, signIn, tenant });
+  const save = panel.getByRole('button', { name: 'Save', exact: true });
+  let allowed = false;
+  await page.route('**/work-items/*', async (route) => {
+    if (route.request().method() === 'PATCH' && !allowed)
+      await route.fulfill({ status: 403, json: {} });
+    else await route.fallback();
+  });
+  await description.click();
+  await expect(description).toHaveAttribute('contenteditable', 'true');
+  await page.keyboard.type(MINE);
+  await save.click();
+  const kept = page
+    .locator('[data-work-toasts] > div')
+    .filter({ hasText: 'You can’t change this description any more' });
+  await expect(kept).toContainText(`“${MINE}”`);
+  allowed = true;
+  await writeOn(page, description, 'sonraki söz');
+  await save.click();
+  await expect.poll(stored).toBe('sonraki söz');
+  await expect(save).toHaveCount(0);
+  await expect(kept).toContainText(`“${MINE}”`);
+  await expect(kept.getByRole('button', { name: 'Copy it' })).toBeVisible();
+});
+
+test('a save that landed while the panel was shut is what the item opens on, before it is read again', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { panel, description, offer, stored } = await openForConflict(page, {
+    api,
+    signIn,
+    tenant,
+  });
+  await description.click();
+  await expect(description).toHaveAttribute('contenteditable', 'true');
+  await page.keyboard.type(MINE);
+  const release = await holdSaves(page);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  release();
+  await expect.poll(stored).toBe(MINE);
+  // A slow connection: the panel opens on what was read before, and the item is not read again for a while.
+  const read = Promise.withResolvers<undefined>();
+  await page.route('**/work-items/*', async (route) => {
+    if (route.request().method() === 'GET') await read.promise;
+    await route.fallback();
+  });
+  await itemRow(page, TITLE).getByText(TITLE).click();
+  await expect(description).toHaveText(MINE);
+  await writeOn(page, description, ' ve sonrası');
+  read.resolve(undefined);
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect.poll(stored).toBe(`${MINE} ve sonrası`);
+  await expect(offer).toHaveCount(0);
+});
+
+test('a description the person may no longer save is still offered, to be copied, until it is closed', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { description, offer, stored, giveWay } = await openForConflict(page, {
+    api,
+    signIn,
+    tenant,
+  });
+  await giveWay('onların sözü');
+  await page.route('**/work-items/*', async (route) => {
+    if (route.request().method() === 'PATCH') await route.fulfill({ status: 403, json: {} });
+    else await route.fallback();
+  });
+  await offer.getByRole('button', { name: 'Use mine' }).click();
+  await expect(offer).toHaveCount(0);
+  const kept = page
+    .locator('[data-work-toasts] > div')
+    .filter({ hasText: 'You can’t change this description any more' });
+  await expect(kept).toContainText(`“${MINE}”`);
+  await expect(description).toHaveText('onların sözü');
+  // Copied as often as they like: the toast stays as it is, with the focus on its Copy.
+  const copy = kept.getByRole('button', { name: 'Copy it' });
+  await copy.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-work-toasts] > div')).toHaveCount(2);
+  await expect(copy).toBeFocused();
+  await kept.getByRole('button', { name: 'Close' }).click();
+  await expect(kept).toHaveCount(0);
+  expect(await stored()).toBe('onların sözü');
+});
 
 for (const [width, height, undos] of [
   // Room for one, and too low for what is drawn: the offer is what goes under the foot, until the others have gone.

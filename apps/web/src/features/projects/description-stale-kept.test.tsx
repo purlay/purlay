@@ -67,8 +67,8 @@ const sessionOf = (who: Person): MeResponse => {
   };
 };
 
-/** What the server does with a write: takes it, refuses it as stale (the item having moved on), leaves it unanswered, or takes it and its answer is lost. */
-type Mood = 'takes' | 'stale' | 'silent' | 'lost';
+/** What the server does with a write: takes it, refuses it as stale (the item having moved on), leaves it unanswered, takes it and its answer is lost, or refuses it for good. */
+type Mood = 'takes' | 'stale' | 'silent' | 'lost' | 'forbidden';
 
 /** The project's items as a server holds them, one mood for every write; whoever wrote, no write is over an unseen one. */
 const aServer = (): {
@@ -78,6 +78,8 @@ const aServer = (): {
   who: Person | null;
   /** Whether an item can be read. */
   readable: boolean;
+  /** Reads of an item are not answered until this is called: a slow connection. Set by `slowReads`. */
+  readonly slowReads: () => () => void;
   /** Told of each write as it comes. */
   onWrite: () => void;
   /** The descriptions sent, in order. */
@@ -94,6 +96,7 @@ const aServer = (): {
   );
   let clock = 0;
   const waiting: (() => void)[] = [];
+  let slow: Promise<unknown> = Promise.resolve();
   const held = (itemId: string): WorkItem => must(items.get(itemId));
   const move = (itemId: string, change: Partial<WorkItem>): WorkItem => {
     clock += 1;
@@ -119,8 +122,11 @@ const aServer = (): {
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...ITEMS] }),
     workItems: () => Promise.resolve({ data: [...items.values()], nextCursor: null }),
-    workItem: (_workspace, itemId) =>
-      server.readable ? Promise.resolve(held(itemId)) : Promise.reject(new Error('offline')),
+    workItem: async (_workspace, itemId) => {
+      await slow;
+      if (!server.readable) throw new Error('offline');
+      return held(itemId);
+    },
     updateWorkItem: async (_workspace, itemId, { expectedUpdatedAt, ...change }) => {
       if (server.who === null) throw new ApiError(401, 'UNAUTHENTICATED', 'Over.');
       server.sent.push(change.body ?? '');
@@ -129,6 +135,7 @@ const aServer = (): {
         await new Promise<void>((resolve) => {
           waiting.push(resolve);
         });
+      if (server.mood === 'forbidden') throw new ApiError(403, 'FORBIDDEN', 'Not yours.');
       // Somebody's change of another field lands just before: the item has moved on, its description untouched.
       if (server.mood === 'stale') move(itemId, {});
       if (expectedUpdatedAt !== held(itemId).updatedAt) throw refused();
@@ -146,6 +153,13 @@ const aServer = (): {
     mood: 'stale',
     who: 'ayse',
     readable: true,
+    slowReads: () => {
+      const held = Promise.withResolvers<undefined>();
+      slow = held.promise;
+      return () => {
+        held.resolve(undefined);
+      };
+    },
     onWrite: () => undefined,
     sent: [],
     bodyOf: (itemId) => held(itemId).body,
@@ -245,6 +259,17 @@ const toastsSaying = (words: RegExp): HTMLElement[] =>
   [...document.querySelectorAll<HTMLElement>('[data-work-toasts] [role="alert"]')].filter((each) =>
     words.test(each.textContent),
   );
+
+/** Another page of the same view: the history of these tests tells of a move back, not of a push. */
+const go = async ({ view }: Opened, path: string): Promise<void> => {
+  await act(async () => {
+    view.world.history.push(path);
+    view.world.history.push(`${path}&on`);
+    view.world.history.back();
+    await Promise.resolve();
+  });
+  await settle();
+};
 
 /** Writes and leaves the description, every try refused as stale, and closes the page's view of it. */
 const writeRefused = async (server: ReturnType<typeof aServer>, itemId: string): Promise<void> => {
@@ -653,30 +678,34 @@ describe('a text that gave way to somebody else’s (#2490)', () => {
     await done(server, first);
   });
 
-  test('taken while another save is out, and refused, it is offered again', async () => {
+  test('taken while the field’s save is out, it is in the field, and what was there is offered though that save lands', async () => {
     const server = aServer();
     const first = await givenWay(server);
     await person().type(first.field(), ' başka');
     server.mood = 'silent';
     await first.moveOn();
     fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
-    // Left again before the answer: what is asked for the field is not in the other's place.
-    await person().type(first.field(), ' daha');
+    expect(first.field().value).toBe(STORED + MINE);
     await first.moveOn();
-    server.mood = 'stale';
+    server.mood = 'takes';
     await server.answer();
     await settle();
-    expect(server.sent).toContain(STORED + MINE);
-    expect(first.field().value).toBe(`${THEIRS} başka daha`);
-    expect(offersIn(first.view)).toHaveLength(1);
-    server.mood = 'takes';
+    expect(server.sent).toEqual([STORED + MINE, `${THEIRS} başka`, STORED + MINE]);
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    const [offer, ...more] = offersIn(first.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain('Your other text for the description is kept here.');
+    expect(offer).toContain(`“${THEIRS} başka”`);
+    // And back again: each time the other one waits.
     fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
     await settle();
-    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    expect(first.field().value).toBe(`${THEIRS} başka`);
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} başka`);
+    expect(offersIn(first.view)[0]).toContain(`“${STORED}${MINE}”`);
     await done(server, first);
   });
 
-  test('over the limit, Use mine beside another text keeps it offered, and Copy gives that text', async () => {
+  test('over the limit, Use mine beside another text puts it in the field to be shortened, Copy gives it, and the other is offered', async () => {
     const long = 'ğ'.repeat(WORK_ITEM_BODY_MAX + 1);
     const server = aServer();
     server.mood = 'silent';
@@ -691,8 +720,9 @@ describe('a text that gave way to somebody else’s (#2490)', () => {
     fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
     await settle();
     expect(copiedFrom(must(toastsSaying(/limit|characters/i)[0]))).toEqual([long]);
+    expect(first.field().value === long).toBe(true);
     expect(offersIn(first.view)).toHaveLength(1);
-    expect(first.field().value).toBe(`${THEIRS} başka`);
+    expect(offersIn(first.view)[0]).toContain(`“${THEIRS} başka”`);
     await done(server, first);
   });
 
@@ -764,9 +794,13 @@ describe('a session that ends by itself, and the same person signing in again on
 });
 
 /** The offers of Use mine standing, each as the toast says it. */
+/** One taken away is drawn on while it leaves, and is not offered any more. */
+const isStanding = (part: Element): boolean => part.closest('.animate-work-toast-out') === null;
+
 const offersIn = (view: Opened['view']): string[] =>
   view
     .queryAllByRole('button', { name: 'Use mine' })
+    .filter(isStanding)
     .map((button) => button.closest('[data-toast]')?.textContent ?? '');
 
 describe('the panel closed and opened again while a description’s save is out (#2490)', () => {
@@ -884,16 +918,382 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     await done(server, first);
   });
 
-  test('Use mine refused while something else is being written is offered again: neither text is lost', async () => {
+  test('Use mine refused while something else was being written stays in the field, the other offered: neither is lost', async () => {
     const server = aServer();
     const first = await givenWay(server);
     await person().type(first.field(), ' başka');
     server.mood = 'stale';
     fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
     await settle();
-    expect(first.field().value).toBe(`${THEIRS} başka`);
+    expect(first.field().value).toBe(STORED + MINE);
     expect(offersIn(first.view)).toHaveLength(1);
+    expect(offersIn(first.view)[0]).toContain(`“${THEIRS} başka”`);
     server.mood = 'takes';
+    await done(server, first);
+  });
+
+  test('a text saved by leaving the field is offered once another is chosen over it', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} başka`);
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    await person().click(first.field());
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    expect(offersIn(first.view)).toHaveLength(1);
+    expect(offersIn(first.view)[0]).toContain(`“${THEIRS} başka”`);
+    await done(server, first);
+  });
+
+  test('chosen back and forth, one offer stands each time and leaving the field sends nothing', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    const [mine, other] = [STORED + MINE, `${THEIRS} başka`];
+    for (const [chosen, waiting] of [
+      [mine, other],
+      [other, mine],
+      [mine, other],
+    ] as const) {
+      fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+      await settle();
+      expect(first.field().value).toBe(chosen);
+      expect(server.bodyOf(id(6))).toBe(chosen);
+      const sent = server.sent.length;
+      await person().click(first.field());
+      await first.moveOn();
+      expect(server.sent).toHaveLength(sent);
+      const [offer, ...more] = offersIn(first.view);
+      expect(more).toEqual([]);
+      expect(offer).toContain(`“${waiting}”`);
+    }
+    await done(server, first);
+  });
+
+  test('somebody writing again while the other text waits is not written over: choosing it offers it again', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    await first.moveOn();
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    server.theirs(id(6), 'yine onların');
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe('yine onların');
+    expect(first.field().value).toBe('yine onların');
+    const offers = offersIn(first.view).join('\n');
+    expect(offers).toContain(`“${THEIRS} başka”`);
+    expect(offers).toContain(`“${STORED}${MINE}”`);
+    await done(server, first);
+    expect(server.bodyOf(id(6))).toBe('yine onların');
+  });
+
+  /** A text Use mine set aside is only closed or chosen: the Save button, pressed before or after, does not take it. */
+  test('chosen after Save was pressed over it, written further and set aside again, it outlives that save', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'silent';
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await person().type(first.field(), ' devam');
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    server.mood = 'takes';
+    await server.answer();
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} başka`);
+    const [offer, ...more] = offersIn(first.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain(`“${STORED}${MINE} devam”`);
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(`${STORED}${MINE} devam`);
+    await done(server, first);
+  });
+
+  test('Save pressed after Use mine, while a save is out, keeps the text never sent', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'silent';
+    await first.moveOn();
+    await person().type(first.field(), ' daha');
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    server.mood = 'takes';
+    await server.answer();
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    const [offer, ...more] = offersIn(first.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain(`“${THEIRS} başka daha”`);
+    await done(server, first);
+  });
+
+  test('Save pressed once the chosen text landed, the item not read back yet, keeps the one set aside', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.readable = false;
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    const [offer, ...more] = offersIn(first.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain(`“${THEIRS} başka”`);
+    server.readable = true;
+    await done(server, first);
+  });
+
+  test('a text refused for good is still offered once a later save of theirs lands', async () => {
+    const server = aServer();
+    server.mood = 'forbidden';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    // The right to edit comes back on the same page.
+    server.mood = 'takes';
+    await person().type(first.field(), ' sonra');
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(`${STORED} sonra`);
+    const [toast, ...more] = toastsSaying(/You can’t change this description any more/);
+    expect(more).toEqual([]);
+    expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
+    await done(server, first);
+  });
+
+  test('the same words refused twice are said once', async () => {
+    const server = aServer();
+    server.mood = 'forbidden';
+    const first = await open(server.api, id(6));
+    for (let time = 0; time < 2; time += 1) {
+      fireEvent.change(first.field(), { target: { value: STORED + MINE } });
+      await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+      await settle();
+    }
+    expect(server.sent).toHaveLength(2);
+    const said = toastsSaying(/You can’t change this description any more/);
+    expect(said.filter(isStanding)).toHaveLength(1);
+    await done(server, first);
+  });
+
+  test('a save that landed while the panel was shut is what the item opens on, before it is read again', async () => {
+    const server = aServer();
+    server.mood = 'silent';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    await go(first, itemPath(id(5)));
+    expect((await opened(first.view)).field().value).toBe(STORED);
+    server.mood = 'takes';
+    await server.answer();
+    const read = server.slowReads();
+    await go(first, itemPath(id(6)));
+    const again = await opened(first.view);
+    await person().type(again.field(), ' ve sonrası');
+    read();
+    await settle();
+    await again.moveOn();
+    // Written on from what they saved: nobody else's change, and nothing of it lost.
+    expect(offersIn(again.view)).toEqual([]);
+    expect(server.bodyOf(id(6))).toBe(`${STORED}${MINE} ve sonrası`);
+    await done(server, again);
+  });
+
+  test('a text of theirs saved once and offered again is kept by Save, though Use mine finds it offered already', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    await first.moveOn();
+    const saved = `${THEIRS} başka`;
+    const readAgain = async (): Promise<void> => {
+      await act(async () => {
+        await first.view.world.client.invalidateQueries();
+      });
+      await settle();
+    };
+    server.theirs(id(6), 'yine onların');
+    await readAgain();
+    // The same words again, and somebody else is first: offered as theirs taking their place.
+    await person().clear(first.field());
+    await person().type(first.field(), saved);
+    server.theirs(id(6), 'bir daha onların');
+    await first.moveOn();
+    expect(offersIn(first.view)).toHaveLength(2);
+    // Choosing the one written first, whose save over this text is the last that landed.
+    const oldest = first.view
+      .getAllByRole('button', { name: 'Use mine' })
+      .find((button) => button.closest('[data-toast]')?.textContent.includes(MINE.trim()));
+    fireEvent.click(must(oldest));
+    await settle();
+    await person().type(first.field(), ' ek');
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(offersIn(first.view).join('\n')).toContain(`“${saved}”`);
+    await done(server, first);
+  });
+
+  test('a text set aside, then typed again by hand and saved by shutting the panel, is offered no more', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(offersIn(first.view)).toHaveLength(1);
+    fireEvent.change(first.field(), { target: { value: `${THEIRS} başka` } });
+    await go(first, itemPath(id(5)));
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} başka`);
+    expect(offersIn(first.view).filter((each) => each.includes(`“${THEIRS} başka”`))).toEqual([]);
+    await done(server, first);
+  });
+
+  test('the session found over by the chosen text’s save, both are there for the same person again', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.who = null;
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    await sessionEnded(first, server);
+    expectNothingOffered();
+    first.view.world.client.removeQueries({ queryKey: keys.me });
+    const again = await signedInAs(first, server, 'ayse', id(6));
+    expect(again.field().value).toBe(STORED + MINE);
+    const [offer, ...more] = offersIn(again.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain(`“${THEIRS} başka”`);
+    await done(server, again);
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+  });
+
+  test('a text refused for good is offered to be copied again after the session ended and came back', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    server.mood = 'forbidden';
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    await sessionEnded(first, server);
+    expectNothingOffered();
+    first.view.world.client.removeQueries({ queryKey: keys.me });
+    await signedInAs(first, server, 'ayse', id(6));
+    const [toast, ...more] = toastsSaying(/You can’t change this description any more/);
+    expect(more).toEqual([]);
+    expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
+  });
+
+  test('a button of one of two offers is described by that offer’s words', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' ikinci');
+    server.theirs(id(6), 'yine onların');
+    await first.moveOn();
+    const described = (name: string): string[] =>
+      first.view
+        .getAllByRole('button', { name })
+        .map(
+          (button) =>
+            document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent ??
+            '',
+        );
+    for (const name of ['Use mine', 'Close']) {
+      const [one, two] = described(name).filter((words) => words !== '');
+      expect(one).toContain(`“${STORED}${MINE}”`);
+      expect(two).toContain(`“${THEIRS} ikinci”`);
+    }
+    await done(server, first);
+  });
+
+  test('a text of marks alone is shown as written, not called empty', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().click(first.field());
+    fireEvent.change(first.field(), { target: { value: '---' } });
+    server.theirs(id(6), 'yine onların');
+    await first.moveOn();
+    expect(offersIn(first.view).at(-1)).toContain('“---”');
+    await done(server, first);
+  });
+
+  test('two offers of one item say how each begins, without the marks of its writing and cut at the end', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().click(first.field());
+    fireEvent.change(first.field(), {
+      target: { value: `**Şişli** _kapısı_ ${'ölçü alındı, '.repeat(9)}` },
+    });
+    server.theirs(id(6), 'yine onların');
+    await first.moveOn();
+    const [one, two] = offersIn(first.view);
+    expect(one).toContain(`“${STORED}${MINE}”`);
+    expect(two).toContain(`“Şişli kapısı${' ölçü alındı,'.repeat(3)} ölçü…”`);
+    await done(server, first);
+  });
+
+  test('set aside while its save was out, and that refused for good, its offer turns from Use mine to Copy', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'silent';
+    await first.moveOn();
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(offersIn(first.view)).toHaveLength(1);
+    server.mood = 'forbidden';
+    await server.answer();
+    await settle();
+    expect(offersIn(first.view)).toHaveLength(0);
+    const kept = toastsSaying(/You can’t change this description any more/);
+    expect(kept.some(({ textContent }) => textContent.includes(`“${THEIRS} başka”`))).toBe(true);
+    await done(server, first);
+  });
+
+  test('an offer of a text of one long word shows its beginning, and one of no text says so', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    for (const [text, said] of [
+      ['ğü'.repeat(60), `“${'ğü'.repeat(30)}…”`],
+      ['', 'An empty description'],
+    ] as const) {
+      await person().click(first.field());
+      fireEvent.change(first.field(), { target: { value: text } });
+      server.theirs(id(6), `onların ${said}`);
+      await first.moveOn();
+      expect(offersIn(first.view).at(-1)).toContain(said);
+    }
+    await done(server, first);
+  });
+
+  test('refused for good, the text is still offered, to be copied as often as they like, until it is closed', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    server.mood = 'forbidden';
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(first.view.queryAllByRole('button', { name: 'Use mine' })).toHaveLength(0);
+    expect(first.field().value).toBe(THEIRS);
+    const refused = /You can’t change this description any more/;
+    const [toast, ...more] = toastsSaying(refused);
+    expect(more).toEqual([]);
+    expect(must(toast).textContent).toContain(`“${STORED}${MINE}”`);
+    expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
+    await settle();
+    const again = must(toastsSaying(refused).at(-1));
+    expect(copiedFrom(again)).toEqual([STORED + MINE]);
+    await settle();
+    fireEvent.click(
+      within(must(toastsSaying(refused).at(-1))).getByRole('button', { name: 'Close' }),
+    );
+    await waitFor(() => {
+      expect(toastsSaying(refused)).toHaveLength(0);
+    });
     await done(server, first);
   });
 });

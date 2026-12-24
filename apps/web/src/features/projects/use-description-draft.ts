@@ -75,13 +75,12 @@ export const useDescriptionDraft = ({
     writer.readBack();
   }, [writer, unsaved, item.body, item.bodyFormat, item.updatedAt]);
   // Leaving by closing the panel or opening another item unmounts the field without a blur: the latest text is left then.
-  useEffect(() => {
-    const hide = store.show();
-    return (): void => {
-      hide();
-      if (!latest.current.readOnly) writer.closed();
-    };
-  }, [store, writer]);
+  useEffect(
+    () => (): void => {
+      if (!latest.current.readOnly) writer.leave();
+    },
+    [writer],
+  );
 
   const field = fieldText(unsaved);
   return {

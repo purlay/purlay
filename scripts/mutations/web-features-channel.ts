@@ -13,9 +13,17 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
   {
     id: 'add-people-offered-in-a-direct-message',
     why: 'a third person is offered a place in a conversation between two',
-    file: 'apps/web/src/features/chat/channel/channel-header.tsx',
-    find: 'const canAdd = !direct && channel.state !== null;',
-    replace: 'const canAdd = channel.state !== null;',
+    file: 'apps/web/src/features/chat/channel/may-add-people.ts',
+    find: "channel.type !== 'direct_message' && ",
+    replace: '',
+    tests: ['apps/web/src/features/chat/channel/add-people.test.tsx'],
+  },
+  {
+    id: 'add-people-offered-to-a-guest',
+    why: 'a guest is offered what the server refuses them',
+    file: 'apps/web/src/features/chat/channel/may-add-people.ts',
+    find: " && access.kind !== 'guest'",
+    replace: '',
     tests: ['apps/web/src/features/chat/channel/add-people.test.tsx'],
   },
   {

@@ -745,6 +745,43 @@ const VIOLATIONS: readonly Violation[] = [
     source: `export const rows = [\n${'  1,\n'.repeat(readList().limits.lines)}];\n`,
     allowed: true,
   },
+  // A test waits for an event or moves a fake clock. (D-498)
+  ...(
+    [
+      [
+        'a unit test may not sleep',
+        'apps/web/src/__enforcement__.test.tsx',
+        'await Bun.sleep(50);',
+      ],
+      [
+        'a test helper may not sleep',
+        'apps/api/src/testing/__enforcement__.ts',
+        'await new Promise((resolve) => setTimeout(resolve, 100));',
+      ],
+      [
+        'a browser test may not wait a fixed time',
+        'apps/web/e2e/__enforcement__.e2e.ts',
+        'declare const page: { waitForTimeout: (ms: number) => Promise<void> };\nawait page.waitForTimeout(10);',
+      ],
+      [
+        'a test may not bound the time something took',
+        'packages/db/src/__enforcement__.test.ts',
+        "import { expect } from 'bun:test';\n\nconst started = performance.now();\nexpect(performance.now() - started).toBeLessThan(500);",
+      ],
+    ] as const
+  ).map(([what, path, source]) => ({
+    rule: `${what} (D-498)`,
+    ruleId: 'purlay/clock-wait',
+    path,
+    source: `${source}\n\nexport {};\n`,
+  })),
+  {
+    rule: 'a test may give a turn to something else for less than 50 ms (D-498)',
+    ruleId: 'purlay/clock-wait',
+    path: 'apps/web/src/__enforcement__.test.tsx',
+    source: 'await Bun.sleep(5);\n\nexport {};\n',
+    allowed: true,
+  },
   {
     rule: 'a screen may not import test-only code, which has no size limit (D-475)',
     ruleId: 'purlay/no-test-code-import',

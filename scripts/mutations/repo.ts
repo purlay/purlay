@@ -277,6 +277,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/dockerfile.test.ts'],
   },
   {
+    id: 'clock-wait-takes-a-disable',
+    why: 'a new wait on the clock is let through by a comment with an issue number, outside the list that only shrinks (D-498)',
+    file: 'eslint.config.mjs',
+    find: "rules.includes('purlay/clock-wait')",
+    replace: "rules.includes('purlay/no-such-rule')",
+    tests: ['scripts/escape-hatches.test.ts'],
+  },
+  {
     id: 'code-scan-runs-again-on-main',
     why: 'main analyses the commit the queue analysed a minute before, eight minutes a push (D-486)',
     file: '.github/workflows/codeql.yml',

@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
   {
+    id: 'account-step-unsaid-without-a-password',
+    why: 'a person without a password is not told that their second step is on, nor whom to ask (D-504)',
+    file: 'apps/web/src/features/settings/pages/account.tsx',
+    find: '{twoFactor && <TwoFactorWithoutPassword />}',
+    replace: '{false && <TwoFactorWithoutPassword />}',
+    tests: ['apps/web/src/features/settings/pages/account.test.tsx'],
+  },
+  {
     id: 'audit-filter-lists-every-action-whatever-runs',
     why: 'the audit page offers every action of every module the client knows, so a server that does not run projects invites a filter that can match nothing it does now (D-265)',
     file: 'apps/web/src/features/settings/pages/audit.tsx',

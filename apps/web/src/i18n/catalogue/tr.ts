@@ -4655,6 +4655,8 @@ export const tr = {
     'GitHub, Google ya da tek oturum açma ile girişte kod istenmez; o sağlayıcının kendi güvenliği geçerlidir.',
   'settings.account.twoFactor.required':
     'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor; bu yüzden açık kalır.',
+  'settings.account.twoFactor.noPassword':
+    'Bunu değiştirmek için parola gerekir ve bu hesabın parolası yok. Sunucunun yöneticisi sizin için kapatabilir.',
   'settings.account.twoFactor.status': 'Durum',
   'settings.account.twoFactor.on': 'Açık',
   'settings.account.twoFactor.off': 'Kapalı',

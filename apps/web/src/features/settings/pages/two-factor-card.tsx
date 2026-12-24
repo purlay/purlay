@@ -108,6 +108,27 @@ const BackupCodes = ({
   );
 };
 
+/**
+ * The step on, for an account that has no password, as single sign-on linked to it leaves one (D-481 §3). Every change
+ * asks for a password, so nothing is offered here, and the card says who can turn the step off.
+ */
+export const TwoFactorWithoutPassword = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <SettingsCard
+      title={t('settings.account.twoFactor.title')}
+      description={t('settings.account.twoFactor.otherWays')}
+    >
+      <SettingsRow
+        label={t('settings.account.twoFactor.status')}
+        description={t('settings.account.twoFactor.noPassword')}
+      >
+        <span className="text-label text-ink">{t('settings.account.twoFactor.on')}</span>
+      </SettingsRow>
+    </SettingsCard>
+  );
+};
+
 export const TwoFactorCard = ({
   email,
   enabled,

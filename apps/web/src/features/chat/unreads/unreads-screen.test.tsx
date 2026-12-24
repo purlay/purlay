@@ -9,7 +9,7 @@ import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
 import { ApiError } from '../../../data/errors';
-import { channelStateChanged } from '../../../data/cache';
+import { channelStateChanged, messageRevised } from '../../../data/cache';
 import { families } from '../../../data/keys';
 import {
   BOB,
@@ -609,6 +609,131 @@ describe('while a channel’s new messages are asked for again (#2560)', () => {
       expect(view.getByText('What is new here could not be loaded')).toBeDefined();
       expect(view.queryByText('Teslimat gecikti')).toBeNull();
     });
+
+  for (const [status, code] of [
+    [403, 'FORBIDDEN'],
+    [404, 'CHANNEL_NOT_FOUND'],
+  ] as const)
+    test(`what a refusal (${String(status)}) took away stays away when the next message’s read fails too`, async () => {
+      const { view, asked, moved } = await waitingCard();
+      await must(asked[0]).answer(['Teslimat gecikti']);
+      await moved(messageIdAt(1), 2);
+      await must(asked[1]).fail(new ApiError(status, code, 'closed'));
+      await moved(messageIdAt(1), 3);
+      expect(asked).toHaveLength(3);
+      expect(view.queryByText('Teslimat gecikti')).toBeNull();
+      await must(asked[2]).fail(new ApiError(500, 'INTERNAL', 'down'));
+      expect(view.queryByText('Teslimat gecikti')).toBeNull();
+      expect(view.queryByRole('button', { name: 'Mark read' })).toBeNull();
+      expect(view.getByText('What is new here could not be loaded')).toBeDefined();
+      await moved(messageIdAt(1), 4);
+      await must(asked[3]).answer(['Teslimat gecikti']);
+      expect(view.getByText('Teslimat gecikti')).toBeDefined();
+    });
+
+  test('a message deleted while the next read is out does not come back when that read fails', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti', 'Yanlış adres']);
+    await moved(messageIdAt(1), 3);
+    await act(async () => {
+      messageRevised(view.world.client, {
+        channelId: IDS.api,
+        messageId: messageIdAt(3),
+        parentId: null,
+        content: '',
+        editedAt: null,
+        deletedAt: '2026-11-07T12:00:00.000Z',
+        mentions: [],
+      });
+      await settle();
+    });
+    expect(view.queryByText('Yanlış adres')).toBeNull();
+    for (const one of asked.slice(1)) await one.fail(new ApiError(500, 'INTERNAL', 'down'));
+    expect(view.getByText('Teslimat gecikti')).toBeDefined();
+    expect(view.queryByText('Yanlış adres')).toBeNull();
+  });
+
+  test('Retry is busy while it waits and asks once; the row is an alert that is not said again', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    await must(asked[1]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    const said = view.getByRole('alert');
+    expect(said.textContent).toBe('What is new here could not be loaded');
+    const retry = view.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    await person().keyboard('{Enter}');
+    await person().keyboard('{Enter}');
+    retry.click();
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    expect(asked).toHaveLength(3);
+    await must(asked[2]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    expect(view.getByRole('alert') === said).toBe(true);
+    // Failed again, the press can be made again from where it was made.
+    expect(document.activeElement === retry).toBe(true);
+  });
+
+  test('Retry answered, the focus is on what stands where the row stood', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    await must(asked[1]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    view.getByRole('button', { name: 'Retry' }).focus();
+    await person().keyboard('{Enter}');
+    await must(asked[2]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    const line = must(view.getByText('Kamyon yolda').closest('li'));
+    expect(line.contains(document.activeElement)).toBe(true);
+  });
+
+  test('Retry with nothing shown keeps its row, busy, and the focus goes to the first message', async () => {
+    const { view, asked } = await waitingCard();
+    await must(asked[0]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    view.getByRole('button', { name: 'Retry' }).focus();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(view.getByRole('button', { name: 'Retry' }).getAttribute('aria-busy')).toBe('true');
+    await must(asked[1]).answer(['Teslimat gecikti']);
+    expect(view.getByText('Teslimat gecikti').closest('li')?.contains(document.activeElement)).toBe(
+      true,
+    );
+  });
+
+  test('Retry whose card is gone by the answer leaves the focus on the page’s name', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    view.getByRole('button', { name: 'Retry' }).focus();
+    await person().keyboard('{Enter}');
+    await moved(messageIdAt(2), 0);
+    expect(document.activeElement === view.getByRole('heading', { level: 1 })).toBe(true);
+  });
+
+  test('a focus that moved on while Retry waited is not taken back', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    await must(asked[1]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    await person().click(view.getByRole('button', { name: 'Retry' }));
+    const elsewhere = view.getByRole('button', { name: 'Mark read' });
+    elsewhere.focus();
+    await must(asked[2]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(document.activeElement === elsewhere).toBe(true);
+  });
+
+  test('a Retry the person left takes no focus when its row goes', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(1), 2);
+    await must(asked[1]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    const retry = view.getByRole('button', { name: 'Retry' });
+    act(() => {
+      retry.focus();
+      retry.blur();
+    });
+    await moved(messageIdAt(1), 3);
+    await must(asked[2]).answer(['Teslimat gecikti', 'Kamyon yolda']);
+    expect(view.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(document.activeElement === document.body).toBe(true);
+  });
 
   test('read elsewhere, what was shown is not kept for what is new past there', async () => {
     const { view, asked, moved } = await waitingCard();

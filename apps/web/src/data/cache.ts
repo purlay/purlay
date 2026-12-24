@@ -683,6 +683,15 @@ export const channelAdded = (client: QueryClient, channel: Channel): void => {
   void askAgainIfOnItsWay(client, key);
 };
 
+/**
+ * The server refused the person a channel: what All unreads kept of it goes, at every position, so no later failure of
+ * another kind shows it again; only an answer brings any back (#2560).
+ */
+export const unreadsRefused = (client: QueryClient, channelId: string): void => {
+  for (const query of client.getQueryCache().findAll({ queryKey: keys.unreadsFor(channelId) }))
+    query.setState({ data: undefined, error: null, status: 'pending' });
+};
+
 /** Delivery for these channels stopped. They leave the list and their messages leave the cache. */
 export const channelsRevoked = (client: QueryClient, channelIds: readonly string[]): void => {
   channelAccessRevoked(client, channelIds);

@@ -7,7 +7,17 @@
  *
  * On a database of its own: the library commits through its own connection.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from 'bun:test';
 import { hashPassword } from 'better-auth/crypto';
 import {
   cloneIntegrationDatabase,
@@ -175,6 +185,8 @@ interface Enrolled {
   readonly cookie: string;
   readonly key: Buffer;
   readonly backupCodes: readonly string[];
+  /** The app's code that turned the step on. */
+  readonly spent: string;
 }
 
 /** An account with two-step verification on, through the routes, and the session that turned it on. */
@@ -188,15 +200,11 @@ const anEnrolledAccount = async (server: Server, name: string): Promise<Enrolled
     backupCodes: string[];
   };
   const key = keyOf(totpURI);
-  const confirmed = await post(
-    server,
-    '/auth/two-factor/verify-totp',
-    { code: codeAt(key, now()) },
-    { cookie },
-  );
+  const spent = codeAt(key, now());
+  const confirmed = await post(server, '/auth/two-factor/verify-totp', { code: spent }, { cookie });
   expect(confirmed.status).toBe(200);
   expect(await enabled(user.userId)).toBe(true);
-  return { user, cookie, key, backupCodes };
+  return { user, cookie, key, backupCodes, spent };
 };
 
 /** The app's code of the next period, accepted already: the one of this period turned the step on. */
@@ -347,7 +355,7 @@ describe('integration: turning two-step verification on (D-236)', () => {
 describe('integration: signing in with the second step (D-236)', () => {
   test('a right password asks for the code and starts no session; a wrong code is refused, the right one signs in', async () => {
     const server = aServer();
-    const { user, key } = await anEnrolledAccount(server, 'tf-signin');
+    const { user, key, spent } = await anEnrolledAccount(server, 'tf-signin');
     const before = await sessionIds(user.userId);
     const challenge = await challenged(server, user);
     const attributes =
@@ -375,7 +383,7 @@ describe('integration: signing in with the second step (D-236)', () => {
     const used = await post(
       server,
       '/auth/two-factor/verify-totp',
-      { code: codeAt(key, now()) },
+      { code: spent },
       { cookie: challenge },
     );
     expect(used.status).toBe(401);
@@ -403,6 +411,53 @@ describe('integration: signing in with the second step (D-236)', () => {
     );
     expect(replayed.status).toBe(401);
     expect(await bodyOf(replayed)).toMatchObject({ code: 'INVALID_TWO_FACTOR_COOKIE' });
+  });
+
+  describe('at the turn of the half minute', () => {
+    const PERIOD_MS = 30_000;
+    let turn = 0;
+    beforeEach(() => {
+      turn = (Math.floor(now() / PERIOD_MS) + 1) * PERIOD_MS;
+    });
+    afterEach(() => {
+      setSystemTime();
+    });
+    const answer = async (server: Server, challenge: string, code: string): Promise<Response> =>
+      await post(server, '/auth/two-factor/verify-totp', { code }, { cookie: challenge });
+
+    test('a used code stays used on both sides of it, and the next one signs in', async () => {
+      const server = aServer();
+      setSystemTime(turn - 1);
+      const account = await anEnrolledAccount(server, 'tf-turn');
+      const challenge = await challenged(server, account.user);
+      for (const at of [turn - 1, turn, turn + PERIOD_MS - 1, turn + PERIOD_MS]) {
+        setSystemTime(at);
+        const used = await answer(server, challenge, account.spent);
+        expect([at - turn, used.status]).toEqual([at - turn, 401]);
+        expect(await bodyOf(used)).toMatchObject({ code: 'INVALID_CODE' });
+      }
+      expect((await answer(server, challenge, codeAt(account.key, now()))).status).toBe(200);
+    });
+
+    test('a code whose period comes within reach only as it is weighed is refused, and good a moment later', async () => {
+      const server = aServer();
+      setSystemTime(turn);
+      const account = await anEnrolledAccount(server, 'tf-early');
+      const challenge = await challenged(server, account.user);
+      const early = codeAt(account.key, turn, 1);
+      // Purlay reads the clock just before the turn, the library just after it.
+      const read = spyOn(systemClock, 'now').mockImplementation(() => new Date(turn - 1));
+      try {
+        const refused = await answer(server, challenge, early);
+        expect(refused.status).toBe(401);
+        expect(await bodyOf(refused)).toMatchObject({ code: 'INVALID_CODE' });
+      } finally {
+        read.mockRestore();
+      }
+      expect((await answer(server, challenge, early)).status).toBe(200);
+      const again = await challenged(server, account.user);
+      expect((await answer(server, again, early)).status).toBe(401);
+    });
   });
 
   test('without the challenge a code is nothing; a wrong password still says only that it is wrong', async () => {

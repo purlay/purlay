@@ -400,6 +400,7 @@ export const nativeAuthenticationEvidence = (
         .executeTakeFirst();
       if (factor === undefined) return;
       let counter: number | null = null;
+      let usedBefore = false;
       if (
         path === TOTP &&
         typeof body === 'object' &&
@@ -409,6 +410,7 @@ export const nativeAuthenticationEvidence = (
       ) {
         const secret = await authenticatorKey(context.secretConfig, factor.secret);
         counter = await matchingWorkspaceTotpCounter(secret, body.code, SESSION_CLOCK.now());
+        usedBefore = isUsedPeriod(factor.last_assurance_counter, counter);
       }
       round.nativeMfa = {
         userId,
@@ -418,7 +420,7 @@ export const nativeAuthenticationEvidence = (
         secret: factor.secret,
         method: path === TOTP ? 'totp' : 'recovery',
         counter,
-        usedBefore: isUsedPeriod(factor.last_assurance_counter, counter),
+        usedBefore,
       };
     },
     after: async (path, failed, madeSessionId): Promise<void> => {

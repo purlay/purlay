@@ -290,8 +290,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'evidence-counter-reused',
     why: 'One accepted native TOTP counter must not create a later MFA event on another session.',
     file: 'apps/api/src/modules/auth/authentication-evidence-native.ts',
-    find: 'usedBefore: isUsedPeriod(factor.last_assurance_counter, counter),',
-    replace: 'usedBefore: false,',
+    find: '        usedBefore = isUsedPeriod(factor.last_assurance_counter, counter);\n',
+    replace: '',
     tests: ['apps/api/src/modules/auth/authentication-evidence.integration.test.ts'],
   },
   {
@@ -1090,6 +1090,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: 'if (right === undefined) throw refusedCode(round);',
     replace: 'if (right === undefined) return;',
     tests: ['apps/api/src/ingress/http/second-step.integration.test.ts'],
+  },
+  {
+    id: 'second-step-code-of-no-period',
+    why: 'a code whose period comes within reach only as the library weighs it signs in and is not kept as used (D-504)',
+    file: 'apps/api/src/modules/auth/second-step-code.ts',
+    find: 'counter === null || (last !== null && BigInt(counter) <= BigInt(last));',
+    replace: 'counter !== null && last !== null && BigInt(counter) <= BigInt(last);',
+    tests: ['apps/api/src/ingress/http/two-factor.integration.test.ts'],
   },
   {
     id: 'second-step-code-used-twice',

@@ -62,11 +62,14 @@ export interface SecondFactor {
 export type RightCode =
   { readonly kind: 'app'; readonly counter: number } | { readonly kind: 'backup' };
 
-/** Whether the app's code of a period was used already: not past the last period that was. No period, no use. */
+/**
+ * Whether the app's code of a period counts as used: not past the last period that was, or of no period in reach. The
+ * library reads the clock again after this, so a code it would take there could not be kept as used.
+ */
 export const isUsedPeriod = (
   last: SecondFactor['last_assurance_counter'],
   counter: number | null,
-): boolean => counter !== null && last !== null && BigInt(counter) <= BigInt(last);
+): boolean => counter === null || (last !== null && BigInt(counter) <= BigInt(last));
 
 /** Whether `code` is one the person may use now; `undefined` for a wrong, an expired or a used one. */
 export const weighedCode = async (

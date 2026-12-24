@@ -54,6 +54,13 @@ The fixture in `rich-editor.test.tsx` queues one event per document, matching th
 [Selection API](https://w3c.github.io/selection-api/#selectionchange-event). The editor tests run
 with coverage on 1.44.0.
 
+**Amended 2026-12-24 (#2301): `prosemirror-view` moves to 1.45.0.** With that fixture in place the editor
+tests run with coverage on 1.45.0, all of them passing with no stack overflow, as they do on 1.44.0. The
+reason to hold the version back is gone; a newer release is taken like any other dependency, once the same
+run passes on it. One thing comes with it: where the browser is Safari, ProseMirror now hands no key handler
+an Enter within 200 ms of `compositionend`. `enter-after-composition.ts` hands on the real one (key code 13;
+the one an input method took is 229), so a dead key's letter followed quickly by Enter still sends.
+
 **Rejected — a component library with opinions** (a full design system package). It brings a visual
 identity that is not ours and a bundle we do not control, and the interface is the product's face.
 

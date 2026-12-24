@@ -1,5 +1,6 @@
 /** The default formatted editor uses real browser editing, selection, undo and IME events. */
 import { expect, test } from './fixtures';
+import type { ApiClient } from './support';
 import type { Locator, Page } from '@playwright/test';
 
 test.use({ sourceEditor: false });
@@ -482,6 +483,107 @@ test('IME candidate Enter never sends; a later Enter does', async ({ page, signI
       ).data.map((item) => item.content),
     )
     .toContain('日本語');
+});
+
+test.describe('Enter close behind a composition, where the browser says it is Safari', () => {
+  // ProseMirror goes by the vendor, and then hands on no Enter within 200 ms of `compositionend`.
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.' });
+    });
+  });
+
+  /** A composed letter, as a dead key ends one: the page's clock then stands `after` ms past its end. */
+  const compose = async (page: Page, after: number): Promise<void> => {
+    // The server's time, not a written one: what is sent afterwards is dated by this clock too.
+    const composed = Date.parse((await page.request.get('/api/me')).headers()['date'] ?? '');
+    await page.clock.setFixedTime(composed);
+    await rich(page).dispatchEvent('compositionstart', { data: '' });
+    await rich(page).dispatchEvent('compositionend', { data: 'â' });
+    // The composer lets go of the composition a turn later.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await page.clock.setFixedTime(composed + after);
+  };
+  const sent = async (
+    api: (persona: 'dogancan') => ApiClient,
+    channel: string,
+  ): Promise<string[]> =>
+    (
+      await api('dogancan').get<{ data: { content: string }[] }>(
+        `/api/channels/${channel}/messages`,
+      )
+    ).data.map((item) => item.content);
+
+  for (const after of [0, 100, 250]) {
+    test(`an Enter ${String(after)} ms after a composed letter sends once and leaves no line`, async ({
+      page,
+      signIn,
+      room,
+      api,
+    }) => {
+      const made = await room();
+      await signIn();
+      await page.goto(made.path);
+      await rich(page).fill('hâlâ');
+      await compose(page, after);
+      await rich(page).press('Enter');
+      await expect.poll(async () => await sent(api, made.id)).toEqual(['hâlâ']);
+      await expect(rich(page)).toHaveText('');
+      await expect(rich(page).locator(':scope > p')).toHaveCount(1);
+    });
+  }
+
+  test('the Enter that ends an IME composition never sends', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await room();
+    await signIn();
+    await page.goto(made.path);
+    await rich(page).fill('日本語');
+    await rich(page).dispatchEvent('compositionstart', { data: '' });
+    // WebKit ends the composition first, then reports the key that ended it, as 229.
+    await rich(page).evaluate((element) => {
+      const taken = { key: 'Enter', keyCode: 229 };
+      element.dispatchEvent(
+        new CompositionEvent('compositionend', { data: '日本語', bubbles: true }),
+      );
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { ...taken, bubbles: true, cancelable: true }),
+      );
+    });
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await rich(page).pressSequentially('です');
+    await rich(page).press('Enter');
+    await expect.poll(async () => await sent(api, made.id)).toEqual(['日本語です']);
+  });
+
+  test('a name is picked, and a list goes on, by an Enter close behind a composition', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    await signIn();
+    await page.goto(made.path);
+    await rich(page).pressSequentially('@ali');
+    await expect(page.getByRole('listbox', { name: 'People' })).toBeVisible();
+    await compose(page, 0);
+    await rich(page).press('Enter');
+    await expect(rich(page)).toHaveText('@alice ');
+    expect(await sent(api, made.id)).toEqual([]);
+    await rich(page).press('ControlOrMeta+a');
+    await rich(page).press('Backspace');
+    await rich(page).pressSequentially('- bir');
+    await compose(page, 0);
+    await rich(page).press('Shift+Enter');
+    await rich(page).pressSequentially('iki');
+    await expect(rich(page).locator('li')).toHaveText(['bir', 'iki']);
+  });
 });
 
 test('long formatted drafts fit a narrow screen and remain accessible @look', async ({

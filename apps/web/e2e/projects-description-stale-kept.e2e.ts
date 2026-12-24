@@ -38,7 +38,7 @@ const closeOnRefused = async (
     signIn,
     tenant,
   }: {
-    readonly api: (persona: 'dogancan' | 'carol') => ApiClient;
+    readonly api: (persona: 'dogancan' | 'alice' | 'carol') => ApiClient;
     readonly signIn: () => Promise<void>;
     readonly tenant: { readonly workspaceId: string; readonly slug: string };
   },
@@ -122,20 +122,30 @@ test('a kept description never goes over one somebody wrote since: theirs stands
   await expect.poll(stored).toBe(MINE);
 });
 
-test('a description that gave way to somebody else’s is offered until it is closed, and goes with the person who wrote it', async ({
-  page,
-  signIn,
-  api,
-  tenant,
-}) => {
+interface Conflict {
+  readonly panel: Locator;
+  readonly description: Locator;
+  /** The toast that holds the person's text. */
+  readonly offer: Locator;
+  readonly stored: () => Promise<string>;
+  /** The person's description saved just after somebody else's, which is shown in its place. */
+  readonly giveWay: (theirs: string) => Promise<void>;
+}
+
+/** An item open in its panel, beside `others` on the List. */
+const openForConflict = async (
+  page: Page,
+  { api, signIn, tenant }: Parameters<typeof closeOnRefused>[1],
+  others: readonly string[] = [],
+): Promise<Conflict> => {
   const owner = api('dogancan');
   const name = uniqueName('Bekleyen açıklama');
   const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
-  const task = await addItem(owner, tenant.workspaceId, made.detail.id, TITLE, {
-    parentId: made.stages[0]?.id,
-  });
+  const add = (title: string): ReturnType<typeof addItem> =>
+    addItem(owner, tenant.workspaceId, made.detail.id, title, { parentId: made.stages[0]?.id });
+  const task = await add(TITLE);
+  for (const other of others) await add(other);
   const path = `/api/workspaces/${tenant.workspaceId}/work-items/${task.id}`;
-  const stored = async (): Promise<string> => (await owner.get<{ body: string }>(path)).body;
   // The description somebody else writes just before the person's own save is taken.
   let theirs: string | null = null;
   await page.route(`**${path}`, async (route) => {
@@ -146,7 +156,6 @@ test('a description that gave way to somebody else’s is offered until it is cl
     }
     await route.fallback();
   });
-  await page.clock.install();
   await signIn();
   await page.goto(`${made.path}?item=${task.id}`);
   await projectReady(page, name);
@@ -155,16 +164,36 @@ test('a description that gave way to somebody else’s is offered until it is cl
   const offer = page
     .locator('[data-work-toasts] > div')
     .filter({ has: page.getByRole('button', { name: 'Use mine' }) });
-  const giveWay = async (written: string): Promise<void> => {
-    theirs = written;
-    await description.click();
-    await expect(description).toHaveAttribute('contenteditable', 'true');
-    await expect(description).toBeFocused();
-    await page.keyboard.type(MINE);
-    await panel.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(offer).toBeVisible();
-    await expect(description).toHaveText(written);
+  return {
+    panel,
+    description,
+    offer,
+    stored: async () => (await owner.get<{ body: string }>(path)).body,
+    giveWay: async (written): Promise<void> => {
+      theirs = written;
+      await description.click();
+      await expect(description).toHaveAttribute('contenteditable', 'true');
+      await expect(description).toBeFocused();
+      await page.keyboard.type(MINE);
+      await panel.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(offer).toBeVisible();
+      await expect(description).toHaveText(written);
+    },
   };
+};
+
+test('a description that gave way to somebody else’s is offered until it is closed, and goes with the person who wrote it', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  await page.clock.install();
+  const { description, offer, stored, giveWay } = await openForConflict(page, {
+    api,
+    signIn,
+    tenant,
+  });
 
   await giveWay('onların sözü');
   await expect(offer).toContainText(`· ${TITLE}`);
@@ -189,6 +218,59 @@ test('a description that gave way to somebody else’s is offered until it is cl
   await expect(page.locator('html')).toHaveAttribute('data-same-page', 'yes');
   expect(await stored()).toBe('yine onların');
 });
+
+for (const [width, height, undos] of [
+  // Room for one, and too low for what is drawn: the offer is what goes under the foot, until the others have gone.
+  [360, 180, 1],
+  [390, 400, 2],
+  [1440, 900, 2],
+] as const)
+  test(`at ${String(width)} by ${String(height)} an offer takes no place from what comes after it, nor is it thrown away`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const others = ['Raf sistemi', 'Zemin etüdü', 'Işık ölçümü'];
+    await page.setViewportSize({ width, height: 844 });
+    const { panel, offer, stored, giveWay } = await openForConflict(
+      page,
+      { api, signIn, tenant },
+      others,
+    );
+    await giveWay('onların sözü');
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width, height });
+    const passing = page
+      .locator('[data-work-toasts] [data-toast]:not(.animate-work-toast-out)')
+      .filter({ hasNotText: 'Use mine' });
+    // The number of a status, on the row with the focus: its toast has the Undo.
+    const change = async (title: string): Promise<void> => {
+      await itemRow(page, title).focus();
+      await page.keyboard.press('4');
+    };
+    for (const title of others.slice(0, undos)) await change(title);
+    await expect(passing.getByRole('button', { name: 'Undo' })).toHaveCount(undos);
+
+    await page.route('**/work-items/*', async (route) => {
+      if (route.request().method() === 'PATCH') await route.fulfill({ status: 500, json: {} });
+      else await route.fallback();
+    });
+    await change('Işık ölçümü');
+    await expect(passing).toHaveCount(undos + 1);
+    await expect(page.locator('[data-work-toasts] [role="alert"]')).toHaveCount(1);
+    await expect(offer).toHaveCount(1);
+    for (const toast of await passing.all()) await expect(toast).toBeInViewport({ ratio: 1 });
+    if (undos > 1) await expect(offer).toBeInViewport({ ratio: 1 });
+
+    const close = offer.getByRole('button', { name: 'Close' });
+    await close.focus();
+    await page.keyboard.press('Enter');
+    await expect(offer).toHaveCount(0);
+    await expect(itemRow(page, 'Işık ölçümü')).toBeFocused();
+    expect(await stored()).toBe('onların sözü');
+  });
 
 for (const back of ['dogancan', 'carol'] as const)
   test(`a kept description when the session ends by itself and ${back === 'dogancan' ? 'the same person comes back: it is there' : 'another person signs in: nothing of it is'}`, async ({

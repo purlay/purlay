@@ -635,6 +635,59 @@ describe('a stack with little room', () => {
     expect(waiting()).toEqual(['Deleted', 'One', 'Two', 'Three']);
   });
 
+  describe('beside one that waits for the person', () => {
+    const offer = { ...undo, closeLabel: 'Close' };
+
+    test('it takes no place: the next is drawn beside it, before it or after', () => {
+      const { store, drawn, waiting } = low(1);
+      store.getState().show({ message: 'Theirs', ...offer });
+      store.getState().show({ message: 'Moved', ...undo });
+      store.getState().show({ message: 'Next' });
+      expect([drawn(), waiting()]).toEqual([['Theirs', 'Moved'], ['Next']]);
+      store.getState().clear();
+      store.getState().show({ message: 'Moved', ...undo });
+      store.getState().show({ message: 'Next' });
+      store.getState().show({ message: 'Theirs', ...offer });
+      expect([drawn(), waiting()]).toEqual([['Moved', 'Theirs'], ['Next']]);
+    });
+
+    test('a second one waits for the first, unmissed, and keeps no other waiting', () => {
+      const { store, drawn, waiting } = low(1);
+      const first = store.getState().show({ message: 'Theirs', closeLabel: 'Close' });
+      store.getState().show({ message: 'Theirs too', closeLabel: 'Close' });
+      for (const message of ['One', 'Two', 'Three', 'Four', 'Five'])
+        store.getState().show({ message });
+      expect([drawn(), waiting()]).toEqual([
+        ['Theirs', 'One'],
+        ['Theirs too', 'Three', 'Four', 'Five'],
+      ]);
+      store.getState().dismiss(first);
+      expect(drawn()).toEqual(['One', 'Theirs too']);
+    });
+
+    test('errors neither wait for it nor take it away, and three of them stand beside it', () => {
+      const { store, drawn } = low(1);
+      store.getState().show({ message: 'Theirs', closeLabel: 'Close' });
+      for (const message of ['One', 'Two', 'Three'])
+        store.getState().show({ message, tone: 'error' });
+      expect(drawn()).toEqual(['Theirs', 'One', 'Two', 'Three']);
+      store.getState().show({ message: 'Four', tone: 'error' });
+      expect(drawn()).toEqual(['Theirs', 'Two', 'Three', 'Four']);
+    });
+
+    test('nor does a menu that covered them, and it has no time to run once the menu has gone', () => {
+      const { store, clock, drawn } = low(1);
+      store.getState().show({ message: 'Theirs', closeLabel: 'Close' });
+      store.getState().hold(true);
+      for (const message of ['One', 'Two', 'Three', 'Four'])
+        store.getState().show({ message, tone: 'error' });
+      store.getState().hold(false);
+      expect(drawn()).toEqual(['Theirs', 'Two', 'Three', 'Four']);
+      clock.advance(60_000);
+      expect(drawn()).toEqual(['Theirs']);
+    });
+  });
+
   test('one waiting is replaced where it waits, put away by its id, and gone with the rest', () => {
     const { store, clock, drawn, waiting } = low(1);
     store.getState().show({ message: 'Drawn' });

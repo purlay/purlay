@@ -15,7 +15,8 @@
  *
  * **One that is drawn stays until its time is up or it is put away; one there is no room for waits its turn** (D-494): not drawn,
  * so not said, its time not begun. An error waits for nothing; where room is counted, no more than `TOASTS_MAX` are drawn for
- * all that, the oldest going.
+ * all that, the oldest going. One that waits for the person (`closeLabel`) stands beside them all: it is not counted, never goes
+ * for another, and only another of its kind waits for it (#2490).
  *
  * No library: this is a list in a store, a timer per entry and a region. The timer
  * is an argument (`Schedule`, the realtime client's own type) so a test advances
@@ -100,10 +101,15 @@ export interface Toast {
 const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>
   label === undefined || run === undefined ? null : { label, run };
 
+/** It waits for the person: no time, no maximum and no error takes it away, and it takes no place from those that pass. */
+export const waitsForPerson = ({ closeLabel }: Toast): boolean => closeLabel !== undefined;
+const passes = (toast: Toast): boolean => !waitsForPerson(toast);
+
 /** How many that can be missed wait: the newest. One with an action (an Undo) is not dropped before it was seen. */
 const WAITING_MAX = 3;
 /** Plain words, or a message the inbox keeps too. */
-const canBeMissed = ({ action, opens }: Toast): boolean => action === null || opens === true;
+const canBeMissed = (toast: Toast): boolean =>
+  passes(toast) && (toast.action === null || toast.opens === true);
 const newestWaiting = (waiting: readonly Toast[]): readonly Toast[] => {
   const dropped = waiting.filter(canBeMissed).slice(0, -WAITING_MAX);
   return waiting.filter((toast) => !dropped.includes(toast));
@@ -168,7 +174,7 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
       const toast = get().toasts.find((candidate) => candidate.id === id);
       if (toast === undefined || paused.has(id)) return;
       // It waits to be closed: no time takes it away.
-      if (toast.closeLabel !== undefined) return;
+      if (waitsForPerson(toast)) return;
       timers.set(
         id,
         schedule(() => {
@@ -176,12 +182,15 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         }, toast.durationMs),
       );
     };
+    /** Each kind has the room to itself: one that waits for the person would keep every Undo after it waiting unseen. */
+    const hasRoom = (toast: Toast): boolean =>
+      get().toasts.filter((drawn) => waitsForPerson(drawn) === waitsForPerson(toast)).length < room;
     const fillRoom = (): void => {
       for (;;) {
         const { toasts, waiting } = get();
-        const [first, ...others] = waiting;
-        if (first === undefined || toasts.length >= room) return;
-        set({ toasts: [...toasts, first], waiting: others });
+        const first = waiting.find(hasRoom);
+        if (first === undefined) return;
+        set({ toasts: [...toasts, first], waiting: waiting.filter((toast) => toast !== first) });
         start(first.id);
       }
     };
@@ -192,9 +201,9 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
     const makeWay = (mayGo: (toast: Toast) => boolean): void => {
       if (room === Infinity || allHeld) return;
       for (;;) {
-        const { toasts } = get();
-        const oldest = toasts.find((toast) => mayGo(toast) && !paused.has(toast.id));
-        if (toasts.length <= TOASTS_MAX || oldest === undefined) return;
+        const passing = get().toasts.filter(passes);
+        const oldest = passing.find((toast) => mayGo(toast) && !paused.has(toast.id));
+        if (passing.length <= TOASTS_MAX || oldest === undefined) return;
         get().dismiss(oldest.id);
       }
     };

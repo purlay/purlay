@@ -347,6 +347,44 @@ describe('what it shows', () => {
     expect(storage.items.get('purlay.composerFormatting')).toBe('false');
   });
 
+  test('the formatting row is one choice for every composer on the page (D-500)', async () => {
+    const storage = drafted('');
+    const above = await mount({ storage });
+    const below = await mount({ storage, props: { channelId: IDS.deploys } });
+    const toggleOf = ({ view }: Mounted): HTMLElement =>
+      within(view.container).getByRole('button', { name: 'Formatting' });
+    const drawn = (): (string | null)[] =>
+      [above, below].map((composer) => toggleOf(composer).getAttribute('aria-expanded'));
+    expect(drawn()).toEqual(['false', 'false']);
+    await below.user.click(toggleOf(below));
+    expect(drawn()).toEqual(['true', 'true']);
+    await above.user.click(toggleOf(above));
+    expect(drawn()).toEqual(['false', 'false']);
+  });
+
+  test('a browser that keeps nothing still opens and closes the formatting row (D-500)', async () => {
+    const kept = drafted('');
+    const storage: DraftStorage = {
+      getItem: (key) => kept.getItem(key),
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: (key) => {
+        kept.removeItem(key);
+      },
+      key: (index) => kept.key(index),
+      get length() {
+        return kept.length;
+      },
+    };
+    const { view, user } = await mount({ storage });
+    const toggle = view.getByRole('button', { name: 'Formatting' });
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   test('a row closed with the focus inside it hands the focus to its button (D-500)', async () => {
     const { view } = await mount();
     const toggle = view.getByRole('button', { name: 'Formatting' });

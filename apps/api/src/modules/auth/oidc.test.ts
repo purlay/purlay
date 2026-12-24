@@ -332,6 +332,13 @@ describe('the token, believed whole or not at all', () => {
     expect((await signingIn(ada, { claims: { azp: 'another-client' } })).identity).toBeNull();
   });
 
+  test('the audience has to be named and be this client, alone or in a list', async () => {
+    // A null claim is one the stub leaves out.
+    expect((await signingIn(ada, { claims: { aud: null } })).identity).toBeNull();
+    expect((await signingIn(ada, { claims: { aud: ['purlay-client'] } })).identity).not.toBeNull();
+    expect((await signingIn(ada, { claims: { aud: ['another-client'] } })).identity).toBeNull();
+  });
+
   test('a refusal is by the name of the check, in the log, with no token, no claim and no address', async () => {
     const { lines, identity } = await signingIn(ada, { claims: { aud: 'another-client' } });
     expect(identity).toBeNull();

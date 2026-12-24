@@ -485,6 +485,146 @@ describe('integration: changing the password (D-179 §4)', () => {
   });
 });
 
+describe('integration: the caller is the session’s, however the cookie is written (D-179 §4)', () => {
+  const NEXT = 'a longer engine of 1844';
+  const valueOf = (cookie: string): string => cookie.slice(SESSION_COOKIE.length + 1);
+  const WRITTEN: readonly (readonly [string, (cookie: string) => string])[] = [
+    ['form 1', (cookie): string => cookie],
+    ['form 2', (cookie): string => `${SESSION_COOKIE}="${valueOf(cookie)}"`],
+    ['form 3', (cookie): string => decodeURIComponent(cookie)],
+    [
+      'form 4',
+      (cookie): string => ` ${SESSION_COOKIE} = "${valueOf(cookie).replaceAll('.', '%2E')}" `,
+    ],
+    ['form 5', (cookie): string => `flag; a=1; b="2"; ${cookie}`],
+    ['form 6', (cookie): string => `${cookie}; ${SESSION_COOKIE}=another`],
+  ];
+
+  const signedIn = async (server: Server, name: string): Promise<[TestUser, string]> => {
+    const user = await aPasswordAccount(name);
+    const cookie = sessionCookieOf(await signIn(server, user.email, PASSWORD, aClient()));
+    if (cookie === undefined) throw new Error('no session was opened');
+    return [user, cookie];
+  };
+
+  const change = async (
+    server: Server,
+    cookie: string,
+    client: string,
+    currentPassword: string,
+    newPassword = NEXT,
+    path = '/change-password',
+  ): Promise<Response> =>
+    await post(server, path, { currentPassword, newPassword }, { client, cookie });
+
+  for (const [how, written] of WRITTEN) {
+    test(`${how}: a change of password follows its rules`, async () => {
+      const server = aServer();
+      const [user, set] = await signedIn(server, 'written');
+      const cookie = written(set);
+      const client = aClient();
+
+      const weak = await change(server, cookie, client, PASSWORD, user.email);
+      expect([weak.status, await codeOf(weak)]).toEqual([400, 'PASSWORD_TOO_WEAK']);
+
+      const other = sessionCookieOf(await signIn(server, user.email, PASSWORD, aClient()));
+      expect((await change(server, cookie, client, PASSWORD)).status).toBe(200);
+      expect(
+        await sessionFromHeaders(server.auth, new Headers({ cookie: other ?? '' })),
+      ).toBeUndefined();
+      expect((await sessionFromHeaders(server.auth, new Headers({ cookie })))?.userId).toBe(
+        user.userId,
+      );
+
+      for (let n = 0; n < PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT; n += 1) {
+        expect((await change(server, cookie, client, `wrong ${String(n)}`)).status).toBe(400);
+      }
+      expect((await change(server, cookie, client, 'wrong again')).status).toBe(429);
+    });
+  }
+
+  test('a cookie that names no session of its own is nobody’s: every route that needs a caller is a 401, and nothing is counted', async () => {
+    const server = aServer();
+    const [user, set] = await signedIn(server, 'nobody');
+    const [token = ''] = decodeURIComponent(valueOf(set)).split('.');
+    const [, expired] = await signedIn(server, 'long-gone');
+    await db
+      .updateTable('sessions')
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where('user_id', '<>', user.userId)
+      .execute();
+    await sql`delete from rate_limits`.execute(db);
+    // Not the password, so that the answer is the session’s alone.
+    const body = { password: 'not it', currentPassword: 'not it', newPassword: NEXT };
+    for (const cookie of [
+      undefined,
+      `${SESSION_COOKIE}=`,
+      `${SESSION_COOKIE}=""`,
+      `${SESSION_COOKIE}=%E0%A4%A`,
+      `${SESSION_COOKIE}=${token}`,
+      `${SESSION_COOKIE}=${token}.${'A'.repeat(43)}%3D`,
+      expired,
+    ]) {
+      for (const path of [
+        '/change-password',
+        '/two-factor/enable',
+        '/two-factor/disable',
+        '/two-factor/generate-backup-codes',
+      ]) {
+        const refused = await post(server, path, body, {
+          client: aClient(),
+          ...(cookie === undefined ? {} : { cookie }),
+        });
+        expect([path, refused.status, await codeOf(refused)]).toEqual([path, 401, 'UNAUTHORIZED']);
+      }
+    }
+    const counted = await db
+      .selectFrom('rate_limits')
+      .select('key')
+      .where('key', 'like', 'purlay:password:%')
+      .execute();
+    expect(counted).toEqual([]);
+  });
+
+  test('however its path is spelt, a change of password is the one route, or none', async () => {
+    const server = aServer();
+    const [user, cookie] = await signedIn(server, 'spelt');
+    const answers: Record<string, unknown> = {};
+    for (const path of [
+      '/change-password',
+      '/./change-password',
+      '/x/../change-password',
+      '/sign-in/../change-password',
+      '/change-password?x=/sign-in/email',
+      '/change%2Dpassword',
+      '/%63hange-password',
+      '/Change-Password',
+      '/change-password/',
+      '//change-password',
+      '/change-password;a=1',
+      '/sign-in/..%2Fchange-password',
+    ]) {
+      const answered = await change(server, cookie, aClient(), PASSWORD, user.email, path);
+      answers[path] = answered.status === 404 ? 404 : [answered.status, await codeOf(answered)];
+    }
+    const weighed = [400, 'PASSWORD_TOO_WEAK'];
+    expect(answers).toEqual({
+      '/change-password': weighed,
+      '/./change-password': weighed,
+      '/x/../change-password': weighed,
+      '/sign-in/../change-password': weighed,
+      '/change-password?x=/sign-in/email': weighed,
+      '/change%2Dpassword': 404,
+      '/%63hange-password': 404,
+      '/Change-Password': 404,
+      '/change-password/': 404,
+      '//change-password': 404,
+      '/change-password;a=1': 404,
+      '/sign-in/..%2Fchange-password': 404,
+    });
+  });
+});
+
 describe('integration: the throttle counts a network, not a host (D-179 §4)', () => {
   test('hosts inside one IPv6 /64 share the address’s budget: the eleventh rotated host is refused', async () => {
     const server = aServer();

@@ -3,7 +3,12 @@ import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { makeSignature } from 'better-auth/crypto';
 import { sql, sessionTokenDigest, type Executor } from '@purlay/db';
 import { liveCompanySessionProof } from '../../platform/company-session';
-import { COMPANY_SESSION_COOKIE, SESSION_COOKIE, readCookie } from '../../platform/cookies';
+import {
+  COMPANY_SESSION_COOKIE,
+  SESSION_COOKIE,
+  readCookie,
+  withoutCookies,
+} from '../../platform/cookies';
 import { systemClock } from '../../platform/clock';
 
 export interface SessionAuthority {
@@ -80,14 +85,10 @@ export const companySessionCookies = (
   const independentHeaders = (headers: Headers): Headers => {
     if (readCookie(headers.get('cookie'), COMPANY_SESSION_COOKIE) === undefined) return headers;
     const next = new Headers(headers);
-    const remaining = (headers.get('cookie') ?? '')
-      .split(';')
-      .map((part) => part.trim())
-      .filter(
-        (part) =>
-          !part.startsWith(`${SESSION_COOKIE}=`) && !part.startsWith(`${COMPANY_SESSION_COOKIE}=`),
-      );
-    next.set('cookie', remaining.join('; '));
+    next.set(
+      'cookie',
+      withoutCookies(headers.get('cookie'), [SESSION_COOKIE, COMPANY_SESSION_COOKIE]),
+    );
     return next;
   };
   const nativeHeaders = async (headers: Headers): Promise<Headers | undefined> => {
@@ -117,17 +118,14 @@ export const companySessionCookies = (
     if (row === undefined || (row.directory_id === null ? !companyValid : !directoryValid))
       return undefined;
     const next = new Headers(headers);
-    const others = (headers.get('cookie') ?? '')
-      .split(';')
-      .map((part) => part.trim())
-      .filter((part) => !part.startsWith(`${SESSION_COOKIE}=`));
-    // Native uses the original cookie name, but library credential guards still require the
-    // authenticated company marker after translating its MAC for the private SDK call.
-    if (explicit === undefined) others.push(`${COMPANY_SESSION_COOKIE}=${presented}`);
-    next.set(
-      'cookie',
-      [...others, `${SESSION_COOKIE}=${await sign(decoded.token, secret)}`].join('; '),
-    );
+    const others = withoutCookies(headers.get('cookie'), [SESSION_COOKIE, COMPANY_SESSION_COOKIE]);
+    // The two names are this bridge's alone: the session under the library's MAC, and beside it the company
+    // marker its credential guards require, whichever of the two the client sent it under.
+    const bridged = [
+      `${COMPANY_SESSION_COOKIE}=${presented}`,
+      `${SESSION_COOKIE}=${await sign(decoded.token, secret)}`,
+    ];
+    next.set('cookie', (others === '' ? bridged : [others, ...bridged]).join('; '));
     return next;
   };
   const publicResponse = async (

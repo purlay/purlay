@@ -59,6 +59,7 @@ import { useRunsIfAny, useSession } from '../../session/session';
 import { lastOwnMessage, useEditing } from '../messages/editing';
 import { cn } from '../../../ui/cn';
 import { lateFocus } from '../../../ui/focus-home';
+import { pageKeepsFocus } from '../../../ui/main';
 import { IconButton } from '../../../ui/icon-button';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -295,9 +296,11 @@ const Inner = ({
 
   // The formatted editor is a chunk of its own: when it comes, the person may have gone on.
   const [mayFocusLate] = useState(lateFocus);
+  // The whole box may be late as well: the channel's list was still loading when the navigation gave the page the focus.
+  const [cameLate] = useState(pageKeepsFocus);
   useEffect(() => {
-    if (autoFocus) field.current?.focus();
-  }, [autoFocus]);
+    if (autoFocus && !cameLate) field.current?.focus();
+  }, [autoFocus, cameLate]);
 
   useEffect(() => {
     if (caret.current !== null) {

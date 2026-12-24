@@ -48,6 +48,12 @@ export const keepFocusFor: { current: string | null } = { current: null };
  */
 export const fieldFocusFor: { current: string | null } = { current: null };
 
+/** The address at which the page has the focus rather than a field of its own, as `takeFocus` last decided it. */
+let pageKeepsFocusAt: string | null = null;
+
+/** Whether a navigation gave this page the focus over its fields (#697): one that comes later does not take it either. */
+export const pageKeepsFocus = (): boolean => pageKeepsFocusAt === window.location.pathname;
+
 /** On a heading a page focuses as what it opened: `takeFocus` leaves the focus there. */
 export const KEEPS_FOCUS = 'data-keeps-focus';
 
@@ -63,6 +69,7 @@ export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void =
   keepFocusFor.current = null;
   const fieldAsked = fieldFocusFor.current === window.location.pathname;
   if (!fieldAsked) fieldFocusFor.current = null;
+  pageKeepsFocusAt = keepsField || fieldAsked ? null : window.location.pathname;
   if (main === null) return;
   if (kept !== null && kept === window.location.pathname) return;
   const current = document.activeElement;

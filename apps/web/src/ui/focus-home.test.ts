@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../testing/dom';
 import { expectFocusOn } from '../testing/focus';
 import { focusHome, lateFocus, openerOf, rememberHome } from './focus-home';
-import { MAIN_ID } from './main';
+import { fieldFocusFor, MAIN_ID, takeFocus } from './main';
 
 installDom();
 
@@ -114,6 +114,23 @@ describe('lateFocus', () => {
     byId('link').blur();
     expect(mayTake()).toBe(true);
     byId(MAIN_ID).focus();
+    expect(mayTake()).toBe(true);
+  });
+
+  test('is not taken where a navigation gave the page the focus over its fields, until the next one that does not', () => {
+    document.body.innerHTML = page;
+    const mayTake = lateFocus();
+    takeFocus(byId(MAIN_ID), false);
+    expect(mayTake()).toBe(false);
+    byId(MAIN_ID).blur();
+    expect(mayTake()).toBe(false);
+    // A channel just made asks for its field there.
+    fieldFocusFor.current = window.location.pathname;
+    takeFocus(byId(MAIN_ID), false);
+    expect(mayTake()).toBe(true);
+    fieldFocusFor.current = null;
+    takeFocus(byId(MAIN_ID), false);
+    takeFocus(byId(MAIN_ID), true);
     expect(mayTake()).toBe(true);
   });
 

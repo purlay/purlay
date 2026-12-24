@@ -1302,7 +1302,8 @@ next wait their turn, but for an error, of which a stack shows three at most; th
 the field with the focus is never under one.
 
 **What comes late takes the focus only from where it was left** (`ui/focus-home.ts`): a closing dialog gives it back to its opener, and a
-message box whose editor has just loaded takes it, only while the person has not gone on to something else.
+message box whose editor has just loaded takes it, only while the person has not gone on to something else. On a phone a navigation leaves it on the page (#697), however late
+the message box comes; a channel just made is the one exception.
 
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the

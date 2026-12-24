@@ -5,7 +5,7 @@
  * the next window) keeps it. So a dialog that closes gives the focus back only while nothing else has taken it (`focusHome`), and
  * an editor that arrives takes it only if the person is where they were when it was asked for (`lateFocus`).
  */
-import { MAIN_ID } from './main';
+import { MAIN_ID, pageKeepsFocus } from './main';
 
 /** Where each open dialog sends the focus as it closes, for the dialog it hands on to. */
 const homes = new WeakMap<Element, () => boolean>();
@@ -60,11 +60,13 @@ export const rememberHome = (dialog: Element, goHome: () => boolean): void => {
 
 /**
  * Asked as something that will want the focus begins to load; answers, once it is there, whether it may have it: the focus is
- * where it was, nowhere, or on the page itself, where a navigation puts it meanwhile.
+ * where it was, nowhere, or on the page itself, where a navigation puts it meanwhile. Not where that navigation gave the page the
+ * focus over its fields, as on a phone.
  */
 export const lateFocus = (): (() => boolean) => {
   const from = document.activeElement;
   return () => {
+    if (pageKeepsFocus()) return false;
     const now = document.activeElement;
     return isNowhere(now) || now === from || now?.id === MAIN_ID;
   };

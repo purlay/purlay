@@ -14,6 +14,8 @@ const SIZES = [
 
 interface World {
   readonly page: Page;
+  readonly owner: Newcomer;
+  readonly workspace: { readonly id: string; readonly slug: string };
   readonly opener: Locator;
   readonly browser: Locator;
   readonly form: Locator;
@@ -40,6 +42,8 @@ const aWorld = async (
   const form = page.getByRole('dialog', { name: 'New channel' });
   return {
     page,
+    owner,
+    workspace,
     opener: page
       .getByRole('complementary', { name: 'Workspace' })
       .or(page.getByRole('dialog', { name: 'Workspace' }))
@@ -205,6 +209,44 @@ test('an editor that comes late leaves the focus with whoever has gone on, and a
   await page.keyboard.press('Escape');
   await expect(browser).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+for (const { size, where } of [
+  { size: SIZES[0], where: 'its message box' },
+  { size: SIZES[1], where: 'the page, with no keyboard over it' },
+]) {
+  test(`gone to another channel at ${String(size.width)} wide, an editor that comes late leaves the focus on ${where}`, async ({
+    newcomer,
+  }) => {
+    const editor = Promise.withResolvers<undefined>();
+    const { page, workspace, owner } = await aWorld(newcomer, size, async (page) => {
+      await page.route(/\/rich-editor-/, async (route) => {
+        await editor.promise;
+        await route.continue();
+      });
+    });
+    await owner.api.post(`/api/workspaces/${workspace.id}/channels`, { name: 'other' });
+    await expect(page.getByText('Loading editor…')).toBeVisible();
+    await pressEnterOn((await openNav(page)).getByRole('link', { name: 'other' }));
+    await expect(page.getByRole('heading', { level: 1, name: 'other' })).toBeVisible();
+    await expect(page.getByRole('main')).toBeFocused();
+    editor.resolve(undefined);
+    await expect(messageBox(page, 'other')).toBeVisible();
+    await expect(
+      size.width === 390 ? page.getByRole('main') : messageBox(page, 'other'),
+    ).toBeFocused();
+  });
+}
+
+test('brought to a channel by the workspace’s own address on a phone, a message box that comes late leaves the focus on the page', async ({
+  newcomer,
+}) => {
+  const { page, workspace } = await aWorld(newcomer, SIZES[1]);
+  await expect(messageBox(page, 'fresh')).toBeFocused();
+  await page.goto(`/w/${workspace.slug}`);
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(messageBox(page, 'fresh')).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
 });
 
 test('an editor that comes late takes the focus from a page nobody has touched', async ({

@@ -1421,12 +1421,83 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/today.test.ts'],
   },
   {
+    id: 'projects-trash-blocks-a-finish',
+    why: 'an item is held back by a blocker in the trash, which nobody can finish or see (D-508)',
+    file: 'apps/api/src/features/projects/blocking.ts',
+    find: "  await transaction\n    .selectFrom('work_item_links')\n    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')\n    .leftJoin('projects', 'projects.id', 'blocker.project_id')",
+    replace:
+      "  await transaction\n    .selectFrom('work_item_links')\n    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')\n    .leftJoin('projects', 'projects.id', 'blocker.project_id')",
+    tests: ['apps/api/src/features/projects/http/trash.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-counted-as-blocking',
+    why: 'the lists and the dashboard count an item as blocked by one in the trash (D-508)',
+    file: 'apps/api/src/features/projects/blocked.ts',
+    find: "      .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')\n      .select('work_item_links.id')",
+    replace:
+      "      .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')\n      .select('work_item_links.id')",
+    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-counted-by-a-project',
+    why: 'a project’s own counts have the items in its trash (D-508)',
+    file: 'apps/api/src/features/projects/projects.ts',
+    find: "    .selectFrom(liveItems())\n    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')\n    .select((builder) => [\n      builder.fn.countAll<string>().as('all'),",
+    replace:
+      "    .selectFrom('work_items')\n    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')\n    .select((builder) => [\n      builder.fn.countAll<string>().as('all'),",
+    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-counted-by-the-sidebar',
+    why: 'My work’s number has the items in the trash (D-508)',
+    file: 'apps/api/src/features/projects/overview.ts',
+    find: "    .selectFrom(liveItems())\n    .leftJoin('projects', 'projects.id', 'work_items.project_id')\n    .leftJoin('project_types',",
+    replace:
+      "    .selectFrom('work_items')\n    .leftJoin('projects', 'projects.id', 'work_items.project_id')\n    .leftJoin('project_types',",
+    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-counted-by-the-workspace-limit',
+    why: 'an item in the trash takes a place of the workspace’s limit (D-508)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: "    .selectFrom(liveItems())\n    .select((builder) => builder.fn.countAll<string>().as('count'))\n    .where('workspace_id', '=', context.workspaceId)",
+    replace:
+      "    .selectFrom('work_items')\n    .select((builder) => builder.fn.countAll<string>().as('count'))\n    .where('workspace_id', '=', context.workspaceId)",
+    tests: ['apps/api/src/features/projects/http/trash-limits.integration.test.ts'],
+  },
+  {
     id: 'projects-trash-delete-forgets-a-late-child',
     why: 'an item made or put back under the one being deleted, while the delete waits for its branch, stays in use under a parent nobody sees (D-508)',
     file: 'apps/api/src/features/projects/trash.ts',
     find: '    if (branch.length === held.length) return branch;\n',
     replace: '    if (branch.length >= held.length) return branch;\n',
     tests: ['apps/api/src/features/projects/http/trash.concurrency.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-drops-an-unproven-link',
+    why: 'a restore drops a link that closes no circle (D-508)',
+    file: 'apps/api/src/features/projects/wait-cycles.ts',
+    find: 'inside.has(at(graph.to, edge))',
+    replace: 'edge < returning.length',
+    tests: ['apps/api/src/features/projects/wait-cycles.test.ts'],
+  },
+  {
+    id: 'projects-trash-holds-a-neighbour-late',
+    why: 'a project is late for an item in another’s trash (D-508)',
+    file: 'apps/api/src/features/projects/overview-why.ts',
+    find: "        .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')\n        .innerJoin('projects as heldProject'",
+    replace:
+      "        .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')\n        .innerJoin('projects as heldProject'",
+    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-named-as-overdue',
+    why: 'the line of an overdue project names an item in the trash (D-508)',
+    file: 'apps/api/src/features/projects/events.ts',
+    find: "    .selectFrom(liveItems())\n    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')\n    .select('work_items.id')",
+    replace:
+      "    .selectFrom('work_items')\n    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')\n    .select('work_items.id')",
+    tests: ['apps/api/src/features/projects/http/events.integration.test.ts'],
   },
   {
     id: 'projects-trash-purged-before-its-days',
@@ -1475,6 +1546,31 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '): boolean => deletedBy === context.userId || mayPurge(permissions, context, leadId);',
     replace: '): boolean => deletedBy !== undefined || mayPurge(permissions, context, leadId);',
     tests: ['apps/api/src/features/projects/http/trash.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-restored-past-the-limit',
+    why: 'a restore takes the workspace past its limit of items (D-508)',
+    file: 'apps/api/src/features/projects/trash-restore.ts',
+    find: '  await requireRoom(transaction, context, ids.length);\n',
+    replace: '  await requireRoom(transaction, context, 0);\n',
+    tests: ['apps/api/src/features/projects/http/trash-limits.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-two-deletes-both-the-last',
+    why: 'two deletes at once both count one place left, and the trash passes its limit (D-508)',
+    file: 'apps/api/src/features/projects/trash.ts',
+    find: '      : await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),\n    seen.project_id,\n',
+    replace:
+      '      : await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),\n    null,\n',
+    tests: ['apps/api/src/features/projects/http/trash.concurrency.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-without-a-ceiling',
+    why: 'a project’s trash holds any number of items (D-508)',
+    file: 'apps/api/src/features/projects/trash.ts',
+    find: '+ adding > TRASH_ITEMS_MAX',
+    replace: '+ adding > 100 * TRASH_ITEMS_MAX',
+    tests: ['apps/api/src/features/projects/http/trash-limits.integration.test.ts'],
   },
   {
     id: 'projects-unblocked-on-a-branch-delete',

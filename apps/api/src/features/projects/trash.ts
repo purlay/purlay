@@ -9,8 +9,10 @@
  * - **Who.** The one who made an item, or whoever holds `projects.delete-any`, deletes it. Who deleted it, the project's lead or
  *   that permission puts it back (`trash-restore.ts`); the lead or that permission deletes it for good (`trash-purge.ts`), and so
  *   does the clock.
+ * - **Its own ceiling.** A project's trash, and that of the items in no project, holds `TRASH_ITEMS_MAX` items: a delete past it is
+ *   refused, and nothing is deleted for good to make room.
  */
-import { messageId as newId, Uuid } from '@purlay/types';
+import { TRASH_ITEMS_MAX, messageId as newId, Uuid } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
 import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
@@ -27,9 +29,16 @@ import {
 } from './blocking';
 import { isContainerType } from './gate';
 import { recordItemChange, watchesOf } from './item-changes';
-import { ITEM_COLUMNS, itemNotFound, requireItemId, requireWriter, type ItemRow } from './item-row';
+import {
+  ITEM_COLUMNS,
+  changedMeanwhile,
+  itemNotFound,
+  requireItemId,
+  requireWriter,
+  type ItemRow,
+} from './item-row';
 import { everyItem, liveItems, notInTrash } from './live-items';
-import { holdProjects, lockItems, type HeldProjects, type LockedItem } from './lock-order';
+import { holdProjects, lockItems, lockWorkspace, type LockedItem } from './lock-order';
 import { moveBranchBelow } from './place';
 import type { ProjectsTx } from './schema';
 
@@ -42,6 +51,22 @@ const mayDelete = (
   context: WorkspaceContext,
   createdBy: string | null,
 ): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
+
+/** The item, of this workspace and not in the trash, or not found. */
+const itemInUse = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  itemId: string,
+): Promise<ItemRow> => {
+  const item = await transaction
+    .selectFrom(liveItems())
+    .select([...ITEM_COLUMNS])
+    .where('id', '=', itemId)
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirst();
+  if (item === undefined) throw itemNotFound();
+  return item;
+};
 
 /** How many links have an end among `ids`, each once: those to an item in the trash are no longer anybody's. */
 const linksOfItems = async (transaction: ProjectsTx, ids: readonly string[]): Promise<number> => {
@@ -79,6 +104,31 @@ const lockWholeBranch = async (
   }
 };
 
+/**
+ * Whether the trash of the project, or that of the items in no project, takes `adding` more items. Counted under the row the delete
+ * holds for it, the project's or the workspace's, so two deletes cannot both be the last. What is there is never deleted early to
+ * make room: its days are a promise.
+ */
+const requireTrashRoom = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  projectId: string | null,
+  adding: number,
+): Promise<void> => {
+  const held = await transaction
+    .selectFrom(everyItem())
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('workspace_id', '=', workspaceId)
+    .where('deletion_id', 'is not', null)
+    .where('project_id', projectId === null ? 'is' : '=', projectId)
+    .executeTakeFirstOrThrow();
+  if (Number(held.count) + adding > TRASH_ITEMS_MAX)
+    throw new AppError({
+      code: 'TRASH_LIMIT',
+      message: `The trash holds at most ${String(TRASH_ITEMS_MAX)} items; delete something in it for good first.`,
+    });
+};
+
 /** What a delete did, for the caller to announce after the commit: the deletion's id, and the notices written with it. */
 export interface Deletion {
   readonly deletionId: string;
@@ -96,33 +146,34 @@ export const deleteWorkItem = async (
 ): Promise<Deletion> => {
   requireItemId(itemId);
   requireWriter(context);
+  // Read before anything is locked: whose trash it goes to, so which row its room is counted under.
+  const seen = await itemInUse(transaction, context, itemId);
+  if (seen.project_id === null) await lockWorkspace(transaction, context);
   // The projects at the ends of its branch's blocking links are held for share before any item, so the leads `passHeldBack`
   // asks stay the leads until the delete commits (`holdProjects`); not read for whoever holds the permission that passes it.
-  const reached: HeldProjects = permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
-    ? new Map()
-    : await holdProjects(
-        transaction,
-        context,
-        await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),
-      );
+  const reached = await holdProjects(
+    transaction,
+    context,
+    permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
+      ? []
+      : await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),
+    seen.project_id,
+  );
   // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
   // whole branch is locked here first, deepest first (`lock-order.ts`), and no write two levels down, sweep or project's delete
   // waits for this in a circle (D-366, design §6.11).
   const branch = await lockWholeBranch(transaction, context.workspaceId, itemId);
   // Read once it is locked: of two deletes of one item the second finds it in the trash, which is not here.
-  const item = await transaction
-    .selectFrom(liveItems())
-    .select([...ITEM_COLUMNS])
-    .where('id', '=', itemId)
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirst();
-  if (item === undefined) throw itemNotFound();
+  const item = await itemInUse(transaction, context, itemId);
   if (!mayDelete(permissions, context, item.created_by)) {
     throw new AppError({
       code: 'FORBIDDEN',
       message: 'Only the one who made an item, or an owner or an admin, can delete it.',
     });
   }
+  // Moved to another project since the look: the row held is not the one its trash is counted under.
+  if (item.project_id !== seen.project_id) throw changedMeanwhile();
+  await requireTrashRoom(transaction, context.workspaceId, item.project_id, branch.length);
   const ids = branch.map((row) => row.id);
   // Its links go with it: one that holds open work back is the say of who may remove it (D-378), whoever made the item.
   await passHeldBack(transaction, context, permissions, reached, ids);

@@ -24,6 +24,10 @@ now goes to a trash for thirty days, the same for everybody, and can be put back
 - **The limits.** What is in the trash counts towards neither the workspace's nor the project's items, nor a status's limit. A restore
   that does not fit is refused with the limit's own words, and nothing comes back in part. The limit of links does count a link to an
   item in the trash, which comes back with it.
+- **The trash has a ceiling of its own.** A project's trash holds 5,000 items, as many as the project, and so does that of the items in
+  no project. A delete that would pass it is refused (`409 TRASH_LIMIT`) and says to delete something for good from the trash first.
+  Nothing goes early to make room: the thirty days are a promise. It is counted under the row the delete holds, the project's
+  or the workspace's, so two deletes cannot both be the last.
 - **A type or a status** an item in the trash has cannot be removed, and the refusal says where to look.
 - **Copies.** The workspace's export leaves the trash out, with all that hangs on it and anybody only it names. A person's own export
   has the items they made or were given that are there, with when they were deleted. An erased account, and a member who leaves, are
@@ -43,6 +47,7 @@ now goes to a trash for thirty days, the same for everybody, and can be put back
 - **A removed type or status mapped silently at the restore.** The item would come back as something nobody chose.
 - **A number of days a workspace sets, and a trash for whole projects.** Neither was asked for; a project is archived instead.
 - **Only the lead and admins see the trash.** Whoever misses an item is whoever worked on it.
+- **The oldest deleted early once the trash is full.** Somebody would look for an item within its thirty days and find it gone.
 
 **Cost of reversing.** Without the columns every item in the trash is in use again, at the top of its project: the trash is emptied
 first, or what is to be kept is put back (`docs/runbooks/migrations-0.21.0.md`). The clients' Undo and trash would go with it.

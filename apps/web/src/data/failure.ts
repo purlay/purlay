@@ -39,6 +39,7 @@ export type FailureKey =
   | 'failure.workItemsLimit'
   | 'failure.projectsLimit'
   | 'failure.projectItemsLimit'
+  | 'failure.trashLimit'
   | 'failure.projectShapeLimit'
   | 'failure.typeInUse'
   | 'failure.statusInUse'
@@ -217,6 +218,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.projectsLimit';
     case 'PROJECT_ITEMS_LIMIT':
       return 'failure.projectItemsLimit';
+    case 'TRASH_LIMIT':
+      return 'failure.trashLimit';
     case 'PROJECT_SHAPE_LIMIT':
       return 'failure.projectShapeLimit';
     case 'TYPE_IN_USE':
@@ -319,7 +322,6 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'GITHUB_WORK_LINKED_ELSEWHERE':
     // A private channel's or a direct message's message (D-460): its menu never offers it, so only a stale page meets it.
     case 'IDEA_SOURCE_NOT_PUBLIC':
-      return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':
     case 'UNSUPPORTED_MEDIA_TYPE':

@@ -4458,6 +4458,8 @@ export const tr = {
     'Bu çalışma alanı, arşivdekiler de sayılınca alabileceği en çok projeyi taşıyor. Önce bazılarını silin.',
   'failure.projectItemsLimit':
     'Bu proje alabileceği en çok işi taşıyor. Önce bazılarını taşıyın ya da silin.',
+  'failure.trashLimit':
+    'Çöp kutusu dolu, bu yüzden silinmedi. Önce çöp kutusundan bir şeyi kalıcı olarak silin ya da bunu proje sorumlusundan veya bir yöneticiden isteyin.',
   'failure.projectShapeLimit':
     'Bir projede, bir panoya sığacak kadar tür ve durum olabilir. Önce birini kaldırın.',
   'failure.typeInUse':

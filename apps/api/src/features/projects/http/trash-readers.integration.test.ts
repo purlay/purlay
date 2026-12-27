@@ -12,6 +12,9 @@
  * would see it. A reference typed into somebody else's text keeps the id it was typed with, as it does when an item is gone for
  * good, and is taken out before the ids are looked for.
  *
+ * **The numbers are told by the end.** A count, a health or a "blocked by" says nothing of the item it came from, so every answer
+ * given while the branch lies in the trash is held to the one given once it is gone for good: nobody reads a difference.
+ *
  * @needs-modules chat, projects
  */
 import { itemReferenceMarkdown } from '@purlay/markdown';
@@ -21,6 +24,7 @@ import {
   itemKeyOf,
   messageId,
   type Idea,
+  type ProjectDetail,
   type ProjectOverview,
   type WorkItem,
 } from '@purlay/types';
@@ -34,6 +38,7 @@ import {
   deleted,
   person,
   restored,
+  typeId,
   type World,
 } from '../../../testing/trash-world';
 
@@ -41,7 +46,7 @@ afterAll(async () => {
   await closeIntegrationDatabase();
 });
 
-/** Three walks of some hundred and thirty requests: two to five seconds, past the default five on a loaded machine. */
+/** Four walks of some hundred and thirty requests: three to seven seconds, past the default five on a loaded machine. */
 const WALKS_TIMEOUT_MS = 60_000;
 
 const MARK = 'qzxçöp';
@@ -108,6 +113,19 @@ const aScene = async (db: Executor): Promise<Scene> => {
   const waits = await anItem(world, 'Bekleyen', { assigneeId: oz.userId, dueOn: '2026-09-20' });
   await ok('oz', 'POST', `/work-items/${top.id}/links`, { kind: 'blocks', otherId: waits.id });
   await ok('bob', 'PATCH', `/work-items/${top.id}`, { dueOn: '2026-09-05' });
+  // And something in another project, held up by an item of the branch and by one that stays, both late and that one less so.
+  const other = (await ok('oz', 'POST', '/projects', {
+    templateId: 'staged-delivery',
+    name: 'Komşu',
+    leadId: oz.userId,
+  })) as ProjectDetail;
+  const across = await anItem(world, 'Komşudaki', {
+    projectId: other.id,
+    typeId: typeId(other, false),
+  });
+  await ok('oz', 'POST', `/work-items/${low.id}/links`, { kind: 'blocks', otherId: across.id });
+  const late = await anItem(world, 'Geciken', { dueOn: '2026-09-07' });
+  await ok('oz', 'POST', `/work-items/${late.id}/links`, { kind: 'blocks', otherId: across.id });
   await ok('oz', 'PUT', `/my-work/placements/${top.id}`, { section: 'today' });
   await db
     .insertInto('work_item_github_links')
@@ -244,12 +262,17 @@ const SHOWS_THE_WORDS = [
   'GET /api/workspaces/:workspaceId/work-items/:itemId/mentions',
 ];
 
+/** What an answer says of the moment it was given at, not of the workspace: when a list was read, and the presence's own count. */
+const OF_THE_MOMENT: readonly string[] = ['asOf', 'version'];
+
 interface Walk {
   /** The reads that showed the marker, and those that named an id outside a reference somebody typed. */
   readonly words: readonly string[];
   readonly ids: readonly string[];
   readonly notAnswered: Readonly<Record<string, string>>;
   readonly without: readonly string[];
+  /** What each address said. */
+  readonly said: Readonly<Record<string, unknown>>;
 }
 
 const walk = async (scene: Scene): Promise<Walk> => {
@@ -257,6 +280,7 @@ const walk = async (scene: Scene): Promise<Walk> => {
   const ids = new Set<string>();
   const without = new Set<string>();
   const notAnswered: Record<string, string> = {};
+  const said: Record<string, unknown> = {};
   const seen = new Set<string>();
   for (const { method, path } of documentedEndpoints()) {
     const key = `${method} ${path}`;
@@ -283,6 +307,12 @@ const walk = async (scene: Scene): Promise<Walk> => {
           query === '' ? each : `${each}?${query}`,
         );
         statuses.add(answer.status);
+        said[`${key} ${each}?${query}`] = [
+          answer.status,
+          JSON.stringify(answer.body, (name, value: unknown) =>
+            OF_THE_MOMENT.includes(name) ? undefined : value,
+          ),
+        ];
         const text = JSON.stringify(answer.body).replaceAll(/purlay:item\/[0-9a-f-]{36}/g, '');
         if (text.includes(MARK)) words.add(key);
         if (scene.gone.some((item) => text.includes(item.id))) ids.add(key);
@@ -295,12 +325,13 @@ const walk = async (scene: Scene): Promise<Walk> => {
     ids: [...ids].sort(),
     notAnswered,
     without: [...without].sort(),
+    said,
   };
 };
 
 describe('integration: every read leaves out what is in the trash', () => {
   test(
-    'before the delete, in the trash, and put back',
+    'before the delete, in the trash, put back, and gone for good',
     async () => {
       await withRollback(async (db) => {
         const scene = await aScene(db);
@@ -320,7 +351,17 @@ describe('integration: every read leaves out what is in the trash', () => {
 
         await restored(scene.world, deletionId);
         const after = await walk(scene);
-        expect(after).toEqual(before);
+        expect({ ...after, said: undefined }).toEqual({ ...before, said: undefined });
+
+        const again = await deleted(scene.world, scene.gone[0]);
+        expect((await scene.world.call('oz', 'DELETE', `/trash/${again}`)).status).toBe(204);
+        const forGood = await walk(scene);
+        const told = [...HISTORY, TRASH];
+        const without = ({ said }: Walk): Readonly<Record<string, unknown>> =>
+          Object.fromEntries(
+            Object.entries(said).filter(([at]) => !told.some((key) => at.startsWith(`${key} `))),
+          );
+        expect(without(during)).toEqual(without(forGood));
       });
     },
     WALKS_TIMEOUT_MS,

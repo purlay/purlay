@@ -25,8 +25,9 @@
  * instead of waited on. Its rows (level 4) follow, by the statement that
  * writes them.
  *
- * The trash (`trash.ts`, D-508) changes nothing of the order. A delete takes what it always took: the projects of the say, its
- * branch deepest first, the log. A restore (`trash-restore.ts`) takes the workspace's row, the ideas its items are the work of for
+ * The trash (`trash.ts`, D-508) changes nothing of the order. A delete takes the projects of the say for share and its own for no
+ * key update, in one pass by id (the workspace's row before them for an item in no project), so that its trash's room is counted by one
+ * delete at a time; then its branch deepest first, and the log. A restore (`trash-restore.ts`) takes the workspace's row, the ideas its items are the work of for
  * share, its project for no key update, its deletion's items deepest first and then the parent it goes back under for key share,
  * the statuses it fills by id, and the log. A purge (`trash-purge.ts`) takes the items of its deletions deepest first; a person's
  * the project for share before them. What must reach a person's or a project's every item takes those in the trash in the same

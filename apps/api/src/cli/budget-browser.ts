@@ -580,7 +580,15 @@ export const main = async (
   const keepFile = optionOf(args, '--keep');
   const kept = keepFile === undefined ? undefined : await readJson(keepFile);
   const history = kept === undefined ? null : historyOf(kept);
-  const { regressed, missing, pastLimit, lines: judged } = judge(now, history, shard);
+  // Trial only: the first look suspects these, whatever it measured, so that the trials run.
+  const forced = [
+    'cold load, median of five',
+    'projects List scroll at 4× CPU, frame mean',
+    'projects card picked up from a full column at 4× CPU, to the frame, median',
+  ].filter((name) => now[name] !== undefined && ownedBy(shard).some((one) => one.name === name));
+  const { lines: judged } = judge(now, history, shard);
+  const [regressed, missing, pastLimit] = [forced.length > 0, false, forced];
+  console.log(`trial: suspected by force: ${forced.join(' | ')}`);
   // A regression is not adopted: the next run is judged against the runs that passed. The step that asks for main keeps
   // what held, and the verdict after it is only ever given a run that did not.
   if (keepFile !== undefined && !regressed) {

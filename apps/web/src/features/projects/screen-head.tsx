@@ -17,7 +17,7 @@ export const ScreenHead = ({
   onEdit,
 }: {
   readonly project: ProjectDetail;
-  readonly screen: ScreenWork;
+  readonly screen: Pick<ScreenWork, 'noProject' | 'held' | 'tallies' | 'people'>;
   /** The same function at every drawing. */
   readonly onEdit: () => void;
 }): React.JSX.Element => {
@@ -42,7 +42,7 @@ export const ScreenHead = ({
 export const ScreenSummary = ({
   screen: { noProject, work, tallies, today, views },
 }: {
-  readonly screen: ScreenWork;
+  readonly screen: Pick<ScreenWork, 'noProject' | 'work' | 'tallies' | 'today' | 'views'>;
 }): React.JSX.Element | null => {
   const showFinished = useShowFinished(views);
   if (noProject || work === null || work.allItems.length === 0) return null;

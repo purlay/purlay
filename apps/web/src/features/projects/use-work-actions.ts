@@ -77,14 +77,17 @@ const useViewActions = (
 };
 
 export const useWorkActions = ({
-  screen,
+  screen: { projectId, held, views, change, notes, changing },
   handles,
   say,
   open,
   finishAnyway,
   newItems: { container, row },
 }: {
-  readonly screen: ScreenWork;
+  readonly screen: Pick<
+    ScreenWork,
+    'projectId' | 'held' | 'views' | 'change' | 'notes' | 'changing'
+  >;
   readonly handles: ViewHandles;
   readonly say: LiveLine['sayAgain'];
   readonly open: OpenedItem['open'];
@@ -92,10 +95,9 @@ export const useWorkActions = ({
   readonly finishAnyway: WorkActions['finishAnyway'];
   readonly newItems: NewItems;
 }): WorkActions => {
-  const { projectId, views, change } = screen;
-  const { fields } = screen.held;
-  const { clear: dismissNote } = screen.notes;
-  const { movedBack } = screen.changing;
+  const { fields } = held;
+  const { clear: dismissNote } = notes;
+  const { movedBack } = changing;
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const go = useGo();

@@ -90,7 +90,7 @@ export const ProjectDialogs = ({
   actions,
 }: {
   readonly project: ProjectDetail;
-  readonly screen: ScreenWork;
+  readonly screen: Pick<ScreenWork, 'noProject' | 'work'>;
   readonly dialogs: OpenDialogs;
   readonly newItem: NewItems['dialog'];
   readonly actions: WorkActions;

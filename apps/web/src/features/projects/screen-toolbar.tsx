@@ -15,19 +15,21 @@ import { useHiddenLanes } from './views/use-shown-view';
 import { ViewRow } from './views/view-row';
 
 export const ScreenToolbar = ({
-  screen,
+  screen: { held, rights, people, views, narrowing, tallies, shown, order, work },
   actions,
   newItem,
 }: {
-  readonly screen: ScreenWork;
+  readonly screen: Pick<
+    ScreenWork,
+    'held' | 'rights' | 'people' | 'views' | 'narrowing' | 'tallies' | 'shown' | 'order' | 'work'
+  >;
   readonly actions: WorkActions;
   readonly newItem: NewItems['choice'];
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { held, people, views, narrowing, tallies, shown, order, work } = screen;
   const { project, items, fields } = held;
   const { kind, state, change } = views;
-  const editable = screen.rights.edit;
+  const editable = rights.edit;
   const container =
     project === undefined || stageType(project) === undefined ? null : containerLabel(t, project);
   const hiddenLanes = useHiddenLanes(kind, state.lanes, shown.grouping, work);

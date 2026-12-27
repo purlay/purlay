@@ -75,7 +75,7 @@ export const ScreenAddRow = ({
   newItems: { row, types },
   onMade,
 }: {
-  readonly screen: ScreenWork;
+  readonly screen: Pick<ScreenWork, 'projectId' | 'noProject' | 'rights' | 'tallies'>;
   readonly newItems: NewItems;
   readonly onMade: (item: WorkItem) => Promise<void>;
 }): React.JSX.Element | null =>

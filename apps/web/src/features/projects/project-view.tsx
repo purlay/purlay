@@ -41,7 +41,7 @@ export const ProjectView = ({
   newItems,
   madeItem,
 }: {
-  readonly screen: ScreenWork;
+  readonly screen: Pick<ScreenWork, 'itemsFailed' | 'work' | 'views' | 'shown' | 'narrowing'>;
   readonly project: ProjectDetail;
   readonly actions: WorkActions;
   readonly newItems: NewItems;

@@ -205,6 +205,8 @@ const engineProject = (engine: keyof typeof ENGINES, index: number): Project => 
 
 export default defineConfig({
   testDir: './e2e',
+  // On a Mac, WebKit runs only while the display is on (#2585).
+  globalSetup: './scripts/webkit-display.ts',
   // Not `.spec.ts`: `bun test` discovers that name and would try to run Playwright's tests.
   testMatch:
     moduleSet !== null

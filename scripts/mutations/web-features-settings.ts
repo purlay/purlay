@@ -411,6 +411,14 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/sections.test.ts'],
   },
   {
+    id: 'settings-removal-claims-what-it-did-not-do',
+    why: 'a provider that was gone already is said to have signed the other devices out just now (D-507)',
+    file: 'apps/web/src/features/settings/pages/remove-identity-dialog.tsx',
+    find: '      removedNow = false;\n',
+    replace: '',
+    tests: ['apps/web/src/features/settings/pages/sign-in-card.test.tsx'],
+  },
+  {
     id: 'settings-removal-keeps-what-was-typed',
     why: 'the password and the code of one removal stand in the question about the next provider (D-507)',
     file: 'apps/web/src/features/settings/pages/remove-identity-dialog.tsx',

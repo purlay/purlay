@@ -7,7 +7,8 @@
  *   no single sign-on identity on it. A password is reset by a link to that address (D-363), so it is given only where
  *   the mailbox is a way in already — never past the provider that owns the account's sign-in (D-138 §2, D-200 §6).
  *   Only while passwords sign in (D-239) and the server can send mail: without it nobody is told, and nobody is let back in.
- * - **A stolen session.** It must have been signed in minutes ago (`recent-sign-in.ts`), as erasing the account asks; every
+ * - **A stolen session.** It must have been signed in minutes ago (`recent-sign-in.ts`), as erasing the account asks, and
+ *   after the last removal of GitHub or Google from the account (D-507), so by a way in that is still there; every
  *   other session of the person ends with it, so the owner is signed out where they were; and a letter to the
  *   address says a password was set and how to choose another, which ends every session. None of it is said by the caller.
  * - **One transaction**, under locks of the person's sessions and then of their row, as an erasure takes them: the checks
@@ -32,6 +33,7 @@ import { madeByGitHub, madeByGoogle } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
 import { firstPasswordLetter, type ResetLocale } from './password-reset-letters';
 import { requireRecentSignIn } from './recent-sign-in';
+import { removedSinceSignIn } from './removed-identity';
 
 /** How many times a first password may be sent for an account in a window. */
 export const FIRST_PASSWORD_TRIES = 10;
@@ -142,13 +144,19 @@ export const setFirstPassword = async (
         details: { reason },
       });
     }
-    await requireRecentSignIn(
+    const signedInAt = await requireRecentSignIn(
       executor,
       caller,
       clock.now(),
       FIRST_PASSWORD_SIGN_IN_MINUTES,
       'Sign in again to set a password: this session is not recent enough.',
     );
+    if (await removedSinceSignIn(executor, caller.userId, signedInAt)) {
+      throw new AppError({
+        code: 'REAUTHENTICATION_REQUIRED',
+        message: 'Sign in again to set a password: how you sign in was changed since you did.',
+      });
+    }
     return account;
   };
   // Asked before anything is counted or hashed, and again under the locks.

@@ -615,10 +615,11 @@ it. On a narrow window the navigation opens as the sidebar does.
   link sent to it signs in — never on a server that sends no mail — a **Password** row where the account has one that signs
   in here, and a row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026.* and **Remove…**
   (*Kaldır…*), which asks *Remove GitHub?* and says that it will no longer sign them in, that their other devices are signed
-  out, that signing in with it again links it again, and, to whoever allowed it, that Purlay may still create issues as
-  them; below, the password where the account has one, a code where its second
+  out, that signing in with it again links it again, where nothing else will sign in that only a link sent to the address
+  does, with the address, and, to whoever allowed it, that Purlay may still create issues as them; below, the password where the account has one, a code where its second
   step is on, and, with a password and no step, one line that offers the step. A wrong one is said under its field and what was
-  typed stays. Afterwards the row is gone, a toast says so, and the focus is on the rows. Where nothing else signs in the row
+  typed stays. Afterwards the row is gone, a toast says so, and the focus is on the rows; one that was gone already is said to be
+  no longer linked, with nothing about devices. A first password then asks to sign in again first, with the way to it. Where nothing else signs in the row
   says so and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
   Next, **Password** — only for an account that has one (`hasPassword`):

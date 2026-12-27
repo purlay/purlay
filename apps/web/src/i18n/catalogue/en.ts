@@ -4740,7 +4740,9 @@ export const en = {
   'settings.account.remove.entryName': 'Remove {provider}…',
   'settings.account.remove.title': 'Remove {provider}?',
   'settings.account.remove.body':
-    '{provider} will no longer sign you in, and your other devices are signed out. Your account and everything in it stay as they are.',
+    '{provider} will no longer sign you in, and your other devices are signed out. Your account and your work are not deleted.',
+  'settings.account.remove.onlyEmailLink':
+    'After that, you sign in only with a link sent to {email}.',
   'settings.account.remove.again': 'Signing in with {provider} again links it again.',
   'settings.account.remove.issuesStay':
     'Purlay may still create issues as you, until you stop it below.',
@@ -4748,6 +4750,7 @@ export const en = {
     'Turn on two-step verification below to be asked for a code before that.',
   'settings.account.remove.submit': 'Remove {provider}',
   'settings.account.remove.done': '{provider} was removed. Your other devices were signed out.',
+  'settings.account.remove.notLinked': '{provider} is no longer linked to your account.',
   'settings.account.remove.missingPassword': 'Enter your password.',
   'settings.account.remove.lastWayIn':
     'Nothing else signs in to your account any more, so {provider} was not removed.',
@@ -4775,6 +4778,8 @@ export const en = {
   'settings.account.firstPassword.submit': 'Set password',
   'settings.account.firstPassword.done':
     'Your password is set. Your other sessions were signed out.',
+  'settings.account.firstPassword.signInAgain':
+    'To set a password, sign in again first, then come back here.',
   'settings.account.firstPassword.failed': 'The password was not set.',
   'settings.account.twoFactor.title': 'Two-step verification',
   'settings.account.twoFactor.description':

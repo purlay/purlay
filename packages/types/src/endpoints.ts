@@ -476,7 +476,8 @@ export const ENDPOINTS = [
     responses: { 200: MySignIn },
   }),
   // The first password of an account that has none (D-481), from a session signed in within
-  // `FIRST_PASSWORD_SIGN_IN_MINUTES`. Every other session of the person ends, and a letter tells them.
+  // `FIRST_PASSWORD_SIGN_IN_MINUTES` and since a provider was last removed from it (D-507). Every other session of the
+  // person ends, and a letter tells them.
   read({
     id: 'setMyFirstPassword',
     method: 'POST',

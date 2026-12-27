@@ -124,18 +124,27 @@ export type RemovableProvider = keyof typeof columnsWithout;
 export const isRemovable = (provider: LinkedProvider): provider is RemovableProvider =>
   Object.hasOwn(columnsWithout, provider);
 
+/** The account as it is once the provider is removed. */
+const without = (account: SignInAccount, provider: RemovableProvider): SignInAccount => ({
+  ...account,
+  ...columnsWithout[provider],
+  identities: account.identities.filter((identity) => identity.provider !== provider),
+});
+
 /** Whether the person may remove the provider now: theirs to remove, and something else signs in without it. */
 export const mayRemove = (
   account: SignInAccount,
   server: SignInServer,
   provider: LinkedProvider,
-): boolean =>
-  isRemovable(provider) &&
-  hasWayIn(
-    {
-      ...account,
-      ...columnsWithout[provider],
-      identities: account.identities.filter((identity) => identity.provider !== provider),
-    },
-    server,
-  );
+): boolean => isRemovable(provider) && hasWayIn(without(account, provider), server);
+
+/** Whether removing the provider leaves nothing but a link sent to the account's address. */
+export const leavesOnlyEmailLink = (
+  account: SignInAccount,
+  server: SignInServer,
+  provider: LinkedProvider,
+): boolean => {
+  if (!isRemovable(provider)) return false;
+  const { password, mailedLink, identities } = waysIn(without(account, provider), server);
+  return mailedLink && !password && identities.length === 0;
+};

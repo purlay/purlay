@@ -1,5 +1,7 @@
 # D-481. A person signed in to an account without a password may set its first — amends D-179 §4
 
+*Amended by D-507: GitHub or Google removed from the account, its first password needs a sign-in made after that.*
+
 **Decided (the owner, 2026-12-23).** Since D-179 one account has a password: the administrator's, made by the setup. Everybody
 else signs in with GitHub, Google, single sign-on or a mailed link. A mailed link needs the mailbox at hand on the device, and
 some people cannot have that: somebody who reviews the application for a store is given an address and a password and

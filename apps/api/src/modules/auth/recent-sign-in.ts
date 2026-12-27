@@ -10,7 +10,7 @@ import { authenticatedWithin } from './authentication-evidence';
  * Refuses unless the caller's session is live and signed in within `minutes`. The session's row is held until the
  * transaction ends, as every write of the person's holds it (D-85). Issued recently is not enough: a session the
  * native handoff minted now carries the browser's sign-in, which may be old. Where the session records when it was
- * signed in, that time must be recent too (D-356).
+ * signed in, that time must be recent too (D-356). Answers when that sign-in was, the earlier of the two times.
  */
 export const requireRecentSignIn = async (
   executor: Executor,
@@ -18,7 +18,7 @@ export const requireRecentSignIn = async (
   now: Date,
   minutes: number,
   message: string,
-): Promise<void> => {
+): Promise<Date> => {
   const session = await executor
     .selectFrom('sessions')
     .select('created_at')
@@ -42,4 +42,7 @@ export const requireRecentSignIn = async (
   ) {
     throw new AppError({ code: 'REAUTHENTICATION_REQUIRED', message });
   }
+  const issued = new Date(session.created_at);
+  const authenticated = evidence?.authenticated_at ?? issued;
+  return authenticated < issued ? authenticated : issued;
 };

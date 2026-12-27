@@ -2394,6 +2394,8 @@ export const LinkedIdentity = Type.Object({
   provider: LinkedProvider,
   linkedAt: Timestamp,
   removable: Type.Boolean(),
+  /** Whether nothing but a link sent to the account's address signs in once it is removed: the question says so. */
+  leavesOnlyEmailLink: Type.Boolean(),
 });
 export type LinkedIdentity = Static<typeof LinkedIdentity>;
 

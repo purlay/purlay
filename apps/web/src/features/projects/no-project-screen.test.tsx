@@ -322,6 +322,19 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
+  test('C opens the add row; its item is sent with its title alone, and said by it, as it has no key', async () => {
+    const here = world([anItem(1)]);
+    const view = await visit(here.api);
+    await person().keyboard('c');
+    await settle();
+    await person().keyboard('Süt al{Enter}');
+    await settle();
+    expect(here.created).toEqual([{ title: 'Süt al' }]);
+    expect(rowOf(view, 'Süt al')).toBeDefined();
+    expect(view.getByText('“Süt al” added')).toBeDefined();
+    view.unmount();
+  });
+
   test('New item makes an item in no project, with no type or project sent, and the List shows it', async () => {
     const here = world([anItem(1)]);
     const view = await visit(here.api);

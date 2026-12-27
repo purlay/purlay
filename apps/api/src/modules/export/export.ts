@@ -115,6 +115,25 @@ export const readTables = async (
   return counted;
 };
 
+/** How many rows of the workspace each contribution holds back, counted in the snapshot the others are read in. */
+const countLeftOut = async (
+  transaction: Transaction,
+  scope: Scope,
+  catalogue: Catalogue,
+): Promise<NonNullable<ExportManifest['leftOut']>> => {
+  const counted: NonNullable<ExportManifest['leftOut']> = {};
+  for (const { table, marked, why } of catalogue.leftOut) {
+    if (scope.absent?.includes(table) === true) continue;
+    const { rows } = await sql<{ count: string }>`
+      select count(*) as count from ${sql.table(table)}
+      where workspace_id = ${scope.workspaceId} and ${sql.ref(marked)} is not null`.execute(
+      transaction,
+    );
+    counted[table] = { count: Number(rows[0]?.count ?? 0), why };
+  }
+  return counted;
+};
+
 /**
  * The shape every row was in, read inside the snapshot: the last migration the database had. A module's
  * migrations are recorded as `<module>/<file>` and sort among the core's, so they are left out — the stamp
@@ -228,11 +247,14 @@ export const exportWorkspace = async (
   const { database, clock, log, storage, catalogue } = dependencies;
   const directory = await exportDirectory(target);
   try {
-    const { tables, schema, objects } = await snapshotOn(database)(async (transaction) => ({
-      schema: await schemaOf(transaction),
-      tables: await readTables(transaction, scope, directory.write, catalogue),
-      objects: await filesOf(transaction, catalogue.files(scope)),
-    }));
+    const { tables, leftOut, schema, objects } = await snapshotOn(database)(
+      async (transaction) => ({
+        schema: await schemaOf(transaction),
+        tables: await readTables(transaction, scope, directory.write, catalogue),
+        leftOut: await countLeftOut(transaction, scope, catalogue),
+        objects: await filesOf(transaction, catalogue.files(scope)),
+      }),
+    );
     // The snapshot has committed: the files are copied outside it, however slow the store.
     const blobs = await copyObjects(database, storage, objects, directory);
     const manifest: ExportManifest = {
@@ -242,6 +264,7 @@ export const exportWorkspace = async (
       schema,
       scope: scope.kind,
       tables,
+      leftOut,
       blobs,
     };
     await directory.seal(manifest, catalogue.order);

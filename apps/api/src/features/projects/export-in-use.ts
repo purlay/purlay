@@ -1,6 +1,7 @@
 /**
  * What is in the trash is left out of a workspace's export, with every row that hangs off it and the people only those rows name
- * (D-508): the export is the workspace's work, and a deleted item left it, as it did when its row went at once.
+ * (D-508): the export is the workspace's work, and a deleted item left it, as it did when its row went at once. The export says
+ * how many were left out.
  */
 import type { RawBuilder } from '@purlay/db';
 import {
@@ -11,7 +12,11 @@ import {
 } from '../../modules/export/catalogue';
 import type { ProjectsSchema } from './schema';
 
-const IN_THE_TRASH = { table: 'work_items', marked: 'deleted_at' } as const;
+export const IN_THE_TRASH = {
+  table: 'work_items',
+  marked: 'deleted_at',
+  why: 'in the trash',
+} as const;
 
 /** The rows of `table` whose `items`, the columns that name an item (its own `id` for the items), name none in the trash. */
 export const ofItemsInUse = <T extends keyof ProjectsSchema>(

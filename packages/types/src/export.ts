@@ -28,6 +28,16 @@ export const ExportManifest = Type.Object({
   /** Rows written, by table — one file each, `<table>.ndjson`. */
   tables: Type.Record(Type.String(), Type.Integer({ minimum: 0 })),
   /**
+   * Rows of the workspace the export knows of and did not write, by table, and why: the work items in the trash (D-508). What
+   * hangs off such a row is left out with it, uncounted. An export made before there was a trash has no such line.
+   */
+  leftOut: Type.Optional(
+    Type.Record(
+      Type.String(),
+      Type.Object({ count: Type.Integer({ minimum: 0 }), why: Type.String() }),
+    ),
+  ),
+  /**
    * The files the attachments name, each at `blobs/<attachment id>` (and `<id>.thumbnail`): how many
    * were copied and their bytes; those gone since the snapshot — removed by retention, an erasure or a
    * delete — and those the store did not have although the row is still there, which is a fault.

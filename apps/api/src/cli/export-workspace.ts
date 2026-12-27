@@ -5,9 +5,10 @@
  * beside it as `<directory>.partial` and renamed when it is whole.
  *
  * Mount a volume for the directory when running it in a container, or it goes with the container.
- * Prints where it wrote and how many rows; never anybody's words.
+ * Prints where it wrote, how many rows and how many it left out and why (the work items in the trash); never anybody's words.
  */
 import { createDatabase } from '@purlay/db';
+import type { ExportManifest } from '@purlay/types';
 import { exportWorkspace } from '../modules/export/export';
 import { compositionFor } from '../composition';
 import { systemClock } from '../platform/clock';
@@ -16,6 +17,17 @@ import { databaseConnection } from '../platform/database';
 import { createLogger } from '../platform/logging';
 import { sendAuditLinesTo } from '../modules/audit/lines';
 import { storeFor } from '../platform/storage';
+
+/** Where it is, the rows written, and the rows left out with why. */
+const saidOf = (path: string, manifest: ExportManifest): string =>
+  [
+    path,
+    JSON.stringify({ ...manifest.tables, files: manifest.blobs.count }),
+    ...Object.entries(manifest.leftOut ?? {}).map(
+      ([table, { count, why }]) => `left out of ${table}: ${String(count)}, ${why}`,
+    ),
+    '',
+  ].join('\n');
 
 const config = loadConfig(process.env);
 const log = createLogger({ level: config.LOG_LEVEL });
@@ -51,9 +63,7 @@ try {
         await exportCatalogue.scopeOf(database, { kind: 'all', workspaceId: workspace.id }),
         directory,
       );
-      process.stdout.write(
-        `${path}\n${JSON.stringify({ ...manifest.tables, files: manifest.blobs.count })}\n`,
-      );
+      process.stdout.write(saidOf(path, manifest));
       // A file the store did not have while its row is there: the export is written, and incomplete.
       if (manifest.blobs.missing.length > 0) {
         process.stderr.write(

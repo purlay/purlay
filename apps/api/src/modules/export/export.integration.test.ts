@@ -748,6 +748,12 @@ describe('integration: exporting a workspace', () => {
       expect((await lines(target, 'work_items')).map((row) => row['title'])).toEqual([
         'Restart once',
       ]);
+      const manifest: unknown = JSON.parse(await readFile(join(target, 'manifest.json'), 'utf8'));
+      expect(Value.Check(ExportManifest, manifest)).toBe(true);
+      expect(manifest).toMatchObject({
+        tables: { work_items: 1 },
+        leftOut: { work_items: { count: 1, why: 'in the trash' } },
+      });
       for (const file of (await readdir(target)).filter((name) => name.endsWith('.ndjson'))) {
         const text = await readFile(join(target, file), 'utf8');
         // The trail says what was done to it by its id, as it does of an item that is gone.

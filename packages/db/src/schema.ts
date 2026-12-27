@@ -232,6 +232,7 @@ export interface Channels {
   deleted_at: Timestamp | null;
   dm_key: string | null;
   id: Generated<string>;
+  kept_name: string | null;
   last_message_at: Timestamp | null;
   min_retention_days: number | null;
   name: string | null;

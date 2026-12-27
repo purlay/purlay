@@ -28,6 +28,7 @@ import { forbiddenWordsIn } from './forbidden-words';
 import type { Clock } from '../../../platform/clock';
 import type { ChannelContext } from './guard';
 import { visibleChannelIds } from './guard';
+import { keptChannelName, refuseTakenChannelName } from './names';
 import { levelInForce, levelInForceUntil } from './notification-level';
 import { requireFullMembership, type WorkspaceContext } from '../../../platform/tenancy';
 
@@ -301,24 +302,12 @@ export const createChannel = async (
   input: NewChannel,
 ): Promise<Channel> => {
   requireFullMembership(context, 'Only a full member can create a channel.');
+  const name = keptChannelName(input.name);
   refuseForbiddenWords(await forbiddenWordsIn(executor, context.workspaceId), {
-    name: input.name,
+    name,
     topic: input.topic,
   });
-  const taken = await executor
-    .selectFrom('channels')
-    .select('id')
-    .where('workspace_id', '=', context.workspaceId)
-    .where((eb) => eb(eb.fn('lower', ['name']), '=', input.name.toLowerCase()))
-    .where('type', '!=', 'direct_message')
-    .where('deleted_at', 'is', null)
-    .executeTakeFirst();
-  if (taken !== undefined) {
-    throw new AppError({
-      code: 'CHANNEL_NAME_TAKEN',
-      message: 'A channel with that name already exists here.',
-    });
-  }
+  await refuseTakenChannelName(executor, { workspaceId: context.workspaceId, name });
 
   const recordAdmission = await prepareManualChannelAdmission(executor, clock, context, [
     context.userId,
@@ -327,7 +316,7 @@ export const createChannel = async (
     .insertInto('channels')
     .values({
       workspace_id: context.workspaceId,
-      name: input.name,
+      name,
       ...(input.topic === undefined ? {} : { topic: input.topic }),
       type: input.type ?? 'public',
       created_by: context.userId,

@@ -90,6 +90,8 @@ const tables = [
       retain_forever: 'export',
       // Who posts a root in it: everybody, or its workspace's owners and admins (D-243).
       only_admins_post: 'export',
+      // The unique index's bookkeeping, and the name it repeats is exported (D-509).
+      kept_name: 'omit',
       // The realtime layer's ordering, not the record.
       state_version: 'omit',
     },

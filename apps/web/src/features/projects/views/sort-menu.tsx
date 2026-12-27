@@ -82,7 +82,7 @@ interface SortProps {
  * Manual order, the List's keys and the project's fields, each a choice. `desk`: each with its glyph, and the chain named under
  * the first key only where Shift has kept others after it (the direction is the menu's own choice there).
  */
-export const SortChoices = ({
+const SortChoices = ({
   chain,
   onSort,
   fields,

@@ -1,7 +1,7 @@
 /**
- * The Board's own controls in the toolbar (UI-C, views gap V2): Group, which makes its columns and leaves out the empty ones,
- * Sort, and Card options, whose foot says how to move a card to who may move one. A phone's options (`phone-options.tsx`) hold
- * the same choices of columns.
+ * The Board's own controls in the toolbar (UI-C, views gap V2): what Group says and offers, which makes its columns and leaves
+ * out the empty ones (`group-menu.tsx` holds the button), Sort, and Card options, whose foot says how to move a card to who may
+ * move one. A phone's options (`phone-options.tsx`) hold the same choices of columns.
  */
 import type { ProjectField, TreeGrouping } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -106,37 +106,38 @@ export const BoardColumnItems = ({
   );
 };
 
-/** The Board's buttons on a desk. */
-export const BoardTools = ({
-  arrangement,
+/** What the Group button says after its label on the Board: what its columns are, and how many are hidden. */
+export const BoardGroupWord = ({
+  arrangement: { shown, fields, hiddenLanes },
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { shown, fields, hiddenLanes, drag, editable, change, actions } = arrangement;
-  const { grouping, sort } = shown;
   const columns =
-    boardLaneField(grouping, fields)?.name ??
-    t(`projects.work.group.${boardOwnGrouping(grouping, fields) ?? 'status'}`);
+    boardLaneField(shown.grouping, fields)?.name ??
+    t(`projects.work.group.${boardOwnGrouping(shown.grouping, fields) ?? 'status'}`);
   return (
     <>
-      <WorkMenu
-        align="end"
-        label={t('projects.toolbar.groupLabel')}
-        trigger={
-          <WorkButton glyph="group" className="max-phone:hidden">
-            {t('projects.toolbar.group')}
-            <span className="font-normal text-ink-tertiary">{columns}</span>
-            {hiddenLanes > 0 ? (
-              <span className="font-normal text-ink-tertiary tabular-nums">
-                {t('projects.board.hiddenCount', { count: hiddenLanes })}
-              </span>
-            ) : null}
-          </WorkButton>
-        }
-      >
-        <BoardColumnItems arrangement={arrangement} />
-      </WorkMenu>
+      <span className="font-normal text-ink-tertiary">{columns}</span>
+      {hiddenLanes > 0 ? (
+        <span className="font-normal text-ink-tertiary tabular-nums">
+          {t('projects.board.hiddenCount', { count: hiddenLanes })}
+        </span>
+      ) : null}
+    </>
+  );
+};
+
+/** The Board's buttons on a desk, after Group. */
+export const BoardTools = ({
+  arrangement: { shown, fields, drag, editable, change, actions },
+}: {
+  readonly arrangement: Arrangement;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { grouping, sort } = shown;
+  return (
+    <>
       <WorkMenu
         align="end"
         label={t('projects.toolbar.sortLabel')}

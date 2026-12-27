@@ -1,7 +1,7 @@
 /**
  * The view's own controls, under the views' bar (views spec §2, `view-bar.tsx`): the search first, then the filter, then what
- * the view on screen has of its own (`list-tools.tsx`, `board-tools.tsx`), New item at the row's end. The Timeline and the
- * Calendar have no group or sort of their own: their controls are drawn by the view (D-398, D-406).
+ * the view on screen has of its own (`group-menu.tsx`, `list-tools.tsx`, `board-tools.tsx`), New item at the row's end. The
+ * Timeline and the Calendar have no group or sort of their own: their controls are drawn by the view (D-398, D-406).
  */
 import { memo } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -14,6 +14,7 @@ import { WorkGlyph } from '../parts/work-glyph';
 import type { Arrangement } from './arrangement';
 import { BoardTools } from './board-tools';
 import { FilterButton, type ToolbarFilter } from './filter-menu';
+import { GroupMenu } from './group-menu';
 import { ListTools } from './list-tools';
 import { PhoneOptions } from './phone-options';
 import type { ShippedViewKind } from './shipped-views';
@@ -113,6 +114,9 @@ export const ViewRow = memo(function ViewRow({
       {empty ? null : (
         <>
           <FilterButton filter={filter} />
+          {kind === 'list' || kind === 'board' ? (
+            <GroupMenu board={kind === 'board'} arrangement={arrangement} />
+          ) : null}
           {kind === 'list' ? <ListTools arrangement={arrangement} /> : null}
           {kind === 'board' ? <BoardTools arrangement={arrangement} /> : null}
           <PhoneOptions kind={kind} filter={filter} arrangement={arrangement} />

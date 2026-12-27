@@ -12,6 +12,7 @@ import {
   FOLLOWERS_PER_ITEM_MAX,
   MENTIONS_PER_COMMENT_MAX,
   WORK_ITEM_COMMENT_MAX,
+  type DeletedWorkItem,
   type ProjectDetail,
   type ProjectSnapshot,
   type UserRole,
@@ -416,8 +417,11 @@ describe('integration: an item’s comments', () => {
       expect((await world.call('POST', world.comments, ada, { body: 'Bininci' })).status).toBe(201);
       const refused = await world.call('POST', world.comments, ada, { body: 'Bin birinci' });
       expect([refused.status, code(refused)]).toEqual([409, 'COMMENTS_LIMIT']);
-      // Deleted with its item, as every comment is.
-      await world.call('DELETE', `${world.items}/${world.item.id}`, who(world, 'bob'));
+      // Deleted for good with its item, as every comment is.
+      const gone = await world.call('DELETE', `${world.items}/${world.item.id}`, who(world, 'bob'));
+      const { deletionId } = gone.body as DeletedWorkItem;
+      const trash = `/api/workspaces/${world.workspaceId}/trash/${deletionId}`;
+      expect((await world.call('DELETE', trash, ada)).status).toBe(204);
       expect(
         await db
           .selectFrom('work_item_comments')

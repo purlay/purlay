@@ -10,7 +10,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Uuid, canDecideIdeas, parseIdeaKey, type IdeaEventKind } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
 import { requireFullMembership, type WorkspaceContext } from '../../../platform/tenancy';
-import { liveItems } from '../live-items';
+import { notInTrash } from '../live-items';
 import type { ProjectsTx } from '../schema';
 
 export const ideaNotFound = (): AppError =>
@@ -166,9 +166,9 @@ export const laterOf = (left: Date, right: Date): Date => (left < right ? right 
 export const hasWork = async (transaction: ProjectsTx, ideaId: string): Promise<boolean> =>
   (await transaction
     .selectFrom('idea_work_items')
-    .innerJoin(liveItems('work'), 'work.id', 'idea_work_items.work_item_id')
     .select('idea_work_items.work_item_id')
     .where('idea_work_items.idea_id', '=', ideaId)
+    .where((where) => notInTrash(where.ref('idea_work_items.work_item_id')))
     .limit(1)
     .executeTakeFirst()) !== undefined;
 

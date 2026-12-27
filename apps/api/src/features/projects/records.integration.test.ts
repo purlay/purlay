@@ -120,6 +120,24 @@ describe('integration: a work item as the target of a link', () => {
     });
   });
 
+  test('is unavailable while it is in the trash, and shown again once it is put back', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const ref = await anItem(db, world.workspaceId, 'Rotate the key');
+      const mark = async (deletedAt: Date | null): Promise<void> => {
+        await db
+          .updateTable('work_items')
+          .set({ deleted_at: deletedAt, deletion_id: deletedAt === null ? null : messageId(NOW) })
+          .where('id', '=', ref.id)
+          .execute();
+      };
+      await mark(NOW);
+      expect(await resolved(db, ref, world)).toEqual(UNAVAILABLE);
+      await mark(null);
+      expect(await resolved(db, ref, world)).toMatchObject({ label: 'Rotate the key' });
+    });
+  });
+
   test('is unavailable where projects is not run', async () => {
     await withRollback(async (db) => {
       const world = await aWorkspace(db);

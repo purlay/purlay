@@ -22,6 +22,7 @@ import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { liveItems } from '../live-items';
 import { aUniqueSlug } from '../../../testing/users';
 
 afterAll(async () => {
@@ -229,7 +230,7 @@ const stored = async (
   item: WorkItem,
 ): Promise<{ readonly state: string; readonly project_id: string | null } | undefined> =>
   await world.db
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['state', 'project_id'])
     .where('id', '=', item.id)
     .executeTakeFirst();
@@ -781,11 +782,11 @@ describe('integration: deleting what holds open work back (D-378, rule 2)', () =
       expect(await trail(world, 'work_item.deleted')).toBe(0);
       const leads = await anItem(world, 'Ölçü', world.iznik, world.leadX);
       await blocks(world, leads, await anItem(world, 'Montaj', world.izmir));
-      expect(await remove(world, leads, world.leadX)).toEqual({ status: 204 });
+      expect(await remove(world, leads, world.leadX)).toEqual({ status: 200 });
       for (const who of [world.owner, world.admin]) {
         const other = await anItem(world, 'Sipariş', world.yalova);
         await blocks(world, other, await anItem(world, 'Teslim', world.izmir));
-        expect(await remove(world, other, who)).toEqual({ status: 204 });
+        expect(await remove(world, other, who)).toEqual({ status: 200 });
       }
     });
   });
@@ -818,18 +819,18 @@ describe('integration: deleting what holds open work back (D-378, rule 2)', () =
       const doneDependant = await anItem(world, 'Bitmiş', world.izmir);
       await finished(world, doneDependant);
       await blocks(world, toDone, doneDependant);
-      expect(await remove(world, toDone, world.member)).toEqual({ status: 204 });
+      expect(await remove(world, toDone, world.member)).toEqual({ status: 200 });
       const doneBlocker = await anItem(world, 'Bitti', world.yalova);
       await blocks(world, doneBlocker, await anItem(world, 'Bekleyen', world.izmir));
       await finished(world, doneBlocker);
-      expect(await remove(world, doneBlocker, world.member)).toEqual({ status: 204 });
+      expect(await remove(world, doneBlocker, world.member)).toEqual({ status: 200 });
       const one = await anItem(world, 'Bir', world.yalova);
       const related = await world.call('POST', `${itemPath(world, one.id)}/links`, world.member, {
         kind: 'relates',
         otherId: (await anItem(world, 'İki', world.izmir)).id,
       });
       expect(related.status).toBe(201);
-      expect(await remove(world, one, world.member)).toEqual({ status: 204 });
+      expect(await remove(world, one, world.member)).toEqual({ status: 200 });
       // What the branch holds back within itself goes with it.
       const parent = await anItem(world, 'Kök', world.yalova);
       const first = await anItem(world, 'Önce', world.yalova, world.member, {
@@ -839,7 +840,7 @@ describe('integration: deleting what holds open work back (D-378, rule 2)', () =
         parentId: parent.id,
       });
       await blocks(world, first, second);
-      expect(await remove(world, parent, world.member)).toEqual({ status: 204 });
+      expect(await remove(world, parent, world.member)).toEqual({ status: 200 });
     });
   });
 

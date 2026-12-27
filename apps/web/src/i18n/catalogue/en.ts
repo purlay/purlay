@@ -1287,6 +1287,10 @@ export const en = {
   'audit.action.work_item.moved': '{actor} moved an item',
   'audit.action.work_item.priority_changed': '{actor} changed an item’s priority',
   'audit.action.work_item.deleted': '{actor} deleted an item',
+  'audit.action.work_item.restored': '{actor} put an item back from the trash',
+  'audit.action.work_item.purged': '{actor} deleted an item for good',
+  'audit.action.work_item.purgedByTime':
+    'An item was deleted for good, its days in the trash being over',
   'audit.action.work_item.link_added': '{actor} linked two items',
   'audit.action.work_item.link_removed': '{actor} removed a link between two items',
   'audit.action.work_item.block_overridden':
@@ -1334,6 +1338,8 @@ export const en = {
   'audit.kind.work_item.moved': 'Item moved to another project or stage',
   'audit.kind.work_item.priority_changed': 'Item given another priority',
   'audit.kind.work_item.deleted': 'Item deleted',
+  'audit.kind.work_item.restored': 'Item put back from the trash',
+  'audit.kind.work_item.purged': 'Item deleted for good',
   'audit.kind.work_item.link_added': 'Items linked',
   'audit.kind.work_item.link_removed': 'Link between items removed',
   'audit.kind.work_item.block_overridden': 'Item finished over a blocker',
@@ -3585,7 +3591,8 @@ export const en = {
   'projects.edit.contains': 'Holds others (a gate)',
   'projects.edit.category.open': 'Open',
   'projects.edit.category.done': 'Done',
-  'projects.edit.inUse': 'Items still use it. Move them first.',
+  'projects.edit.inUse':
+    'Items still use it, perhaps in the trash. Move them, or delete them from the trash for good, first.',
   'projects.edit.shapeFailed': 'The list was not saved.',
   'projects.edit.saveShape': 'Save the list',
   'projects.palette.project': 'Project: {name}',
@@ -4551,9 +4558,9 @@ export const en = {
   'failure.projectShapeLimit':
     'A project holds as many types, and as many statuses, as a board has columns for. Remove one first.',
   'failure.typeInUse':
-    'Items have this type, so it stays, and so does whether it holds other items. Move the items first.',
+    'Items have this type, so it stays, and so does whether it holds other items. They may be in the trash. Move them, or delete them from the trash for good, first.',
   'failure.statusInUse':
-    'Items have this status, so it stays, open or done as it is. Move the items first.',
+    'Items have this status, so it stays, open or done as it is. They may be in the trash. Move them, or delete them from the trash for good, first.',
   'failure.stageHasOpenItems':
     'Some items in this stage are still open. Finish them, or mark them not needed, first.',
   'failure.containerDone': 'This stage is done. Reopen the stage first.',

@@ -28,6 +28,7 @@ import {
   messageId,
   type ConvertedIdea,
   type IdeaChange,
+  type DeletedWorkItem,
   type ProjectDetail,
   type WorkItem,
 } from '@purlay/types';
@@ -1156,6 +1157,26 @@ describe('integration: a decider links an issue or pull request that exists', ()
       // A linked issue is not what is offered next: only an opened one says where ideas' issues go.
       expect((await githubOf(world, item.id)).defaultRepository).toBeNull();
       expect(posts(world)).toBe(0);
+    });
+  });
+
+  test('a GitHub item linked to an item in the trash is free for one in use, and the item put back comes without it', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const item = firstOf((await aConverted(world)).items);
+      const other = firstOf((await aConverted(world, { title: 'Diğer' })).items);
+      anIssue(world, 5, 'issue');
+      const url = 'https://github.com/acme/api/issues/5';
+      expect((await link(world, item.id, url)).status).toBe(201);
+      const gone = await world.call('DELETE', `${world.base}/work-items/${item.id}`, world.oz);
+      expect(gone.status).toBe(200);
+      const { deletionId } = gone.body as DeletedWorkItem;
+      const restore = `${world.base}/trash/${deletionId}/restore`;
+
+      expect((await link(world, other.id, url)).status).toBe(201);
+      expect((await world.call('POST', restore, world.oz)).status).toBe(200);
+      expect((await githubOf(world, item.id)).link).toBeNull();
+      expect((await githubOf(world, other.id)).link).toMatchObject({ number: 5 });
     });
   });
 

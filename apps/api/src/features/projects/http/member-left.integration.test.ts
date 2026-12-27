@@ -15,7 +15,7 @@ import {
   type Executor,
   type RawBuilder,
 } from '@purlay/db';
-import { CORE_MEMBER_LEFT, messageId, type UserRole } from '@purlay/types';
+import { CORE_MEMBER_LEFT, messageId, type DeletedWorkItem, type UserRole } from '@purlay/types';
 import { composition, compositionFor } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { NOW, aMovableClock, testDependencies } from '../../../testing/doubles';
@@ -221,6 +221,30 @@ describe('integration: a member who leaves is taken off their open work items (D
       { target_id: open, actor_user_id: null, metadata: { from: bob, to: '' } },
     ]);
     expect(await trailOf(elsewhere.id)).toEqual([]);
+  });
+
+  test('an open item in the trash is taken off them too, so that putting it back gives it to nobody who is gone (D-508)', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const bob = who(w, 'bob').userId;
+    const trashed = await anItem(w, 'open', bob);
+    const app = createApp(testDependencies({ database: cloned.db, clock, composition }));
+    const asAda = async (method: string, path: string): Promise<Response> =>
+      await app.handle(
+        new Request(`https://purlay.test/api/workspaces/${w.id}${path}`, {
+          method,
+          headers: { cookie: who(w, 'ada').cookie },
+        }),
+      );
+    const deleted = await asAda('DELETE', `/work-items/${trashed}`);
+    expect(deleted.status).toBe(200);
+    const { deletionId } = (await deleted.json()) as DeletedWorkItem;
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    expect(await assigneeOf(trashed)).toBeNull();
+    const restored = await asAda('POST', `/trash/${deletionId}/restore`);
+    expect(restored.status).toBe(200);
+    expect(await restored.json()).toMatchObject({ item: { id: trashed, assigneeId: null } });
   });
 
   test('the same fact delivered again changes nothing and writes nothing more', async () => {

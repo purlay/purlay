@@ -543,6 +543,9 @@ describe('the application as its modules make it', () => {
       expect(alone.closed('/api/workspaces/w1/work-items')).toBe(true);
       expect(alone.closed('/api/channels/c1')).toBe(true);
       expect(alone.closed('/api/workspaces/w1/members')).toBe(false);
+      // The trash's thirty days are kept with projects off too (D-508).
+      expect(projectsModule.manifest.retention).toEqual(['purge:trash']);
+      expect(alone.closedJob('purge:trash')).toBe(false);
       expect(alone.closedJob('mail:missed')).toBe(true);
       // Keeping rows within their retention does not wait for a module to run.
       expect(alone.closedJob('purge:retention')).toBe(false);
@@ -605,7 +608,7 @@ describe('the workers of the modules a process runs', () => {
   const namesOf = (running: readonly BundledModule[]): string[] =>
     compose(running, carried).workers.map(({ module, name }) => `${module}/${name}`);
 
-  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450), the sweep of its GitHub attempts (D-454) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
+  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450), the sweep of its GitHub attempts (D-454), the end of its trash (D-508) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
     expect(namesOf([chatModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
@@ -830,6 +833,7 @@ describe('the work of the jobs a module names', () => {
       'mail:missed',
       'mail:reports',
       'purge:retention',
+      'purge:trash',
       'sweep:github-deliveries',
       'sweep:guest-expiry',
       'sweep:link-previews',

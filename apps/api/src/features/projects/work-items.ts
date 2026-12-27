@@ -19,9 +19,9 @@
  *   taken off the open items when the core's fact of it is delivered (`facts.ts`, D-355).
  * - **An assignee is told** in the core's inbox, in the same transaction as the assignment (D-286): the notice is committed with
  *   the assignment or not at all, and the caller announces what was written once it has committed.
- * - **Only its creator, or an owner or admin, deletes it.** Deleting is for real, and a container's items go with it.
+ * - **Only its creator, or an owner or admin, deletes it**, which puts it and the items under it in the trash (`trash.ts`, D-508).
  *
- * Where an item goes is `place.ts`, the gates it passes `gate.ts`, the lists that read it `list.ts`, and its row `item-row.ts`.
+ * What a write did to its projects is recorded by `item-changes.ts`. Where an item goes is `place.ts`, the gates it passes `gate.ts`, the lists that read it `list.ts`, and its row `item-row.ts`.
  */
 import {
   commentReferences,
@@ -49,7 +49,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
-import { PROJECTS_CLOSE_ANY_STAGE, isContainerType, passContainerGate } from './gate';
+import { PROJECTS_CLOSE_ANY_STAGE, passContainerGate } from './gate';
 import {
   ITEM_COLUMNS,
   invalid,
@@ -66,8 +66,6 @@ import {
   openDependantsOf,
   passBlockers,
   passDependants,
-  passHeldBack,
-  projectsHeldBackFrom,
   projectsOfTheSay,
   recordOverride,
   tellUnblocked,
@@ -83,18 +81,13 @@ import {
   takeValuesOff,
   valuesAfter,
 } from './item-fields';
-import {
-  holdProjects,
-  lockItems,
-  lockWorkspace,
-  type HeldProjects,
-  type LockedItem,
-} from './lock-order';
+import { holdProjects, lockItems, lockWorkspace } from './lock-order';
 import { liveItems } from './live-items';
-import { nextItemNumber, placeAfter, placeOfNew } from './place';
+import { moveBranchBelow, nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
-import { recordProjectChange, watchProject, type ProjectWatch } from './events';
+import type { ProjectWatch } from './events';
+import { recordItemChange, watchesOf } from './item-changes';
 import { dropOthersPlacements } from './my-work';
 import type { ProjectsTx } from './schema';
 import { requireWipRoom } from './wip-limit';
@@ -216,8 +209,7 @@ const audit = (
     | 'work_item.status_changed'
     | 'work_item.assigned'
     | 'work_item.moved'
-    | 'work_item.priority_changed'
-    | 'work_item.deleted',
+    | 'work_item.priority_changed',
   itemId: string,
   metadata: Readonly<Record<string, string>> = {},
 ): AuditEntry => ({
@@ -287,7 +279,7 @@ export const createWorkItems = async (
     if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   }
   await requireRoom(transaction, context, items.length);
-  let watch: ProjectWatch | null | undefined;
+  let watches: readonly ProjectWatch[] | undefined;
   const made: { readonly row: ItemRow; readonly told: readonly WrittenNotice[] }[] = [];
   for (const { id, input } of items) {
     // The items its description refers to, each of this workspace (D-391).
@@ -299,10 +291,7 @@ export const createWorkItems = async (
     const number =
       place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
     // The project's health before the make's first write, which its log is judged against.
-    watch ??=
-      place.project_id === null
-        ? null
-        : await watchProject(transaction, clock, context.workspaceId, place.project_id);
+    watches ??= await watchesOf(transaction, clock, context, [place.project_id]);
     const now = clock.now();
     // Last among its siblings (design §6.28).
     const rank =
@@ -359,21 +348,12 @@ export const createWorkItems = async (
   const [first, ...rest] = made;
   if (first === undefined) throw new Error('a make makes at least one item');
   // Last, after every row the make holds (`events.ts`).
-  await recordProjectChange(
-    transaction,
-    clock,
-    context.userId,
-    context.workspaceId,
-    watch ?? null,
-    {
-      kind: 'item',
-      itemId: first.row.id,
-      number: first.row.number,
-      container: await isContainerType(transaction, first.row.type_id),
-      from: null,
-      to: first.row.state,
-    },
-  );
+  await recordItemChange(transaction, clock, context, watches ?? [], {
+    id: first.row.id,
+    typeId: first.row.type_id,
+    before: null,
+    after: first.row,
+  });
   const written = ({ row, told }: (typeof made)[number]): WorkItemWrite => ({
     item: toWorkItem(row),
     told,
@@ -502,28 +482,6 @@ const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolea
   place.status_id === before.status_id &&
   place.parent_id === before.parent_id &&
   place.state === before.state;
-
-/**
- * The items under a moved item follow it by as many levels as it moved, in one statement; the depth key checks the branch at the
- * commit, when it is whole (`projects/0008`). They were locked with it, deepest first.
- */
-const moveBranchBelow = async (
-  transaction: ProjectsTx,
-  itemId: string,
-  branch: readonly LockedItem[],
-  levels: number,
-): Promise<void> => {
-  const below = branch.filter((row) => row.id !== itemId).map((row) => row.id);
-  if (levels === 0 || below.length === 0) return;
-  await transaction
-    .updateTable('work_items')
-    .set((builder) => ({
-      depth: builder('depth', '+', levels),
-      parent_depth: builder('parent_depth', '+', levels),
-    }))
-    .where('id', 'in', below)
-    .execute();
-};
 
 /**
  * Whether a change may ask a project's lead: one that may change the item's state or project, by a caller who does not hold both
@@ -848,7 +806,12 @@ export const updateWorkItem = async (
           await openDependantsOf(transaction, row.id),
         )
       : [];
-  await recordItemChange(transaction, clock, context, watches, before, row);
+  await recordItemChange(transaction, clock, context, watches, {
+    id: row.id,
+    typeId: row.type_id,
+    before,
+    after: row,
+  });
   return {
     item: toWorkItem(row),
     told: [...assigned, ...categoryTold, ...unblocked],
@@ -856,159 +819,4 @@ export const updateWorkItem = async (
     labelIds,
     fieldValues,
   };
-};
-
-/** The watches of the projects a change touches, each once, none for an item in no project (`events.ts`). */
-const watchesOf = async (
-  transaction: ProjectsTx,
-  clock: Clock,
-  context: WorkspaceContext,
-  projectIds: readonly (string | null)[],
-): Promise<readonly ProjectWatch[]> => {
-  const watches: ProjectWatch[] = [];
-  // By id, as the date check takes them: two moves between the same two projects take their logs in one order (`lock-order.ts`).
-  const ids = [...new Set(projectIds)].filter((id): id is string => id !== null).toSorted();
-  for (const projectId of ids) {
-    const watch = await watchProject(transaction, clock, context.workspaceId, projectId);
-    if (watch !== null) watches.push(watch);
-  }
-  return watches;
-};
-
-/** What a change of an item did to the projects it touched, recorded last, after every row the change holds (`events.ts`). */
-const recordItemChange = async (
-  transaction: ProjectsTx,
-  clock: Clock,
-  context: WorkspaceContext,
-  watches: readonly ProjectWatch[],
-  before: {
-    readonly project_id: string | null;
-    readonly number: number | null;
-    readonly state: 'open' | 'done';
-    readonly due_on: Date | null;
-  },
-  row: {
-    readonly id: string;
-    readonly project_id: string | null;
-    readonly number: number | null;
-    readonly type_id: string | null;
-    readonly state: 'open' | 'done';
-    readonly due_on: Date | null;
-  },
-): Promise<void> => {
-  if (watches.length === 0) return;
-  const container = await isContainerType(transaction, row.type_id);
-  const from = dayOf(before.due_on);
-  const to = dayOf(row.due_on);
-  for (const watch of watches) {
-    await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
-      kind: 'item',
-      itemId: row.id,
-      // The project it left names it by the number it had there; the row now holds the next project's (G9.6 E1).
-      number: watch.projectId === row.project_id ? row.number : before.number,
-      container,
-      from: before.state,
-      to: row.state,
-      ...(from === to ? {} : { due: { from, to } }),
-    });
-  }
-};
-
-/** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */
-export const PROJECTS_DELETE_ANY = 'projects.delete-any';
-
-/** Whether the caller may delete an item: the one who made it, or whoever holds the permission to delete any. */
-const mayDelete = (
-  permissions: PermissionTable,
-  context: WorkspaceContext,
-  createdBy: string | null,
-): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
-
-export const deleteWorkItem = async (
-  transaction: ProjectsTx,
-  clock: Clock,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  itemId: string,
-  inbox: NotificationSink,
-): Promise<readonly WrittenNotice[]> => {
-  requireItemId(itemId);
-  requireWriter(context);
-  // The projects at the ends of its branch's blocking links are held for share before any item, so the leads `passHeldBack`
-  // asks stay the leads until the delete commits (`holdProjects`); not read for whoever holds the permission that passes it.
-  const reached: HeldProjects = permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
-    ? new Map()
-    : await holdProjects(
-        transaction,
-        context,
-        await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),
-      );
-  // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
-  // whole branch is locked here first, deepest first (`lock-order.ts`), and no write two levels down, sweep or project's delete
-  // waits for this in a circle (D-366, design §6.11).
-  const branch = await lockItems(transaction, 'update', {
-    workspaceId: context.workspaceId,
-    withItemsOf: itemId,
-  });
-  const item = await transaction
-    .selectFrom(liveItems())
-    .select(['created_by', 'type_id', 'project_id', 'number', 'state'])
-    .where('id', '=', itemId)
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirst();
-  if (item === undefined) throw itemNotFound();
-  if (!mayDelete(permissions, context, item.created_by)) {
-    throw new AppError({
-      code: 'FORBIDDEN',
-      message: 'Only the one who made an item, or an owner or an admin, can delete it.',
-    });
-  }
-  const ids = branch.map((row) => row.id);
-  // Its links go with it: one that holds open work back is the say of who may remove it (D-378), whoever made the item.
-  await passHeldBack(transaction, context, permissions, reached, ids);
-  // Every item under it, at both levels, goes with it; a container's trail says how many even when none.
-  const held = branch.filter((row) => row.id !== itemId).length;
-  const container = await isContainerType(transaction, item.type_id);
-  const children = held > 0 || container ? held : null;
-  const watch =
-    item.project_id === null
-      ? null
-      : await watchProject(transaction, clock, context.workspaceId, item.project_id);
-  // The links its branch held go with it by their keys; the trail counts them. An item that holds no others, deleted on its own,
-  // may have been the last open blocker of the items it blocks; a branch's delete tells nobody (design §6.21).
-  const links = await linksOfItems(transaction, ids);
-  const dependants =
-    held === 0
-      ? (await openDependantsOf(transaction, itemId)).filter((row) => !ids.includes(row.id))
-      : [];
-  await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
-  await recordAudit(
-    transaction,
-    clock,
-    audit(context, 'work_item.deleted', itemId, {
-      ...(children === null ? {} : { children: String(children) }),
-      ...(links === 0 ? {} : { links: String(links) }),
-    }),
-  );
-  const told = await tellUnblocked(transaction, inbox, context, dependants);
-  await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
-    kind: 'item',
-    itemId,
-    number: item.number,
-    container,
-    from: item.state,
-    to: null,
-  });
-  return told;
-};
-
-/** How many links have an end among `ids`, each once. */
-const linksOfItems = async (transaction: ProjectsTx, ids: readonly string[]): Promise<number> => {
-  if (ids.length === 0) return 0;
-  const counted = await transaction
-    .selectFrom('work_item_links')
-    .select((builder) => builder.fn.countAll<string>().as('count'))
-    .where((where) => where.or([where('source_id', 'in', ids), where('target_id', 'in', ids)]))
-    .executeTakeFirstOrThrow();
-  return Number(counted.count);
 };

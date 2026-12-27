@@ -10,6 +10,10 @@
  * (`forUpdate('work_items')`) is a lock on the table's rows, whose condition is asked again of a row that changed while the lock
  * was waited for: a writer that waited for a delete finds the item gone, as it did when the row was.
  *
+ * **`notInTrash()`** asks it of an id another table holds, where the statement wants nothing else of the item: a statement that
+ * starts from a few links stays one that does. A join lets the planner start from the items instead, and where the statistics say
+ * the table is empty (a vacuum beside fifty thousand rows not committed yet) it did, for minutes.
+ *
  * **`everyItem()`** is the other source, and says so where it is read: the trash's own statements, and the few that must reach an
  * item wherever it is (a person's departure or erasure, a project's or a workspace's delete, a type or a status still named by
  * a row).
@@ -21,7 +25,9 @@ import {
   expressionBuilder,
   rowWriter,
   type AliasedSelectQueryBuilder,
+  type Expression,
   type Selectable,
+  type SqlBool,
 } from '@purlay/db';
 import type { ProjectsSchema } from './schema';
 
@@ -37,6 +43,18 @@ export function liveItems<Alias extends string>(
 export function liveItems(alias = 'work_items'): AliasedSelectQueryBuilder<ItemRow, string> {
   return tables.selectFrom('work_items').selectAll().where('deleted_at', 'is', null).as(alias);
 }
+
+/** Whether the item `id` names, by a key that holds it to one, is in use. */
+export const notInTrash = (id: Expression<string>): Expression<SqlBool> =>
+  tables.not(
+    tables.exists(
+      tables
+        .selectFrom('work_items as trashed')
+        .select('trashed.id')
+        .where('trashed.id', '=', id)
+        .where('trashed.deleted_at', 'is not', null),
+    ),
+  );
 
 /** Every item, those in the trash too, named as `liveItems` names them: for a statement that must reach both. */
 export function everyItem(): AliasedSelectQueryBuilder<ItemRow, 'work_items'>;

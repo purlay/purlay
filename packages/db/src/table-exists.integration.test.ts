@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { sql } from 'kysely';
-import { absentTables, tableExists } from './table-exists';
+import { absentTables, columnExists, tableExists } from './table-exists';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
@@ -34,6 +34,17 @@ describe('integration: tables that may not be there', () => {
       await sql`drop table work_items cascade`.execute(db);
       expect(await tableExists(db, 'work_items')).toBe(false);
       expect(await tableExists(db, 'users')).toBe(true);
+    }, own.db);
+  });
+
+  test('says whether a table has a column: not one that was dropped, nor any of a table that is not there', async () => {
+    await withRollback(async (db) => {
+      expect(await columnExists(db, 'work_items', 'deletion_id')).toBe(true);
+      await sql`alter table work_items drop column deletion_id cascade`.execute(db);
+      expect(await columnExists(db, 'work_items', 'deletion_id')).toBe(false);
+      expect(await columnExists(db, 'work_items', 'title')).toBe(true);
+      await sql`drop table work_items cascade`.execute(db);
+      expect(await columnExists(db, 'work_items', 'title')).toBe(false);
     }, own.db);
   });
 

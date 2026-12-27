@@ -135,6 +135,7 @@ interface Context {
   nativeCode: string;
   bookmarkId: string;
   itemId: string;
+  deletionId: string;
   projectId: string;
   groupId: string;
   ideaId: string;
@@ -472,10 +473,20 @@ const STEPS: readonly Step[] = [
     }),
     status: 200,
   },
+  // Into the trash of the items of no project, and back (D-508).
   {
     id: 'deleteWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
-    status: 204,
+    status: 200,
+    then: (c, body): void => {
+      c.deletionId = String(asRecord(body)['deletionId']);
+    },
+  },
+  { id: 'listTrash', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
+  {
+    id: 'restoreFromTrash',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, deletionId: c.deletionId } }),
+    status: 200,
   },
   {
     id: 'createProject',
@@ -509,10 +520,23 @@ const STEPS: readonly Step[] = [
       c.itemId = item?.id ?? '';
     },
   },
-  // The work deleted again, so the project's types and statuses below are changed on a project with no items.
+  // The work deleted for good, for one in the trash still has its type: so the project's types and statuses below are changed on a project with no items.
   {
     id: 'deleteWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+    then: (c, body): void => {
+      c.deletionId = String(asRecord(body)['deletionId']);
+    },
+  },
+  {
+    id: 'listProjectTrash',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
+    status: 200,
+  },
+  {
+    id: 'purgeFromTrash',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, deletionId: c.deletionId } }),
     status: 204,
   },
   { id: 'listProjects', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
@@ -1127,6 +1151,7 @@ const world = async (): Promise<Context> => {
     nativeCode: '',
     bookmarkId: '',
     itemId: '',
+    deletionId: '',
     projectId: '',
     groupId: crypto.randomUUID(),
     ideaId: '',

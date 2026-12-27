@@ -33,6 +33,7 @@ import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { countStatements } from '../../../testing/statement-counter';
+import { liveItems } from '../live-items';
 import { aUniqueSlug } from '../../../testing/users';
 
 afterAll(async () => {
@@ -229,7 +230,7 @@ const converted = async (
 const itemCount = async (world: World): Promise<number> =>
   (
     await world.db
-      .selectFrom('work_items')
+      .selectFrom(liveItems())
       .select('id')
       .where('workspace_id', 'in', [world.workspaceId, world.elsewhereId])
       .execute()
@@ -421,7 +422,7 @@ describe('integration: a single item is the idea as work', () => {
         `/api/workspaces/${world.workspaceId}/work-items/${made?.id ?? ''}`,
         world.oz,
       );
-      expect(deleted.status).toBe(204);
+      expect(deleted.status).toBe(200);
       // The idea is a Yap with no work again, and is converted anew; the first request's id answers for neither.
       const second = await converted(world, idea.id, single(world));
       expect(outcome(await convert(world, idea.id, first))).toEqual({

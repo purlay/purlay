@@ -332,7 +332,11 @@ describe('its types and statuses', () => {
     await person().click(types.getByRole('button', { name: 'Remove Aşama' }));
     await person().click(types.getByRole('button', { name: 'Save the list' }));
     await settle();
-    expect(types.getByText('Items still use it. Move them first.')).toBeDefined();
+    expect(
+      types.getByText(
+        'Items still use it, perhaps in the trash. Move them, or delete them from the trash for good, first.',
+      ),
+    ).toBeDefined();
     expect(
       types.getAllByRole<HTMLInputElement>('textbox', { name: 'Types' }).map((each) => each.value),
     ).toEqual(['Görev', 'Aşama']);

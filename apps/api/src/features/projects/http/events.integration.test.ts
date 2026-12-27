@@ -347,8 +347,8 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect(
         (await world.call('PATCH', `/work-items/${task.id}`, { title: 'Montaj 2' })).status,
       ).toBe(200);
-      expect((await world.call('DELETE', `/work-items/${task.id}`)).status).toBe(204);
-      expect((await world.call('DELETE', `/work-items/${stage.id}`)).status).toBe(204);
+      expect((await world.call('DELETE', `/work-items/${task.id}`)).status).toBe(200);
+      expect((await world.call('DELETE', `/work-items/${stage.id}`)).status).toBe(200);
       const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
       const events = (read.body as ProjectEventPage).events;
@@ -445,7 +445,7 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect(await keysOn(abc.id)).toEqual(new Set(['XYZ-4']));
       expect(await keysOn(xyz.id)).toEqual(new Set(['XYZ-4']));
       // Deleted, each line names it as it was called in the line's own project.
-      expect((await world.call('DELETE', `/work-items/${moved.id}`)).status).toBe(204);
+      expect((await world.call('DELETE', `/work-items/${moved.id}`)).status).toBe(200);
       expect(await keysOn(abc.id)).toEqual(new Set(['ABC-2']));
       expect(await keysOn(xyz.id)).toEqual(new Set(['XYZ-4']));
     });
@@ -835,7 +835,7 @@ describe('integration: what the recorded week keeps of a person (r5 F4, D-375)',
       expect(await rows()).not.toContain('Ayşe');
       expect(await exportText(db, world.workspaceId)).not.toContain('Ayşe');
 
-      expect((await world.call('DELETE', `/work-items/${item.id}`)).status).toBe(204);
+      expect((await world.call('DELETE', `/work-items/${item.id}`)).status).toBe(200);
       const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
       const page = read.body as ProjectEventPage;

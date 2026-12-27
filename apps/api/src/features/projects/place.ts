@@ -20,19 +20,20 @@ import {
 } from './gate';
 import { invalid, type ItemRow, type Place } from './item-row';
 import { liveItems } from './live-items';
-import { lockWorkspace } from './lock-order';
+import { lockWorkspace, type LockedItem } from './lock-order';
 import { heightOf, isInBranch, moveTarget, type BranchItem, type Destination } from './move';
 import type { ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
 
 /**
- * Whether the project may hold one more item, counted under the workspace's row locked, as the workspace's count is: a make and
+ * Whether the project may hold `adding` more items (one, but for a restore of several), counted under the workspace's row locked, as the workspace's count is: a make and
  * a move into the same project at once cannot both be the last.
  */
-const requireProjectRoom = async (
+export const requireProjectRoom = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
+  adding = 1,
 ): Promise<void> => {
   await lockWorkspace(transaction, context);
   const held = await transaction
@@ -40,7 +41,7 @@ const requireProjectRoom = async (
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
-  if (Number(held.count) >= WORK_ITEMS_PER_PROJECT_MAX) {
+  if (Number(held.count) + adding > WORK_ITEMS_PER_PROJECT_MAX) {
     throw new AppError({
       code: 'PROJECT_ITEMS_LIMIT',
       message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
@@ -170,6 +171,52 @@ const requireParent = async (
     });
   }
   return depth;
+};
+
+/**
+ * The depth an item put back from the trash takes under the parent it was deleted from (`trash-restore.ts`), or `null` when that
+ * takes it no longer: it is gone or in the trash itself, in another project, done over an open item, or too deep for the `height`
+ * levels of the item's own branch. Held for key share, as a make under it is.
+ */
+export const depthUnder = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  parentId: string,
+  state: WorkItemState,
+  height: number,
+): Promise<number | null> => {
+  const parent = await transaction
+    .selectFrom(liveItems())
+    .select(['depth', 'state'])
+    .where('id', '=', parentId)
+    .where('project_id', '=', projectId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (parent === undefined || (parent.state === 'done' && state === 'open')) return null;
+  const depth = parent.depth + 1;
+  return depth + height - 1 > WORK_ITEM_DEPTH_MAX ? null : depth;
+};
+
+/**
+ * The items under a moved item follow it by as many levels as it moved, in one statement; the depth key checks the branch at the
+ * commit, when it is whole (`projects/0008`). They were locked with it, deepest first.
+ */
+export const moveBranchBelow = async (
+  transaction: ProjectsTx,
+  itemId: string,
+  branch: readonly LockedItem[],
+  levels: number,
+): Promise<void> => {
+  const below = branch.filter((row) => row.id !== itemId).map((row) => row.id);
+  if (levels === 0 || below.length === 0) return;
+  await transaction
+    .updateTable('work_items')
+    .set((builder) => ({
+      depth: builder('depth', '+', levels),
+      parent_depth: builder('parent_depth', '+', levels),
+    }))
+    .where('id', 'in', below)
+    .execute();
 };
 
 const NO_PROJECT = {

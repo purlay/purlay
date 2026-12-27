@@ -25,6 +25,13 @@
  * instead of waited on. Its rows (level 4) follow, by the statement that
  * writes them.
  *
+ * The trash (`trash.ts`, D-508) changes nothing of the order. A delete takes what it always took: the projects of the say, its
+ * branch deepest first, the log. A restore (`trash-restore.ts`) takes the workspace's row, the ideas its items are the work of for
+ * share, its project for no key update, its deletion's items deepest first and then the parent it goes back under for key share,
+ * the statuses it fills by id, and the log. A purge (`trash-purge.ts`) takes the items of its deletions deepest first; a person's
+ * the project for share before them. What must reach a person's or a project's every item takes those in the trash in the same
+ * pass (`everyItem`), so it and a purge take turns and never wait in a circle.
+ *
  * A project's saved views and the defaults that name them (`saved-views.ts`, D-377) are written under the project's row held for
  * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
@@ -110,6 +117,8 @@ export interface ItemsToLock {
   readonly openOnly?: boolean;
   /** An item and its branch: the items under it, and the items under those. */
   readonly withItemsOf?: string;
+  /** What these deletions put in the trash (`trash.ts`): given alone, no item in use. */
+  readonly deletionIds?: readonly string[];
 }
 
 /** An item a writer holds, as it was when locked. */
@@ -140,6 +149,8 @@ export const lockItems = async (
   if (which.assigneeId !== undefined)
     items = items.where('work_items.assignee_id', '=', which.assigneeId);
   if (which.openOnly === true) items = items.where('work_items.state', '=', 'open');
+  if (which.deletionIds !== undefined)
+    items = items.where('work_items.deletion_id', 'in', which.deletionIds);
   const holder = which.withItemsOf;
   if (holder !== undefined) {
     items = items.where((where) =>

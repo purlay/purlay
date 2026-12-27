@@ -44,7 +44,9 @@ import { projectsFactConsumers } from '../facts';
 import { projectsModule } from '../module';
 import { createProject, deleteProject, replaceProjectTypes } from '../projects';
 import { renumberSiblings, type SiblingSet } from '../rank';
-import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
+import { deleteWorkItem } from '../trash';
+import { liveItems } from '../live-items';
+import { createWorkItem, updateWorkItem } from '../work-items';
 
 /** Nobody is assigned through the service here, so nobody is told: a sink that is never asked. */
 const noInbox: NotificationSink = {
@@ -382,7 +384,7 @@ describe('integration: writers that hold many items take them in one order', () 
           second: answerOf(second) as string,
         });
         const left = await cloned.db
-          .selectFrom('work_items')
+          .selectFrom(liveItems())
           .select(['id', 'assignee_id'])
           .where('id', 'in', [rows.stageId, rows.looseId, rows.childId])
           .orderBy('id')
@@ -430,7 +432,7 @@ describe('integration: three writers that hold many items meet at once', () => {
           });
           expect(
             await cloned.db
-              .selectFrom('work_items')
+              .selectFrom(liveItems())
               .select(['id', 'assignee_id'])
               .where('id', 'in', [rows.stageId, rows.looseId, rows.childId])
               .execute(),
@@ -606,7 +608,7 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
     );
     expect(met).toEqual({ queued: true, first: 'written', second: 'deleted' });
     const left = await cloned.db
-      .selectFrom('work_items')
+      .selectFrom(liveItems())
       .select('id')
       .where('id', 'in', [branch.stageId, branch.taskId, branch.subId])
       .execute();

@@ -63,6 +63,7 @@ describe('the next run of a slot', () => {
       'mail:missed',
       'mail:reports',
       'purge:retention',
+      'purge:trash',
       'purge:workspaces',
       'reconcile:storage',
       'sweep:deletions',
@@ -136,7 +137,7 @@ describe('the loop', () => {
       },
       run: (job) => {
         ran.push(`${now.toISOString()} ${job}`);
-        if (ran.length === 12) stop = true;
+        if (ran.length === 13) stop = true;
         return Promise.resolve(job === 'reconcile:storage' ? 1 : 0);
       },
       stopped: () => stop,
@@ -157,6 +158,7 @@ describe('the loop', () => {
       '2026-09-09T03:15:00.000Z sweep:sessions',
       '2026-09-09T03:18:00.000Z sweep:guest-expiry',
       '2026-09-09T03:22:00.000Z mail:missed',
+      '2026-09-09T03:25:00.000Z purge:trash',
       '2026-09-09T03:26:00.000Z mail:reports',
       '2026-09-09T03:30:00.000Z reconcile:storage',
     ]);

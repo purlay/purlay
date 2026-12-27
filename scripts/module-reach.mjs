@@ -61,6 +61,8 @@ const BASE = [
     ],
   ],
   ['modules/github/sweep', ['sweepGitHubHandshakes']],
+  // The types of a scheduled job's work and of what it is given, for the jobs a manifest names (D-30, D-508).
+  ['modules/jobs/jobs', ['JobDependencies', 'JobWork']],
   ['modules/push/notices'],
   ['modules/workers/module-workers'],
   ['modules/workspaces/deletion-purge'],
@@ -85,7 +87,6 @@ export const EXTRA = {
     ['modules/images/addresses'],
     ['modules/images/fetch-external'],
     ['modules/images/proxy'],
-    ['modules/jobs/jobs'],
     ['modules/push/sender'],
     ['modules/setup/settings'],
     ['modules/users/erasure'],
@@ -106,7 +107,7 @@ export const EXTRA = {
 };
 
 /** The most lines `EXTRA` may hold in all: a module joins it only with this raised in the same change. */
-export const EXTRA_CAP = 27;
+export const EXTRA_CAP = 26;
 
 const MESSAGE =
   'A module imports only what `scripts/module-reach.mjs` opens to it: the rest of the core is reached through a port, an event or the manifest, and a new core file is closed to every module. (D-250 rule 10, MODULES.md §4)';

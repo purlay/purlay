@@ -105,6 +105,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly optionId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
+  /** A deletion in the project's trash: what putting one back and deleting it for good act on (D-508). */
+  readonly deletionId?: string;
   /** A link from the work item to another: what removing one acts on (plan G2). */
   readonly linkId?: string;
   /** An idea of the workspace: what reading, marking and noting one act on (D-450). */
@@ -166,6 +168,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'optionId') return ids.optionId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
+    // A deletion in the trash (D-508); a crossing made of ids that never existed names a fresh one.
+    if (name === 'deletionId') return ids.deletionId ?? crypto.randomUUID();
     // An idea of the workspace (D-450); a crossing made of ids that never existed names a fresh one.
     if (name === 'ideaId') return ids.ideaId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
@@ -963,6 +967,31 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/projects/:projectId/trash': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'a project’s own trash; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/trash': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/trash/:deletionId/restore': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/trash/:deletionId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
   },
   'GET /api/workspaces/:workspaceId/work-items/:itemId/comments': {
     refusal: 'WORKSPACE_NOT_FOUND',

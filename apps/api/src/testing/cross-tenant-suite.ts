@@ -455,6 +455,22 @@ const aTenant = async (
   } = (await ideas.json()) as { data: { id: string }[] };
   if (idea === undefined) throw new Error('the projects seeder made no idea');
   const ideaId = idea.id;
+  // Two items in the trash (D-508): one of the project, whose deletion a restore and a purge act on, and one of no project.
+  const [deletionId] = await Promise.all(
+    [projectId, undefined].map(async (of) => {
+      const items = `/api/workspaces/${workspaceId}/work-items`;
+      const doomed = await call(db, 'POST', items, cookie, {
+        title: 'Crossing the trash',
+        ...(of === undefined ? {} : { projectId: of }),
+      });
+      expect(doomed.status).toBe(201);
+      const { id } = (await doomed.json()) as { id: string };
+      const deleted = await call(db, 'DELETE', `${items}/${id}`, cookie);
+      expect(deleted.status).toBe(200);
+      return ((await deleted.json()) as { deletionId: string }).deletionId;
+    }),
+  );
+  if (deletionId === undefined) throw new Error('nothing went to the trash');
   // A second idea, on Sonra: what a merge goes into, "reconsider now" brings back and an undo takes back (D-450).
   const laterIdeaId = messageId(new Date(NOW.getTime() + 2));
   const laterIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
@@ -662,6 +678,7 @@ const aTenant = async (
     optionId,
     placedItemId,
     linkId,
+    deletionId,
     ideaId,
     laterIdeaId,
     laterEventId,

@@ -281,7 +281,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   channel_group_channels: decided('deleted', 'with-parent'),
   channel_level_timers: decided('deleted', 'with-parent'),
 
-  // Projects: a work item stays under an erased author, anonymised; the assignment goes (D-364, was issues').
+  // Projects: a work item stays under an erased author, anonymised; the assignment goes (D-364, was issues'). One in the trash is
+  // the same, for the days it is kept there (`purge:trash`, D-508).
   work_items: decided('anonymised', 'until-removed'),
   // A project and a template stay under an erased maker, who keeps naming the anonymised account (D-256); an erased lead is
   // taken off the project.

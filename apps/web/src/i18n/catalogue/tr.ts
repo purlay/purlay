@@ -1293,6 +1293,9 @@ export const tr = {
   'audit.action.work_item.moved': '{actor} bir işi taşıdı',
   'audit.action.work_item.priority_changed': '{actor} bir işin önceliğini değiştirdi',
   'audit.action.work_item.deleted': '{actor} bir işi sildi',
+  'audit.action.work_item.restored': '{actor} bir işi çöpten geri getirdi',
+  'audit.action.work_item.purged': '{actor} bir işi kalıcı olarak sildi',
+  'audit.action.work_item.purgedByTime': 'Çöpteki süresi dolan bir iş kalıcı olarak silindi',
   'audit.action.work_item.link_added': '{actor} iki işi birbirine bağladı',
   'audit.action.work_item.link_removed': '{actor} iki iş arasındaki bağlantıyı kaldırdı',
   'audit.action.work_item.block_overridden': '{actor} bir işi, onu engelleyen iş açıkken bitirdi',
@@ -1343,6 +1346,8 @@ export const tr = {
   'audit.kind.work_item.moved': 'İş başka bir projeye ya da aşamaya taşındı',
   'audit.kind.work_item.priority_changed': 'İşin önceliği değişti',
   'audit.kind.work_item.deleted': 'İş silindi',
+  'audit.kind.work_item.restored': 'İş çöpten geri getirildi',
+  'audit.kind.work_item.purged': 'İş kalıcı olarak silindi',
   'audit.kind.work_item.link_added': 'İşler bağlandı',
   'audit.kind.work_item.link_removed': 'İşler arasındaki bağlantı kaldırıldı',
   'audit.kind.work_item.block_overridden': 'İş, engeli açıkken bitirildi',
@@ -3513,7 +3518,8 @@ export const tr = {
   'projects.edit.contains': 'Başka işleri içerir (bir kapı)',
   'projects.edit.category.open': 'Açık',
   'projects.edit.category.done': 'Bitti',
-  'projects.edit.inUse': 'Bunu kullanan işler var. Önce onları taşıyın.',
+  'projects.edit.inUse':
+    'Bunu kullanan işler var, belki çöp kutusunda. Önce onları taşıyın ya da çöp kutusundan kalıcı olarak silin.',
   'projects.edit.shapeFailed': 'Liste kaydedilmedi.',
   'projects.edit.saveShape': 'Listeyi kaydet',
   'projects.palette.project': 'Proje: {name}',
@@ -4455,9 +4461,9 @@ export const tr = {
   'failure.projectShapeLimit':
     'Bir projede, bir panoya sığacak kadar tür ve durum olabilir. Önce birini kaldırın.',
   'failure.typeInUse':
-    'Bu türde işler var; tür ve başka işleri içerip içermediği değiştirilemez. Önce işleri taşıyın.',
+    'Bu türde işler var; tür ve başka işleri içerip içermediği değiştirilemez. İşler çöp kutusunda da olabilir. Önce onları taşıyın ya da çöp kutusundan kalıcı olarak silin.',
   'failure.statusInUse':
-    'Bu durumda işler var; durum ve açık ya da bitti oluşu değiştirilemez. Önce işleri taşıyın.',
+    'Bu durumda işler var; durum ve açık ya da bitti oluşu değiştirilemez. İşler çöp kutusunda da olabilir. Önce onları taşıyın ya da çöp kutusundan kalıcı olarak silin.',
   'failure.stageHasOpenItems':
     'Bu aşamada hâlâ açık işler var. Önce onları bitirin ya da gerekmiyor olarak işaretleyin.',
   'failure.containerDone': 'Bu aşama bitti. Önce aşamayı yeniden açın.',

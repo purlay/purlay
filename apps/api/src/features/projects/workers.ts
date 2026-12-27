@@ -1,8 +1,7 @@
 /**
  * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375),
  * Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
- * past their thirty days (`work-item-github.ts`, D-454). A loop
- * is added here as
+ * past their thirty days (`work-item-github.ts`, D-454). A loop is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
  * The module is a grant, so a loop that acts for workspaces is written per workspace: the framework walks the workspaces the

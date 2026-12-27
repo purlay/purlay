@@ -490,7 +490,7 @@ describe('integration: making a project', () => {
         403,
         { code: 'BLOCKING_LEAD_REQUIRED', details: { act: 'delete', leadless: true } },
       ]);
-      expect((await call('DELETE', `${items}/${first ?? ''}`, ada)).status).toBe(204);
+      expect((await call('DELETE', `${items}/${first ?? ''}`, ada)).status).toBe(200);
     });
   });
 

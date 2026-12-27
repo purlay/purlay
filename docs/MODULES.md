@@ -1194,7 +1194,7 @@ The work a workspace tracks (D-364): it absorbed issues, the second module (D-25
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records` and
 `projects.ideas`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` to `0032_projects_work_item_github.sql`, thirty tables owned
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0034_projects_trash_indexes.sql`, thirty tables owned
   by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
   `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
   `project_view_prefs`, `work_item_links`, `work_item_references`, `project_labels`, `work_item_labels`, `project_fields`,
@@ -1214,12 +1214,19 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   while the module is off, and the right to be erased and a deleted workspace's purge do not wait for a setting
   (D-254 §4). The exports skip the table through the contribution's `ownSet`.
 - **Audit and permissions.** Its actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
-  `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `comment.deleted` when somebody else's comment is
+  `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `work_item.restored`, `work_item.purged`, `comment.deleted` when somebody else's comment is
   taken away, the `project.*`
   ones, `saved_view.*`, `work_item.link_added`, `work_item.link_removed`, `work_item.block_overridden`, `work_item.issue_created` and `work_item.github_linked`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
   history, read under the same permission and never written; the role rule — any member makes and changes, only the
-  creator or whoever holds `projects.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested
+  creator or whoever holds `projects.delete-any` (an owner or an admin) deletes; whoever deleted it, the project's lead or that
+  permission puts it back from the trash, and only the last two delete it for good (D-508) — is the manifest's `permissions`, tested
   through the route.
+- **The trash (D-508).** A deleted item keeps its row for `TRASH_KEPT_DAYS` (30) days with `deleted_at` set, and with everything
+  that hangs off it. **Every reader reads `work_items` through `liveItems()`** (`live-items.ts`), which leaves it out; the lint
+  rule `purlay/live-items` refuses the table's name in a query of the API outside that file and the statements that reach the
+  trash on purpose (`everyItem()`): the locks, the erasure and the departure, a shape in use, the exports' own bound and the trash
+  itself. The worker `purge:trash` deletes for good what is past its days, every hour. The workspace's export leaves the trash
+  out; a person's own has their items there, with `deleted_at`.
 - **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is
   committed with the assignment or not at all, and the route announces it to the person's tabs (`INBOX_UPDATED`) after the

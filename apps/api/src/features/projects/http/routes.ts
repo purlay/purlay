@@ -73,6 +73,7 @@ import {
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
+import { trashRoutes } from './trash';
 import {
   getProjectViews,
   patchSavedView,
@@ -238,11 +239,11 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         return link;
       },
     )
-    .delete('/api/workspaces/:workspaceId/work-items/:itemId', async ({ request, params, set }) => {
-      await removeWorkItem(context, request, params.workspaceId, params.itemId);
-      set.status = 204;
-      return null;
-    })
+    .delete(
+      '/api/workspaces/:workspaceId/work-items/:itemId',
+      async ({ request, params }) =>
+        await removeWorkItem(context, request, params.workspaceId, params.itemId),
+    )
     .get(
       '/api/workspaces/:workspaceId/projects',
       async ({ request, params }) => await listProjects(context, request, params.workspaceId),
@@ -697,4 +698,6 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         set.status = made ? 201 : 200;
         return converted;
       },
-    );
+    )
+    // Last: what a plugin is typed as says nothing of the routes after it.
+    .use(trashRoutes(context));

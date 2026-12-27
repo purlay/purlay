@@ -1,0 +1,939 @@
+/**
+ * Every writer of what a person signs in with, beside the two acts that end it all: erasing the account and spending a
+ * password reset (#2600). On a cloned database with real connections, in both orders, each held in place by a row lock of
+ * the test's own (`BARRIERS`), never by the clock. Whoever comes second waits and answers what is true by then: nobody is
+ * a deadlock's victim, which would answer 500 or be told to the log alone, and an erased account keeps nothing.
+ *
+ * The order they share is written in `modules/auth/person-locks.ts`. A new writer is one more line of `WRITERS`, and one
+ * that is not there is noticed: every statement that writes a session, a one-time row or a person is named by a line of it,
+ * or by `ALONE` with why not. The ways in are driven beside a suspension too, which leaves no session either.
+ */
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { hashPassword } from 'better-auth/crypto';
+import {
+  cloneIntegrationDatabase,
+  createDatabase,
+  sql,
+  type ClonedDatabase,
+  type Executor,
+  CLONE_HOOK_MS,
+  DROP_HOOK_MS,
+} from '@purlay/db';
+import { systemClock } from '../../platform/clock';
+import { tokenDigest } from '../../platform/tokens';
+import { AppError } from '../../platform/errors';
+import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
+import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
+import { TOKEN_PREFIX } from '../../modules/auth/password-reset';
+import { sweepEmailSignIns } from '../../modules/jobs/jobs';
+import { resetAdministratorPassword } from '../../modules/setup/reset-password';
+import { issueAdminVerification, VerificationRefused } from '../../modules/setup/verification';
+import {
+  aRecordingLogger,
+  aRecordingOutbox,
+  testConfig,
+  testDependencies,
+} from '../../testing/doubles';
+import {
+  aGitHubFor,
+  aGitHubPerson,
+  cookiesFrom,
+  returnFromGitHub,
+  startGitHubSignIn,
+  type GitHubStub,
+} from '../../testing/github-sign-in';
+import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
+import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
+import { codeAt, keyOf } from '../../testing/totp';
+import { aUserRow, type TestUser } from '../../testing/users';
+import { createApp, type HttpApplication } from './app';
+
+const ORIGIN = 'https://purlay.test';
+const PASSWORD = 'analytical engine 1843';
+const ANOTHER = 'difference engine 1822';
+
+let cloned: ClonedDatabase;
+let db: Executor;
+/** The application's own pool: a sign-in with GitHub takes two connections, beside the barrier and the looking. */
+let pool: ReturnType<typeof createDatabase>;
+let app: HttpApplication;
+const mail = aRecordingOutbox();
+const { log, lines } = aRecordingLogger();
+let github: GitHubStub;
+
+beforeAll(async () => {
+  cloned = await cloneIntegrationDatabase();
+  db = cloned.db;
+  pool = createDatabase({ connectionString: cloned.connectionString, poolSize: 10 });
+  github = aGitHubFor(aGitHubPerson());
+  const auth = aTestAuth(pool, {
+    baseUrl: ORIGIN,
+    log,
+    mailer: mail,
+    settings: {
+      github: GITHUB_STUB_CREDENTIALS,
+      oidc: undefined,
+      google: undefined,
+      signUp: 'invite-only',
+    },
+    fetch: async (...call) => await github.fetch(...call),
+  });
+  const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
+  app = createApp(testDependencies({ database: pool, auth, config, log, clock: systemClock }));
+}, CLONE_HOOK_MS);
+
+afterAll(async () => {
+  await pool.destroy();
+  await cloned.drop();
+}, DROP_HOOK_MS);
+
+beforeEach(async () => {
+  await sql`delete from rate_limits`.execute(db);
+  lines.length = 0;
+});
+
+/** A client of its own for each request: the library lets one try three codes in ten seconds. */
+let clients = 0;
+const aClient = (): string => {
+  clients += 1;
+  return `203.0.${String(Math.floor(clients / 250))}.${String((clients % 250) + 1)}`;
+};
+
+const send = async (
+  method: string,
+  path: string,
+  body: unknown,
+  cookie = '',
+): Promise<Response> => {
+  const text = JSON.stringify(body);
+  return await app.handle(
+    new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: {
+        origin: ORIGIN,
+        cookie,
+        'x-forwarded-for': aClient(),
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(text)),
+      },
+      body: text,
+    }),
+  );
+};
+
+const post = async (path: string, body: unknown, cookie = ''): Promise<Response> =>
+  await send('POST', path, body, cookie);
+
+const cookieOf = (response: Response, name: string): string =>
+  cookiesFrom(response)
+    .split('; ')
+    .find((pair) => pair.startsWith(`${name}=`)) ?? '';
+
+interface Device {
+  readonly sessionId: string;
+  readonly cookie: string;
+}
+
+const aDevice = async (userId: string): Promise<Device> => {
+  const { token, sessionId } = await aSession(db, systemClock, userId);
+  return { sessionId, cookie: `${SESSION_COOKIE}=${token}` };
+};
+
+/** Somebody signed in on three devices: the one that ends it all, and two others. */
+interface Person extends TestUser {
+  readonly ending: Device;
+  readonly other: Device;
+  readonly devices: readonly Device[];
+}
+
+/** Signed in on devices whose rows lie in the table in the reverse of the order of their ids: an unordered lock crosses. */
+const devicesOf = async (userId: string): Promise<readonly Device[]> => {
+  const devices: Device[] = [];
+  while (devices.length < 3) {
+    const made = await aDevice(userId);
+    const last = devices.at(-1);
+    if (last === undefined || made.sessionId < last.sessionId) devices.push(made);
+    else await db.deleteFrom('sessions').where('id', '=', made.sessionId).execute();
+    // Low ids leave no room below: begin again.
+    if (devices.length < 3 && made.sessionId < '2') {
+      await db.deleteFrom('sessions').where('user_id', '=', userId).execute();
+      devices.length = 0;
+    }
+  }
+  return devices;
+};
+
+/** Weighed once: a hash for each of the hundreds of people would be half the time these take. */
+const passwordHash = hashPassword(PASSWORD);
+
+const aPerson = async ({ password = true, administers = false } = {}): Promise<Person> => {
+  const user = await aUserRow(db, 'ada');
+  await db
+    .updateTable('users')
+    .set({ email_verified: true, is_server_admin: administers })
+    .where('id', '=', user.userId)
+    .execute();
+  if (password) {
+    await db
+      .insertInto('accounts')
+      .values({
+        user_id: user.userId,
+        provider_id: 'credential',
+        account_id: user.userId,
+        password: await passwordHash,
+      })
+      .execute();
+  }
+  // One-time rows of every shape that names a person, one that opens and one long past its time.
+  const day = 24 * 60 * 60 * 1000;
+  await db
+    .insertInto('verifications')
+    .values(
+      [day, -2 * day].flatMap((from) => {
+        const expires_at = new Date(Date.now() + from);
+        return [
+          { identifier: `reset-password:${crypto.randomUUID()}`, value: user.userId, expires_at },
+          { identifier: `${TOKEN_PREFIX}${crypto.randomUUID()}`, value: user.userId, expires_at },
+          {
+            identifier: `magic-link:${crypto.randomUUID()}`,
+            value: JSON.stringify({ email: user.email }),
+            expires_at,
+          },
+        ];
+      }),
+    )
+    .execute();
+  const devices = await devicesOf(user.userId);
+  const [ending, , other] = devices;
+  if (ending === undefined || other === undefined) throw new Error('no devices');
+  return { ...user, ending, other, devices };
+};
+
+/** What came of a call that is no request: `204`, or a refusal's status; a deadlock is thrown, and is a 500. */
+const statusOf = async (work: () => Promise<unknown>): Promise<number> => {
+  try {
+    await work();
+    return 204;
+  } catch (error) {
+    if (error instanceof AppError) return error.status;
+    log.error('a call that is no request failed', { err: error });
+    return 500;
+  }
+};
+
+const answered = async (response: Promise<Response>): Promise<number> => (await response).status;
+
+/** The token of the link in the letter that `asking` sends. */
+const mailedToken = async (asking: () => Promise<Response>): Promise<string> => {
+  const posted = mail.posted.length;
+  expect((await asking()).status).toBe(202);
+  await app.settled();
+  const token = /#([0-9a-f]{64})/.exec(mail.posted[posted]?.text ?? '')?.[1];
+  if (token === undefined) throw new Error('no letter came');
+  return token;
+};
+
+type Act = () => Promise<number>;
+
+interface Writer {
+  readonly name: string;
+  /** Its statements that write a session, a one-time row or a person: `file#function` under `modules`. */
+  readonly writes?: readonly string[];
+  /** Of an account not admitted yet, which cannot erase itself. */
+  readonly notAdmitted?: true;
+  /** A way in: beside a suspension it leaves no session, as beside an erasure. */
+  readonly signsIn?: true;
+  /** The person's account where it is not one with a password. */
+  readonly account?: { readonly password?: boolean; readonly administers?: boolean };
+  /** A link may be asked for any address, so one asked for after the erasure is a stranger’s, and goes with its time. */
+  readonly asksForLink?: true;
+  /** Made ready with nothing held; what it returns is then done beside the other act. */
+  readonly ready: (person: Person) => Act | Promise<Act>;
+}
+
+const signIn = async ({ email }: Person): Promise<Response> =>
+  await post('/auth/sign-in/email', { email, password: PASSWORD });
+
+/** The second step turned on from another device; the codes of the app that come after. */
+const withSecondStep = async (person: Person): Promise<(period: number) => string> => {
+  const { cookie } = person.other;
+  const begun = await post('/auth/two-factor/enable', { password: PASSWORD }, cookie);
+  const key = keyOf(((await begun.json()) as { totpURI: string }).totpURI);
+  const now = systemClock.now().getTime();
+  const code = codeAt(key, now);
+  expect((await post('/auth/two-factor/verify-totp', { code }, cookie)).status).toBe(200);
+  return (period) => codeAt(key, now, period);
+};
+
+const aServerAdministrator = async (): Promise<Device> => {
+  const { userId } = await aUserRow(db, 'root');
+  await db
+    .updateTable('users')
+    .set({ is_server_admin: true, email_verified: true })
+    .where('id', '=', userId)
+    .execute();
+  return await aDevice(userId);
+};
+
+/** The person's account as GitHub's, linked to it or not yet. */
+const withGitHub = async ({ userId, email }: Person, linked: boolean): Promise<void> => {
+  const account = aGitHubPerson(undefined, { email });
+  github = aGitHubFor(account);
+  if (!linked) return;
+  await db
+    .updateTable('users')
+    .set({ github_id: String(account.id), github_connected_at: new Date() })
+    .where('id', '=', userId)
+    .execute();
+  await db
+    .insertInto('accounts')
+    .values({ user_id: userId, provider_id: 'github', account_id: String(account.id) })
+    .execute();
+};
+
+const byGitHub = async (): Promise<Act> => {
+  const started = await startGitHubSignIn(app, ORIGIN, github);
+  return () => answered(returnFromGitHub(app, ORIGIN, started));
+};
+
+/** The setup held by a browser, with the person as its administrator. */
+const inSetup = async (claimDigest: string, { userId }: Person): Promise<void> => {
+  await db
+    .updateTable('setup_state')
+    .set({
+      claim_digest: claimDigest,
+      claimed_at: new Date(),
+      claimed_by: 'a browser',
+      claim_seen_at: new Date(),
+      admin_user_id: userId,
+      step_reached: 'admin',
+      step_reached_at: new Date(),
+    })
+    .where('id', '=', true)
+    .execute();
+};
+
+const NATIVE = { secret: TEST_AUTH_SECRET, sessionTtlDays: 30 };
+const VERIFIER = 'v'.repeat(43);
+/** A code for the native application, from the person's session or from none. */
+const nativeCode = async (userId: string, sourceSessionId?: string): Promise<string> =>
+  (
+    await authorizeNative(db, systemClock, {
+      userId,
+      challenge: createHash('sha256').update(VERIFIER).digest('base64url'),
+      ...(sourceSessionId === undefined ? {} : { sourceSessionId }),
+    })
+  ).code;
+
+const byNativeCode = async (...from: Parameters<typeof nativeCode>): Promise<Act> => {
+  const code = await nativeCode(...from);
+  return () =>
+    statusOf(
+      async () => await exchangeNativeCode(db, systemClock, NATIVE, { code, verifier: VERIFIER }),
+    );
+};
+
+const WRITERS: readonly Writer[] = [
+  {
+    name: 'a sign-in with the password',
+    signsIn: true,
+    ready: (person) => () => answered(signIn(person)),
+  },
+  {
+    name: 'a sign-in that is asked for its code',
+    writes: ['auth/authentication-evidence.ts#rememberSecondFactorPrimary'],
+    ready: async (person) => {
+      await withSecondStep(person);
+      return () => answered(signIn(person));
+    },
+  },
+  {
+    name: 'the code of a sign-in',
+    writes: ['auth/authentication-evidence.ts#consumeSecondFactorPrimary'],
+    signsIn: true,
+    ready: async (person) => {
+      const code = await withSecondStep(person);
+      const challenge = cookieOf(await signIn(person), TWO_FACTOR_COOKIE);
+      expect(challenge).not.toBe('');
+      return () => answered(post('/auth/two-factor/verify-totp', { code: code(1) }, challenge));
+    },
+  },
+  {
+    name: 'a sign-in with GitHub',
+    writes: ['auth/identity.ts#recordGitHubSignIn', 'auth/identity.ts#holdLogin'],
+    signsIn: true,
+    ready: async (person): Promise<Act> => {
+      await withGitHub(person, true);
+      return await byGitHub();
+    },
+  },
+  {
+    name: 'GitHub for the first time, which is asked for the code',
+    writes: ['auth/first-link.ts#challenged'],
+    ready: async (person): Promise<Act> => {
+      await withSecondStep(person);
+      await withGitHub(person, false);
+      return await byGitHub();
+    },
+  },
+  {
+    name: 'the code that links GitHub',
+    signsIn: true,
+    ready: async (person) => {
+      const code = await withSecondStep(person);
+      await withGitHub(person, false);
+      const back = await returnFromGitHub(
+        app,
+        ORIGIN,
+        await startGitHubSignIn(app, ORIGIN, github),
+      );
+      const challenge = cookieOf(back, TWO_FACTOR_COOKIE);
+      expect(challenge).not.toBe('');
+      return () => answered(post('/auth/two-factor/verify-totp', { code: code(1) }, challenge));
+    },
+  },
+  {
+    name: 'GitHub removed',
+    writes: [
+      'auth/remove-identity.ts#removeIdentity',
+      'auth/removed-identity.ts#markRemoved',
+      'auth/authentication-evidence.ts#forgetWaitingLinks',
+    ],
+    ready: async (person) => {
+      await withGitHub(person, true);
+      const body = { provider: 'github', password: PASSWORD };
+      return () => answered(post('/api/me/sign-in/remove', body, person.other.cookie));
+    },
+  },
+  {
+    name: 'a link asked for',
+    asksForLink: true,
+    ready:
+      ({ email }) =>
+      async () => {
+        const { status } = await post('/auth/email', { email, locale: 'en' });
+        await app.settled();
+        return status;
+      },
+  },
+  {
+    name: 'a link spent',
+    signsIn: true,
+    ready: async ({ email }) => {
+      const token = await mailedToken(
+        async () => await post('/auth/email', { email, locale: 'en' }),
+      );
+      return () => answered(post('/auth/email/consume', { token }));
+    },
+  },
+  {
+    name: 'a password reset asked for',
+    writes: ['auth/password-reset.ts#issue'],
+    ready:
+      ({ email }) =>
+      async () => {
+        const { status } = await post('/auth/password-reset', { email, locale: 'en' });
+        await app.settled();
+        return status;
+      },
+  },
+  {
+    name: 'a password reset spent',
+    writes: ['auth/password-reset.ts#consumePasswordReset'],
+    ready: async (person) => await resetting(person),
+  },
+  {
+    name: 'a first password',
+    writes: ['auth/first-password.ts#setFirstPassword'],
+    account: { password: false },
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/api/me/password', { password: ANOTHER }, other.cookie)),
+  },
+  {
+    name: 'a password changed',
+    writes: ['auth/better-auth.ts#createAuth'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(
+          post(
+            '/auth/change-password',
+            { currentPassword: PASSWORD, newPassword: ANOTHER, revokeOtherSessions: true },
+            other.cookie,
+          ),
+        ),
+  },
+  {
+    name: 'the second step begun',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/two-factor/enable', { password: PASSWORD }, other.cookie)),
+  },
+  {
+    name: 'the second step confirmed',
+    ready: async ({ other }) => {
+      const begun = await post('/auth/two-factor/enable', { password: PASSWORD }, other.cookie);
+      const key = keyOf(((await begun.json()) as { totpURI: string }).totpURI);
+      const code = codeAt(key, systemClock.now().getTime());
+      return () => answered(post('/auth/two-factor/verify-totp', { code }, other.cookie));
+    },
+  },
+  {
+    name: 'the second step turned off',
+    ready: async (person) => {
+      const code = await withSecondStep(person);
+      return () =>
+        answered(
+          post(
+            '/auth/two-factor/disable',
+            { password: PASSWORD, code: code(1) },
+            person.other.cookie,
+          ),
+        );
+    },
+  },
+  {
+    name: 'new backup codes',
+    ready: async (person) => {
+      const code = await withSecondStep(person);
+      return () =>
+        answered(
+          post(
+            '/auth/two-factor/generate-backup-codes',
+            { password: PASSWORD, code: code(1) },
+            person.other.cookie,
+          ),
+        );
+    },
+  },
+  {
+    name: 'signing out',
+    writes: ['auth/sessions.ts#revokeSession'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/logout', {}, other.cookie)),
+  },
+  {
+    name: 'signing out, by the library',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/sign-out', {}, other.cookie)),
+  },
+  {
+    name: 'signing out everywhere',
+    writes: ['auth/sessions.ts#revokeAllSessions'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/logout-all', {}, other.cookie)),
+  },
+  {
+    name: 'signing out the other devices, by the library',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/revoke-other-sessions', {}, other.cookie)),
+  },
+  {
+    name: 'signing out every device, by the library',
+    writes: ['auth/revoke-other-sessions.ts#revokeSessionsById'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/auth/revoke-sessions', {}, other.cookie)),
+  },
+  {
+    name: 'another device signed out',
+    writes: ['auth/devices.ts#endDeviceSession'],
+    ready:
+      ({ ending, other }) =>
+      () =>
+        answered(send('DELETE', `/api/me/sessions/${ending.sessionId}`, {}, other.cookie)),
+  },
+  {
+    name: 'a code for the native application',
+    ready:
+      ({ userId, other }) =>
+      () =>
+        statusOf(async () => await nativeCode(userId, other.sessionId)),
+  },
+  {
+    name: 'the native application signing in',
+    writes: ['auth/native-handoff.ts#exchangeNativeCode', 'auth/sessions.ts#issueSession'],
+    signsIn: true,
+    ready: async ({ userId, other }) => await byNativeCode(userId, other.sessionId),
+  },
+  {
+    name: 'the native application signing in, by a code that names no session',
+    signsIn: true,
+    ready: async ({ userId }) => await byNativeCode(userId),
+  },
+  {
+    name: 'an administrator ending the sessions of the account',
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      return () => answered(post(`/api/server/users/${userId}/revoke-sessions`, {}, cookie));
+    },
+  },
+  {
+    name: 'an administrator suspending the account',
+    writes: ['users/suspension.ts#suspendAccount'],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      return () => answered(send('PUT', `/api/server/accounts/${userId}/suspension`, {}, cookie));
+    },
+  },
+  {
+    name: 'an administrator lifting the suspension',
+    writes: ['users/suspension.ts#restoreAccount'],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      return () =>
+        answered(send('DELETE', `/api/server/accounts/${userId}/suspension`, {}, cookie));
+    },
+  },
+  {
+    name: 'an administrator turning the account away',
+    writes: ['administration/admission.ts#decideAdmission'],
+    notAdmitted: true,
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      await db
+        .updateTable('users')
+        .set({ admission_state: 'pending' })
+        .where('id', '=', userId)
+        .execute();
+      const body = { decision: 'denied' };
+      return () => answered(post(`/api/server/users/${userId}/admission`, body, cookie));
+    },
+  },
+  {
+    name: 'an administrator making the account one',
+    writes: ['administration/changes.ts#changeServerAdministrator'],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      return () =>
+        answered(post(`/api/server/users/${userId}/admin`, { isServerAdmin: true }, cookie));
+    },
+  },
+  {
+    name: 'an administrator turning the second step off',
+    writes: ['administration/changes.ts#turnOffServerUserTwoFactor'],
+    ready: async (person) => {
+      await withSecondStep(person);
+      const { cookie } = await aServerAdministrator();
+      return () => answered(post(`/api/server/users/${person.userId}/two-factor/off`, {}, cookie));
+    },
+  },
+  {
+    name: 'an administrator ending their own sessions',
+    account: { administers: true },
+    ready: async ({ userId, other }) => {
+      await aServerAdministrator();
+      return () => answered(post(`/api/server/users/${userId}/revoke-sessions`, {}, other.cookie));
+    },
+  },
+  {
+    name: 'an administrator changing another account',
+    account: { administers: true },
+    ready: async ({ other }) => {
+      await aServerAdministrator();
+      const { userId } = await aUserRow(db, 'grace');
+      return () => answered(post(`/api/server/users/${userId}/revoke-sessions`, {}, other.cookie));
+    },
+  },
+  {
+    name: 'the operator resetting an administrator’s password',
+    writes: ['setup/reset-password.ts#resetAdministratorPassword'],
+    account: { administers: true },
+    ready: async ({ email }) => {
+      await aServerAdministrator();
+      return () =>
+        statusOf(
+          async () =>
+            await resetAdministratorPassword(db, { email, password: ANOTHER }, systemClock),
+        );
+    },
+  },
+  {
+    name: 'the setup’s link to the administrator’s address spent',
+    writes: ['setup/verification.ts#verifyAdminEmail'],
+    account: { administers: true },
+    ready: async ({ userId, email }) => {
+      await aServerAdministrator();
+      const token = '5e'.repeat(32);
+      const link = {
+        user_id: userId,
+        email,
+        token_digest: await tokenDigest(token),
+        issued_at: systemClock.now(),
+      };
+      await db
+        .insertInto('admin_email_verification')
+        .values({ id: true, ...link })
+        .onConflict((conflict) => conflict.column('id').doUpdateSet(link))
+        .execute();
+      return () => answered(post('/setup/verify', { token }));
+    },
+  },
+  {
+    name: 'the setup’s link to the administrator’s address asked for again',
+    account: { administers: true },
+    ready: async (person) => {
+      await aServerAdministrator();
+      await db
+        .updateTable('users')
+        .set({ email_verified: false })
+        .where('id', '=', person.userId)
+        .execute();
+      const claimDigest = 'c1'.repeat(32);
+      await inSetup(claimDigest, person);
+      return () =>
+        statusOf(async () => {
+          try {
+            await issueAdminVerification(db, { claimDigest }, { clock: systemClock });
+          } catch (error) {
+            // Refused, as for a server without its administrator: what an erasure leaves.
+            if (!(error instanceof VerificationRefused)) throw error;
+          }
+        });
+    },
+  },
+  {
+    name: 'the profile changed',
+    writes: ['users/profile.ts#updateProfile'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(send('PATCH', '/api/me/profile', { title: 'Countess' }, other.cookie)),
+  },
+  {
+    name: 'the account erased from another device',
+    writes: [
+      'users/erasure.ts#eraseAccount',
+      'users/erasure.ts#forgetMailedLinks',
+      'users/erasure.ts#forgetOneTimeRows',
+    ],
+    ready: ({ username, other }) => erasing({ username, ending: other }),
+  },
+  {
+    name: 'the hourly sweep',
+    ready: () => () =>
+      statusOf(async () => await sweepEmailSignIns({ database: db, clock: systemClock })),
+  },
+];
+
+/** Statements no line of `WRITERS` drives, and why none need: they hold nothing while they wait. */
+const ALONE: Readonly<Record<string, string>> = {
+  'auth/person-locks.ts#endSessionsOf': 'the statement itself: whoever asks for it is named',
+  'auth/session-lifetime.ts#endLapsedSession': 'one session, in a statement of its own',
+  'auth/session-lifetime.ts#noteSessionActivity': 'one session, in a statement of its own',
+  'users/away.ts#setAwayChoice': 'the person, in a statement of its own',
+  'users/quiet-hours.ts#setQuietHours': 'the person, in a statement of its own',
+  'setup/admin.ts#createAdmin': 'an account it has just made, which nobody else knows of yet',
+};
+
+const erasing = ({ username, ending }: Pick<Person, 'username' | 'ending'>): Act => {
+  return () => answered(post('/api/me/erase', { confirm: username }, ending.cookie));
+};
+
+/** One link for each person: a second asked for would end the first, and two that spend a reset spend the same. */
+const resetTokens = new Map<string, string>();
+
+const resetting = async ({ userId, email }: Person): Promise<Act> => {
+  const token =
+    resetTokens.get(userId) ??
+    (await mailedToken(async () => await post('/auth/password-reset', { email, locale: 'en' })));
+  resetTokens.set(userId, token);
+  return () => answered(post('/auth/password-reset/consume', { token, password: ANOTHER }));
+};
+
+const suspending = async ({ userId }: Person): Promise<Act> => {
+  const { cookie } = await aServerAdministrator();
+  return () => answered(send('PUT', `/api/server/accounts/${userId}/suspension`, {}, cookie));
+};
+
+/** The rows a test holds to stop the first where it has taken some of its locks and not the others. */
+const BARRIERS = {
+  'the person': async (holding: Executor, { userId }: Person): Promise<unknown> =>
+    await holding.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute(),
+  'their middle session': async (holding: Executor, { devices }: Person): Promise<unknown> =>
+    await holding
+      .selectFrom('sessions')
+      .select('id')
+      .where('id', '=', devices[1]?.sessionId ?? '')
+      .forUpdate()
+      .execute(),
+  'a one-time row': async (holding: Executor, { userId }: Person): Promise<unknown> =>
+    await holding
+      .selectFrom('verifications')
+      .select('id')
+      .where('value', '=', userId)
+      .where('identifier', 'like', `${TOKEN_PREFIX}%`)
+      .forUpdate()
+      .execute(),
+} as const;
+
+/** Waits until everything sent waits for a lock or has its answer; given up on before the test is, so its locks go. */
+const heldUp = async (unanswered: () => number): Promise<void> => {
+  const deadline = performance.now() + 3_000;
+  for (;;) {
+    const { rows } = await sql<{ waiting: number }>`
+      select count(*)::int as waiting from pg_stat_activity
+       where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(db);
+    if ((rows[0]?.waiting ?? 0) >= unanswered()) return;
+    if (performance.now() > deadline) throw new Error('neither an answer nor a lock it waits for');
+  }
+};
+
+/** The two one after the other, the first held up by the barrier until the second is held up too. */
+const inOrder = async (
+  hold: (holding: Executor) => Promise<unknown>,
+  acts: readonly [Act, Act],
+): Promise<readonly number[]> => {
+  const sent: Promise<number>[] = [];
+  let unanswered = 0;
+  await db.transaction().execute(async (holding) => {
+    await hold(holding);
+    for (const act of acts) {
+      unanswered += 1;
+      sent.push(
+        act().finally(() => {
+          unanswered -= 1;
+        }),
+      );
+      await heldUp(() => unanswered);
+    }
+  });
+  const answers = await Promise.all(sent);
+  // What is done after an answer fails where nobody is told but the log.
+  await app.settled();
+  expect(lines.filter((line) => line['level'] === 'error')).toEqual([]);
+  return answers;
+};
+
+/** What is left of an erased account's sign-in: its sessions and its one-time rows. */
+interface Left {
+  readonly erased: boolean;
+  readonly sessions: number;
+  readonly oneTime: number;
+  readonly setupLinks: number;
+}
+
+const leftOf = async ({ userId, email }: TestUser): Promise<Left | undefined> => {
+  const { rows } = await sql<Left>`
+    select (select deleted_at is not null from users where id = ${userId}) as erased,
+           (select count(*)::int from sessions where user_id = ${userId}) as sessions,
+           (select count(*)::int from admin_email_verification where user_id = ${userId}) as "setupLinks",
+           (select count(*)::int from verifications
+             where position(${userId} in value) > 0 or position(${email} in value) > 0) as "oneTime"`.execute(
+    db,
+  );
+  return rows[0];
+};
+
+const barriers = Object.entries(BARRIERS);
+const orders = barriers.flatMap(([barrier, hold]) =>
+  [true, false].map((writerFirst) => ({ barrier, hold, writerFirst })),
+);
+
+describe('integration: beside an erasure and a password reset', () => {
+  describe.each(WRITERS)('$name', ({ account, asksForLink, notAdmitted, signsIn, ready }) => {
+    if (notAdmitted !== true)
+      test.each(orders)(
+        'beside an erasure, held at $barrier, first: $writerFirst',
+        async ({ barrier, hold, writerFirst }) => {
+          const person = await aPerson(account);
+          const write = await ready(person);
+          const erase = erasing(person);
+          const answers = await inOrder(
+            async (holding) => await hold(holding, person),
+            writerFirst ? [write, erase] : [erase, write],
+          );
+          const [erased, written] = writerFirst ? answers.toReversed() : answers;
+          expect(written).toBeLessThan(500);
+          // A writer may end the session that erases while the erasure still waits for it.
+          expect([204, 401]).toContain(erased ?? 0);
+          if (!writerFirst && barrier !== 'their middle session') expect(erased).toBe(204);
+          const linkIsNew =
+            asksForLink === true && !writerFirst && barrier !== 'their middle session';
+          const left = await leftOf(person);
+          if (erased === 204) expect(left?.erased).toBe(true);
+          if (left?.erased === true)
+            expect(left).toEqual({
+              erased: true,
+              sessions: 0,
+              oneTime: linkIsNew ? 1 : 0,
+              setupLinks: 0,
+            });
+        },
+      );
+
+    if (account?.password !== false)
+      test.each(orders)(
+        'beside a password reset, held at $barrier, first: $writerFirst',
+        async ({ hold, writerFirst }) => {
+          const person = await aPerson(account);
+          const reset = await resetting(person);
+          const write = await ready(person);
+          const answers = await inOrder(
+            async (holding) => await hold(holding, person),
+            writerFirst ? [write, reset] : [reset, write],
+          );
+          expect(Math.max(...answers)).toBeLessThan(500);
+        },
+      );
+
+    if (signsIn === true)
+      test.each(orders)(
+        'beside a suspension, held at $barrier, first: $writerFirst',
+        async ({ hold, writerFirst }) => {
+          const person = await aPerson(account);
+          const suspend = await suspending(person);
+          const write = await ready(person);
+          const answers = await inOrder(
+            async (holding) => await hold(holding, person),
+            writerFirst ? [write, suspend] : [suspend, write],
+          );
+          expect(Math.max(...answers)).toBeLessThan(500);
+          expect(await leftOf(person)).toMatchObject({ erased: false, sessions: 0 });
+        },
+      );
+  });
+});
+
+/** Each function under these modules that writes a session, a one-time row or a person, by a statement or the library's call. */
+const writersInTheSource = (): readonly string[] => {
+  const modules = join(import.meta.dir, '..', '..', 'modules');
+  const writes =
+    /\.(?:insertInto|updateTable|deleteFrom)\(\s*'(?:sessions|verifications|users)'|\b(?:insert\s+into|update|delete\s+from)\s+(?:sessions|verifications|users)\b|\b(?:createVerificationValue|issueSession)\(|\bendSessionsOf\((?!\s*executor: )/g;
+  const found = ['auth', 'users', 'setup', 'administration'].flatMap((module) =>
+    readdirSync(join(modules, module), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .flatMap((file) => {
+        const text = readFileSync(join(modules, module, file), 'utf8');
+        return [...text.matchAll(writes)].map(({ index }) => {
+          const declared = [
+            ...text.slice(0, index).matchAll(/^(?:export\s+)?const\s+(\w+)(?:\s*:[^\n=]+)?\s*=/gm),
+          ].at(-1);
+          return `${module}/${file}#${declared?.[1] ?? '(module)'}`;
+        });
+      }),
+  );
+  return [...new Set(found)].toSorted();
+};
+
+describe('integration: the table of writers', () => {
+  test('names every statement that writes a session, a one-time row or a person, and none that is gone', () => {
+    const named = [...WRITERS.flatMap(({ writes = [] }) => writes), ...Object.keys(ALONE)];
+    expect(named.toSorted()).toEqual([...writersInTheSource()]);
+  });
+});

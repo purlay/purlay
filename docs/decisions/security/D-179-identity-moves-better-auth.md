@@ -124,7 +124,8 @@ nothing merged; its report is the record of every number below).
      after the commit, but they see only the rows the library read first — at most a hundred — and
      a failure of that read is swallowed while the delete goes ahead. So the five routes that end
      sessions (`/sign-out`, `/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`,
-     `/reset-password`) are watched whole (`/change-password` ends the others itself, below): every session id of the person is read
+     `/reset-password`) are watched whole (`/change-password` ends the others itself, below; `/revoke-sessions` and
+     `/revoke-other-sessions` are answered by our own statement, for the order of its locks, D-139 §5): every session id of the person is read
      before the route and again after it, by the person and never as a list of ids, and each one gone
      is announced on its own, so one announcement refused never silences the rest. The cost is two
      indexed reads per such request, and a session announced twice, which the hub ends once. A read
@@ -163,8 +164,8 @@ nothing merged; its report is the record of every number below).
      nothing (D-138 §1, §6) — measured in review, a link made before the answer told a verified
      account from an unknown one in a single request. What is left for after the answers has no cap of
      its own: its bound is the two counters and the edge's `auth` budget, which every request passes
-     first. A link a day past its expiry, and a counter a day
-     old, are swept by `sweep:email-sign-ins`; `email_sign_ins`, which nothing wrote any more, is
+     first. An expired link, within the hour, and a counter a day
+     old are swept by `sweep:email-sign-ins`, which runs hourly (the library's own clean-up is off, D-139 §5); `email_sign_ins`, which nothing wrote any more, is
      dropped (migration 0048).
      The limits are counters in `rate_limits`, keyed by a purpose and a digest — never an address —
      and taken in one statement, so requests at once cannot each see a stale count; a counter's
@@ -328,7 +329,7 @@ nothing merged; its report is the record of every number below).
       the address it was mailed to, and a link followed after the account's address changed verifies
       nothing. An unknown, spent, expired or wrong link, or one whose account was erased or whose
       address changed since, is one refusal, with nothing to tell them apart; a wrong guess spends
-      nothing; a link tried past its day is deleted, and the daily `sweep:email-sign-ins` deletes one
+      nothing; a link tried past its day is deleted, and the hourly `sweep:email-sign-ins` deletes one
       nobody tried. Erasure deletes the row (its key's `ON DELETE CASCADE` does not see a soft
       deletion), and it is never exported.
    4. **The server address, GitHub and mail are each tried before they are saved.** GitHub is called
@@ -612,7 +613,7 @@ nothing merged; its report is the record of every number below).
      account creation. D-279 also observes a valid passport during an existing account’s explicit
      invitation sign-in to attest a private recipient receipt; it never changes sign-in authorization. Open servers need none; the setup's
      administrator, made outside a request, and anyone already signed up, are not asked for one. Erasure
-     deletes an address's passports by the digest it read before the tombstone, and the daily sweep
+     deletes an address's passports by the digest it read before the tombstone, and the hourly sweep
      (`sweep:email-sign-ins`) a day past an hour or a use. The cookie is not cleared by the sign-up: spent,
      it opens nothing.
 6. **The `.env` boundary.** What the process needs before it can serve stays in the environment:

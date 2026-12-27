@@ -3,6 +3,22 @@ import type { Mutation } from '../mutate';
 
 export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
   {
+    id: 'administrator-held-before-the-sessions-they-end',
+    why: 'an administrator who ends their own sessions holds their account first, and crosses a password reset (#2600)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: '  if (ending !== undefined) await holdSessionsOf(tx, ending);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'administrator-held-before-their-session',
+    why: 'the trail names a session that a password reset has just ended, and the change answers 500 (#2600)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: '    sessionId === undefined ||\n',
+    replace: '    sessionId === undefined ||\n    tx.isTransaction ||\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'legal-address-accepts-mailto',
     why: 'an administrator can publish a mailto address in place of an HTTPS legal page',
     file: 'apps/api/src/modules/administration/admission.ts',

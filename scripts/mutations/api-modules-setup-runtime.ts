@@ -245,6 +245,22 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     tests: [VERIFICATION_TESTS],
   },
   {
+    id: 'setup-link-followed-before-the-account-is-held',
+    why: 'the link of the administrator’s address is held before their account, the other way round than an erasure (#2600)',
+    file: 'apps/api/src/modules/setup/verification.ts',
+    find: '    if (link !== undefined)\n      await transaction\n',
+    replace: '    if (link === null)\n      await transaction\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'setup-link-left-for-an-erased-account',
+    why: 'a link asked for beside an erasure is written for the account that is gone (D-139 §5)',
+    file: 'apps/api/src/modules/setup/verification.ts',
+    find: '    if (!(await holdLivePerson(transaction, state.admin_user_id)))\n',
+    replace: '    if (state.admin_user_id === undefined)\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'setup-relay-letter-before-the-candidate-is-checked',
     why: 'a candidate that cannot be tried still replaces the administrator’s pending link',
     file: SETUP_WIZARD,

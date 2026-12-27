@@ -13,7 +13,7 @@
  *   sessions and the native application's codes not yet traded. A sign-in under way ends with nothing
  *   (`removed-identity.ts`).
  * - **One transaction**, under locks of the person's sessions, the native codes, their own row and the factor's, in the
- *   order the other writers take them; the one-time rows last. Two removals at once wait for each other.
+ *   order the other writers take them (`person-locks.ts`); the one-time rows last. Two removals at once wait for each other.
  */
 import { verifyPassword } from 'better-auth/crypto';
 import type { Executor, Transaction } from '@purlay/db';
@@ -35,6 +35,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetWaitingLinks } from './authentication-evidence';
 import { countAttempt, giveBack, type Attempt, type Throttled } from './password-attempts';
+import { holdSessionsOf } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
 import { markRemoved } from './removed-identity';
 import {
@@ -133,14 +134,13 @@ const counted = (attempt: Attempt | Throttled): Attempt => {
 
 /** The person's sessions held in one order, the caller's own among them and live. */
 const holdSessions = async (transaction: Transaction, caller: Caller): Promise<void> => {
-  const held = await transaction
+  await holdSessionsOf(transaction, caller.userId);
+  const own = await transaction
     .selectFrom('sessions')
-    .select(['id', 'expires_at'])
+    .select('expires_at')
+    .where('id', '=', caller.sessionId)
     .where('user_id', '=', caller.userId)
-    .orderBy('id')
-    .forUpdate()
-    .execute();
-  const own = held.find((session) => session.id === caller.sessionId);
+    .executeTakeFirst();
   if (own === undefined || new Date(own.expires_at) <= SESSION_CLOCK.now()) throw signedOut();
 };
 

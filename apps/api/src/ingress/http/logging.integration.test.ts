@@ -413,11 +413,15 @@ describe('integration: the log', () => {
   /** A token as a reset link would carry one: the kind of thing a path segment must never leak. */
   const RESET_TOKEN = `reset-${'f'.repeat(32)}`;
 
-  for (const { sent, route, method, fails } of [
+  const BY_THE_LIBRARY = 'the sign-in library answered a failure';
+  const BY_PURLAY = 'request failed';
+  for (const { sent, route, method, says, fails } of [
     {
       sent: '/auth/revoke-sessions',
       route: '/auth/revoke-sessions',
       method: 'POST',
+      // Ours under the library's path (D-179 §3): its failure is no answer of the library's.
+      says: BY_PURLAY,
       fails: (node: { readonly kind: string }, text: string): boolean =>
         node.kind === 'DeleteQueryNode' && text.includes('"sessions"'),
     },
@@ -425,13 +429,14 @@ describe('integration: the log', () => {
       sent: '/auth/get-session',
       route: '/auth/get-session',
       method: 'GET',
+      says: BY_THE_LIBRARY,
       fails: (node: { readonly kind: string }, text: string): boolean =>
         node.kind === 'SelectQueryNode' &&
         text.includes('"token_hash"') &&
         !text.includes('"sessions_ended"'),
     },
   ] as const) {
-    test(`a failure the library answers itself on ${route} is written down once, by its route, and nothing reaches the console`, async () => {
+    test(`a failure on ${route} is written down once, by its route, and nothing reaches the console`, async () => {
       const { log, lines } = aRecordingLogger();
       const alice = await aSignedInUser(cloned.db, clock, 'library-500');
       const failing = { on: false };
@@ -463,10 +468,11 @@ describe('integration: the log', () => {
       expect(status).toBe(500);
       expect(printed).not.toContain(alice.email);
       expect(printed).not.toContain('Key (email)');
-      const told = lines.filter((line) => line['msg'] === 'the sign-in library answered a failure');
+      const told = lines.filter((line) =>
+        [BY_THE_LIBRARY, BY_PURLAY].includes(String(line['msg'])),
+      );
       expect(told).toHaveLength(1);
-      expect(told[0]).toMatchObject({ level: 'error', status: 500, path: route });
-      expect(lines.filter((line) => line['msg'] === 'request failed')).toEqual([]);
+      expect(told[0]).toMatchObject({ level: 'error', msg: says, path: route });
       const written = JSON.stringify(lines);
       expect(written).not.toContain(alice.email);
       expect(written).not.toContain('Key (email)');

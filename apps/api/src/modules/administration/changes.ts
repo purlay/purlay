@@ -2,7 +2,9 @@
 import { sql, type Transaction } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
+import { currentRequest } from '../../platform/logging';
 import { recordServerAudit } from '../audit/server-audit';
+import { holdSessionsOf } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { operateQuota } from '../attachments/quota';
 import type { ServerAdminSession } from '../setup/setup';
@@ -19,11 +21,27 @@ export const serializeServerAdministrators = async (tx: Transaction): Promise<vo
   );
 };
 
+/**
+ * The administrator, as they are now, held for the change. Their session comes before their account, as everywhere
+ * (`auth/person-locks.ts`): the trail names it, and it may be ending at this moment. `ending` is whose sessions the
+ * change may end, all of them held first: they may be the administrator's own.
+ */
 export const lockServerAdministrator = async (
   tx: Transaction,
   admin: ServerAdminSession,
+  ending?: string,
 ): Promise<void> => {
   await serializeServerAdministrators(tx);
+  if (ending !== undefined) await holdSessionsOf(tx, ending);
+  const sessionId = currentRequest()?.sessionId;
+  const signedIn =
+    sessionId === undefined ||
+    (await tx
+      .selectFrom('sessions')
+      .select('id')
+      .where('id', '=', sessionId)
+      .forKeyShare()
+      .executeTakeFirst()) !== undefined;
   const actor = await tx
     .selectFrom('users')
     .select('id')
@@ -33,7 +51,7 @@ export const lockServerAdministrator = async (
     .where('suspended_at', 'is', null)
     .forShare()
     .executeTakeFirst();
-  if (actor === undefined)
+  if (!signedIn || actor === undefined)
     throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
 };
 
@@ -98,14 +116,7 @@ export const revokeServerUserSessions = async (
   admin: ServerAdminSession,
   userId: string,
 ): Promise<readonly string[]> => {
-  await lockServerAdministrator(tx, admin);
-  await tx
-    .selectFrom('sessions')
-    .select('id')
-    .where('user_id', '=', userId)
-    .orderBy('id')
-    .forUpdate()
-    .execute();
+  await lockServerAdministrator(tx, admin, userId);
   const user = await tx
     .selectFrom('users')
     .select('id')

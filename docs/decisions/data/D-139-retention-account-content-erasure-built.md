@@ -46,9 +46,10 @@ critique of the first plan found four of its answers wrong; what follows is what
    pending sign-in links for the old address (under the address's lock, D-138 §7), saved messages and
    notifications deleted. Messages, reactions, memberships, responders and audit rows stay, under the
    anonymised row; every surface shows the person as one localised "deleted user". After commit their
-   sockets are ended. The locks are taken in the order every other writer takes them — the address's
-   links, the sessions, the workspaces in id order, then the person — so a send, a sign-in or a role
-   change at that moment takes turns with it; and a GitHub sign-in that read the account before it was
+   sockets are ended. The locks are taken in the order every other writer takes them, kept as one
+   list in `modules/auth/person-locks.ts` — the sessions, the address's links, the workspaces in id order,
+   then the person and their other one-time rows — so a send, a sign-in or a role change at that moment
+   takes turns with it; and a GitHub sign-in that read the account before it was
    erased writes nothing back onto the tombstone. *Rejected:* an operator's command — the process has no bus, so the person's open
    sockets would keep receiving every message until their session's natural end; erasing for somebody who
    cannot sign in is a separate issue.

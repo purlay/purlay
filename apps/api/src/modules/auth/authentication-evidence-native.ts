@@ -25,6 +25,7 @@ import {
   type SecondStepPrimary,
 } from './authentication-evidence';
 import { challengeOver, nameTheWaitingPerson, type LinkMade } from './first-link';
+import { holdLivePerson } from './person-locks';
 import { fieldOf } from './request-field';
 import { authenticatorKey, isUsedPeriod } from './second-step-code';
 
@@ -103,10 +104,14 @@ interface NativeEvidenceCapture {
   readonly around: (path: string, body: () => Promise<Response>) => Promise<Response>;
   readonly executor: () => Executor | undefined;
   readonly afterTransaction: (work: () => Promise<void>) => Promise<void>;
+  /**
+   * The proof written under its account, as an erasure takes its one-time rows (`person-locks.ts`), and whether the
+   * challenge may be made: not where the account was erased or suspended meanwhile.
+   */
   readonly challenge: (
     path: string | undefined,
     value: { readonly identifier: string; readonly value: string; readonly expiresAt: Date },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   readonly prepareMfa: (
     path: string,
     headers: Headers | undefined,
@@ -389,25 +394,22 @@ export const nativeAuthenticationEvidence = (
       }
       await work();
     },
-    challenge: async (path, value): Promise<void> => {
+    challenge: async (path, { identifier, value, expiresAt }): Promise<boolean> => {
       const primary = dependencies.round()?.primaryAuthentication;
       if (
         path === undefined ||
         primary === undefined ||
         (primary.proof.link === undefined &&
-          (primary.proof.method !== FIRST_STEPS.get(path) || value.value !== primary.userId)) ||
-        !/^2fa-[A-Za-z0-9_-]{20}$/u.test(value.identifier)
+          (primary.proof.method !== FIRST_STEPS.get(path) || value !== primary.userId)) ||
+        !/^2fa-[A-Za-z0-9_-]{20}$/u.test(identifier)
       )
-        return;
+        return true;
       const executor = evidenceTransaction(database);
       if (executor === undefined) throw new Error('Native challenge transaction was lost');
-      await rememberSecondFactorPrimary(
-        executor,
-        value.identifier,
-        primary.userId,
-        primary.proof,
-        value.expiresAt,
-      );
+      const { userId, proof } = primary;
+      if (!(await holdLivePerson(executor, userId))) return false;
+      await rememberSecondFactorPrimary(executor, identifier, userId, proof, expiresAt);
+      return true;
     },
     prepareMfa: async (path, headers, body, readChallenge): Promise<void> => {
       // runWithAdapter in the native handler/API resets its async transaction frame. Rebind

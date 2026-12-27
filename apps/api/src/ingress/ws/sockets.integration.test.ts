@@ -942,7 +942,7 @@ describe('integration: two real sockets', () => {
       });
     });
 
-    test('signing out everywhere through the library closes the hundred-and-first device too', async () => {
+    test('signing out everywhere through the library’s route closes the hundred-and-first device too', async () => {
       const alice = await aUser('alice');
       const last = await connect(`${SESSION_COOKIE}=${await aHundredAndOneSessions(alice.id)}`);
       await stillServed(last);
@@ -1506,28 +1506,23 @@ describe('integration: two real sockets', () => {
 });
 
 /**
- * The library reads what it is about to delete so it can tell its hooks. Up to 1.7.14 it swallowed a failure of
- * that read and deleted the rows regardless (the watch in D-179 exists for that); from 1.7.28 the failure stops
- * the request before anything is deleted. Either way a socket closes if and only if its session ended, so the
- * read is made to fail here and the person's sessions and sockets must both be left whole.
+ * A socket closes if and only if its session ended. The delete behind signing out everywhere is made to fail here,
+ * and the person's sessions and sockets must both be left whole.
  */
-describe('integration: a failure of the library’s read before it ends sessions', () => {
+describe('integration: a failure of the delete that ends every session', () => {
   const failing = { on: false, hits: 0 };
-  /** The library's read of a user's sessions before it deletes them, and only that one, fails. */
-  const failingRead = (): Parameters<Executor['withPlugin']>[0] => ({
+  /** The delete of a person's sessions, and only that one, fails. */
+  const failingDelete = (): Parameters<Executor['withPlugin']>[0] => ({
     transformQuery: (args): ReturnType<Parameters<Executor['withPlugin']>[0]['transformQuery']> => {
       const text = JSON.stringify(args.node);
-      // By the person, a page of them: a session's own lookup is by its token, and ours is aliased.
       if (
         failing.on &&
-        args.node.kind === 'SelectQueryNode' &&
+        args.node.kind === 'DeleteQueryNode' &&
         text.includes('"name":"sessions"') &&
-        text.includes('"kind":"LimitNode"') &&
-        text.includes('"name":"user_id"}}},"operator"') &&
-        !text.includes('"sessions_ended"')
+        text.includes('"name":"user_id"')
       ) {
         failing.hits += 1;
-        throw new Error('the read before the delete failed');
+        throw new Error('the delete failed');
       }
       return args.node;
     },
@@ -1535,7 +1530,7 @@ describe('integration: a failure of the library’s read before it ends sessions
   });
 
   test('signing out everywhere fails whole: no session is ended and no socket is closed', async () => {
-    const database = db.withPlugin(failingRead());
+    const database = db.withPlugin(failingDelete());
     const shaky = createApp(
       testDependencies({ database, clock, config: testConfig({ APP_URL: origin }) }),
     );
@@ -1558,7 +1553,7 @@ describe('integration: a failure of the library’s read before it ends sessions
         }),
       );
       failing.on = false;
-      // The library's read did fail, and the request failed with it: nothing was deleted.
+      // The delete did fail, and the request failed with it.
       expect(failing.hits).toBeGreaterThan(0);
       expect(out.status).toBe(500);
       expect(await sessionsOf()).toBe(before);

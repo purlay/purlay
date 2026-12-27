@@ -143,7 +143,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-leaves-pending-links',
     why: 'a sign-in link sent to the old address still opens a new account in that name (D-138 §9)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: "       or case when pg_input_is_valid(value, 'jsonb')\n               then lower((value::jsonb) ->> 'email') end = ${person.email}\n",
+    find: '  await forgetMailedLinks(executor, person.email);\n',
     replace: '',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
@@ -172,13 +172,22 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
-    id: 'erasure-locks-the-person-before-the-sessions',
-    why: 'an erasure holds the person and waits on a session a send holds, while the send waits on the person: a deadlock',
+    id: 'erasure-locks-one-time-rows-before-the-person',
+    why: 'an erasure and a code of the same person each hold what the other waits for, and one of them answers 500 (#2600)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: "    .where('key', 'like', `${await addressCounterKey(person.email)}%`)\n    .execute();\n",
+    find: '  await forgetMailedLinks(executor, person.email);\n',
     replace:
-      "    .where('key', 'like', `${await addressCounterKey(person.email)}%`)\n    .execute();\n  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n",
-    tests: ['apps/api/src/ingress/http/erasure-race.integration.test.ts'],
+      '  await forgetMailedLinks(executor, person.email);\n  await forgetOneTimeRows(executor, person);\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'erasure-locks-the-person-before-the-sessions',
+    why: 'an erasure holds the person and waits on the sessions a password reset holds, while the reset waits on the person: a deadlock (#2600)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: '  await holdSessionsOf(executor, person.id);\n',
+    replace:
+      "  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n  await holdSessionsOf(executor, person.id);\n",
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'erasure-of-the-last-owner',
@@ -192,8 +201,8 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-takes-a-near-miss',
     why: 'erasing a@b.co deletes the links of aa@b.co, someone else’s',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: "then lower((value::jsonb) ->> 'email') end = ${person.email}",
-    replace: "then lower((value::jsonb) ->> 'email') end like ${`%${person.email}`}",
+    find: "then lower((value::jsonb) ->> 'email') end = ${email}",
+    replace: "then lower((value::jsonb) ->> 'email') end like ${`%${email}`}",
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
@@ -308,6 +317,15 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     find: '  const ended = await revokeAllSessions(executor, userId);\n',
     replace: '  const ended: readonly string[] = [];\n',
     tests: ['apps/api/src/ingress/http/accounts.integration.test.ts'],
+  },
+  {
+    id: 'suspension-lets-a-session-be-made',
+    why: 'a suspension does not wait for a sign-in under way, and leaves the session it makes (D-233)',
+    file: 'apps/api/src/modules/users/suspension.ts',
+    find: "    .where('deleted_at', 'is', null)\n    .forUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return { isServerAdmin",
+    replace:
+      "    .where('deleted_at', 'is', null)\n    .forNoKeyUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return { isServerAdmin",
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'suspension-takes-an-administrator',

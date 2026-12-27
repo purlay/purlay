@@ -310,8 +310,8 @@
       "complexity": [22, 21]
     },
     "apps/api/src/modules/auth/native-handoff.ts": {
-      "functions": [250, 230],
-      "complexity": [51]
+      "functions": [240, 220],
+      "complexity": [44]
     },
     "apps/api/src/modules/auth/oidc.ts": {
       "lines": [525],

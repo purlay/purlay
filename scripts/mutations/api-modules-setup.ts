@@ -106,6 +106,14 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     tests: [RESET_TESTS],
   },
   {
+    id: 'reset-password-locks-the-account-first',
+    why: 'the operator’s reset holds the account and waits on the sessions an erasure holds (#2600)',
+    file: 'apps/api/src/modules/setup/reset-password.ts',
+    find: '    await holdSessionsOf(transaction, found.id);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'reset-password-skips-the-policy',
     why: 'the command sets a password the policy refuses',
     file: RESET_PASSWORD,

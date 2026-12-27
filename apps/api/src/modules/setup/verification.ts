@@ -22,6 +22,7 @@ import { composeLetter } from '../../platform/letter';
 import type { MailMessage } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
 import { digestsEqual, randomToken, tokenDigest } from '../../platform/tokens';
+import { holdLivePerson } from '../auth/person-locks';
 import type { SignInLocale } from '../auth/sign-in-letters';
 import { heldBy, SetupRefused, type SetupClaimDigest } from './setup';
 
@@ -70,6 +71,9 @@ export const issueAdminVerification = async (
     const state = await heldBy(transaction, session);
     if ('reason' in state) return state;
     if (state.admin_user_id === null) return { reason: 'no-admin' as const };
+    // Before the link's row, as an erasure takes them (`auth/person-locks.ts`), so no link is left for an erased account.
+    if (!(await holdLivePerson(transaction, state.admin_user_id)))
+      return { reason: 'no-admin' as const };
     const admin = await transaction
       .selectFrom('users')
       .select(['email', 'email_verified'])
@@ -163,6 +167,19 @@ export const verifyAdminEmail = async (
   const presented = await tokenDigest(token);
   const now = clock.now();
   return await atomicallyOn(executor)(async (transaction) => {
+    // Whose link it is, read first: their account is held before its row, as an erasure takes them (`auth/person-locks.ts`).
+    const link = await transaction
+      .selectFrom('admin_email_verification')
+      .select('user_id')
+      .where('id', '=', true)
+      .executeTakeFirst();
+    if (link !== undefined)
+      await transaction
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', link.user_id)
+        .forUpdate()
+        .execute();
     const row = await transaction
       .selectFrom('admin_email_verification')
       .select(['user_id', 'email', 'token_digest', 'issued_at'])
@@ -172,7 +189,8 @@ export const verifyAdminEmail = async (
     const matches = digestsEqual(presented, row?.token_digest ?? NO_DIGEST);
     // An issue "in the future" is a clock moved back: the link is not trusted to be within its day.
     const age = row === undefined ? -1 : now.getTime() - row.issued_at.getTime();
-    if (row === undefined || !matches) return 'refused';
+    // Replaced by another account's since: that link is not this one.
+    if (row === undefined || !matches || row.user_id !== link?.user_id) return 'refused';
     if (age < 0 || age >= ADMIN_VERIFICATION_TTL_MS) {
       // Past its day — and, issued "in the future", untrusted — it is nothing worth keeping.
       await transaction.deleteFrom('admin_email_verification').where('id', '=', true).execute();
@@ -290,7 +308,7 @@ export const relayTestLetter = ({
 };
 
 /**
- * A link past its day, deleted: by the daily sweep (`sweepEmailSignIns`), so a link nobody followed or
+ * A link past its day, deleted: by the hourly sweep (`sweepEmailSignIns`), so a link nobody followed or
  * replaced is not kept for ever. The number deleted, none or one.
  */
 export const sweepAdminVerification = async (executor: Executor, clock: Clock): Promise<number> => {

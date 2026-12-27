@@ -14,53 +14,44 @@
  * documentation (concepts/plugins) asks for unique paths and says nothing of replacing one, so a
  * test pins that the route answering is this one (`sessions.integration.test.ts`).
  *
- * The rows it deletes are its own statement, not the library's, so the library's delete hooks never
- * see them: the sessions it ends are told to their sockets through `ended`, as every other end is
- * (D-85) — each page of ids found, deleted by exactly those ids, so none is ended unannounced.
+ * `/revoke-sessions` is answered here as well: the library deletes the person's rows as they lie in the table, and beside
+ * another act that ends them each can hold what the other waits for (`person-locks.ts`).
+ *
+ * The rows are deleted by a statement of ours, so the library's delete hooks never see them: exactly those it names are
+ * told to their sockets through `ended`, as every other end is (D-85), once it has committed.
  */
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint, sensitiveSessionMiddleware } from 'better-auth/api';
+import { deleteSessionCookie } from 'better-auth/cookies';
+import type { Executor } from '@purlay/db';
+import { endSessionsOf } from './person-locks';
 
-/** How many sessions one statement ends. */
-const PAGE = 100;
+/** The built-in's middleware: the session is read from the database, never a cached copy. */
+const WITH_A_SESSION = {
+  method: 'POST' as const,
+  requireHeaders: true,
+  use: [sensitiveSessionMiddleware],
+};
 
-export const revokeOtherSessionsById = (
+export const revokeSessionsById = (
+  database: Executor,
   ended: (sessionIds: readonly string[]) => Promise<void>,
 ): BetterAuthPlugin => ({
   id: 'purlay-revoke-other-sessions',
   endpoints: {
     revokeOtherSessions: createAuthEndpoint(
       '/revoke-other-sessions',
-      // The built-in's middleware: the session is read from the database, never a cached copy.
-      { method: 'POST', requireHeaders: true, use: [sensitiveSessionMiddleware] },
+      WITH_A_SESSION,
       async (ctx) => {
         const { session } = ctx.context.session;
-        // A page at a time — the adapter reads at most a hundred rows unasked — until none is left,
-        // each page deleted by exactly its ids and then announced.
-        for (;;) {
-          const others = await ctx.context.adapter.findMany<{ id: string }>({
-            model: 'session',
-            where: [
-              { field: 'userId', value: session.userId },
-              { field: 'id', operator: 'ne', value: session.id },
-            ],
-            select: ['id'],
-            limit: PAGE,
-          });
-          const ids = others.map((other) => other.id);
-          if (ids.length === 0) break;
-          await ctx.context.adapter.deleteMany({
-            model: 'session',
-            where: [
-              { field: 'userId', value: session.userId },
-              { field: 'id', operator: 'in', value: ids },
-            ],
-          });
-          // Not inside a transaction: the delete above is committed when it returns.
-          await ended(ids);
-        }
+        await ended(await endSessionsOf(database, session.userId, session.id));
         return await ctx.json({ status: true });
       },
     ),
+    revokeSessions: createAuthEndpoint('/revoke-sessions', WITH_A_SESSION, async (ctx) => {
+      await ended(await endSessionsOf(database, ctx.context.session.session.userId));
+      deleteSessionCookie(ctx);
+      return await ctx.json({ status: true });
+    }),
   },
 });

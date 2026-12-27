@@ -39,6 +39,7 @@ import { randomToken, tokenDigest } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { counted } from './counters';
+import { holdSessionsOf } from './person-locks';
 import type { PasswordResets } from './better-auth';
 import { changedLetter, resetLetter, type ResetLocale } from './password-reset-letters';
 
@@ -53,7 +54,7 @@ export const PASSWORD_RESET_TRIES_PER_CLIENT = 60;
 /** The window of those tries. */
 const PASSWORD_RESET_TRIES_WINDOW_MS = 15 * 60 * 1000;
 
-const TOKEN_PREFIX = 'purlay-password-reset:';
+export const TOKEN_PREFIX = 'purlay-password-reset:';
 
 /** What a counter of ours is kept under in `rate_limits`: a purpose and a digest, never an address. */
 const counterKey = async (what: 'address' | 'client' | 'tries', value: string): Promise<string> =>
@@ -289,7 +290,8 @@ export const consumePasswordReset = async (
   const hash = await hashPassword(input.password);
   const identifier = await storedIdentifier(input.token);
   const ended = await atomicallyOn(database)(async (transaction) => {
-    // The account first, as a request for a link takes it: then the token, so the two cannot cross.
+    // The sessions it ends, then the account, as a request for a link takes it, then the token (`person-locks.ts`).
+    await holdSessionsOf(transaction, owner.id);
     const current = await ownerOf(transaction, { id: owner.id }, true);
     const spent = await transaction
       .deleteFrom('verifications')

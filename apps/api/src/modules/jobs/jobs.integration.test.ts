@@ -5,7 +5,13 @@
  */
 import { createTracer, useTracer, type EndedSpan, type Tracer } from '../../platform/tracing';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  sql,
+  withRollback,
+  type Executor,
+} from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { fixedClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
@@ -18,7 +24,14 @@ import { aUserRow } from '../../testing/users';
 import { aMemoryStore, type MemoryStore } from '../../testing/storage';
 import { storeUpload } from '../attachments/uploads';
 import { sendMessage } from '../../features/chat/messages/messages';
-import { ORPHAN_AGE_MS, reconcileStorage, runJob, sweepEmailSignIns, sweepOrphans } from './jobs';
+import {
+  ONE_TIME_ROW_BATCH,
+  ORPHAN_AGE_MS,
+  reconcileStorage,
+  runJob,
+  sweepEmailSignIns,
+  sweepOrphans,
+} from './jobs';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -322,7 +335,7 @@ describe('integration: reconciling the storage count (I-7)', () => {
 });
 
 describe('integration: the sign-in mail sweep', () => {
-  test('takes every verification row expired more than a day ago, whatever its prefix, and counters a day closed; nothing live', async () => {
+  test('takes every one-time row that has expired, whatever its prefix, and counters a day closed; nothing live', async () => {
     await withRollback(async (db) => {
       const now = new Date('2026-10-14T12:00:00.000Z');
       const hoursAgo = (hours: number): Date => new Date(now.getTime() - hours * 3_600_000);
@@ -337,10 +350,18 @@ describe('integration: the sign-in mail sweep', () => {
             expires_at: hoursAgo(hours),
           })),
           { identifier: 'reset-password:sweep-old', value: 'a-user-id', expires_at: hoursAgo(48) },
-          { identifier: 'reset-password:sweep-new', value: 'a-user-id', expires_at: hoursAgo(23) },
+          {
+            identifier: 'reset-password:sweep-new',
+            value: 'a-user-id',
+            expires_at: hoursAgo(-0.5),
+          },
           // The state of an abandoned GitHub round trip, which holds a PKCE verifier, and a row of no prefix.
           { identifier: 'sweepstate-old', value: '{"codeVerifier":"x"}', expires_at: hoursAgo(48) },
-          { identifier: 'sweepstate-new', value: '{"codeVerifier":"x"}', expires_at: hoursAgo(1) },
+          {
+            identifier: 'sweepstate-new',
+            value: '{"codeVerifier":"x"}',
+            expires_at: hoursAgo(-0.1),
+          },
           { identifier: 'other:sweep-old', value: '{not json', expires_at: hoursAgo(48) },
           { identifier: 'other:sweep-new', value: '{not json', expires_at: hoursAgo(-1) },
         ])
@@ -357,7 +378,7 @@ describe('integration: the sign-in mail sweep', () => {
         )
         .execute();
       expect(await sweepEmailSignIns({ database: db, clock: fixedClock(now) })).toEqual({
-        removed: 4 + 3,
+        removed: 6 + 2,
       });
       const links = await db
         .selectFrom('verifications')
@@ -366,7 +387,6 @@ describe('integration: the sign-in mail sweep', () => {
         .orderBy('identifier')
         .execute();
       expect(links.map((row) => row.identifier)).toEqual([
-        'magic-link:sweep-2',
         'magic-link:sweep-3',
         'magic-link:sweep-4',
         'other:sweep-new',
@@ -384,6 +404,46 @@ describe('integration: the sign-in mail sweep', () => {
         'sweep-3|/sign-in/email',
       ]);
     });
+  });
+
+  test('takes the expired one-time rows in batches to the last, and steps over one that somebody holds', async () => {
+    const clone = await cloneIntegrationDatabase();
+    try {
+      const now = new Date('2026-10-26T12:00:00.000Z');
+      const count = 2 * ONE_TIME_ROW_BATCH + 1;
+      await sql`insert into verifications (identifier, value, expires_at)
+        select 'state-' || n, '{}', ${new Date(now.getTime() - 1)}::timestamptz from generate_series(1, ${count}::int) n`.execute(
+        clone.db,
+      );
+      await clone.db
+        .insertInto('verifications')
+        .values({ identifier: 'open', value: '{}', expires_at: new Date(now.getTime() + 1) })
+        .execute();
+      const sweep = async (): Promise<number> =>
+        (await sweepEmailSignIns({ database: clone.db, clock: fixedClock(now) })).removed;
+      const left = async (): Promise<string[]> =>
+        (
+          await clone.db
+            .selectFrom('verifications')
+            .select('identifier')
+            .where('value', '=', '{}')
+            .execute()
+        ).map((row) => row.identifier);
+      await clone.db.transaction().execute(async (holding) => {
+        await holding
+          .selectFrom('verifications')
+          .select('id')
+          .where('identifier', '=', 'state-7')
+          .forUpdate()
+          .execute();
+        expect(await sweep()).toBe(count - 1);
+      });
+      expect((await left()).toSorted()).toEqual(['open', 'state-7']);
+      expect(await sweep()).toBe(1);
+      expect(await left()).toEqual(['open']);
+    } finally {
+      await clone.drop();
+    }
   });
 
   test('takes a native sign-in code only once it is MORE than a day past its end: exactly a day is kept, a millisecond more is taken (D-191)', async () => {

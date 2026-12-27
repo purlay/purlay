@@ -35,6 +35,7 @@ import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
+import { holdSessionsOf } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
 import { firstPasswordKey } from '../auth/first-password';
@@ -78,21 +79,30 @@ const invalid = (field: string, says: string): AppError =>
 export type UserErased = Hooks<[Transaction, string, (task: AfterErasure) => void]>;
 
 /**
- * The library's one-time tokens never carry the address in `identifier` (`magic-link:<digest>`,
- * `reset-password:<token>`); a magic link's `value` holds it as JSON, and a password reset's holds the
- * user's id. Matched here, before the address is replaced below: the address read out of the JSON and
- * compared whole, so no other address is a near miss of it, and a value that is not JSON — a reset's —
- * is stepped over, never cast (the `case` decides before the cast is made). An outside identity that waits
- * for the second step (D-506) goes by its person and by the address its provider vouched for.
+ * The links sent to the address. The library keeps none of it in `identifier` (`magic-link:<digest>`): the address is
+ * read out of the `value`'s JSON and compared whole, so no other address is a near miss of it, and a value that is not
+ * JSON is stepped over, never cast (the `case` decides before the cast is made). Before the person's row is held:
+ * whoever spends a link holds the link and then makes a session, which waits for that row.
  */
-const forgetOneTimeTokens = async (
+const forgetMailedLinks = async (executor: Transaction, email: string): Promise<void> => {
+  await sql`delete from verifications
+    where identifier like 'magic-link:%'
+      and case when pg_input_is_valid(value, 'jsonb')
+               then lower((value::jsonb) ->> 'email') end = ${email}`.execute(executor);
+};
+
+/**
+ * The rest of the person's one-time rows: a password reset's `value` is the user's id, and so is a second step's
+ * challenge, whose proof names them in its JSON. An outside identity that waits for the second step (D-506) goes by its
+ * person and by the address its provider vouched for. With the person's row held: a code and a reset hold it before they
+ * come to these.
+ */
+const forgetOneTimeRows = async (
   executor: Transaction,
   person: { readonly id: string; readonly email: string },
 ): Promise<void> => {
   await sql`delete from verifications
     where value = ${person.id}
-       or case when pg_input_is_valid(value, 'jsonb')
-               then lower((value::jsonb) ->> 'email') end = ${person.email}
        or case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')
                then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end`.execute(
     executor,
@@ -141,6 +151,12 @@ export const eraseAccount = async (
   // A session resolves only for a live account, so this is a second request racing the first: done.
   if (person === undefined) return { userId: caller.userId, workspaces: [], afterCommit: [] };
   if (confirm !== person.username) throw invalid('confirm', 'is not your username');
+  // Locks from here on in the order every other writer takes them (`auth/person-locks.ts`), so none can close a cycle
+  // with this: a send holds its session, then the person's row; a role change its workspace, then its actor.
+  // The sessions are held now and ended last: a trail row naming a session already deleted would be
+  // refused by its key. Deleting them nulls that `session_id` in this same transaction (D-116 as
+  // amended by D-179), so the trail of an erasure keeps who acted, not the session.
+  await holdSessionsOf(executor, person.id);
   // The session as it is now — live, and signed in recently enough (D-139 §5).
   await requireRecentSignIn(
     executor,
@@ -150,10 +166,7 @@ export const eraseAccount = async (
     'Sign in again to erase your account: this session is not recent enough.',
   );
 
-  // Locks in the order every other writer takes them, so none can close a cycle with this: the
-  // sessions (a send holds its session, then the person's row), the workspaces in id order (a role
-  // change holds its workspace, then names its actor), and only then the person's row.
-  await forgetOneTimeTokens(executor, person);
+  await forgetMailedLinks(executor, person.email);
   // And how many links the address was sent this hour, from whichever clients: kept under its digest.
   await executor
     .deleteFrom('rate_limits')
@@ -190,15 +203,6 @@ export const eraseAccount = async (
     .deleteFrom('rate_limits')
     .where('key', '=', secondStepAttemptsKey(person.id))
     .execute();
-  // Held now, in this order, and ended last: a trail row naming a session already deleted would be
-  // refused by its key. Deleting them nulls that `session_id` in this same transaction (D-116 as
-  // amended by D-179), so the trail of an erasure keeps who acted, not the session.
-  await executor
-    .selectFrom('sessions')
-    .select('id')
-    .where('user_id', '=', person.id)
-    .forUpdate()
-    .execute();
   const memberships = await executor
     .selectFrom('workspace_members')
     .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
@@ -215,6 +219,7 @@ export const eraseAccount = async (
     .forUpdate()
     .executeTakeFirst();
   if (locked === undefined) return { userId: person.id, workspaces: [], afterCommit: [] };
+  await forgetOneTimeRows(executor, person);
   // Capture owns the workspace before this lock; claims try it and provider answers wait before
   // locking a subscription. No provider I/O holds this lock.
   // Take it before any queue/subscription erasure so their cascades share one recipient order.

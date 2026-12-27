@@ -171,15 +171,8 @@ export const decideAdmission = async (
   decision: 'approved' | 'denied',
   pendingOnly = false,
 ): Promise<readonly string[]> => {
-  await lockServerAdministrator(tx, admin);
   // Sessions before the account row, as content writers lock them (D-85).
-  await tx
-    .selectFrom('sessions')
-    .select('id')
-    .where('user_id', '=', userId)
-    .orderBy('id')
-    .forUpdate()
-    .execute();
+  await lockServerAdministrator(tx, admin, userId);
   const user = await tx
     .selectFrom('users')
     .select(['admission_state', 'is_server_admin'])

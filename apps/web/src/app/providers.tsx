@@ -22,6 +22,7 @@ import type { HistoryPort } from '../router/router';
 import { RouterProvider } from '../router/router-provider';
 import type { ThemePorts } from '../theme/theme';
 import { ThemeProvider } from '../theme/theme-provider';
+import { useEscapeForWhatIsOpen } from '../ui/closing-layers';
 import { TooltipProvider } from '../ui/tooltip';
 import { ToastProvider } from '../ui/toast';
 import { ActionsProvider } from '../data/actions-provider';
@@ -73,6 +74,8 @@ export const AppProviders = ({
   fallback,
   children,
 }: AppProvidersProps): React.JSX.Element => {
+  // Here and not with the shell’s keys: the administration’s windows and menus stand outside the shell.
+  useEscapeForWhatIsOpen();
   // One cache for the life of the page; a re-render must never replace it.
   const [client] = useState(() => ports.queryClient ?? createQueryClient());
   return (

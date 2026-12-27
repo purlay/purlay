@@ -192,6 +192,31 @@ export const freshPerson = async (
   return { userId: user.id, token };
 };
 
+/** An outsider as signing up with GitHub leaves them, the library's row included, signed in twice. */
+const anOutsider = async (
+  { database, clock, secret }: { database: Executor; clock: Clock; secret: string },
+  username: OutsiderKey,
+  githubId: number,
+): Promise<Outsider> => {
+  const user = await database
+    .insertInto('users')
+    .values({
+      email: `${username}@elsewhere.example`,
+      username,
+      display_name: username.charAt(0).toUpperCase() + username.slice(1),
+      github_id: githubId,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('accounts')
+    .values({ user_id: user.id, provider_id: 'github', account_id: String(githubId) })
+    .execute();
+  const first = await issueSession(database, clock, secret, user.id, SESSION_DAYS);
+  const second = await issueSession(database, clock, secret, user.id, SESSION_DAYS);
+  return { userId: user.id, username, tokens: [first.token, second.token] };
+};
+
 /** What the seed hands to the two things nobody is there for: a socket to deliver to, an export to run. */
 const quiet = (): void => undefined;
 
@@ -284,19 +309,7 @@ export const seedDemo = async (options: SeedOptions): Promise<Manifest> => {
 
   const outsiders = {} as Record<OutsiderKey, Outsider>;
   for (const [key, githubId] of Object.entries(OUTSIDERS) as [OutsiderKey, number][]) {
-    const user = await database
-      .insertInto('users')
-      .values({
-        email: `${key}@elsewhere.example`,
-        username: key,
-        display_name: key.charAt(0).toUpperCase() + key.slice(1),
-        github_id: githubId,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    const first = await issueSession(database, clock, secret, user.id, SESSION_DAYS);
-    const second = await issueSession(database, clock, secret, user.id, SESSION_DAYS);
-    outsiders[key] = { userId: user.id, username: key, tokens: [first.token, second.token] };
+    outsiders[key] = await anOutsider({ database, clock, secret }, key, githubId);
   }
 
   // ── The request every step goes through ───────────────────────────────────

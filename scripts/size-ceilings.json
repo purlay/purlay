@@ -29,7 +29,7 @@
       "functions": [185]
     },
     "apps/api/src/cli/demo-seed.ts": {
-      "functions": [250]
+      "functions": [240]
     },
     "apps/api/src/cli/entitlements-apply.ts": {
       "depth": [6, 5, 5, 5, 5, 4, 4]

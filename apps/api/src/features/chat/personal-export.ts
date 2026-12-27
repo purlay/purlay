@@ -78,6 +78,7 @@ const tables = [
       min_retention_days: 'omit',
       retain_forever: 'omit',
       only_admins_post: 'omit',
+      kept_name: 'omit',
       state_version: 'omit',
     },
     (userId) => ({ where: sql`id in (${theirChannels(userId)})`, order: 'id' }),

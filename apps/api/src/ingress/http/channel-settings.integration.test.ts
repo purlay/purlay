@@ -577,7 +577,12 @@ describe('integration: archived channels, and bringing one back (D-232)', () => 
         world.admin,
       );
       expect(refused.status).toBe(409);
-      expect(await refused.json()).toMatchObject({ error: { code: 'CHANNEL_NAME_TAKEN' } });
+      expect(await refused.json()).toMatchObject({
+        error: {
+          code: 'CHANNEL_NAME_TAKEN',
+          message: 'A channel with that name exists now. Rename it, then restore this one.',
+        },
+      });
       expect(await archivedNames(world, world.admin)).toEqual(['ops']);
     });
   });

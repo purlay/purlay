@@ -48,6 +48,7 @@ import {
   type WorkspaceContext,
 } from '../../../platform/tenancy';
 import { channelFor } from './channels';
+import { keptChannelName, refuseTakenChannelName } from './names';
 import { recordDeparture } from './departures';
 
 /** The channel row, locked for the change about to be made; a direct message is not one to change. */
@@ -113,7 +114,7 @@ export const updateChannel = async (
   requireFullMembership(context, 'Only a full member can change channel settings.');
   const current = await lockNamed(executor, context);
   await requireChannelMember(executor, context, 'Join the channel to change it.');
-  const name = input.name ?? current.name;
+  const name = input.name === undefined ? current.name : keptChannelName(input.name);
   const topic = input.topic === undefined ? current.topic : input.topic;
   const onlyAdminsPost = input.onlyAdminsPost ?? current.onlyAdminsPost;
   if (
@@ -150,28 +151,19 @@ export const updateChannel = async (
       });
   }
 
-  if (name.toLowerCase() !== current.name.toLowerCase()) {
-    const taken = await executor
-      .selectFrom('channels')
-      .select('id')
-      .where('workspace_id', '=', context.workspaceId)
-      .where((eb) => eb(eb.fn('lower', ['name']), '=', name.toLowerCase()))
-      .where('type', '!=', 'direct_message')
-      .where('deleted_at', 'is', null)
-      .where('id', '!=', context.channelId)
-      .executeTakeFirst();
-    if (taken !== undefined) {
-      throw new AppError({
-        code: 'CHANNEL_NAME_TAKEN',
-        message: 'A channel with that name already exists here.',
-      });
-    }
-  }
+  if (name !== current.name)
+    await refuseTakenChannelName(executor, {
+      workspaceId: context.workspaceId,
+      name,
+      channelId: context.channelId,
+    });
 
   const written = await executor
     .updateTable('channels')
     .set((eb) => ({
       name,
+      // A new name is held by the rule like any other, whatever the channel was let keep before (D-509).
+      ...(name === current.name ? {} : { kept_name: null }),
       topic,
       only_admins_post: onlyAdminsPost,
       updated_at: clock.now(),
@@ -399,25 +391,17 @@ export const restoreChannel = async (
       message: 'Only a channel settings manager restores this channel.',
     });
 
-  const taken = await executor
-    .selectFrom('channels')
-    .select('id')
-    .where('workspace_id', '=', row.workspace_id)
-    .where((eb) => eb(eb.fn('lower', ['name']), '=', row.name?.toLowerCase() ?? ''))
-    .where('type', '!=', 'direct_message')
-    .where('deleted_at', 'is', null)
-    .executeTakeFirst();
-  if (taken !== undefined) {
-    throw new AppError({
-      code: 'CHANNEL_NAME_TAKEN',
-      message: 'A channel with that name exists now. Rename it, then restore this one.',
-    });
-  }
+  await refuseTakenChannelName(
+    executor,
+    { workspaceId: row.workspace_id, name: row.name },
+    'A channel with that name exists now. Rename it, then restore this one.',
+  );
 
   const now = clock.now();
   const restored = await executor
     .updateTable('channels')
-    .set({ deleted_at: null, updated_at: now })
+    // Its place beside an older channel of its name, if it had one, ended with the archiving (D-509).
+    .set({ deleted_at: null, updated_at: now, kept_name: null })
     .where('id', '=', channelId)
     .where(
       delegatedRestore

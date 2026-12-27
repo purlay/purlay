@@ -73,6 +73,7 @@ export const metricCatalogue = (): readonly MetricEntry[] => {
 /** Things named `purlay_…` that are not metrics: database functions, cookies and files the documents also mention. */
 const NOT_A_METRIC = new Set([
   'purlay_before_restore_',
+  'purlay_channel_name_key',
   'purlay_demo',
   'purlay_e2e',
   'purlay_fold',

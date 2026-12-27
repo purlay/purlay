@@ -2,6 +2,8 @@
 
 *Amended by D-232: An archived channel can be brought back, by an owner or an admin, as it was.*
 
+*Amended by D-509: "ignoring case" is one rule for every letter, held by the database.*
+
 `API.md` §4 listed renaming, archiving and leaving as Phase 1 and unbuilt (D-104 left leaving for later).
 The documents disagreed on who archives — `ARCHITECTURE.md` §7.4 gave it to every member beside
 creating, `API.md` to an admin — and nothing said what the last member of a private channel leaving

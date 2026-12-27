@@ -1,5 +1,7 @@
 # D-40. The database is created with a deterministic collation, and `citext` is dropped
 
+*Amended by D-509: a channel's name keeps its collation, and is unique by `purlay_channel_name_key`, not `lower(name)`.*
+
 Migration `0001` runs in Phase 0, and two identifier rules in `SCHEMA.md` quietly depend on the
 locale the operator happened to pass to `initdb`.
 

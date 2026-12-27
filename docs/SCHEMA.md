@@ -1852,9 +1852,8 @@ CREATE TABLE channels (
     workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
 
     -- NULL for DMs, which are identified by their members, not by a name.
-    -- COLLATE "C" so that lower(name) folds identically on every deployment: under a Turkish
-    -- locale lower('İ') does not produce 'i', and channel-name uniqueness would otherwise
-    -- depend on how the server was provisioned. (D-40)
+    -- COLLATE "C" so that a name is compared and ordered identically on every deployment, however the
+    -- server was provisioned (D-40). Whether two names are one is `purlay_channel_name_key`'s, below.
     name         VARCHAR(64) COLLATE "C",
     topic        TEXT,
     type         channel_type NOT NULL DEFAULT 'public',
@@ -1889,6 +1888,10 @@ CREATE TABLE channels (
     -- Only the workspace's owners and admins post a root here (D-243): an announcement channel. A
     -- reply in a thread, an edit and a GitHub feed's event are not held to it. (0072)
     only_admins_post   BOOLEAN NOT NULL DEFAULT FALSE,
+
+    -- The name of a channel that shared it with an older one when the rule came (D-509): while it is still
+    -- called exactly this, the index below lets it stand beside the other. NULL for every other channel. (0141)
+    kept_name    VARCHAR(64) COLLATE "C",
 
     CONSTRAINT named_unless_dm CHECK (
         (type = 'direct_message' AND name IS NULL)
@@ -1926,10 +1929,18 @@ CREATE TABLE channels (
     CONSTRAINT channels_id_workspace_id_key UNIQUE (id, workspace_id)
 );
 
--- Channel names are unique per workspace, case-insensitively, and only among
--- live named channels. Deleting #api frees the name for reuse.
+-- When two channel names are one (0141, D-509), and the only copy of the rule: case and the four i's
+-- I ı İ i as `purlay_fold` (§6.2) folds them, of the name composed, with the final ς a σ.
+CREATE FUNCTION purlay_channel_name_key(name text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN translate(purlay_fold(normalize(name, NFC)), 'ς', 'σ') COLLATE "C";
+
+-- Channel names are unique per workspace by that rule, and only among live named channels. Deleting
+-- #api frees the name for reuse. The last column sets a channel of an old pair beside the first of it;
+-- it is NULL, and so one with every other, for any channel that keeps no such name.
 CREATE UNIQUE INDEX idx_channels_unique_name
-    ON channels (workspace_id, lower(name))
+    ON channels (workspace_id, purlay_channel_name_key(name), (CASE WHEN kept_name = name THEN id END))
+    NULLS NOT DISTINCT
     WHERE type <> 'direct_message' AND deleted_at IS NULL;
 
 -- One DM per pair per workspace.
@@ -5553,6 +5564,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0138_projects_absorb_issues.sql  the stored id issues becomes projects in grants, suspensions, guests' modules, undelivered facts, notices, push intents and budgets, and the quota kind `projects:items`; history and GitHub's issues untouched  (D-364)
 0139_workspace_time_zone.sql  workspaces.time_zone: the zone the workspace's days are read in, its creator's when made since D-375's r5 amendment, else NULL (UTC) until an owner or admin sets it  (D-375)
 0140_workspace_forbidden_words.sql  workspaces.forbidden_words: the words a workspace does not allow, empty by default; undone by dropping the column  (D-480)
+0141_channel_name_key.sql    purlay_channel_name_key and idx_channels_unique_name built on it, channels.kept_name for a pair of one name already there, which is not renamed; one lock of a third of a second for 100 000 channels; the way back in its header  (D-509)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

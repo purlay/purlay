@@ -65,4 +65,8 @@ runs:
     - id: cleanup
       if: always() && inputs.cleanup == 'true'
       shell: bash
-      run: docker rm --force "$CI_BROWSER_CONTAINER_ID"
+      # A server that ended by itself takes every test after it along, and only its own last lines say why.
+      run: |
+        docker inspect --format 'browser server: {{.State.Status}}, exit {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}' "$CI_BROWSER_CONTAINER_ID" || true
+        docker logs --tail 40 "$CI_BROWSER_CONTAINER_ID" || true
+        docker rm --force "$CI_BROWSER_CONTAINER_ID"

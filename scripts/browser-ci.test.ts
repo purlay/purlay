@@ -184,12 +184,14 @@ describe('the pinned CI browser server', () => {
     expect(done.published).not.toContain('PW_TEST_CONNECT_EXPOSE_NETWORK');
   });
 
-  test('cleanup runs after a failure and removes only the recorded container', () => {
+  test('cleanup runs after a failure, prints how the server ended and removes only the recorded container', () => {
     expect(start.if).toBe("inputs.cleanup != 'true'");
     expect(cleanup.if).toContain('always()');
+    // The stand-in for Docker knows no `logs`: what cannot be printed does not keep the container.
     const done = execute(cleanup);
     expect(done.exitCode).toBe(0);
-    expect(done.calls).toBe(`rm\n--force\n${cid}\n`);
+    expect(done.calls).toContain(`logs\n--tail\n40\n${cid}\n`);
+    expect(done.calls).toEndWith(`\n${cid}\nrm\n--force\n${cid}\n`);
   });
 
   test.each([

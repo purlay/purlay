@@ -64,10 +64,16 @@ const tables = [
       completed_at: 'export',
       comment_count: 'export',
       due_on: 'export',
-      // Another person's on one row or the other: who an item was given to, who made one given to them, and who changed it last.
+      // One in the trash is still held, so it is written, and says since when (D-508).
+      deleted_at: 'export',
+      deletion_id: 'export',
+      deleted_from_parent_id: 'export',
+      // Another person's on one row or the other: who an item was given to, who made one given to them, who changed it last, and who
+      // deleted it.
       assignee_id: 'omit',
       created_by: 'omit',
       updated_by: 'omit',
+      deleted_by: 'omit',
     },
     // An item they made, or one given to them.
     ownedBy('created_by', 'assignee_id'),

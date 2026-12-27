@@ -1,0 +1,149 @@
+# Runbook: the migrations of v0.21.0 (the trash of work items)
+
+What upgrading a server to the release that first carries `projects/0033_projects_trash` and `projects/0034_projects_trash_indexes`
+does to its database, what to do before it, how to see that it worked, and how to go back. The general procedure stays in
+[ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) ("Upgrading and rolling back") and, for a Dockhand server, in
+[DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand); this page adds what is particular to these migrations, with the
+numbers of a rehearsal (2026-12-28). The file name carries the release it was planned for: if it ships in another, rename the
+page and the version in the commands below. A later pull request that adds a migration to this release adds its row here.
+
+**Order: the migration first, then the image.** The image reads the new columns in every read of a work item, so it must not run
+before they exist. The owner applies it.
+
+## What runs
+
+Two new migrations of the trash, both outside the migrator's transaction, both safe to run again. No row is changed.
+
+The release carries `0141_channel_name_key` (D-509) as well, which runs before them, in the migrator's transaction: it holds
+`channels` under one lock, for well under a second on 100,000 of them, as its header says. Its time is not measured on this page.
+
+| File | Changes | Locks on existing tables |
+|---|---|---|
+| `projects/0033_projects_trash` (D-508) | adds `deleted_at`, `deleted_by`, `deletion_id` and `deleted_from_parent_id` to `work_items`, nullable and with no default, so nothing is rewritten; a key to `users` and a check, added `NOT VALID` and then validated | `ACCESS EXCLUSIVE` on `work_items` for the milliseconds of each addition (reads and writes wait), `SHARE ROW EXCLUSIVE` on `users` for the key's; then `SHARE UPDATE EXCLUSIVE` on `work_items` while the validations read it: reads and writes go on |
+| `projects/0034_projects_trash_indexes` (D-508) | `CREATE INDEX CONCURRENTLY` of `idx_work_items_trash` and `idx_work_items_deleted_by`, partial, empty when built | `SHARE UPDATE EXCLUSIVE` on `work_items`: reads and writes go on |
+
+`0033` sets a 10 s `lock_timeout`; while it waits for its lock, every later read and write of `work_items` waits behind it, ten
+seconds at most. `0034` sets none, as `chat/0024` did: each build waits for every transaction that began before it, readers too, and
+waiting blocks nobody. The API applies the files as it starts (`MIGRATE_ON_START=true` in the Dockhand stack).
+
+## Measured
+
+Rehearsed on a private PostgreSQL a laptop runs (not the stacks' server), on a copy of a database migrated to the file before,
+filled with 200 workspaces, 2,000 accounts and 100,000 work items (73 MB with their indexes); each file's SQL in `psql`.
+
+| | Result |
+|---|---|
+| `0033`, its additions (`ACCESS EXCLUSIVE`) | 6 ms |
+| `0033`, its two validations | 37 ms |
+| `0033` run a second time | 7 ms, nothing changed |
+| `0034`, its two builds | 88 ms |
+
+The apply step below was run with this tree's `migrate.ts` on a database at the schema of `main`, not from the image. Not
+rehearsed: the stacks' server, a database of production size, and a long transaction holding
+`work_items` or `users` while it runs (expected: the start waits 10 s, fails on its lock timeout, and the next start goes on from
+where it stopped).
+
+## Before the update
+
+1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](migrations-0.10.2.md#before-the-release-is-published)
+   step 1, named `pre-<release>-<time>.dump`. It is the way back: see below for what the previous release would make of the trash.
+2. **Note the running image**, so going back can pin it: `docker inspect <stack>-api-1 --format '{{.Config.Image}}'`.
+3. **Look for long transactions**, as in [the v0.19.0 runbook](migrations-0.19.0.md#before-the-update) step 3: one older than 10 s that
+   has read or written `work_items` makes `0033` fail and retry, and one of any kind makes `0034` wait. While a build waits, do not
+   restart a container: the migrator holds its lock.
+
+## Applying the migration first
+
+As in [the v0.19.0 runbook](migrations-0.19.0.md#applying-the-migration-first), with the release's image:
+
+```bash
+docker run --rm --network <stack>_default --env-file production.env \
+  …-api:<release> packages/db/src/cli/migrate.ts
+# … applied 0141_channel_name_key
+# … applied projects/0033_projects_trash
+# … applied projects/0034_projects_trash_indexes
+```
+
+The previous release keeps serving meanwhile: it names its columns and reads none of the new ones. **Once
+`0141_channel_name_key`, the first of the three, is recorded, a container of the previous release that restarts does not start.**
+Move to the release's image now. **While both releases serve, the
+previous one reads an item in the trash as an item in use, and deletes for good**; do not leave the two side by side.
+
+## After the update
+
+```bash
+docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from work_items where deleted_at is not null;
+  select conname, convalidated from pg_constraint where conname in ('work_items_deleted_by_fkey', 'work_items_trash_shape') order by 1;
+  select indexrelid::regclass, indisvalid from pg_index
+    where indexrelid in ('idx_work_items_trash'::regclass, 'idx_work_items_deleted_by'::regclass) order by 1;"
+# 0
+# work_items_deleted_by_fkey|t
+# work_items_trash_shape|t
+# idx_work_items_trash|t
+# idx_work_items_deleted_by|t
+```
+
+An index that says `f` was cut off in its build: `0034` was not recorded then, and the next start drops it and builds it again.
+
+## Going back
+
+v0.20.2 does not start on the migrated database: `corrupted migrations: previously applied migration 0141_channel_name_key is
+missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the two of the trash are missing to it as well. There
+are two ways back, and the first is the one to take.
+
+**A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, as in
+[the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
+**Everything written after the dump is lost.**
+
+**B. Take the change back (only with the owner's agreement: an exception to D-86).** For going back to v0.20.2, whose migrations end
+before these three; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
+every item in it is an item in use again: open, in the lists and counts, at the top of its project.** Two channels whose names differ
+only in the case of a letter outside ASCII (`Özet`, `özet`) can be made again. Look first at what is there:
+
+```bash
+docker exec <stack>-postgres-1 psql -U purlay -c "select w.slug, p.name as project, count(*) as items, min(i.deleted_at) as oldest
+  from work_items i join workspaces w on w.id = i.workspace_id left join projects p on p.id = i.project_id
+  where i.deleted_at is not null group by 1, 2 order by 1, 2;"
+docker exec <stack>-postgres-1 psql -U purlay -c "select workspace_id, lower(name), array_agg(id) from channels
+  where type <> 'direct_message' and deleted_at is null group by 1, 2 having count(*) > 1;"
+# (0 rows)
+```
+
+The second answers no row: two channels the previous release's index would refuse. If it answers one, rename one of the two first.
+
+What people want back, they put back while the release still runs. The rest is either left to come back, or deleted for good by the
+`delete from work_items` below, **which cannot be undone but from the dump**; leave it out to keep the items. Stop `api` and `scheduler`, run it,
+pin `PURLAY_IMAGE` to the previous release, and start the stack:
+
+```bash
+docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
+  set local lock_timeout = '10s';
+  delete from work_items where deleted_at is not null;
+  set constraints all immediate;
+  alter table work_items drop column if exists deleted_from_parent_id, drop column if exists deletion_id,
+    drop column if exists deleted_by, drop column if exists deleted_at;
+  drop index idx_channels_unique_name;
+  create unique index idx_channels_unique_name on channels (workspace_id, lower(name))
+    where type <> 'direct_message' and deleted_at is null;
+  alter table channels drop column kept_name;
+  drop function purlay_channel_name_key(text);
+  delete from kysely_migration where name in ('projects/0034_projects_trash_indexes', 'projects/0033_projects_trash',
+    '0141_channel_name_key');
+  commit;"
+```
+
+It is one transaction: if a statement is refused, nothing has changed. Dropping the columns drops the key, the check and both
+indexes with them. `set constraints` is there because the delete leaves a deferred check behind, and the table cannot be altered
+before it has run.
+
+Rehearsed on a private PostgreSQL with the code of v0.20.2, not its image and not on a server, both with the delete and without it:
+channels that shared a name before the upgrade, one of them renamed after it to a Turkish name, and items in the trash, a subtree
+among them. v0.20.2 then started, read and wrote channels, messages and items; and this release migrated and served the same
+database again, the pairs made in between included.
+
+## Kept in this release
+
+- No migration of an earlier release was edited.
+- An item in the trash is deleted for good after thirty days by projects' `purge:trash` worker, every hour (D-508).
+- The workspace's export leaves the trash out; a person's own holds their items there, with `deleted_at`.
+- The account's erasure takes a person off the items in the trash as off the others; the workspace purge empties the table by name.

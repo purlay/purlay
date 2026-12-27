@@ -1390,6 +1390,10 @@ export interface WorkItems {
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  deleted_at: Timestamp | null;
+  deleted_by: string | null;
+  deleted_from_parent_id: string | null;
+  deletion_id: string | null;
   depth: Generated<number>;
   due_on: Timestamp | null;
   estimate_minutes: number | null;

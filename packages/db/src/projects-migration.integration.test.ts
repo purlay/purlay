@@ -2096,7 +2096,7 @@ describe('integration: links between items (projects/0024, plan G2)', () => {
         await migrated(db, setsNamedBy('chat,projects'));
         // No item changed, but for how its body is written (projects/0025), which every item stored before is plain.
         const after = await sql<{ line: string }>`
-          select (to_jsonb(w) - 'body_format')::text as line from work_items w order by id`.execute(
+          select (to_jsonb(w) - 'body_format' - ${TRASH_COLUMNS})::text as line from work_items w order by id`.execute(
           db,
         );
         expect(after.rows).toEqual(before.rows);
@@ -2291,11 +2291,15 @@ describe('integration: a person’s own My work sections (projects/0026, D-386)'
             (${A}, ${WORKSPACE}, 'Tedarikçi onayı', ${AYSE}), (${B}, ${WORKSPACE}, 'İmza', ${BORA}),
             (${FOREIGN}, ${OTHER_WORKSPACE}, 'Başka', ${AYSE})`.execute(db);
         const before = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w order by id`.execute(
+          db,
+        );
 
         await migrated(db, setsNamedBy('chat,projects'));
         const after = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w order by id`.execute(
+          db,
+        );
         expect(after.rows).toEqual(before.rows);
         expect(await placements(db)).toEqual([]);
 
@@ -2511,12 +2515,12 @@ describe('integration: a project’s labels and the labels an item wears (projec
         await migrated(db, [...setsNamedBy('chat'), atWipLimits()]);
         await seed(db);
         const before = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w
           union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
 
         await migrated(db, setsNamedBy('chat,projects'));
         const after = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w
           union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
         expect(after.rows).toEqual(before.rows);
         expect(await tables(db)).toEqual(['project_labels', 'work_item_labels']);
@@ -2893,7 +2897,7 @@ describe('integration: ideas and bugs, their decisions and the work they became 
         await migrated(db, [...setsNamedBy('chat'), atLabels()]);
         await seed(db);
         const existing = sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w
           union all select to_jsonb(p)::text from projects p
           union all select to_jsonb(u)::text from users u
           union all select to_jsonb(k)::text from workspaces k order by 1`;
@@ -3648,12 +3652,12 @@ describe('integration: a project’s fields and the values its items hold in the
         await migrated(db, [...setsNamedBy('chat'), atIdeas()]);
         await seed(db);
         const before = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w
           union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
 
         await migrated(db, setsNamedBy('chat,projects'));
         const after = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w
           union all select to_jsonb(p)::text from projects p order by 1`.execute(db);
         expect(after.rows).toEqual(before.rows);
         expect(await tables(db)).toEqual(NEW_TABLES);
@@ -4183,11 +4187,15 @@ describe('integration: a work item’s GitHub issue and the attempts to open one
         await migrated(db, [...setsNamedBy('chat'), atFields()]);
         await seed(db);
         const before = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w order by 1`.execute(db);
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w order by 1`.execute(
+          db,
+        );
 
         await migrated(db, setsNamedBy('chat,projects'));
         const after = await sql<{ line: string }>`
-          select to_jsonb(w)::text as line from work_items w order by 1`.execute(db);
+          select (to_jsonb(w) - ${TRASH_COLUMNS})::text as line from work_items w order by 1`.execute(
+          db,
+        );
         expect(after.rows).toEqual(before.rows);
         expect(await tables(db)).toEqual(NEW_TABLES);
         expect(await indexes(db)).toEqual([
@@ -4330,6 +4338,228 @@ describe('integration: a work item’s GitHub issue and the attempts to open one
   );
 });
 
+describe('integration: the trash of work items (projects/0033 and 0034, D-508)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b331';
+  const AYSE = '00000000-0000-7000-8000-00000000a331';
+  const PROJECT = '00000000-0000-7000-8000-00000000c331';
+  const A = '00000000-0000-7000-8000-00000000d331';
+  const B = '00000000-0000-7000-8000-00000000d332';
+  const DELETION = '00000000-0000-7000-8000-00000000e331';
+  const NEW_INDEXES = ['idx_work_items_deleted_by', 'idx_work_items_trash'];
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the last release left it: its files up to `0032`, under the set's own id. */
+  const atGitHub = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0032-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-2])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (name: string): string =>
+    readFileSync(join(import.meta.dir, '../migrations/projects', `${name}.sql`), 'utf8');
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const NEW_COLUMNS = ['deleted_at', 'deleted_by', 'deleted_from_parent_id', 'deletion_id'];
+
+  const columns = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select column_name as name from information_schema.columns
+         where table_schema = current_schema() and table_name = 'work_items' and column_name = any(${NEW_COLUMNS})
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const indexes = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select c.relname as name from pg_index i join pg_class c on c.oid = i.indexrelid
+         where i.indisvalid and c.relname = any(${NEW_INDEXES}) order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const validated = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select conname as name from pg_constraint
+         where convalidated and conname in ('work_items_deleted_by_fkey', 'work_items_trash_shape') order by 1`.execute(
+        db,
+      )
+    ).rows.map((row) => row.name);
+
+  /** Every item as it was before the columns: what the upgrade must not change. */
+  const items = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select (to_jsonb(w) - ${NEW_COLUMNS}::text[])::text as line from work_items w order by 1`.execute(
+        db,
+      )
+    ).rows.map((row) => row.line);
+
+  /** A project of two items, the second under the first and worded with every letter Turkish folds, and one item of no project. */
+  const asReleased = async (): Promise<Kysely<unknown>> => {
+    const db = await withChat();
+    await migrated(db, [...setsNamedBy('chat'), atGitHub()]);
+    await sql`insert into users (id, email, username, display_name)
+        values (${AYSE}, 'ayse-0033@example.test', 'ayse0033', 'Ayşe Yılmaz')`.execute(db);
+    await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme-0033')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number)
+        values (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', 2)`.execute(db);
+    const type = crypto.randomUUID();
+    const status = crypto.randomUUID();
+    await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+        values (${type}, ${WORKSPACE}, ${PROJECT}, 'Görev', 0, 'task')`.execute(db);
+    await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+        values (${status}, ${WORKSPACE}, ${PROJECT}, 'Yapılacak', 0, 'open')`.execute(db);
+    await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank, created_by)
+        values (${A}, ${WORKSPACE}, 'ışık İşi', ${PROJECT}, ${type}, ${status}, 1, 'V', ${AYSE})`.execute(
+      db,
+    );
+    await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank, parent_id,
+                                      parent_depth, depth, assignee_id)
+        values (${B}, ${WORKSPACE}, 'Alt iş', ${PROJECT}, ${type}, ${status}, 2, 'V', ${A}, 1, 2, ${AYSE})`.execute(
+      db,
+    );
+    await sql`insert into work_items (id, workspace_id, title) values (uuidv7(), ${WORKSPACE}, 'Projesiz')`.execute(
+      db,
+    );
+    return db;
+  };
+
+  test(
+    'no item changes and none is in the trash; a row in the trash says when and with what it went and one in use neither; the one who deleted it is forgotten with their account; both files run again; and the way back rehearses',
+    async () => {
+      const db = await asReleased();
+      try {
+        const before = await items(db);
+        expect(before).toHaveLength(3);
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await items(db)).toEqual(before);
+        expect(await columns(db)).toEqual(NEW_COLUMNS);
+        expect(await indexes(db)).toEqual(NEW_INDEXES);
+        expect(await validated(db)).toEqual([
+          'work_items_deleted_by_fkey',
+          'work_items_trash_shape',
+        ]);
+        const trashed = await sql<{ count: number }>`
+          select count(*)::int as count from work_items where num_nonnulls(deleted_at, deleted_by, deletion_id, deleted_from_parent_id) > 0`.execute(
+          db,
+        );
+        expect(trashed.rows).toEqual([{ count: 0 }]);
+
+        const mark = (set: ReturnType<typeof sql>): Promise<unknown> =>
+          sql`update work_items set ${set} where id = ${B}`.execute(db);
+        for (const half of [
+          sql`deleted_at = now()`,
+          sql`deletion_id = ${DELETION}`,
+          sql`deleted_by = ${AYSE}`,
+          sql`deleted_from_parent_id = ${A}`,
+        ])
+          expect(await refusal(mark(half))).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            mark(sql`deleted_at = now(), deletion_id = ${DELETION}, deleted_by = ${A}`),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            mark(
+              sql`deleted_at = now(), deletion_id = ${DELETION}, deleted_by = ${AYSE}, deleted_from_parent_id = ${A}`,
+            ),
+          ),
+        ).toBe('none');
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        const kept = await sql<{ kept: boolean }>`
+          select deleted_at is not null and deleted_by is null and deletion_id = ${DELETION} as kept
+            from work_items where id = ${B}`.execute(db);
+        expect(kept.rows).toEqual([{ kept: true }]);
+
+        // Each file finds nothing left to do, or does it once more, when it is run again by hand.
+        const names = ['0033_projects_trash', '0034_projects_trash_indexes'];
+        const forward = async (): Promise<void> => {
+          for (const name of names)
+            for (const statement of splitStatements(fileText(name)))
+              await sql.raw(statement).execute(db);
+        };
+        await forward();
+        expect(await indexes(db)).toEqual(NEW_INDEXES);
+
+        // The ways back the headers give, the later file's first: the item in the trash is an item in use again.
+        for (const name of names.toReversed())
+          for (const statement of splitStatements(downOf(fileText(name))))
+            await sql.raw(statement).execute(db);
+        expect(await columns(db)).toEqual([]);
+        expect(await indexes(db)).toEqual([]);
+        expect(await validated(db)).toEqual([]);
+        expect(await items(db)).toHaveLength(3);
+        await forward();
+        expect(await columns(db)).toEqual(NEW_COLUMNS);
+        expect(await indexes(db)).toEqual(NEW_INDEXES);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'an item is made and one is renamed between every statement of the upgrade, as the running image does, and each write succeeds',
+    async () => {
+      const db = await asReleased();
+      const writer = open(lastScratch());
+      try {
+        let writes = 0;
+        for (const name of ['0033_projects_trash', '0034_projects_trash_indexes'])
+          for (const statement of splitStatements(fileText(name))) {
+            await sql.raw(statement).execute(db);
+            writes += 1;
+            await sql`update work_items set title = ${`iş ${String(writes)}`} where id = ${B}`.execute(
+              writer,
+            );
+            await sql`insert into work_items (id, workspace_id, title) values (uuidv7(), ${WORKSPACE}, 'arada')`.execute(
+              writer,
+            );
+          }
+        const written = await sql<{ title: string; between: number }>`
+          select (select title from work_items where id = ${B}) as title,
+                 (select count(*)::int from work_items where title = 'arada') as between`.execute(
+          writer,
+        );
+        expect(written.rows).toEqual([{ title: `iş ${String(writes)}`, between: writes }]);
+      } finally {
+        await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+/** What projects/0033 adds to every item, empty: left out where a test asks that an earlier file changes none. */
+const TRASH_COLUMNS = sql`'{deleted_at,deleted_by,deletion_id,deleted_from_parent_id}'::text[]`;
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

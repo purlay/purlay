@@ -25,5 +25,5 @@ open a detailed creation dialog instead, and for the quick ways of adding to sta
   second fails.
 - **New item opening the add row and a separate "More fields" link**: the owner asked for the button itself.
 
-**Cost of reversing.** Point the toolbar's New item back at the add row in `project-screen.tsx`; the dialog stays the
+**Cost of reversing.** Point the toolbar's New item back at the add row in `use-new-items.ts`; the dialog stays the
 Overview's.

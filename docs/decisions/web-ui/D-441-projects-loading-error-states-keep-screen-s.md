@@ -60,6 +60,6 @@ height: the number of projects is not known before they are read, so any height 
 lower sections until the item's whole record has come: the sub-items are already known from the project, and holding them back
 would show less sooner for the sake of a shift the shaped waits already remove.
 
-**Cost of reversing.** Each part is local to its component (`project-screen.tsx`, `project-head.tsx`, `summary-strip.tsx`,
-`item-route.tsx`, `opened-item.tsx`, the panel's sections, `markdown-text.tsx`, `my-work-screen.tsx`, `use-view-bar.tsx`,
+**Cost of reversing.** Each part is local to its component (`project-screen.tsx`, `project-states.tsx`, `panel-host.tsx`,
+`project-head.tsx`, `summary-strip.tsx`, `item-route.tsx`, `opened-item.tsx`, the panel's sections, `markdown-text.tsx`, `my-work-screen.tsx`, `use-view-bar.tsx`,
 `module-nav.tsx`, `work-states.tsx`); no data, contract or token is touched.

@@ -18,6 +18,7 @@ import {
   type LinkedProvider,
   type NativeAuthorizeRequest,
   type PasswordResetRequest,
+  type RemoveIdentityRequest,
   type UpdateProfileRequest,
   type WaitingLink,
 } from '@purlay/types';
@@ -82,6 +83,11 @@ export interface AccountApi {
   }) => Promise<void>;
   /** The first password of an account that has none, ending every other session of the person (D-481). */
   readonly setFirstPassword: (password: string) => Promise<void>;
+  /**
+   * GitHub or Google stops signing in to the caller's account, ending every other session (D-507). With the password
+   * where the account has one and a code where its second step is on.
+   */
+  readonly removeMyIdentity: (input: RemoveIdentityRequest) => Promise<void>;
   /** The address a link was sent to, without spending it (D-138 §4). */
   readonly previewEmailSignIn: (token: string, signal?: AbortSignal) => Promise<EmailSignInPreview>;
   /** Spends the link: signed in with the session cookie set, or the account's second step first (D-504), as a password's. */
@@ -154,6 +160,8 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.library('/auth/change-password', { ...input, revokeOtherSessions: true }),
   setFirstPassword: (password) =>
     http.send('POST', '/api/me/password', options({ body: { password } })),
+  removeMyIdentity: (input) =>
+    http.send('POST', '/api/me/sign-in/remove', options({ body: input })),
   previewEmailSignIn: (token, signal) =>
     http.request(
       'POST',

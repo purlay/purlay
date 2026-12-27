@@ -92,8 +92,8 @@ test.describe('where you are signed in', () => {
 });
 
 /**
- * How you sign in (D-176, D-179 §5), against the real API: the card names the address and, where GitHub
- * is linked, the login — and offers nothing to press, since GitHub is linked by signing in with it.
+ * How you sign in (D-176, D-179 §5, D-507), against the real API: the card names the address and, where GitHub is linked,
+ * the login. It links nothing, and GitHub cannot be removed where nothing else signs in; `second-step.e2e.ts` removes one.
  */
 test.describe('how you sign in', () => {
   test('an account made by email on a server without mail shows its address, no link that signs in, and nothing to connect', async ({
@@ -110,7 +110,7 @@ test.describe('how you sign in', () => {
     await expect(card.getByText('GitHub', { exact: true })).toHaveCount(0);
   });
 
-  test('an account GitHub made says it signs in with GitHub, and shows the login, read only', async ({
+  test('an account GitHub made says it signs in with GitHub, and shows the login, and cannot remove the only way in', async ({
     asOutsider,
     workspaceOf,
   }) => {
@@ -121,7 +121,8 @@ test.describe('how you sign in', () => {
     await expect(
       card.getByText('Your GitHub account’s address. You sign in with GitHub.'),
     ).toBeVisible();
-    await expect(card.getByText('You can sign in with this GitHub account.')).toBeVisible();
+    await expect(card.getByText(/^You can sign in with this GitHub account\./)).toBeVisible();
+    await expect(card.getByText(/Nothing else signs in to your account/)).toBeVisible();
     await expect(card.getByRole('button')).toHaveCount(0);
   });
 });

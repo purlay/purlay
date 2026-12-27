@@ -1,5 +1,7 @@
 # D-506. The first link of GitHub, Google or single sign-on asks for the account's code — amends D-179, D-200, D-251, D-504
 
+*Amended by D-507: GitHub and Google can be removed again, and the letter says where.*
+
 **Decided (the maintainer, 2026-12-24).** A provider that vouches for the verified address of an existing account is linked to
 it (D-179 §3, D-200 §3, D-251 §3). When that account has two-step verification on, its code is asked first. Linked, the provider
 signs the person in by itself, as D-504 says.

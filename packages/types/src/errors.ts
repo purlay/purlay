@@ -440,6 +440,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('PASSWORD_REJECTED'),
   /** A first password this account may not be given; `details.reason` says why (D-481). */
   Type.Literal('PASSWORD_NOT_OFFERED'),
+  /** The provider is not linked to the caller's account, or is not any more (D-507). */
+  Type.Literal('IDENTITY_NOT_LINKED'),
+  /** Removing the provider would leave the account with nothing that signs in to it (D-507); nothing was changed. */
+  Type.Literal('LAST_WAY_IN'),
   // The setup in the browser (D-179 §4)
   /**
    * A `/setup` route to anybody but the browser holding the setup's claim: setup finished, never
@@ -667,6 +671,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   PASSWORD_RESET_UNAVAILABLE: 503,
   PASSWORD_REJECTED: 400,
   PASSWORD_NOT_OFFERED: 409,
+  IDENTITY_NOT_LINKED: 404,
+  LAST_WAY_IN: 409,
   DATABASE_UNAVAILABLE: 503,
   FACT_BACKLOG_FULL: 503,
   REQUEST_TIMEOUT: 504,

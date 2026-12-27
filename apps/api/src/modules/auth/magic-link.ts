@@ -85,6 +85,35 @@ export const madeByGoogle = (account: { readonly google_made: boolean }): boolea
 /** What a request for an address comes to: a link, the word to use GitHub or Google, or nothing at all. */
 type Fate = 'link' | 'github' | 'google' | 'nothing';
 
+/** What of a live account decides whether a link sent to its address signs in. */
+export interface MailedAccount {
+  readonly email_verified: boolean;
+  readonly github_id: string | null;
+  readonly github_connected_at: Date | null;
+  readonly google_made: boolean;
+}
+
+/**
+ * What a link sent to a live account's address comes to: the one rule for the link itself, for the card that says how
+ * the person signs in, and for whether a way in is left (`ways-in.ts`).
+ */
+export const mailedLinkFate = (
+  account: MailedAccount,
+  // `singleSignOn`: linked to the account, and connected on this server.
+  now: { readonly singleSignOn: boolean; readonly googleConnected: boolean },
+): Fate => {
+  // Its address never proven: the library would remove its password and end its sessions as it
+  // signed in (D-179 §4). Nothing is sent, and the asker is answered as for any address.
+  if (!account.email_verified) return 'nothing';
+  // An account the organisation's single sign-on is linked to is signed into by it alone (D-200 §6): a
+  // mailbox is not a second door past the provider that decides who still works there. Nothing is sent, and
+  // the asker is answered as for any address.
+  if (now.singleSignOn) return 'nothing';
+  if (madeByGitHub(account)) return 'github';
+  // Google made it and is connected: its way in is Google. Disconnected, the link is its way back in again.
+  return now.googleConnected && madeByGoogle(account) ? 'google' : 'link';
+};
+
 /**
  * Whether a link to `email` may sign somebody in, read now. Asked when a link is asked for and again
  * when it is shown and spent, since the account can change in between: become GitHub's, be erased.
@@ -121,13 +150,7 @@ const fateOf = async (
   // An erased account keeps no address it could be reached by (D-27); one still holding it is not
   // signed into, nor told anything. Neither is a suspended one, as every other way in refuses it (D-233).
   if (account.deleted_at !== null || account.suspended_at !== null) return 'nothing';
-  // Its address never proven: the library would remove its password and end its sessions as it
-  // signed in (D-179 §4). Nothing is sent, and the asker is answered as for any address.
-  if (!account.email_verified) return 'nothing';
-  // An account the organisation's single sign-on is linked to is signed into by it alone (D-200 §6): a
-  // mailbox is not a second door past the provider that decides who still works there. Nothing is sent, and
-  // the asker is answered as for any address.
-  const sso = !ssoConnected
+  const linkedToIt = !ssoConnected
     ? undefined
     : await executor
         .selectFrom('accounts')
@@ -135,10 +158,7 @@ const fateOf = async (
         .where('user_id', '=', account.id)
         .where('provider_id', '=', OIDC_PROVIDER_ID)
         .executeTakeFirst();
-  if (sso !== undefined) return 'nothing';
-  if (madeByGitHub(account)) return 'github';
-  // Google made it and is connected: its way in is Google. Disconnected, the link is its way back in again.
-  return googleConnected && madeByGoogle(account) ? 'google' : 'link';
+  return mailedLinkFate(account, { singleSignOn: linkedToIt !== undefined, googleConnected });
 };
 
 /** What a counter of ours is kept under in `rate_limits`: a purpose and a digest, never an address. */

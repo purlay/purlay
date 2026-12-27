@@ -5,7 +5,14 @@
 import type { pushConfiguration } from '../../../modules/push/settings';
 import { askForMyExport, downloadMyExport, readMyExports } from '../exports';
 import { readLatestRelease } from '../releases';
-import { readMySignIn, eraseMyAccount, setMyFirstPassword, type EraseDependencies } from '../auth';
+import {
+  readMySignIn,
+  eraseMyAccount,
+  removeMyIdentity,
+  setMyFirstPassword,
+  type EraseDependencies,
+} from '../auth';
+import { clientAddress, peerOf } from '../client-address';
 import { endMySession, readMySessions } from '../devices';
 import { readMe } from '../workspaces';
 import {
@@ -85,6 +92,16 @@ export const meRoutes = (
           await readLatestRelease({ auth: dependencies.auth, releases }, request),
       )
       .get('/api/me/sign-in', async ({ request }) => await readMySignIn(dependencies, request))
+      .post('/api/me/sign-in/remove', async ({ request, server, body, set }) => {
+        await removeMyIdentity(
+          { ...dependencies, bus: sockets.bus },
+          request,
+          body,
+          clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
+        );
+        set.status = 204;
+        return null;
+      })
       .post('/api/me/password', async ({ request, body, set }) => {
         await setMyFirstPassword(dependencies, request, body);
         set.status = 204;

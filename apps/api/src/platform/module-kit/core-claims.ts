@@ -35,6 +35,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/me/sessions',
   '/api/me/sessions/:sessionId',
   '/api/me/sign-in',
+  '/api/me/sign-in/remove',
   '/api/native/authorize',
   '/api/native/token',
   '/api/push/apns/subscriptions',

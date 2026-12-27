@@ -87,6 +87,11 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',
     schema: 'toBe(204)',
   },
+  removeMyIdentity: {
+    why: 'needs a provider linked to the account, and ends every other session of the person who asks (D-507)',
+    file: 'apps/api/src/ingress/http/remove-identity.integration.test.ts',
+    schema: 'toBe(204)',
+  },
   unfurlGitHubLink: {
     why: 'needs a GitHub to answer; the stub and its cases live with the integration',
     file: 'apps/api/src/features/chat/http/integrations.integration.test.ts',

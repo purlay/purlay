@@ -244,6 +244,9 @@ const uploadRefusal = (
     case 'ATTACHMENT_ID_CONFLICT':
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
+    // The account's own, never an upload's (D-507).
+    case 'IDENTITY_NOT_LINKED':
+    case 'LAST_WAY_IN':
     case 'FORBIDDEN':
     // The session gate takes the person to turn on two-step verification (D-239).
     case 'TWO_FACTOR_REQUIRED':

@@ -718,7 +718,11 @@ describe('integration: a first link has no other way in (D-506)', () => {
 
   test('an identity that comes by any path but the callback is refused where its row is made', async () => {
     const world = await aWorld('fl-path');
-    const links = firstLinks({ clock: systemClock, connected: () => true });
+    const links = firstLinks({
+      clock: systemClock,
+      connected: () => true,
+      stateExpiresAt: () => Promise.resolve(undefined),
+    });
     const account = {
       userId: world.user.userId,
       providerId: 'google',

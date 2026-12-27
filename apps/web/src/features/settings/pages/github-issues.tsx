@@ -41,6 +41,12 @@ const useGitHubApp = (): {
   };
 };
 
+/** Whether the person lets Purlay create issues as them: a permission of its own, apart from signing in with GitHub. */
+export const useCreatesIssuesAsMe = (): boolean => {
+  const { status } = useGitHubApp();
+  return status?.available === true && status.authorization !== null;
+};
+
 /** How the last trip to GitHub went, said once, from the address GitHub's return was sent on to. */
 const Outcome = (): React.JSX.Element | null => {
   const { t } = useI18n();

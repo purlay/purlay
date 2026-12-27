@@ -2,6 +2,8 @@
 
 *Amended by D-506: an account with two-step verification on gives its code before a provider is linked to it.*
 
+*Amended by D-507: a person removes Google from their account in Settings; one Google made is then signed in to by its address.*
+
 **Context.** A person with a Google account and no wish to use GitHub had two ways in: a link by email, and the one
 generic single-sign-on slot of D-200 — which a server gives to its organisation's provider (Okta, Entra ID), and which
 holds one provider at a time. Google is where most of those people already are. The work is not the screen but three

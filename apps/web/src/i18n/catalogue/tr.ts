@@ -4631,15 +4631,33 @@ export const tr = {
   'settings.account.passwordSet': 'Belirlendi',
   'settings.account.github': 'GitHub',
   'settings.account.githubSignsIn': 'Bu GitHub hesabıyla oturum açabilirsiniz.',
-  'settings.account.githubLinked': 'Bağlı',
   'settings.account.emailGoogle': 'Google hesabınızın adresi. Google ile oturum açarsınız.',
   'settings.account.google': 'Google',
   'settings.account.googleSignsIn': 'Bu Google hesabıyla oturum açabilirsiniz.',
-  'settings.account.googleLinked': 'Bağlı',
   'settings.account.oidc': 'Tek oturum açma',
   'settings.account.oidcSignsIn':
     'Kuruluşunuzun oturum açma sistemi bu hesaba bağlı; e-postayla gelen bağlantı artık bu hesaba oturum açtırmaz.',
-  'settings.account.oidcLinked': 'Bağlı',
+  'settings.account.oidcKept': 'Bunu yalnızca bu sunucunun yöneticisi değiştirebilir.',
+  'settings.account.onlyWayIn': 'Hesabınıza başka bir yolla oturum açılamadığı için kaldırılamaz.',
+  'settings.account.linked': 'Bağlı',
+  'settings.account.linkedOn': '{date} tarihinde bağlandı.',
+  'settings.account.remove.entry': 'Kaldır…',
+  'settings.account.remove.entryName': '{provider} bağlantısını kaldır…',
+  'settings.account.remove.title': '{provider} kaldırılsın mı?',
+  'settings.account.remove.body':
+    'Artık {provider} ile oturum açamazsınız ve diğer cihazlarınızdaki oturumlar kapatılır. Hesabınız ve içindeki her şey olduğu gibi kalır.',
+  'settings.account.remove.again': '{provider} ile yeniden oturum açarsanız yeniden bağlanır.',
+  'settings.account.remove.issuesStay':
+    'Purlay, siz aşağıdan izni kaldırana kadar sizin adınıza issue açabilir.',
+  'settings.account.remove.offerStep':
+    'Bundan önce sizden kod istenmesi için aşağıdan iki adımlı doğrulamayı açın.',
+  'settings.account.remove.submit': '{provider} bağlantısını kaldır',
+  'settings.account.remove.done':
+    '{provider} kaldırıldı. Diğer cihazlarınızdaki oturumlar kapatıldı.',
+  'settings.account.remove.missingPassword': 'Parolanızı girin.',
+  'settings.account.remove.lastWayIn':
+    'Hesabınıza artık başka bir yolla oturum açılamadığı için {provider} kaldırılmadı.',
+  'settings.account.remove.failed': '{provider} kaldırılmadı.',
   'settings.account.password.title': 'Parola',
   'settings.account.password.description':
     'Oturum açtığınız parolayı değiştirin. Diğer oturumlarınız kapatılır.',
@@ -5591,6 +5609,7 @@ export const tr = {
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
   'admin.audit.action.account.password_set': 'Kişi ilk parolasını belirledi',
   'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
+  'admin.audit.action.account.identity_removed': 'Kişi bir giriş yolunu kaldırdı',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',
   'admin.audit.action.account.export_downloaded': 'Kişisel veri dışa aktarımı indirildi',
   'admin.audit.action.server.workspace_purged': 'Silinen çalışma alanının verileri temizlendi',

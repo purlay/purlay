@@ -52,6 +52,7 @@ import {
   DeviceSessionList,
   EditMessageRequest,
   EraseAccountRequest,
+  RemoveIdentityRequest,
   SetFirstPasswordRequest,
   ExternalImageQuery,
   FilePage,
@@ -482,6 +483,16 @@ export const ENDPOINTS = [
     path: '/api/me/password',
     auth: 'session',
     body: SetFirstPasswordRequest,
+    responses: { 204: null },
+  }),
+  // A provider stops signing in to the caller's account (D-507). Every other session of the person ends, and a letter
+  // tells them.
+  read({
+    id: 'removeMyIdentity',
+    method: 'POST',
+    path: '/api/me/sign-in/remove',
+    auth: 'session',
+    body: RemoveIdentityRequest,
     responses: { 204: null },
   }),
   read({

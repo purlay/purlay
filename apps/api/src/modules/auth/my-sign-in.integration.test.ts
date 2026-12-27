@@ -5,10 +5,12 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
+import type { LinkedProvider } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { aRecordingOutbox } from '../../testing/doubles';
 import type { PasswordResets } from './better-auth';
 import { mySignIn } from './my-sign-in';
+import type { ConnectedProviders } from './ways-in';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -60,6 +62,15 @@ const made = async (db: Database, shape: Shape = {}): Promise<string> => {
 /** Neither rule of the sign-in policy on (D-239). */
 const NO_POLICY = { requireTwoFactor: false, passwordSignIn: true } as const;
 
+const providersOf = (...connected: readonly LinkedProvider[]): ConnectedProviders => ({
+  google: connected.includes('google'),
+  singleSignOn: connected.includes('oidc'),
+  takes: ({ provider }) => connected.includes(provider),
+});
+
+const GITHUB_ALONE = providersOf('github');
+const WITH_GOOGLE = providersOf('github', 'google');
+
 /** A server that sends mail, as a password's reset needs it to. */
 const MAILS: PasswordResets = {
   outbox: aRecordingOutbox(),
@@ -74,11 +85,26 @@ const refusal = async (promise: Promise<unknown>): Promise<string> =>
   );
 
 describe('integration: how an account signs in', () => {
+  test('an account single sign-on is linked to claims no link by email while the provider is connected', async () => {
+    await withRollback(async (db) => {
+      const id = await made(db);
+      await db
+        .insertInto('accounts')
+        .values({ user_id: id, account_id: 'https://idp.example.test|1', provider_id: 'oidc' })
+        .execute();
+      const links = async (providers: ConnectedProviders): Promise<boolean> =>
+        (await mySignIn(db, id, NO_POLICY, providers, MAILS)).emailLinks;
+      expect(await links(providersOf('oidc'))).toBe(false);
+      // Disconnected, the link is the way back in.
+      expect(await links(GITHUB_ALONE)).toBe(true);
+    });
+  });
+
   test('an account made by email has links and, with a credential, a password; no GitHub', async () => {
     await withRollback(async (db) => {
       const without = await made(db);
       const withPassword = await made(db, { password: true });
-      expect(await mySignIn(db, without, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, without, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         emailLinks: true,
         hasPassword: false,
         github: null,
@@ -86,7 +112,7 @@ describe('integration: how an account signs in', () => {
         google: false,
         twoFactor: false,
       });
-      expect(await mySignIn(db, withPassword, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, withPassword, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         emailLinks: true,
         hasPassword: true,
         github: null,
@@ -100,7 +126,7 @@ describe('integration: how an account signs in', () => {
   test('an account GitHub made has no link by email, and names its GitHub login', async () => {
     await withRollback(async (db) => {
       const id = await made(db, { githubId: '5001', githubLogin: 'octocat' });
-      expect(await mySignIn(db, id, NO_POLICY, false, MAILS)).toEqual({
+      expect(await mySignIn(db, id, NO_POLICY, GITHUB_ALONE, MAILS)).toEqual({
         email: expect.stringContaining('@example.test') as string,
         emailLinks: false,
         hasPassword: false,
@@ -109,8 +135,45 @@ describe('integration: how an account signs in', () => {
         github: { login: 'octocat' },
         oidc: false,
         google: false,
+        linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+      });
+    });
+  });
+
+  test('each linked identity is named with its day, and may be removed while something else signs in (D-507)', async () => {
+    await withRollback(async (db) => {
+      const id = await made(db, { googleMade: true, githubId: '5004', githubLogin: 'both' });
+      const linkedAt = new Date('2026-10-03T08:00:00Z');
+      await db
+        .insertInto('accounts')
+        .values([
+          { user_id: id, account_id: '104500000000000000009', provider_id: 'google' },
+          { user_id: id, account_id: '5004', provider_id: 'github' },
+          { user_id: id, account_id: 'https://idp.example.test|sub-9', provider_id: 'oidc' },
+        ])
+        .execute();
+      await db
+        .updateTable('accounts')
+        .set({ created_at: linkedAt })
+        .where('user_id', '=', id)
+        .execute();
+      const removable = async (providers: ConnectedProviders): Promise<Record<string, boolean>> => {
+        const { linked = [] } = await mySignIn(db, id, NO_POLICY, providers);
+        expect(linked.map((each) => each.linkedAt)).toEqual(
+          linked.map(() => linkedAt.toISOString()),
+        );
+        return Object.fromEntries(linked.map((each) => [each.provider, each.removable]));
+      };
+      // Single sign-on is the server's to decide, whatever else signs in.
+      expect(await removable(WITH_GOOGLE)).toEqual({ github: true, google: true, oidc: false });
+      // Google is not connected: GitHub is all that signs in, and Google may go.
+      expect(await removable(GITHUB_ALONE)).toEqual({ github: false, google: true, oidc: false });
+      expect(await removable(providersOf('github', 'oidc'))).toEqual({
+        github: true,
+        google: true,
+        oidc: false,
       });
     });
   });
@@ -121,14 +184,16 @@ describe('integration: how an account signs in', () => {
         await made(db, { password: true }),
         await made(db, { githubId: '5003', githubLogin: 'mailless', connected: true }),
       ])
-        expect(await mySignIn(db, id, NO_POLICY, false)).toMatchObject({ emailLinks: false });
+        expect(await mySignIn(db, id, NO_POLICY, GITHUB_ALONE)).toMatchObject({
+          emailLinks: false,
+        });
     });
   });
 
   test('an address that is not verified has no links to sign in by: none is sent to it', async () => {
     await withRollback(async (db) => {
       const id = await made(db, { password: true, unverified: true });
-      expect(await mySignIn(db, id, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, id, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         emailLinks: false,
         passwordSignIn: true,
       });
@@ -138,7 +203,7 @@ describe('integration: how an account signs in', () => {
   test('an email account linked to GitHub keeps its links', async () => {
     await withRollback(async (db) => {
       const id = await made(db, { githubId: '5002', githubLogin: 'linked', connected: true });
-      expect(await mySignIn(db, id, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, id, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         emailLinks: true,
         github: { login: 'linked' },
       });
@@ -157,8 +222,12 @@ describe('integration: how an account signs in', () => {
           provider_id: 'oidc',
         })
         .execute();
-      expect(await mySignIn(db, linked, NO_POLICY, false, MAILS)).toMatchObject({ oidc: true });
-      expect(await mySignIn(db, other, NO_POLICY, false, MAILS)).toMatchObject({ oidc: false });
+      expect(await mySignIn(db, linked, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
+        oidc: true,
+      });
+      expect(await mySignIn(db, other, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
+        oidc: false,
+      });
     });
   });
 
@@ -175,15 +244,15 @@ describe('integration: how an account signs in', () => {
           { user_id: both, account_id: 'https://idp.example.test|sub-2', provider_id: 'oidc' },
         ])
         .execute();
-      expect(await mySignIn(db, linked, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, linked, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         google: true,
         oidc: false,
       });
-      expect(await mySignIn(db, both, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, both, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         google: true,
         oidc: true,
       });
-      expect(await mySignIn(db, other, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, other, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         google: false,
         oidc: false,
       });
@@ -194,9 +263,15 @@ describe('integration: how an account signs in', () => {
     await withRollback(async (db) => {
       const id = await made(db, { googleMade: true });
       const email = await made(db);
-      expect(await mySignIn(db, id, NO_POLICY, true, MAILS)).toMatchObject({ emailLinks: false });
-      expect(await mySignIn(db, id, NO_POLICY, false, MAILS)).toMatchObject({ emailLinks: true });
-      expect(await mySignIn(db, email, NO_POLICY, true, MAILS)).toMatchObject({ emailLinks: true });
+      expect(await mySignIn(db, id, NO_POLICY, WITH_GOOGLE, MAILS)).toMatchObject({
+        emailLinks: false,
+      });
+      expect(await mySignIn(db, id, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
+        emailLinks: true,
+      });
+      expect(await mySignIn(db, email, NO_POLICY, WITH_GOOGLE, MAILS)).toMatchObject({
+        emailLinks: true,
+      });
     });
   });
 
@@ -205,13 +280,13 @@ describe('integration: how an account signs in', () => {
       const withPassword = await made(db, { password: true });
       const without = await made(db);
       const required = { requireTwoFactor: true, passwordSignIn: true };
-      expect(await mySignIn(db, withPassword, required, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, withPassword, required, GITHUB_ALONE, MAILS)).toMatchObject({
         twoFactorRequired: true,
       });
-      expect(await mySignIn(db, without, required, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, without, required, GITHUB_ALONE, MAILS)).toMatchObject({
         twoFactorRequired: false,
       });
-      expect(await mySignIn(db, withPassword, NO_POLICY, false, MAILS)).toMatchObject({
+      expect(await mySignIn(db, withPassword, NO_POLICY, GITHUB_ALONE, MAILS)).toMatchObject({
         twoFactorRequired: false,
       });
       // Passwords off: the password is no way in, so nothing is required of it.
@@ -220,7 +295,7 @@ describe('integration: how an account signs in', () => {
           db,
           withPassword,
           { requireTwoFactor: true, passwordSignIn: false },
-          false,
+          GITHUB_ALONE,
           MAILS,
         ),
       ).toMatchObject({ twoFactorRequired: false });
@@ -230,8 +305,10 @@ describe('integration: how an account signs in', () => {
   test('an erased account and an unknown one are both not signed in', async () => {
     await withRollback(async (db) => {
       const erased = await made(db, { deleted: true });
-      expect(await refusal(mySignIn(db, erased, NO_POLICY, false, MAILS))).toBe('UNAUTHENTICATED');
-      expect(await refusal(mySignIn(db, crypto.randomUUID(), NO_POLICY, false, MAILS))).toBe(
+      expect(await refusal(mySignIn(db, erased, NO_POLICY, GITHUB_ALONE, MAILS))).toBe(
+        'UNAUTHENTICATED',
+      );
+      expect(await refusal(mySignIn(db, crypto.randomUUID(), NO_POLICY, GITHUB_ALONE, MAILS))).toBe(
         'UNAUTHENTICATED',
       );
     });

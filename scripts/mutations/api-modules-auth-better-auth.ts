@@ -545,8 +545,8 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'google-lost-sign-up-race-failed',
     why: 'two first Google sign-ins of one person at once: the tab that lost is told it failed instead of being sent round (D-78)',
     file: BETTER_AUTH,
-    find: '            ? { providerId: GOOGLE_PROVIDER_ID, accountId: round.googleAccountId }\n',
-    replace: '            ? undefined\n',
+    find: '    : { provider: GOOGLE_PROVIDER_ID, accountId: round.googleAccountId };\n',
+    replace: '    : undefined;\n',
     tests: [GOOGLE_SIGN_IN_TESTS],
   },
   {

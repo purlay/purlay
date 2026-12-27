@@ -188,6 +188,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'USER_NOT_FOUND':
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
+    case 'IDENTITY_NOT_LINKED':
     case 'INVITATION_NOT_FOUND':
     case 'EXPORT_NOT_FOUND':
     case 'SIGN_IN_LINK_NOT_FOUND':
@@ -277,6 +278,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'SCHEDULED_MESSAGE_SENT':
     case 'SCHEDULED_MESSAGE_LIMIT':
     case 'LAST_CHANNEL_MEMBER':
+    // Said by the dialog that removes a way to sign in, in words of its own (D-507).
+    case 'LAST_WAY_IN':
     // Said in words of its own by the channel's retention form (D-225); anywhere else, refused.
     case 'RETENTION_TOO_SHORT':
     // Saved views (D-377): the bar that says them in words of their own is built with the views' screens.

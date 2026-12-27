@@ -56,6 +56,7 @@ import { PresenceChange } from './events';
 import { EMAIL_MAX } from './mailbox';
 import { REPLAY_OVERLAP_MS } from './message-id';
 import { ModuleId } from './modules';
+import { LinkedProvider } from './sign-in';
 
 /**
  * Keyset pagination, always. `nextCursor` is the id to pass back **as whichever
@@ -2386,6 +2387,35 @@ export const PasswordResetPreview = Type.Object({ email: Type.String() });
 export type PasswordResetPreview = Static<typeof PasswordResetPreview>;
 
 /**
+ * An outside identity linked to the caller's account (D-507): whose it is, since when, and whether the caller may remove
+ * it now, which is where another way in is left. Single sign-on is never the person's own to remove.
+ */
+export const LinkedIdentity = Type.Object({
+  provider: LinkedProvider,
+  linkedAt: Timestamp,
+  removable: Type.Boolean(),
+});
+export type LinkedIdentity = Static<typeof LinkedIdentity>;
+
+/** How recent a sign-in the removal needs of an account with neither a password nor the second step (D-507). */
+export const IDENTITY_REMOVAL_SIGN_IN_MINUTES = 15;
+
+/**
+ * `POST /api/me/sign-in/remove`: a provider stops signing in to the caller's own account (D-507). With the password where
+ * the account has one, and a code of the second step where that is on; `400 VALIDATION_FAILED` names the one that is
+ * missing or wrong.
+ */
+export const RemoveIdentityRequest = /* @__PURE__ */ FromClient({
+  provider: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Literal('github'),
+    /* @__PURE__ */ Type.Literal('google'),
+  ]),
+  password: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 1024 })),
+  code: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 64 })),
+});
+export type RemoveIdentityRequest = Static<typeof RemoveIdentityRequest>;
+
+/**
  * `GET /api/me/sign-in` — the ways the caller signs in (D-176): their address, whether a link sent to
  * it signs them in (an account made by email, linked to GitHub or not — never one GitHub made,
  * D-138 §2 — with a verified address, on a server that sends mail), and the GitHub account linked to it, if any
@@ -2414,6 +2444,8 @@ export const MySignIn = Type.Object({
   oidc: Type.Boolean(),
   /** Whether the account is linked to a Google identity (D-251); only ever the caller's own. */
   google: Type.Boolean(),
+  /** The outside identities linked to the account (D-507). Absent on a server older than that: a client offers no removal. */
+  linked: Type.Optional(Type.Array(LinkedIdentity)),
   /** Whether a password sign-in asks for a code from an authenticator app too (D-236). */
   twoFactor: Type.Boolean(),
   /**

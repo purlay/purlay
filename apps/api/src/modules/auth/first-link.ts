@@ -29,7 +29,9 @@ import type { GitHubProfile } from './github';
 import { GOOGLE_PROVIDER_ID } from './google';
 import { recordGitHubSignIn } from './identity';
 import { OIDC_PROVIDER_ID } from './oidc';
+import { removedSince } from './removed-identity';
 import { SESSION_CLOCK } from './sessions';
+import { linkedProvider } from './ways-in';
 
 /** The library's callback, as its hooks name it: the one route a first link may wait for its code from. */
 export const PROVIDER_CALLBACK = '/callback/:id';
@@ -79,10 +81,12 @@ const identityOf = (
   return profile === undefined ? undefined : { provider, ...vouched, profile: { ...profile } };
 };
 
-const linkedProvider = (providerId: string): LinkedProvider | undefined =>
-  providerId === 'github' || providerId === GOOGLE_PROVIDER_ID || providerId === OIDC_PROVIDER_ID
-    ? providerId
-    : undefined;
+/** The identity was removed while this sign-in was under way (D-507): the person starts again if they still want it. */
+export const identityRemoved = (): APIError =>
+  new APIError('FORBIDDEN', {
+    code: 'identity_removed',
+    message: 'That way to sign in was just removed. Start again.',
+  });
 
 /** The account already has a GitHub identity, and it is not this one. */
 const holdsAnotherGitHubIdentity = async (
@@ -185,6 +189,8 @@ interface FirstLinkDependencies {
   readonly clock: Clock;
   /** Whether this server still takes the identity's provider; for single sign-on, the same issuer. */
   readonly connected: (link: FirstLink) => boolean;
+  /** When the state of the sign-in being served runs out; `undefined` for one that has none. */
+  readonly stateExpiresAt: () => Promise<number | undefined>;
 }
 
 export interface FirstLinks {
@@ -202,7 +208,23 @@ export interface FirstLinks {
   readonly made: (executor: Executor, userId: string, link: FirstLink) => Promise<LinkMade>;
 }
 
-export const firstLinks = ({ clock, connected }: FirstLinkDependencies): FirstLinks => {
+export const firstLinks = ({
+  clock,
+  connected,
+  stateExpiresAt,
+}: FirstLinkDependencies): FirstLinks => {
+  /**
+   * A sign-in that began before the provider was removed from the account does not link it again. Asked after what is
+   * linked was read: a removal that committed before that read is on record by now, since the two are one commit.
+   */
+  const refuseRemoved = async (
+    executor: Executor,
+    of: { readonly userId: string; readonly provider: LinkedProvider },
+  ): Promise<void> => {
+    if (await removedSince(executor, of, await stateExpiresAt(), SESSION_CLOCK.now()))
+      throw identityRemoved();
+  };
+
   /**
    * Whether `link` may be made to the account: every rule the callback holds an existing account to. The account is live
    * and not suspended, its step is on, its address is proven and still the one the provider vouched for (which is what
@@ -246,12 +268,14 @@ export const firstLinks = ({ clock, connected }: FirstLinkDependencies): FirstLi
         .executeTakeFirst();
       if (person?.two_factor_enabled !== true) {
         if (await conflicts(executor, provider, account)) throw identityConflict();
+        await refuseRemoved(executor, { userId, provider });
         return undefined;
       }
       const link = identityOf(provider, { accountId, address: person.email }, profile);
       // An id token posted to the sign-in is no browser that can be sent to the page for the code.
       if (link === undefined || path !== PROVIDER_CALLBACK) throw secondStepRequired();
       if (!(await allowed(executor, userId, link))) throw identityConflict();
+      await refuseRemoved(executor, { userId, provider });
       return link;
     },
     made: async (executor, userId, link): Promise<LinkMade> => {

@@ -706,6 +706,13 @@ describe('signing in with Google (D-251)', () => {
     expect(Value.Check(api.MySignIn, { ...mine, google: false })).toBe(true);
   });
 
+  test('a removal names GitHub or Google; single sign-on and any other word are refused', () => {
+    const accepted = (provider: string): boolean =>
+      Value.Check(api.RemoveIdentityRequest, { provider });
+    expect(['github', 'google'].map(accepted)).toEqual([true, true]);
+    expect(['oidc', 'credential', ''].map(accepted)).toEqual([false, false, false]);
+  });
+
   test('connecting Google takes a client id and a secret, and an empty one is refused', () => {
     expect(Value.Check(api.ServerGoogleRequest, { clientId: 'id', clientSecret: 'secret' })).toBe(
       true,

@@ -29,14 +29,15 @@ import { giveBack, type Attempt } from './password-attempts';
 import { fieldOf } from './request-field';
 import {
   countCodeAttempt,
-  weighedCode,
+  weighedUnderLock,
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
-import { identityLinkedLetter } from './identity-letters';
+import { identityLinkedLetter, identityRemovedLetter } from './identity-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
 import type { SignInLocale } from './sign-in-letters';
 import { SESSION_CLOCK } from './sessions';
+import type { RemovableProvider } from './ways-in';
 
 /** The two routes that take a code: at sign-in, and the first of them to turn the step on. */
 export const VERIFY_CODE = '/two-factor/verify-totp';
@@ -153,6 +154,8 @@ export interface SecondStepGuard {
   readonly spend: (round: SecondStepRound | undefined, returned: unknown) => Promise<void>;
   readonly settle: (round: SecondStepRound, ok: boolean) => Promise<void>;
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
+  /** The same for a provider the person removed (D-507). */
+  readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
 }
 
 /** What a request that was answered well did to the second step of the person who sent it. */
@@ -211,24 +214,13 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
   };
 
   /** The code a body holds, weighed against the locked row; `undefined` for one that is not right. */
-  const rightCode = async (userId: string, body: unknown): Promise<RightCode | undefined> => {
-    const factor = await deps
-      .executor()
-      .selectFrom('two_factors')
-      .select(['secret', 'backup_codes', 'last_assurance_counter'])
-      .where('user_id', '=', userId)
-      .forUpdate()
-      .executeTakeFirst();
-    const code = fieldOf(body, 'code');
-    if (factor === undefined || typeof code !== 'string') return undefined;
-    try {
-      return await weighedCode(await deps.secret(), factor, code, SESSION_CLOCK.now());
-    } catch (error) {
-      // Sealed under another key (a rotated `ENCRYPTION_KEY`): no code is right, and an administrator is the way back.
-      log.error('a second step could not be opened, so no code is right for it', { err: error });
-      return undefined;
-    }
-  };
+  const rightCode = async (userId: string, body: unknown): Promise<RightCode | undefined> =>
+    await weighedUnderLock(
+      { executor: deps.executor(), secret: deps.secret, log },
+      userId,
+      fieldOf(body, 'code'),
+      SESSION_CLOCK.now(),
+    );
 
   /** Whether the step is on, read under the person's row lock, which every change of the step takes first. */
   const isOnUnderLock = async (userId: string): Promise<boolean> =>
@@ -319,6 +311,10 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     await write(userId, (to, locale) => secondStepLetter(to, locale, change, deps.baseUrl));
   };
 
+  const tellRemoved: SecondStepGuard['tellRemoved'] = async (userId, provider) => {
+    await write(userId, (to, locale) => identityRemovedLetter(to, locale, provider, deps.baseUrl));
+  };
+
   /** After an answer: what was counted in it and was no wrong guess is given back, and a change made is told. */
   const settle: SecondStepGuard['settle'] = async (round, ok) => {
     // A password is settled by the hook after its route; one still here was never weighed: its code was refused first.
@@ -341,5 +337,5 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     }
   };
 
-  return { count, weigh, answered, spend, settle, tell };
+  return { count, weigh, answered, spend, settle, tell, tellRemoved };
 };

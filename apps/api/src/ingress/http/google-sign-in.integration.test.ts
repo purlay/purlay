@@ -285,8 +285,18 @@ describe('integration: a new person', () => {
       .executeTakeFirstOrThrow();
     expect(tokens).toEqual({ access_token: null, id_token: null, refresh_token: null });
     expect(
-      await mySignIn(db, userId, { requireTwoFactor: false, passwordSignIn: true }, true),
-    ).toMatchObject({ google: true, oidc: false, github: null });
+      await mySignIn(
+        db,
+        userId,
+        { requireTwoFactor: false, passwordSignIn: true },
+        { google: true, singleSignOn: false, takes: () => true },
+      ),
+    ).toMatchObject({
+      google: true,
+      oidc: false,
+      github: null,
+      linked: [{ provider: 'google', removable: false }],
+    });
   });
 
   test('with an address outside Gmail and no hd, no account having it: made as any sign-up, its address not counted as proven', async () => {

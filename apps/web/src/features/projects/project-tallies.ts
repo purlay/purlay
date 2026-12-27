@@ -6,7 +6,16 @@
  */
 import { useMemo, useRef } from 'react';
 import type { ProjectDetail, SnapshotItem } from '@purlay/types';
+import { blockingOf, type Blocking } from './blocking';
+import { NO_ITEMS, type ProjectHeld } from './project-source';
 import { rowChangesBetween } from './project-store';
+import {
+  currentStageOf,
+  isContainer,
+  isWork,
+  overdueCountOf,
+  type OverdueCount,
+} from './project-work';
 
 /** The people items are assigned to, in the order their first item comes. */
 const assigneesOf = (items: readonly SnapshotItem[]): string[] => {
@@ -112,4 +121,81 @@ export const useProgress = (
     kept.current = { project, items, progress };
     return progress;
   }, [project, items]);
+};
+
+/** What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row. */
+const useBlocking = ({ project, items = NO_ITEMS, links, linkedItems }: ProjectHeld): Blocking => {
+  const kept = useRef<Blocking | null>(null);
+  const projectKey = project?.key ?? '';
+  return useMemo(() => {
+    const told = rowChangesBetween(kept.current?.items, items);
+    kept.current = blockingOf(kept.current, items, links, linkedItems, projectKey, told);
+    return kept.current;
+  }, [items, links, linkedItems, projectKey]);
+};
+
+/** Counted from the last count on a change, where only the changed rows are weighed again (D-369). */
+const useOverdueCount = ({ project, items = NO_ITEMS }: ProjectHeld, today: string): number => {
+  const kept = useRef<OverdueCount | null>(null);
+  return useMemo(() => {
+    if (project === undefined) return 0;
+    const told = rowChangesBetween(kept.current?.items, items);
+    kept.current = overdueCountOf(kept.current, project, items, today, told);
+    return kept.current.count;
+  }, [project, items, today]);
+};
+
+/** Found again only where a change can move it: a stage at the top among the rows a patch replaced, or the items read anew. */
+const useCurrentStage = ({ project, items = NO_ITEMS }: ProjectHeld): SnapshotItem | undefined => {
+  const kept = useRef<{
+    readonly project: ProjectDetail;
+    readonly items: readonly SnapshotItem[];
+    readonly stage: SnapshotItem | undefined;
+  } | null>(null);
+  return useMemo(() => {
+    if (project === undefined) return undefined;
+    const was = kept.current;
+    const told = was?.project === project ? rowChangesBetween(was.items, items) : undefined;
+    const topStage = (item: SnapshotItem): boolean =>
+      item.parentId === null && isContainer(project, item);
+    const stage =
+      was !== null &&
+      told?.every((change) => !topStage(change.was) && !topStage(change.now)) === true
+        ? was.stage
+        : currentStageOf(project, items);
+    kept.current = { project, items, stage };
+    return stage;
+  }, [project, items]);
+};
+
+export interface ProjectTallies {
+  readonly blocking: Blocking;
+  /** Blocked only's count: the chips of the work in this project (G2 design §3.3). */
+  readonly blockedCount: number;
+  readonly overdueCount: number;
+  readonly currentStage: SnapshotItem | undefined;
+  readonly progress: Progress;
+  readonly assigneeIds: readonly string[];
+}
+
+export const useProjectTallies = (held: ProjectHeld, today: string): ProjectTallies => {
+  const { project, items = NO_ITEMS } = held;
+  const blocking = useBlocking(held);
+  const { blockedBy } = blocking;
+  // Counted when what is blocked changes, not on every change of an item.
+  const blockedCount = useMemo(
+    () =>
+      project === undefined
+        ? 0
+        : items.filter((item) => blockedBy.has(item.id) && isWork(project, item)).length,
+    [blockedBy, project],
+  );
+  return {
+    blocking,
+    blockedCount,
+    overdueCount: useOverdueCount(held, today),
+    currentStage: useCurrentStage(held),
+    progress: useProgress(project, items),
+    assigneeIds: useAssigneeIds(items),
+  };
 };

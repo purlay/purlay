@@ -14,6 +14,7 @@ import { workButtonClasses } from './parts/work-button';
 import { WorkPage } from './parts/work-page';
 import { SkeletonRows, WorkError } from './parts/work-states';
 import { ProjectCrumbs } from './project-head';
+import type { FailedRead } from './project-source';
 import { SkeletonBoard } from './views/board-skeleton';
 import { SkeletonCalendar } from './views/calendar-skeleton';
 import type { ShippedViewKind } from './views/shipped-views';
@@ -61,11 +62,9 @@ export const FailedHead = (): React.JSX.Element => (
 
 /** The project or its items could not be read: why, and Retry, in the view's place. */
 export const ProjectError = ({
-  failure,
-  onRetry,
+  read: { failure, retry },
 }: {
-  readonly failure: unknown;
-  readonly onRetry: () => void;
+  readonly read: FailedRead;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
@@ -76,7 +75,7 @@ export const ProjectError = ({
       body={describe(failure)}
       failure={failure}
       retryLabel={t('common.retry')}
-      onRetry={onRetry}
+      onRetry={retry}
     />
   );
 };

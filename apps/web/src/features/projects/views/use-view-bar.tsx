@@ -24,6 +24,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { useSession } from '../../session/session';
 import { useDescribeWorkFailure } from '../projects-api';
+import { addressWith } from '../screen-address';
 import { takeCarriedListDensity } from '../parts/density';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -117,20 +118,6 @@ export interface ViewBarModel {
   /** Whether the line that says how a view is made stands under the bar: a project with no saved view, for who may make one. */
   readonly emptyHint: boolean;
 }
-
-const addressWith = (
-  path: string,
-  search: string,
-  changes: Readonly<Record<string, string | null>>,
-): string => {
-  const params = new URLSearchParams(search);
-  for (const [name, value] of Object.entries(changes)) {
-    if (value === null) params.delete(name);
-    else params.set(name, value);
-  }
-  const query = params.toString();
-  return query === '' ? path : `${path}?${query}`;
-};
 
 const readSeen = (): ReadonlySet<string> => {
   try {

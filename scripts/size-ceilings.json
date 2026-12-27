@@ -1075,11 +1075,6 @@
     "apps/web/src/features/projects/parts/work-toast.test.tsx": {
       "waits": [8]
     },
-    "apps/web/src/features/projects/project-screen.tsx": {
-      "lines": [1150],
-      "functions": [975],
-      "complexity": [100, 38]
-    },
     "apps/web/src/features/projects/project-work.ts": {
       "lines": [675],
       "complexity": [25]
@@ -1174,7 +1169,7 @@
       "functions": [260]
     },
     "apps/web/src/features/projects/views/use-view-bar.tsx": {
-      "lines": [925],
+      "lines": [900],
       "functions": [775, 165],
       "complexity": [40, 36]
     },

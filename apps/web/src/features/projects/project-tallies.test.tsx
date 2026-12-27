@@ -7,8 +7,8 @@ import { renderHook } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, ProjectSnapshot, SnapshotItem } from '@purlay/types';
 import { installDom } from '../../testing/dom';
-import { useAssigneeIds, useProgress } from './project-head';
 import { patchSnapshot, projectSnapshotKey } from './project-store';
+import { useAssigneeIds, useProgress } from './project-tallies';
 
 installDom();
 

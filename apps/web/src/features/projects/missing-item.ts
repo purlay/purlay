@@ -5,7 +5,20 @@ import { commentInSearch, itemInSearch, projectItemHref } from '../../router/pro
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useItemMove } from './moves-under-way';
+import { useI18n } from '../../i18n/i18n-provider';
+import { useWorkToast } from './parts/work-toast';
 import { useProjectsApi } from './projects-api';
+import { useGo } from './screen-address';
+import { ITEM_PARAM } from './use-opened-item';
+
+interface AskedItem {
+  readonly projectId: string;
+  /** The screen shows the items in no project. */
+  readonly noProject: boolean;
+  readonly openId: string | null;
+  /** The project's items; none while they are first read, when nothing is missing yet. */
+  readonly items: readonly SnapshotItem[] | undefined;
+}
 
 /**
  * Whether an item the address names, and the list here does not hold, is elsewhere: in a project, where it is opened instead
@@ -45,19 +58,12 @@ const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
  * Whether the item the address opens is absent from the items here, so no panel opens on it, and whether it is missing, to be
  * said so: one that is in another project is absent and is opened there instead.
  */
-export const useMissingItem = ({
+const useWhereabouts = ({
   projectId,
   noProject,
   openId,
   items,
-}: {
-  readonly projectId: string;
-  /** The screen shows the items in no project. */
-  readonly noProject: boolean;
-  readonly openId: string | null;
-  /** The project's items; none while they are first read, when nothing is missing yet. */
-  readonly items: readonly SnapshotItem[] | undefined;
-}): { readonly absent: boolean; readonly missing: boolean } => {
+}: AskedItem): { readonly absent: boolean; readonly missing: boolean } => {
   const { search } = useRoute();
   // An item on its way to another project is not absent, though the items were read again without it: its panel holds it.
   const move = useItemMove(projectId, openId);
@@ -71,4 +77,21 @@ export const useMissingItem = ({
   const askable = noProject ? itemInSearch(search) !== null : move?.state === 'moved';
   const elsewhere = useElsewhere(absent && askable ? openId : null);
   return { absent, missing: absent && (!askable || elsewhere === 'gone') };
+};
+
+/**
+ * Whether the item the address opens is absent from the items here, so no panel opens on it. An address naming an item this
+ * project does not hold says so and is put right (G0 minor 16), rather than opening nothing.
+ */
+export const useMissingItem = (asked: AskedItem): boolean => {
+  const { t } = useI18n();
+  const { show } = useWorkToast();
+  const go = useGo();
+  const { absent, missing } = useWhereabouts(asked);
+  useEffect(() => {
+    if (!missing) return;
+    show({ tone: 'error', message: t('projects.work.itemMissing') });
+    go({ [ITEM_PARAM]: null }, true);
+  }, [missing, show, t, go]);
+  return absent;
 };

@@ -15,8 +15,10 @@ import { FieldError } from './parts/work-field';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
 import { requestDetail } from './parts/work-toast';
+import type { NewItems } from './use-new-items';
+import type { ScreenWork } from './use-screen-work';
 
-type ProjectTypes = ProjectDetail['types'];
+type ProjectTypes = Readonly<ProjectDetail['types']>;
 
 /**
  * The type at the row's start: chosen from a menu where the person may make more than one (a task, a bug; a stage or an epic
@@ -67,7 +69,29 @@ const AddedType = ({
   );
 };
 
-export const AddItemRow = ({
+/** The add row of a project's screen, while it is open (`NewItems.row`) for one who may add an item. */
+export const ScreenAddRow = ({
+  screen: { projectId, noProject, rights, tallies },
+  newItems: { row, types },
+  onMade,
+}: {
+  readonly screen: ScreenWork;
+  readonly newItems: NewItems;
+  readonly onMade: (item: WorkItem) => Promise<void>;
+}): React.JSX.Element | null =>
+  row.typeId === null || !rights.edit ? null : (
+    <AddItemRow
+      projectId={noProject ? null : projectId}
+      stage={noProject ? undefined : tallies.currentStage}
+      types={types}
+      typeId={row.typeId}
+      onType={row.open}
+      onClose={row.close}
+      onMade={onMade}
+    />
+  );
+
+const AddItemRow = ({
   projectId,
   stage,
   types,

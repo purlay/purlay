@@ -100,6 +100,47 @@ describe('a search or a filter that leaves nothing', () => {
   });
 });
 
+describe('Group is one button on the List and on the Board', () => {
+  /** The Board, come to from the List by its tab, with Group's menu open. */
+  const groupOnBoard = async (): Promise<{ world: World; group: HTMLElement }> => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
+    await settle();
+    const group = within(world.main()).getByRole('button', { name: 'Group Status' });
+    await person().click(group);
+    await world.view.findByRole('menuitemradio', { name: 'Status' });
+    return { world, group };
+  };
+  const back = async (world: World): Promise<void> => {
+    act(() => {
+      world.view.world.history.back();
+    });
+    await settle();
+  };
+
+  test('Back from the Board to the List leaves the focus on it', async () => {
+    const { world, group } = await groupOnBoard();
+    await person().keyboard('{Escape}');
+    await settle();
+    expectFocusOn(group);
+    await back(world);
+    expect(group.textContent).toBe('GroupStage');
+    expectFocusOn(group);
+    await leave(world);
+  });
+
+  test('its menu stays open over Back, with the List’s choices', async () => {
+    const { world } = await groupOnBoard();
+    await back(world);
+    expect(world.here()).not.toContain('view=board');
+    expect(world.view.getByRole('menuitemradio', { name: 'Stage' })).toBeDefined();
+    expect(world.view.getByRole('menuitem', { name: 'Fold every group' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+});
+
 describe('what is said beside an item', () => {
   test('on the Board, somebody else’s change is said beside the card for ten seconds, then goes', async () => {
     const world = await open({

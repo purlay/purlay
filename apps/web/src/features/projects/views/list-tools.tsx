@@ -1,6 +1,7 @@
 /**
- * The List's own controls in the toolbar: Group (its stages, the product's groupings, the project's fields; every group folded
- * or opened), Sort, Fields and the density. A phone's options (`phone-options.tsx`) hold the same choices of grouping.
+ * The List's own controls in the toolbar: what Group says and offers (its stages, the product's groupings, the project's fields;
+ * every group folded or opened; `group-menu.tsx` holds the button), Sort, Fields and the density. A phone's options
+ * (`phone-options.tsx`) hold the same choices of grouping.
  */
 import {
   fieldOfRef,
@@ -15,10 +16,8 @@ import type { PlainKey, Translate } from '../../../i18n/types';
 import { glyphOf } from '../fields/field-kinds';
 import { fieldColumnOf } from '../fields/field-text';
 import { ListDensitySwitch } from '../parts/density-switch';
-import { WorkButton } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import {
-  WorkMenu,
   WorkMenuChoice,
   WorkMenuGroup,
   WorkMenuItem,
@@ -57,13 +56,23 @@ const GROUP_CHOICES: readonly {
 const ungroupedWord = (t: Translate, container: string | null): string =>
   container ?? t('projects.work.group.none');
 
-/** What the Group button says after its label: the grouping's name, a field's own (D-457, F6), or the stages'. */
+/** The grouping's name, a field's own (D-457, F6), or the stages'. */
 const groupWord = (t: Translate, { shown, container, fields }: Arrangement): string => {
   const { grouping } = shown;
   if (grouping === null || grouping === 'stage') return ungroupedWord(t, container);
   return isFieldRef(grouping)
     ? (fieldOfRef(fields, grouping)?.name ?? t('projects.work.group.none'))
     : t(`projects.work.group.${grouping}`);
+};
+
+/** What the Group button says after its label on the List. */
+export const ListGroupWord = ({
+  arrangement,
+}: {
+  readonly arrangement: Arrangement;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return <span className="font-normal text-ink-tertiary">{groupWord(t, arrangement)}</span>;
 };
 
 /**
@@ -152,9 +161,15 @@ export const ListGroupItems = ({
 
 /**
  * Every group folded or opened at once (spec §4.4, D-445), on this device as each fold is; the chevrons point as a heading's do.
+ * A plan without stages has no heading to fold.
  */
-const FoldItems = ({ actions }: Pick<Arrangement, 'actions'>): React.JSX.Element => {
+export const FoldItems = ({
+  arrangement: { shown, container, actions },
+}: {
+  readonly arrangement: Arrangement;
+}): React.JSX.Element | null => {
   const { t } = useI18n();
+  if (shown.grouping === null && container === null) return null;
   return (
     <>
       <WorkMenuSeparator />
@@ -178,33 +193,17 @@ const FoldItems = ({ actions }: Pick<Arrangement, 'actions'>): React.JSX.Element
   );
 };
 
-/** The List's buttons on a desk. */
+/** The List's buttons on a desk, after Group. */
 export const ListTools = ({
-  arrangement,
+  arrangement: { shown, fields, drag, change, actions },
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
-  const { t } = useI18n();
-  const { shown, fields, container, drag, change, actions } = arrangement;
   const setDensity = (density: SavedViewDensity): void => {
     change({ density });
   };
   return (
     <>
-      <WorkMenu
-        align="end"
-        label={t('projects.toolbar.groupLabel')}
-        trigger={
-          <WorkButton glyph="group" className="max-phone:hidden">
-            {t('projects.toolbar.group')}
-            <span className="font-normal text-ink-tertiary">{groupWord(t, arrangement)}</span>
-          </WorkButton>
-        }
-      >
-        <ListGroupItems arrangement={arrangement} />
-        {/* A plan without stages has no heading to fold. */}
-        {shown.grouping === null && container === null ? null : <FoldItems actions={actions} />}
-      </WorkMenu>
       <SortMenu
         chain={shown.sort}
         onSort={(sort) => {

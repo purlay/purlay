@@ -212,6 +212,15 @@ describe('what a view asks the screen to change', () => {
     await leave(world);
   });
 
+  test('a density chosen in Card options is the view’s, in the address', async () => {
+    const world = await open({ path: '?view=board' });
+    await person().click(within(world.main()).getByRole('button', { name: /^Card options/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Spacious' }));
+    await settle();
+    expect(world.here()).toContain('density=spacious');
+    await leave(world);
+  });
+
   test('D asks the panel for the due day once: closed and opened again, it opens on the item alone', async () => {
     const world = await open({ path: '?cols=status,assignee,priority' });
     act(() => {

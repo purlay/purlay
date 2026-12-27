@@ -47,7 +47,8 @@ export interface ScreenWork extends AskedProject {
   readonly order: ListDrag;
   readonly changing: ScreenChanges;
   readonly notes: RowNotes;
-  readonly change: ItemChange;
+  /** None until the project is read. */
+  readonly change: ItemChange | null;
   /** What the views and the panel draw from; none until the project and its items are read. */
   readonly work: OpenWork | null;
 }

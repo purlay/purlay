@@ -847,7 +847,7 @@ describe('integration: what takes a placement away (D-386)', () => {
     });
   });
 
-  test('a deleted item takes its placement; an erased account takes all of theirs', async () => {
+  test('a deleted item leaves My work, its placement kept with it in the trash; an erased account takes all of theirs', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const gone = await anItem(world, 'Silinecek', world.ada);
@@ -864,10 +864,10 @@ describe('integration: what takes a placement away (D-386)', () => {
             world.oz,
           )
         ).status,
-      ).toBe(204);
-      expect((await rowsOf(world)).map((row) => row.work_item_id).sort()).toEqual(
-        [other.id, boras.id].sort(),
-      );
+      ).toBe(200);
+      // In the trash the item keeps its place, for a restore; a read of My work leaves both out.
+      expect(await rowsOf(world)).toHaveLength(3);
+      expect((await pageOf(world, world.ada)).data.map((entry) => entry.id)).toEqual([other.id]);
       const before = await db
         .selectFrom('users')
         .select('username')

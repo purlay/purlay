@@ -38,7 +38,7 @@ import type { NotificationSink, WrittenNotice } from '../../platform/ports/notif
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
-import { liveItems } from './live-items';
+import { liveItems, notInTrash } from './live-items';
 import { leadIn, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 
@@ -336,19 +336,19 @@ const isLinkedByBlocks = async (transaction: ProjectsTx, itemId: string): Promis
   // One lookup per end, each by the column its index starts with: an `or` of the two reads the table.
   const asBlocker = await transaction
     .selectFrom('work_item_links')
-    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select('work_item_links.id')
     .where('work_item_links.source_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
+    .where((where) => notInTrash(where.ref('work_item_links.target_id')))
     .limit(1)
     .executeTakeFirst();
   if (asBlocker !== undefined) return true;
   const asBlocked = await transaction
     .selectFrom('work_item_links')
-    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
     .select('work_item_links.id')
     .where('work_item_links.target_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
+    .where((where) => notInTrash(where.ref('work_item_links.source_id')))
     .limit(1)
     .executeTakeFirst();
   return asBlocked !== undefined;

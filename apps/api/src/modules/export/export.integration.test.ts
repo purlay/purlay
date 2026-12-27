@@ -706,6 +706,58 @@ describe('integration: exporting a workspace', () => {
     });
   });
 
+  test('leaves out what is in the trash, with all that hangs on it and the people only it names (D-508)', async () => {
+    await withRollback(async (db) => {
+      const a = await aRoom(db, ['pat', 'ann']);
+      await fill(db, a, 'pat', 'ann');
+      const only = await db
+        .insertInto('users')
+        .values({ email: 'only@example.test', username: 'only', display_name: 'Yalnız çöpte' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const item = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', a.workspaceId)
+        .where('title', '=', 'Fix the runbook')
+        .executeTakeFirstOrThrow();
+      await db
+        .updateTable('work_items')
+        .set({ deleted_at: NOW, deletion_id: messageId(next()), updated_by: only.id })
+        .where('id', '=', item.id)
+        .execute();
+      const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
+      await exportWorkspace(
+        {
+          catalogue: exportCatalogue,
+          database: db,
+          clock,
+          log: aRecordingLogger().log,
+          storage: store,
+        },
+        { id: a.workspaceId, slug: 'acme', name: 'Acme' },
+        {
+          kind: 'all',
+          workspaceId: a.workspaceId,
+          prepared: {
+            chat: { channels: await everyChannel(db, a.workspaceId), filesLinked: true },
+          },
+        },
+        target,
+      );
+      expect((await lines(target, 'work_items')).map((row) => row['title'])).toEqual([
+        'Restart once',
+      ]);
+      for (const file of (await readdir(target)).filter((name) => name.endsWith('.ndjson'))) {
+        const text = await readFile(join(target, file), 'utf8');
+        // The trail says what was done to it by its id, as it does of an item that is gone.
+        if (!['audit_log.ndjson', 'idea_events.ndjson', 'inbox_entries.ndjson'].includes(file))
+          expect({ file, names: text.includes(item.id) }).toEqual({ file, names: false });
+        expect({ file, names: text.includes(only.id) }).toEqual({ file, names: false });
+      }
+    });
+  });
+
   test('every person a row names is in the export: no reference dangles', async () => {
     await withRollback(async (db) => {
       const a = await aRoom(db, ['pat', 'ann']);

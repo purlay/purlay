@@ -778,6 +778,14 @@ describe('the audit log', () => {
         metadata: { from: '', to: IDS.alice },
       }),
       anEntry(1, { action: 'work_item.deleted', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(6, { action: 'work_item.restored', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(7, { action: 'work_item.purged', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(8, {
+        action: 'work_item.purged',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        actor: null,
+      }),
     ]);
     const view = await openPage({ audit: () => Promise.resolve(entries) });
     expect(lines(view)).toEqual([
@@ -786,6 +794,9 @@ describe('the audit log', () => {
       `${ME.displayName} marked an item done`,
       `${ME.displayName} changed who an item is given to`,
       `${ME.displayName} deleted an item`,
+      `${ME.displayName} put an item back from the trash`,
+      `${ME.displayName} deleted an item for good`,
+      'An item was deleted for good, its days in the trash being over',
     ]);
     view.unmount();
   });

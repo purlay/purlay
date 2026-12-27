@@ -45,7 +45,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
-import { PROJECTS_DELETE_ANY } from './work-items';
+import { PROJECTS_DELETE_ANY } from './trash';
 
 const projectNotFound = (): AppError =>
   new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });

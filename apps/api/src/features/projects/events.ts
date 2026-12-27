@@ -428,12 +428,12 @@ const judgedLine = async (
 
 /**
  * Records what a write did to a project, at the end of the write's transaction: a moved date, and a change of health against
- * the last one recorded (or the `watch`'s, while nothing is). `actorId` is who made the change.
+ * the last one recorded (or the `watch`'s, while nothing is). `actorId` is who made the change, nobody for a loop.
  */
 export const recordProjectChange = async (
   transaction: ProjectsTx,
   clock: Clock,
-  actorId: string,
+  actorId: string | null,
   workspaceId: string,
   watch: ProjectWatch | null,
   trigger: ProjectTrigger,

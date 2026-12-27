@@ -136,6 +136,7 @@ describe('integration: the scheduled jobs of the modules a process runs', () => 
   test('the purge and the sweeps of chat’s rows run with chat off, as the core’s own do', async () => {
     for (const name of [
       'purge:retention',
+      'purge:trash',
       'sweep:link-previews',
       'sweep:github-deliveries',
       'sweep:guest-expiry',

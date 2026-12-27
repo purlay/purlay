@@ -955,8 +955,8 @@ export const PACKAGES_DB: readonly Mutation[] = [
     id: 'table-guard-says-absent',
     why: "the guard that asks whether a set's table exists says no where it does, so erasure, purge and exports leave a person's rows in a database that has them (D-250 rule 5)",
     file: 'packages/db/src/table-exists.ts',
-    find: '  return rows[0]?.present === true;',
-    replace: '  return false;',
+    find: ' is not null as present`.execute(executor);\n  return rows[0]?.present === true;',
+    replace: ' is not null as present`.execute(executor);\n  return false;',
     tests: ['apps/api/src/module-lifecycle.integration.test.ts'],
   },
   {

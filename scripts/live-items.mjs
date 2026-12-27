@@ -18,8 +18,8 @@ export const SOURCE = 'apps/api/src/features/projects/live-items.ts';
 
 /** The files that may delete an item's row, each with why: a list to keep short. */
 export const DELETES_FOR_GOOD = {
-  'apps/api/src/features/projects/work-items.ts':
-    'the delete of an item, for good until there is a trash to put it in',
+  'apps/api/src/features/projects/trash-purge.ts':
+    'the end of the trash: a lead deletes for good, or thirty days have passed',
   'apps/api/src/features/projects/module.ts':
     'the purge of a deleted workspace, whose every item goes',
 };

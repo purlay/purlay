@@ -53,6 +53,7 @@ export * from './projects-keys';
 export * from './projects-my-work';
 export * from './projects-names';
 export * from './projects-rank';
+export * from './projects-trash';
 export * from './projects-tree';
 export * from './projects-views';
 export * from './time-zone';

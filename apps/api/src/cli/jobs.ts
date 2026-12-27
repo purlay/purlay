@@ -7,6 +7,7 @@
  *   sweep:link-previews  the unfurl cache past its expiry (D-23)
  *   sweep:email-sign-ins  sign-in links and other one-time rows once expired, their counters a day past use (D-138, D-179)
  *   purge:retention    each workspace's history past the days it keeps (D-27, D-139)
+ *   purge:trash        work items that have been in the trash for their thirty days (D-508)
  *   purge:workspaces   the content of each workspace whose deletion's grace period is over (D-242)
  *   sweep:exports      exports nobody downloaded in time, and any whose making was cut off (D-140)
  *   sweep:inbox        notices read for 30 days, and every notice past 180 (D-286)
@@ -18,7 +19,7 @@
  *   jobs:first         each job that has never succeeded, once; what the scheduler runs as it starts
  *
  * The core's jobs are in this file; a module's — here the link-preview and delivery sweeps, the retention purge and the
- * missed mail, which are chat's — are named by its manifest and come with the composition (`MODULES.md` §2).
+ * missed mail, which are chat's, and the purge of the trash, which is projects' — are named by its manifest and come with the composition (`MODULES.md` §2).
  *
  * It reads the deployment's own configuration, as the API does, so it runs in the same image with
  * the same environment. A job's failure is recorded, logged and exits non-zero.

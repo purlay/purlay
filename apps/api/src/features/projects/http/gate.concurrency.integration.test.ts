@@ -26,7 +26,9 @@ import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { projectsModule } from '../module';
 import { createProject, replaceProjectTypes } from '../projects';
-import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
+import { liveItems } from '../live-items';
+import { deleteWorkItem } from '../trash';
+import { createWorkItem, updateWorkItem } from '../work-items';
 
 /** Nobody is assigned here, so nobody is told: a sink that is never asked. */
 const noInbox: NotificationSink = {
@@ -285,7 +287,7 @@ describe('integration: a stage closed while its item is reopened', () => {
       });
       expect((await Promise.all([reopen, remove])).sort()).toEqual(['deleted', 'reopened']);
       const left = await cloned.db
-        .selectFrom('work_items')
+        .selectFrom(liveItems())
         .select('id')
         .where('id', 'in', [stageId, itemId])
         .execute();

@@ -42,7 +42,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { PROJECTS_OVERRIDE_BLOCK, leadRequired } from './blocking';
 import { dayOf } from './dates';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
-import { liveItems } from './live-items';
+import { liveItems, notInTrash } from './live-items';
 import { holdProjects, lockWorkspace, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
@@ -193,10 +193,10 @@ const pathOf = async (
   while (frontier.length > 0 && !before.has(goal) && before.size <= WAIT_GRAPH_VISIT_MAX) {
     const blocked = await transaction
       .selectFrom('work_item_links')
-      .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
       .select(['work_item_links.source_id as from', 'work_item_links.target_id as to'])
       .where('work_item_links.kind', '=', 'blocks')
       .where('work_item_links.source_id', 'in', frontier)
+      .where((where) => notInTrash(where.ref('work_item_links.target_id')))
       .execute();
     const parents = await transaction
       .selectFrom(liveItems())
@@ -250,6 +250,12 @@ const namedItems = async (
   });
 };
 
+export const waitGraphTooLarge = (): AppError =>
+  new AppError({
+    code: 'WAIT_GRAPH_TOO_LARGE',
+    message: 'Too many dependencies to check: remove some first.',
+  });
+
 /**
  * Refuses an edge from `from` to `to` that would close a cycle: `to` already reaches `from`. The path named runs from `to` round
  * to `from`, at most `LINK_CYCLE_PATH_MAX` items.
@@ -261,11 +267,7 @@ export const requireNoCycle = async (
 ): Promise<void> => {
   const walked = await walkWaitGraph(transaction, to, from);
   if (walked === 'clear') return;
-  if (walked === 'too_large')
-    throw new AppError({
-      code: 'WAIT_GRAPH_TOO_LARGE',
-      message: 'Too many dependencies to check: remove some first.',
-    });
+  if (walked === 'too_large') throw waitGraphTooLarge();
   const path = await namedItems(
     transaction,
     (await pathOf(transaction, to, from)).slice(0, LINK_CYCLE_PATH_MAX),

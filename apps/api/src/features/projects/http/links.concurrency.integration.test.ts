@@ -27,7 +27,8 @@ import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { createLink } from '../links';
 import { updateProject } from '../projects';
 import type { ProjectsTx } from '../schema';
-import { deleteWorkItem, updateWorkItem } from '../work-items';
+import { deleteWorkItem } from '../trash';
+import { updateWorkItem } from '../work-items';
 
 /** The owner of the workspace makes, moves and deletes what they made: no permission is asked of them here. */
 const noPermissions = permissionTable([]);
@@ -313,7 +314,7 @@ describe('integration: links written together (plan G2)', () => {
     expect(project.archived_at).not.toBeNull();
   }, 60_000);
 
-  test('a link racing the delete of one of its items: the link waits and finds no item, or goes with it; never a deadlock', async () => {
+  test('a link racing the delete of one of its items: the link waits and finds no item, or goes to the trash with it; never a deadlock', async () => {
     const place = await aPlace('lkdel');
     const [a] = await items(place, 1);
     const b = await projectItem(place, 1);
@@ -329,6 +330,9 @@ describe('integration: links written together (plan G2)', () => {
     ]);
     expect(outcomes[0]).toBe('deleted');
     expect(['linked', 'WORK_ITEM_NOT_FOUND']).toContain(outcomes[1]);
-    expect(await linksOf(place)).toEqual([]);
+    // Made first, it is in the trash with its item, which has it again when it is put back (D-508); second, it was never made.
+    expect(await linksOf(place)).toEqual(
+      outcomes[1] === 'linked' ? [{ source_id: a, target_id: child }] : [],
+    );
   }, 60_000);
 });

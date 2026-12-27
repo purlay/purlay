@@ -24,9 +24,10 @@ import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
 import type { CapabilityPorts } from '../../platform/ports/module-ports';
 import { PROJECTS_OVERRIDE_BLOCK } from './blocking';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
-import { PROJECTS_DELETE_ANY } from './work-items';
+import { PROJECTS_DELETE_ANY } from './trash';
 import { projectsExport } from './export';
 import { projectsFactConsumers } from './facts';
+import { projectsJobWork } from './jobs';
 import { lockItems, lockProjectsLedBy } from './lock-order';
 import { projectsNoticeWords } from './notice-words';
 import { projectsRoutes } from './http/routes';
@@ -173,6 +174,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/work-item-reference-candidates',
       '/api/workspaces/:workspaceId/projects',
       '/api/workspaces/:workspaceId/projects/**',
+      '/api/workspaces/:workspaceId/trash',
+      '/api/workspaces/:workspaceId/trash/**',
       '/api/workspaces/:workspaceId/project-overview',
       '/api/workspaces/:workspaceId/project-dashboard',
       '/api/workspaces/:workspaceId/project-dashboard/items',
@@ -183,6 +186,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/ideas/**',
     ],
     jobs: [],
+    // What has been in the trash its days goes whether projects runs or not, and whoever is granted it (D-508, `jobs.ts`).
+    retention: ['purge:trash'],
     permissions: [
       { name: PROJECTS_DELETE_ANY, minimumRole: 'admin' },
       // Changing a project's lead without being it, and passing a gate (design §6.7).
@@ -215,6 +220,7 @@ export const projectsModule = {
   searchSources: [projectsSearchSource, workItemsSearchSource],
   routes: projectsRoutes,
   workers: projectsWorkers,
+  jobWork: projectsJobWork,
   factConsumers: projectsFactConsumers,
   ports: {
     'projects.records': projectsRecords,

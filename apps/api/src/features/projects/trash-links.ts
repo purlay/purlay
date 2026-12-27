@@ -1,0 +1,118 @@
+/**
+ * What links hold of an item in the trash, and what gives way (D-508): its link to GitHub, when an item in use wants that work, and
+ * the blocking links of what is put back.
+ *
+ * The links of items put back from the trash (D-508). While they were away the wait graph went on without them, so a link that was
+ * sound may close a circle now: A blocked by the item, the item blocked by B, and A made to block B meanwhile.
+ */
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { waitGraphTooLarge } from './links';
+import { everyItem, liveItems } from './live-items';
+import type { ProjectsTx } from './schema';
+import { closingLinks, type ReturningLink, type WaitEdge } from './wait-cycles';
+
+/** One issue or pull request on GitHub, as a workspace links it to one item at most. */
+interface GitHubWork {
+  readonly workspaceId: string;
+  readonly repositoryId: number | string;
+  readonly kind: string;
+  readonly number: number;
+}
+
+/**
+ * An item in the trash gives up its link to GitHub work that an item in use is about to be linked to: nobody could take that link
+ * off, and "linked to another item" would name one nobody sees. Put back later, it comes back without the link.
+ */
+export const yieldGitHubWork = async (transaction: ProjectsTx, work: GitHubWork): Promise<void> => {
+  await transaction
+    .deleteFrom('work_item_github_links')
+    .where('workspace_id', '=', work.workspaceId)
+    .where('repository_id', '=', String(work.repositoryId))
+    .where('kind', '=', work.kind)
+    .where('number', '=', work.number)
+    .where('work_item_id', 'in', (where) =>
+      where
+        .selectFrom(everyItem())
+        .select('work_items.id')
+        .where('work_items.workspace_id', '=', work.workspaceId)
+        .where('work_items.deletion_id', 'is not', null),
+    )
+    .execute();
+};
+
+/** The most edges a restore looks at to find its circles, well under a second's: some fifty passes over the most links there are. */
+const CIRCLE_LOOKS_MAX = 5_000_000;
+
+/** Ids one statement names, under the 65 535 parameters a statement may have. */
+const IDS_A_STATEMENT = 10_000;
+
+/** Every step of the workspace's wait graph that a circle can go through: its `blocks` links, and an item they lead to under its own. */
+const waitGraphOf = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+): Promise<{ readonly links: readonly ReturningLink[]; readonly parents: readonly WaitEdge[] }> => {
+  // In one statement, at most `WORK_ITEM_LINKS_PER_WORKSPACE_MAX` rows. A circle has a link in it, so each item it goes through is
+  // one a link leads to or is above one, two levels at most.
+  const rows = await transaction
+    .selectFrom('work_item_links as link')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'link.target_id')
+    .leftJoin(liveItems('above'), 'above.id', 'blocked.parent_id')
+    .select([
+      'link.id',
+      'link.source_id as from',
+      'link.target_id as to',
+      'above.id as parent',
+      'above.parent_id as top',
+    ])
+    .where('link.workspace_id', '=', workspaceId)
+    .where('link.kind', '=', 'blocks')
+    .orderBy('link.id')
+    .execute();
+  const above = new Map<string, string>();
+  for (const { to, parent, top } of rows) {
+    if (parent !== null) above.set(to, parent);
+    if (parent !== null && top !== null) above.set(parent, top);
+  }
+  return { links: rows, parents: Array.from(above, ([from, to]) => ({ from, to })) };
+};
+
+/**
+ * Removes, of the links that block an item of `ids` from outside them, those that close a circle, and answers how many. Every
+ * circle through the items put back comes in by such a link (nothing outside waits through a child of theirs), so with these
+ * gone there is none. Asked once the items are back, under the workspace's row the restore holds, as every walk is.
+ *
+ * The graph is read once, whole, and its circles are found in it (`wait-cycles.ts`), so the work grows with the graph and neither with
+ * the links that come back nor with how long a chain they lead into. A graph too tangled to judge refuses the restore, as it
+ * refuses a new link: no link goes that is not known to close a circle.
+ */
+export const dropClosingLinks = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  ids: readonly string[],
+): Promise<number> => {
+  const incoming = await transaction
+    .selectFrom('work_item_links')
+    .select('id')
+    .where('kind', '=', 'blocks')
+    .where('target_id', 'in', ids)
+    .where('source_id', 'not in', ids)
+    .limit(1)
+    .executeTakeFirst();
+  if (incoming === undefined) return 0;
+  const { links, parents } = await waitGraphOf(transaction, context.workspaceId);
+  const back = new Set(ids);
+  const returns = ({ from, to }: WaitEdge): boolean => back.has(to) && !back.has(from);
+  const closing = closingLinks(
+    [...links.filter((link) => !returns(link)), ...parents],
+    links.filter(returns),
+    CIRCLE_LOOKS_MAX,
+  );
+  if (closing === undefined) throw waitGraphTooLarge();
+  for (let at = 0; at < closing.drop.length; at += IDS_A_STATEMENT)
+    await transaction
+      .deleteFrom('work_item_links')
+      .where('id', 'in', closing.drop.slice(at, at + IDS_A_STATEMENT))
+      .execute();
+  return closing.drop.length;
+};

@@ -36,7 +36,7 @@ import {
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
 import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
-import { PROJECTS_DELETE_ANY } from './work-items';
+import { PROJECTS_DELETE_ANY } from './trash';
 
 const COMMENT_COLUMNS = [
   'id',

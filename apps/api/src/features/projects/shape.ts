@@ -111,7 +111,7 @@ export const shapeChange = <Row extends { readonly id: string }>(
   if (removed.some((id) => used.has(id)) || changedInUse) {
     return {
       code: rules.inUse,
-      message: `An item has this ${rules.singular}: it cannot be removed, nor what the item reads of it changed.`,
+      message: `An item, perhaps one in the trash, has this ${rules.singular}: it cannot be removed, nor what the item reads of it changed.`,
     };
   }
   return { removed, rows: wanted.map((row, position) => ({ ...row, position })) };

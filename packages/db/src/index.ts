@@ -26,7 +26,7 @@ export {
 } from './client';
 export { rowWriter } from './row-writer';
 export { purgeDeadSessions } from './sessions';
-export { absentTables, tableExists } from './table-exists';
+export { absentTables, columnExists, tableExists } from './table-exists';
 export { TABLE_LIFECYCLE, type TableLifecycle } from './table-lifecycle';
 export { type ModuleDb, type ModuleSchema, type ModuleTransaction } from './module-db';
 export {

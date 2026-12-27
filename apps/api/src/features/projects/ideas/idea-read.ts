@@ -38,7 +38,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { dayOf } from '../dates';
-import { liveItems } from '../live-items';
+import { liveItems, notInTrash } from '../live-items';
 import type { ProjectsSchema, ProjectsTx } from '../schema';
 import {
   DECISION_EVENT_KINDS,
@@ -603,10 +603,10 @@ export const ideaOfWorkItem = async (
       'in',
       eb
         .selectFrom('idea_work_items')
-        .innerJoin(liveItems('work'), 'work.id', 'idea_work_items.work_item_id')
         .select('idea_work_items.idea_id')
         .where('idea_work_items.workspace_id', '=', context.workspaceId)
-        .where('idea_work_items.work_item_id', '=', workItemId),
+        .where('idea_work_items.work_item_id', '=', workItemId)
+        .where((where) => notInTrash(where.ref('idea_work_items.work_item_id'))),
     ),
   );
   return { data: await ideasOf(transaction, context.workspaceId, rows), nextCursor: null };

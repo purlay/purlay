@@ -69,6 +69,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { invalid, itemNotFound, requireItemId } from './item-row';
 import { liveItems } from './live-items';
+import { yieldGitHubWork } from './trash-links';
 import { languageOf } from './projects';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
@@ -451,6 +452,12 @@ const finish = async (
       .set({ status: 'created', reason: null, issue_number: issue.number, updated_at: now })
       .where('id', '=', operation.id)
       .execute();
+    await yieldGitHubWork(transaction, {
+      workspaceId: operation.workspace_id,
+      repositoryId: operation.repository_id,
+      kind: 'issue',
+      number: issue.number,
+    });
     const row = await transaction
       .insertInto('work_item_github_links')
       .values({
@@ -715,6 +722,12 @@ export const linkWorkItemGitHub = async (
     }
     if (held.undecided !== undefined) throw alreadyLinked();
     const now = clock.now();
+    await yieldGitHubWork(transaction, {
+      workspaceId: context.workspaceId,
+      repositoryId: repository.id,
+      kind: work.kind,
+      number: work.number,
+    });
     const row = await transaction
       .insertInto('work_item_github_links')
       .values({

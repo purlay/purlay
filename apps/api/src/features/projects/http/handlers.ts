@@ -7,6 +7,7 @@ import {
   UpdateWorkItemRequest,
   WorkItemQuery,
   type ChangedWorkItem,
+  type DeletedWorkItem,
   type LabelledWorkItem,
   type WorkItem,
   type WorkItemPage,
@@ -21,7 +22,6 @@ import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import {
   createWorkItem,
-  deleteWorkItem,
   updateWorkItem,
   type WorkItemChange,
   type WorkItemWrite,
@@ -29,6 +29,7 @@ import {
 import { fieldValuesOf } from '../item-fields';
 import { labelIdsOf } from '../item-labels';
 import { workItemOf, workItemPage } from '../list';
+import { deleteWorkItem } from '../trash';
 import { requireWriter } from '../item-row';
 import { RankRoomNeeded, renumberSiblings } from '../rank';
 import { idIn, requireItemInUse, requireProjectInUse } from '../write-rule';
@@ -173,20 +174,24 @@ export const withRoomToPlace = async <Write>(
   }
 };
 
-/** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — `204`; for its creator, or an owner or an admin. */
+/**
+ * `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — the item and those under it in the trash (D-508), with the deletion's id
+ * to put them back by; for its creator, or an owner or an admin.
+ */
 export const removeWorkItem = async (
   { auth, database, clock, permissions, inbox }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
-): Promise<void> => {
+): Promise<DeletedWorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const told = await atomicallyOn(database)(async (transaction) => {
+  const { deletionId, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     await requireItemInUse(transaction, context, itemId);
     return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
   });
   await inbox.announce(told);
+  return { deletionId };
 };

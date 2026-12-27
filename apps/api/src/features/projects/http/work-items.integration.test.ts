@@ -25,6 +25,7 @@ import {
 } from '@purlay/types';
 import { composition, compositionFor } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
+import { liveItems } from '../live-items';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { analyzed } from '../../../testing/planner-statistics';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
@@ -346,7 +347,7 @@ describe('integration: work items over HTTP', () => {
       const { labelIds, fieldValues, ...listed } = changed;
       expect([labelIds, fieldValues]).toEqual([[], {}]);
       expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([listed]);
-      expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(200);
       const gone = await call('GET', `${w.path}/${made.id}`, ada);
       expect([gone.status, code(gone)]).toEqual([404, 'WORK_ITEM_NOT_FOUND']);
     });
@@ -439,7 +440,7 @@ describe('integration: work items over HTTP', () => {
       const make = async (): Promise<string> =>
         ((await call('POST', w.path, maker, { title: 'Doomed' })).body as WorkItem).id;
       const exists = async (id: string): Promise<boolean> =>
-        (await db.selectFrom('work_items').select('id').where('id', '=', id).executeTakeFirst()) !==
+        (await db.selectFrom(liveItems()).select('id').where('id', '=', id).executeTakeFirst()) !==
         undefined;
 
       const id = await make();
@@ -455,7 +456,7 @@ describe('integration: work items over HTTP', () => {
         const gone = await call('DELETE', `${w.path}/${target}`, who);
         expect({ who: who.username, status: gone.status }).toEqual({
           who: who.username,
-          status: 204,
+          status: 200,
         });
         expect(await exists(target)).toBe(false);
         // Deleted is deleted: the same request is the same one 404.
@@ -473,7 +474,7 @@ describe('integration: work items over HTTP', () => {
       // The key clears when the person's row goes; here, as the column says it may be.
       await db.updateTable('work_items').set({ created_by: null }).where('id', '=', id).execute();
       expect(code(await call('DELETE', `${w.path}/${id}`, person(w, 'other')))).toBe('FORBIDDEN');
-      expect((await call('DELETE', `${w.path}/${id}`, person(w, 'admin'))).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${id}`, person(w, 'admin'))).status).toBe(200);
     });
   });
 });
@@ -976,7 +977,7 @@ describe('integration: how many work items a workspace may hold', () => {
         .where('workspace_id', '=', w.id)
         .limit(1)
         .executeTakeFirstOrThrow();
-      expect((await call('DELETE', `${w.path}/${gone.id}`, ada)).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${gone.id}`, ada)).status).toBe(200);
       expect((await call('POST', w.path, ada, { title: 'room again' })).status).toBe(201);
     });
   });
@@ -2394,7 +2395,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const loose = await make(call, w, ada, { title: 'Serbest' });
       expect(loose.number).toBeNull();
       // A deleted item's number is not given again.
-      expect((await call('DELETE', `${w.path}/${two.id}`, ada)).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${two.id}`, ada)).status).toBe(200);
       const three = await make(call, w, ada, { title: 'Üç', projectId: first.id });
       expect(three.number).toBe(3);
       // Moved in, the destination's next; moved within it, its own; moved out, none; back in, the next again.
@@ -3241,10 +3242,10 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           projectId: project.id,
           parentId: lone.id,
         });
-        expect((await call('DELETE', `${w.path}/${lone.id}`, ada)).status).toBe(204);
-        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(204);
+        expect((await call('DELETE', `${w.path}/${lone.id}`, ada)).status).toBe(200);
+        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(200);
         const left = await db
-          .selectFrom('work_items')
+          .selectFrom(liveItems())
           .select('id')
           .where('id', 'in', [stage.id, task.id, lone.id, loneSub.id, ...subs.map((sub) => sub.id)])
           .execute();
@@ -3289,11 +3290,11 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           }),
         ];
         const kept = await make(call, w, ada, { title: 'Kept', projectId: project.id });
-        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(204);
-        expect((await call('DELETE', `${w.path}/${empty.id}`, ada)).status).toBe(204);
-        expect((await call('DELETE', `${w.path}/${kept.id}`, ada)).status).toBe(204);
+        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(200);
+        expect((await call('DELETE', `${w.path}/${empty.id}`, ada)).status).toBe(200);
+        expect((await call('DELETE', `${w.path}/${kept.id}`, ada)).status).toBe(200);
         const left = await db
-          .selectFrom('work_items')
+          .selectFrom(liveItems())
           .select('id')
           .where('id', 'in', [stage.id, ...children.map((child) => child.id)])
           .execute();

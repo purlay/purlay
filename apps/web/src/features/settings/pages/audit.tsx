@@ -26,6 +26,7 @@ import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useChannels, useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
 import { Icon } from '../../../components/icon';
 import { Avatar } from '../../../ui/avatar';
 import { Button, buttonStyle } from '../../../ui/button';
@@ -59,6 +60,12 @@ import {
 const known = (action: string): AuditAction | undefined => AUDIT_ACTIONS.find((a) => a === action);
 const roleOf = (word: string | undefined): UserRole | undefined =>
   word === 'member' || word === 'admin' || word === 'owner' ? word : undefined;
+
+/** An item deleted for good (D-508): by a person, or by nobody once its days in the trash were over. */
+const purged = (t: Translate, { actor }: AuditEntry): string =>
+  actor === null
+    ? t('audit.action.work_item.purgedByTime')
+    : t('audit.action.work_item.purged', { actor: actor.displayName });
 
 export const AuditPage = (): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -463,18 +470,20 @@ export const AuditPage = (): React.JSX.Element => {
           actor,
           to: stateWord(entry.metadata['to']),
         });
-      case 'work_item.assigned':
-        return t('audit.action.work_item.assigned', { actor });
       case 'work_item.moved':
         return t('audit.action.work_item.moved', { actor });
       case 'work_item.priority_changed':
         return t('audit.action.work_item.priority_changed', { actor });
-      case 'work_item.deleted':
-        return t('audit.action.work_item.deleted', { actor });
+      case 'work_item.purged':
+        return purged(t, entry);
       // Links between items (plan G2): who linked or unlinked, and who finished an item over an open blocker.
       case 'work_item.link_added':
       case 'work_item.link_removed':
       case 'work_item.block_overridden':
+      case 'work_item.assigned':
+      // Into the trash, and put back from it (D-508).
+      case 'work_item.deleted':
+      case 'work_item.restored':
       // An item's GitHub issue opened or linked (D-454).
       case 'work_item.issue_created':
       case 'work_item.github_linked':

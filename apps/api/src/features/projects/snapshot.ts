@@ -49,7 +49,7 @@ import { fieldsOfProject } from './fields';
 import { storedValue } from './item-fields';
 import { labelsOfProject } from './labels';
 import { linkedItemsOf } from './links';
-import { liveItems, liveItemsAndWriters } from './live-items';
+import { liveItems, liveItemsAndWriters, notInTrash } from './live-items';
 import { rowHash } from './row-hash';
 import type { ProjectsTx } from './schema';
 
@@ -411,16 +411,16 @@ const linksOf = async (
   const touching = transaction
     .selectFrom(liveItems('mine'))
     .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
-    .innerJoin(liveItems('other'), 'other.id', 'link.target_id')
     .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
     .where('mine.project_id', '=', projectId)
+    .where((where) => notInTrash(where.ref('link.target_id')))
     .union(
       transaction
         .selectFrom(liveItems('mine'))
         .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
-        .innerJoin(liveItems('other'), 'other.id', 'link.source_id')
         .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
-        .where('mine.project_id', '=', projectId),
+        .where('mine.project_id', '=', projectId)
+        .where((where) => notInTrash(where.ref('link.source_id'))),
     );
   const rows = await transaction
     .selectFrom(touching.as('touching'))
@@ -450,16 +450,16 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
         db
           .selectFrom(liveItems('mine'))
           .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
-          .innerJoin(liveItems('other'), 'other.id', 'link.target_id')
           .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
           .where('mine.project_id', '=', projectId)
+          .where((where) => notInTrash(where.ref('link.target_id')))
           .union(
             db
               .selectFrom(liveItems('mine'))
               .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
-              .innerJoin(liveItems('other'), 'other.id', 'link.source_id')
               .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
-              .where('mine.project_id', '=', projectId),
+              .where('mine.project_id', '=', projectId)
+              .where((where) => notInTrash(where.ref('link.source_id'))),
           ),
     )
     .selectNoFrom((eb) => [

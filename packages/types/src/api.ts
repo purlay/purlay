@@ -1002,7 +1002,9 @@ export const AUDIT_ACTIONS = [
    * A work item made, given another status or state (`from`, `to`: states; `fromStatus`, `toStatus`: status ids, empty for none,
    * where it is or was in a project), given to somebody or taken back, moved to another project or parent (`fromProject`,
    * `toProject`, `fromParent`, `toParent`: ids, empty for none), given another priority (`from`, `to`: priorities, design
-   * §6.26), or deleted: by id, never by its words (D-364).
+   * §6.26), deleted, which puts it in the trash (`children`, `links`: how many went with it), put back from there
+   * (`children`; `movedToTop`; `linksDropped`), or deleted for good, by nobody when its thirty days had passed (D-508): by id,
+   * never by its words (D-364).
    */
   'work_item.created',
   'work_item.status_changed',
@@ -1010,6 +1012,8 @@ export const AUDIT_ACTIONS = [
   'work_item.moved',
   'work_item.priority_changed',
   'work_item.deleted',
+  'work_item.restored',
+  'work_item.purged',
   /** A comment of an item deleted by somebody other than its author: by id, never by its words (D-366, design §6.21). */
   'comment.deleted',
   /**
@@ -1178,6 +1182,8 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.moved',
   'work_item.priority_changed',
   'work_item.deleted',
+  'work_item.restored',
+  'work_item.purged',
   'comment.deleted',
   'project.created',
   'project.deleted',

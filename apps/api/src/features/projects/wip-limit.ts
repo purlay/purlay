@@ -9,10 +9,18 @@ import type { Place } from './item-row';
 import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
-const wipLimitReached = (statusId: string, limit: number, count: number): AppError =>
+const wipLimitReached = (
+  statusId: string,
+  limit: number,
+  count: number,
+  adding: number,
+): AppError =>
   new AppError({
     code: 'WIP_LIMIT_REACHED',
-    message: `This status holds ${String(count)} of its limit of ${String(limit)} items: move one out first, or raise the limit.`,
+    message:
+      adding === 1
+        ? `This status holds ${String(count)} of its limit of ${String(limit)} items: move one out first, or raise the limit.`
+        : `This status holds ${String(count)} of its limit of ${String(limit)} items, and ${String(adding)} would come to it: move some out first, or raise the limit.`,
     details: { statusId, limit, count },
   });
 
@@ -30,18 +38,30 @@ export const requireWipRoom = async (
 ): Promise<void> => {
   const { status_id: statusId, type_id: typeId } = place;
   if (statusId === null || typeId === null || statusId === before?.status_id) return;
-  const status = await transaction
-    .selectFrom('project_statuses')
-    .select(['wip_limit', 'wip_mode'])
-    .where('id', '=', statusId)
-    .executeTakeFirstOrThrow();
-  if (status.wip_limit === null || status.wip_mode !== 'hard') return;
   const type = await transaction
     .selectFrom('project_types')
     .select('contains')
     .where('id', '=', typeId)
     .executeTakeFirst();
   if (type?.contains !== false) return;
+  await requireStatusRoom(transaction, statusId, 1);
+};
+
+/**
+ * The same for `adding` cards that come to one status together (`trash-restore.ts`): all of them fit, or none comes. Its caller
+ * holds the statuses against a change as `requireWipRoom`'s does, or the project's row, which a change of them takes first.
+ */
+export const requireStatusRoom = async (
+  transaction: ProjectsTx,
+  statusId: string,
+  adding: number,
+): Promise<void> => {
+  const status = await transaction
+    .selectFrom('project_statuses')
+    .select(['wip_limit', 'wip_mode'])
+    .where('id', '=', statusId)
+    .executeTakeFirstOrThrow();
+  if (status.wip_limit === null || status.wip_mode !== 'hard') return;
   await transaction
     .selectFrom('project_statuses')
     .select('id')
@@ -56,5 +76,6 @@ export const requireWipRoom = async (
     .where('project_types.contains', '=', false)
     .executeTakeFirstOrThrow();
   const count = Number(held.count);
-  if (count >= status.wip_limit) throw wipLimitReached(statusId, status.wip_limit, count);
+  if (count + adding > status.wip_limit)
+    throw wipLimitReached(statusId, status.wip_limit, count, adding);
 };

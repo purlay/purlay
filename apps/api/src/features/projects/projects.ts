@@ -60,7 +60,8 @@ import { requireWriter } from './item-row';
 import { projectArchived } from './write-rule';
 import { requireWorkspaceLinksRoom } from './links';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import { PROJECTS_DELETE_ANY, isAssignable, requireRoom as requireItemsRoom } from './work-items';
+import { PROJECTS_DELETE_ANY } from './trash';
+import { isAssignable, requireRoom as requireItemsRoom } from './work-items';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
 
 const projectNotFound = (): AppError =>

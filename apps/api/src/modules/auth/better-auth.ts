@@ -29,7 +29,7 @@ import {
   type InferAPI,
   type OAuth2Tokens,
 } from 'better-auth';
-import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getOAuthState, isAPIError } from 'better-auth/api';
 import type { OAuthProvider } from '@better-auth/core/oauth2';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import type { GithubOptions, GithubProfile } from 'better-auth/social-providers';
@@ -77,6 +77,7 @@ import { linkProof } from './authentication-evidence';
 import {
   challenged,
   firstLinks,
+  identityRemoved,
   passwordWithdrawn,
   PROVIDER_CALLBACK,
   secondStepRequired,
@@ -94,6 +95,7 @@ import {
   usernameFrom,
 } from './identity';
 import { countAttempt, giveBack } from './password-attempts';
+import { stillLinked } from './removed-identity';
 import { revokeOtherSessionsById } from './revoke-other-sessions';
 import {
   endLapsedSession,
@@ -124,9 +126,11 @@ import {
   VERIFY_CODE,
   type SecondStepRound,
 } from './second-step';
+import type { LibrarySecret } from './second-step-code';
 import type { SecondStepChange } from './second-step-letters';
 import { linkLetter, type SignInLocale } from './sign-in-letters';
 import { heldTransaction, rememberingTransactions } from './sign-up-transaction';
+import type { ConnectedProviders, RemovableProvider } from './ways-in';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
 import {
   accountKeyOf,
@@ -320,6 +324,45 @@ interface SignInRound extends SecondStepRound {
    */
   unrotated?: string | undefined;
 }
+
+/** The outside identity a provider vouched for in this request, as `accounts` keeps it; none for any other way in. */
+const identityIn = (
+  round: SignInRound,
+): { readonly provider: LinkedProvider; readonly accountId: string } | undefined => {
+  if (round.profile !== undefined)
+    return { provider: 'github', accountId: String(round.profile.id) };
+  if (round.oidcAccountId !== undefined)
+    return { provider: OIDC_PROVIDER_ID, accountId: round.oidcAccountId };
+  return round.googleAccountId === undefined
+    ? undefined
+    : { provider: GOOGLE_PROVIDER_ID, accountId: round.googleAccountId };
+};
+
+/**
+ * Refuses a sign-in whose identity was removed since it was read as linked (D-507). Asked in the session's own
+ * transaction, so a removal that waits for it finds the session to end.
+ */
+const requireStillLinked = async (
+  executor: Executor,
+  userId: string,
+  round: SignInRound | undefined,
+): Promise<void> => {
+  const vouched = round === undefined ? undefined : identityIn(round);
+  if (vouched === undefined) return;
+  const { provider, accountId } = vouched;
+  if (!(await stillLinked(executor, { userId, provider }, accountId))) throw identityRemoved();
+};
+
+/** The outside providers these settings connect. */
+const connectedProviders = ({ github, google, oidc }: AuthSettings): ConnectedProviders => ({
+  google: google !== undefined,
+  singleSignOn: oidc !== undefined,
+  takes: ({ provider, accountId }): boolean => {
+    if (provider === 'github') return github !== undefined;
+    if (provider === 'google') return google !== undefined;
+    return oidc !== undefined && accountId.startsWith(accountKeyOf(oidc.issuer, ''));
+  },
+});
 
 /**
  * The invitation a mailed link carried, where spending the link signs its person in. Not where the second step is
@@ -1229,6 +1272,12 @@ export type Auth = ReturnType<typeof betterAuth> & {
    * to an address that was proven, and nothing where the server sends no mail. Never thrown: the change is made.
    */
   readonly tellSecondStep: (userId: string, change: SecondStepChange) => Promise<void>;
+  /** The same for a provider the person removed from their account (D-507). */
+  readonly tellIdentityRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
+  /** The outside providers connected on this instance, and which identities of theirs sign in (D-507). */
+  readonly providers: ConnectedProviders;
+  /** What the library seals its rows with. */
+  readonly librarySecret: () => Promise<LibrarySecret>;
   /** How long a session lives on this instance (D-244). */
   readonly sessionLifetime: SessionLifetime;
   /**
@@ -1457,6 +1506,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       : undefined;
   };
 
+  const librarySecret = async (): Promise<LibrarySecret> => (await instance.$context).secretConfig;
+
   const secondStep = secondStepGuard({
     database: deps.database,
     clock: deps.clock,
@@ -1465,7 +1516,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     baseUrl: deps.baseUrl,
     oidc: settings.oidc,
     executor: () => authenticationEvidence.executor() ?? deps.database,
-    secret: async () => (await instance.$context).secretConfig,
+    secret: librarySecret,
   });
 
   /**
@@ -1488,15 +1539,12 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     }
   };
 
+  const providers = connectedProviders(settings);
+
   const firstLink = firstLinks({
     clock: deps.clock,
-    connected: ({ provider, accountId }): boolean => {
-      if (provider === 'github') return settings.github !== undefined;
-      if (provider === 'google') return settings.google !== undefined;
-      return (
-        settings.oidc !== undefined && accountId.startsWith(accountKeyOf(settings.oidc.issuer, ''))
-      );
-    },
+    connected: providers.takes,
+    stateExpiresAt: async () => (await getOAuthState())?.expiresAt,
   });
 
   /** The name an authenticator app files the key under (D-236): this server's, so two servers' keys differ. */
@@ -2035,10 +2083,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
               authenticationEvidence.executor() ?? heldTransaction() ?? deps.database;
             const round = signInRounds.getStore();
             const invitationId = await invitationPresented(deps, executor, owner, round, context);
-            // A GitHub sign-in: the columns that are ours, written before its session exists.
+            await requireStillLinked(executor, session.userId, round);
+            // A GitHub sign-in: the columns that are ours, written with its session.
             const profile = signInRounds.getStore()?.profile;
             if (profile !== undefined) {
-              const identity = await recordGitHubSignIn(deps.database, deps.clock, {
+              const identity = await recordGitHubSignIn(executor, deps.clock, {
                 userId: session.userId,
                 profile,
                 made: signInRounds.getStore()?.made ?? false,
@@ -2143,14 +2192,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
    */
   const lostSignUpRace = async (round: SignInRound, response: Response): Promise<boolean> => {
     const location = response.headers.get('location');
-    const key =
-      round.profile !== undefined
-        ? { providerId: 'github', accountId: String(round.profile.id) }
-        : round.oidcAccountId !== undefined
-          ? { providerId: OIDC_PROVIDER_ID, accountId: round.oidcAccountId }
-          : round.googleAccountId !== undefined
-            ? { providerId: GOOGLE_PROVIDER_ID, accountId: round.googleAccountId }
-            : undefined;
+    const key = identityIn(round);
     if (key === undefined || location === null) return false;
     if (new URL(location, deps.baseUrl).searchParams.get('error') !== 'unable_to_create_user') {
       return false;
@@ -2158,7 +2200,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     const won = await deps.database
       .selectFrom('accounts')
       .select('id')
-      .where('provider_id', '=', key.providerId)
+      .where('provider_id', '=', key.provider)
       .where('account_id', '=', key.accountId)
       .executeTakeFirst();
     return won !== undefined;
@@ -2305,6 +2347,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     signUp: settings.signUp,
     signInPolicy: policy,
     tellSecondStep: secondStep.tell,
+    tellIdentityRemoved: secondStep.tellRemoved,
+    providers,
+    librarySecret,
     sessionLifetime: lifetime,
     endLapsedSession: endLapsed,
     owesTwoFactor: async (userId): Promise<boolean> => {

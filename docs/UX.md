@@ -613,8 +613,13 @@ it. On a narrow window the navigation opens as the sidebar does.
   issues as me** — GitHub's authorization screen, coming back to this page with the outcome in one line — and, once
   allowed, *Allowed, as `login`* with **Stop allowing**. Never asked at sign-in. Also first *How you sign in* (D-176, amended by D-179): the address and whether a
   link sent to it signs in — never on a server that sends no mail — a **Password** row where the account has one that signs
-  in here, and, only when GitHub is linked, a GitHub row with the login — read only,
-  nothing to press. There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
+  in here, and a row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026.* and **Remove…**
+  (*Kaldır…*), which asks *Remove GitHub?* and says that it will no longer sign them in, that their other devices are signed
+  out, that signing in with it again links it again, and, to whoever allowed it, that Purlay may still create issues as
+  them; below, the password where the account has one, a code where its second
+  step is on, and, with a password and no step, one line that offers the step. A wrong one is said under its field and what was
+  typed stays. Afterwards the row is gone, a toast says so, and the focus is on the rows. Where nothing else signs in the row
+  says so and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
   Next, **Password** — only for an account that has one (`hasPassword`):
   *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
@@ -1643,7 +1648,7 @@ missing specified behaviour and does not merge.
 | How long history is kept (owner) | n/a — always a window, forever by default | Skeleton in the dialog | Retry in the dialog; a save refused is said above the buttons and the choice stays. A shorter window is said in full and its button is red and names what it deletes (D-139 §4) |
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
 | Your data (Sessions & account) | "You have not exported your data yet." | Skeleton in the card; one being made says so, and the list is read again until it is not | Retry in the card; one already being made is said, and the list read again; past the day's limit, how many a day; any other refusal beside the button. An account suspended or erased before it was made is said as such; the rest as an owner's export (D-241) |
-| How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; the GitHub row is there only when GitHub is linked, and is not offered otherwise | Skeleton in the card | Retry in the card (D-176, D-179) |
+| How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; a provider's row is there only when it is linked, and is not offered otherwise | Skeleton in the card; while a provider is removed the button is busy and the question stays open | Retry in the card (D-176, D-179). A removal refused: under the field it is about, or over the buttons — nothing else signs in any more, a wait in minutes, a sign-in too old with the way to a fresh one, anything else with its reason; the typing kept (D-507) |
 | Set a password (Sessions & account) | n/a — drawn only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile, the page reads again and shows **Password** (D-481) |
 | Where you are signed in (Sessions & account) | "You are not signed in anywhere else." under this device's row | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
 | Archived channels (General) | "No channel is archived." | Skeleton in the card | Retry in the card; a restore refused because the name is taken says to rename the other channel first (D-232) |

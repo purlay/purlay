@@ -12,10 +12,11 @@
  *   to keep the person from signing in.
  */
 import { base32 } from '@better-auth/utils/base32';
-import { symmetricDecrypt } from 'better-auth/crypto';
+import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import type { Executor } from '@purlay/db';
 import { TWO_FACTOR_CHANGE_FAILURES, TWO_FACTOR_LOCK_MINUTES } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
+import type { Logger } from '../../platform/logging';
 import { counted, uncounted } from './counters';
 import type { Attempt, Throttled } from './password-attempts';
 import { matchingWorkspaceTotpCounter } from './workspace-totp';
@@ -43,6 +44,13 @@ export const countCodeAttempt = async (
 /** What the library seals its rows with, as its context hands it over. */
 export type LibrarySecret = Parameters<typeof symmetricDecrypt>[0]['key'];
 
+/** What weighing a code needs: the transaction it is weighed in, the library's secret, and a log. */
+export interface CodeWeighing {
+  readonly executor: Executor;
+  readonly secret: () => Promise<LibrarySecret>;
+  readonly log: Pick<Logger, 'error'>;
+}
+
 /** The authenticator app's key, opened: an imported one is kept in base32, one the library made as it is. */
 export const authenticatorKey = async (key: LibrarySecret, sealed: string): Promise<Uint8Array> => {
   const clear = await symmetricDecrypt({ key, data: sealed });
@@ -58,9 +66,10 @@ export interface SecondFactor {
   readonly last_assurance_counter: string | number | bigint | null;
 }
 
-/** What a right code was: the app's, with the period it is of, or a backup code. */
+/** What a right code was: the app's, with the period it is of, or a backup code, with those left once it is used. */
 export type RightCode =
-  { readonly kind: 'app'; readonly counter: number } | { readonly kind: 'backup' };
+  | { readonly kind: 'app'; readonly counter: number }
+  | { readonly kind: 'backup'; readonly left: readonly unknown[] };
 
 /**
  * Whether the app's code of a period counts as used: not past the last period that was, or of no period in reach. The
@@ -72,7 +81,7 @@ export const isUsedPeriod = (
 ): boolean => counter === null || (last !== null && BigInt(counter) <= BigInt(last));
 
 /** Whether `code` is one the person may use now; `undefined` for a wrong, an expired or a used one. */
-export const weighedCode = async (
+const weighedCode = async (
   key: LibrarySecret,
   factor: SecondFactor,
   code: string,
@@ -89,5 +98,54 @@ export const weighedCode = async (
       : { kind: 'app', counter };
   }
   const kept: unknown = JSON.parse(await symmetricDecrypt({ key, data: factor.backup_codes }));
-  return Array.isArray(kept) && kept.includes(code) ? { kind: 'backup' } : undefined;
+  return Array.isArray(kept) && kept.includes(code)
+    ? { kind: 'backup', left: kept.filter((each) => each !== code) }
+    : undefined;
+};
+
+/**
+ * The code a person sent, weighed against their factor's row, which stays held until the transaction ends; `undefined`
+ * for one that is not right.
+ */
+export const weighedUnderLock = async (
+  { executor, secret, log }: CodeWeighing,
+  userId: string,
+  code: unknown,
+  now: Date,
+): Promise<RightCode | undefined> => {
+  const factor = await executor
+    .selectFrom('two_factors')
+    .select(['secret', 'backup_codes', 'last_assurance_counter'])
+    .where('user_id', '=', userId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (factor === undefined || typeof code !== 'string') return undefined;
+  try {
+    return await weighedCode(await secret(), factor, code, now);
+  } catch (error) {
+    // Sealed under another key (a rotated `ENCRYPTION_KEY`): no code is right, and an administrator is the way back.
+    log.error('a second step could not be opened, so no code is right for it', { err: error });
+    return undefined;
+  }
+};
+
+/** A right code is used now, for a change that leaves the factor as it is. Its row is held since it was weighed. */
+export const spendCode = async (
+  executor: Executor,
+  secret: LibrarySecret,
+  userId: string,
+  right: RightCode,
+): Promise<void> => {
+  await executor
+    .updateTable('two_factors')
+    .set(
+      right.kind === 'app'
+        ? { last_assurance_counter: right.counter }
+        : {
+            // As the library writes them: a JSON list under its own seal.
+            backup_codes: await symmetricEncrypt({ key: secret, data: JSON.stringify(right.left) }),
+          },
+    )
+    .where('user_id', '=', userId)
+    .execute();
 };

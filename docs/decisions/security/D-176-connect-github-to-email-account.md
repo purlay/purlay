@@ -1,5 +1,7 @@
 # D-176. Connecting GitHub to an account made by email, from a session signed in as it — answers D-138 §3
 
+*Amended by D-507: GitHub is still linked by the sign-in alone, and can now be removed from the card.*
+
 *Amended 2026-10-21 by D-179:* the separate connect flow is replaced by linking on one verified address;
 D-179 §5 says when two accounts are one and what is never linked.
 *Removed 2026-10-21 (D-179 §5):* `POST /api/me/github/connect`, the connect `state`, the outcome set

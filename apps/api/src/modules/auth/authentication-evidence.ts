@@ -321,6 +321,19 @@ export const consumeSecondFactorPrimary = async (
     : { method: waiting.method, authenticatedAt };
 };
 
+/** The person's identities of one provider that wait for a code: forgotten, so their challenges link nothing (D-507). */
+export const forgetWaitingLinks = async (
+  executor: Executor,
+  userId: string,
+  provider: LinkedProvider,
+): Promise<void> => {
+  await sql`delete from verifications
+    where case when identifier like 'native-primary-2fa:%' and pg_input_is_valid(value, 'jsonb')
+               then (value::jsonb) ->> 'userId' = ${userId} and (value::jsonb) #>> '{link,provider}' = ${provider} end`.execute(
+    executor,
+  );
+};
+
 /** The identity a challenge holds and the person it waits for, read and left where they are. */
 export const waitingLinkOf = async (
   executor: Executor,

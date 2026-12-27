@@ -18,8 +18,14 @@
  * is the sign-in screen with a reason from a closed set (D-121).
  */
 import { CLIENT_ADDRESS_HEADER, type Auth, type AuthAnswer } from '../../modules/auth/better-auth';
-import { EraseAccountRequest, SetFirstPasswordRequest, type MySignIn } from '@purlay/types';
+import {
+  EraseAccountRequest,
+  RemoveIdentityRequest,
+  SetFirstPasswordRequest,
+  type MySignIn,
+} from '@purlay/types';
 import { setFirstPassword } from '../../modules/auth/first-password';
+import { removeIdentity } from '../../modules/auth/remove-identity';
 import { mySignIn } from '../../modules/auth/my-sign-in';
 import { eraseAccount, type ErasureServices, type UserErased } from '../../modules/users/erasure';
 import {
@@ -240,6 +246,10 @@ const FAILURE_FOR_LIBRARY_CODE: Readonly<
   // The account is another identity's: a second single sign-on subject or a second GitHub id on one address, or
   // GitHub on an account single sign-on owns (D-200 §3, §6; D-179 §3). Said as a failure, written down: it is how a recycled address is tried.
   identity_conflict: { failure: 'failed', level: 'warn' },
+  // The person removed the provider while this sign-in was under way (D-507), before its last step or, where the
+  // library writes the row of a link that is gone, in its own words.
+  identity_removed: { failure: 'expired', level: 'info' },
+  unable_to_update_account: { failure: 'expired', level: 'warn' },
   internal_server_error: { failure: 'failed', level: 'error' },
 };
 
@@ -547,8 +557,35 @@ export const readMySignIn = async (
     dependencies.database,
     userId,
     dependencies.auth.signInPolicy,
-    dependencies.auth.google,
+    dependencies.auth.providers,
     dependencies.auth.passwordReset,
+  );
+};
+
+/** `POST /api/me/sign-in/remove`: GitHub or Google stops signing in to the caller's own account (D-507). */
+export const removeMyIdentity = async (
+  { auth, database, clock, log, bus }: SignOutDependencies,
+  request: Request,
+  body: unknown,
+  client: string | undefined,
+): Promise<void> => {
+  const { userId, sessionId } = await requireIndependentSession(auth, request);
+  await removeIdentity(
+    {
+      database,
+      clock,
+      log,
+      bus,
+      server: {
+        providers: auth.providers,
+        passwordSignIn: auth.signInPolicy.passwordSignIn,
+        mails: auth.passwordReset !== undefined,
+      },
+      secret: auth.librarySecret,
+      tell: auth.tellIdentityRemoved,
+    },
+    { userId, sessionId, client },
+    validated(RemoveIdentityRequest, body),
   );
 };
 

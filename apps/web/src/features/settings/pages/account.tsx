@@ -4,9 +4,8 @@
  * *Two-step verification* (D-236) sits under the password it guards, for an account that has one; an account that has
  * none is offered *Set a password* there, where it may (D-481).
  *
- * *How you sign in* (D-176, D-179 §5) names the address, a password that signs in with it, and the accounts
- * linked to it, and only names them: GitHub is linked by signing in with it on an address that is verified, so there is
- * nothing here to press.
+ * *How you sign in* (D-176, D-179 §5) names the address, a password that signs in with it, and the accounts linked to it,
+ * which can be removed (D-507); its own card says how (`sign-in-card.tsx`).
  *
  * *Where you are signed in* (D-193) lists each session and signs out any but this one; its own card
  * says how (`devices-card.tsx`).
@@ -22,9 +21,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Icon } from '../../../components/icon';
 import { useMySignIn } from '../../../data/queries';
-import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
@@ -43,109 +40,12 @@ import { DevicesCard } from './devices-card';
 import { MyDataCard } from './export';
 import { GitHubWriteCard } from './github-issues';
 import { SetPasswordCard } from './set-password-card';
+import { SignInCard } from './sign-in-card';
 import { TwoFactorCard, TwoFactorWithoutPassword } from './two-factor-card';
 import { useRuns, useSession } from '../../session/session';
 import { CompanyIdentitiesCard } from './company-identities';
 import { CompanySessionNotice } from './company-parts';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
-
-const SignInCard = (): React.JSX.Element => {
-  const { t } = useI18n();
-  const describe = useDescribeFailure();
-  const signIn = useMySignIn();
-
-  return (
-    <SettingsCard title={t('settings.account.signIn')}>
-      {signIn.isError ? (
-        <SettingsRow label={t('settings.account.signIn')}>
-          <span className="flex items-center gap-3">
-            <span className="text-label text-ink-muted">{describe(signIn.error)}</span>
-            <Button
-              onClick={() => {
-                void signIn.refetch();
-              }}
-            >
-              {t('common.retry')}
-            </Button>
-          </span>
-        </SettingsRow>
-      ) : signIn.data === undefined ? (
-        <SettingsRow label={t('settings.account.signIn')}>
-          <LoadingStatus label={t('common.loading')} className="w-full">
-            <Skeleton />
-          </LoadingStatus>
-        </SettingsRow>
-      ) : (
-        <>
-          <SettingsRow
-            label={t('settings.account.email')}
-            description={
-              signIn.data.oidc
-                ? t('settings.account.emailOidc')
-                : signIn.data.emailLinks
-                  ? t('settings.account.emailLinks')
-                  : signIn.data.github === null && signIn.data.google
-                    ? t('settings.account.emailGoogle')
-                    : t(
-                        signIn.data.github !== null
-                          ? 'settings.account.emailGitHub'
-                          : 'settings.account.emailUnavailable',
-                      )
-            }
-          >
-            <span className="min-w-0 truncate text-label text-ink">{signIn.data.email}</span>
-          </SettingsRow>
-          {signIn.data.passwordSignIn === true && (
-            <SettingsRow
-              label={t('settings.account.password.title')}
-              description={t('settings.account.passwordSignsIn')}
-            >
-              <span className="flex min-w-0 items-center gap-2 text-label text-ink">
-                <Icon name="lock" />
-                <span className="truncate">{t('settings.account.passwordSet')}</span>
-              </span>
-            </SettingsRow>
-          )}
-          {signIn.data.oidc && (
-            <SettingsRow
-              label={t('settings.account.oidc')}
-              description={t('settings.account.oidcSignsIn')}
-            >
-              <span className="flex min-w-0 items-center gap-2 text-label text-ink">
-                <Icon name="lock" />
-                <span className="truncate">{t('settings.account.oidcLinked')}</span>
-              </span>
-            </SettingsRow>
-          )}
-          {signIn.data.google && (
-            <SettingsRow
-              label={t('settings.account.google')}
-              description={t('settings.account.googleSignsIn')}
-            >
-              <span className="flex min-w-0 items-center gap-2 text-label text-ink">
-                <Icon name="google" />
-                <span className="truncate">{t('settings.account.googleLinked')}</span>
-              </span>
-            </SettingsRow>
-          )}
-          {signIn.data.github !== null && (
-            <SettingsRow
-              label={t('settings.account.github')}
-              description={t('settings.account.githubSignsIn')}
-            >
-              <span className="flex min-w-0 items-center gap-2 text-label text-ink">
-                <Icon name="github" />
-                <span className="truncate">
-                  {signIn.data.github.login ?? t('settings.account.githubLinked')}
-                </span>
-              </span>
-            </SettingsRow>
-          )}
-        </>
-      )}
-    </SettingsCard>
-  );
-};
 
 /**
  * Only an account that has a password has one to change, or to guard with a second step (D-236). One that has none may set

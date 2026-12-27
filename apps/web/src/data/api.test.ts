@@ -1476,6 +1476,14 @@ describe('the endpoints', () => {
       body: { password: 'new' },
     });
 
+    const removed = harness(null);
+    await removed.api.removeMyIdentity({ provider: 'google', password: 'pw', code: '123456' });
+    expect(removed.calls[0]).toEqual({
+      method: 'POST',
+      url: '/api/me/sign-in/remove',
+      body: { provider: 'google', password: 'pw', code: '123456' },
+    });
+
     const token = 'b'.repeat(64);
     const passport = harness(null);
     await passport.api.openInvitationPassport({ token });

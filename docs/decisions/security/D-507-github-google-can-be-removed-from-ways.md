@@ -1,0 +1,43 @@
+# D-507. GitHub and Google can be removed from the ways an account signs in — amends D-176, D-179, D-251, D-506
+
+**Decided (the maintainer, 2026-12-24).** A provider is linked by signing in with it (D-179 §3), and nothing took it away again:
+a person whose GitHub or Google account changed hands could only ask an administrator. *How you sign in* now says since when each
+provider is linked and lets the person remove GitHub and Google.
+
+**What happens**, by `POST /api/me/sign-in/remove` (`modules/auth/remove-identity.ts`), in one transaction.
+
+1. **It asks for what the other changes of how one signs in ask for** (D-504): the password where the account has one, and a code
+   where its second step is on. An account with neither needs a sign-in of the last minutes, as a first password does (D-481).
+   Wrong ones are counted where the others are. The code is weighed last: it is used by the removal it allowed and by nothing else.
+2. **The last way in stays.** The identity goes, and then the function that fills the card is asked what signs in to the account as
+   it now stands (`waysIn`, `modules/auth/ways-in.ts`): a password this server takes, a link it can mail to a proven address, another
+   linked provider it is connected to. None, and everything is as it was: `409 LAST_WAY_IN`. The card shows no button there and says
+   why. Two removals at once wait for each other at the person's row, so the second is asked about what the first left.
+3. **What the provider wrote on the account goes with it**: the `accounts` row; for GitHub `github_id`, `github_login` and
+   `github_connected_at`, for Google `google_made`. An account a provider made is from then on one signed in to by its address. The
+   names and the picture stay, and the name GitHub gave is the person's own to change (D-235). A server that names by GitHub login
+   who may create workspaces (`WORKSPACE_CREATORS`, D-169) no longer knows the person by it. The permission to create issues as
+   the person (D-246) is another card and stays; the question says so to whoever gave it.
+4. **What was opened ends**: the person's other sessions, whose sockets are told, the native application's codes not yet traded, and
+   any identity of that provider that waits for the account's code (D-506). The session that asked goes on.
+5. **A sign-in under way with the same provider ends with nothing.** Its session is made only if the link still stands, asked in the
+   session's own transaction with the person's row held. If the link was gone before that, a record of the removal, kept for the ten
+   minutes a sign-in may take, says that the sign-in began before it, and it links nothing. The person is told to start again.
+6. **It is told**: a letter to the address in the person's language, and `account.identity_removed` on the server's trail. The letter
+   about a new link (D-506 §5) now names this as the way to undo it.
+
+**Signing in with it again links it again.** A provider that vouches for the verified address of an account is linked to it (D-179
+§3), and a removal does not change that rule: the mailbox is a way in by itself. With the second step on, its code is asked first
+(D-506), which is why the question offers to turn the step on where it is off.
+
+**Single sign-on is not the person's to remove.** The organisation's provider decides who still works there (D-200 §6). Its row says
+that an administrator of the server can change it; the administrator's part is #2515. A session limited to one company's workspace
+removes nothing (D-309).
+
+**Rejected.** *Remembering a removed identity and refusing it from then on:* a second list of who may sign in, which the person would
+have to find and clear to come back. *Asking for a password to be chosen first:* an account whose only way in is a provider cannot
+choose one (D-481 §2), so the row says that nothing else signs in. *Showing the Google address:* Purlay keeps only Google's id for the
+person, and the account's address may no longer be that one.
+
+**Cost of reversing.** The route, the dialog and the letter go; the rows go on saying since when. No migration: the record of a removal
+is a row of `verifications` that runs out.

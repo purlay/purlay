@@ -12,6 +12,10 @@ const FIRST_LINK = 'apps/api/src/modules/auth/first-link.ts';
 
 const EVIDENCE_NATIVE = 'apps/api/src/modules/auth/authentication-evidence-native.ts';
 
+const REMOVE_IDENTITY = 'apps/api/src/modules/auth/remove-identity.ts';
+
+const REMOVE_IDENTITY_TESTS = 'apps/api/src/ingress/http/remove-identity.integration.test.ts';
+
 const FIRST_LINK_TESTS = 'apps/api/src/ingress/http/first-link.integration.test.ts';
 
 const GOOGLE_TESTS = 'apps/api/src/modules/auth/google.test.ts';
@@ -706,6 +710,120 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/session-lifetime.integration.test.ts'],
   },
   {
+    id: 'identity-removed-as-the-last-way-in',
+    why: 'two removals at once each see the other provider still there, and the account is left with no way in (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    if (left === undefined || !hasWayIn(left, server)) throw lastWayIn();\n',
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-by-an-old-session',
+    why: 'a session of last week removes a provider from an account that has no password to ask for (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    if (account.passwordHash !== null || account.two_factor_enabled) return;\n',
+    replace: "    if (account.email !== '') return;\n",
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-code-used-twice',
+    why: 'the code that allowed a removal allows another, or signs in with a password (D-504, D-507)',
+    file: REMOVE_IDENTITY,
+    find: '      await spendCode(transaction, await secret(), userId, right);\n',
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-columns-kept',
+    why: 'what GitHub wrote on the account stays, so nobody can link that GitHub account and the address gets no link (D-507)',
+    file: 'apps/api/src/modules/auth/ways-in.ts',
+    find: 'github: { github_id: null, github_login: null, github_connected_at: null }',
+    replace: 'github: { github_login: null }',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-native-code-kept',
+    why: 'a code given to the native application before the removal still opens a session after it (D-507)',
+    file: REMOVE_IDENTITY,
+    find: "    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();\n",
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-no-letter',
+    why: 'the person is not told that a provider was removed from their account (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '  await tell(userId, provider);\n',
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-no-trail',
+    why: 'the audit trail does not say that a provider was removed (D-507)',
+    file: REMOVE_IDENTITY,
+    find: "      action: 'account.identity_removed',",
+    replace: "      action: 'account.password_set',",
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-session-on-a-link-that-is-gone',
+    why: 'a sign-in that read the link before the removal opens a session after it (D-507)',
+    file: 'apps/api/src/modules/auth/removed-identity.ts',
+    find: '  return linked !== undefined;\n',
+    replace: '  return linked !== null;\n',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-sessions-kept',
+    why: 'whoever signed in with the provider stays signed in after it is removed (D-507)',
+    file: REMOVE_IDENTITY,
+    find: "      .where('id', '<>', caller.sessionId)\n",
+    replace:
+      "      .where('id', '<>', caller.sessionId)\n      .where('expires_at', '<', new Date(0))\n",
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-single-sign-on-offered',
+    why: 'the card offers to remove single sign-on, which is the server’s to decide (D-200 §6, D-507)',
+    file: 'apps/api/src/modules/auth/ways-in.ts',
+    find: '  Object.hasOwn(columnsWithout, provider);\n',
+    replace: '  provider.length > 0;\n',
+    tests: ['apps/api/src/modules/auth/my-sign-in.integration.test.ts'],
+  },
+  {
+    id: 'identity-removed-under-way-links-again',
+    why: 'a sign-in begun before the removal links the provider again as it ends (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    await markRemoved(transaction, { userId, provider }, SESSION_CLOCK.now());\n',
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-waiting-link-kept',
+    why: 'an identity that waited for its code while the provider was removed is linked by it (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    await forgetWaitingLinks(transaction, userId, provider);\n',
+    replace: '',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-without-the-code',
+    why: 'an account with its second step on loses a provider for the password alone (D-504, D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    if (account.two_factor_enabled) {\n',
+    replace: "    if (account.two_factor_enabled && account.email === '') {\n",
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
+    id: 'identity-removed-without-the-password',
+    why: 'whoever sits at an open session removes a provider with any password (D-507)',
+    file: REMOVE_IDENTITY,
+    find: '    if (!(await verifyPassword({ hash: account.passwordHash, password }))) {\n',
+    replace:
+      '    if (!(await verifyPassword({ hash: account.passwordHash, password })) && password.length < 0) {\n',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
     id: 'idle-boundary-a-millisecond-late',
     why: 'a session unused for exactly the idle timeout is still served (D-244)',
     file: 'apps/api/src/modules/auth/session-lifetime.ts',
@@ -974,15 +1092,15 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'oidc-link-closed-with-no-provider',
     why: 'accounts single sign-on made keep no way back in once the provider is disconnected: a link is silently not sent to people who have none other',
     file: 'apps/api/src/modules/auth/magic-link.ts',
-    find: '  const sso = !ssoConnected\n',
-    replace: '  const sso = false\n',
+    find: '  const linkedToIt = !ssoConnected\n',
+    replace: '  const linkedToIt = false\n',
     tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
   },
   {
     id: 'oidc-linked-account-gets-email-links',
     why: 'a mailbox is a second door into an account the organisation signs in by its provider, past whoever decides who still works there',
     file: 'apps/api/src/modules/auth/magic-link.ts',
-    find: "  if (sso !== undefined) return 'nothing';\n",
+    find: "  if (now.singleSignOn) return 'nothing';\n",
     replace: '',
     tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
   },
@@ -1397,7 +1515,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'sign-in-link-into-a-google-account',
     why: 'whoever holds a mailbox of an account Google made is sent a link into it while Google is connected (D-251)',
     file: 'apps/api/src/modules/auth/magic-link.ts',
-    find: "  return googleConnected && madeByGoogle(account) ? 'google' : 'link';\n",
+    find: "  return now.googleConnected && madeByGoogle(account) ? 'google' : 'link';\n",
     replace: "  return 'link';\n",
     tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
   },

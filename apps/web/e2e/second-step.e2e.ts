@@ -2,8 +2,9 @@
  * The second step where it is asked beside a password's sign-in (D-504), through the screens and against a real server that
  * sends mail: a link opened by an account with two-step verification asks for a code on its own page, refuses a wrong one
  * and signs in with the right one; GitHub, vouching for the account's address, is linked to it by a code and signs in
- * without one afterwards (D-506); and turning it off asks for the password and a code, after which a link signs in alone.
- * The letter that says it was turned off is read in the mailbox.
+ * without one afterwards (D-506); GitHub is removed with the password and a code, which ends the other browser, and is not
+ * linked again without a code (D-507); and turning it off asks for the password and a code, after which a link signs in
+ * alone. The letters that say so are read in the mailbox.
  *
  * Its own server and scratch database (`fresh.ts`), in Chromium and in WebKit, whose cookies and focus are their own.
  */
@@ -164,6 +165,57 @@ test('GitHub is linked by a code the first time, says what it links, and signs i
   await press(again);
   await expect(again).toHaveURL(/\/w\/acme-engineering/);
   await again.context().close();
+});
+
+test('GitHub is removed with the password and a code, by the keyboard alone; the other browser is signed out', async ({
+  browser,
+}) => {
+  if (fresh === null || administrator === null) throw new Error('the server did not start');
+  const { origin, mailbox } = fresh.manifest;
+  const elsewhere = await (await newBrowser(browser, origin)).newPage();
+  const withGitHub = async (): Promise<void> => {
+    await elsewhere.goto('/sign-in');
+    await elsewhere.getByRole('link', { name: 'Continue with GitHub' }).click();
+  };
+  await withGitHub();
+  await expect(elsewhere).toHaveURL(/\/w\/acme-engineering/);
+
+  const page = await administrator.newPage();
+  await page.goto('/w/acme-engineering/settings/account');
+  const card = page.getByRole('region', { name: 'How you sign in' });
+  await expect(
+    card.getByText(/^You can sign in with this GitHub account\. Linked on /),
+  ).toBeVisible();
+  await card.getByRole('button', { name: 'Remove GitHub…' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Remove GitHub?' });
+  await expect(dialog.getByLabel('Your password')).toBeFocused();
+  await page.keyboard.type(PASSWORD);
+  await page.keyboard.press('Tab');
+  const code = dialog.getByLabel('Code from the app, or a backup code');
+  await expect(code).toBeFocused();
+  await page.keyboard.type(codeFor(authenticatorKey, 5));
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText(/That code is not right, or it was used already/)).toBeVisible();
+
+  await code.fill(backupCodes[2] ?? '');
+  await code.press('Enter');
+  await expect(
+    page.getByText('GitHub was removed. Your other devices were signed out.'),
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(card.getByText('GitHub', { exact: true })).toHaveCount(0);
+  await expect(card.getByRole('group', { name: 'How you sign in' })).toBeFocused();
+  expect((await page.request.get('/api/me')).status()).toBe(200);
+  const letter = await letterWith(mailbox, /GitHub no longer signs in to your Purlay account/);
+  expect(letter.to).toEqual([EMAIL]);
+  await page.close();
+
+  await expect(elsewhere).toHaveURL(/\/sign-in\?reason=ended$/);
+  await withGitHub();
+  await expect(elsewhere).toHaveURL(/\/sign-in\?link=github$/);
+  expect((await elsewhere.request.get('/api/me')).status()).toBe(401);
+  await elsewhere.context().close();
 });
 
 test('turning it off takes the password and a code; a letter says so, and a link then signs in alone', async ({

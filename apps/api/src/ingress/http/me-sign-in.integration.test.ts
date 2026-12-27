@@ -1,7 +1,7 @@
 /**
- * `GET /api/me/sign-in` (D-176, D-179 §5): how the caller signs in, read only, against a real database.
+ * `GET /api/me/sign-in` (D-176, D-179 §5): how the caller signs in, against a real database.
  * It is the one thing left of connecting GitHub by hand — the card on Sessions & account names the
- * address and the linked login, and nothing starts from it. So what is checked is what it tells:
+ * address and the linked login, and no link starts from it. So what is checked is what it tells:
  * whether a link sent to the address signs in (an account GitHub made has none, one made by email
  * keeps its link once GitHub is linked to it), the login, and that it is only ever the caller's own.
  */
@@ -60,6 +60,7 @@ describe('integration: how the caller signs in', () => {
         github: null,
         oidc: false,
         google: false,
+        linked: [],
         twoFactor: false,
         twoFactorRequired: false,
       });
@@ -118,6 +119,7 @@ describe('integration: how the caller signs in', () => {
         github: { login: 'made-with-github' },
         oidc: false,
         google: false,
+        linked: [],
         twoFactor: false,
         twoFactorRequired: false,
       });
@@ -145,6 +147,7 @@ describe('integration: how the caller signs in', () => {
         github: { login: 'linked-login' },
         oidc: false,
         google: false,
+        linked: [],
         twoFactor: false,
         twoFactorRequired: false,
       });

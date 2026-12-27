@@ -29,14 +29,10 @@ import { Button } from '../../ui/button';
 import { isOnline } from '../../ui/online';
 import { SubmitButton, type SubmitPhase } from '../../ui/submit-button';
 import { TextField } from '../../ui/text-field';
+import { CODE_FIELD_MAX, withoutSpaces } from '../password/code-field';
 import { AnswerLine } from './answer-line';
 import { useWait } from './use-wait';
 
-/**
- * What either field takes: a backup code is ten letters and digits in two halves, an app's code six digits that
- * some apps show in two groups; room for the spaces a person or a paste puts in, which are taken out.
- */
-const CODE_FIELD_MAX = 32;
 const SECONDS_IN_MINUTE = 60;
 
 /** The library's answers that mean this challenge is over: the first step is asked again. */
@@ -49,8 +45,6 @@ const CHALLENGE_OVER: ReadonlySet<string> = new Set([
 ]);
 
 type HoldReason = 'signIn.code.locked' | 'signIn.password.tooMany';
-
-const withoutSpaces = (value: string): string => value.replace(/\s+/g, '');
 
 const isWholeAppCode = (code: string): boolean =>
   code.length === TWO_FACTOR_CODE_DIGITS && /^\d+$/.test(code);

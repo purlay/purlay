@@ -284,6 +284,15 @@ describe('integration: company session authority', () => {
       }),
     );
     expect(password.status).toBe(403);
+    // Nor does it take a provider away from the account (D-507).
+    const removal = await app.handle(
+      new Request('https://purlay.test/api/me/sign-in/remove', {
+        method: 'POST',
+        headers: headers(cookie),
+        body: JSON.stringify({ provider: 'github' }),
+      }),
+    );
+    expect(removal.status).toBe(403);
     expect((await read('/auth/get-session')).status).toBe(200);
     // The product already hides account inventory; a native credential mutation is refused too.
     expect((await read('/auth/list-accounts')).status).toBe(404);

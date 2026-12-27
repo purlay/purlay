@@ -27,15 +27,10 @@ import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useCopier } from '../../content/content-ports';
+import { CODE_FIELD_MAX, withoutSpaces } from '../../password/code-field';
 import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { SettingsCard, SettingsRow } from '../page';
 import { TwoFactorQr } from './two-factor-qr';
-
-/** The code's field: six digits, or a backup code, with room for the spaces some apps show and a paste carries. */
-const CODE_FIELD_MAX = 32;
-
-/** As it is sent: the spaces, which are never part of a code, taken out. */
-const withoutSpaces = (code: string): string => code.replace(/\s+/g, '');
 
 /** What the password is asked for. */
 type Purpose = 'start' | 'stop' | 'codes';

@@ -4726,15 +4726,32 @@ export const en = {
   'settings.account.passwordSet': 'Set',
   'settings.account.github': 'GitHub',
   'settings.account.githubSignsIn': 'You can sign in with this GitHub account.',
-  'settings.account.githubLinked': 'Linked',
   'settings.account.emailGoogle': 'Your Google account’s address. You sign in with Google.',
   'settings.account.google': 'Google',
   'settings.account.googleSignsIn': 'You can sign in with this Google account.',
-  'settings.account.googleLinked': 'Linked',
   'settings.account.oidc': 'Single sign-on',
   'settings.account.oidcSignsIn':
     'Your organisation’s sign-in is linked to this account, and an emailed link no longer signs in to it.',
-  'settings.account.oidcLinked': 'Linked',
+  'settings.account.oidcKept': 'Only an administrator of this server can change that.',
+  'settings.account.onlyWayIn': 'Nothing else signs in to your account, so it cannot be removed.',
+  'settings.account.linked': 'Linked',
+  'settings.account.linkedOn': 'Linked on {date}.',
+  'settings.account.remove.entry': 'Remove…',
+  'settings.account.remove.entryName': 'Remove {provider}…',
+  'settings.account.remove.title': 'Remove {provider}?',
+  'settings.account.remove.body':
+    '{provider} will no longer sign you in, and your other devices are signed out. Your account and everything in it stay as they are.',
+  'settings.account.remove.again': 'Signing in with {provider} again links it again.',
+  'settings.account.remove.issuesStay':
+    'Purlay may still create issues as you, until you stop it below.',
+  'settings.account.remove.offerStep':
+    'Turn on two-step verification below to be asked for a code before that.',
+  'settings.account.remove.submit': 'Remove {provider}',
+  'settings.account.remove.done': '{provider} was removed. Your other devices were signed out.',
+  'settings.account.remove.missingPassword': 'Enter your password.',
+  'settings.account.remove.lastWayIn':
+    'Nothing else signs in to your account any more, so {provider} was not removed.',
+  'settings.account.remove.failed': '{provider} was not removed.',
   'settings.account.password.title': 'Password',
   'settings.account.password.description':
     'Change the password you sign in with. Your other sessions are signed out.',
@@ -5685,6 +5702,7 @@ export const en = {
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
   'admin.audit.action.account.password_set': 'First password set by the person',
   'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
+  'admin.audit.action.account.identity_removed': 'A way to sign in removed by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',
   'admin.audit.action.account.export_downloaded': 'Personal data export downloaded',
   'admin.audit.action.server.workspace_purged': 'Deleted workspace purged',

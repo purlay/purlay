@@ -39,7 +39,8 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    list, `> ` a quote, and a typed face such as `:)` becomes its emoji (Backspace right after puts the face back).
 6. **Saving keeps every word.** Saved by its button and when the person leaves it (closing the panel, another item, a click
    outside), against the item as it was read, with somebody else's change shown and Use mine. A save asked for while one is
-   out is held and sent, the latest text, once the first has its answer; the field stays the person's until the item read
+   out is held and sent, the latest text, once the first has its answer, unless the field is put back to what is on its way:
+   then nothing waits any more (#2607). The field stays the person's until the item read
    back holds what they wrote. A description over the limit is never dropped on leaving: a toast says it was not saved and
    offers to copy it, and it is there at the next opening. So is one refused as stale each time it is sent, the description
    itself untouched (#2490). A text is kept, for the page's life, from the moment it is sent until it lands, is put back to

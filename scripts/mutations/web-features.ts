@@ -391,6 +391,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
   },
   {
+    id: 'description-undone-write-still-sent',
+    why: 'a text taken back while the save before it was out is sent after all, over the one they put back (#2607)',
+    file: 'apps/web/src/features/projects/description-writer.ts',
+    find: '        joinOut(text.id, written, []);\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/description-writer.test.ts'],
+  },
+  {
     id: 'description-use-mine-forgets-the-saved-one',
     why: 'a text of the person’s own, saved already, is gone once they choose another over it (#2554)',
     file: 'apps/web/src/features/projects/description-writer.ts',

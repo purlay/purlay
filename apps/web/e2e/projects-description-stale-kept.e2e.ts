@@ -451,6 +451,38 @@ test('a save that landed while the panel was shut is what the item opens on, bef
   await expect(offer).toHaveCount(0);
 });
 
+test('what was typed while a save was out, and then taken back, is not saved over it', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { panel, description, stored } = await openForConflict(page, { api, signIn, tenant });
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') sent.push(request.postDataJSON());
+  });
+  const save = panel.getByRole('button', { name: 'Save', exact: true });
+  await description.click();
+  await expect(description).toHaveAttribute('contenteditable', 'true');
+  await page.keyboard.type(MINE);
+  const release = await holdSaves(page);
+  await save.click();
+  await writeOn(page, description, ' ek');
+  await description.blur();
+  await writeOn(page, description, '');
+  // The three letters just added, taken back.
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(description).toHaveText(MINE);
+  release();
+  // Gone once the item read back holds the field's text, and nothing is left to send.
+  await expect(save).toHaveCount(0);
+  expect(await stored()).toBe(MINE);
+  expect(sent).toHaveLength(1);
+});
+
 test('a description the person may no longer save is still offered, to be copied, until it is closed', async ({
   page,
   signIn,

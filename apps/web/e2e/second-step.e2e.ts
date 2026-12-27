@@ -172,12 +172,15 @@ test('GitHub is removed with the password and a code, by the keyboard alone; the
 }) => {
   if (fresh === null || administrator === null) throw new Error('the server did not start');
   const { origin, mailbox } = fresh.manifest;
-  const elsewhere = await (await newBrowser(browser, origin)).newPage();
-  const withGitHub = async (): Promise<void> => {
-    await elsewhere.goto('/sign-in');
-    await elsewhere.getByRole('link', { name: 'Continue with GitHub' }).click();
+  // A browser of its own each time: Playwright's WebKit server ends itself (`assert(!this._provisionalPage)`, 1.65.1) when
+  // one page goes the round by GitHub's address twice, and every test after it is refused a connection.
+  const withGitHub = async (): Promise<Page> => {
+    const another = await (await newBrowser(browser, origin)).newPage();
+    await another.goto('/sign-in');
+    await another.getByRole('link', { name: 'Continue with GitHub' }).click();
+    return another;
   };
-  await withGitHub();
+  const elsewhere = await withGitHub();
   await expect(elsewhere).toHaveURL(/\/w\/acme-engineering/);
 
   const page = await administrator.newPage();
@@ -212,10 +215,12 @@ test('GitHub is removed with the password and a code, by the keyboard alone; the
   await page.close();
 
   await expect(elsewhere).toHaveURL(/\/sign-in\?reason=ended$/);
-  await withGitHub();
-  await expect(elsewhere).toHaveURL(/\/sign-in\?link=github$/);
   expect((await elsewhere.request.get('/api/me')).status()).toBe(401);
   await elsewhere.context().close();
+  const later = await withGitHub();
+  await expect(later).toHaveURL(/\/sign-in\?link=github$/);
+  expect((await later.request.get('/api/me')).status()).toBe(401);
+  await later.context().close();
 });
 
 test('turning it off takes the password and a code; a letter says so, and a link then signs in alone', async ({

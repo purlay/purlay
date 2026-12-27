@@ -41,6 +41,10 @@ const patchesOf = (page: Page): string[] => {
   return sent;
 };
 
+/** What each of them was guarded by (D-366). */
+const guardsOf = (patches: readonly string[]): unknown[] =>
+  patches.map((body) => (JSON.parse(body) as { expectedUpdatedAt?: string }).expectedUpdatedAt);
+
 test.describe('a List cell’s change meeting another’s write (D-448, plan PR 9b)', () => {
   test.beforeEach(({ page }) => {
     // A phone's rows have no cells: its items are edited in the panel.
@@ -212,11 +216,13 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     await ontoCell(page, row, 'priority');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();
-    await other.patch(itemUrl, { dueOn: '2030-03-14', expectedUpdatedAt: item.updatedAt });
+    const theirs = await other.patch<WorkItem>(itemUrl, {
+      dueOn: '2030-03-14',
+      expectedUpdatedAt: item.updatedAt,
+    });
     await page.keyboard.press('2');
     await expect.poll(async () => (await itemNow()).priority).toBe('high');
     expect((await itemNow()).dueOn).toBe('2030-03-14');
-    expect(patches).toHaveLength(2);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     const theirName = (await other.get<{ user: { displayName: string } }>('/api/me')).user
       .displayName;
@@ -226,6 +232,9 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
       `${theirName} changed the due date while you were editing. Showing theirs.`,
     );
     await expect(note.getByRole('button', { name: 'OK' })).toBeVisible();
+    // Sent against what the menu opened with, refused, then against theirs. Counted only once the note is drawn, on the
+    // second answer: the server holds the choice before the test has heard of the request that wrote it (#2164).
+    expect(guardsOf(patches)).toEqual([item.updatedAt, theirs.updatedAt]);
     await expect(row).not.toContainText('Showing theirs.');
 
     // The answer lost on its way back (the server saved it): Try again reads the item first, finds Medium, and is done.

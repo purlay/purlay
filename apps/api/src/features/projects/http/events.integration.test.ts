@@ -575,6 +575,19 @@ describe('integration: the daily date check', () => {
     });
   });
 
+  test('an item in the trash is not the overdue one it names, though it was due first', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const first = await anItem(world, project, { dueOn: '2026-09-09' });
+      const next = await anItem(world, project, { dueOn: '2026-09-10' });
+      expect((await world.call('DELETE', `/work-items/${first.id}`)).status).toBe(200);
+      world.clock.advance(2 * DAY_MS);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(1);
+      expect((await linesOf(world, project.id)).map((line) => line.cause_ref)).toEqual([next.id]);
+    });
+  });
+
   test('with no workspace zone, judges every day in UTC, never in its lead’s profile zone: past Auckland’s midnight, nothing yet (r5 O1)', async () => {
     await withRollback(async (db) => {
       // 11:58 UTC is 23:58 on Sep 9 in Auckland (NZST, UTC+12).

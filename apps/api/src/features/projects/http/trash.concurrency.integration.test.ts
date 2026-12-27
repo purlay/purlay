@@ -19,7 +19,12 @@ import {
   type ClonedDatabase,
   type Transaction,
 } from '@purlay/db';
-import { TRASH_KEPT_DAYS, WORK_ITEMS_PER_PROJECT_MAX } from '@purlay/types';
+import {
+  TRASH_ITEMS_MAX,
+  TRASH_KEPT_DAYS,
+  WORK_ITEMS_PER_PROJECT_MAX,
+  type WorkItem,
+} from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
@@ -31,6 +36,7 @@ import {
   aWorld,
   anItem,
   deleted,
+  fillTheTrash,
   nextClock,
   person,
   statusId,
@@ -42,7 +48,7 @@ import { deleteProject } from '../projects';
 import { deleteWorkItem } from '../trash';
 import { purgeDeletion, purgeTrash } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
-import { createWorkItem } from '../work-items';
+import { createWorkItem, updateWorkItem } from '../work-items';
 
 /** Each test makes a world for every order; and a writer that never comes to wait is named before this ends it. */
 setDefaultTimeout(60_000);
@@ -303,6 +309,34 @@ describe('integration: a restore against what it goes back into', () => {
     expect(await standing(world)).toEqual([3, 3]);
   });
 
+  test('an item moved under one that is being deleted goes with it, though the move holds no project the delete waits for', async () => {
+    const world = await aWorld(cloned.db);
+    const parent = await anItem(world, 'Üst');
+    const middle = await anItem(world, 'Orta', { parentId: parent.id });
+    const moved = await anItem(world, 'Taşınan');
+    const move = writer(world, async (transaction, context) => {
+      const input = { parentId: middle.id };
+      const facts = (): Promise<void> => Promise.resolve();
+      await updateWorkItem(
+        transaction,
+        nextClock(),
+        context,
+        permissions,
+        moved.id,
+        input,
+        noInbox,
+        facts,
+      );
+      return 'moved';
+    });
+    expect(await inTurn(move, deleting(world, parent.id))).toEqual({
+      queued: true,
+      first: 'moved',
+      second: 'deleted',
+    });
+    expect(await standing(world)).toEqual([3, 3]);
+  });
+
   test('its project deleted meanwhile: whoever is first, both finish and nothing is left', async () => {
     for (const restoreFirst of [true, false]) {
       const { world, deletionId } = await aDeletion();
@@ -336,6 +370,53 @@ describe('integration: a restore against what it goes back into', () => {
       queued: true,
       first: 'made',
       second: 'PROJECT_ITEMS_LIMIT',
+    });
+  });
+});
+
+describe('integration: two deletes for the last place of a trash', () => {
+  /** Two items, and a trash with one place left; `projectId` null for that of the items in no project. */
+  const oneLeft = async (inProject: boolean): Promise<readonly [World, WorkItem, WorkItem]> => {
+    const world = await aWorld(cloned.db);
+    const projectId = inProject ? world.project.id : null;
+    const place = { projectId: projectId ?? undefined };
+    const pair = [await anItem(world, 'Biri', place), await anItem(world, 'Öteki', place)] as const;
+    await fillTheTrash(world, TRASH_ITEMS_MAX - 1, projectId);
+    return [world, ...pair];
+  };
+  for (const [name, inProject] of [
+    ['a project’s', true],
+    ['that of the items in no project', false],
+  ] as const)
+    test(`${name}: one is deleted and the other refused, and the trash never holds more than its limit`, async () => {
+      const [world, one, other] = await oneLeft(inProject);
+      expect(await inTurn(deleting(world, one.id), deleting(world, other.id))).toEqual({
+        queued: true,
+        first: 'deleted',
+        second: 'TRASH_LIMIT',
+      });
+      expect((await standing(world))[1]).toBe(TRASH_ITEMS_MAX);
+    });
+
+  test('an item moved to another project meanwhile: its delete is told so, and it is not counted under the wrong row', async () => {
+    const [world, one] = await oneLeft(true);
+    const move = writer(world, async (transaction, context) => {
+      await updateWorkItem(
+        transaction,
+        nextClock(),
+        context,
+        permissions,
+        one.id,
+        { projectId: null },
+        noInbox,
+        () => Promise.resolve(),
+      );
+      return 'moved';
+    });
+    expect(await inTurn(move, deleting(world, one.id))).toMatchObject({
+      queued: true,
+      first: 'moved',
+      second: 'WORK_ITEM_CHANGED',
     });
   });
 });

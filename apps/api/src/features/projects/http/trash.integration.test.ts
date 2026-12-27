@@ -287,6 +287,26 @@ describe('integration: a delete puts an item in the trash and a restore brings i
     });
   });
 
+  test('an item whose blocker is in the trash waits on nothing: a member finishes it', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [blocker, waits] = [await anItem(world, 'Engel'), await anItem(world, 'Bekleyen')];
+      const link = { kind: 'blocks', otherId: waits.id };
+      expect((await world.call('oz', 'POST', `/work-items/${blocker.id}/links`, link)).status).toBe(
+        201,
+      );
+      const finish = async (): Promise<unknown> =>
+        code(
+          await world.call('bob', 'PATCH', `/work-items/${waits.id}`, {
+            status: statusId(world.project, 'done'),
+          }),
+        );
+      expect(await finish()).toEqual([409, 'BLOCKED_BY_OPEN_ITEM']);
+      await deleted(world, blocker);
+      expect(await finish()).toEqual([200, undefined]);
+    });
+  });
+
   test('the project’s recorded week says what the delete and the restore did to its health', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

@@ -4,7 +4,7 @@
  */
 import { expect } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
-import type { Executor } from '@purlay/db';
+import { sql, type Executor } from '@purlay/db';
 import {
   RestoredWorkItem,
   type DeletedWorkItem,
@@ -180,6 +180,24 @@ export const deleted = async (
   const answer = await world.call(who, 'DELETE', `/work-items/${item.id}`);
   expect(answer.status).toBe(200);
   return (answer.body as DeletedWorkItem).deletionId;
+};
+
+/** Puts `items` deletions of one item each in the trash of the project, or of the items in none, as rows. */
+export const fillTheTrash = async (
+  world: World,
+  items: number,
+  projectId: string | null,
+): Promise<void> => {
+  const [type, status] =
+    projectId === null
+      ? [null, null]
+      : [typeId(world.project, false), statusId(world.project, 'open')];
+  await sql`
+    insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank, deleted_at, deletion_id)
+    select gen_random_uuid(), ${world.workspaceId}::uuid, 'Çöpteki ' || n, ${projectId}::uuid, ${type}::uuid, ${status}::uuid,
+           case when ${projectId}::uuid is null then null else 10000 + n end,
+           case when ${projectId}::uuid is null then null else 'a1' end, ${NOW}, gen_random_uuid()
+      from generate_series(1, ${items}::int) as n`.execute(world.db);
 };
 
 export const restore = async (world: World, deletionId: string, who = 'oz'): Promise<Answer> =>

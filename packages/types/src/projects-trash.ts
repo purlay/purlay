@@ -6,8 +6,8 @@
  *   that was deleted on its own before is a deletion of its own.
  * - **Every member sees a project's trash**, a guest does not. Who deleted it, the project's lead, or an owner or an admin puts
  *   it back; only the lead, an owner or an admin deletes it for good.
- * - **It counts towards nothing**: no list, count, search or export holds an item in the trash, nor does a limit, so a restore
- *   that would pass one is refused in words.
+ * - **It counts towards nothing**: no list, count, search or workspace export holds an item in the trash, nor does a limit, so a restore
+ *   that would pass one is refused in words. It has a ceiling of its own, `TRASH_ITEMS_MAX`.
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { PAGE_LIMIT } from './api';
@@ -16,6 +16,12 @@ import { WorkItem } from './projects';
 
 /** How long an item stays in the trash, the same for every workspace, before it is deleted for good. */
 export const TRASH_KEPT_DAYS = 30;
+
+/**
+ * The most items the trash of one project holds, as many as the project itself, and so that of the items in no project: `409
+ * TRASH_LIMIT` for a delete past it. Nothing is deleted for good before its days to make room.
+ */
+export const TRASH_ITEMS_MAX = 5_000;
 
 /** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — the item is in the trash, under this deletion. */
 export const DeletedWorkItem = /* @__PURE__ */ Type.Object({ deletionId: Uuid });

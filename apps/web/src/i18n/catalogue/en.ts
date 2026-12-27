@@ -4555,6 +4555,8 @@ export const en = {
     'This workspace holds as many projects as it may, archived ones too. Delete some first.',
   'failure.projectItemsLimit':
     'This project holds as many items as it may. Move or delete some first.',
+  'failure.trashLimit':
+    'The trash is full, so this was not deleted. Delete something in the trash for good first, or ask the project’s lead or an admin to.',
   'failure.projectShapeLimit':
     'A project holds as many types, and as many statuses, as a board has columns for. Remove one first.',
   'failure.typeInUse':

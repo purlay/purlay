@@ -4,6 +4,7 @@
  * test, never waited for, at a desk's size and a phone's.
  */
 import type { Locator, Page } from '@playwright/test';
+import { holdClosing, letGo, WINDOWS } from './closing';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 import { openNav, skipReleaseNotes } from './support';
 
@@ -63,26 +64,6 @@ const pressEnterOn = async (opener: Locator): Promise<void> => {
   await opener.press('Enter');
 };
 
-/** Pauses every window's closing animation as it starts, so that what is typed meanwhile is typed while it closes. */
-const holdClosing = async (page: Page): Promise<void> => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.addInitScript(() => {
-    document.addEventListener(
-      'animationstart',
-      ({ target }) => {
-        if (target instanceof Element && target.closest('[data-state="closed"]') !== null)
-          for (const animation of target.getAnimations()) animation.pause();
-      },
-      true,
-    );
-  });
-};
-
-const letGo = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    for (const animation of document.getAnimations()) animation.finish();
-  });
-
 /** Nothing of a window is left: no scrim, no lock on the page's scrolling, nothing hidden from a screen reader. */
 const expectPageGivenBack = async (page: Page): Promise<void> => {
   await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked');
@@ -95,7 +76,7 @@ for (const size of SIZES) {
     test('New channel has the keys while Browse channels is still closing, and one Escape closes it alone', async ({
       newcomer,
     }) => {
-      const world = await aWorld(newcomer, size, holdClosing);
+      const world = await aWorld(newcomer, size, (page) => holdClosing(page, WINDOWS));
       const { page, opener, browser, form, name } = world;
       await expect(messageBox(page, 'fresh')).toBeFocused();
       await openNav(page);
@@ -133,7 +114,6 @@ for (const size of SIZES) {
       if (size.width === 390) {
         await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
         await page.keyboard.press('Escape');
-        await letGo(page);
       }
       await expectPageGivenBack(page);
     });

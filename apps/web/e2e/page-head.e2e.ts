@@ -131,18 +131,19 @@ test.describe('the page head', () => {
     }
   });
 
-  test('says the name once under the bar, to the eye and to a screen reader', async ({
-    page,
-    signIn,
-    world,
-  }) => {
-    test.skip(!isNarrow(page), 'a wide window has no bar over the page');
-    await signIn();
-    const main = page.getByRole('main');
-    // The phone, and the widest window that still has the bar.
-    for (const width of [390, 899])
+  // The phone, and the widest window that still has the bar. A test each: a page is loaded for every name, and the
+  // two widths together were more loads than a slow runner makes in one test's time (#2524).
+  for (const width of [390, 899])
+    test(`says the name once under the bar, to the eye and to a screen reader, at ${String(width)}`, async ({
+      page,
+      signIn,
+      world,
+    }) => {
+      test.skip(!isNarrow(page), 'a wide window has no bar over the page');
+      await signIn();
+      await page.setViewportSize({ width, height: 844 });
+      const main = page.getByRole('main');
       for (const path of [...LISTS, 'questions', ...WORK]) {
-        await page.setViewportSize({ width, height: 844 });
         await page.goto(`/w/${world.workspace.slug}/${path}`);
         await shellReady(page);
         const heading = main.getByRole('heading', { level: 1 });
@@ -161,9 +162,9 @@ test.describe('the page head', () => {
             read: texts.filter((each) => each.closest('[aria-hidden="true"]') === null).length,
           };
         }, name);
-        expect(said, `${path} at ${String(width)}: ${name}`).toEqual({ drawn: 1, read: 1 });
+        expect(said, `${path}: ${name}`).toEqual({ drawn: 1, read: 1 });
       }
-  });
+    });
 
   test('is drawn on paper, which has no bar to say the name', async ({ page, signIn, world }) => {
     test.skip(!isNarrow(page), 'a wide window draws it everywhere');

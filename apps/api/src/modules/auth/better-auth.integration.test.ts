@@ -384,7 +384,7 @@ describe('integration: a session the library ends is told to its sockets (D-85)'
     const auth = authWith({ bus });
     const person = await aPersonWithTwoSessions(auth);
     expect((await post(auth, '/revoke-sessions', person.here)).status).toBe(200);
-    // Each told — by the library's hook and again by the watch over the route; a socket hears the
+    // Each told — by the endpoint and again by the watch over the route; a socket hears the
     // first and is gone (the hub ends a socket once).
     expect(new Set(bus.ended).size).toBe(2);
     expect(bus.ended).toContain(`session:${person.there.id}`);

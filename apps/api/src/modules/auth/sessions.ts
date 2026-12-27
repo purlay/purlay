@@ -29,6 +29,7 @@ import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platfo
 import { liveCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
+import { endSessionsOf } from './person-locks';
 import { ACTIVITY_STALE_AFTER_MS, fixedEnd } from './session-lifetime';
 
 /**
@@ -356,10 +357,5 @@ export const revokeAllSessions = async (
   executor: Executor,
   userId: string,
 ): Promise<readonly string[]> => {
-  const revoked = await executor
-    .deleteFrom('sessions')
-    .where('user_id', '=', userId)
-    .returning('id')
-    .execute();
-  return revoked.map((row) => row.id);
+  return await endSessionsOf(executor, userId);
 };

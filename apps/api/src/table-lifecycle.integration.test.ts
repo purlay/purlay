@@ -2560,7 +2560,7 @@ const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
     async (db, world, row) => {
       await db
         .insertInto('verifications')
-        .values({ identifier: row.mark, value: world.adaId, expires_at: row.at })
+        .values({ identifier: row.mark, value: world.adaId, expires_at: row.until })
         .execute();
     },
   ),

@@ -11,7 +11,7 @@ import { recordInvitationApplicant } from '../workspaces/invitation-delivery';
  * Two mechanisms of ours keep D-11's property under the library (D-179 §3): the Kysely instance it
  * is handed hashes every `sessions.token_hash` it binds (`sessionTokenHashing`), and
  * `/revoke-other-sessions` is answered by row id (`revoke-other-sessions.ts`), since the built-in
- * one is a silent no-op under the hashing.
+ * one is a silent no-op under the hashing; `/revoke-sessions` beside it, for the order of its locks.
  *
  * What GitHub says during a sign-in reaches the columns that are Purlay's own — `github_id`,
  * `github_login`, the names an account GitHub made takes from it (D-38, D-169, D-176) — through a
@@ -96,7 +96,7 @@ import {
 } from './identity';
 import { countAttempt, giveBack } from './password-attempts';
 import { stillLinked } from './removed-identity';
-import { revokeOtherSessionsById } from './revoke-other-sessions';
+import { revokeSessionsById } from './revoke-other-sessions';
 import {
   endLapsedSession,
   lapsed,
@@ -106,6 +106,7 @@ import {
 } from './session-lifetime';
 import { callerOf, nobody, type Caller } from './caller';
 import { SESSION_CLOCK, requireSessionFromHeaders } from './sessions';
+import { endSessionsOf, holdLivePerson } from './person-locks';
 import {
   companySessionCookies,
   readSessionAuthority,
@@ -1086,6 +1087,9 @@ const twoFactorBody = (
 /** The code of the answer to a sign-in into an account that may have no session: none, erased or suspended. */
 const SESSION_REFUSED = 'FAILED_TO_CREATE_SESSION';
 
+const refusedSession = (): APIError =>
+  new APIError('UNAUTHORIZED', { message: 'Failed to create session', code: SESSION_REFUSED });
+
 const sessionRefused = (error: APIError): boolean => error.body?.code === SESSION_REFUSED;
 
 /** A unique index refused a write: in a link's spend, a new account another spend made first. */
@@ -1364,16 +1368,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     readonly userId: string;
     readonly sessionId: string;
   }): Promise<void> => {
-    let ended: string[];
+    let ended: readonly string[];
     try {
-      ended = (
-        await deps.database
-          .deleteFrom('sessions')
-          .where('user_id', '=', keeping.userId)
-          .where('id', '<>', keeping.sessionId)
-          .returning('id')
-          .execute()
-      ).map((row) => row.id);
+      ended = await endSessionsOf(deps.database, keeping.userId, keeping.sessionId);
     } catch (error) {
       log.error('the password changed but the other sessions could not be ended', { err: error });
       throw new APIError('INTERNAL_SERVER_ERROR', {
@@ -1740,6 +1737,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     verification: {
       modelName: 'verifications',
       fields: { expiresAt: 'expires_at', createdAt: 'created_at', updatedAt: 'updated_at' },
+      // Off: once a minute the library would delete everybody's expired rows in the middle of one person's sign-in, in no
+      // order (`person-locks.ts`). `sweep:email-sign-ins` takes them every hour, and every reader asks for the time itself.
+      disableCleanup: true,
     },
     rateLimit: {
       enabled: true,
@@ -1887,7 +1887,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
               requireActor: async (headers) => await requireSessionFromHeaders(auth, headers),
             }),
           ]),
-      revokeOtherSessionsById(sessionsEnded),
+      revokeSessionsById(deps.database, sessionsEnded),
       // Two-step verification for an account with a password (D-236): a code from an authenticator app after
       // the password or a mailed link (D-504), or a backup code. What a client may not choose is set by
       // `twoFactorBody`; the routes that weigh a password are counted (`passwordWeighed`); the session is never
@@ -1942,7 +1942,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       verification: {
         create: {
           before: async (verification, context) => {
-            await authenticationEvidence.challenge(context?.path, verification);
+            if (!(await authenticationEvidence.challenge(context?.path, verification)))
+              throw refusedSession();
             return { data: verification };
           },
         },
@@ -2048,8 +2049,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         create: {
           before: async (session, context) => {
             // A soft-deleted account starts no session, by any sign-in of the library: refused here,
-            // where every one of them creates its row (D-139 §5). The seam refuses one that slipped
-            // past — a sign-in that committed after an erasure's last delete.
+            // where every one of them creates its row (D-139 §5), and before anything is written for the invitation or
+            // from GitHub. One erased or suspended while this goes on is refused below, under a lock.
             // Through the library's adapter of the moment, so a sign-up that makes the account and its
             // session in one transaction reads the account it has not committed yet.
             const adapter = await getCurrentAdapter((await instance.$context).adapter);
@@ -2072,10 +2073,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
               (owner.deletedAt !== null && owner.deletedAt !== undefined) ||
               (owner.suspendedAt !== null && owner.suspendedAt !== undefined);
             if (refused) {
-              throw new APIError('UNAUTHORIZED', {
-                message: 'Failed to create session',
-                code: SESSION_REFUSED,
-              });
+              throw refusedSession();
             }
             // Receipt evidence is observed only on the explicit invitation sign-in paths. Existing
             // accounts still need no passport to sign in; observing it never grants a membership.
@@ -2100,6 +2098,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
                 });
               }
             }
+            // Held until the session is committed, and asked again: an erasure or a suspension that this waited for leaves an
+            // account that no session is made for, and one that comes now waits, and ends this session with the rest (D-139 §5).
+            if (!(await holdLivePerson(executor, session.userId))) throw refusedSession();
             if (invitationId !== undefined)
               await recordInvitationApplicant(executor, deps.clock, session.userId, invitationId);
             return {

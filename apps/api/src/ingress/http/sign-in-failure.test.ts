@@ -127,6 +127,7 @@ describe('every reason the library gives is one of ours (D-121)', () => {
     ['unable_to_link_account', 'failed'],
     ['unable_to_create_user', 'failed'],
     ['unable_to_create_session', 'failed'],
+    ['FAILED_TO_CREATE_SESSION', 'failed'],
     ['internal_server_error', 'failed'],
   ];
 

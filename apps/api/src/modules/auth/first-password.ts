@@ -32,6 +32,7 @@ import { counted } from './counters';
 import { madeByGitHub, madeByGoogle } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
 import { firstPasswordLetter, type ResetLocale } from './password-reset-letters';
+import { holdSessionsOf } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
 import { removedSinceSignIn } from './removed-identity';
 
@@ -186,13 +187,7 @@ export const setFirstPassword = async (
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions first, all of them in one order, then the person's row: as an erasure and every write of the
     // person's take them, so two of these from two devices wait for each other and never cross.
-    await transaction
-      .selectFrom('sessions')
-      .select('id')
-      .where('user_id', '=', caller.userId)
-      .orderBy('id')
-      .forUpdate()
-      .execute();
+    await holdSessionsOf(transaction, caller.userId);
     await allowed(transaction, true);
     // A credential row without a hash is not a password: it is replaced, never left beside the new one.
     await transaction

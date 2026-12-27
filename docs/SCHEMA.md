@@ -941,7 +941,7 @@ may mutate the captured device only while still owning the live lease under the 
 
 **Dropped by migration 0048 (D-179).** Every message sent to sign in by email (migration 0038, D-138)
 was a row here: a link, or a word that the address signs in with GitHub. A link is Better Auth's
-magic link now, kept in `verifications` (§3.2.1) and swept by `sweep:email-sign-ins` a day after it
+magic link now, kept in `verifications` (§3.2.1) and swept by `sweep:email-sign-ins` within the hour after it
 expires; the per-address count is a counter of Purlay's in `rate_limits`. Nothing wrote this table
 after the move, so it went rather than stay a second home for the same fact.
 

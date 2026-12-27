@@ -34,6 +34,8 @@ const ORPHAN_BATCH = 500;
 const ERROR_MAX = 500;
 /** Expired authentication capabilities leave in bounded batches, yielding rows held by live writers. */
 const SIGN_IN_SWEEP_BATCH = 500;
+/** No index finds the expired ones, so each batch reads the table again: larger ones, as the outbox's sweep takes. */
+export const ONE_TIME_ROW_BATCH = 5_000;
 
 export interface JobDependencies {
   readonly database: Executor;
@@ -232,16 +234,31 @@ export const reconcileStorage = async (dependencies: {
 };
 
 /**
- * Sign-in links and their counters, a day past use (D-138, D-179): every row of `verifications` a day
- * after it expired, whatever its identifier — a sign-in link (`magic-link:`) opens for fifteen minutes, a
- * reset or the state of an abandoned GitHub round trip (with its PKCE verifier) for less than an hour, and a
- * day is a margin, not a reader — and `rate_limits` rows whose
- * `last_request` is more than a day old: the library's (a client address and a path) are a day past
- * any window it keeps, and Purlay's sign-in counters hold when their hour closes, so theirs is a day
- * closed. A row that has not expired is never touched. And the
- * setup administrator's address link once its day is over (`sweepAdminVerification`), and the invitation
- * passports a day past their hour or their use (D-179 §5).
+ * Every row of `verifications` that has expired, whatever its identifier: a sign-in link, a reset, the state of an
+ * abandoned round trip to a provider with its PKCE verifier. No reader takes one past its time. Anybody may have such rows
+ * made, so they go within the hour, and in batches: a sweep that finds many holds few of them at once.
  */
+const sweepExpiredOneTimeRows = async (database: Executor, now: Date): Promise<number> => {
+  let removed = 0;
+  for (;;) {
+    const gone = await database
+      .deleteFrom('verifications')
+      .where('id', 'in', (query) =>
+        query
+          .selectFrom('verifications')
+          .select('id')
+          .where('expires_at', '<', now)
+          .limit(ONE_TIME_ROW_BATCH)
+          .forUpdate()
+          .skipLocked(),
+      )
+      .executeTakeFirst();
+    const count = Number(gone.numDeletedRows);
+    removed += count;
+    if (count < ONE_TIME_ROW_BATCH) return removed;
+  }
+};
+
 const sweepWorkspaceSecurityProofs = async (database: Executor, before: Date): Promise<number> => {
   let removed = 0;
   // Children first: policy-test deletion may also cascade to its own MFA challenges.
@@ -270,18 +287,31 @@ const sweepWorkspaceSecurityProofs = async (database: Executor, before: Date): P
   return removed;
 };
 
+/**
+ * What signing in leaves behind, every hour (D-138, D-179): the one-time rows once they have expired, and a day past their
+ * use the rest — `rate_limits` rows whose `last_request` is more than a day old (the library's, a client address and a
+ * path, are a day past any window it keeps; Purlay's sign-in counters hold when their hour closes, so theirs is a day
+ * closed), the invitation passports (D-179 §5), the native sign-in codes and the workspaces' proofs — and the setup
+ * administrator's address link once its day is over (`sweepAdminVerification`). A row that has not expired is never touched.
+ */
 export const sweepEmailSignIns = async (dependencies: {
   readonly database: Executor;
   readonly clock: Clock;
 }): Promise<{ removed: number }> => {
-  const before = new Date(dependencies.clock.now().getTime() - DAY_MS);
-  const links = await dependencies.database
-    .deleteFrom('verifications')
-    .where('expires_at', '<', before)
-    .executeTakeFirst();
+  const now = dependencies.clock.now();
+  const before = new Date(now.getTime() - DAY_MS);
+  // A row that somebody holds is stepped over and goes in an hour: these are taken in no order (`auth/person-locks.ts`).
+  const oneTimeRows = await sweepExpiredOneTimeRows(dependencies.database, now);
   const counters = await dependencies.database
     .deleteFrom('rate_limits')
-    .where('last_request', '<', String(before.getTime()))
+    .where('key', 'in', (query) =>
+      query
+        .selectFrom('rate_limits')
+        .select('key')
+        .where('last_request', '<', String(before.getTime()))
+        .forUpdate()
+        .skipLocked(),
+    )
     .executeTakeFirst();
   // And the setup administrator's address link once it no longer opens (D-179 §4.3).
   const adminLink = await sweepAdminVerification(dependencies.database, dependencies.clock);
@@ -289,18 +319,32 @@ export const sweepEmailSignIns = async (dependencies: {
   // work — a day is a margin for the person who comes back, not a reader.
   const passports = await dependencies.database
     .deleteFrom('invitation_passports')
-    .where((eb) => eb.or([eb('expires_at', '<', before), eb('consumed_at', '<', before)]))
+    .where('id', 'in', (query) =>
+      query
+        .selectFrom('invitation_passports')
+        .select('id')
+        .where((eb) => eb.or([eb('expires_at', '<', before), eb('consumed_at', '<', before)]))
+        .forUpdate()
+        .skipLocked(),
+    )
     .executeTakeFirst();
   // And the native sign-in codes (D-191): none opens past its two minutes, and a spent one has made its
   // session — a day is a margin for whoever reads the table to see what happened, not for a code.
   const nativeCodes = await dependencies.database
     .deleteFrom('native_authorizations')
-    .where('expires_at', '<', before)
+    .where('id', 'in', (query) =>
+      query
+        .selectFrom('native_authorizations')
+        .select('id')
+        .where('expires_at', '<', before)
+        .forUpdate()
+        .skipLocked(),
+    )
     .executeTakeFirst();
   const workspaceProofs = await sweepWorkspaceSecurityProofs(dependencies.database, before);
   return {
     removed:
-      Number(links.numDeletedRows) +
+      oneTimeRows +
       Number(counters.numDeletedRows) +
       adminLink +
       Number(passports.numDeletedRows) +

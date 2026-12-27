@@ -37,6 +37,7 @@ import { sql, type Executor } from '@purlay/db';
 import { messageId, NATIVE_FRESH_SIGN_IN_MINUTES, type NativeSignInPrompt } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { randomToken, tokenDigest } from '../../platform/tokens';
+import { holdLivePerson } from './person-locks';
 import { atomicallyOn } from '../../platform/transactions';
 import {
   issueSession,
@@ -237,6 +238,24 @@ export interface NativeIssuedSession extends IssuedSession {
   readonly companyWorkspaceId?: string;
 }
 
+/** Why a code that is there opens nothing, or `undefined` for one that does; nothing is counted against it then. */
+const whyOver = (
+  grant: {
+    readonly spent_at: Date | null;
+    readonly expires_at: Date;
+    readonly wrong_verifiers: number;
+    readonly deleted_at: Date | null;
+  },
+  /** Whether its person's account is there and not suspended (D-233). */
+  held: boolean,
+  now: Date,
+): NativeRefusal | undefined => {
+  if (grant.spent_at !== null) return 'spent';
+  if (!held) return grant.deleted_at === null ? 'suspended' : 'erased';
+  if (grant.expires_at.getTime() > now.getTime()) return undefined;
+  return grant.wrong_verifiers >= NATIVE_WRONG_VERIFIERS_MAX ? 'burnt' : 'expired';
+};
+
 /**
  * Spends a code for a session, or says nothing: `undefined` is every way it can fail, and is the same
  * for each. Infrastructure that fails — the database is down — is thrown, never read as a refusal.
@@ -418,24 +437,11 @@ export const exchangeNativeCode = async (
     }
     const now = clock.now();
 
-    // Spent, expired, burnt, or its person erased or suspended (D-233): nothing is counted and nothing is made.
-    const live =
-      found.spent_at === null &&
-      found.expires_at.getTime() > now.getTime() &&
-      found.deleted_at === null &&
-      found.suspended_at === null;
-    if (!live) {
-      refused?.(
-        found.spent_at !== null
-          ? 'spent'
-          : found.deleted_at !== null
-            ? 'erased'
-            : found.suspended_at !== null
-              ? 'suspended'
-              : found.wrong_verifiers >= NATIVE_WRONG_VERIFIERS_MAX
-                ? 'burnt'
-                : 'expired',
-      );
+    // Held for the session made below: a suspension waits for it, or this finds it done (`person-locks.ts`).
+    const held = await holdLivePerson(transaction, found.user_id);
+    const over = whyOver(found, held, now);
+    if (over !== undefined) {
+      refused?.(over);
       return undefined;
     }
 

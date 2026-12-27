@@ -28,6 +28,7 @@ import type { Executor } from '@purlay/db';
 import { normalisedMailbox, passwordProblem, type PasswordProblem } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { recordServerAudit } from '../audit/server-audit';
+import { holdSessionsOf } from '../auth/person-locks';
 import { atomicallyOn } from '../../platform/transactions';
 
 export type ResetOutcome =
@@ -53,12 +54,18 @@ export const resetAdministratorPassword = async (
   const email = normalisedMailbox(input.email);
   if (email === undefined) return { ok: false, reason: 'invalid-email' };
   return await atomicallyOn(database)(async (transaction): Promise<ResetOutcome> => {
-    const administrator = await transaction
+    const administrators = transaction
       .selectFrom('users')
       .select(['id', 'display_name'])
       .where('email', '=', email)
       .where('is_server_admin', '=', true)
-      .where('deleted_at', 'is', null)
+      .where('deleted_at', 'is', null);
+    // Read first for whose sessions to hold, which come before the account (`auth/person-locks.ts`), and again held.
+    const found = await administrators.executeTakeFirst();
+    if (found === undefined) return { ok: false, reason: 'not-an-administrator' };
+    await holdSessionsOf(transaction, found.id);
+    const administrator = await administrators
+      .where('id', '=', found.id)
       .forUpdate()
       .executeTakeFirst();
     if (administrator === undefined) return { ok: false, reason: 'not-an-administrator' };

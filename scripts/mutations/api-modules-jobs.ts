@@ -81,17 +81,26 @@ export const API_MODULES_JOBS: readonly Mutation[] = [
     id: 'native-sweep-boundary-inclusive',
     why: 'the sweep takes a code on the very instant it turns a day old instead of after it: the margin the table keeps for whoever reads it is a moment short, and the test that pins it at ±1 s never notices',
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: "    .deleteFrom('native_authorizations')\n    .where('expires_at', '<', before)\n",
-    replace: "    .deleteFrom('native_authorizations')\n    .where('expires_at', '<=', before)\n",
+    find: "        .selectFrom('native_authorizations')\n        .select('id')\n        .where('expires_at', '<', before)\n",
+    replace:
+      "        .selectFrom('native_authorizations')\n        .select('id')\n        .where('expires_at', '<=', before)\n",
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
   },
   {
     id: 'native-sweep-dropped',
     why: "native sign-in codes are kept forever: digests of a person's sign-ins pile up",
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: "    .deleteFrom('native_authorizations')\n    .where('expires_at', '<', before)\n",
+    find: "        .selectFrom('native_authorizations')\n        .select('id')\n        .where('expires_at', '<', before)\n",
     replace:
-      "    .deleteFrom('native_authorizations')\n    .where('expires_at', '<', new Date(0))\n",
+      "        .selectFrom('native_authorizations')\n        .select('id')\n        .where('expires_at', '<', new Date(0))\n",
+    tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
+  },
+  {
+    id: 'one-time-rows-swept-one-batch-an-hour',
+    why: 'more one-time rows expire in an hour than one batch takes, and the rest stay and grow',
+    file: 'apps/api/src/modules/jobs/jobs.ts',
+    find: '    if (count < ONE_TIME_ROW_BATCH) return removed;\n',
+    replace: '    return removed;\n',
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
   },
   {
@@ -145,7 +154,7 @@ export const API_MODULES_JOBS: readonly Mutation[] = [
   },
   {
     id: 'sign-in-sweep-forgets-the-admin-link',
-    why: 'the daily sweep leaves the administrator’s expired link for ever: DATA.md says it goes',
+    why: 'the hourly sweep leaves the administrator’s expired link for ever: DATA.md says it goes',
     file: 'apps/api/src/modules/jobs/jobs.ts',
     find: '  const adminLink = await sweepAdminVerification(dependencies.database, dependencies.clock);\n',
     replace: '  const adminLink = 0;\n',
@@ -163,34 +172,44 @@ export const API_MODULES_JOBS: readonly Mutation[] = [
     id: 'sign-in-sweep-keeps-old-links',
     why: 'every address anybody typed stays in verifications for good',
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: "    .deleteFrom('verifications')\n    .where('expires_at', '<', before)\n",
-    replace: "    .deleteFrom('verifications')\n    .where('expires_at', '<', new Date(0))\n",
+    find: "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n",
+    replace:
+      "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', new Date(0))\n",
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
   },
   {
     id: 'sign-in-sweep-keeps-state-rows',
     why: 'abandoned GitHub round trips pile up in verifications, a PKCE verifier each, for good',
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: "    .deleteFrom('verifications')\n    .where('expires_at', '<', before)",
+    find: "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n",
     replace:
-      "    .deleteFrom('verifications')\n    .where('identifier', 'like', 'magic-link:%')\n    .where('expires_at', '<', before)",
+      "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n          .where('identifier', 'like', 'magic-link:%')\n",
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
   },
   {
     id: 'sign-in-sweep-takes-live-tokens',
-    why: 'the sign-in sweep deletes a verification row that has not been expired for a day',
+    why: 'the sign-in sweep deletes a one-time row that has not expired yet',
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: "    .where('expires_at', '<', before)\n    .executeTakeFirst();\n  const counters",
+    find: "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n",
     replace:
-      "    .where('expires_at', '<', new Date(before.getTime() + DAY_MS))\n    .executeTakeFirst();\n  const counters",
+      "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', new Date(now.getTime() + DAY_MS))\n",
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
+  },
+  {
+    id: 'sign-in-sweep-waits-for-a-held-row',
+    why: 'the hourly sweep waits for a row an erasure holds while it holds one the erasure waits for (#2600)',
+    file: 'apps/api/src/modules/jobs/jobs.ts',
+    find: "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n          .limit(ONE_TIME_ROW_BATCH)\n          .forUpdate()\n          .skipLocked(),\n",
+    replace:
+      "          .selectFrom('verifications')\n          .select('id')\n          .where('expires_at', '<', now)\n          .limit(ONE_TIME_ROW_BATCH)\n          .forUpdate(),\n",
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'sweep-cutoff-widened-past-the-kept-row',
     why: 'a sweep’s cutoff is moved past now, so it deletes the rows still inside their time along with the expired ones, and a probe that seeds only expired rows passes it (#901)',
     file: 'apps/api/src/modules/jobs/jobs.ts',
-    find: '  const before = new Date(dependencies.clock.now().getTime() - DAY_MS);\n',
-    replace: '  const before = new Date(dependencies.clock.now().getTime() + DAY_MS);\n',
+    find: '  const before = new Date(now.getTime() - DAY_MS);\n',
+    replace: '  const before = new Date(now.getTime() + DAY_MS);\n',
     tests: ['apps/api/src/table-lifecycle.integration.test.ts'],
   },
   {

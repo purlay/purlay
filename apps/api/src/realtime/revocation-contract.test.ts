@@ -90,6 +90,9 @@ const visibilityWrites = (sources: readonly Source[]): Site[] => {
         sites.push({ site: `${path}#${enclosing(text, match.index)}`, table });
       }
     }
+    // The one statement that ends them all (`person-locks.ts`): whoever asks for it is the one who decides.
+    for (const match of text.matchAll(/\bendSessionsOf\((?!\s*executor: )/g))
+      sites.push({ site: `${path}#${enclosing(text, match.index)}`, table: 'sessions' });
     for (const match of text.matchAll(/\brevokeSessionsOnPasswordReset:\s*true\b/g)) {
       sites.push({ site: `${path}#${enclosing(text, match.index)}`, table: 'sessions' });
     }
@@ -121,6 +124,10 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   'apps/api/src/modules/auth/session-lifetime.ts#endLapsedSession': {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
+  },
+  // The statement itself: each caller is a site of its own here.
+  'apps/api/src/modules/auth/person-locks.ts#endSessionsOf': {
+    none: 'says which it ended to the caller, who tells their sockets (#2600)',
   },
   // Sign out everywhere.
   'apps/api/src/modules/auth/sessions.ts#revokeAllSessions': {
@@ -284,15 +291,13 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/remove-identity.ts',
   },
-  // The sign-in library ends sessions itself (D-179). "Sign out my other devices" is our endpoint,
-  // deleting by row id with a statement of its own, so it announces what it ended through the
-  // publisher `createAuth` hands it — every page of ids, after its delete (#194).
-  'apps/api/src/modules/auth/revoke-other-sessions.ts#revokeOtherSessionsById': {
+  // The sign-in library ends sessions itself (D-179). Ending the other sessions, or every one, is our endpoint,
+  // with a statement of its own, so it announces what it ended through the publisher `createAuth` hands it (#194).
+  'apps/api/src/modules/auth/revoke-other-sessions.ts#revokeSessionsById': {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
-  // Everything else the library ends — /sign-out, /revoke-session, /revoke-sessions, a password
-  // reset — goes through its delete hooks, which run after the
+  // Everything else the library ends — /sign-out, /revoke-session, a password reset — goes through its delete hooks, which run after the
   // commit and never for a rolled-back one, and announce each session (#194).
   'apps/api/src/modules/auth/better-auth.ts#createAuth': {
     publishes: 'publishSessionsEnded',

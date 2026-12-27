@@ -65,7 +65,7 @@ export const serverAccounts = async (
   }));
 };
 
-/** The account, locked for the change: one that exists and is not erased. */
+/** The account, locked for the change: one that exists and is not erased. `for update`: a session is made under it (`holdLivePerson`). */
 const lockAccount = async (
   executor: Transaction,
   userId: string,
@@ -76,7 +76,7 @@ const lockAccount = async (
     .select(['is_server_admin', 'suspended_at'])
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
-    .forNoKeyUpdate()
+    .forUpdate()
     .executeTakeFirst();
   if (row === undefined) throw accountNotFound();
   return { isServerAdmin: row.is_server_admin, suspended: row.suspended_at !== null };
@@ -90,14 +90,7 @@ export const suspendAccount = async (
   userId: string,
 ): Promise<readonly string[]> => {
   if (!Value.Check(Uuid, userId)) throw accountNotFound();
-  await lockServerAdministrator(executor, admin);
-  await executor
-    .selectFrom('sessions')
-    .select('id')
-    .where('user_id', '=', userId)
-    .orderBy('id')
-    .forUpdate()
-    .execute();
+  await lockServerAdministrator(executor, admin, userId);
   const account = await lockAccount(executor, userId);
   if (userId === admin.userId || account.isServerAdmin) {
     throw new AppError({

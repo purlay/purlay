@@ -65,6 +65,8 @@ interface Page {
   readonly store: UnsavedStore;
   readonly offers: ReadonlyMap<number, Offer>;
   readonly waiting: readonly unknown[];
+  /** The description the server holds. */
+  readonly body: () => string;
   /** Leaves nothing on the page for the next walk, which goes and costs the same whatever was walked before it. */
   readonly end: () => void;
   /** The words that are nowhere any more, and that nobody dropped. */
@@ -105,6 +107,8 @@ const aPage = (): Page => {
   /** Whether the description the server holds is the person's own save, and the page's record knows of it still. */
   let own = false;
   const dropped = new Set<string>();
+  /** The writes that waited when the field was put back to what was on its way: none of them is sent after all. */
+  const takenBack = new Set<string>();
   const offers = new Map<number, Offer>();
   const copies: { readonly id: number | undefined; readonly words: readonly string[] }[] = [];
   const waiting: ((answer: Answer) => void)[] = [];
@@ -146,6 +150,7 @@ const aPage = (): Page => {
     here: () => here,
     write: async ({ text, format }, against, sending): Promise<WorkItem> => {
       sending(against);
+      if (takenBack.has(text)) over.push(`"${wordsIn(text).join(' ')}" sent though taken back`);
       const answer = await new Promise<Answer>((resolve) => {
         waiting.push(resolve);
       });
@@ -239,6 +244,22 @@ const aPage = (): Page => {
       panel.change(null);
     },
     leave: () => panel?.leave(),
+    /** The field put back to what is on its way while a write waits behind it: what was written since is taken back. */
+    writeBack: () => {
+      const { out, queue } = store.read();
+      const inField = fieldText(store.read());
+      if (panel === null || out === null || inField === undefined || queue.length === 0) return;
+      const kept = wordsIn(out.written.text);
+      for (const { written } of queue) {
+        // Just the words on their way are not taken back: they are on their way.
+        if (written.text !== out.written.text) takenBack.add(written.text);
+        for (const each of wordsIn(written.text)) if (!kept.includes(each)) dropped.add(each);
+      }
+      for (const each of wordsIn(field())) if (!kept.includes(each)) dropped.add(each);
+      // A chosen text the field held is taken back with it.
+      chosen = [];
+      panel.change(out.written);
+    },
     save: () => {
       if (panel === null || field() === '' || field().length > LONG.length) return;
       // A notice to copy is not the press's to take: it goes by its Close, or once the server has its words.
@@ -286,6 +307,8 @@ const aPage = (): Page => {
       offers.delete(id);
       const said = copies.length;
       chosen = wordsIn(taken.text);
+      // Chosen, it is wanted again.
+      takenBack.delete(taken.text);
       outAtChoice = store.read().out?.turn;
       taken.use();
       // They changed places: the chosen text is in the field, and what was there is offered.
@@ -350,6 +373,7 @@ const aPage = (): Page => {
     store,
     offers,
     waiting,
+    body: () => held.body,
     end: (): void => {
       panel = null;
       stopReading();
@@ -407,6 +431,7 @@ const CHOOSING = [
   ...['useMine', 'useMine', 'useMine', 'useMine', 'useMine', 'useMine'],
   ...['answerOk', 'answerOk', 'answerOk', 'answerOk', 'answerOk', 'answerOk'],
   ...['askOldRead', 'askOldRead', 'oldReadComes', 'oldReadComes'],
+  ...['writeBack', 'writeBack', 'writeBack'],
 ];
 
 const walk = async (
@@ -456,6 +481,23 @@ const walk = async (
 };
 
 describe('a description’s texts, in any order of what can happen (#2490)', () => {
+  test('a write that waited is not sent once the field is put back to what is on its way (#2607)', async () => {
+    const page = aPage();
+    const step = async (name: string): Promise<void> => {
+      page.steps[name]?.(randomOf(0));
+      await turns();
+    };
+    await step('write');
+    await step('save');
+    await step('write');
+    await step('leave');
+    await step('writeBack');
+    await step('answerOk');
+    expect(page.waiting).toHaveLength(0);
+    expect(page.body()).toBe('stored w1');
+    page.end();
+  });
+
   test.each(PARTS)(
     'none ends without being saved, offered or dropped by the person, and none is saved over one they chose, from seed %d on',
     async (before) => {

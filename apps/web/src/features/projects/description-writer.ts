@@ -322,16 +322,35 @@ export const descriptionWriter = (
     void sendNext();
   };
 
+  /** What waits to be sent for a text: the offers it is to replace, and the writes of every other. */
+  const waitingFor = (id: number): { replaces: readonly number[]; others: readonly Sending[] } => {
+    const { queue } = read();
+    return {
+      replaces: queue.find((each) => each.id === id)?.replaces ?? [],
+      others: queue.filter((each) => each.id !== id),
+    };
+  };
+
+  /** The write on its way holds just these words: what waited for the text is not wanted, and that one takes its place. */
+  const joinOut = (id: number, written: DescriptionText, replaces: readonly number[]): void => {
+    const { out } = read();
+    if (out === null || !sameDescription(out.written, written)) return;
+    const waited = waitingFor(id);
+    set({
+      out: { ...out, replaces: [...out.replaces, ...waited.replaces, ...replaces] },
+      queue: waited.others,
+    });
+  };
+
   const ask = ({ id, written }: UnsavedText, replaces: readonly number[]): void => {
-    const { out, queue } = read();
-    const before = queue.find((each) => each.id === id)?.replaces ?? [];
-    const others = queue.filter((each) => each.id !== id);
-    const all = [...new Set([...before, ...replaces])];
+    const { out } = read();
     if (out?.id === id && sameDescription(out.written, written)) {
-      set({ out: { ...out, replaces: [...out.replaces, ...all] }, queue: others });
+      joinOut(id, written, replaces);
       return;
     }
-    set({ queue: [...others, { id, written, replaces: all }] });
+    const waited = waitingFor(id);
+    const all = [...new Set([...waited.replaces, ...replaces])];
+    set({ queue: [...waited.others, { id, written, replaces: all }] });
     void sendNext();
   };
 
@@ -390,7 +409,11 @@ export const descriptionWriter = (
       else if (text === undefined) {
         const { updatedAt, body } = tools().item;
         add({ written, against: updatedAt, base: body, state: 'field' });
-      } else update(text.id, { written, landed: false });
+      } else {
+        update(text.id, { written, landed: false });
+        // Put back to what is on its way, what waited behind it would be sent over it, unasked for (#2607).
+        joinOut(text.id, written, []);
+      }
     },
     save: (): void => {
       const { texts } = read();

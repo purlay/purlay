@@ -1388,7 +1388,7 @@
       "bounds": [2]
     },
     "packages/db/src/query-columns.ts": {
-      "complexity": [32, 28, 22],
+      "complexity": [31, 28, 22],
       "depth": [6, 5, 5, 5, 4, 4, 4, 4, 4]
     },
     "packages/db/src/session-token-hashing.ts": {

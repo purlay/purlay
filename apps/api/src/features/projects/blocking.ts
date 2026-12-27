@@ -38,6 +38,7 @@ import type { NotificationSink, WrittenNotice } from '../../platform/ports/notif
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
+import { liveItems } from './live-items';
 import { leadIn, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 
@@ -70,7 +71,7 @@ const openBlockersOf = async (
 ): Promise<readonly OpenBlocker[]> =>
   await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
     .leftJoin('projects', 'projects.id', 'blocker.project_id')
     .select([
       'blocker.id',
@@ -142,7 +143,7 @@ export const projectsOfTheSay = async (
   if (seen.state !== 'done' || !reopens) return [seen.project_id];
   const waiting = await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select('blocked.project_id')
     .where('work_item_links.source_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
@@ -162,8 +163,8 @@ export const projectsHeldBackFrom = async (
 ): Promise<readonly (string | null)[]> => {
   const ends = await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
-    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select(['blocker.project_id as from', 'blocked.project_id as to'])
     .where('work_item_links.workspace_id', '=', context.workspaceId)
     .where('work_item_links.kind', '=', 'blocks')
@@ -177,7 +178,7 @@ export const projectsHeldBackFrom = async (
               'blocker.parent_id',
               'in',
               where
-                .selectFrom('work_items as child')
+                .selectFrom(liveItems('child'))
                 .select('child.id')
                 .where('child.parent_id', '=', which.branchOf),
             ),
@@ -320,7 +321,7 @@ const doneDependantsOf = async (
 ): Promise<readonly { readonly project_id: string | null }[]> =>
   await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select('blocked.project_id')
     .where('work_item_links.source_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
@@ -335,17 +336,19 @@ const isLinkedByBlocks = async (transaction: ProjectsTx, itemId: string): Promis
   // One lookup per end, each by the column its index starts with: an `or` of the two reads the table.
   const asBlocker = await transaction
     .selectFrom('work_item_links')
-    .select('id')
-    .where('source_id', '=', itemId)
-    .where('kind', '=', 'blocks')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
+    .select('work_item_links.id')
+    .where('work_item_links.source_id', '=', itemId)
+    .where('work_item_links.kind', '=', 'blocks')
     .limit(1)
     .executeTakeFirst();
   if (asBlocker !== undefined) return true;
   const asBlocked = await transaction
     .selectFrom('work_item_links')
-    .select('id')
-    .where('target_id', '=', itemId)
-    .where('kind', '=', 'blocks')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
+    .select('work_item_links.id')
+    .where('work_item_links.target_id', '=', itemId)
+    .where('work_item_links.kind', '=', 'blocks')
     .limit(1)
     .executeTakeFirst();
   return asBlocked !== undefined;
@@ -367,8 +370,8 @@ export const passHeldBack = async (
   if (ids.length === 0 || permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)) return;
   const links = await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
-    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select(['blocker.project_id as from', 'blocked.project_id as to'])
     .where('work_item_links.source_id', 'in', ids)
     .where('work_item_links.target_id', 'not in', ids)
@@ -440,7 +443,7 @@ export const openDependantsOf = async (
 > =>
   await transaction
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
     .select(['blocked.id', 'blocked.title', 'blocked.assignee_id'])
     .where('work_item_links.source_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
@@ -468,7 +471,7 @@ export const tellUnblocked = async (
     (
       await transaction
         .selectFrom('work_item_links')
-        .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+        .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
         .select('work_item_links.target_id')
         .where(
           'work_item_links.target_id',

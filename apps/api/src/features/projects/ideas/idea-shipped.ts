@@ -22,6 +22,7 @@ import {
   type PROJECTS_ITEM_STATUS_CHANGED,
 } from '@purlay/types';
 import type { FactHandler } from '../../../platform/fact-consumers';
+import { liveItems } from '../live-items';
 import type { ProjectsTx } from '../schema';
 import { tellShipped } from './idea-notices';
 import { worksOf } from './idea-read';
@@ -43,7 +44,7 @@ const ideasReachedBy = async (
     .where('idea_work_items.workspace_id', '=', workspaceId)
     .where('idea_work_items.work_item_id', 'in', (eb) =>
       eb
-        .selectFrom('work_items as below')
+        .selectFrom(liveItems('below'))
         .select('below.id')
         .where('below.workspace_id', '=', workspaceId)
         .where((where) =>
@@ -52,7 +53,7 @@ const ideasReachedBy = async (
             where('below.parent_id', '=', itemId),
             where('below.parent_id', 'in', (children) =>
               children
-                .selectFrom('work_items as child')
+                .selectFrom(liveItems('child'))
                 .select('child.id')
                 .where('child.parent_id', '=', itemId),
             ),

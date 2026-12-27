@@ -9,6 +9,7 @@ import { FOLLOWERS_PER_ITEM_MAX } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { itemNotFound, requireItemId } from './item-row';
+import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
 /** The item of this workspace, its row held for no key update; its title for the notices about it. */
@@ -19,7 +20,7 @@ export const lockItemForFollowers = async (
 ): Promise<{ readonly id: string; readonly title: string }> => {
   requireItemId(itemId);
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['id', 'title'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -84,7 +85,7 @@ export const isFollowing = async (
 ): Promise<boolean> => {
   requireItemId(itemId);
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)

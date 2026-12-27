@@ -99,6 +99,29 @@ const scopeTable = (written: string): ScopeTable => {
   return { table, alias };
 };
 
+/**
+ * The helpers that stand for a table's name in a `from` or a join, each with its table: `liveItems('blocker')` reads as
+ * `'work_items as blocker'` (`features/projects/live-items.ts`, D-508).
+ */
+const TABLE_SOURCES: ReadonlyMap<string, string> = new Map([
+  ['liveItems', 'work_items'],
+  ['liveItemsAndWriters', 'work_items'],
+  ['everyItem', 'work_items'],
+]);
+
+/** The table a `from` or a join names: by a literal, or by one of the helpers above, whose alias is a literal too. */
+const tableNamedBy = (node: ts.Expression | undefined): ScopeTable | undefined => {
+  const written = literalOf(node);
+  if (written !== undefined) return scopeTable(written);
+  if (node === undefined || !ts.isCallExpression(node) || !ts.isIdentifier(node.expression))
+    return undefined;
+  const table = TABLE_SOURCES.get(node.expression.text);
+  if (table === undefined) return undefined;
+  const [given] = node.arguments;
+  const alias = given === undefined ? table : literalOf(given);
+  return alias === undefined ? undefined : { table, alias };
+};
+
 const bindingHasName = (binding: ts.BindingName, name: string): boolean =>
   ts.isIdentifier(binding)
     ? binding.text === name
@@ -234,9 +257,9 @@ const chainOf = (
       root = current.getEnd();
       break;
     }
-    const first = literalOf(current.arguments[0]);
-    if ((ROOT_METHODS.has(method) || JOIN_METHODS.has(method)) && first !== undefined) {
-      tables.push(scopeTable(first));
+    if (ROOT_METHODS.has(method) || JOIN_METHODS.has(method)) {
+      const named = tableNamedBy(current.arguments[0]);
+      if (named !== undefined) tables.push(named);
     }
     root = current.getStart();
     current = unwrap(current.expression.expression);
@@ -302,7 +325,7 @@ const joinOf = (from: ts.CallExpression): Chain | undefined => {
           ts.isCallExpression(owner) &&
           ts.isPropertyAccessExpression(owner.expression) &&
           JOIN_METHODS.has(owner.expression.name.text) &&
-          literalOf(owner.arguments[0]) !== undefined &&
+          tableNamedBy(owner.arguments[0]) !== undefined &&
           owner.arguments[1] === parent
         ) {
           const returned = returnedBody(parent);
@@ -411,8 +434,7 @@ export const scanSource = (file: string, text: string): Scan => {
         } else if (method === 'orderBy') take(node, first, 'orderBy', chain);
         else if (JOIN_METHODS.has(method)) {
           // The joined table is in scope for its own on-clause.
-          const table = literalOf(first);
-          const joined = table === undefined ? undefined : scopeTable(table);
+          const joined = tableNamedBy(first);
           if (second !== undefined && ts.isStringLiteralLike(second)) {
             take(node, second, 'join', chain, joined);
             take(node, third, 'join', chain, joined);

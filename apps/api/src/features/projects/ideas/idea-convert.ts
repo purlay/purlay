@@ -35,6 +35,7 @@ import type { PermissionTable } from '../../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { ITEM_COLUMNS, invalid, toWorkItem } from '../item-row';
+import { liveItems } from '../live-items';
 import { lockWorkspace } from '../lock-order';
 import { languageOf } from '../projects';
 import type { ProjectsTx } from '../schema';
@@ -64,7 +65,7 @@ export interface ConvertAnswer {
 /** The work an idea became, the epic before its sub-items and these in the order they were made. */
 const workOf = async (transaction: ProjectsTx, ideaId: string): Promise<WorkItem[]> => {
   const rows = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(ITEM_COLUMNS)
     .where('id', 'in', (eb) =>
       eb.selectFrom('idea_work_items').select('work_item_id').where('idea_id', '=', ideaId),

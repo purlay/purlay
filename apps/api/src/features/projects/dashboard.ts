@@ -21,6 +21,7 @@ import {
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { hasOpenBlocker } from './blocked';
 import { dayOf } from './dates';
+import { liveItems } from './live-items';
 import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
 import { hashOf, sharedHashes, validatorOf } from './version-hash';
@@ -111,7 +112,7 @@ export const dashboardOf = async (
   // Every task of a project in use, the statements below start from: an item of a type that holds no others. A builder is
   // immutable, so each statement adds to this one without changing it.
   const tasks = executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .where('work_items.workspace_id', '=', context.workspaceId)
@@ -324,7 +325,7 @@ const addStages = async (
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<void> => {
   const stages = await executor
-    .selectFrom('work_items as stage')
+    .selectFrom(liveItems('stage'))
     .innerJoin('projects', 'projects.id', 'stage.project_id')
     .innerJoin('project_types', 'project_types.id', 'stage.type_id')
     .select((eb) => [
@@ -350,8 +351,8 @@ const addStages = async (
     .execute();
   if (stages.length === 0) return;
   const under = await executor
-    .selectFrom('work_items as item')
-    .innerJoin('work_items as parent', 'parent.id', 'item.parent_id')
+    .selectFrom(liveItems('item'))
+    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
     .select((builder) => [
       builder.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>().as('topId'),
@@ -390,11 +391,11 @@ const addLateForStage = async (
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<void> => {
   const late = await executor
-    .selectFrom('work_items as item')
+    .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .innerJoin('work_items as parent', 'parent.id', 'item.parent_id')
-    .innerJoin('work_items as stage', (join) =>
+    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
+    .innerJoin(liveItems('stage'), (join) =>
       join.on((on) =>
         on('stage.id', '=', on.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>()),
       ),
@@ -450,7 +451,7 @@ const addBlocked = async (
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<void> => {
   const blocked = executor
-    .selectFrom('work_items as item')
+    .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
     .select((eb) => [
@@ -502,7 +503,7 @@ const addBlocked = async (
   if (firsts.size === 0) return;
   const blockers = await executor
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
     .leftJoin('projects', 'projects.id', 'blocker.project_id')
     .distinctOn('work_item_links.target_id')
     .select([
@@ -611,7 +612,7 @@ export const dashboardVersion = async (
         .where('workspace_id', '=', workspaceId)
         .as('statuses'),
       eb
-        .selectFrom('work_items')
+        .selectFrom(liveItems())
         .select((inner) =>
           hashOf(inner, inner.ref('id'), [
             inner.ref('project_id'),

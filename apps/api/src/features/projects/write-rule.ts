@@ -12,6 +12,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Uuid } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
 const PROJECT_ARCHIVED_MESSAGE = 'This project is archived: restore it first.';
@@ -55,7 +56,7 @@ export const requireItemInUse = async (
 ): Promise<void> => {
   if (!isUuid(itemId)) return;
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('project_id')
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)

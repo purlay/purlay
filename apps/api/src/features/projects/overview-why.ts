@@ -20,6 +20,7 @@ import {
 } from '@purlay/types';
 import type { Expression } from '@purlay/db';
 import { dayOf } from './dates';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 /** One project's facts beyond the dates, chains apart. */
@@ -68,10 +69,10 @@ const workLeftOf = async (
   readonly tops: ReadonlyMap<string, WorkLeft>;
 }> => {
   const groups = await executor
-    .selectFrom('work_items as item')
+    .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .leftJoin('work_items as parent', 'parent.id', 'item.parent_id')
+    .leftJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .select((builder) => [
       'item.project_id as projectId',
       // The item at the top of its branch: its parent's parent, else its parent; none for an item at the top.
@@ -96,7 +97,7 @@ const workLeftOf = async (
       where.not(
         where.exists(
           where
-            .selectFrom('work_items as kid')
+            .selectFrom(liveItems('kid'))
             .select('kid.id')
             .whereRef('kid.parent_id', '=', 'item.id')
             .where((inner) =>
@@ -160,9 +161,9 @@ export const unestimatedOf = async (
   readonly tops: ReadonlyMap<string, number>;
 }> => {
   const groups = await executor
-    .selectFrom('work_items as item')
+    .selectFrom(liveItems('item'))
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .leftJoin('work_items as parent', 'parent.id', 'item.parent_id')
+    .leftJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .select((builder) => [
       'item.project_id as projectId',
       builder.fn.coalesce('parent.parent_id', 'item.parent_id').as('topId'),
@@ -178,7 +179,7 @@ export const unestimatedOf = async (
       where.not(
         where.exists(
           where
-            .selectFrom('work_items as kid')
+            .selectFrom(liveItems('kid'))
             .select('kid.id')
             .whereRef('kid.parent_id', '=', 'item.id'),
         ),
@@ -189,7 +190,7 @@ export const unestimatedOf = async (
       where.not(
         where.exists(
           where
-            .selectFrom('work_items as up')
+            .selectFrom(liveItems('up'))
             .innerJoin('project_types as upType', 'upType.id', 'up.type_id')
             .select('up.id')
             .whereRef('up.id', '=', 'item.parent_id')
@@ -204,7 +205,7 @@ export const unestimatedOf = async (
               inner.not(
                 inner.exists(
                   inner
-                    .selectFrom('work_items as sibling')
+                    .selectFrom(liveItems('sibling'))
                     .select('sibling.id')
                     .whereRef('sibling.parent_id', '=', 'up.id')
                     .where((deep) =>
@@ -271,8 +272,8 @@ const crossProjectBlockersOf = async (
     .with('crossing', (db) =>
       db
         .selectFrom('work_item_links as link')
-        .innerJoin('work_items as held', 'held.id', 'link.target_id')
-        .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+        .innerJoin(liveItems('held'), 'held.id', 'link.target_id')
+        .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
         .innerJoin('projects as heldProject', 'heldProject.id', 'held.project_id')
         // Work is held, tasks and sub-tasks: a stage waiting is a gate, never counted (`projectHealth`).
         .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')
@@ -313,8 +314,8 @@ const crossProjectBlockersOf = async (
         .onRef('earliest.heldProjectId', '=', 'crossing.heldProjectId')
         .on((on) => on('crossing.dueOn', 'is not distinct from', on.ref('earliest.dueOn'))),
     )
-    .innerJoin('work_items as held', 'held.id', 'crossing.heldId')
-    .innerJoin('work_items as blocker', 'blocker.id', 'crossing.blockerId')
+    .innerJoin(liveItems('held'), 'held.id', 'crossing.heldId')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'crossing.blockerId')
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
     .distinctOn('crossing.heldProjectId')
     .select([
@@ -375,7 +376,7 @@ const firstBlockersOf = async (
 ): Promise<ReadonlyMap<string, BlockerStep>> => {
   const rows = await executor
     .selectFrom('work_item_links as link')
-    .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
     .distinctOn('link.target_id')
     .select([
@@ -416,8 +417,8 @@ export const blockerChainsOf = async (
         .selectFrom((inner) =>
           inner
             .selectFrom('work_item_links as link')
-            .innerJoin('work_items as held', 'held.id', 'link.target_id')
-            .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')
+            .innerJoin(liveItems('held'), 'held.id', 'link.target_id')
+            .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
             .innerJoin('projects', 'projects.id', 'held.project_id')
             // A blocked task or sub-task: a stage waiting on the one before it, as a template makes them, is a gate, not work.
             .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')

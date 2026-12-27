@@ -17,6 +17,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { liveItems } from './live-items';
 import { blockerChainsOf, NOT_WIDENED, unestimatedOf, widenedFactsOf } from './overview-why';
 import { languageOf } from './projects';
 import type { ProjectsDb } from './schema';
@@ -98,7 +99,7 @@ const tallies = async (
   projectId?: string,
 ): Promise<ReadonlyMap<string, Tally>> => {
   const counted = await executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => [
@@ -123,7 +124,7 @@ const tallies = async (
     .$narrowType<{ projectId: string }>()
     .execute();
   const stages = await executor
-    .selectFrom('work_items as stage')
+    .selectFrom(liveItems('stage'))
     .innerJoin('projects', 'projects.id', 'stage.project_id')
     .innerJoin('project_types', 'project_types.id', 'stage.type_id')
     .select([
@@ -144,8 +145,8 @@ const tallies = async (
   // A stage's open work at both levels below it (D-366): an item under it, or under one of its items. One grouped read by the
   // item at the top of each branch, the item's parent when it is one level down, the parent's parent when it is two.
   const openUnder = await executor
-    .selectFrom('work_items as item')
-    .innerJoin('work_items as parent', 'parent.id', 'item.parent_id')
+    .selectFrom(liveItems('item'))
+    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .select((builder) => [
       builder.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>().as('topId'),
       builder.fn.countAll<string>().as('count'),
@@ -157,7 +158,7 @@ const tallies = async (
     .execute();
   const openUnderTop = new Map(openUnder.map((row) => [row.topId, Number(row.count)]));
   const firstDue = await executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .distinctOn('work_items.project_id')
@@ -264,7 +265,7 @@ const sidebarCounts = async (
   context: WorkspaceContext,
 ): Promise<{ readonly noProjectCount: number; readonly myOpenCount: number }> => {
   const counts = await executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => [
@@ -452,7 +453,7 @@ export const overviewVersion = async (
         .where('workspace_id', '=', workspaceId)
         .as('projects'),
       eb
-        .selectFrom('work_items')
+        .selectFrom(liveItems())
         .select((inner) =>
           hashOf(inner, inner.ref('id'), [
             inner.ref('project_id'),

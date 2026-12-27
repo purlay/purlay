@@ -38,6 +38,7 @@ import { dayOf } from './dates';
 import { membersAmong } from './dashboard';
 import { invalid, itemNotFound } from './item-row';
 import { mentionExcerpt, mentionedPeopleIn } from './mention-excerpt';
+import { liveItems } from './live-items';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** Where a text that refers is: an item's description, or a comment on it. */
@@ -74,7 +75,7 @@ export const requireReferable = async (
   // so waiting here on one of them could be a circle (`lock-order.ts`). An item held that way is busy; the writer is told so
   // and sends again.
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('workspace_id', '=', workspaceId)
     .where('id', 'in', fresh)
@@ -83,7 +84,7 @@ export const requireReferable = async (
     .execute();
   if (held.length === fresh.length) return;
   const there = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('workspace_id', '=', workspaceId)
     .where('id', 'in', fresh)
@@ -129,7 +130,7 @@ export const replaceReferences = async (
     ])
     .expression((eb) =>
       eb
-        .selectFrom('work_items')
+        .selectFrom(liveItems())
         .select((select) => [
           'work_items.workspace_id',
           'work_items.id',
@@ -160,7 +161,7 @@ export const referencedItems = async (
   const wanted = [...new Set(ids)];
   if (wanted.length === 0) return [];
   const rows = await database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .leftJoin('project_statuses', 'project_statuses.id', 'work_items.status_id')
     .select([
@@ -226,7 +227,7 @@ const itemsByKeyStart = async (
     .executeTakeFirst();
   if (project === undefined) return [];
   const rows = await database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('project_id', '=', project.id)
     .where('workspace_id', '=', workspaceId)
@@ -260,7 +261,7 @@ export const referenceCandidates = async (
   )
     return await referencedItems(database, context.workspaceId, ids);
   let titled = database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('workspace_id', '=', context.workspaceId)
     .orderBy('id', 'desc')
@@ -328,7 +329,7 @@ export const itemMentionsOf = async (
   query: ItemMentionQuery,
 ): Promise<ItemMentionPage> => {
   const target = await database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('workspace_id', '=', context.workspaceId)
     .where('id', '=', itemId)
@@ -338,7 +339,7 @@ export const itemMentionsOf = async (
   const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
   let lines = database
     .selectFrom('work_item_references as reference')
-    .innerJoin('work_items as source', 'source.id', 'reference.source_item_id')
+    .innerJoin(liveItems('source'), 'source.id', 'reference.source_item_id')
     .leftJoin('projects', 'projects.id', 'source.project_id')
     .leftJoin('work_item_comments as comment', 'comment.id', 'reference.source_comment_id')
     .select([

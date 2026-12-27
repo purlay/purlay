@@ -464,7 +464,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-locks-two-levels-only',
     why: 'a delete or a move locks an item and its children but not their children, so a sub-task written two levels down waits on the delete’s hold of its parent while the cascade waits on it: a deadlock, answered 500 (D-366, design §6.11)',
     file: 'apps/api/src/features/projects/lock-order.ts',
-    find: "        where('work_items.parent_id', '=', holder),\n        where(\n          'work_items.parent_id',\n          'in',\n          where\n            .selectFrom('work_items as child')\n            .select('child.id')\n            .where('child.parent_id', '=', holder),\n        ),\n",
+    find: "        where('work_items.parent_id', '=', holder),\n        where(\n          'work_items.parent_id',\n          'in',\n          where\n            .selectFrom(everyItem('child'))\n            .select('child.id')\n            .where('child.parent_id', '=', holder),\n        ),\n",
     replace: "        where('work_items.parent_id', '=', holder),\n",
     tests: [
       'apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts',

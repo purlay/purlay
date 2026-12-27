@@ -8,6 +8,7 @@
 import { Value } from '@sinclair/typebox/value';
 import { Uuid } from '@purlay/types';
 import type { RecordResolver } from '../../platform/ports/record-ref';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 /** The labels of the records of `type` with these ids (all UUIDs) in the workspace, in one statement. */
@@ -21,7 +22,7 @@ const labels = async (
     case 'work_item':
       return (
         await projects
-          .selectFrom('work_items')
+          .selectFrom(liveItems())
           .select(['id', 'title'])
           .where('workspace_id', '=', workspaceId)
           .where('id', 'in', ids)

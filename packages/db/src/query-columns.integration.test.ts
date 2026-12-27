@@ -27,7 +27,8 @@ afterAll(async () => {
 
 const REPOSITORY = join(import.meta.dir, '..', '..', '..');
 const SOURCE_ROOTS = ['apps/api/src/**/*.ts', 'packages/db/src/**/*.ts'];
-const NOT_QUERIES = /\.test\.ts$|\.d\.ts$|\/testing\/|\/schema\.ts$/;
+// `live-items.ts` is no statement but the source the others start from, each read under its own columns (`TABLE_SOURCES`).
+const NOT_QUERIES = /\.test\.ts$|\.d\.ts$|\/testing\/|\/schema\.ts$|\/live-items\.ts$/;
 
 const sourceFiles = async (): Promise<string[]> => {
   const files: string[] = [];

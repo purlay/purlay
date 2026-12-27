@@ -1076,9 +1076,9 @@
       "waits": [8]
     },
     "apps/web/src/features/projects/project-screen.tsx": {
-      "lines": [1500],
-      "functions": [1100],
-      "complexity": [116, 38]
+      "lines": [1150],
+      "functions": [975],
+      "complexity": [100, 38]
     },
     "apps/web/src/features/projects/project-work.ts": {
       "lines": [675],

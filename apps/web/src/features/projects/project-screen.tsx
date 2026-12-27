@@ -10,7 +10,7 @@
  *
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   filterClauses,
@@ -18,11 +18,9 @@ import {
   type ProjectDetail,
   type ProjectField,
   type ProjectLabel,
-  type ProjectStatus,
   type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
-  type WorkItem,
   type WorkspaceMember,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -32,8 +30,8 @@ import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import { projectItemHref } from '../../router/project-addresses';
-import { Link, useRoute } from '../../router/router-provider';
-import { useWorkToast, requestDetail } from './parts/work-toast';
+import { useRoute } from '../../router/router-provider';
+import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useTabPlace } from '../shell/tab-title';
@@ -41,17 +39,13 @@ import { useWorkspace } from '../shell/workspace';
 import { conflictOf, courseOf } from './conflict';
 import { useOptimisticChanges, type ChangeGuard } from './optimistic-change';
 import { useScreenKeys } from './screen-keys';
-import { WorkGlyph } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
-import { PageTitle, pageTitleClasses } from '../../ui/page-head';
 import { WorkPage, viewRoomClasses } from './parts/work-page';
-import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import { hueOfTone } from './parts/pill';
-import { SkeletonBoard } from './views/board-skeleton';
-import { SkeletonCalendar } from './views/calendar-skeleton';
-import { SkeletonTimeline } from './views/timeline-skeleton';
-import { WorkButton, workButtonClasses } from './parts/work-button';
-import { ProjectCrumbs, ProjectHead, ProjectHeadWaiting } from './project-head';
+import { AddItemRow } from './add-item-row';
+import { RevealCreatedItem, useMadeItem } from './made-item';
+import { EmptyProject, NothingFound } from './project-empty';
+import { ProjectHead, ProjectHeadWaiting } from './project-head';
+import { FailedHead, GoneProject, ProjectError, ViewSkeleton } from './project-states';
+import { ViewRoom } from './views/view-room';
 import { useAssigneeIds, useProgress } from './project-tallies';
 import type { Arrangement, ChangeView, ShownView } from './views/arrangement';
 import { NO_FILTER, filterCountOf, type ToolbarFilter } from './views/filter-menu';
@@ -68,7 +62,6 @@ import { NoProjectHead } from './no-project-head';
 import { FieldManagementProvider } from './fields/field-management';
 import { placeOfValueField } from './fields/field-values';
 import {
-  addContainerWords,
   containerLabel,
   currentStageOf,
   isContainer,
@@ -86,12 +79,9 @@ import {
 } from './project-work';
 import { knownPeople, useCanEditProjects } from './projects-api';
 import { useToday } from './today';
-import { useNewTitle, useCreateItem } from './item-change';
 import { useMissingItem } from './missing-item';
-import { fallbackOrder, kindGlyph, newItemContext, newItemKindOptions } from './new-item-kinds';
+import { fallbackOrder, newItemContext, newItemKindOptions } from './new-item-kinds';
 import { useRememberedChoice } from './parts/remembered-choice';
-import { FieldError } from './parts/work-field';
-import { cn } from '../../ui/cn';
 import type { KnownValues } from './views/more-filters';
 import type { FilterChoices } from './views/more-filters-panel';
 import { listDrag } from './views/manual-order';
@@ -187,206 +177,6 @@ const addressWith = (
   return query === '' ? path : `${path}?${query}`;
 };
 
-/** What the screen looks like while the project comes: its header's lines and indented rows, so nothing moves. */
-/**
- * A project's screen while it loads: the List's rows in their shape (the approved design's skeleton), or on the Board its
- * columns in their statuses' tones once the project's statuses are known (D-392).
- */
-const ProjectSkeleton = ({
-  board,
-  timeline = false,
-  calendar = false,
-}: {
-  readonly board?: readonly ProjectStatus[];
-  /** The Timeline's own: its outline and its scale, a few bars on the lanes (D-398). */
-  readonly timeline?: boolean;
-  /** The Calendar's own: its weekday row and five weeks of days (D-406). */
-  readonly calendar?: boolean;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  if (timeline) return <SkeletonTimeline label={t('projects.timeline.loading')} />;
-  if (calendar) return <SkeletonCalendar label={t('projects.calendar.loading')} />;
-  return board === undefined ? (
-    <SkeletonRows label={t('projects.work.loading')} rows={8} />
-  ) : (
-    <SkeletonBoard
-      label={t('projects.work.loading')}
-      hues={board.map((status) => hueOfTone(status.tone))}
-      wipRow={board.some((status) => status.wipLimit !== null)}
-    />
-  );
-};
-
-/**
- * The head of a project that could not be read (addendum Q11): its crumb back to Projects, and the title's place left empty —
- * no skeleton bars over an error, which would say something is still coming. The error and Retry are the view's.
- */
-const FailedHead = (): React.JSX.Element => (
-  <div data-head-place="">
-    <ProjectCrumbs />
-    {/* The title's height, empty, so the view switch and the error stand where they will. */}
-    <div aria-hidden="true" className={cn(pageTitleClasses, 'invisible')}>
-      {'\u00a0'}
-    </div>
-  </div>
-);
-
-/** Reveal a created item after its lazy view has mounted and received the refreshed rows. */
-const RevealCreatedItem = ({
-  item,
-  showItem,
-  clear,
-}: {
-  readonly item: WorkItem;
-  readonly showItem: { readonly current: ((id: string, parentId: string | null) => void) | null };
-  readonly clear: (item: null) => void;
-}): null => {
-  useEffect(() => {
-    showItem.current?.(item.id, item.parentId);
-    clear(null);
-  }, [item, showItem, clear]);
-  return null;
-};
-
-/**
- * A new item at the project's top (approved design's add row, editing): a type, a title and Enter, the row appearing when the
- * server has made it; Escape closes it. The type is chosen at its start where the person may make more than one (a task, a
- * bug; a stage or an epic for the lead or an admin), and is what is sent.
- */
-const NewItem = ({
-  projectId,
-  stage,
-  types,
-  typeId,
-  onType,
-  onClose,
-  onMade,
-}: {
-  /** None for an item in no project, which is sent with no project and no type. */
-  readonly projectId: string | null;
-  /** The current stage, where a task is put (G0c UX-H4); none in a project without an open stage. */
-  readonly stage: SnapshotItem | undefined;
-  /** The types the person may make here, in the project's order. */
-  readonly types: ProjectDetail['types'];
-  readonly typeId: string;
-  readonly onType: (typeId: string) => void;
-  readonly onClose: () => void;
-  /** What follows a made item: the items read again, the item shown where it landed and said. */
-  readonly onMade: (item: WorkItem) => Promise<void>;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const describe = useDescribeFailure();
-  const title = useNewTitle(t);
-  const reasonId = useId();
-  // How many of its items are on their way: the row stays open to the next title meanwhile.
-  const { saving, create } = useCreateItem(title);
-  const input = useRef<HTMLInputElement>(null);
-  // Where the focus was as the row opened (New item's button, a List row C was pressed on): Escape gives it back, as the row's
-  // field going takes it from the page otherwise.
-  const [opener] = useState(() => document.activeElement);
-  const type = types.find((each) => each.id === typeId);
-  const glyph = type === undefined ? 'task' : kindGlyph(type);
-  // A stage goes at the top; anything else into the current stage, said at the row's end.
-  const into = type?.contains === true ? undefined : stage;
-  const said = title.reason !== null;
-  return (
-    <div className="mt-4">
-      <form
-        className={cn(
-          'flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-3',
-          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
-        )}
-        onSubmit={(event) => {
-          event.preventDefault();
-          create(
-            (asked) =>
-              projectId === null
-                ? { title: asked }
-                : {
-                    title: asked,
-                    projectId,
-                    typeId,
-                    ...(into === undefined ? {} : { parentId: into.id }),
-                  },
-            {
-              failed: (failure) => ({
-                tone: 'error',
-                message: `${t('projects.items.new.failed')} ${describe(failure)}`,
-                ...requestDetail(t, failure),
-              }),
-              made: onMade,
-            },
-          );
-        }}
-      >
-        {types.length > 1 ? (
-          <WorkMenu
-            align="start"
-            label={t('projects.work.newItem.type')}
-            trigger={
-              <WorkButton
-                tier="ghost"
-                height="small"
-                glyph={glyph}
-                aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
-              >
-                {type?.name}
-                <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
-              </WorkButton>
-            }
-          >
-            <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
-            {types.map((each) => (
-              <WorkMenuChoice
-                key={each.id}
-                checked={each.id === typeId}
-                mark={<WorkGlyph name={kindGlyph(each)} className="text-ink-tertiary" />}
-                onSelect={() => {
-                  onType(each.id);
-                  input.current?.focus();
-                }}
-              >
-                {each.name}
-              </WorkMenuChoice>
-            ))}
-          </WorkMenu>
-        ) : (
-          <WorkGlyph name={glyph} className="ml-5 text-ink-tertiary" />
-        )}
-        <label className="min-w-0 flex-1">
-          <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
-          <input
-            ref={input}
-            // The add row opens to be typed in: the person asked for it with New item or Add stage.
-            autoFocus
-            value={title.title}
-            autoComplete="off"
-            aria-busy={saving > 0}
-            placeholder={t('projects.work.newItem.placeholder')}
-            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
-            onChange={(event) => {
-              title.change(event.target.value);
-            }}
-            onPaste={title.paste}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
-              onClose();
-              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-            }}
-            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
-          />
-        </label>
-        {into === undefined ? null : (
-          <span className="max-w-1/3 shrink-0 truncate pr-3 text-fine-loose text-ink-tertiary">
-            {t('projects.work.newItem.inStage', { stage: into.title })}
-          </span>
-        )}
-      </form>
-      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
-    </div>
-  );
-};
-
 /** What a project's screen draws from: the project, as its route answers it or as the items in no project are drawn. */
 interface ProjectRead extends Pick<UseQueryResult<ProjectDetail>, 'data' | 'error' | 'isError'> {
   readonly refetch: () => Promise<unknown>;
@@ -414,7 +204,7 @@ const WorkScreen = ({
   readonly useSource: (projectId: string) => ProjectSource;
   readonly noProject?: boolean;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { project, snapshot } = useSource(projectId);
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
@@ -457,7 +247,6 @@ const WorkScreen = ({
   const foldGroups = useRef<((fold: boolean) => void) | null>(null);
   const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
   const showItem = useRef<((itemId: string, parentId: string | null) => void) | null>(null);
-  const [createdItem, setCreatedItem] = useState<WorkItem | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -1095,28 +884,7 @@ const WorkScreen = ({
     go({ [ITEM_PARAM]: null }, true);
   }, [missing, show, t, go]);
 
-  /**
-   * An item New item made (G1.4): the items read again, then the item shown where it landed — its stage opened, its row scrolled
-   * to, the focus left in the add line for the next title — and said, with Open, as a row far down a long stage is out of sight.
-   */
-  const madeHere = useCallback(
-    async (item: WorkItem): Promise<void> => {
-      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-      setCreatedItem(item);
-      show({
-        glyph: 'check',
-        message:
-          item.number === null || shape === undefined || noProject
-            ? t('projects.work.addedTitled', { title: item.title })
-            : t('projects.work.added', { key: itemKeyOf(shape.key, item.number) }),
-        actionLabel: t('projects.newProject.open'),
-        onAction: (): void => {
-          actions.open(item.id);
-        },
-      });
-    },
-    [client, workspace.id, show, t, shape, noProject, actions],
-  );
+  const madeItem = useMadeItem({ project: shape, noProject, open: actions.open });
 
   const closePanel = useCallback((): void => {
     const was = openId;
@@ -1261,21 +1029,7 @@ const WorkScreen = ({
 
   const failure = project.error ?? snapshot.error;
   if (failure !== null && failureKey(codeOf(failure)) === 'failure.gone') {
-    return (
-      <WorkPage title={t('projects.work.gone.title')}>
-        <div data-screen="project" className="flex flex-col items-start gap-3">
-          <PageTitle barred>{t('projects.work.gone.title')}</PageTitle>
-          <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
-          <Link
-            to="projectsOverview"
-            params={{ slug: workspace.slug }}
-            className={workButtonClasses('secondary')}
-          >
-            {t('projects.work.backToOverview')}
-          </Link>
-        </div>
-      </WorkPage>
-    );
+    return <GoneProject />;
   }
   const retry = (): void => {
     void project.refetch();
@@ -1290,28 +1044,13 @@ const WorkScreen = ({
           <FailedHead />
           <ViewBar {...views.bar} />
           {viewRow}
-          <WorkError
-            className="mt-6"
-            title={t('projects.work.error.title')}
-            body={describe(project.error)}
-            failure={project.error}
-            retryLabel={t('common.retry')}
-            onRetry={retry}
-          />
+          <ProjectError failure={project.error} onRetry={retry} />
         </div>
       </WorkPage>
     );
   }
 
-  // The Board's skeleton is its columns, in the statuses' tones, as soon as the project says what they are.
-  const boardSkeleton =
-    shape !== undefined && view.id === 'board'
-      ? { board: shape.statuses }
-      : view.id === 'timeline'
-        ? { timeline: true }
-        : view.id === 'calendar'
-          ? { calendar: true }
-          : {};
+  const skeleton = <ViewSkeleton kind={view.id} statuses={shape?.statuses} />;
   // The views' bar, the toolbar and a view's unsaved changes: drawn while the project loads as once it has, in the same places.
   const viewsTop = (
     <>
@@ -1341,9 +1080,7 @@ const WorkScreen = ({
           <ProjectHeadWaiting health={!noProject} projectId={projectId} />
           {viewsTop}
           {noProject ? null : <SummaryStripWaiting board={view.id === 'board'} />}
-          <div className={viewRoomClasses}>
-            <ProjectSkeleton {...boardSkeleton} />
-          </div>
+          <div className={viewRoomClasses}>{skeleton}</div>
         </div>
       </WorkPage>
     );
@@ -1352,21 +1089,8 @@ const WorkScreen = ({
   const View = componentOf<ProjectViewProps>(view);
   const overriddenItem =
     overriding === null ? undefined : allItems?.find((each) => each.id === overriding.itemId);
-  // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
-  const emptyBody = !rights.edit
-    ? t('projects.list.emptyBodyRead')
-    : containerType === undefined
-      ? t('projects.list.emptyBodyItems')
-      : containerType.glyph === 'stage'
-        ? t('projects.list.emptyBody')
-        : t('projects.list.emptyBodyContainer', {
-            // Lower-cased mid-sentence where the language writes it so, as the button's words are (`addContainerWords`).
-            type: locale.startsWith('en')
-              ? containerType.name.toLocaleLowerCase('en')
-              : containerType.name,
-          });
-  const addContainerLabel =
-    containerType === undefined ? null : addContainerWords(t, locale, containerType);
+  const nothingFound =
+    work?.items.length === 0 && (query.trim() !== '' || filterCountOf(views.state) > 0);
 
   return (
     <FieldManagementProvider
@@ -1466,7 +1190,7 @@ const WorkScreen = ({
             />
           )}
           {adding !== null && rights.edit && (
-            <NewItem
+            <AddItemRow
               projectId={noProject ? null : projectId}
               stage={noProject ? undefined : currentStage}
               types={addTypes}
@@ -1475,134 +1199,60 @@ const WorkScreen = ({
               onClose={() => {
                 setAdding(null);
               }}
-              onMade={madeHere}
+              onMade={madeItem.made}
             />
           )}
-          <div className={viewRoomClasses}>
-            {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
-            <div
-              ref={motion.layer}
-              data-view-layer=""
-              aria-hidden="true"
-              inert
-              className="pointer-events-none absolute inset-x-0 top-0 z-raised"
-            />
-            <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
-              {views.pending ? (
-                <ProjectSkeleton {...boardSkeleton} />
-              ) : snapshot.isError || work === null || allItems === undefined ? (
-                <WorkError
-                  className="mt-6"
-                  title={t('projects.work.error.title')}
-                  body={describe(snapshot.error)}
-                  failure={snapshot.error}
-                  retryLabel={t('common.retry')}
-                  onRetry={retry}
+          <ViewRoom motion={motion}>
+            {views.pending ? (
+              skeleton
+            ) : snapshot.isError || work === null || allItems === undefined ? (
+              <ProjectError failure={snapshot.error} onRetry={retry} />
+            ) : allItems.length === 0 && adding === null ? (
+              <EmptyProject
+                name={shape.name}
+                noProject={noProject}
+                editable={rights.edit}
+                container={containerType}
+                onNewItem={
+                  newItemType === undefined
+                    ? undefined
+                    : (): void => {
+                        setNewItemDialog(newItemType.id);
+                      }
+                }
+                onAddContainer={setAdding}
+              />
+            ) : nothingFound ? (
+              <NothingFound
+                query={query}
+                filter={views.state}
+                onClearSearch={() => {
+                  setQuery('');
+                }}
+                onClearFilter={() => {
+                  changeView(NO_FILTER);
+                }}
+              />
+            ) : (
+              <Suspense fallback={skeleton}>
+                <View
+                  work={work}
+                  view={shown}
+                  actions={actions}
+                  items={work.items}
+                  label={shape.name}
                 />
-              ) : allItems.length === 0 && adding === null ? (
-                <WorkState
-                  className="mt-6"
-                  glyph="projects"
-                  title={
-                    noProject
-                      ? t('projects.items.empty.all')
-                      : t('projects.list.emptyTitle', { name: shape.name })
-                  }
-                  body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
-                  {...(newItemType === undefined
-                    ? {}
-                    : {
-                        actions: (
-                          <>
-                            <WorkButton
-                              tier="primary"
-                              glyph="plus"
-                              press="grown"
-                              onClick={() => {
-                                setNewItemDialog(newItemType.id);
-                              }}
-                            >
-                              {t('projects.toolbar.newItem')}
-                            </WorkButton>
-                            {containerType === undefined || addContainerLabel === null ? null : (
-                              <WorkButton
-                                glyph="flag"
-                                press="grown"
-                                onClick={() => {
-                                  setAdding(containerType.id);
-                                }}
-                              >
-                                {addContainerLabel}
-                              </WorkButton>
-                            )}
-                          </>
-                        ),
-                      })}
-                />
-              ) : query.trim() !== '' && work.items.length === 0 ? (
-                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                  {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery('');
-                    }}
-                    className="font-medium text-accent-text hover:underline"
-                  >
-                    {t('projects.toolbar.clearSearch')}
-                  </button>
-                </p>
-              ) : filter.blocked === true &&
-                filterCountOf(views.state) === 1 &&
-                work.items.length === 0 ? (
-                // Blocked only, and nothing waits on open work (G2 design §3.3).
-                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                  {t('projects.filter.blockedEmpty')}{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      changeView(NO_FILTER);
-                    }}
-                    className="font-medium text-accent-text hover:underline"
-                  >
-                    {t('projects.filter.showAll')}
-                  </button>
-                </p>
-              ) : filterCountOf(views.state) > 0 && work.items.length === 0 ? (
-                // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
-                <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-                  {t('projects.toolbar.noFilterMatch')}{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      changeView(NO_FILTER);
-                    }}
-                    className="font-medium text-accent-text hover:underline"
-                  >
-                    {t('projects.toolbar.clearFilter')}
-                  </button>
-                </p>
-              ) : (
-                <Suspense fallback={<ProjectSkeleton {...boardSkeleton} />}>
-                  <View
-                    work={work}
-                    view={shown}
-                    actions={actions}
-                    items={work.items}
-                    label={shape.name}
-                  />
-                  {createdItem !== null &&
-                    work.items.some((item) => item.id === createdItem.id) && (
-                      <RevealCreatedItem
-                        item={createdItem}
-                        showItem={showItem}
-                        clear={setCreatedItem}
-                      />
-                    )}
-                </Suspense>
-              )}
-            </div>
-          </div>
+                {madeItem.item !== null &&
+                  work.items.some((item) => item.id === madeItem.item?.id) && (
+                    <RevealCreatedItem
+                      item={madeItem.item}
+                      showItem={showItem}
+                      onShown={madeItem.shown}
+                    />
+                  )}
+              </Suspense>
+            )}
+          </ViewRoom>
           <VisuallyHidden>
             <span role="status">{said}</span>
           </VisuallyHidden>

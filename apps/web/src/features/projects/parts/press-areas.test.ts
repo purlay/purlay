@@ -25,7 +25,7 @@ const DRAWN_AS_IS: Readonly<Record<string, { readonly count: number; readonly wh
     count: 2,
     why: 'the List’s stage cells: its own PRs',
   },
-  'features/projects/project-screen.tsx': {
+  'features/projects/add-item-row.tsx': {
     count: 1,
     why: 'the List’s add row’s kind picker: its own PRs',
   },

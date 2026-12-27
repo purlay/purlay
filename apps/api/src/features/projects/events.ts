@@ -29,6 +29,7 @@ import {
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { projectFactsOf, workspaceFactsOf } from './overview';
+import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
 /** What a write did to a project, which says why its health moved when it got better. */
@@ -324,7 +325,7 @@ const firstOverdueItem = async (
   day: string,
 ): Promise<string | null> => {
   const row = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select('work_items.id')
     .where('work_items.project_id', '=', projectId)
@@ -360,7 +361,7 @@ const subjectsOf = async (
   ];
   if (refs.length === 0) return known;
   const items = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['id', 'number'])
     .where('workspace_id', '=', project.workspaceId)
     .where('project_id', '=', project.id)

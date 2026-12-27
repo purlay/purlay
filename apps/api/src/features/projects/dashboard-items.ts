@@ -24,6 +24,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { blockedOf, hasOpenBlocker } from './blocked';
 import { kindsOf, membersAmong } from './dashboard';
 import { dayOf } from './dates';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 /** The day an undated task sorts as: after every real one. */
@@ -98,7 +99,7 @@ export const dashboardItemsOf = async (
   const kindOf = kindsOf(statuses);
 
   let select = executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .innerJoin('project_statuses', 'project_statuses.id', 'work_items.status_id')
@@ -220,7 +221,7 @@ const finishedPage = async (
   const { since } = dashboardWindow(today);
   // The day is worked out in a read of its own, so the zone is one parameter and the order and cursor read a column.
   const moments = executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .innerJoin('project_statuses', 'project_statuses.id', 'work_items.status_id')

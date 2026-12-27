@@ -49,6 +49,7 @@ import { fieldsOfProject } from './fields';
 import { storedValue } from './item-fields';
 import { labelsOfProject } from './labels';
 import { linkedItemsOf } from './links';
+import { liveItems, liveItemsAndWriters } from './live-items';
 import { rowHash } from './row-hash';
 import type { ProjectsTx } from './schema';
 
@@ -120,7 +121,7 @@ export const projectSnapshot = async (
   // few milliseconds at the cap (design §6.23); two different contents meeting on one sum is a chance of one in 2^64. Each hash
   // is seeded by its row's id (`rowHash`): unseeded, two items that trade a rank, a title or an assignee sum alike.
   const hashed = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItemsAndWriters())
     .select((builder) => [
       builder.fn.countAll<string>().as('rows'),
       builder.fn
@@ -133,7 +134,7 @@ export const projectSnapshot = async (
             // an earlier change of the same values by the same person was stamped with (D-457 point 6).
             // Never sent. Every writer of an item's row today changes a column the snapshot sends too; one that did not would
             // answer 200 once more than it needs to, never 304 over a change. A save of what the item holds writes nothing.
-            rowWriter(builder, 'work_items'),
+            builder.ref('work_items.row_writer'),
           ]),
         )
         .as('sum'),
@@ -232,7 +233,7 @@ export const projectSnapshot = async (
     .slice(0, 32);
   if (held(validator)) return { unchanged: true, validator };
   const rows = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(SNAPSHOT_COLUMNS)
     .where('project_id', '=', projectId)
     .orderBy('id')
@@ -406,16 +407,18 @@ const linksOf = async (
   projectId: string,
 ): Promise<readonly WorkItemLink[]> => {
   // Every link with an end in the project: its items' links by each end's index, `(source_id, kind)` and `(target_id, kind)`,
-  // each once (`UNION`). One `IN` of either end would read the whole table.
+  // each once (`UNION`). One `IN` of either end would read the whole table. A link to an item in the trash is none.
   const touching = transaction
-    .selectFrom('work_items as mine')
+    .selectFrom(liveItems('mine'))
     .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
+    .innerJoin(liveItems('other'), 'other.id', 'link.target_id')
     .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
     .where('mine.project_id', '=', projectId)
     .union(
       transaction
-        .selectFrom('work_items as mine')
+        .selectFrom(liveItems('mine'))
         .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
+        .innerJoin(liveItems('other'), 'other.id', 'link.source_id')
         .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
         .where('mine.project_id', '=', projectId),
     );
@@ -445,14 +448,16 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
       (cte) => cte('touching').materialized(),
       (db) =>
         db
-          .selectFrom('work_items as mine')
+          .selectFrom(liveItems('mine'))
           .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
+          .innerJoin(liveItems('other'), 'other.id', 'link.target_id')
           .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
           .where('mine.project_id', '=', projectId)
           .union(
             db
-              .selectFrom('work_items as mine')
+              .selectFrom(liveItems('mine'))
               .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
+              .innerJoin(liveItems('other'), 'other.id', 'link.source_id')
               .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
               .where('mine.project_id', '=', projectId),
           ),
@@ -474,7 +479,7 @@ const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<
         )
         .as('sum'),
       eb
-        .selectFrom('work_items as far')
+        .selectFrom(liveItems('far'))
         .leftJoin('projects', 'projects.id', 'far.project_id')
         .select((inner) =>
           inner.fn

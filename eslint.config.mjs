@@ -4,9 +4,11 @@ import compat from 'eslint-plugin-compat';
 import { includeIgnoreFile } from '@eslint/compat';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { readFileSync } from 'node:fs';
+import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
+import { liveItemsRule } from './scripts/live-items.mjs';
 import { reachPatterns } from './scripts/module-reach.mjs';
 import { clockWait, readList, sizeCeiling, TESTS } from './scripts/size-ceilings.mjs';
 import { CORE_IMPORTS_OF_MODULES, webFences, webModuleIds } from './scripts/web-fences.mjs';
@@ -296,6 +298,11 @@ const purlay = {
   rules: {
     'size-ceiling': sizeCeiling(readList()),
     'clock-wait': clockWait(readList()),
+    'live-items': liveItemsRule((filename) =>
+      relative(import.meta.dirname, filename)
+        .split(sep)
+        .join('/'),
+    ),
     'accountable-disable': {
       meta: { type: 'problem', schema: [] },
       create(context) {
@@ -822,6 +829,7 @@ export default defineConfig([
       'eslint.config.mjs',
       'scripts/clock-waits.mjs',
       'scripts/feature-fences.mjs',
+      'scripts/live-items.mjs',
       'scripts/module-reach.mjs',
       'scripts/size-ceilings.mjs',
       'scripts/web-fences.mjs',
@@ -943,6 +951,12 @@ export default defineConfig([
     files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
     ignores: [...TESTS.files, 'packages/tokens/src/generated/**'],
     rules: { 'purlay/size-ceiling': 'error' },
+  },
+  // An item in the trash keeps its row: a query says whether it reads those too, and never by the table's name alone (D-508).
+  {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: TESTS.files,
+    rules: { 'purlay/live-items': 'error' },
   },
   // A test waits for an event or moves a fake clock; it does not wait on the machine's clock, nor fail by it (D-498). What did
   // when the rule came is in the same list, and its number only goes down. The files that measure the browser are left out.

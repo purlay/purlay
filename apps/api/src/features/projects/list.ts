@@ -21,6 +21,7 @@ import {
   toWorkItem,
   type ItemRow,
 } from './item-row';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 /** Where a page in due order goes on from: the day (`null` for an undated item) and the id of the last item of the one before. */
@@ -77,7 +78,7 @@ export const workItemPage = async (
     throw invalid('after', 'Only a list in due order goes on from `after`.');
   const limit = limitOf(query);
   let statement = executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(ITEM_COLUMNS)
     .where('workspace_id', '=', context.workspaceId)
     .limit(limit + 1);
@@ -203,7 +204,7 @@ export const workItemOf = async (
 ): Promise<WorkItem> => {
   requireItemId(itemId);
   const row = await executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(ITEM_COLUMNS)
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)

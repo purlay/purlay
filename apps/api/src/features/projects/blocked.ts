@@ -5,6 +5,7 @@
  */
 import { expressionBuilder, type Expression, type SqlBool } from '@purlay/db';
 import { itemKeyOf, type BlockedBy } from '@purlay/types';
+import { liveItems } from './live-items';
 import type { ProjectsDb, ProjectsSchema } from './schema';
 
 // Its own builder, over the tables alone: the queries it is used in name the item's table each their own way (`item`, a join).
@@ -15,7 +16,7 @@ export const hasOpenBlocker = (item: Expression<string>): Expression<SqlBool> =>
   where.exists(
     where
       .selectFrom('work_item_links')
-      .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+      .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
       .select('work_item_links.id')
       .where('work_item_links.target_id', '=', item)
       .where('work_item_links.kind', '=', 'blocks')
@@ -33,7 +34,7 @@ export const blockedOf = async (
   if (ids.length === 0) return {};
   const rows = await executor
     .selectFrom('work_item_links')
-    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
     .leftJoin('projects', 'projects.id', 'blocker.project_id')
     .select([
       'work_item_links.target_id',

@@ -98,6 +98,44 @@ export const namedInWorkspaceWhere = <T extends keyof Database>(
 ): RawBuilder<unknown> =>
   sql`select ${sql.ref(column)} from ${sql.table(table)} where workspace_id = ${scope.workspaceId} and ${sql.ref(where.column)} = ${where.value}`;
 
+/** Rows a module holds back from its workspace's export: those of `table` whose column `marked` is set. */
+interface HeldBack {
+  readonly table: keyof Database;
+  readonly marked: string;
+}
+
+/** That none of the `columns` of `table`'s row names a row held back; a table's own `id` is one such column. */
+const namesNoneOf = (
+  table: keyof Database,
+  columns: readonly string[],
+  heldBack: HeldBack,
+): RawBuilder<unknown> =>
+  sql`not exists (select 1 from ${sql.table(heldBack.table)} as held_back where held_back.${sql.ref(heldBack.marked)} is not null and held_back.id in (${sql.join(
+    columns.map((column) => sql.ref(`${table}.${column}`)),
+  )}))`;
+
+/** `inWorkspace`, besides the rows held back and those that hang off one: each of the `columns` names a row of `heldBack.table`. */
+export const inWorkspaceBesides =
+  <T extends keyof Database>(
+    table: T,
+    columns: readonly (keyof Database[T] & string)[],
+    heldBack: HeldBack,
+  ) =>
+  (scope: Scope): Bounds => ({
+    where: sql`workspace_id = ${scope.workspaceId} and ${namesNoneOf(table, columns, heldBack)}`,
+    order: 'id',
+  });
+
+/** `namedInWorkspace` over the rows `inWorkspaceBesides` bounds the same table to. */
+export const namedInWorkspaceBesides = <T extends keyof Database>(
+  table: T,
+  column: keyof Database[T] & string,
+  scope: Scope,
+  columns: readonly (keyof Database[T] & string)[],
+  heldBack: HeldBack,
+): RawBuilder<unknown> =>
+  sql`select ${sql.ref(column)} from ${sql.table(table)} where workspace_id = ${scope.workspaceId} and ${namesNoneOf(table, columns, heldBack)}`;
+
 /** Describes one table, its columns held to the schema's, and how it is bounded. */
 export const tableExport = <T extends keyof Database>(
   name: T,

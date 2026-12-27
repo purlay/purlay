@@ -2,21 +2,16 @@
  * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
  * statuses, every work item and the links between them (plan G2), the projects' recorded changes (D-375), their shared views (D-377), and the workspace's own templates, whole — they are the team's, so nothing of them is a
  * person's own state to leave out. The people they name (who made or last changed an item, who made a project, who it was given to, who leads
- * it, who saved a template) are named in the export's people, so a reader can say who each one is.
+ * it, who saved a template) are named in the export's people, so a reader can say who each one is. What is in the trash is left out.
  */
-import type { RawBuilder } from '@purlay/db';
 import {
   inWorkspace,
   inWorkspaceWhere,
-  namedInWorkspace,
-  namedInWorkspaceWhere,
   tableExport,
   type ExportContribution,
-  type Scope,
 } from '../../modules/export/catalogue';
-
-/** A project's shared views are the workspace's; a personal one is its maker's alone. */
-const SHARED = 'shared';
+import { ofItemsInUse } from './export-in-use';
+import { OWN_SET, peopleOfProjects, SHARED } from './export-people';
 
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
@@ -101,13 +96,13 @@ const tables = [
       completed_at: 'export',
       comment_count: 'export',
       due_on: 'export',
-      // Of an item in the trash alone (D-508).
+      // Of an item in the trash alone, which is left out.
       deleted_at: 'omit',
       deleted_by: 'omit',
       deletion_id: 'omit',
       deleted_from_parent_id: 'omit',
     },
-    inWorkspace,
+    ofItemsInUse('work_items', 'id'),
   ),
   tableExport(
     'work_item_comments',
@@ -121,7 +116,7 @@ const tables = [
       created_at: 'export',
       edited_at: 'export',
     },
-    inWorkspace,
+    ofItemsInUse('work_item_comments', 'item_id'),
   ),
   tableExport(
     'work_item_followers',
@@ -131,7 +126,10 @@ const tables = [
       user_id: 'export',
       created_at: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'item_id, user_id' }),
+    (scope) => ({
+      ...ofItemsInUse('work_item_followers', 'item_id')(scope),
+      order: 'item_id, user_id',
+    }),
   ),
   // The links between items, blocking or related (plan G2): the work's, as its items are.
   tableExport(
@@ -145,7 +143,7 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
     },
-    inWorkspace,
+    ofItemsInUse('work_item_links', 'source_id', 'target_id'),
   ),
   // A project's labels and the labels its items wear (D-439): the work's, as its items are.
   tableExport(
@@ -173,7 +171,10 @@ const tables = [
       label_id: 'export',
       position: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, position' }),
+    (scope) => ({
+      ...ofItemsInUse('work_item_labels', 'work_item_id')(scope),
+      order: 'work_item_id, position',
+    }),
   ),
   // A project's fields, their options and the values its items hold (D-457): the work's, as its items are. The fields before
   // their options, both before the values that name them.
@@ -225,7 +226,10 @@ const tables = [
       date_value: 'export',
       user_id: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, field_id' }),
+    (scope) => ({
+      ...ofItemsInUse('work_item_field_values', 'work_item_id')(scope),
+      order: 'work_item_id, field_id',
+    }),
   ),
   tableExport(
     'work_item_field_choices',
@@ -238,7 +242,10 @@ const tables = [
       option_id: 'export',
       position: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id, field_id, position' }),
+    (scope) => ({
+      ...ofItemsInUse('work_item_field_choices', 'work_item_id')(scope),
+      order: 'work_item_id, field_id, position',
+    }),
   ),
   tableExport(
     'project_events',
@@ -386,7 +393,10 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'idea_id, work_item_id' }),
+    (scope) => ({
+      ...ofItemsInUse('idea_work_items', 'work_item_id')(scope),
+      order: 'idea_id, work_item_id',
+    }),
   ),
   // The GitHub issue or pull request each item points at (D-454): the work's record, as its items are.
   tableExport(
@@ -405,7 +415,10 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
     },
-    (scope) => ({ ...inWorkspace(scope), order: 'work_item_id' }),
+    (scope) => ({
+      ...ofItemsInUse('work_item_github_links', 'work_item_id')(scope),
+      order: 'work_item_id',
+    }),
   ),
 ] as const;
 
@@ -431,16 +444,6 @@ const IDEA_TABLES = [
   'idea_work_items',
 ] as const;
 
-const OWN_SET = [
-  'projects',
-  'project_types',
-  'project_statuses',
-  'work_items',
-  'work_item_comments',
-  'work_item_followers',
-  'project_templates',
-] as const;
-
 export const projectsExport = {
   id: 'projects',
   tables,
@@ -458,60 +461,7 @@ export const projectsExport = {
     ...FIELD_TABLES,
     ...GITHUB_TABLES,
   ],
-  people: (scope: Scope): RawBuilder<unknown>[] =>
-    OWN_SET.some((table) => scope.absent?.includes(table) === true)
-      ? []
-      : [
-          namedInWorkspace('work_items', 'created_by', scope),
-          namedInWorkspace('work_items', 'assignee_id', scope),
-          namedInWorkspace('work_items', 'updated_by', scope),
-          namedInWorkspace('projects', 'lead_id', scope),
-          namedInWorkspace('projects', 'created_by', scope),
-          namedInWorkspace('project_templates', 'created_by', scope),
-          namedInWorkspace('work_item_comments', 'author_id', scope),
-          namedInWorkspace('work_item_followers', 'user_id', scope),
-          // A database at `projects/0018` has no log yet: it alone is left out of the people then.
-          ...(scope.absent?.includes('project_events') === true
-            ? []
-            : [namedInWorkspace('project_events', 'actor_id', scope)]),
-          ...(scope.absent?.includes('project_saved_views') === true
-            ? []
-            : [
-                namedInWorkspaceWhere('project_saved_views', 'created_by', scope, {
-                  column: 'visibility',
-                  value: SHARED,
-                }),
-              ]),
-          ...(scope.absent?.includes('work_item_links') === true
-            ? []
-            : [namedInWorkspace('work_item_links', 'created_by', scope)]),
-          ...(scope.absent?.includes('project_labels') === true
-            ? []
-            : [namedInWorkspace('project_labels', 'created_by', scope)]),
-          // Who made a field, and the people a person field names (D-457).
-          ...(scope.absent?.includes('project_fields') === true
-            ? []
-            : [
-                namedInWorkspace('project_fields', 'created_by', scope),
-                namedInWorkspace('work_item_field_values', 'user_id', scope),
-              ]),
-          ...(scope.absent?.includes('ideas') === true
-            ? []
-            : [
-                namedInWorkspace('ideas', 'author_id', scope),
-                namedInWorkspace('ideas', 'scored_by', scope),
-                namedInWorkspace('ideas', 'decided_by', scope),
-                namedInWorkspace('idea_votes', 'user_id', scope),
-                namedInWorkspace('idea_followers', 'user_id', scope),
-                namedInWorkspace('idea_notes', 'author_id', scope),
-                namedInWorkspace('idea_events', 'actor_id', scope),
-                namedInWorkspace('idea_work_items', 'created_by', scope),
-              ]),
-          // Who opened or linked an item's GitHub issue (D-454).
-          ...(scope.absent?.includes('work_item_github_links') === true
-            ? []
-            : [namedInWorkspace('work_item_github_links', 'created_by', scope)]),
-        ],
+  people: peopleOfProjects,
   excluded: {
     idea_views:
       'each person’s own marks of the ideas they opened, what the rail counts for them: in their own export',

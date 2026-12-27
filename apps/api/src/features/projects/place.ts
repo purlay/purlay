@@ -19,6 +19,7 @@ import {
   requireOpenParent,
 } from './gate';
 import { invalid, type ItemRow, type Place } from './item-row';
+import { liveItems } from './live-items';
 import { lockWorkspace } from './lock-order';
 import { heightOf, isInBranch, moveTarget, type BranchItem, type Destination } from './move';
 import type { ProjectsTx } from './schema';
@@ -35,7 +36,7 @@ const requireProjectRoom = async (
 ): Promise<void> => {
   await lockWorkspace(transaction, context);
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
@@ -153,7 +154,7 @@ const requireParent = async (
       'An item that holds others sits at the top of its project, not inside another.',
     );
   const parent = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('depth')
     .where('id', '=', parentId)
     .where('project_id', '=', projectId)
@@ -256,7 +257,7 @@ const movingOf = async (
     .where('id', '=', before.type_id)
     .executeTakeFirstOrThrow();
   const child = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('parent_id', '=', before.id)
     .limit(1)

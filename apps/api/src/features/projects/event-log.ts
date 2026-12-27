@@ -24,6 +24,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 /** One line of the week with everything the page draws of it. */
@@ -89,7 +90,7 @@ export const weekOf = async (
   const lines = await executor
     .selectFrom('project_events as line')
     .innerJoin('projects', 'projects.id', 'line.project_id')
-    .leftJoin('work_items as subject', (join) =>
+    .leftJoin(liveItems('subject'), (join) =>
       join
         .onRef('subject.id', '=', 'line.cause_ref')
         .onRef('subject.workspace_id', '=', 'line.workspace_id'),

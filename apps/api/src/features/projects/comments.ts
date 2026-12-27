@@ -34,6 +34,7 @@ import {
   whoReachTheItem,
 } from './followers';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
+import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 import { PROJECTS_DELETE_ANY } from './work-items';
 
@@ -94,7 +95,7 @@ export const commentPage = async (
 ): Promise<WorkItemCommentPage> => {
   requireItemId(itemId);
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -233,9 +234,10 @@ const lockedComment = async (
   if (!Value.Check(Uuid, commentId)) throw commentNotFound();
   const found = await transaction
     .selectFrom('work_item_comments')
-    .select('item_id')
-    .where('id', '=', commentId)
-    .where('workspace_id', '=', context.workspaceId)
+    .innerJoin(liveItems(), 'work_items.id', 'work_item_comments.item_id')
+    .select('work_item_comments.item_id')
+    .where('work_item_comments.id', '=', commentId)
+    .where('work_item_comments.workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
   if (found === undefined) throw commentNotFound();
   // The item before the comment, as every writer of rows that hang off an item takes them.
@@ -293,7 +295,7 @@ export const updateComment = async (
   await replaceReferences(transaction, source, references, context.userId, now);
   await followAutomatically(transaction, context, row.item_id, mentioned);
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('title')
     .where('id', '=', row.item_id)
     .executeTakeFirstOrThrow();

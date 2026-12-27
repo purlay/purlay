@@ -18,6 +18,7 @@ import { itemKeyOf, parseItemKey, type FindHit } from '@purlay/types';
 import { literalPattern } from '../../platform/like-pattern';
 import { oneLine } from '../../platform/one-line';
 import type { SearchSource } from '../../platform/ports/search-source';
+import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
 
 const LINE_MAX = 200;
@@ -43,7 +44,7 @@ const matchingItems = async (
   limit: number,
 ): Promise<readonly ItemMatch[]> =>
   await database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .select(HIT_COLUMNS)
     .where('work_items.workspace_id', '=', workspaceId)
@@ -70,7 +71,7 @@ const itemByKey = async (
   const key = parseItemKey(words);
   if (key === null) return [];
   return await database
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('projects', 'projects.id', 'work_items.project_id')
     .select(HIT_COLUMNS)
     .where('work_items.project_id', '=', (where) =>

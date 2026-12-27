@@ -42,6 +42,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { PROJECTS_OVERRIDE_BLOCK, leadRequired } from './blocking';
 import { dayOf } from './dates';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
+import { liveItems } from './live-items';
 import { holdProjects, lockWorkspace, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
@@ -82,7 +83,7 @@ const endsOf = async (
   lock: boolean,
 ): Promise<ReadonlyMap<string, LinkEnd>> => {
   let statement = transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['id', 'project_id', 'parent_id', 'depth', 'state'])
     .where('workspace_id', '=', context.workspaceId)
     .where('id', 'in', ids)
@@ -117,7 +118,7 @@ const holdProjectsOf = async (
 const ancestorsOf = async (transaction: ProjectsTx, end: LinkEnd): Promise<readonly string[]> => {
   if (end.parent_id === null) return [];
   const parent = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('parent_id')
     .where('id', '=', end.parent_id)
     .executeTakeFirst();
@@ -145,7 +146,7 @@ const walkWaitGraph = async (
             .selectFrom('reach')
             // A node's next steps by the index each edge has, its row by its key and its links by `(source_id, kind)`: its
             // parent and the items it blocks, as one set the next round reads (`unnest`), and nothing for an item it has not.
-            .innerJoin('work_items as item', 'item.id', 'reach.id')
+            .innerJoin(liveItems('item'), 'item.id', 'reach.id')
             .leftJoin('work_item_links as link', (join) =>
               join.onRef('link.source_id', '=', 'reach.id').on('link.kind', '=', 'blocks'),
             )
@@ -192,12 +193,13 @@ const pathOf = async (
   while (frontier.length > 0 && !before.has(goal) && before.size <= WAIT_GRAPH_VISIT_MAX) {
     const blocked = await transaction
       .selectFrom('work_item_links')
-      .select(['source_id as from', 'target_id as to'])
-      .where('kind', '=', 'blocks')
-      .where('source_id', 'in', frontier)
+      .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
+      .select(['work_item_links.source_id as from', 'work_item_links.target_id as to'])
+      .where('work_item_links.kind', '=', 'blocks')
+      .where('work_item_links.source_id', 'in', frontier)
       .execute();
     const parents = await transaction
-      .selectFrom('work_items')
+      .selectFrom(liveItems())
       .select(['id as from', 'parent_id as to'])
       .where('id', 'in', frontier)
       .where('parent_id', 'is not', null)
@@ -228,7 +230,7 @@ const namedItems = async (
 ): Promise<readonly NamedItem[]> => {
   if (ids.length === 0) return [];
   const rows = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .select(['work_items.id', 'work_items.title', 'work_items.number', 'projects.key'])
     .where('work_items.id', 'in', ids)
@@ -525,7 +527,7 @@ export const linkedItemsOf = async (
 ): Promise<readonly LinkedItem[]> => {
   if (ids.length === 0) return [];
   const rows = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .select([
       'work_items.id',

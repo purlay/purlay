@@ -31,6 +31,7 @@ import type { Clock } from '../../platform/clock';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid, itemNotFound, requireItemId } from './item-row';
 import { workItemPage } from './list';
+import { liveItems } from './live-items';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
 
@@ -111,7 +112,7 @@ const holdMyItems = async (
   itemIds: readonly string[],
 ): Promise<void> => {
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select([

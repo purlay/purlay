@@ -43,6 +43,7 @@ import { dayOf } from './dates';
 import { numberColumns } from './fields';
 import { whoReachTheItem } from './followers';
 import { recordArchive, recordProjectChange, watchProject } from './events';
+import { everyItem, liveItems } from './live-items';
 import { holdProjects, lockItems, lockWorkspace, type HeldProjects } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
@@ -167,7 +168,7 @@ const itemCountsOf = async (
   projectId: string,
 ): Promise<ProjectDetail['itemCounts']> => {
   const counted = await executor
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => [
       builder.fn.countAll<string>().as('all'),
@@ -206,7 +207,7 @@ const itemCountsOf = async (
  * among them.
  */
 const peopleOf = async (executor: ProjectsDb, projectId: string): Promise<User[]> => {
-  const itemsOfProject = executor.selectFrom('work_items').where('project_id', '=', projectId);
+  const itemsOfProject = executor.selectFrom(liveItems()).where('project_id', '=', projectId);
   const named = executor
     .selectFrom('projects')
     .select('lead_id as id')
@@ -217,7 +218,7 @@ const peopleOf = async (executor: ProjectsDb, projectId: string): Promise<User[]
     .union(
       executor
         .selectFrom('work_item_comments')
-        .innerJoin('work_items', 'work_items.id', 'work_item_comments.item_id')
+        .innerJoin(liveItems(), 'work_items.id', 'work_item_comments.item_id')
         .select('work_item_comments.author_id as id')
         .where('work_items.project_id', '=', projectId),
     );
@@ -787,7 +788,7 @@ export const deleteProject = async (
   );
   // Counted before they go: the trail says what was deleted, since the id then names nothing (D-373).
   const counted = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select((builder) => [
       builder.fn.countAll<string>().as('all'),
       builder.fn.countAll<string>().filterWhere('state', '=', 'open').as('allOpen'),
@@ -830,8 +831,9 @@ const usedIn = async (
     .where('project_id', '=', projectId)
     .forUpdate()
     .execute();
+  // An item in the trash too: its row still names the type and the status it went with, and a restore puts it back in them.
   const used = await transaction
-    .selectFrom('work_items')
+    .selectFrom(everyItem())
     .select((builder) => builder.ref(column).as('used'))
     .distinct()
     .where('project_id', '=', projectId)

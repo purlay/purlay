@@ -67,6 +67,29 @@ describe('what the scan reads', () => {
     expect(references.map((r) => [r.written, r.scope[0]?.table])).toEqual([['status', 'issues']]);
   });
 
+  test('a helper that stands for a table is that table, under the alias it is given', () => {
+    const { references, blind } = scanSource(
+      'x.ts',
+      "db.selectFrom(liveItems()).innerJoin(everyItem('up'), (join) => join.onRef('up.id', '=', 'work_items.parent_id')).leftJoin(liveItems('down'), 'down.parent_id', 'up.id').where('rank', '=', 1);",
+    );
+    expect(references.map((r) => [r.clause, r.written, r.scope.length])).toEqual([
+      ['where', 'rank', 3],
+      ['join', 'down.parent_id', 3],
+      ['join', 'up.id', 3],
+      ['join', 'up.id', 2],
+      ['join', 'work_items.parent_id', 2],
+    ]);
+    expect(new Set(references.flatMap((r) => r.scope.map((entry) => entry.table)))).toEqual(
+      new Set(['work_items']),
+    );
+    expect(blind.map((entry) => entry.kind)).toEqual(['callback']);
+    // Any other call names no table in sight, nor does a helper whose alias is not written out.
+    for (const from of ['newest(items)', 'liveItems(alias)'])
+      expect(scanSource('x.ts', `db.selectFrom(${from}).where('rank', '=', 1);`).blind).toEqual([
+        { file: 'x.ts', line: 1, kind: 'unknown-chain' },
+      ]);
+  });
+
   test('a join names its table in its own on-clause, with an alias', () => {
     const { references } = scanSource(
       'x.ts',

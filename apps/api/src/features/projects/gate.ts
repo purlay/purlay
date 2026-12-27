@@ -7,6 +7,7 @@ import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ItemRow, Place } from './item-row';
+import { liveItems } from './live-items';
 import { leadIn, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 
@@ -35,7 +36,7 @@ export const requireOpenParent = async (
   const reopens = before?.state === 'done' && after.state === 'open';
   if (!joins && !reopens) return;
   const parent = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['state', 'type_id'])
     .where('id', '=', after.parent_id)
     .forKeyShare()
@@ -102,12 +103,12 @@ export const isContainerType = async (
 const openUnder = async (transaction: ProjectsTx, itemId: string): Promise<number> => {
   // Its children first, then the open ones among them and their children: each read by the parent's index.
   const children = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('parent_id', '=', itemId)
     .execute();
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('parent_id', 'in', [itemId, ...children.map((child) => child.id)])
     .where('state', '=', 'open')

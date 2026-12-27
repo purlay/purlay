@@ -99,6 +99,7 @@
  */
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { changedMeanwhile } from './item-row';
+import { everyItem } from './live-items';
 import type { ProjectsTx } from './schema';
 
 /** Which items a writer is about to change: every condition given narrows the last. */
@@ -128,7 +129,7 @@ export const lockItems = async (
   which: ItemsToLock,
 ): Promise<readonly LockedItem[]> => {
   let items = transaction
-    .selectFrom('work_items')
+    .selectFrom(everyItem())
     .select(['work_items.id', 'work_items.depth'])
     .orderBy('work_items.depth', 'desc')
     .orderBy('work_items.id');
@@ -149,7 +150,7 @@ export const lockItems = async (
           'work_items.parent_id',
           'in',
           where
-            .selectFrom('work_items as child')
+            .selectFrom(everyItem('child'))
             .select('child.id')
             .where('child.parent_id', '=', holder),
         ),

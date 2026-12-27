@@ -16,6 +16,7 @@ import { rankAfter, rankBetween, rankFits, rankSpread } from '@purlay/types';
 import type { Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { changedMeanwhile, invalid, type Place } from './item-row';
+import { liveItems } from './live-items';
 import type { ProjectsSchema, ProjectsTx } from './schema';
 
 /** A sibling set: the items of one project under one parent, or at its top. */
@@ -49,7 +50,7 @@ export const whereaboutsOf = async (
   itemId: string,
 ): Promise<Whereabouts | undefined> =>
   await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['project_id', 'parent_id', 'state'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -104,7 +105,7 @@ export const rankLast = async (
   itemId: string,
 ): Promise<string> => {
   const last = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .where(inSet(siblings, itemId))
     .select('rank')
     .orderBy('rank', 'desc')
@@ -133,7 +134,7 @@ const nextAfter = async (
   after: Ranked | null,
 ): Promise<Ranked | undefined> => {
   let next = transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .where(inSet(siblings, itemId))
     .select(['id', 'rank']);
   if (after !== null)
@@ -150,7 +151,7 @@ const previousOf = async (
   item: Ranked,
 ): Promise<Ranked | undefined> =>
   await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .where(inSet(siblings, item.id))
     .select(['id', 'rank'])
     .where((where) => where(where.refTuple('rank', 'id'), '<', where.tuple(item.rank, item.id)))
@@ -185,7 +186,7 @@ export const rankFor = async (
   let previous: Ranked | null = null;
   if (after !== null) {
     const found = await transaction
-      .selectFrom('work_items')
+      .selectFrom(liveItems())
       .where(inSet(siblings, before.id))
       .select(['id', 'rank'])
       .where('id', '=', after)
@@ -226,8 +227,8 @@ export const renumberSiblings = async (
     .executeTakeFirst();
   const set = (
     siblings.parentId === null
-      ? transaction.selectFrom('work_items').where('parent_id', 'is', null)
-      : transaction.selectFrom('work_items').where('parent_id', '=', siblings.parentId)
+      ? transaction.selectFrom(liveItems()).where('parent_id', 'is', null)
+      : transaction.selectFrom(liveItems()).where('parent_id', '=', siblings.parentId)
   )
     .where('project_id', '=', siblings.projectId)
     .where('workspace_id', '=', context.workspaceId);

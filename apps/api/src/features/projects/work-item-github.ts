@@ -68,6 +68,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { invalid, itemNotFound, requireItemId } from './item-row';
+import { liveItems } from './live-items';
 import { languageOf } from './projects';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
@@ -202,7 +203,7 @@ const ideaWorkOf = async (
   if (idea === undefined) return null;
   const rows = await transaction
     .selectFrom('idea_work_items')
-    .innerJoin('work_items', 'work_items.id', 'idea_work_items.work_item_id')
+    .innerJoin(liveItems(), 'work_items.id', 'idea_work_items.work_item_id')
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
     .select(['work_items.id', 'work_items.title', 'work_items.number', 'projects.key'])
     .where('idea_work_items.idea_id', '=', idea.id)
@@ -242,7 +243,7 @@ const standingOf = async (
 ): Promise<Standing> => {
   requireItemId(itemId);
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('project_id')
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -284,7 +285,7 @@ const holdForGitHub = async (
       .forShare()
       .execute();
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select('id')
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -347,7 +348,7 @@ const defaultRepositoryOf = async (
   if (projectId === null) return null;
   const last = await transaction
     .selectFrom('work_item_github_links')
-    .innerJoin('work_items', 'work_items.id', 'work_item_github_links.work_item_id')
+    .innerJoin(liveItems(), 'work_items.id', 'work_item_github_links.work_item_id')
     .innerJoin(
       'idea_work_items',
       'idea_work_items.work_item_id',
@@ -437,7 +438,7 @@ const finish = async (
   const { database, clock } = dependencies;
   const done = await atomicallyOn(database)(async (transaction) => {
     const item = await transaction
-      .selectFrom('work_items')
+      .selectFrom(liveItems())
       .select('id')
       .where('id', '=', operation.work_item_id)
       .where('workspace_id', '=', operation.workspace_id)
@@ -602,11 +603,12 @@ export const createWorkItemIssue = async (
   requireItemId(itemId);
   const digest = digestOf(itemId, input.repositoryId);
   const known = await operationOf(database, context, input.clientRequestId);
-  if (known !== undefined) return await replay(dependencies, userId, known, digest);
-  // Before GitHub is asked: the item is here, is the idea's work, has no issue, and none is being opened.
+  // Before GitHub is asked, or an earlier answer given again: the item is here; then it is the idea's work, has no issue, and none
+  // is being opened. An item in the trash keeps its operation and is not here.
   const standing = await atomicallyOn(database)(
     async (transaction) => await standingOf(transaction, context, itemId),
   );
+  if (known !== undefined) return await replay(dependencies, userId, known, digest);
   if (!reachesGitHub(standing.work, itemId)) throw notIdeaWork();
   if (standing.link !== undefined) throw alreadyLinked();
   if (standing.undecided !== undefined)

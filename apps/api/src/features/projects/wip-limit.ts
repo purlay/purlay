@@ -6,6 +6,7 @@
  */
 import { AppError } from '../../platform/errors';
 import type { Place } from './item-row';
+import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
 const wipLimitReached = (statusId: string, limit: number, count: number): AppError =>
@@ -48,7 +49,7 @@ export const requireWipRoom = async (
     .forNoKeyUpdate()
     .executeTakeFirstOrThrow();
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('work_items.status_id', '=', statusId)

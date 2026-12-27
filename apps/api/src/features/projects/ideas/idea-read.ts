@@ -38,6 +38,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { dayOf } from '../dates';
+import { liveItems } from '../live-items';
 import type { ProjectsSchema, ProjectsTx } from '../schema';
 import {
   DECISION_EVENT_KINDS,
@@ -383,11 +384,11 @@ export const worksOf = async (
   if (ideaIds.length === 0) return new Map();
   const rows = await transaction
     .selectFrom('idea_work_items')
-    .innerJoin('work_items as work', 'work.id', 'idea_work_items.work_item_id')
+    .innerJoin(liveItems('work'), 'work.id', 'idea_work_items.work_item_id')
     .leftJoin('project_statuses as status', 'status.id', 'work.status_id')
-    .leftJoin('work_items as parent', 'parent.id', 'work.parent_id')
+    .leftJoin(liveItems('parent'), 'parent.id', 'work.parent_id')
     .leftJoin('project_types as parent_type', 'parent_type.id', 'parent.type_id')
-    .leftJoin('work_items as grandparent', 'grandparent.id', 'parent.parent_id')
+    .leftJoin(liveItems('grandparent'), 'grandparent.id', 'parent.parent_id')
     .leftJoin('project_types as grandparent_type', 'grandparent_type.id', 'grandparent.type_id')
     .select([
       'idea_work_items.idea_id',
@@ -602,6 +603,7 @@ export const ideaOfWorkItem = async (
       'in',
       eb
         .selectFrom('idea_work_items')
+        .innerJoin(liveItems('work'), 'work.id', 'idea_work_items.work_item_id')
         .select('idea_work_items.idea_id')
         .where('idea_work_items.workspace_id', '=', context.workspaceId)
         .where('idea_work_items.work_item_id', '=', workItemId),

@@ -90,6 +90,7 @@ import {
   type HeldProjects,
   type LockedItem,
 } from './lock-order';
+import { liveItems } from './live-items';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
@@ -239,7 +240,7 @@ export const requireRoom = async (
 ): Promise<void> => {
   await lockWorkspace(transaction, context);
   const held = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirstOrThrow();
@@ -616,7 +617,7 @@ export const updateWorkItem = async (
           withItemsOf: itemId,
         });
   const before = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(ITEM_COLUMNS)
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
@@ -950,7 +951,7 @@ export const deleteWorkItem = async (
     withItemsOf: itemId,
   });
   const item = await transaction
-    .selectFrom('work_items')
+    .selectFrom(liveItems())
     .select(['created_by', 'type_id', 'project_id', 'number', 'state'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)

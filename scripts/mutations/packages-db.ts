@@ -610,7 +610,7 @@ export const PACKAGES_DB: readonly Mutation[] = [
     id: 'query-scan-callback-unknown-table-borrowed',
     why: 'An unnamed joined table lends a known query’s index to an unresolved callback, turning an unknown read into a false indexed result (#1429).',
     file: 'packages/db/src/query-columns.ts',
-    find: '          literalOf(owner.arguments[0]) !== undefined &&\n',
+    find: '          tableNamedBy(owner.arguments[0]) !== undefined &&\n',
     replace: '',
     tests: ['packages/db/src/query-columns.test.ts'],
   },

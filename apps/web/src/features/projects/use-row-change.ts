@@ -197,9 +197,7 @@ const rowChange = ({
   return send;
 };
 
-/** Until the project is read there is nothing to change. */
-const NOTHING_TO_CHANGE: ItemChange = () => undefined;
-
+/** None until the project is read: there is nothing to change. */
 export const useRowChange = ({
   projectId,
   held: { project, items, fields, links, linkedItems },
@@ -213,7 +211,7 @@ export const useRowChange = ({
   readonly members: readonly WorkspaceMember[] | undefined;
   readonly changes: OptimisticChanges;
   readonly notes: RowNotes;
-}): ItemChange => {
+}): ItemChange | null => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
@@ -223,7 +221,7 @@ export const useRowChange = ({
   return useMemo(
     () =>
       project === undefined
-        ? NOTHING_TO_CHANGE
+        ? null
         : rowChange({
             t,
             describe,

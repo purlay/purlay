@@ -119,7 +119,7 @@ export const useWorkActions = ({
         );
       },
       change: (...asked): void => {
-        latest.current.change(...asked);
+        latest.current.change?.(...asked);
       },
       finishAnyway,
       dismissNote,

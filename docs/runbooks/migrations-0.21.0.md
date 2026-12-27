@@ -64,6 +64,9 @@ docker run --rm --network <stack>_default --env-file production.env \
 # … applied projects/0034_projects_trash_indexes
 ```
 
+**Migrate before anything else of the new image runs.** Its `export:workspace` reads the new columns, and fails on a
+database that has not reached `0033`.
+
 The previous release keeps serving meanwhile: it names its columns and reads none of the new ones. **Once
 `0141_channel_name_key`, the first of the three, is recorded, a container of the previous release that restarts does not start.**
 Move to the release's image now. **While both releases serve, the
@@ -144,6 +147,7 @@ database again, the pairs made in between included.
 ## Kept in this release
 
 - No migration of an earlier release was edited.
-- An item in the trash is deleted for good after thirty days by projects' `purge:trash` worker, every hour (D-508).
-- The workspace's export leaves the trash out; a person's own holds their items there, with `deleted_at`.
+- An item in the trash is deleted for good after thirty days by the scheduler's `purge:trash`, every hour, in every workspace (D-508);
+  it also runs once when the scheduler of this release first starts.
+- The workspace's export leaves the trash out, and its manifest and the command say how many items that is; a person's own holds their items there, with `deleted_at`.
 - The account's erasure takes a person off the items in the trash as off the others; the workspace purge empties the table by name.

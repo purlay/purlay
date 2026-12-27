@@ -10,7 +10,7 @@ import {
   tableExport,
   type ExportContribution,
 } from '../../modules/export/catalogue';
-import { ofItemsInUse } from './export-in-use';
+import { IN_THE_TRASH, ofItemsInUse } from './export-in-use';
 import { OWN_SET, peopleOfProjects, SHARED } from './export-people';
 
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
@@ -462,6 +462,7 @@ export const projectsExport = {
     ...GITHUB_TABLES,
   ],
   people: peopleOfProjects,
+  leftOut: [IN_THE_TRASH],
   excluded: {
     idea_views:
       'each person’s own marks of the ideas they opened, what the rail counts for them: in their own export',

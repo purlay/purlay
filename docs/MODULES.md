@@ -1225,8 +1225,9 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   that hangs off it. **Every reader reads `work_items` through `liveItems()`** (`live-items.ts`), which leaves it out; the lint
   rule `purlay/live-items` refuses the table's name in a query of the API outside that file and the statements that reach the
   trash on purpose (`everyItem()`): the locks, the erasure and the departure, a shape in use, the exports' own bound and the trash
-  itself. The worker `purge:trash` deletes for good what is past its days, every hour. The workspace's export leaves the trash
-  out; a person's own has their items there, with `deleted_at`.
+  itself. The job `purge:trash` (the manifest's `retention`, `jobs.ts`) deletes for good what is past its days, every hour, in
+  every workspace and every process. A project's trash holds `TRASH_ITEMS_MAX` items, and a delete past that is refused. The
+  workspace's export leaves the trash out and counts it (`leftOut` in its manifest); a person's own has their items there, with `deleted_at`.
 - **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is
   committed with the assignment or not at all, and the route announces it to the person's tabs (`INBOX_UPDATED`) after the

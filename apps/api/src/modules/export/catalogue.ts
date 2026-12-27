@@ -99,9 +99,11 @@ export const namedInWorkspaceWhere = <T extends keyof Database>(
   sql`select ${sql.ref(column)} from ${sql.table(table)} where workspace_id = ${scope.workspaceId} and ${sql.ref(where.column)} = ${where.value}`;
 
 /** Rows a module holds back from its workspace's export: those of `table` whose column `marked` is set. */
-interface HeldBack {
+export interface HeldBack {
   readonly table: keyof Database;
   readonly marked: string;
+  /** Why, in the words the manifest and the operator's command say. */
+  readonly why: string;
 }
 
 /** That none of the `columns` of `table`'s row names a row held back; a table's own `id` is one such column. */
@@ -158,6 +160,8 @@ export interface ExportContribution {
    * the schema, so a table nobody decided is a compile error that names it.
    */
   readonly excluded?: Readonly<Record<string, string>>;
+  /** The rows it holds back, which the export counts and says rather than leaving out without a word. */
+  readonly leftOut?: readonly HeldBack[];
   /** Each a `select <person's id> from …` over what the scope covers. Guard optional tables using scope.absent: a set can be partially applied when its module is off during an upgrade. */
   readonly people: (scope: Scope) => readonly RawBuilder<unknown>[];
   /** Decides what it covers of the workspace, before the snapshot is taken. */
@@ -186,6 +190,7 @@ export interface Catalogue {
   readonly people: (scope: Scope) => RawBuilder<unknown>;
   /** The files of everything covered, for the bound on `attachments`; none when nothing contributes one. */
   readonly files: (scope: Scope) => RawBuilder<unknown> | undefined;
+  readonly leftOut: readonly HeldBack[];
   readonly scopeOf: (executor: Executor, request: ScopeRequest) => Promise<Scope>;
   readonly audit: (rows: Readonly<Record<string, number>>) => Readonly<Record<string, string>>;
 }
@@ -216,6 +221,7 @@ export const assembleCatalogue = (
       ),
     files: (scope: Scope): RawBuilder<unknown> | undefined =>
       modules.find((module) => module.files !== undefined)?.files?.(scope),
+    leftOut: contributions.flatMap((contribution) => contribution.leftOut ?? []),
     scopeOf: async (executor: Executor, request: ScopeRequest): Promise<Scope> => {
       const prepared: Record<string, unknown> = {};
       for (const contribution of contributions) {

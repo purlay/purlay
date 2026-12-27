@@ -10,22 +10,11 @@
  *
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
-import {
-  lazy,
-  memo,
-  Suspense,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   filterClauses,
   itemKeyOf,
-  type ItemFilter,
   type ProjectDetail,
   type ProjectField,
   type ProjectLabel,
@@ -43,7 +32,6 @@ import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import { projectItemHref } from '../../router/project-addresses';
-import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
@@ -54,13 +42,7 @@ import { conflictOf, courseOf } from './conflict';
 import { useOptimisticChanges, type ChangeGuard } from './optimistic-change';
 import { useScreenKeys } from './screen-keys';
 import { WorkGlyph } from './parts/work-glyph';
-import {
-  WorkMenu,
-  WorkMenuChoice,
-  WorkMenuItem,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-} from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
 import { PageTitle, pageTitleClasses } from '../../ui/page-head';
 import { WorkPage, viewRoomClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
@@ -69,15 +51,11 @@ import { SkeletonBoard } from './views/board-skeleton';
 import { SkeletonCalendar } from './views/calendar-skeleton';
 import { SkeletonTimeline } from './views/timeline-skeleton';
 import { WorkButton, workButtonClasses } from './parts/work-button';
-import {
-  ProjectCrumbs,
-  ProjectHead,
-  ProjectHeadWaiting,
-  ViewRow,
-  useAssigneeIds,
-  useProgress,
-  type Toolbar,
-} from './project-head';
+import { ProjectCrumbs, ProjectHead, ProjectHeadWaiting } from './project-head';
+import { useAssigneeIds, useProgress } from './project-tallies';
+import type { Arrangement, ChangeView, ShownView } from './views/arrangement';
+import { NO_FILTER, filterCountOf, type ToolbarFilter } from './views/filter-menu';
+import { ViewRow, type NewItemChoice, type ToolbarSearch } from './views/view-row';
 import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
 import { NO_LINKED, NO_LINKS, blockingOf, type Blocking } from './blocking';
 import {
@@ -102,18 +80,11 @@ import {
   useUnlinkRights,
   stageType,
   typesToAdd,
-  useCanGovernProject,
   useProject,
-  workCountOf,
   useLeadsProject,
   useWorkRights,
 } from './project-work';
-import {
-  knownPeople,
-  useCanEditProjects,
-  useDescribeWorkFailure,
-  useProjectsApi,
-} from './projects-api';
+import { knownPeople, useCanEditProjects } from './projects-api';
 import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
 import { useMissingItem } from './missing-item';
@@ -137,19 +108,16 @@ import {
   type ProjectWork,
   type SaidByView,
   type WorkActions,
-  type WorkView,
 } from './views/project-views';
 import { componentOf, preloadView } from './views/view-chunks';
 import { ChangedCluster, ViewBar } from './views/view-bar';
 import { useViewBar } from './views/use-view-bar';
 import { ViewsEmptyHint } from './views/add-view-menu';
 import { boardGroupingOf, boardGroupingPart, boardLanes } from './views/board-lanes';
-import { densityOf, hiddenOf, lanesOf } from './views/view-state';
-import { cardPart } from './views/card-fields';
+import { densityOf, hiddenOf } from './views/view-state';
 import { NO_WIDTHS, columnOrder as orderOfColumns } from './views/list-columns';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
-import { WorkConfirmDialog } from './parts/work-dialog';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import { SummaryStrip, SummaryStripWaiting } from './parts/summary-strip';
 import { PanelWaiting } from './parts/panel-waiting';
@@ -172,14 +140,6 @@ const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
 const NO_LABELS: readonly ProjectLabel[] = [];
 const NO_FIELDS: readonly ProjectField[] = [];
-
-/** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
-const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
-  Object.fromEntries(
-    Object.entries({ ...filter, blocked: blocked || undefined }).filter(
-      ([, value]) => value !== undefined,
-    ),
-  );
 
 /** The ids of the people a project's screen knows, `null` until the members are read. */
 const idsOf = (
@@ -270,149 +230,6 @@ const FailedHead = (): React.JSX.Element => (
     </div>
   </div>
 );
-
-interface HeaderProps {
-  readonly project: ProjectDetail;
-  /** How many of its tasks are done, of how many, as its items are now. */
-  readonly done: number;
-  readonly total: number;
-  /** The people with items in the project, the same list while nobody's items changed hands. */
-  readonly assigneeIds: readonly string[];
-  readonly members: readonly WorkspaceMember[];
-  readonly onEdit: () => void;
-  /** The project's items as they are now, read only when the delete asks what goes with the project. */
-  readonly itemsNow: () => readonly SnapshotItem[];
-}
-
-/**
- * The project's head with its menu: edit, archive or bring back, and delete after asking with what goes with it. Memoised, and
- * given no items: a status change at 5 000 items leaves it as it is (D-369).
- */
-const ProjectHeader = memo(function ProjectHeader({
-  project,
-  done,
-  total,
-  assigneeIds,
-  members,
-  onEdit,
-  itemsNow,
-}: HeaderProps): React.JSX.Element {
-  const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { navigate } = useRoute();
-  const { show } = useWorkToast();
-  // A refusal here is of the person's right, said as one, never as the project being gone while it is on the screen.
-  const describe = useDescribeWorkFailure();
-  const [asking, setAsking] = useState(false);
-  const canEdit = useCanEditProjects();
-  const canGovern = useCanGovernProject(project);
-  const archived = project.archivedAt !== null;
-  // Counted when the delete asks, not on every change of 5 000 items for a dialog that is closed; kept while the dialog leaves,
-  // so its words do not change under it.
-  const counted = useRef<ReturnType<typeof workCountOf> | null>(null);
-  const work = useMemo(() => {
-    if (asking) counted.current = workCountOf(project, itemsNow());
-    return counted.current;
-  }, [asking, project, itemsNow]);
-
-  const refresh = async (): Promise<void> => {
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-  };
-
-  return (
-    <>
-      <ProjectHead
-        project={project}
-        progress={{ done, total }}
-        assigneeIds={assigneeIds}
-        members={members}
-        menu={
-          // A guest sees the project and changes nothing in it: no menu to edit, archive or delete it.
-          !canEdit ? null : (
-            <>
-              <WorkMenuItem glyph="edit" onSelect={onEdit}>
-                {t('projects.work.edit')}
-              </WorkMenuItem>
-              {canGovern && <WorkMenuSeparator />}
-              {canGovern && (
-                <WorkMenuItem
-                  glyph="archive"
-                  onSelect={() => {
-                    void api
-                      .updateProject(workspace.id, project.id, { archived: !archived })
-                      .then(refresh)
-                      .catch((failure: unknown) => {
-                        show({
-                          message: `${t('projects.work.archiveFailed')} ${describe(failure)}`,
-                          ...requestDetail(t, failure),
-                        });
-                      });
-                  }}
-                >
-                  {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
-                </WorkMenuItem>
-              )}
-              {canGovern && (
-                <WorkMenuItem
-                  glyph="trash"
-                  danger
-                  onSelect={() => {
-                    setAsking(true);
-                  }}
-                >
-                  {t('projects.work.delete')}
-                </WorkMenuItem>
-              )}
-            </>
-          )
-        }
-      />
-      {archived && (
-        <p className="mt-4 flex items-center gap-2 rounded-row bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink">
-          <WorkGlyph name="archive" size="sm" />
-          {t('projects.work.archived')}
-        </p>
-      )}
-      <WorkConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title={t('projects.work.deleteTitle')}
-        description={
-          work === null || work.tasks + work.subTasks === 0
-            ? t('projects.work.deleteBodyNoWork', { name: project.name })
-            : work.subTasks === 0
-              ? t('projects.work.deleteBodyTasks', {
-                  name: project.name,
-                  items: t('projects.work.deleteItems', { count: work.tasks }),
-                })
-              : t('projects.work.deleteBody', {
-                  name: project.name,
-                  items: t('projects.work.deleteItems', { count: work.tasks }),
-                  sub: t('projects.work.deleteSub', { count: work.subTasks }),
-                })
-        }
-        confirmLabel={t('projects.work.delete')}
-        confirmGlyph="trash"
-        onConfirm={() => {
-          void api
-            .deleteProject(workspace.id, project.id)
-            .then(async () => {
-              navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });
-              await refresh();
-            })
-            .catch((failure: unknown) => {
-              show({
-                message: `${t('projects.work.deleteFailed')} ${describe(failure)}`,
-                ...requestDetail(t, failure),
-              });
-            });
-        }}
-      />
-    </>
-  );
-});
 
 /** Reveal a created item after its lazy view has mounted and received the refreshed rows. */
 const RevealCreatedItem = ({
@@ -1114,7 +931,7 @@ const WorkScreen = ({
     (): ReadonlySet<string> => new Set(cardKey === '' ? [] : cardKey.split(',')),
     [cardKey],
   );
-  const shown: WorkView = useMemo(
+  const shown: ShownView = useMemo(
     () => ({
       grouping,
       sort,
@@ -1340,8 +1157,8 @@ const WorkScreen = ({
   const latestItems = useRef(allItems ?? NO_ITEMS);
   latestItems.current = allItems ?? NO_ITEMS;
   const itemsNow = useCallback((): readonly SnapshotItem[] => latestItems.current, []);
-  const staged = shape !== undefined && stageType(shape) !== undefined;
-  const containerWord = shape === undefined ? '' : containerLabel(t, shape);
+  const containerWord =
+    shape === undefined || stageType(shape) === undefined ? null : containerLabel(t, shape);
   const empty = allItems?.length === 0;
   // What More filters offers (addendum A2): the statuses, the types of work (a container is never what a filter finds) and the
   // people an item can be given to, and the project's labels (D-439).
@@ -1363,15 +1180,15 @@ const WorkScreen = ({
         : items.filter((each) => isWork(shape, each)).length,
     [items, allItems, shape, progress.total],
   );
-  const { change: changeView, state: viewState } = views;
-  const onFilter = useCallback(
-    (next: ItemFilter): void => {
-      changeView({ ...viewState, filter: next });
+  const { change: changeState, state: viewState } = views;
+  const changeView: ChangeView = useCallback(
+    (part): void => {
+      changeState({ ...viewState, ...part });
     },
-    [changeView, viewState],
+    [changeState, viewState],
   );
   const showFinished = useCallback((): void => {
-    changeView({ ...viewState, filter: { ...viewState.filter, hideFinished: false } });
+    changeView({ filter: { ...viewState.filter, hideFinished: false } });
     // Show leaves with what it said: the focus goes to the Filter button drawn here (a phone's options), never to the page.
     window.requestAnimationFrame(() => {
       [...document.querySelectorAll<HTMLElement>('[data-filter-button]')]
@@ -1383,127 +1200,63 @@ const WorkScreen = ({
   const narrowed = items !== allItems;
   // Whether the view shows its manual order: what a drag, the Sort menu's word and Move up/down all ask (G9.6 W2).
   const order = listDrag({ sort, grouping, narrowed, edit: rights.edit && !noProject });
-  const toolbar = useMemo(
-    (): Toolbar => ({
-      view: view.id,
-      editable: rights.edit,
-      staged,
-      containerLabel: containerWord,
-      empty,
-      query,
-      onQuery: setQuery,
+  const toolbarSearch = useMemo((): ToolbarSearch => ({ query, setQuery }), [query]);
+  const toolbarFilter = useMemo(
+    (): ToolbarFilter => ({
       only,
-      overdueCount,
-      onOnly: (next): void => {
-        changeView({ ...viewState, only: next });
-      },
-      hideFinished: filter.hideFinished === true,
-      onHideFinished: (hide): void => {
-        changeView({ ...viewState, filter: { ...filter, hideFinished: hide } });
-      },
-      blocked: filter.blocked === true,
-      blockedCount,
-      onBlocked: (next): void => {
-        changeView({ ...viewState, filter: withBlocked(filter, next) });
-      },
-      filterCount: (only === null ? 0 : 1) + filterClauses(filter),
-      onClearFilters: (): void => {
-        changeView({ ...viewState, only: null, filter: {} });
-      },
       filter,
-      onFilter,
-      filterChoices,
+      change: changeView,
+      overdueCount,
+      blockedCount,
+      choices: filterChoices,
       shownCount,
       totalCount: progress.total,
-      grouping,
-      onGrouping: (next): void => {
-        changeView({ ...viewState, grouping: next });
-      },
-      fields: projectFields,
-      onFoldAll: (fold): void => {
-        foldGroups.current?.(fold);
-      },
-      sort,
-      drag: order,
-      onSort: (next): void => {
-        actions.sortBy?.(next);
-      },
-      hidden,
-      onHidden: (next): void => {
-        changeView({ ...viewState, hidden: next });
-      },
-      order: columnOrder,
-      widths,
-      onColumns: (next): void => {
-        changeView({ ...viewState, ...next });
-      },
-      density,
-      onDensity: (next): void => {
-        changeView({ ...viewState, density: next });
-      },
-      emptyLanesHidden: viewState.lanes?.empty === 'hidden',
-      onEmptyLanes: (hide): void => {
-        changeView({ ...viewState, lanes: lanesOf(viewState.lanes?.hidden ?? [], hide).lanes });
-      },
-      hiddenLanes,
-      onShowLanes: (): void => {
-        // Said as the row's end says it, the empty ones staying as the view says.
-        actions.lanesBy?.(
-          lanesOf([], viewState.lanes?.empty === 'hidden').lanes,
-          t('projects.board.allShownSaid'),
-        );
-      },
-      card,
-      onCard: (next): void => {
-        changeView({ ...viewState, card: cardPart(next).card });
-      },
-      ...(newItemType === undefined
-        ? {}
-        : {
-            onNewItem: (): void => {
-              setNewItemDialog(newItemType.id);
-            },
-            newItemKinds: {
-              options: kindOptions,
-              defaultId: newItemType.id,
-              onRun: setNewItemDialog,
-              onChoose: chooseNewItem,
-            },
-          }),
     }),
     [
-      view.id,
-      noProject,
-      rights.edit,
-      staged,
-      containerWord,
-      empty,
-      query,
       only,
       filter,
-      onFilter,
+      changeView,
+      overdueCount,
+      blockedCount,
       filterChoices,
       shownCount,
       progress.total,
-      overdueCount,
-      blockedCount,
-      grouping,
-      sort,
-      hidden,
-      columnOrder,
-      widths,
-      density,
-      card,
-      changeView,
-      viewState,
-      actions,
-      newItemType,
-      kindOptions,
-      chooseNewItem,
-      narrowed,
-      hiddenLanes,
-      t,
     ],
+  );
+  const arrangement = useMemo(
+    (): Arrangement => ({
+      shown,
+      fields: projectFields,
+      container: containerWord,
+      drag: order,
+      editable: rights.edit,
+      hiddenLanes,
+      change: changeView,
+      actions,
+    }),
+    [shown, projectFields, containerWord, order, rights.edit, hiddenLanes, changeView, actions],
+  );
+  const newItem = useMemo(
+    (): NewItemChoice | null =>
+      newItemType === undefined
+        ? null
+        : {
+            options: kindOptions,
+            defaultId: newItemType.id,
+            onRun: setNewItemDialog,
+            onChoose: chooseNewItem,
+          },
+    [newItemType, kindOptions, chooseNewItem],
+  );
+  const viewRow = (
+    <ViewRow
+      kind={view.id}
+      empty={empty}
+      search={toolbarSearch}
+      filter={toolbarFilter}
+      arrangement={arrangement}
+      newItem={newItem}
+    />
   );
 
   const failure = project.error ?? snapshot.error;
@@ -1536,7 +1289,7 @@ const WorkScreen = ({
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
           <FailedHead />
           <ViewBar {...views.bar} />
-          <ViewRow toolbar={toolbar} />
+          {viewRow}
           <WorkError
             className="mt-6"
             title={t('projects.work.error.title')}
@@ -1564,7 +1317,7 @@ const WorkScreen = ({
     <>
       <ViewBar {...views.bar} />
       {views.emptyHint ? <ViewsEmptyHint /> : null}
-      <ViewRow toolbar={toolbar} />
+      {viewRow}
       {views.changes === null ? null : (
         // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).
         <ChangedCluster
@@ -1688,10 +1441,9 @@ const WorkScreen = ({
           {noProject ? (
             <NoProjectHead items={allItems ?? []} />
           ) : (
-            <ProjectHeader
+            <ProjectHead
               project={shape}
-              done={progress.done}
-              total={progress.total}
+              progress={progress}
               assigneeIds={assigneeIds}
               members={people ?? NO_MEMBERS}
               onEdit={editProject}
@@ -1800,25 +1552,31 @@ const WorkScreen = ({
                     {t('projects.toolbar.clearSearch')}
                   </button>
                 </p>
-              ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
+              ) : filter.blocked === true &&
+                filterCountOf(views.state) === 1 &&
+                work.items.length === 0 ? (
                 // Blocked only, and nothing waits on open work (G2 design §3.3).
                 <p className="px-2 py-12 text-center text-row text-ink-tertiary">
                   {t('projects.filter.blockedEmpty')}{' '}
                   <button
                     type="button"
-                    onClick={toolbar.onClearFilters}
+                    onClick={() => {
+                      changeView(NO_FILTER);
+                    }}
                     className="font-medium text-accent-text hover:underline"
                   >
                     {t('projects.filter.showAll')}
                   </button>
                 </p>
-              ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
+              ) : filterCountOf(views.state) > 0 && work.items.length === 0 ? (
                 // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
                 <p className="px-2 py-12 text-center text-row text-ink-tertiary">
                   {t('projects.toolbar.noFilterMatch')}{' '}
                   <button
                     type="button"
-                    onClick={toolbar.onClearFilters}
+                    onClick={() => {
+                      changeView(NO_FILTER);
+                    }}
                     className="font-medium text-accent-text hover:underline"
                   >
                     {t('projects.toolbar.clearFilter')}

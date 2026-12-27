@@ -148,6 +148,16 @@ export const SortChoices = ({
   );
 };
 
+/** The sorts under their name, one key at a time (spec §10): the Board's, which reads the first key alone, and a phone's. */
+export const SortGroup = (props: SortProps): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <WorkMenuGroup label={t('projects.toolbar.sortLabel')}>
+      <SortChoices {...props} desk={false} />
+    </WorkMenuGroup>
+  );
+};
+
 /** A desk's List: the Sort button, which names the chain's first key and "+n" for the rest, and its menu. */
 export const SortMenu = ({
   chain,

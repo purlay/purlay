@@ -599,6 +599,40 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
 };
 
 describe('integration: exporting a person’s own data', () => {
+  test('has the person’s items that are in the trash, said to be there and since when (D-508)', async () => {
+    await withRollback(async (db) => {
+      const { store, pat } = await aPersonWithAFootprint(db);
+      const item = await db
+        .selectFrom('work_items')
+        .select(['id', 'deleted_at'])
+        .where('created_by', '=', pat.userId)
+        .orderBy('id')
+        .executeTakeFirstOrThrow();
+      const deletion = messageId(NOW);
+      await db
+        .updateTable('work_items')
+        .set({ deleted_at: NOW, deletion_id: deletion })
+        .where('id', '=', item.id)
+        .execute();
+      const target = join(await mkdtemp(join(tmpdir(), 'purlay-personal-trash-')), 'out');
+      await exportPerson(
+        {
+          database: db,
+          clock,
+          log: aRecordingLogger().log,
+          storage: store,
+          personalCatalogue: personalExportCatalogue,
+        },
+        { id: pat.userId, username: pat.username },
+        target,
+      );
+      const rows = await lines(target, 'work_items');
+      expect(rows.find((row) => row['id'] === item.id)).toMatchObject({ deletion_id: deletion });
+      expect(rows.filter((row) => row['deleted_at'] !== null)).toHaveLength(1);
+      expect(rows.every((row) => !('deleted_by' in row))).toBe(true);
+    });
+  });
+
   test('an unverified address cannot export someone else’s received invitation evidence', async () => {
     await withRollback(async (db) => {
       const { store, pat } = await aPersonWithAFootprint(db);
@@ -973,6 +1007,7 @@ describe('integration: a person’s export that fails', () => {
 // Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.
 // D-377 adds a person's own saved views and default views, and the default view of a project they lead.
 // D-450 adds the ideas and notes a person wrote, without who scored or decided an idea, and their votes, follows and seen marks.
+// D-508 adds where an item in the trash stands: since when, in which deletion, and the parent it was deleted from.
 const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
@@ -1384,6 +1419,9 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'comment_count',
         'completed_at',
         'created_at',
+        'deleted_at',
+        'deleted_from_parent_id',
+        'deletion_id',
         'depth',
         'due_on',
         'estimate_minutes',

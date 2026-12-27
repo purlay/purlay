@@ -1,0 +1,45 @@
+# D-508. A deleted work item waits thirty days in its project's trash
+
+**Decided (the maintainer, 2026-12-27).** A delete of a work item was for good, and took the items under
+it, their comments and their links with it, with nothing but the audit trail to say what had been there (#2280). A deleted item
+now goes to a trash for thirty days, the same for everybody, and can be put back whole.
+
+**What changed.**
+
+- **What a deletion is.** The item and the items under it go as one deletion, under one id (`deletion_id`); a sub-item that was in the
+  trash already keeps its own. The deleted item is taken out from under its parent and remembers it, so a row and its parent are in
+  one deletion or both in use. Comments, links, labels, field values, followers and My work placements stay on the row, unread.
+- **Nobody reads it but the trash.** Lists, counts, limits, search, references, links, the dashboard and the records other
+  modules ask for leave it out, by one source (`liveItems()`) that a lint rule holds every query to. What was told
+  before the delete stays told, as it is of an item gone for good: the audit trail, an inbox line, the project's recorded week, the
+  line of the idea it was made from.
+- **Who.** Every member sees a project's trash; a guest does not. Whoever deleted it, the project's lead, or whoever holds
+  `projects.delete-any` (an owner, an admin) puts it back. Only the lead or that permission deletes it for good before its time.
+  An archived project's trash is read and not written; the clock ends it all the same.
+- **Back where it was, or said.** Under the parent it left when that still takes it, else at the top of its project. A `blocks` link that
+  would now close a circle of items waiting on each other is removed. The answer says both. Its number is its own throughout and
+  is never given to another. A link to GitHub that an item in use took meanwhile stays there. It is an idea's work again unless
+  the idea has been decided otherwise or has other work since.
+- **The limits.** What is in the trash counts towards neither the workspace's nor the project's items, nor a status's limit. A restore
+  that does not fit is refused with the limit's own words, and nothing comes back in part. The limit of links does count a link to an
+  item in the trash, which comes back with it.
+- **A type or a status** an item in the trash has cannot be removed, and the refusal says where to look.
+- **Copies.** The workspace's export leaves the trash out, with all that hangs on it and anybody only it names. A person's own export
+  has the items they made or were given that are there, with when they were deleted. An erased account, and a member who leaves, are
+  taken off the items in the trash as off the others.
+- **The end.** `purge:trash` deletes for good, every hour, what has been there thirty days; the trail names nobody for it.
+- `DELETE …/work-items/:itemId` answers `200` with the deletion's id, where it answered `204`.
+
+**Rejected.**
+
+- **A copy as JSON in a table of its own.** An erasure and every later migration would have to rewrite JSON, and every key that points
+  at an item would be made anew at a restore.
+- **A view, or the table renamed under one.** A view's columns are all nullable to the type generator, and it is frozen at the columns
+  it was made with: every later column makes it again, for ever. A rename is no change an older release survives.
+- **Each reader told to remember.** There are some hundred and thirty reads of the table.
+- **A removed type or status mapped silently at the restore.** The item would come back as something nobody chose.
+- **A number of days a workspace sets, and a trash for whole projects.** Neither was asked for; a project is archived instead.
+- **Only the lead and admins see the trash.** Whoever misses an item is whoever worked on it.
+
+**Cost of reversing.** Without the columns every item in the trash is in use again, at the top of its project: the trash is emptied
+first, or what is to be kept is put back (`docs/runbooks/migrations-0.21.0.md`). The clients' Undo and trash would go with it.

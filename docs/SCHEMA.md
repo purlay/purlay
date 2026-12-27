@@ -3300,6 +3300,12 @@ CREATE TABLE work_items (
     rank              TEXT COLLATE "C",
     -- projects/0025: how its body is written, plain as typed or the formatted editor's Markdown; a constant default, no rewrite
     body_format       TEXT NOT NULL DEFAULT 'plain',
+    -- projects/0033: in the trash, since when, by whom and in which deletion; all NULL for an item in use
+    deleted_at             TIMESTAMPTZ,
+    deleted_by             UUID,
+    deletion_id            UUID,
+    -- the parent the deleted item itself sat under: no key, for the parent may be gone when the item is put back
+    deleted_from_parent_id UUID,
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3336,7 +3342,13 @@ CREATE TABLE work_items (
     CONSTRAINT work_items_rank_in_project CHECK ((project_id IS NULL) = (rank IS NULL)),
     CONSTRAINT work_items_rank_shape CHECK (rank ~ '^[0-9A-Za-z]{1,48}$'),
     -- projects/0025: added NOT VALID, then validated, outside a transaction
-    CONSTRAINT work_items_body_format_known CHECK (body_format IN ('plain', 'markdown'))
+    CONSTRAINT work_items_body_format_known CHECK (body_format IN ('plain', 'markdown')),
+    -- projects/0033: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_deleted_by_fkey
+        FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT work_items_trash_shape
+        CHECK ((deleted_at IS NULL) = (deletion_id IS NULL)
+            AND (deleted_at IS NOT NULL OR (deleted_by IS NULL AND deleted_from_parent_id IS NULL)))
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -3363,6 +3375,9 @@ CREATE INDEX idx_work_items_status        ON work_items (status_id) WHERE status
 -- projects/0007, built CONCURRENTLY: the unique index the depth key names; the item's workspace for every row that hangs
 -- off an item (the old (workspace_id, id DESC) stays: the list of items with no project pages by it); the board
 CREATE UNIQUE INDEX idx_work_items_project_item_depth ON work_items (project_id, id, depth);
+-- projects/0034, the rows in the trash alone; built CONCURRENTLY
+CREATE INDEX idx_work_items_trash      ON work_items (workspace_id, deletion_id) WHERE deletion_id IS NOT NULL;
+CREATE INDEX idx_work_items_deleted_by ON work_items (deleted_by) WHERE deleted_by IS NOT NULL;
 CREATE UNIQUE INDEX idx_work_items_workspace_item     ON work_items (workspace_id, id);
 CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id, status_id, due_on, id)
     WHERE project_id IS NOT NULL;
@@ -5623,6 +5638,8 @@ projects/0029_projects_labels.sql          project_labels and work_item_labels, 
 projects/0030_projects_ideas.sql           idea_counters, ideas, idea_votes, idea_followers, idea_views, idea_notes, idea_events and idea_work_items, their composite workspace keys and indexes, and the function that holds a bug's steps to 1 to 500 characters each; new tables, no existing table changed, no backfill; the way back (which deletes every idea) in its header and docs/runbooks/migrations-0.19.0.md  (D-450)
 projects/0031_projects_fields.sql          project_fields, project_field_options, work_item_field_values and work_item_field_choices, their composite keys (a value's kind held by its field's key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every field and value) in its header and docs/runbooks/migrations-0.19.0.md  (D-457)
 projects/0032_projects_work_item_github.sql work_item_github_links and work_item_github_operations, their composite item keys, the one-undecided-attempt index and the sweep's; new tables, no existing table changed, no backfill; the way back (which forgets every item's GitHub link and attempt; the issues stay on GitHub) in its header and docs/runbooks/migrations-0.19.0.md  (D-454)
+projects/0033_projects_trash.sql           the four nullable columns of the trash on work_items, with the key and the check of their shape; no row changed; outside a transaction, the validations statements of their own; the way back (which makes every item in the trash one in use) in its header and docs/runbooks/migrations-0.21.0.md  (D-508)
+projects/0034_projects_trash_indexes.sql   idx_work_items_trash and idx_work_items_deleted_by, partial, over the rows in the trash; CONCURRENTLY; nothing is lost by undoing it  (D-508)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

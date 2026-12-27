@@ -101,6 +101,11 @@ const tables = [
       completed_at: 'export',
       comment_count: 'export',
       due_on: 'export',
+      // Of an item in the trash alone (D-508).
+      deleted_at: 'omit',
+      deleted_by: 'omit',
+      deletion_id: 'omit',
+      deleted_from_parent_id: 'omit',
     },
     inWorkspace,
   ),

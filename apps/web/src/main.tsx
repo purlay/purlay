@@ -25,6 +25,10 @@ trackInputModality(document);
 const root = document.getElementById('root');
 if (root === null) throw new Error('index.html has no #root to mount into');
 
+// Trial only: the client made slower on purpose, by about half of CI's cold load of 160 ms.
+const until = performance.now() + 80;
+while (performance.now() < until);
+
 createRoot(root).render(
   <StrictMode>
     <App ports={{ releaseNotes: bundledReleaseNotes }} />

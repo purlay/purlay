@@ -46,15 +46,44 @@ const signIn = (overrides: Partial<MySignIn> = {}): MySignIn => ({
   twoFactor: false,
   twoFactorRequired: false,
   linked: [
-    { provider: 'google', linkedAt: '2026-11-18T08:00:00.000Z', removable: true },
-    { provider: 'github', linkedAt: '2026-10-03T08:00:00.000Z', removable: true },
+    {
+      provider: 'google',
+      linkedAt: '2026-11-18T08:00:00.000Z',
+      removable: true,
+      leavesOnlyEmailLink: false,
+    },
+    {
+      provider: 'github',
+      linkedAt: '2026-10-03T08:00:00.000Z',
+      removable: true,
+      leavesOnlyEmailLink: false,
+    },
   ],
   ...overrides,
 });
 
 const WITHOUT_GITHUB: Partial<MySignIn> = {
   github: null,
-  linked: [{ provider: 'google', linkedAt: '2026-11-18T08:00:00.000Z', removable: true }],
+  linked: [
+    {
+      provider: 'google',
+      linkedAt: '2026-11-18T08:00:00.000Z',
+      removable: true,
+      leavesOnlyEmailLink: true,
+    },
+  ],
+};
+
+const WITHOUT_GOOGLE: Partial<MySignIn> = {
+  google: false,
+  linked: [
+    {
+      provider: 'github',
+      linkedAt: '2026-10-03T08:00:00.000Z',
+      removable: true,
+      leavesOnlyEmailLink: true,
+    },
+  ],
 };
 
 const refused = (
@@ -170,7 +199,12 @@ describe('the outside accounts on the card (D-507)', () => {
             emailLinks: false,
             google: false,
             linked: [
-              { provider: 'github', linkedAt: '2026-10-03T08:00:00.000Z', removable: false },
+              {
+                provider: 'github',
+                linkedAt: '2026-10-03T08:00:00.000Z',
+                removable: false,
+                leavesOnlyEmailLink: false,
+              },
             ],
           }),
         ),
@@ -189,7 +223,14 @@ describe('the outside accounts on the card (D-507)', () => {
             github: null,
             google: false,
             oidc: true,
-            linked: [{ provider: 'oidc', linkedAt: '2026-10-03T08:00:00.000Z', removable: false }],
+            linked: [
+              {
+                provider: 'oidc',
+                linkedAt: '2026-10-03T08:00:00.000Z',
+                removable: false,
+                leavesOnlyEmailLink: false,
+              },
+            ],
           }),
         ),
     });
@@ -408,7 +449,20 @@ describe('removing one (D-507)', () => {
     await press(dialog(), 'Remove GitHub');
     expect(view.queryByRole('dialog')).toBeNull();
     expect(card(view).queryByText('ada-gh')).toBeNull();
+    // Nothing was done now, so no device is said to be signed out.
+    expect(view.getByText('GitHub is no longer linked to your account.')).toBeDefined();
+    expect(view.queryByText(/were signed out/)).toBeNull();
     view.unmount();
+  });
+
+  test('says which address the link goes to where nothing else will sign in, and only there', async () => {
+    const words = /After that, you sign in only with a link sent to ada@example\.test\./;
+    const alone = await asking(signIn(WITHOUT_GOOGLE), done);
+    expect(alone.dialog().getByText(words)).toBeDefined();
+    alone.view.unmount();
+    const beside = await asking(signIn(), done);
+    expect(beside.dialog().queryByText(words)).toBeNull();
+    beside.view.unmount();
   });
 
   test('while it is under way the question cannot be closed, or sent twice', async () => {

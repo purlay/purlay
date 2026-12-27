@@ -170,6 +170,9 @@ export const RemoveIdentityDialog = ({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said>(NOTHING_SAID);
   const { hasPassword, twoFactor } = signIn;
+  const onlyEmailLink = signIn.linked?.some(
+    (link) => link.provider === provider && link.leavesOnlyEmailLink,
+  );
   const name = t(`settings.account.${provider}`);
   const refusalOf = useRefusal(name);
 
@@ -196,6 +199,7 @@ export const RemoveIdentityDialog = ({
     setSaid(unfilled);
     if (Object.keys(unfilled).length > 0) return;
     setBusy(true);
+    let removedNow = true;
     try {
       await api.removeMyIdentity({
         provider,
@@ -212,12 +216,21 @@ export const RemoveIdentityDialog = ({
         setBusy(false);
         return;
       }
+      // This request signed no device out, so it does not say it did.
+      removedNow = false;
     }
     await Promise.all([
       client.invalidateQueries({ queryKey: keys.mySignIn }),
       client.invalidateQueries({ queryKey: keys.mySessions }),
     ]);
-    show({ message: t('settings.account.remove.done', { provider: name }) });
+    show({
+      message: t(
+        removedNow ? 'settings.account.remove.done' : 'settings.account.remove.notLinked',
+        {
+          provider: name,
+        },
+      ),
+    });
     setBusy(false);
     close();
   };
@@ -254,6 +267,8 @@ export const RemoveIdentityDialog = ({
         className="flex flex-col gap-4"
       >
         <p className="text-body text-ink-muted">
+          {onlyEmailLink &&
+            `${t('settings.account.remove.onlyEmailLink', { email: signIn.email })} `}
           {t('settings.account.remove.again', { provider: name })}
           {provider === 'github' && chat && <IssuesStay />}
           {hasPassword && !twoFactor && ` ${t('settings.account.remove.offerStep')}`}

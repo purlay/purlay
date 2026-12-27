@@ -9,6 +9,7 @@ import { AppError } from '../../platform/errors';
 import type { PasswordResets, SignInPolicy } from './better-auth';
 import { mayChooseFirstPassword } from './first-password';
 import {
+  leavesOnlyEmailLink,
   mayRemove,
   signInAccount,
   waysIn,
@@ -58,6 +59,7 @@ export const mySignIn = async (
       provider,
       linkedAt: linkedAt.toISOString(),
       removable: mayRemove(account, server, provider),
+      leavesOnlyEmailLink: leavesOnlyEmailLink(account, server, provider),
     })),
     twoFactor: account.two_factor_enabled,
     // Required of an account a password signs into, while one does (D-239).

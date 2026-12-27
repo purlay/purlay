@@ -113,7 +113,7 @@ describe('setting a first password', () => {
     view.unmount();
   });
 
-  test('a sign-in too old says so, and the way to a fresh one signs out here', async () => {
+  test('a sign-in too old, or older than a removal, says what to do, and the way to a fresh one signs out here', async () => {
     let signedOut = false;
     const view = await open({
       me: () =>
@@ -129,9 +129,7 @@ describe('setting a first password', () => {
       },
     });
     await type(view, GOOD);
-    await view.findByText(
-      'For this, sign in again first: it needs a sign-in from the last minutes.',
-    );
+    await view.findByText('To set a password, sign in again first, then come back here.');
     await person().click(view.getByRole('button', { name: 'Sign out to sign in again' }));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));

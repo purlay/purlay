@@ -4645,7 +4645,9 @@ export const tr = {
   'settings.account.remove.entryName': '{provider} bağlantısını kaldır…',
   'settings.account.remove.title': '{provider} kaldırılsın mı?',
   'settings.account.remove.body':
-    'Artık {provider} ile oturum açamazsınız ve diğer cihazlarınızdaki oturumlar kapatılır. Hesabınız ve içindeki her şey olduğu gibi kalır.',
+    'Artık {provider} ile oturum açamazsınız ve diğer cihazlarınızdaki oturumlar kapatılır. Hesabınız ve çalışmalarınız silinmez.',
+  'settings.account.remove.onlyEmailLink':
+    'Bundan sonra yalnızca {email} adresine gönderilen bağlantıyla oturum açarsınız.',
   'settings.account.remove.again': '{provider} ile yeniden oturum açarsanız yeniden bağlanır.',
   'settings.account.remove.issuesStay':
     'Purlay, siz aşağıdan izni kaldırana kadar sizin adınıza issue açabilir.',
@@ -4654,6 +4656,7 @@ export const tr = {
   'settings.account.remove.submit': '{provider} bağlantısını kaldır',
   'settings.account.remove.done':
     '{provider} kaldırıldı. Diğer cihazlarınızdaki oturumlar kapatıldı.',
+  'settings.account.remove.notLinked': '{provider} artık hesabınıza bağlı değil.',
   'settings.account.remove.missingPassword': 'Parolanızı girin.',
   'settings.account.remove.lastWayIn':
     'Hesabınıza artık başka bir yolla oturum açılamadığı için {provider} kaldırılmadı.',
@@ -4679,6 +4682,8 @@ export const tr = {
     'Böylece bağlantının yanı sıra bu adres ve parolayla da oturum açarsınız. Diğer oturumlarınız kapatılır ve size bir e-posta gönderilir. Bu sunucu parolayla birlikte iki adımlı doğrulama istiyorsa sonraki adımda onu açarsınız.',
   'settings.account.firstPassword.submit': 'Parolayı belirle',
   'settings.account.firstPassword.done': 'Parolanız belirlendi. Diğer oturumlarınız kapatıldı.',
+  'settings.account.firstPassword.signInAgain':
+    'Parola belirlemek için önce yeniden oturum açın, sonra buraya dönün.',
   'settings.account.firstPassword.failed': 'Parola belirlenmedi.',
   'settings.account.twoFactor.title': 'İki adımlı doğrulama',
   'settings.account.twoFactor.description':

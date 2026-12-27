@@ -1,4 +1,4 @@
-# D-507. GitHub and Google can be removed from the ways an account signs in — amends D-176, D-179, D-251, D-506
+# D-507. GitHub and Google can be removed from the ways an account signs in — amends D-176, D-179, D-251, D-481, D-506
 
 **Decided (the maintainer, 2026-12-24).** A provider is linked by signing in with it (D-179 §3), and nothing took it away again:
 a person whose GitHub or Google account changed hands could only ask an administrator. *How you sign in* now says since when each
@@ -21,10 +21,22 @@ provider is linked and lets the person remove GitHub and Google.
 4. **What was opened ends**: the person's other sessions, whose sockets are told, the native application's codes not yet traded, and
    any identity of that provider that waits for the account's code (D-506). The session that asked goes on.
 5. **A sign-in under way with the same provider ends with nothing.** Its session is made only if the link still stands, asked in the
-   session's own transaction with the person's row held. If the link was gone before that, a record of the removal, kept for the ten
-   minutes a sign-in may take, says that the sign-in began before it, and it links nothing. The person is told to start again.
+   session's own transaction with the person's row held. If the link was gone before that, a record of the removal says,
+   for the ten minutes a sign-in may take, that the sign-in began before it, and it links nothing. The person is told to start
+   again.
 6. **It is told**: a letter to the address in the person's language, and `account.identity_removed` on the server's trail. The letter
    about a new link (D-506 §5) now names this as the way to undo it.
+7. **A first password after it needs a sign-in made after it.** An account a provider made has none to choose while that provider is
+   linked (D-481 §2), and may choose one once it is gone. The sign-in that allows it is by what is left, so the session that asked
+   for the removal is told to sign in again: `403 REAUTHENTICATION_REQUIRED`, and the card offers the way. A session handed to the
+   native application is as old as the sign-in it came from. The record of the removal is kept past the fifteen minutes such a
+   sign-in counts as recent. Turning the second step on asks for the account's password, so it comes after this as well.
+
+   What else reads whether a provider is linked was gone through with it. A mailed link, a password reset and a new link of a
+   provider each need the mailbox or the provider itself. No route changes the account's address or links GitHub or Google from an
+   open session, and there are no personal API tokens. A company's identity can be linked from one: it opens that company's
+   workspace alone (D-309), and no session of it sets a first password. An erasure asks for the same recent sign-in with a provider
+   linked or without. The name GitHub gave becomes the person's own to change, and no way in.
 
 **Signing in with it again links it again.** A provider that vouches for the verified address of an account is linked to it (D-179
 §3), and a removal does not change that rule: the mailbox is a way in by itself. With the second step on, its code is asked first

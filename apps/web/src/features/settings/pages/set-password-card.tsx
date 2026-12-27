@@ -1,8 +1,8 @@
 /**
  * Set a password (D-481), on Sessions & account — in the place of *Password* for an account that has none, and only where the
  * server says it may choose one (`canSetPassword`). The new password is read against the policy as it is typed, as on the
- * change; the server says it again. It asks for a sign-in from the last minutes: a session too old is told so, with
- * the way to a fresh one, as deleting the account does. Set, the page reads again how the person signs in, and the
+ * change; the server says it again. It asks for a sign-in from the last minutes, made since GitHub or Google was last
+ * removed from the account (D-507): any other session is told to sign in again, with the way to it. Set, the page reads again how the person signs in, and the
  * cards of an account with a password take this one's place — or, where the server requires a second step of such an
  * account (D-239), the card that turns it on.
  */
@@ -138,7 +138,9 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
         <PasswordRules password={next} problem={problem} />
         {said === 'stale' && (
           <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-label text-danger-text">{t('erase.reauthenticate')}</p>
+            <p className="text-label text-danger-text">
+              {t('settings.account.firstPassword.signInAgain')}
+            </p>
             <Button
               onClick={() => {
                 signOut('here');

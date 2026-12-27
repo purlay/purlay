@@ -6,6 +6,7 @@
  * On a database of its own: the library commits through its own connection, and requests at once meet at real locks.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { createHash, randomBytes } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import {
   cloneIntegrationDatabase,
@@ -16,6 +17,7 @@ import {
   DROP_HOOK_MS,
 } from '@purlay/db';
 import {
+  FIRST_PASSWORD_SIGN_IN_MINUTES,
   firstLinkHref,
   IDENTITY_REMOVAL_SIGN_IN_MINUTES,
   MySignIn,
@@ -30,7 +32,7 @@ import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { systemClock } from '../../platform/clock';
 import { sessionTopic } from '../../platform/events';
 import type { GithubFetch } from '../../modules/auth/better-auth';
-import { authorizeNative } from '../../modules/auth/native-handoff';
+import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
 import { PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT } from '../../modules/auth/password-attempts';
 import { inProcessBackplane, type Backplane } from '../../realtime/bus';
 import {
@@ -51,7 +53,7 @@ import {
 import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aGoogleStub, returnFromGoogle, startGoogleSignIn } from '../../testing/google-sign-in';
 import { OIDC_STUB_CREDENTIALS, type OidcStub } from '../../testing/oidc-stub';
-import { aSession, aTestAuth } from '../../testing/signed-in';
+import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
 import { aUserRow } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
@@ -362,17 +364,22 @@ const personOf = async (userId: string): Promise<Record<string, unknown>> =>
     .where('id', '=', userId)
     .executeTakeFirstOrThrow();
 
-/** Which of the linked providers the card says may be removed. */
-const removableOn = async (
+/** What the card says of each linked provider: whether it may be removed, and whether that leaves only a mailed link. */
+const cardOf = async (
   server: Server,
   cookie: string,
-): Promise<Partial<Record<LinkedProvider, boolean>>> => {
+): Promise<{
+  readonly removable: Partial<Record<LinkedProvider, boolean>>;
+  readonly onlyLink: readonly LinkedProvider[];
+}> => {
   const response = await call(server, 'GET', '/api/me/sign-in', { cookie });
   const card: unknown = await response.json();
   if (!Value.Check(MySignIn, card)) throw new Error('not the card');
-  return Object.fromEntries(
-    (card.linked ?? []).map(({ provider, removable }) => [provider, removable]),
-  );
+  const linked = card.linked ?? [];
+  return {
+    removable: Object.fromEntries(linked.map(({ provider, removable }) => [provider, removable])),
+    onlyLink: linked.filter((each) => each.leavesOnlyEmailLink).map((each) => each.provider),
+  };
 };
 
 /** Everything a removal could change. */
@@ -537,6 +544,8 @@ describe('integration: the last way in is never removed (D-507)', () => {
     readonly on: ServerOptions;
     /** What the card says of each linked provider, and what the server then does. */
     readonly removable: Partial<Record<Removable, boolean>>;
+    /** The providers whose removal the card says leaves nothing but a link to the address. */
+    readonly onlyLink?: readonly Removable[];
     readonly password?: boolean;
   }
   const kinds: readonly Kind[] = [
@@ -551,6 +560,7 @@ describe('integration: the last way in is never removed (D-507)', () => {
       account: async () => await madeBy('github'),
       on: {},
       removable: { github: true },
+      onlyLink: ['github'],
     },
     {
       name: 'made by Google, no mail',
@@ -563,6 +573,27 @@ describe('integration: the last way in is never removed (D-507)', () => {
       account: async () => await madeBy('google'),
       on: {},
       removable: { google: true },
+      onlyLink: ['google'],
+    },
+    {
+      name: 'with a password, its address can be sent a link',
+      account: async () => await aWorld({ password: true }),
+      on: {},
+      removable: { github: true },
+      password: true,
+    },
+    {
+      name: 'with both, its address can be sent a link',
+      account: async () => await aWorld({ linked: BOTH }),
+      on: {},
+      removable: { github: true, google: true },
+    },
+    {
+      name: 'with both, Google not connected, its address can be sent a link',
+      account: async () => await aWorld({ linked: BOTH }),
+      on: { without: 'google' },
+      removable: { github: true, google: true },
+      onlyLink: ['github'],
     },
     {
       name: 'made by its address, no mail',
@@ -592,10 +623,11 @@ describe('integration: the last way in is never removed (D-507)', () => {
     },
   ];
 
-  test.each(kinds)('an account $name', async ({ account, on, removable, password = false }) => {
+  test.each(kinds)('an account $name', async (kind) => {
+    const { account, on, removable, onlyLink = [], password = false } = kind;
     const world = await account();
     const server = aServer(world.providers, on);
-    expect(await removableOn(server, world.cookie)).toEqual(removable);
+    expect(await cardOf(server, world.cookie)).toEqual({ removable, onlyLink });
     // The refused first: a removal that goes through changes what is left.
     const ordered = BOTH.filter((provider) => provider in removable).sort(
       (one, other) => Number(removable[one]) - Number(removable[other]),
@@ -638,14 +670,7 @@ describe('integration: the last way in is never removed (D-507)', () => {
       expect(await card()).toMatchObject({ emailLinks: false });
       expect((await remove(world.server, world.cookie, provider)).status).toBe(204);
       expect(await card()).toMatchObject({ emailLinks: true, linked: [] });
-      const posted = world.server.mail.posted.length;
-      await call(world.server, 'POST', '/auth/email', {
-        body: { email: world.email, locale: 'en' },
-      });
-      await world.server.app.settled();
-      const token = /#([0-9a-f]{64})/.exec(world.server.mail.posted[posted]?.text ?? '')?.[1];
-      const spent = await call(world.server, 'POST', '/auth/email/consume', { body: { token } });
-      expect(cookieOf(spent)).toBeDefined();
+      expect(await signInByLink(world)).not.toBe('');
     }
   });
 });
@@ -760,6 +785,128 @@ describe('integration: the proof a removal asks for (D-504, D-507)', () => {
     expect(await linkedTo(world.userId)).toEqual(['github']);
     await signedInFor(IDENTITY_REMOVAL_SIGN_IN_MINUTES - 1);
     expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
+  });
+});
+
+/** A session the provider's own sign-in made just now, as a browser holds it, and with the time of that sign-in on it. */
+const signedInBy = async (world: World, provider: Removable): Promise<World> => {
+  await db.deleteFrom('sessions').where('user_id', '=', world.userId).execute();
+  const cookie = cookieOf(await roundTrip(world.server, world.providers, provider));
+  const [sessionId] = await sessionsOf(world.userId);
+  if (cookie === undefined || sessionId === undefined) throw new Error('not signed in');
+  return { ...world, cookie, sessionId };
+};
+
+/** A session made by the link mailed to the account's address. */
+const signInByLink = async ({ server, email }: World): Promise<string> => {
+  const posted = server.mail.posted.length;
+  await call(server, 'POST', '/auth/email', { body: { email, locale: 'en' } });
+  await server.app.settled();
+  const token = /#([0-9a-f]{64})/.exec(server.mail.posted[posted]?.text ?? '')?.[1];
+  const cookie = cookieOf(await call(server, 'POST', '/auth/email/consume', { body: { token } }));
+  if (cookie === undefined) throw new Error('the link signed nobody in');
+  return cookie;
+};
+
+const choosePassword = async (server: Server, cookie: string): Promise<Response> =>
+  await call(server, 'POST', '/api/me/password', { cookie, body: { password: PASSWORD } });
+
+const hasPassword = async (userId: string): Promise<boolean> =>
+  (await db
+    .selectFrom('accounts')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('provider_id', '=', 'credential')
+    .executeTakeFirst()) !== undefined;
+
+const SIGN_IN_AGAIN = [403, 'REAUTHENTICATION_REQUIRED'];
+
+describe('integration: a first password after a removal needs a sign-in made after it (D-481, D-507)', () => {
+  test.each(BOTH)(
+    'the session that removed %s chooses none and turns no second step on; the person comes back as before',
+    async (provider) => {
+      const world = await signedInBy(await madeBy(provider), provider);
+      const { server, cookie, userId } = world;
+      const early = await choosePassword(server, cookie);
+      expect(await early.clone().json()).toMatchObject({
+        error: { code: 'PASSWORD_NOT_OFFERED', details: { reason: 'other-sign-in' } },
+      });
+      expect((await remove(server, cookie, provider)).status).toBe(204);
+
+      expect(await refusal(await choosePassword(server, cookie))).toEqual(SIGN_IN_AGAIN);
+      expect(await hasPassword(userId)).toBe(false);
+      const step = await call(server, 'POST', '/auth/two-factor/enable', {
+        cookie,
+        body: { password: PASSWORD },
+      });
+      expect(step.status).toBe(400);
+      expect(cookieOf(await roundTrip(server, world.providers, provider))).toBeDefined();
+      expect(await linkedTo(userId)).toEqual([provider]);
+    },
+  );
+
+  test('signed in again by the link to the address, the person chooses one', async () => {
+    const world = await signedInBy(await madeBy('github'), 'github');
+    expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
+    const card = await call(world.server, 'GET', '/api/me/sign-in', { cookie: world.cookie });
+    expect(await card.json()).toMatchObject({ canSetPassword: true });
+    const cookie = await signInByLink(world);
+    expect((await choosePassword(world.server, cookie)).status).toBe(204);
+    expect(await hasPassword(world.userId)).toBe(true);
+  });
+
+  test('an account made by email is asked too, for as long as the sign-in would have been recent enough', async () => {
+    const world = await aWorld();
+    const minutesAgo = (minutes: number): Date => new Date(now() - minutes * 60_000);
+    const signedIn = async (minutes: number): Promise<void> => {
+      await db
+        .updateTable('sessions')
+        .set({ created_at: minutesAgo(minutes) })
+        .where('id', '=', world.sessionId)
+        .execute();
+    };
+    expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
+    const record = await db
+      .selectFrom('verifications')
+      .select(['id', 'expires_at'])
+      .where('identifier', '=', `identity-removed:github:${world.userId}`)
+      .executeTakeFirstOrThrow();
+    expect(record.expires_at.getTime() - now()).toBeGreaterThan(
+      FIRST_PASSWORD_SIGN_IN_MINUTES * 60_000,
+    );
+    const removedAt = minutesAgo(FIRST_PASSWORD_SIGN_IN_MINUTES - 2);
+    await db
+      .updateTable('verifications')
+      .set({ created_at: removedAt })
+      .where('id', '=', record.id)
+      .execute();
+    await signedIn(FIRST_PASSWORD_SIGN_IN_MINUTES - 1);
+    expect(await refusal(await choosePassword(world.server, world.cookie))).toEqual(SIGN_IN_AGAIN);
+    await db
+      .updateTable('sessions')
+      .set({ created_at: removedAt })
+      .where('id', '=', world.sessionId)
+      .execute();
+    expect(await refusal(await choosePassword(world.server, world.cookie))).toEqual(SIGN_IN_AGAIN);
+    await signedIn(FIRST_PASSWORD_SIGN_IN_MINUTES - 3);
+    expect((await choosePassword(world.server, world.cookie)).status).toBe(204);
+  });
+
+  test('a session handed to the application carries the sign-in it came from, and is asked as well', async () => {
+    const world = await signedInBy(await madeBy('github'), 'github');
+    expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
+    const verifier = randomBytes(32).toString('base64url');
+    const { code } = await authorizeNative(db, systemClock, {
+      userId: world.userId,
+      sourceSessionId: world.sessionId,
+      challenge: createHash('sha256').update(verifier).digest('base64url'),
+    });
+    const terms = { secret: TEST_AUTH_SECRET, sessionTtlDays: 30 };
+    const handed = await exchangeNativeCode(db, systemClock, terms, { code, verifier });
+    const cookie = `${SESSION_COOKIE}=${handed?.token ?? ''}`;
+    expect((await call(world.server, 'GET', '/api/me', { cookie })).status).toBe(200);
+    expect(await refusal(await choosePassword(world.server, cookie))).toEqual(SIGN_IN_AGAIN);
+    expect(await hasPassword(world.userId)).toBe(false);
   });
 });
 
@@ -900,6 +1047,48 @@ describe('integration: a removal beside something else at the same moment (D-507
       expect(await linkedTo(world.userId)).toEqual([provider]);
     },
   );
+
+  test.each(BOTH)(
+    'with the second step on, a sign-in with %s begun before the removal is not asked for its code',
+    async (provider) => {
+      const world = await withStep(await aWorld({ linked: [provider], password: true }));
+      const started = await start(world.server, world.providers, provider);
+      const proof = { password: PASSWORD, code: unusedCode(world) };
+      expect((await remove(world.server, world.cookie, provider, proof)).status).toBe(204);
+      const answered = await finish(world.server, provider, started);
+      expect(answered.headers.get('location')).toBe(`${ORIGIN}/sign-in?error=expired`);
+      expect(cookieOf(answered, TWO_FACTOR_COOKIE)).toBeUndefined();
+      expect(await linkedTo(world.userId)).toEqual([]);
+    },
+  );
+
+  test('a first password sent beside the removal finds the provider, or is asked for a new sign-in', async () => {
+    const removing = async ({ server, cookie }: World): Promise<Response> =>
+      await remove(server, cookie, 'github');
+    const choosing = async ({ server, cookie }: World): Promise<Response> =>
+      await choosePassword(server, cookie);
+
+    const removedFirst = await aWorld();
+    const [removed, asked] = await inOrder(
+      removedFirst.userId,
+      async () => await removing(removedFirst),
+      async () => await choosing(removedFirst),
+    );
+    expect(removed.status).toBe(204);
+    expect(await refusal(asked)).toEqual(SIGN_IN_AGAIN);
+    expect(await hasPassword(removedFirst.userId)).toBe(false);
+
+    // Chosen first, the removal is asked for the password it did not have to send before.
+    const chosenFirst = await aWorld();
+    const [chosen, refused] = await inOrder(
+      chosenFirst.userId,
+      async () => await choosing(chosenFirst),
+      async () => await removing(chosenFirst),
+    );
+    expect(chosen.status).toBe(204);
+    expect(await refusal(refused)).toEqual([400, 'VALIDATION_FAILED', 'password']);
+    expect(await linkedTo(chosenFirst.userId)).toEqual(['github']);
+  });
 
   test.each(BOTH)('a sign-in with %s that ends first is ended by the removal', async (provider) => {
     const world = await aWorld({ linked: [provider] });

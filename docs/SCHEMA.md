@@ -348,8 +348,9 @@ id, with a `2fa-attempts-` row beside it counting that challenge's codes), for t
 address vouched for, GitHub's public profile; never a token). For a waiting identity the challenge's own `value` is a random id
 that is no user's. Instance-wide; never exported.
 
-A provider removed from an account leaves `identity-removed:`, the provider, `:` and the user's id, its `value` the same id, for the
-ten minutes a sign-in may take, so that one begun before the removal does not link it again (D-507).
+A provider removed from an account leaves `identity-removed:`, the provider, `:` and the user's id, its `value` the same id, for
+twenty-five minutes: a sign-in begun before the removal does not link it again in the ten it may take, and the account's first
+password asks for a sign-in made after it (D-507).
 
 ```sql
 CREATE TABLE two_factors (

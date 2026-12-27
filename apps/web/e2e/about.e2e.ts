@@ -83,10 +83,11 @@ test.describe('the release notes after an update', () => {
     // asked for less gets no confetti (D-261): the window is the whole of the greeting.
     await expect(dialog.getByRole('heading', { level: 3 }).first()).toBeVisible();
     await expect(page.getByTestId('confetti')).toHaveCount(0);
-    await expectNoAxe();
+    await expectNoAxe(dialog);
 
     await dialog.getByRole('button', { name: 'Got it' }).click();
     await expect(dialog).toBeHidden();
+    await expectNoAxe();
     expect(
       await page.evaluate((key) => window.localStorage.getItem(key), RELEASE_NOTES_SEEN_KEY),
     ).toBe(RUNNING_VERSION);

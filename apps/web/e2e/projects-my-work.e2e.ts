@@ -8,6 +8,7 @@
  * widest key is whole in a column of its own width (audit F10). Light and dark, wide and narrow, by the run's projects.
  */
 import type { Locator } from '@playwright/test';
+import type { WorkItem } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
 
@@ -273,12 +274,18 @@ test.describe('My work', () => {
     const finished = uniqueName('Teklif gönderildi');
     const blocker = uniqueName('Tedarikçi onayı');
     const waiting = uniqueName('Kurulum');
-    await person.api.patch(`${workItems}/${(await make(finished)).id}`, { state: 'done' });
+    const { completedAt } = await person.api.patch<WorkItem>(
+      `${workItems}/${(await make(finished)).id}`,
+      { state: 'done' },
+    );
+    if (completedAt === null) throw new Error('the finished item has no finish time');
     const first = await make(blocker);
     const second = await make(waiting);
     await person.api.post(`${workItems}/${first.id}/links`, { kind: 'blocks', otherId: second.id });
 
     const page = await person.page();
+    // The page's day is the finish's own, so a run across midnight UTC still reads "Done today" (#2259).
+    await page.clock.setFixedTime(new Date(completedAt));
     await page.goto(`/w/${workspace.slug}/projects/mine`);
     await shellReady(page);
     const main = page.getByRole('main');

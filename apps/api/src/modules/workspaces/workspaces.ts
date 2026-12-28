@@ -198,7 +198,9 @@ export const membershipsOf = async (
     .where('workspace_members.user_id', '=', userId)
     .where('workspaces.deleted_at', 'is', null)
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
-    .orderBy('workspace_members.joined_at', 'asc');
+    .orderBy('workspace_members.joined_at', 'asc')
+    // Workspaces joined at the same moment must not change places from one read to the next.
+    .orderBy('workspaces.id', 'asc');
   if (workspaceId !== undefined) statement = statement.where('workspaces.id', '=', workspaceId);
   const rows = await statement.execute();
   // One bounded batch for all of this caller's visible memberships; stale projections grant nothing.
@@ -442,7 +444,9 @@ export const membersIn = async (
     ])
     .where('workspace_members.workspace_id', '=', context.workspaceId)
     .where('users.deleted_at', 'is', null)
-    .orderBy('workspace_members.joined_at', 'asc');
+    .orderBy('workspace_members.joined_at', 'asc')
+    // Nor may people who joined at the same moment.
+    .orderBy('workspace_members.user_id', 'asc');
   if (context.guest !== undefined) {
     if (channels.guests === undefined) throw workspaceNotFound();
     query = query.where(channels.guests.people(executor, context, sql.ref<string>('users.id')));

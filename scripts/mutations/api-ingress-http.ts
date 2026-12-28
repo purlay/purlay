@@ -618,6 +618,25 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/logging.integration.test.ts'],
   },
   {
+    id: 'library-wrapped-defect-is-a-conflict',
+    why: 'any failure under the library is read as the driver’s own, so a defect is told to a client as its mistake',
+    file: 'apps/api/src/ingress/http/errors.ts',
+    find: '  return away ? cause : thrown;',
+    replace: '  return cause;',
+    tests: ['apps/api/src/ingress/http/errors.test.ts'],
+  },
+  {
+    id: 'library-wrapped-outage-is-internal',
+    why: 'a sign-in begun while the database is away answers 500, which a client does not retry, because the library wraps the failure in an error of its own (#2304)',
+    file: 'apps/api/src/ingress/http/errors.ts',
+    find: '  const error = outOfTheLibrary(thrown);',
+    replace: '  const error = thrown;',
+    tests: [
+      'apps/api/src/ingress/http/errors.test.ts',
+      'apps/api/src/ingress/http/sign-in-failure.test.ts',
+    ],
+  },
+  {
     id: 'limit-read-by-number',
     why: 'a limit is converted with `Number`, which reads 0x10, 1e1, 1.0 and a blank as integers: the schema never sees what the client wrote',
     file: 'apps/api/src/ingress/http/validate.ts',

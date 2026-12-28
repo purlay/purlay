@@ -806,3 +806,9 @@ holds. From 1.7.28 that failure stops the request before anything is deleted: th
 session is ended and no socket is closed. The whole-watch of the five session-ending routes stays, because
 the hooks still see at most a hundred rows. `sockets.integration.test.ts` states the new contract: a socket closes if and only if its session
 ended.
+
+**Amended 2026-12-28 (Better Auth 1.7.32).** From 1.7.29 the library wraps a failed write of a one-time row
+in an error of its own and keeps the driver's as the cause. `refusalFor` takes a database that is away out of
+that wrapping, so a sign-in begun during an outage stays the retryable `503 DATABASE_UNAVAILABLE`; every other
+failure under the library stays a 500. The schema asks for no migration, and either version reads what the
+other wrote, so the way back is to revert.

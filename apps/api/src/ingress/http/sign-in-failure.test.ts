@@ -6,7 +6,7 @@
  * `auth.integration.test.ts`.
  */
 import { describe, expect, test } from 'bun:test';
-import { DatabaseUnavailableError } from '@purlay/db';
+import { DatabaseUnavailableError, unconnectedDatabase } from '@purlay/db';
 import {
   AUTH_BASE_PATH,
   GITHUB_APP_CALLBACK,
@@ -86,6 +86,15 @@ describe('a sign-in that cannot finish for want of capacity', () => {
     );
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(`${ORIGIN}/sign-in?error=busy`);
+  });
+});
+
+describe('a sign-in that cannot begin for want of a database', () => {
+  test('is the busy answer a client retries, from the real library with a pool that gives no connection', async () => {
+    const app = createApp(testDependencies({ database: unconnectedDatabase() }));
+    const response = await app.handle(new Request(`${ORIGIN}/auth/github`));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: 'DATABASE_UNAVAILABLE' } });
   });
 });
 

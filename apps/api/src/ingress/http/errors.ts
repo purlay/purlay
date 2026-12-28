@@ -18,6 +18,7 @@
  * 3. Its `error.message` for a validation failure is the whole JSON blob as a
  *    string. Nothing here reads it.
  */
+import { isAPIError } from 'better-auth/api';
 import { MESSAGE_GONE, goneMessageReference } from '../../platform/gone-message';
 import type { AppErrorBody, ErrorResponse, HttpStatus } from '@purlay/types';
 import { statusFor } from '@purlay/types';
@@ -125,6 +126,19 @@ const refusalForViolation = ({ sqlstate, constraint }: Violation): AppErrorBody 
   return undefined;
 };
 
+/**
+ * What was thrown, out of the sign-in library's wrapping when the database was away under it: the library
+ * answers a failed write with an error of its own and keeps the driver's as the cause. Only an outage is
+ * taken out; any other failure of the library's stays the defect it is.
+ */
+const outOfTheLibrary = (thrown: unknown): unknown => {
+  if (!isAPIError(thrown)) return thrown;
+  const { cause } = thrown;
+  const away =
+    cause instanceof DatabaseUnavailableError || violationOf(cause)?.sqlstate === QUERY_CANCELED;
+  return away ? cause : thrown;
+};
+
 const respond = (body: AppErrorBody): Refusal => ({
   status: statusFor(body.code),
   body: { error: body },
@@ -151,15 +165,16 @@ const fieldsFrom = (issues: readonly FrameworkIssue[]): Record<string, string> =
  * decides what the client sees.
  *
  * `code` is the framework's own classification — a name, or a bare status number
- * for a route that set one; `error` is whatever was thrown.
+ * for a route that set one; `thrown` is whatever was thrown.
  * Anything this function does not recognise becomes `INTERNAL` carrying nothing
  * — not the message, not the stack, not the database's opinion of the query.
  */
 export const refusalFor = (
   code: string | number,
-  error: unknown,
+  thrown: unknown,
   issues: readonly FrameworkIssue[],
 ): Refusal => {
+  const error = outOfTheLibrary(thrown);
   if (error instanceof AppError) return respond(error.body);
 
   // A message gone from under the write (D-139 §2): the same answer the socket gives.

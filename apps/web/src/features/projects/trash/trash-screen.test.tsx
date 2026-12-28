@@ -171,6 +171,7 @@ const rowOf = (view: Opened['view'], title: string): HTMLElement =>
   must(within(view.getByRole('main')).getByTitle(title).closest('li'));
 const restoreOf = (view: Opened['view'], title: string): HTMLElement =>
   view.getByRole('button', { name: `Restore “${title}”` });
+const hereOf = (view: Opened['view']): string => view.world.history.stack.at(-1) ?? '';
 const titleOf = (view: Opened['view']): HTMLElement => view.getByRole('heading', { name: 'Trash' });
 
 describe('what the page says of each deletion', () => {
@@ -239,6 +240,16 @@ describe('Restore', () => {
     expect(view.getByRole('button', { name: 'Open' })).toBeDefined();
     expect(view.queryByRole('button', { name: 'Restore “Işık planı”' })).toBeNull();
     expectFocusOn(restoreOf(view, 'Çatı onarımı'));
+    await leave({ view });
+  });
+
+  test('what was put back is opened from what is said of it', async () => {
+    const { view } = await open();
+    await person().click(restoreOf(view, 'Işık planı'));
+    await settle();
+    await person().click(await view.findByRole('button', { name: 'Open' }));
+    await settle();
+    expect(hereOf(view)).toBe(`/w/acme/projects/p/${PROJECT_ID}?item=${item(1).id}`);
     await leave({ view });
   });
 
@@ -573,6 +584,7 @@ describe('Empty the trash', () => {
 describe('an item’s own address, the item in the trash', () => {
   const opened = async (
     found: Partial<TrashEntry>,
+    projectId: string | null = PROJECT_ID,
   ): Promise<Opened & { readonly here: () => string }> => {
     await import('../item-route');
     let there = false;
@@ -583,8 +595,7 @@ describe('an item’s own address, the item in the trash', () => {
           there
             ? Promise.resolve(recordOf(item(1)))
             : Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'no')),
-        trashedItem: () =>
-          Promise.resolve({ projectId: PROJECT_ID, entry: entry(3, 'Şömine onarımı', found) }),
+        trashedItem: () => Promise.resolve({ projectId, entry: entry(3, 'Şömine onarımı', found) }),
         restoreFromTrash: () => {
           there = true;
           return Promise.resolve({
@@ -596,7 +607,7 @@ describe('an item’s own address, the item in the trash', () => {
         },
       },
     });
-    return { ...drawn, here: () => drawn.view.world.history.stack.at(-1) ?? '' };
+    return { ...drawn, here: () => hereOf(drawn.view) };
   };
 
   test('says so, with how long it has left; Restore opens it where it is', async () => {
@@ -617,6 +628,23 @@ describe('an item’s own address, the item in the trash', () => {
     await person().click(view.getByRole('button', { name: 'Open the trash' }));
     await settle();
     expect(here()).toBe(`/w/acme/projects/p/${PROJECT_ID}/trash`);
+    await leave({ view });
+  });
+
+  test('of no project, only an admin brings it back, and the way is to the trash of those', async () => {
+    const { view, here } = await opened({ mayRestore: false }, null);
+    expect(
+      await view.findByText('What somebody else deleted is restored by an admin.'),
+    ).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Open the trash' }));
+    await settle();
+    expect(here()).toBe('/w/acme/projects/none/trash');
+    await leave({ view });
+  });
+
+  test('on its last day says it goes today, never a day count of none', async () => {
+    const { view } = await opened({ purgeAt: new Date().toISOString() });
+    expect(await view.findByText(/Goes for good today/)).toBeDefined();
     await leave({ view });
   });
 });

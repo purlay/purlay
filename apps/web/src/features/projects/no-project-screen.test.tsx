@@ -27,7 +27,7 @@ import { IDS, WHEN, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
-import { OTHER_PROJECT_ID, PROJECT, ROW, TASK, TODO } from './testing/project-world';
+import { inTrash, OTHER_PROJECT_ID, PROJECT, ROW, TASK, TODO } from './testing/project-world';
 
 installDom();
 
@@ -918,6 +918,25 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     expect(note.textContent).toContain('This item is no longer available.');
     expectFocusOn(note);
     await person().click(within(note).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    view.unmount();
+  });
+
+  test('on the Overview, an opened item that is in the trash says so, and Close leaves the address without it', async () => {
+    const trashed = inTrash(anItem(7).id);
+    const view = await visit(
+      {
+        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+        trashedItem: () => Promise.resolve(trashed),
+      },
+      { path: `/w/acme/projects?item=${anItem(7).id}` },
+    );
+    await settle();
+    const section = view.getByRole('region', { name: /Opened item/ });
+    expect(section.textContent).toContain(`“${trashed.entry.title}” is in the trash`);
+    await person().click(within(section).getByRole('button', { name: 'Close' }));
     await settle();
     expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');

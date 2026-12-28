@@ -162,7 +162,9 @@ export const useToastStack = (store: StoreApi<ToastState>): ToastStack => {
         // It did not take it: gone, hidden, or never known.
         if (!focused.contains(document.activeElement)) return;
         const home = covering() ?? document.getElementById(MAIN_ID);
-        if (home instanceof HTMLElement) home.focus();
+        // A panel that takes no focus itself is entered at its first stop: `focus()` on it would leave the focus on the body.
+        const target = home?.hasAttribute('tabindex') === false ? stopsIn(home)[0] : home;
+        if (target instanceof HTMLElement) target.focus();
       });
       const { body } = document;
       window.addEventListener('keydown', onKey, { capture: true });

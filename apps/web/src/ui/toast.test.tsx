@@ -785,4 +785,38 @@ describe('a toast taken away with the focus in it, by whoever said it (#2499)', 
     });
     expectFocusOn(getByRole('main'));
   });
+
+  /** The place gone while a panel covers the page: the page's area is under it, so the focus belongs to the panel. */
+  const goneUnderAPanel = (tabIndex: number | undefined): ReturnType<typeof render> => {
+    const covered = (withOpener: boolean): React.JSX.Element => (
+      <>
+        {screen(withOpener)}
+        <div role="dialog" aria-modal="true" aria-label="Panel" tabIndex={tabIndex}>
+          <Button>Close the panel</Button>
+        </div>
+      </>
+    );
+    const view = render(covered(true));
+    const say = view.getByRole('button', { name: 'say' });
+    fireEvent.click(say);
+    act(() => {
+      say.focus();
+    });
+    act(() => {
+      view.getByRole('button', { name: 'Open' }).focus();
+    });
+    view.rerender(covered(false));
+    act(() => {
+      take();
+    });
+    return view;
+  };
+
+  test('under a panel that covers the page, gives it to the panel', () => {
+    expectFocusOn(goneUnderAPanel(-1).getByRole('dialog'));
+  });
+
+  test('enters a covering panel that takes no focus itself at its first stop', () => {
+    expectFocusOn(goneUnderAPanel(undefined).getByRole('button', { name: 'Close the panel' }));
+  });
 });

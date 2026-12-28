@@ -1,0 +1,154 @@
+/**
+ * Which items of a request to delete many go, and with which deletion: the rules of a single delete (`deleteWorkItem`), in its order,
+ * by the same refusals, on what the request read under its locks and on what the deletions before it took. Pure: no statement.
+ *
+ * **One deletion for each outermost item.** An item named with one it is under goes with that one, as it would had that one been
+ * deleted first; when that one is refused for good, the item is a deletion of its own.
+ */
+import { AppError } from '../../../platform/errors';
+import type { PermissionTable } from '../../../platform/module-kit/permissions';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { leadRequired, sayOver } from '../blocking';
+import { changedMeanwhile, type ItemRow } from '../item-row';
+import type { HeldProjects } from '../lock-order';
+import { deleteForbidden, mayDelete, requireTrashTakes } from '../trash';
+import { projectArchived } from '../write-rule';
+import type { HeldItem, PlacedItem, World } from './world';
+
+/** An item that may go, with who made it. */
+export type DoomedItem = HeldItem & Pick<ItemRow, 'created_by'>;
+
+/** A link between two items in use, with what a delete asks of its ends. */
+export interface LinkEnds {
+  readonly id: string;
+  readonly kind: 'blocks' | 'relates';
+  readonly source: Pick<PlacedItem, 'id' | 'state' | 'project_id'>;
+  readonly target: Pick<PlacedItem, 'id' | 'state' | 'project_id'>;
+}
+
+/** What the request read under its locks. */
+export interface DeletionFacts {
+  readonly context: WorkspaceContext;
+  readonly permissions: PermissionTable;
+  /** The items named, deepest last: of this workspace and in use. */
+  readonly named: readonly DoomedItem[];
+  readonly world: World;
+  readonly projects: HeldProjects;
+  /** Whether the workspace's row is held, which the trash of the items in no project is counted under. */
+  readonly workspaceHeld: boolean;
+  /** How many items each project's trash holds, and that of the items in no project (`null`). */
+  readonly trashed: ReadonlyMap<string | null, number>;
+  /** Every link with an end among the items that may go. */
+  readonly links: readonly LinkEnds[];
+}
+
+/** One deletion: the item it was asked for, every item that goes, itself first, and how many links go with them. */
+export interface PlannedDeletion {
+  readonly item: DoomedItem;
+  readonly branch: readonly PlacedItem[];
+  readonly links: number;
+}
+
+export interface PlannedDeletions {
+  readonly deletions: readonly PlannedDeletion[];
+  readonly refused: ReadonlyMap<string, AppError>;
+}
+
+const linksByEnd = (links: readonly LinkEnds[]): ReadonlyMap<string, readonly LinkEnds[]> => {
+  const byEnd = new Map<string, LinkEnds[]>();
+  for (const link of links)
+    for (const end of [link.source.id, link.target.id])
+      byEnd.set(end, [...(byEnd.get(end) ?? []), link]);
+  return byEnd;
+};
+
+export const planDeletions = (facts: DeletionFacts): PlannedDeletions => {
+  const { context, permissions, named, world, projects } = facts;
+  const byEnd = linksByEnd(facts.links);
+  const trashed = new Map(facts.trashed);
+  const gone = new Set<string>();
+  const refused = new Map<string, AppError>();
+  const deletions: PlannedDeletion[] = [];
+
+  /** The links of the branch to items still in use. */
+  const linksOf = (branch: readonly PlacedItem[]): readonly LinkEnds[] =>
+    [...new Set(branch.flatMap(({ id }) => byEnd.get(id) ?? []))].filter(
+      ({ source, target }) => !gone.has(source.id) && !gone.has(target.id),
+    );
+
+  /** Open work outside the branch that an open item of it holds back goes by its links' say alone (`passHeldBack`). */
+  const passLinks = (branch: readonly PlacedItem[], links: readonly LinkEnds[]): void => {
+    const going = new Set(branch.map(({ id }) => id));
+    const holding = links.filter(
+      ({ kind, source, target }) =>
+        kind === 'blocks' &&
+        going.has(source.id) &&
+        !going.has(target.id) &&
+        source.state === 'open' &&
+        target.state === 'open',
+    );
+    if (holding.length === 0) return;
+    const say = sayOver(
+      context,
+      permissions,
+      projects,
+      holding.flatMap(({ source, target }) => [source.project_id, target.project_id]),
+    );
+    if (!say.allowed) throw leadRequired('delete', say.leadless);
+  };
+
+  const judged = (item: DoomedItem): PlannedDeletion => {
+    const { project_id: projectId } = item;
+    const project = projectId === null ? undefined : projects.get(projectId);
+    // Moved to another project between the look and the lock: the row its trash is counted under is not held.
+    if (projectId === null ? !facts.workspaceHeld : project === undefined) throw changedMeanwhile();
+    if (project?.archived === true) throw projectArchived();
+    if (!mayDelete(permissions, context, item.created_by)) throw deleteForbidden();
+    const branch = world.branchOf(item.id).filter(({ id }) => !gone.has(id));
+    requireTrashTakes(trashed.get(projectId) ?? 0, branch.length);
+    const links = linksOf(branch);
+    passLinks(branch, links);
+    return { item, branch, links: links.length };
+  };
+
+  const take = (deletion: PlannedDeletion): void => {
+    const { project_id: projectId } = deletion.item;
+    deletions.push(deletion);
+    trashed.set(projectId, (trashed.get(projectId) ?? 0) + deletion.branch.length);
+    for (const { id } of deletion.branch) {
+      gone.add(id);
+      refused.delete(id);
+    }
+  };
+
+  /** Takes the item with what is under it, or keeps why not. */
+  const tryTo = (item: DoomedItem): void => {
+    try {
+      take(judged(item));
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      refused.set(item.id, error);
+    }
+  };
+
+  const waiting = new Map(named.map((item) => [item.id, item]));
+  // Those refused while nothing else would go: what is under them no longer waits for them.
+  const givenUp = new Set<string>();
+  const waitsForOneAbove = ({ parent_id: parentId }: PlacedItem): boolean => {
+    for (let id = parentId; id !== null; id = world.find(id)?.parent_id ?? null)
+      if (waiting.has(id) && !givenUp.has(id)) return true;
+    return false;
+  };
+  for (;;) {
+    const before = deletions.length;
+    const ready = [...waiting.values()].filter((item) => !waitsForOneAbove(item));
+    for (const item of ready) if (!gone.has(item.id)) tryTo(item);
+    for (const id of waiting.keys()) if (gone.has(id)) waiting.delete(id);
+    // One that went may have been what another was refused for: a link it held back, or the one above it.
+    if (deletions.length > before) continue;
+    const stuck = ready.filter(({ id }) => !givenUp.has(id));
+    if (stuck.length === 0) break;
+    for (const { id } of stuck) givenUp.add(id);
+  }
+  return { deletions, refused };
+};

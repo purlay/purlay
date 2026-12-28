@@ -12,11 +12,10 @@
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { IdeaFromMessageRequest } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import type { MessageIdea } from '../../../platform/ports/message-ideas';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, validated } from '../../../ingress/http/validate';
 import { requireMessageById } from '../channels/guard';
@@ -37,8 +36,7 @@ const postMessageIdea = async (
   body: unknown,
 ): Promise<MessageIdea> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const { context: channel } = await requireMessageById(transaction, userId, messageId);
     const context = await requireWorkspaceMembership(transaction, userId, channel.workspaceId);
     const ideas = ports.of(context)['projects.ideas'];

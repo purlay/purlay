@@ -50,6 +50,7 @@ import { emptyTrash } from '../trash-empty';
 import { purgeDeletion, PURGE_BATCH_ITEMS, purgeTrash } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
 import { createWorkItem, updateWorkItem } from '../work-items';
+import { withoutRequest } from '../../../platform/logging';
 
 /** Each test makes a world for every order; and a writer that never comes to wait is named before this ends it. */
 setDefaultTimeout(60_000);
@@ -129,7 +130,11 @@ interface Met {
 }
 
 /** `first` up to its commit; then `second` started and waiting; then both to their ends. */
-const inTurn = async (first: Writer, second: Writer): Promise<Met> => {
+const inTurn = async (first: Writer, second: Writer): Promise<Met> =>
+  // The writers are the services themselves: no request of the setting up is behind them.
+  await withoutRequest(async () => await met(first, second));
+
+const met = async (first: Writer, second: Writer): Promise<Met> => {
   const holding = Promise.withResolvers<undefined>();
   const arriving = holding.promise.then(async () => await second());
   let queued = false;

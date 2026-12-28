@@ -27,7 +27,7 @@ import {
 import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { atomicallyOn } from '../../platform/transactions';
+import { atomicallyAsCaller } from '../auth/sessions';
 import type { AuditAccess } from '../../platform/module-kit/audit-access';
 import { checkedFilter, recordAudit, requireTrailReader, trailPage } from './audit';
 import { csvCell } from './csv';
@@ -99,7 +99,7 @@ export const exportTrail = async (
   await requireTrailReader(executor, context, access);
   const { format, ...filter } = query;
   checkedFilter(filter);
-  await atomicallyOn(executor)(async (transaction) => {
+  await atomicallyAsCaller(executor, clock, async (transaction) => {
     await recordAudit(transaction, clock, {
       workspaceId: context.workspaceId,
       actorUserId: context.userId,

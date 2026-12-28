@@ -6,7 +6,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Elysia, type AnyElysia } from 'elysia';
 import { Uuid, type BlockedPerson, type BlockList } from '@purlay/types';
 import type { ChatRouteDependencies } from './dependencies';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { requireSession } from '../../../ingress/http/session';
 import { AppError } from '../../../platform/errors';
 import {
@@ -16,7 +16,6 @@ import {
   publishBlocksUpdated,
   publishChannelState,
 } from '../../../platform/events';
-import { atomicallyOn } from '../../../platform/transactions';
 import { blockedPeople, blockPerson, unblockPerson, type BlockChange } from '../blocks/blocks';
 import type { ChannelDependencies, ChannelWriteDependencies } from './channels';
 
@@ -64,8 +63,7 @@ const putBlock = async (
   }
   // An id is one person however its letters are cased; the list and the frame say it as the database does.
   const other = otherId.toLowerCase();
-  const change = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const change = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await blockPerson(transaction, clock, userId, other, { companyWorkspaceId });
   });
   await told(dependencies, userId, other, true, change);
@@ -82,8 +80,7 @@ const deleteBlock = async (
   const { userId, sessionId, companyWorkspaceId } = await requireSession(auth, request);
   if (!Value.Check(Uuid, otherId)) return;
   const other = otherId.toLowerCase();
-  const change = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const change = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await unblockPerson(transaction, userId, other, { companyWorkspaceId });
   });
   await told(dependencies, userId, other, false, change);

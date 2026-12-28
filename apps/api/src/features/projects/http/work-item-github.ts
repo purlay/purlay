@@ -13,9 +13,8 @@ import {
   type WorkItemGitHubIssueOutcome,
   type WorkItemGitHubLink,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
@@ -65,8 +64,7 @@ const deciderFor = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireIdeasMember(context);
   requireIdeaDecider(context);
-  await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  await atomicallyAs(database, clock, sessionId, async (transaction) => {
     await requireItemInUse(transaction, context, itemId);
   });
   return context;

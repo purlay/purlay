@@ -12,10 +12,9 @@ import {
 } from '@purlay/types';
 import { queryOf, validated } from '../../../ingress/http/validate';
 import { requireSession } from '../../../ingress/http/session';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import { isServerAdmin, requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import { publishRemoved } from '../messages/delete';
 import { decideReport } from '../reports/decide';
 import {
@@ -40,8 +39,7 @@ const file = async (
   write: (into: ReportWrite, userId: string) => Promise<Reported>,
 ): Promise<ReportReceipt> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const reported = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const reported = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await write({ transaction, clock, inbox }, userId);
   });
   await inbox.announce(reported.told);
@@ -124,8 +122,7 @@ const putDecision = async (
   const owner = await requireSession(auth, request);
   if (!Value.Check(Uuid, reportId)) throw reportNotFound();
   const { outcome } = validated(DecideReportRequest, body);
-  const decided = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, owner.sessionId);
+  const decided = await atomicallyAs(database, clock, owner.sessionId, async (transaction) => {
     const serverAdmin = await isServerAdmin(transaction, owner);
     return await decideReport(
       transaction,

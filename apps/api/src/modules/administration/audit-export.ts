@@ -6,7 +6,7 @@ import {
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
-import { atomicallyOn } from '../../platform/transactions';
+import { atomicallyAsCaller } from '../auth/sessions';
 import type { ServerAdminSession } from '../setup/setup';
 import type { TrailDownload } from '../audit/audit-export';
 import { csvCell } from '../audit/csv';
@@ -27,7 +27,7 @@ export const exportServerAudit = async (
   const { format, ...filter } = query;
   const admin = await authorize();
   const first = await listServerAudit(db, admin, { ...filter, limit: SERVER_AUDIT_EXPORT_PAGE });
-  await atomicallyOn(db)(async (tx) => {
+  await atomicallyAsCaller(db, clock, async (tx) => {
     await recordServerAudit(tx, clock, {
       actorUserId: admin.userId,
       action: 'server.audit_export_requested',

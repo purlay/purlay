@@ -8,9 +8,13 @@ import {
   prepareIntegrationTemplate,
   prepareTemplateForRun,
 } from './testing';
+import { watchSessionOrder } from './testing/watch-session-order';
 
 // The template the clones come from, and the database `withRollback` uses itself: both current.
 await prepareTemplateForRun(async () => {
   await prepareIntegrationTemplate();
   await migrateIntegrationDatabase();
 }, process.stderr.write.bind(process.stderr));
+
+// Whoever writes the trail holds the session it names before anything else.
+watchSessionOrder();

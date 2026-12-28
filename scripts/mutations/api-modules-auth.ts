@@ -1538,6 +1538,22 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
   },
   {
+    id: 'session-of-the-caller-not-held',
+    why: 'a service that is not handed the session writes a trail that names one its transaction does not hold (D-139)',
+    file: SESSIONS,
+    find: '    : await atomicallyAs(database, clock, sessionId, body);\n',
+    replace: '    : await atomicallyOn(database)(body);\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'session-opened-without-holding-it',
+    why: 'every act that opens its transaction as a session goes on without it, and an ended one still writes (D-85, D-139)',
+    file: SESSIONS,
+    find: '    await requireLiveSession(transaction, clock, sessionId);\n    return await body(transaction);\n',
+    replace: '    return await body(transaction);\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'session-resolves-revoked-as-live',
     why: 'signing out leaves the row, so the cookie of a signed-out session still resolves on either door',
     file: SESSIONS,

@@ -902,7 +902,9 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   `createApp`. `route-ownership.test.ts` fails if the module has `routes` in its manifest and no plugin in its slot, if a path
   the plugin registers is not the manifest's, and if `app.ts` or one of the core's route groups (`ingress/http/routes/`) registers one of the module's paths. The module's services do
   not import HTTP types. A service that writes atomically takes `atomicallyOn(database)`
-  (`platform/transactions.ts`): a raw `database.transaction()` compiles and runs, and answers 500 in the cross-tenant
+  (`platform/transactions.ts`), and what a person's request does in a handler opens with `atomicallyAs`
+  (`modules/auth/sessions.ts`), which takes their session first: a test that finds a row of the trail written otherwise fails
+  (D-139). A raw `database.transaction()` compiles and runs, and answers 500 in the cross-tenant
   harness, which holds a transaction already. The wire types go in `packages/types/src/<id>.ts`, exported from `index.ts`,
   with new error codes in `errors.ts` and the endpoint in `api.ts` and `API.md`.
 - **Cross-tenant classification.** The endpoints are read from `API.md`, and each must appear in `apps/api/src/testing/cross-tenant.ts`

@@ -15,6 +15,7 @@ import { changeRole, removeMember } from '../workspaces/members';
 import { composition } from '../../composition';
 import { auditAccess } from '../../platform/module-kit/audit-access';
 import { CORE_PERMISSIONS, permissionTable } from '../../platform/module-kit/permissions';
+import { requireLiveSession } from '../auth/sessions';
 import { auditTrail as trailAs, recordAudit, recordAudits } from './audit';
 import { aSession } from '../../testing/signed-in';
 import { withinRequest } from '../../platform/logging';
@@ -262,6 +263,7 @@ describe('integration: a row with no request behind it', () => {
       const room = await aRoom(db, ['acted']);
       const { sessionId } = await aSession(db, fixedClock(NOW), idOf(room, 'acted'), 1);
       await withinRequest({ requestId: 'r', startedAt: 0, sessionId }, async () => {
+        await requireLiveSession(db, fixedClock(NOW), sessionId);
         await recordAudit(db, fixedClock(NOW), {
           workspaceId: room.workspaceId,
           actorUserId: idOf(room, 'acted'),

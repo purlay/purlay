@@ -337,11 +337,18 @@ const byNativeCode = async (...from: Parameters<typeof nativeCode>): Promise<Act
     );
 };
 
+interface OwnedWorkspace {
+  readonly id: string;
+  readonly path: string;
+  readonly name: string;
+  readonly guest: string;
+  /** A channel both owners are in. */
+  readonly channelId: string;
+}
+
 /** A workspace the person owns with somebody else, and a guest in it. */
-const anOwnedWorkspace = async ({
-  userId,
-}: Person): Promise<{ readonly path: string; readonly name: string; readonly guest: string }> => {
-  const { workspaceId } = await aRoom(db, ['grace']);
+const anOwnedWorkspace = async ({ userId }: Person): Promise<OwnedWorkspace> => {
+  const { workspaceId, channelId } = await aRoom(db, ['grace']);
   const guest = await aUserRow(db, 'guest');
   await db
     .insertInto('workspace_members')
@@ -363,12 +370,86 @@ const anOwnedWorkspace = async ({
     .where('workspace_id', '=', workspaceId)
     .where('access_kind', '=', 'member')
     .execute();
+  await db
+    .insertInto('channel_members')
+    .values({ channel_id: channelId, user_id: userId, joined_at: systemClock.now() })
+    .execute();
   const { name } = await db
     .selectFrom('workspaces')
     .select('name')
     .where('id', '=', workspaceId)
     .executeTakeFirstOrThrow();
-  return { path: `/api/workspaces/${workspaceId}`, name, guest: guest.userId };
+  const path = `/api/workspaces/${workspaceId}`;
+  return { id: workspaceId, path, name, guest: guest.userId, channelId };
+};
+
+type Sent = readonly [method: string, path: string, body: unknown];
+
+/** What an owner does in a module of their workspace, once its rows are there. */
+const MODULES_CHANGES: Readonly<
+  Record<string, (workspace: OwnedWorkspace) => Sent | Promise<Sent>>
+> = {
+  'a channel made': ({ path }) => ['POST', `${path}/channels`, { name: 'made' }],
+  'a channel renamed': ({ channelId }) => [
+    'PATCH',
+    `/api/channels/${channelId}`,
+    { name: 'renamed' },
+  ],
+  'somebody added to a channel': async ({ id, channelId }) => {
+    const { userId } = await aUserRow(db, 'joan');
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: id, user_id: userId, role: 'member' })
+      .execute();
+    return ['POST', `/api/channels/${channelId}/members`, { userId }];
+  },
+  'a channel archived': ({ channelId }) => ['DELETE', `/api/channels/${channelId}`, {}],
+  'how long a channel keeps its history, changed': ({ channelId }) => [
+    'PUT',
+    `/api/channels/${channelId}/retention`,
+    { keepsAtLeast: 'forever' },
+  ],
+  'an incoming webhook made': ({ channelId }) => [
+    'POST',
+    `/api/channels/${channelId}/incoming-webhooks`,
+    { name: 'Deploys' },
+  ],
+  'an outgoing webhook made': ({ channelId }) => [
+    'POST',
+    `/api/channels/${channelId}/outgoing-webhooks`,
+    { name: 'Deploys', url: 'https://hooks.example.com/in', events: ['message.created'] },
+  ],
+  'a repository’s feed connected': ({ channelId }) => [
+    'POST',
+    `/api/channels/${channelId}/github-feeds`,
+    { repository: 'acme/made', events: ['push'] },
+  ],
+  'the workspace’s GitHub token removed': async ({ id, path }) => {
+    await db
+      .insertInto('github_integrations')
+      .values({ id: crypto.randomUUID(), workspace_id: id, access_token_encrypted: 'not opened' })
+      .execute();
+    return ['DELETE', `${path}/integrations/github`, {}];
+  },
+  'the GitHub App let go': async ({ id, path }) => {
+    await db
+      .insertInto('github_app_installations')
+      .values({
+        id: crypto.randomUUID(),
+        workspace_id: id,
+        installation_id: String(clients),
+        account_login: 'acme',
+        account_type: 'Organization',
+        connected_at: systemClock.now(),
+      })
+      .execute();
+    return ['DELETE', `${path}/github-app/installation`, {}];
+  },
+  'a project made': ({ path }) => [
+    'POST',
+    `${path}/projects`,
+    { templateId: 'blank', name: 'Launch', key: 'LCH' },
+  ],
 };
 
 /** What an owner changes of their workspace: the method, the path under the workspace's, and the body. */
@@ -398,6 +479,13 @@ const OWNERS_CHANGES: Readonly<
 };
 
 const WRITERS: readonly Writer[] = [
+  ...Object.entries(MODULES_CHANGES).map(([name, change]): Writer => ({
+    name,
+    ready: async (person) => {
+      const [method, path, body] = await change(await anOwnedWorkspace(person));
+      return () => answered(send(method, path, body, person.other.cookie));
+    },
+  })),
   ...Object.entries(OWNERS_CHANGES).map(([name, change]): Writer => ({
     name,
     ready: async (person) => {
@@ -947,6 +1035,17 @@ const barriers = Object.entries(BARRIERS);
 const orders = barriers.flatMap(([barrier, hold]) =>
   [true, false].map((writerFirst) => ({ barrier, hold, writerFirst })),
 );
+
+describe('integration: what an owner does in a module', () => {
+  test.each(Object.entries(MODULES_CHANGES))(
+    '%s: done, with nothing beside it',
+    async (_name, change) => {
+      const person = await aPerson();
+      const [method, path, body] = await change(await anOwnedWorkspace(person));
+      expect((await send(method, path, body, person.other.cookie)).ok).toBe(true);
+    },
+  );
+});
 
 describe('integration: beside an erasure and a password reset', () => {
   describe.each(WRITERS)('$name', ({ account, asksForLink, notAdmitted, signsIn, ready }) => {

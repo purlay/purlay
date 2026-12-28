@@ -17,7 +17,7 @@ import {
 import type { PushSender } from '../../../modules/push/sender';
 import type { ModulePorts } from '../../../platform/ports/module-ports';
 import type { PushCapture } from '../../../modules/push/notices';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
 
 interface Dependencies {
@@ -219,8 +219,7 @@ export const sendScheduledNow = async (
   const { userId, sessionId } = caller;
   let delivered: Delivered;
   try {
-    delivered = await atomicallyOn(database)(async (transaction) => {
-      await requireLiveSession(transaction, clock, sessionId);
+    delivered = await atomicallyAs(database, clock, sessionId, async (transaction) => {
       // The channel first: one the caller cannot see is not found whatever the draft's id (D-21).
       await requireChannelById(transaction, userId, channelId);
       if (!Value.Check(Uuid, scheduledId)) throw scheduledNotFound();

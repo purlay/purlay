@@ -8,7 +8,7 @@ const CORE = ['**/platform/**', '**/modules/**', '**/ingress/**', '**/realtime/*
 /**
  * Open to every module, as `[path from apps/api/src, the names that may be imported or all of them]`. What is here is
  * what a module of the product needs to be one: its tenancy, errors and clock, its ports, and the declarations the core
- * reads from it. `modules/auth/sessions` is opened for two names only: its other exports issue and end sessions.
+ * reads from it. `modules/auth/sessions` is opened for what reads or holds a session: its other exports issue and end one.
  */
 const BASE = [
   ['platform/clock'],
@@ -32,7 +32,10 @@ const BASE = [
   ['platform/tenancy'],
   ['platform/transactions'],
   ['modules/audit/audit'],
-  ['modules/auth/sessions', ['requireLiveSession', 'SessionAuth']],
+  [
+    'modules/auth/sessions',
+    ['atomicallyAs', 'atomicallyAsCaller', 'requireLiveSession', 'SessionAuth'],
+  ],
   ['modules/export/catalogue'],
   ['modules/export/personal-catalogue'],
   // The GitHub App's connection, which any module acts on GitHub through (D-461); its erasure is the core's alone.

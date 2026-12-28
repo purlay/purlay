@@ -29,6 +29,7 @@ import {
   restored,
   type World,
 } from '../../../testing/trash-world';
+import { withoutRequest } from '../../../platform/logging';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -40,15 +41,18 @@ const A_MINUTE = 60_000;
 
 /** One run of the job `after` the worlds were made, over `carried`; answers how many deletions went. */
 const runOnce = async (db: Executor, after: number, carried = composition): Promise<unknown> =>
-  await carried.jobWork['purge:trash']?.({
-    database: db,
-    clock: aMovableClock(new Date(NOW.getTime() + after)),
-    log: aRecordingLogger().log,
-    storage: aMemoryStore(),
-    appUrl: 'https://purlay.test',
-    entitled: carried.entitledFor('projects', db),
-    withMailer: async (use) => await use(undefined),
-  });
+  await withoutRequest(
+    async () =>
+      await carried.jobWork['purge:trash']?.({
+        database: db,
+        clock: aMovableClock(new Date(NOW.getTime() + after)),
+        log: aRecordingLogger().log,
+        storage: aMemoryStore(),
+        appUrl: 'https://purlay.test',
+        entitled: carried.entitledFor('projects', db),
+        withMailer: async (use) => await use(undefined),
+      }),
+  );
 
 const titlesIn = async (world: World): Promise<readonly string[]> =>
   (

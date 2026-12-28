@@ -17,7 +17,7 @@ import {
 } from '@purlay/types';
 import { requireChannelById } from '../channels/guard';
 import { AppError } from '../../../platform/errors';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import {
   channelWebhooks,
   recordIncomingOutcome,
@@ -48,9 +48,9 @@ const makeIncomingWebhook = async (
   channelId: string,
   body: unknown,
 ): Promise<CreatedIncomingWebhook> => {
-  const { userId } = await requireSession(auth, request);
+  const { userId, sessionId } = await requireSession(auth, request);
   const asked = validated(CreateIncomingWebhookRequest, body);
-  return await atomicallyOn(database)(async (transaction) => {
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const context = await requireChannelById(transaction, userId, channelId);
     return await createWebhook(transaction, clock, context, asked);
   });
@@ -63,8 +63,8 @@ const revokeIncomingWebhook = async (
   channelId: string,
   webhookId: string,
 ): Promise<void> => {
-  const { userId } = await requireSession(auth, request);
-  await atomicallyOn(database)(async (transaction) => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const context = await requireChannelById(transaction, userId, channelId);
     await revokeWebhook(transaction, clock, context, webhookId);
   });

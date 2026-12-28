@@ -34,6 +34,7 @@ import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { randomToken, tokenDigest } from '../../platform/tokens';
+import { atomicallyAsCaller } from '../auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordAudit } from '../audit/audit';
 import type { GitHubAppSettings } from '../setup/settings';
@@ -334,7 +335,7 @@ export const disconnectInstallation = async (
   context: WorkspaceContext,
 ): Promise<void> => {
   mayConnect(context);
-  await atomicallyOn(database)(async (transaction) => {
+  await atomicallyAsCaller(database, clock, async (transaction) => {
     const removed = await transaction
       .deleteFrom('github_app_installations')
       .where('workspace_id', '=', context.workspaceId)
@@ -497,7 +498,7 @@ const connect = async (
     installationId,
   );
   if (installation === 'missing') return 'not-yours';
-  return await atomicallyOn(database)(async (transaction) => {
+  return await atomicallyAsCaller(database, clock, async (transaction) => {
     // Still the workspace's owner, and the workspace still there, as the installation is kept.
     const owner = await transaction
       .selectFrom('workspace_members')

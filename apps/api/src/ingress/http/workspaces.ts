@@ -52,7 +52,7 @@ import {
 import { changeForbiddenWords, readForbiddenWords } from '../../modules/workspaces/forbidden-words';
 import { setUrgentMessages } from '../../modules/workspaces/urgent-messages';
 import { setWorkspaceTimeZone } from '../../modules/workspaces/time-zone';
-import { requireLiveSession } from '../../modules/auth/sessions';
+import { atomicallyAs } from '../../modules/auth/sessions';
 import { setDeepWork } from '../../modules/workspaces/deep-work';
 import {
   requireMayCreateWorkspace,
@@ -180,8 +180,7 @@ export const createMyWorkspace = async (
   const { database, clock } = dependencies;
   const { userId, sessionId } = await requireIndependentSession(dependencies.auth, request);
   const input = validated(CreateWorkspaceRequest, body);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     await requireMayCreateWorkspace(
       transaction,
       await dependencies.workspaceCreators(transaction),
@@ -267,10 +266,14 @@ export const updateWorkspace = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { name } = validated(UpdateWorkspaceRequest, body);
-  const { workspace, memberIds } = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
-    return await renameWorkspace(transaction, clock, context, name);
-  });
+  const { workspace, memberIds } = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
+    async (transaction) => {
+      return await renameWorkspace(transaction, clock, context, name);
+    },
+  );
   await publishAfterCommit(log, [
     [
       publication('WORKSPACE_UPDATED', () =>
@@ -303,8 +306,7 @@ export const updateForbiddenWords = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const change = validated(ChangeForbiddenWordsRequest, body);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await changeForbiddenWords(transaction, clock, context, change);
   });
 };
@@ -320,8 +322,7 @@ export const updateUrgentMessages = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { enabled } = validated(SetUrgentMessagesRequest, body);
-  const memberIds = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const memberIds = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await setUrgentMessages(transaction, clock, context, enabled);
   });
   if (memberIds.length > 0)
@@ -346,8 +347,7 @@ export const updateWorkspaceTimeZone = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { timeZone } = validated(SetWorkspaceTimeZoneRequest, body);
-  const change = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const change = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await setWorkspaceTimeZone(transaction, clock, context, timeZone);
   });
   if (change.memberIds.length > 0)
@@ -507,8 +507,7 @@ export const requestWorkspaceDeletion = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireDeletionMembership(database, userId, workspaceId);
   const { confirm } = validated(DeleteWorkspaceRequest, body);
-  const asked = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const asked = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await askToDelete(transaction, clock, context, confirm, dependencies.workspaceChannels);
   });
   await publishAfterCommit(log, [
@@ -534,10 +533,9 @@ export const cancelWorkspaceDeletion = async (
   const { database, clock, bus, log = NO_LOG } = dependencies;
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireDeletionMembership(database, userId, workspaceId);
-  const { memberIds } = await atomicallyOn(database)(async (transaction) => {
-    // Held first, as `auth/person-locks.ts` orders it. The owner may erase their account while the deletion stands
-    // (D-139 §6), which ends the session: the workspace then never comes back to nobody.
-    await requireLiveSession(transaction, clock, sessionId);
+  // Of a session that still stands: the owner may erase their account while the deletion waits (D-139 §6), and the
+  // workspace then never comes back to nobody.
+  const { memberIds } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await takeBackDeletion(transaction, clock, context, dependencies.workspaceChannels);
   });
   await publishAfterCommit(log, [
@@ -639,8 +637,7 @@ export const updateRetentionSetting = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { retentionDays } = validated(SetRetentionRequest, body);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await setRetention(
       transaction,
       clock,

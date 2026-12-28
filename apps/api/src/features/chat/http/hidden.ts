@@ -1,7 +1,7 @@
 import { Elysia, type AnyElysia } from 'elysia';
 import type { ChatRouteDependencies } from './dependencies';
 import type { Message } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { hideMessage } from '../messages/hide';
 import {
   inboxPublications,
@@ -13,7 +13,6 @@ import {
   publishSavedUpdated,
   userTopic,
 } from '../../../platform/events';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ChannelWriteDependencies } from './channels';
 import { requireSession } from '../../../ingress/http/session';
 
@@ -24,8 +23,7 @@ export const hideMyMessage = async (
 ): Promise<Message> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const result = await atomicallyOn(database)(async (tx) => {
-    await requireLiveSession(tx, clock, sessionId);
+  const result = await atomicallyAs(database, clock, sessionId, async (tx) => {
     return await hideMessage(tx, clock, userId, messageId);
   });
   await publishAfterCommit(log, [

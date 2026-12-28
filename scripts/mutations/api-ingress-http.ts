@@ -337,8 +337,9 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     id: 'deletion-taken-back-by-an-erased-owner',
     why: 'a deletion is taken back as its owner erases their account, and the workspace returns to nobody (D-139 §6)',
     file: 'apps/api/src/ingress/http/workspaces.ts',
-    find: '    // (D-139 §6), which ends the session: the workspace then never comes back to nobody.\n    await requireLiveSession(transaction, clock, sessionId);\n',
-    replace: '',
+    find: 'const { memberIds } = await atomicallyAs(database, clock, sessionId, async (transaction) => {\n    return await takeBackDeletion(',
+    replace:
+      'const { memberIds } = await atomicallyOn(database)(async (transaction) => {\n    return await takeBackDeletion(',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {
@@ -611,8 +612,9 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     id: 'invitation-accepted-before-the-session-is-held',
     why: 'an invitation accepted beside the erasure of the account is answered as a fault (D-139 §5)',
     file: 'apps/api/src/ingress/http/invitations.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    return await acceptInvitation(',
-    replace: '    return await acceptInvitation(',
+    find: 'atomicallyAs(\n    database,\n    clock,\n    sessionId,\n    async (transaction) => {\n      return await acceptInvitation(',
+    replace:
+      'atomicallyOn(database)(\n    async (transaction) => {\n      return await acceptInvitation(',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
@@ -1109,8 +1111,9 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     id: 'workspace-made-before-the-session-is-held',
     why: 'a workspace made beside the erasure of the account is answered as a fault (D-139 §5)',
     file: 'apps/api/src/ingress/http/workspaces.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    await requireMayCreateWorkspace(',
-    replace: '    await requireMayCreateWorkspace(',
+    find: 'atomicallyAs(database, clock, sessionId, async (transaction) => {\n    await requireMayCreateWorkspace(',
+    replace:
+      'atomicallyOn(database)(async (transaction) => {\n    await requireMayCreateWorkspace(',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {

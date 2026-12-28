@@ -120,6 +120,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/modules/export/personal-older-chat.integration.test.ts'],
   },
   {
+    id: 'channel-made-before-the-session-is-held',
+    why: 'a channel made beside the erasure of the account is answered as a fault, and the trail names a session nobody holds (D-139)',
+    file: 'apps/api/src/features/chat/http/channels.ts',
+    find: 'const made = await atomicallyAs(\n    database,\n    clock,\n    sessionId,\n',
+    replace: 'const made = await atomicallyOn(database)(\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'channel-removal-tells-the-remover',
     why: 'the person taken out keeps receiving the channel on their open sockets: the frame goes to whoever removed them (D-85, D-172)',
     file: 'apps/api/src/features/chat/http/channels.ts',

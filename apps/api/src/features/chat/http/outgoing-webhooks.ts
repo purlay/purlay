@@ -9,7 +9,7 @@ import {
 import type { ChatRouteDependencies } from './dependencies';
 import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { requireChannelById, type ChannelContext } from '../channels/guard';
 import type { ChatTx } from '../schema';
 import {
@@ -30,8 +30,8 @@ const inChannel = async <T>(
   channelId: string,
   work: (db: ChatTx, context: ChannelContext) => Promise<T>,
 ): Promise<T> => {
-  const { userId } = await requireSession(dependencies.auth, request);
-  return await atomicallyOn(dependencies.database)(async (db) => {
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
+  return await atomicallyAs(dependencies.database, dependencies.clock, sessionId, async (db) => {
     const context = await requireChannelById(db, userId, channelId);
     return await work(db, context);
   });

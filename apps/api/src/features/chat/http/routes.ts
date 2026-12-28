@@ -7,6 +7,7 @@ import { mentionRoutes } from './mentions';
 import { Elysia, type AnyElysia } from 'elysia';
 import { outgoingWebhookRoutes } from './outgoing-webhooks';
 import { bookmarkRoutes } from './bookmarks';
+import { channelRetentionRoutes } from './channel-retention';
 import { channelRoutes } from './channels';
 import { hiddenRoutes } from './hidden';
 import { feedRoutes } from './feeds';
@@ -44,6 +45,7 @@ export const chatRoutes = (context: PreviewRouteDependencies): AnyElysia => {
     .use(outgoingWebhookRoutes(context))
     .use(bookmarkRoutes(context))
     .use(channelRoutes(context))
+    .use(channelRetentionRoutes(context))
     .use(messageRoutes(context))
     .use(sharedRoutes(context))
     .use(mentionRoutes(context))

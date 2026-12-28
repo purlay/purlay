@@ -13,7 +13,7 @@ import { OUTBOX_CONSUME_WORKER } from '../modules/workers/outbox-consumer';
 import { systemClock, type Clock } from '../platform/clock';
 import { NO_LOG } from '../platform/events';
 import { inProcessEventBus } from '../realtime/bus';
-import type { Logger } from '../platform/logging';
+import { withoutRequest, type Logger } from '../platform/logging';
 import { serverMetrics } from '../platform/metrics';
 import { publishFact } from '../platform/outbox';
 import { inWorkspace } from '../platform/ports/module-seams';
@@ -50,15 +50,18 @@ export const deliverPending = async (
   const seamsOf = seamsOfModules(inputs);
   for (const worker of composition.workers.filter(({ name }) => name === OUTBOX_CONSUME_WORKER)) {
     const seams = seamsOf(worker.module);
-    await worker.work({
-      database,
-      clock,
-      log,
-      bus: inputs.bus,
-      ports: composition.portsFor(worker.module, database),
-      seams,
-      inWorkspace: async (turn, work) => await inWorkspace(seams, database, turn, work),
-      entitled: composition.entitledFor(worker.module, database),
+    // The scheduler's, never the last request's of the test.
+    await withoutRequest(async () => {
+      await worker.work({
+        database,
+        clock,
+        log,
+        bus: inputs.bus,
+        ports: composition.portsFor(worker.module, database),
+        seams,
+        inWorkspace: async (turn, work) => await inWorkspace(seams, database, turn, work),
+        entitled: composition.entitledFor(worker.module, database),
+      });
     });
   }
 };

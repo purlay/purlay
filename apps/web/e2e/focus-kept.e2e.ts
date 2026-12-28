@@ -116,6 +116,8 @@ test.describe('the palette over an open picker (#2543)', () => {
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();
+    // The picker under it closes as the palette takes the focus; an Escape before it has gone is the picker's.
+    await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
     await expect(control).toBeFocused();

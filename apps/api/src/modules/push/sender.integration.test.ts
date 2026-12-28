@@ -1033,9 +1033,11 @@ describe('integration: queued notification authority', () => {
       const payloads: unknown[] = [];
       const held: (() => void)[] = [];
       let released = false;
+      const twoPosted = Promise.withResolvers<undefined>();
       const post: PushPost = async (url, _headers, body) => {
         payloads.push(await browser.read(body));
         posted.push(url.pathname);
+        if (posted.length === 2) twoPosted.resolve(undefined);
         if (released) return { kind: 'answered', status: 201 };
         return await new Promise((resolve) => {
           held.push(() => {
@@ -1062,7 +1064,7 @@ describe('integration: queued notification authority', () => {
         everyMessage ? 'a channel update' : `${mention(room, 'bob')} a private message`,
       );
       try {
-        for (let turn = 0; turn < 100 && posted.length < 2; turn += 1) await Bun.sleep(10);
+        await twoPosted.promise;
         expect(posted).toHaveLength(2);
         const bob = room.members['bob'];
         if (bob === undefined) throw new Error('audit recipient is missing');

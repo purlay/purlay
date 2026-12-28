@@ -1007,8 +1007,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-many-ignores-a-ended-session',
     why: 'a session that ended after it was read still changes many items (D-511, D-85)',
     file: 'apps/api/src/features/projects/http/many.ts',
-    find: '        await requireLiveSession(transaction, clock, sessionId);\n',
-    replace: '',
+    find: '      await atomicallyAs(\n        database,\n        clock,\n        sessionId,\n',
+    replace:
+      "      await (await import('../../../platform/transactions')).atomicallyOn(database)(\n",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

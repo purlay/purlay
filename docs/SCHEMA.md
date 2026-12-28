@@ -155,7 +155,7 @@ CREATE TABLE users (
     display_name  VARCHAR(128) NOT NULL,
     avatar_url    TEXT,
 
-    -- Best-effort, updated lazily. Live presence is in-memory and never persisted. (D-7)
+    -- Never written and no longer read (#2530): the console reads the open sessions' last_used_at. Dropped by a later release (#2644).
     last_seen_at  TIMESTAMPTZ,
 
     -- The language this person's notifications are written in, set by their client (D-41, D-126).

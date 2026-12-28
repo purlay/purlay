@@ -50,7 +50,6 @@ const user: ServerUserPage['data'][number] = {
   isServerAdmin: false,
   twoFactor: false,
   createdAt: stamp,
-  lastSeenAt: null,
   suspendedAt: null,
 };
 const settle = async (): Promise<void> => {

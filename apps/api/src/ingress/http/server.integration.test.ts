@@ -69,7 +69,7 @@ import { testConfig, testDependencies } from '../../testing/doubles';
 import { aGitHubPerson, cookiesFrom, signInWithGitHub } from '../../testing/github-sign-in';
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS, type GitHubStub } from '../../testing/github-stub';
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
-import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { aSession, aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { anOutboxRow } from '../../testing/facts';
 import {
   anOidcStub,
@@ -3638,12 +3638,44 @@ describe('integration — admission across sign-in paths', () => {
 });
 
 describe('integration — administration filters and refusal states', () => {
+  test('last seen is the last use kept of the open sessions, by the hour, and unknown with none open', async () => {
+    const server = await aServer();
+    const seen = async (): Promise<Pick<ServerUserDetail, 'activeSessions' | 'lastSeenAt'>> => {
+      const answer = await call(server, 'GET', `/api/server/users/${server.member.userId}`, {
+        cookie: server.admin.cookie,
+      });
+      const { activeSessions, lastSeenAt } = (await answer.json()) as ServerUserDetail;
+      return { activeSessions, lastSeenAt };
+    };
+    const own = server.db.updateTable('sessions').where('user_id', '=', server.member.userId);
+    await server.db.deleteFrom('sessions').where('user_id', '=', server.member.userId).execute();
+    expect(await seen()).toEqual({ activeSessions: 0, lastSeenAt: null });
+
+    const [older, newer] = [
+      await aSession(server.db, systemClock, server.member.userId),
+      await aSession(server.db, systemClock, server.member.userId),
+    ];
+    const usedAt = async (id: string, last_used_at: Date): Promise<void> => {
+      await own.set({ last_used_at }).where('id', '=', id).execute();
+    };
+    await usedAt(older.sessionId, new Date('2026-09-10T08:15:00Z'));
+    await usedAt(newer.sessionId, new Date('2026-09-11T14:47:31Z'));
+    expect(await seen()).toEqual({ activeSessions: 2, lastSeenAt: '2026-09-11T14:00:00.000Z' });
+
+    // One that has ended says nothing, though its row may still stand.
+    await own
+      .set({ expires_at: new Date(0) })
+      .where('id', '=', newer.sessionId)
+      .execute();
+    expect(await seen()).toEqual({ activeSessions: 1, lastSeenAt: '2026-09-10T08:00:00.000Z' });
+  });
+
   test('metadata search is literal, statuses belong to accounts, and details have bounded membership pages', async () => {
     const server = await aServer();
     const cookie = server.admin.cookie;
     await server.db
       .updateTable('users')
-      .set({ display_name: '100% research', suspended_at: clockNow(), last_seen_at: clockNow() })
+      .set({ display_name: '100% research', suspended_at: clockNow() })
       .where('id', '=', server.member.userId)
       .execute();
     const search = await call(server, 'GET', '/api/server/users?q=%25&status=suspended', {
@@ -3651,7 +3683,6 @@ describe('integration — administration filters and refusal states', () => {
     });
     const people = (await search.json()) as ServerUserPage;
     expect(people.data.map((person) => person.id)).toEqual([server.member.userId]);
-    expect(people.data[0]?.lastSeenAt).not.toBeNull();
     const active = await call(server, 'GET', '/api/server/users?status=active', { cookie });
     expect(
       ((await active.json()) as ServerUserPage).data.every((person) => person.suspendedAt === null),

@@ -26,7 +26,6 @@ export const ADMIN_USER: ServerUser = {
   twoFactor: false,
   admissionState: 'approved',
   createdAt: ADMIN_STAMP,
-  lastSeenAt: null,
   suspendedAt: null,
 };
 export const ADMIN_WORKSPACE: ServerWorkspace = {

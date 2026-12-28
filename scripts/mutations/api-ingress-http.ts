@@ -403,6 +403,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/logging.integration.test.ts'],
   },
   {
+    id: 'edge-takes-a-long-body-on-every-route',
+    why: 'any route takes a body as long as a change of many work items, so a message is no longer held to a frame (D-511, D-67)',
+    file: 'apps/api/src/ingress/http/edge.ts',
+    find: "request.method === 'POST' && ITEM_CHANGES_PATH.test(new URL(request.url).pathname)",
+    replace: "request.method !== 'GET'",
+    tests: ['apps/api/src/ingress/http/edge.test.ts'],
+  },
+  {
     id: 'entitlement-restriction-ignores-the-cluster',
     why: 'a module is withdrawn from a workspace while a node that has never heard of the table serves it to everyone, and the operator believes it gone (D-292)',
     file: 'apps/api/src/ingress/http/server-administration.ts',
@@ -793,6 +801,7 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     replace: 'inviteCookie(cookie, PASSPORT_TTL_MS)',
     tests: ['apps/api/src/ingress/http/invitation-passport.integration.test.ts'],
   },
+
   {
     id: 'readiness-forgets-the-modules-collated-columns',
     why: 'a channel name column restored without COLLATE "C" is called ready because only the core\'s columns are asked about (D-40, D-250)',

@@ -11,7 +11,12 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { PERSON_HEADER, SIGN_IN_CALLBACK, messageId } from '@purlay/types';
+import {
+  PERSON_HEADER,
+  SIGN_IN_CALLBACK,
+  WORK_ITEMS_PER_REQUEST_MAX,
+  messageId,
+} from '@purlay/types';
 import { createApp } from './app';
 import { NOW, testConfig, testDependencies } from '../../testing/doubles';
 import { aSignedInUser } from '../../testing/signed-in';
@@ -116,6 +121,61 @@ describe('integration: the per-user write limit', () => {
       expect([await create(), await create(), await create()]).toEqual([201, 201, 429]);
     });
   });
+
+  testNeeding('projects')(
+    'a write of many items costs by how many it names, whatever becomes of them; one the contract refuses costs one',
+    async () => {
+      await withRollback(async (db) => {
+        const app = createApp(
+          testDependencies({
+            database: db,
+            clock,
+            rateBudgets: {
+              auth: AUTH_BUDGET,
+              writes: WRITE_BUDGET,
+              costlyReads: COSTLY_READ_BUDGET,
+            },
+          }),
+        );
+        const named = Array.from({ length: WORK_ITEMS_PER_REQUEST_MAX }, () => crypto.randomUUID());
+        const bodies = [
+          [
+            'work-items/changes',
+            { changes: named.map((itemId) => ({ itemId, set: { state: 'done' } })) },
+          ],
+          ['work-items/deletions', { itemIds: named }],
+          [
+            'trash/restorations',
+            { deletions: named.map((itemId) => ({ itemId, deletionId: itemId })) },
+          ],
+        ] as const;
+        // The most items cost a third of the burst: a request, its Undo and one more, then a wait of as many as were asked.
+        for (const [path, body] of bodies) {
+          const user = await aSignedInUser(db, clock, 'rl-many');
+          const { id } = await db
+            .insertInto('workspaces')
+            .values({ name: 'Çok iş', slug: aUniqueSlug('rl-many') })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await db
+            .insertInto('workspace_members')
+            .values({ workspace_id: id, user_id: user.userId, role: 'owner' })
+            .execute();
+          const send = async (what: unknown): Promise<Response> =>
+            await post(app, user.cookie, `/api/workspaces/${id}/${path}`, what);
+          expect((await send({ wrong: true })).status).toBe(400);
+          const statuses = [];
+          for (let at = 0; at < 2; at += 1) statuses.push((await send(body)).status);
+          expect(statuses).toEqual([200, 200]);
+          const refused = await send(body);
+          expect(refused.status).toBe(429);
+          expect(refused.headers.get('retry-after')).toBe('2');
+          // What is left of the budget still takes smaller ones.
+          expect((await send({ wrong: true })).status).toBe(400);
+        }
+      });
+    },
+  );
 
   /** The send path that used to be unthrottled while the socket's was not (#235). */
   testNeeding('chat')(

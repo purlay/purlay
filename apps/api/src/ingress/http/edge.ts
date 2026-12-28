@@ -6,15 +6,15 @@
  * decisions for every route — and because a decision made in one place cannot
  * be forgotten by the next endpoint (#234, D-39 item 2).
  */
-import { MAX_FRAME_BYTES } from '@purlay/types';
+import { MAX_FRAME_BYTES, WORK_ITEM_CHANGES_BODY_MAX_BYTES } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { isAppOrigin } from '../../platform/origin';
 import type { ClientRefusal } from './client-policy';
 import { refusalFor } from './errors';
 
 /**
- * The largest JSON body any endpoint accepts, in bytes. **The one home of the
- * number**, and it is the socket's frame: a message posted over HTTP is the same
+ * The largest JSON body an endpoint accepts, in bytes, but for a change of many work items, whose
+ * bound is its contract's (`jsonBodyMaxBytes`). **The one home of the number**, and it is the socket's frame: a message posted over HTTP is the same
  * message the socket would carry, so the same bytes bound it (D-67). Every other
  * body — a workspace, a channel — is a few hundred. An attachment is not JSON
  * and will not come through here; when its route lands it raises this server
@@ -101,6 +101,18 @@ export const WEBHOOK_BODY_MAX_BYTES = 1024 * 1024;
 
 export const isWebhookRequest = (request: Request): boolean =>
   request.method === 'POST' && WEBHOOK_PATH.test(new URL(request.url).pathname);
+
+/**
+ * A change of many work items, `POST /api/workspaces/:workspaceId/work-items/changes`, matched as the upload is. The one JSON body
+ * of the client's that may be longer than a message: its bound is the contract's, by the items it may name.
+ */
+const ITEM_CHANGES_PATH = /^\/api\/workspaces\/[^/]+\/work-items\/changes$/;
+
+/** How long the JSON body of a request may be, by its route. */
+export const jsonBodyMaxBytes = (request: Request): number =>
+  request.method === 'POST' && ITEM_CHANGES_PATH.test(new URL(request.url).pathname)
+    ? WORK_ITEM_CHANGES_BODY_MAX_BYTES
+    : JSON_BODY_MAX_BYTES;
 
 /**
  * An incoming webhook's address, `/api/webhooks/incoming/:webhookId/:secret` (D-245), however the router

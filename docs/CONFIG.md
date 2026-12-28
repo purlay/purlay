@@ -450,7 +450,8 @@ asks its API about github.com links, which it does not have; run Enterprise Serv
 > notice from one module are 3 at once then one a minute (`NOTICE_PUSH_BUDGET` in `platform/push-policy.ts`, persisted across nodes/restarts), and the unread
 > notices of a module in a person's inbox are at most 200 (`UNREAD_PER_MODULE_MAX` in `modules/inbox/sink.ts`). With
 > `REDIS_URL` the HTTP buckets are shared by the nodes; the push budget is each node's own. The largest JSON body is 64 KiB, the
-> socket's frame (D-80).
+> socket's frame (D-80), but for a change of many work items, 500 000 bytes. A write of many work items costs one write for each 25
+> it names, begun (D-511).
 >
 > The socket's limits are **not** configurable here. The frame cap is part of the wire contract —
 > `MAX_FRAME_BYTES` in `@purlay/types` — so an operator changing it would part the server from every

@@ -28,6 +28,7 @@ import { OUTBOX_PENDING_MAX_DEFAULT } from './platform/config';
 import { DEFAULT_JOB_DEADLINE_MS } from './modules/jobs/module-shares';
 import { OUTBOX_CONSUME_INTERVAL_MS } from './modules/workers/outbox-consumer';
 import { CORE_RESERVE_DIVISOR } from './platform/module-budget';
+import { OUTBOX_MANY_SHARE } from './platform/outbox';
 import type { BudgetLimits, ModuleManifest } from './platform/module-kit/manifest';
 import { DEADLINE_MS_MAX, JOB_DEADLINE_MS_MAX } from './platform/module-kit/registry';
 import { OUTBOX_ATTEMPTS_MAX } from './platform/outbox-drain';
@@ -389,6 +390,12 @@ const CLAIMS: readonly Claim[] = [
     pattern: /One workspace may have `OUTBOX_PENDING_MAX` \((\d+)\) facts waiting/,
     expected: [OUTBOX_PENDING_MAX_DEFAULT],
     what: 'DEPLOY.md: the backlog ceiling of a workspace for one module',
+  },
+  {
+    doc: 'deploy',
+    pattern: /Many facts of one write stop at ([\d.]+) of it/,
+    expected: [OUTBOX_MANY_SHARE],
+    what: 'DEPLOY.md: the share of a backlog that many facts at once may fill',
   },
   {
     doc: 'deploy',

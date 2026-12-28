@@ -32,6 +32,7 @@ import {
   deleted,
   nextClock,
   statusId,
+  type Answer,
   type World,
 } from '../../../testing/trash-world';
 import { changeWorkItems } from '../many/change';
@@ -522,7 +523,7 @@ describe('integration: the order a request of many takes its locks in', () => {
 });
 
 describe('integration: a request of many that is refused whole', () => {
-  test('past the workspace’s facts a minute it answers to wait, and nothing of it is written', async () => {
+  test('of more at once than the workspace may ever queue, it is told so and not to wait; what fits goes, and the next waits', async () => {
     const { world, items } = await three();
     await cloned.db
       .insertInto('workspace_quotas')
@@ -534,12 +535,27 @@ describe('integration: a request of many that is refused whole', () => {
         changed_at: NOW,
       })
       .execute();
+    const finish = async (which: readonly { readonly id: string }[]): Promise<Answer> =>
+      await world.call('bob', 'POST', '/work-items/changes', {
+        changes: which.map(({ id }) => ({ itemId: id, set: { state: 'done' } })),
+      });
     const before = await standing(cloned.db, world.workspaceId);
-    const changes = items.map(({ id }) => ({ itemId: id, set: { state: 'done' } }));
-    expect(code(await world.call('bob', 'POST', '/work-items/changes', { changes }))).toEqual([
-      429,
-      'RATE_LIMITED',
-    ]);
+    const refused = await finish(items);
+    expect(code(refused)).toEqual([413, 'PAYLOAD_TOO_LARGE']);
+    expect(refused.retryAfter).toBeNull();
+    // Neither the workspace nor its limit is named.
+    expect(refused.body).toEqual({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'This workspace does not take that many at once. Send fewer in one request.',
+      },
+    });
     expect(await standing(cloned.db, world.workspaceId)).toEqual(before);
+    expect((await finish(items.slice(0, 2))).status).toBe(200);
+    const finished = await standing(cloned.db, world.workspaceId);
+    const later = await finish(items.slice(2));
+    expect(code(later)).toEqual([429, 'RATE_LIMITED']);
+    expect(later.retryAfter).toBe('60');
+    expect(await standing(cloned.db, world.workspaceId)).toEqual(finished);
   });
 });

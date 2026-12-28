@@ -37,6 +37,7 @@ import { DAY_MS } from './clock';
 import { withinRequest } from './logging';
 import {
   FactBacklogFull,
+  FactsNeverFit,
   FactPublishError,
   OUTBOX_PAYLOAD_BYTES_MAX,
   factRoutingOf,
@@ -485,17 +486,38 @@ describe('integration: the most facts a workspace may have waiting for one consu
     }, cloned.db);
   });
 
-  test('holds what one write says of many records to the same room: all of them when it fits, else none', async () => {
+  test('leaves the last places to single facts: many at once stop at four fifths of it, all of them or none', async () => {
     await withRollback(async (tx) => {
       const workspaceId = await aWorkspaceRow(tx);
-      const { context, refusedCount } = worldOf(workspaceId);
+      const world = worldOf(workspaceId);
+      const { refusedCount } = world;
+      const context = { ...world.context, pendingMax: 10 };
+      const notes = (count: number): { noteId: string }[] =>
+        Array.from({ length: count }, (_, at) => ({ noteId: `n${String(at)}` }));
+      const publish = async (count: number): Promise<void> => {
+        const [first = { noteId: '' }, ...rest] = notes(count);
+        await publishFact(tx, context, NOTE_PINNED, first, ...rest);
+      };
+      await publish(6);
+      // Later there will be room for three; there is never room for nine.
+      expect(await refusalOf(publish(3))).toBeInstanceOf(FactBacklogFull);
+      expect(await refusalOf(publish(9))).toBeInstanceOf(FactsNeverFit);
+      expect(await rowsOf(tx, workspaceId)).toHaveLength(6);
+      expect(refusedCount('wiki')).toBe(3);
+      await publish(2);
+      expect(await refusalOf(publish(2))).toBeInstanceOf(FactBacklogFull);
+      for (let single = 0; single < 2; single += 1) await publish(1);
+      expect(await refusalOf(publish(1))).toBeInstanceOf(FactBacklogFull);
+      expect(await rowsOf(tx, workspaceId)).toHaveLength(10);
+    }, cloned.db);
+  });
+
+  test('writes many at once as facts of their own', async () => {
+    await withRollback(async (tx) => {
+      const workspaceId = await aWorkspaceRow(tx);
+      const { context } = aPublishWorld(workspaceId, clock);
       const all = Array.from({ length: CEILING }, (_, at) => ({ noteId: `n${String(at)}` }));
       const [first = { noteId: '' }, ...rest] = all;
-      expect(
-        await refusalOf(publishFact(tx, context, NOTE_PINNED, first, ...rest, { noteId: 'over' })),
-      ).toBeInstanceOf(FactBacklogFull);
-      expect(await rowsOf(tx, workspaceId)).toHaveLength(0);
-      expect(refusedCount('wiki')).toBe(CEILING + 1);
       await publishFact(tx, context, NOTE_PINNED, first, ...rest);
       const written = await tx
         .selectFrom('outbox')

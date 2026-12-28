@@ -20,6 +20,7 @@ import {
   FACT_RATE_RETRY_AFTER_SECONDS,
   FactBacklogFull,
   FactRateExceeded,
+  FactsNeverFit,
 } from '../../platform/outbox';
 import { abandonSignIn } from './auth';
 import type { LeasedDependencies } from './dependencies';
@@ -89,6 +90,16 @@ export const errorHook = (input: {
         path: where,
         fact: error.type,
         workspaceId: error.workspaceId,
+        limit: error.limit,
+        ...moduleField(route),
+      });
+    }
+    if (error instanceof FactsNeverFit) {
+      log.warn('many facts were refused: more at once than the workspace may ever queue', {
+        path: where,
+        fact: error.type,
+        workspaceId: error.workspaceId,
+        facts: error.facts,
         limit: error.limit,
         ...moduleField(route),
       });

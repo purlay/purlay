@@ -27,6 +27,7 @@ export interface Answer {
   readonly status: number;
   readonly body: unknown;
   readonly etag: string | null;
+  readonly retryAfter: string | null;
 }
 
 export interface World {
@@ -121,6 +122,7 @@ export const aWorld = async (db: Executor): Promise<World> => {
       status: response.status,
       body: text === '' ? null : json ? (JSON.parse(text) as unknown) : text,
       etag: response.headers.get('etag'),
+      retryAfter: response.headers.get('retry-after'),
     };
   };
   const made = await call('oz', 'POST', '/projects', {

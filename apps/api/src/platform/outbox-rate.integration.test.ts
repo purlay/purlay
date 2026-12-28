@@ -17,7 +17,7 @@ import { aMovableClock, NOW } from '../testing/doubles';
 import { aPublishWorld, aWorkspaceRow, NOTE_CREATED, NOTE_PINNED } from '../testing/facts';
 import { messageId } from '@purlay/types';
 import { withinRequest } from './logging';
-import { FactRateExceeded, publishFact } from './outbox';
+import { FactRateExceeded, FactsNeverFit, publishFact } from './outbox';
 
 let cloned: ClonedDatabase;
 beforeAll(async () => {
@@ -125,10 +125,37 @@ describe('integration: the deliveries a workspace may queue in a minute', () => 
           );
         });
       };
-      expect(await refusalOf(two(1))).toBeInstanceOf(FactRateExceeded);
+      await pin(tx, workspaceId, clock, 2);
+      expect(await refusalOf(two(2))).toBeInstanceOf(FactRateExceeded);
+      expect(await countOf(tx, workspaceId)).toBe(1);
+      await two(3);
+      expect(await countOf(tx, workspaceId)).toBe(3);
+    }, cloned.db);
+  });
+
+  test('refuses more facts at once than the whole limit as what no wait makes right, and one alone as what may pass', async () => {
+    await withRollback(async (tx) => {
+      const clock = aMovableClock(NOW);
+      const workspaceId = await aWorkspaceRow(tx);
+      const { context } = aPublishWorld(workspaceId, clock);
+      const created = { noteId: 'n', title: 't' };
+      const twoOf = async (limit: number): Promise<void> => {
+        await inARequest(async () => {
+          await publishFact(
+            tx,
+            { ...context, deliveriesPerMinuteMax: limit },
+            NOTE_CREATED,
+            created,
+            created,
+          );
+        });
+      };
+      // Two facts for two consumers each are four deliveries.
+      expect(await refusalOf(twoOf(3))).toBeInstanceOf(FactsNeverFit);
       expect(await countOf(tx, workspaceId)).toBe(0);
-      await two(2);
-      expect(await countOf(tx, workspaceId)).toBe(2);
+      await twoOf(4);
+      expect(await countOf(tx, workspaceId)).toBe(4);
+      expect(await refusalOf(pin(tx, workspaceId, clock, 0))).toBeInstanceOf(FactRateExceeded);
     }, cloned.db);
   });
 

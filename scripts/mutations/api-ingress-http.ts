@@ -476,6 +476,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/module-publish.integration.test.ts'],
   },
   {
+    id: 'facts-that-never-fit-answered-as-a-defect',
+    why: 'a request of more items than the workspace may queue at once is answered 500, and nothing tells the client to send fewer (D-511)',
+    file: 'apps/api/src/ingress/http/errors.ts',
+    find: '  if (error instanceof FactsNeverFit) {',
+    replace: '  if (error instanceof FactsNeverFit && false) {',
+    tests: ['apps/api/src/ingress/http/module-publish.integration.test.ts'],
+  },
+  {
     id: 'failed-request-line-forgets-the-module',
     why: 'a request that failed with a 500 is logged without the module that owns its route (D-250 rule 7)',
     file: 'apps/api/src/ingress/http/error-hook.ts',

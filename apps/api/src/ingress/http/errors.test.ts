@@ -8,6 +8,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
+import { APIError } from 'better-auth/api';
+import { DatabaseUnavailableError } from '@purlay/db';
 import { ErrorResponse } from '@purlay/types';
 import { createApp } from './app';
 import { refusalFor } from './errors';
@@ -90,6 +92,21 @@ describe('what the database says about a request that was wrong', () => {
     const refusal = refusalFor('UNKNOWN', violation('57014'), []);
     expect([refusal.status, refusal.body.error.code]).toEqual([503, 'DATABASE_UNAVAILABLE']);
     expect(JSON.stringify(refusal.body)).not.toMatch(/timeout|statement/i);
+  });
+
+  test('a database that is away is that in the sign-in library’s wrapping too, whose own failures stay INTERNAL', () => {
+    const wrapped = (cause: Error): Error =>
+      Object.assign(
+        new APIError('INTERNAL_SERVER_ERROR', { message: 'Unable to create verification' }),
+        { cause },
+      );
+    for (const cause of [new DatabaseUnavailableError(new Error('pool')), violation('57014')]) {
+      const busy = refusalFor('UNKNOWN', wrapped(cause), []);
+      expect([busy.status, busy.body.error.code]).toEqual([503, 'DATABASE_UNAVAILABLE']);
+    }
+    for (const cause of [new Error('a defect'), violation('23505', 'users_email_key')]) {
+      expect(refusalFor('UNKNOWN', wrapped(cause), []).status).toBe(500);
+    }
   });
 
   test('other database failures stay INTERNAL', () => {

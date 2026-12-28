@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** Set while `withRollback` runs: what is prepared and what is tried share one transaction there. */
 export const testsOwnTransaction = new AsyncLocalStorage<true>();
 
-/** What a transaction has done so far, as far as the order is concerned. */
+/** What a transaction, or an act inside a test's own, has done so far, as far as the order is concerned. */
 interface Watched {
   /** The first lock or write that was not of a session. */
   other: string | undefined;
@@ -28,6 +28,21 @@ export const watchTransaction = (): Watched => ({
   held: new Map(),
   testsOwn: testsOwnTransaction.getStore() === true,
 });
+
+const act = new AsyncLocalStorage<Watched>();
+
+/**
+ * Runs what joins a test's own transaction as the transaction it would have been: it begins with nothing held, whatever the
+ * act before it held. What joins inside of it is part of it.
+ */
+export const asAnActOfItsOwn = async <T>(body: () => Promise<T>): Promise<T> =>
+  act.getStore() === undefined
+    ? await act.run({ ...watchTransaction(), testsOwn: false }, body)
+    : await body();
+
+/** Whom a statement of the transaction is judged with: the act it is part of, where it is one of a test's own. */
+export const actOf = (transaction: Watched): Watched =>
+  transaction.testsOwn ? (act.getStore() ?? transaction) : transaction;
 
 const TRAIL = /^\s*insert into "(?:audit_log|server_audit_log)" \(([^)]*)\)/i;
 const LOCKS = /\bfor (?:no key )?update\b|\bfor (?:key )?share\b/i;

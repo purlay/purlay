@@ -31,6 +31,7 @@ import {
   purgeWorkspaces,
 } from '../../modules/workspaces/deletion-purge';
 import { composition } from '../../composition';
+import { withoutRequest } from '../../platform/logging';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -214,14 +215,16 @@ const aLivedInWorkspace = async (
       created_by: owner.userId,
     })
     .execute();
-  await atomicallyOn(db)(async (tx) => {
-    await makeAndMailInvitation(
-      tx,
-      clock,
-      await requireWorkspaceMembership(tx, owner.userId, workspaceId),
-      { emails: ['outside@example.test'] },
-      { on: true, appUrl: 'https://purlay.test' },
-    );
+  await withoutRequest(async () => {
+    await atomicallyOn(db)(async (tx) => {
+      await makeAndMailInvitation(
+        tx,
+        clock,
+        await requireWorkspaceMembership(tx, owner.userId, workspaceId),
+        { emails: ['outside@example.test'] },
+        { on: true, appUrl: 'https://purlay.test' },
+      );
+    });
   });
   await call('PUT', `/api/workspaces/${workspaceId}/integrations/github`, owner, {
     token: 'ghp_deletion',
@@ -278,9 +281,11 @@ const askToDelete = async (db: Executor, seeded: Seeded): Promise<void> => {
 };
 
 const runAt = (db: Executor, at: Date, store: MemoryStore): ReturnType<typeof purgeWorkspaces> =>
-  purgeWorkspaces(
-    { database: db, clock: fixedClock(at), log: aRecordingLogger().log, storage: store },
-    composition.workspacePurge,
+  withoutRequest(() =>
+    purgeWorkspaces(
+      { database: db, clock: fixedClock(at), log: aRecordingLogger().log, storage: store },
+      composition.workspacePurge,
+    ),
   );
 
 const workspaceRow = async (
@@ -483,11 +488,13 @@ describe('integration: the workspace purge', () => {
       expect(await serverLines(db, doomed.workspaceId)).toHaveLength(1);
       // And a run that had read it as claimed before the first marked it purged — two at once — finds
       // nothing to do, and writes no second line either.
-      await purgeWorkspaceContent(
-        { database: db, clock: fixedClock(DUE), log: aRecordingLogger().log, storage: store },
-        doomed.workspaceId,
-        composition.workspacePurge,
-      );
+      await withoutRequest(async () => {
+        await purgeWorkspaceContent(
+          { database: db, clock: fixedClock(DUE), log: aRecordingLogger().log, storage: store },
+          doomed.workspaceId,
+          composition.workspacePurge,
+        );
+      });
       expect(await serverLines(db, doomed.workspaceId)).toHaveLength(1);
     });
   });

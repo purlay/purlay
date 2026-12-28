@@ -14,7 +14,7 @@
  */
 import { sql, type Kysely, type Transaction } from 'kysely';
 import pg from 'pg';
-import { executorOnPool } from './client';
+import { executorOnPool, joinedThrough } from './client';
 import { migrateToLatest, setsNamedBy, type MigrationSet } from './migrator';
 import type { DB } from './schema';
 import {
@@ -24,7 +24,7 @@ import {
   onDatabase,
   scratchDatabaseName,
 } from './scratch-databases';
-import { testsOwnTransaction } from './testing/session-order';
+import { asAnActOfItsOwn, testsOwnTransaction } from './testing/session-order';
 
 class Rollback extends Error {
   constructor() {
@@ -91,6 +91,7 @@ export const withRollback = async (
       true,
       async () =>
         await db.transaction().execute(async (trx) => {
+          joinedThrough(trx, asAnActOfItsOwn);
           await body(trx);
           // Kysely commits when the callback resolves. The only way to keep the
           // transaction from committing is to leave it by throwing.

@@ -12,6 +12,7 @@ export {
   type MigrationConnection,
   DatabaseUnavailableError,
   isTransaction,
+  joinTransaction,
   leasableStandIn,
   leasingExecutor,
   POOL_DEFAULTS,

@@ -19,6 +19,7 @@ import { createGuestInvitation } from '../../modules/workspaces/guest-invitation
 import { acceptInvitation } from '../../modules/workspaces/invitations';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
 import { createApp } from './app';
+import { withoutRequest } from '../../platform/logging';
 
 afterAll(closeIntegrationDatabase);
 
@@ -99,12 +100,15 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
           ).toBe(0);
           const actor = await requireWorkspaceMembership(db, manager.userId, room.workspaceId);
           token = (
-            await createGuestInvitation(
-              db,
-              clock,
-              actor,
-              { ...input, email: row.email },
-              chatWorkspaceChannels,
+            await withoutRequest(
+              async () =>
+                await createGuestInvitation(
+                  db,
+                  clock,
+                  actor,
+                  { ...input, email: row.email },
+                  chatWorkspaceChannels,
+                ),
             )
           ).token;
         }
@@ -145,15 +149,17 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
         if (!Value.Check(CreatedInvitation, full)) throw new Error('Invalid ordinary invitation');
         expect(full.invitation.guest === undefined).toBe(true);
         // Re-admission is independently guarded even when the original invitation was already accepted.
-        await acceptInvitation(
-          db,
-          clock,
-          recipient.userId,
-          token,
-          undefined,
-          chatWorkspaceChannels,
-          true,
-        );
+        await withoutRequest(async () => {
+          await acceptInvitation(
+            db,
+            clock,
+            recipient.userId,
+            token,
+            undefined,
+            chatWorkspaceChannels,
+            true,
+          );
+        });
         await db
           .updateTable('workspace_members')
           .set({

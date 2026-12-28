@@ -708,6 +708,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-github-linked-before-the-session-is-held',
+    why: 'an issue linked to an item beside the erasure of the account is answered as a fault (D-139)',
+    file: 'apps/api/src/features/projects/work-item-github.ts',
+    find: '  return await atomicallyAsCaller(database, clock, async (transaction) => {\n    const held',
+    replace: '  return await atomicallyOn(database)(async (transaction) => {\n    const held',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'projects-idea-author-edits-past-new',
     why: 'an idea’s author still rewrites it after it was scored or decided, under the decision made on what it said (D-450, plan PR 4)',
     file: 'apps/api/src/features/projects/ideas/idea-edit.ts',

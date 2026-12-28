@@ -50,9 +50,10 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http } from '../http';
+import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
-export interface ProjectsApi {
+export interface ProjectsApi extends TrashApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -74,7 +75,6 @@ export interface ProjectsApi {
     itemId: string,
     input: UpdateWorkItemRequest,
   ) => Promise<ChangedWorkItem>;
-  readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
   /**
    * The caller's own work in due order, a page after `query.after`, with each item's placement or `null` (D-386); with
    * `completed_from`, only the work done since that instant (Done lately, D-413).
@@ -350,6 +350,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
   `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`;
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
+  ...createTrashApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',
@@ -385,8 +386,6 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       )
       // A server older than `previousUpdatedBy` answers the item alone: nobody is known to have changed it before.
       .then((answer) => ({ ...answer, previousUpdatedBy: answer.previousUpdatedBy ?? null })),
-  deleteWorkItem: (workspaceId, itemId) =>
-    http.send('DELETE', `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`, options()),
   myWork: (workspaceId, query, signal) =>
     http.request(
       'GET',

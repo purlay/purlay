@@ -21,6 +21,7 @@ import { fieldViewsEn } from './field-views-en';
 import { fieldCalcsEn } from './field-calcs-en';
 import { fieldBoardEn } from './field-board-en';
 import { myWorkEn } from './my-work-en';
+import { trashEn } from './trash-en';
 
 export const en = {
   'settings.directory.nav': 'Company directory',
@@ -2382,9 +2383,6 @@ export const en = {
     '{name} finished the last work of “{title}”: it has shipped',
   'projects.items.assignedFormer': 'Assigned to a former member',
   'projects.items.save': 'Save',
-  'projects.items.deleteTitle': 'Delete this item?',
-  'projects.items.deleteBody':
-    '“{title}” is deleted for everybody in the workspace and cannot be brought back.',
   'projects.items.updateFailed': 'The change was not saved.',
   'projects.items.deleteFailed': 'The item was not deleted.',
   'projects.items.more': 'Load more',
@@ -3209,12 +3207,8 @@ export const en = {
   'projects.list.selected': { one: '{count} selected', other: '{count} selected' },
   'projects.list.bulk': 'Selected items',
   'projects.list.clearSelection': 'Clear selection',
-  'projects.list.deleteMany': { one: 'Delete {count} item?', other: 'Delete {count} items?' },
-  'projects.list.deleteManyBody': 'Their sub-items are deleted with them. This cannot be undone.',
-  'projects.list.deleteManyBodyPlain': 'This cannot be undone.',
   'projects.work.itemMissing':
     'That item isn’t in this project. It may have been deleted or moved.',
-  'projects.list.deleteFailed': 'Some items were not deleted.',
   'projects.list.daysOverdue': { one: '{count} day overdue', other: '{count} days overdue' },
   'projects.list.emptyTitle': '{name} has no items yet',
   'projects.list.emptyBody':
@@ -3432,11 +3426,6 @@ export const en = {
   'projects.panel.saveDetails': 'Save details',
   'projects.panel.breadcrumb': 'Where it is',
   'projects.panel.lastChanged': 'Last changed by {name}',
-  'projects.panel.deleteBranch': {
-    one: '“{title}” and the {count} item under it are deleted for everybody and cannot be brought back.',
-    other:
-      '“{title}” and the {count} items under it are deleted for everybody and cannot be brought back.',
-  },
   'projects.panel.more': 'More',
   'projects.panel.assignee': 'Assignee',
   'projects.panel.estimate': 'Estimate',
@@ -4566,7 +4555,7 @@ export const en = {
   'failure.projectItemsLimit':
     'This project holds as many items as it may. Move or delete some first.',
   'failure.trashLimit':
-    'The trash is full, so this was not deleted. Delete something in the trash for good first, or ask the project’s lead or an admin to.',
+    'The trash is full. Delete something in the trash for good first, or ask the project’s lead or an admin to.',
   'failure.projectShapeLimit':
     'A project holds as many types, and as many statuses, as a board has columns for. Remove one first.',
   'failure.typeInUse':
@@ -6158,6 +6147,7 @@ export const en = {
   ...dashboardEn,
   ...dashboardExportEn,
   ...myWorkEn,
+  ...trashEn,
   ...ideasEn,
   ...fieldsEn,
   ...fieldCellsEn,

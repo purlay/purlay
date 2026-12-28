@@ -52,6 +52,8 @@ export interface NavRow {
   readonly title?: string;
   readonly mark: React.ReactNode;
   readonly route: string;
+  /** Other routes the row stands for, with the same params (a project's trash): it is current on them too. */
+  readonly alsoOn?: readonly string[];
   /** The params it opens its route with, beside the workspace's slug; the row is current where the address has them all. */
   readonly params: Readonly<Record<string, string>>;
 }
@@ -106,11 +108,14 @@ export interface NavAddress {
 }
 
 /**
- * Whether a row is the current place: the address is on its route and has every one of its params, whatever the query (a
+ * Whether a row is the current place: the address is on its route, or one it stands for, and has every one of its params, whatever the query (a
  * project's row stays current with a view chosen or an item open under it).
  */
-export const isCurrentRow = (row: Pick<NavRow, 'route' | 'params'>, address: NavAddress): boolean =>
-  row.route === address.route &&
+export const isCurrentRow = (
+  row: Pick<NavRow, 'route' | 'alsoOn' | 'params'>,
+  address: NavAddress,
+): boolean =>
+  (row.route === address.route || row.alsoOn?.includes(address.route) === true) &&
   Object.entries(row.params).every(([name, value]) => address.params[name] === value);
 
 /** The sections that start folded or open, as the declaration says, before the person chose. */

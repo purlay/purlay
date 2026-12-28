@@ -207,13 +207,31 @@ const paced = async <T>(
   return items.map((_, at) => ends[at] === true);
 };
 
+/** What a run says while it lasts, by what it does. */
+const PROGRESS = {
+  change: 'projects.bulk.progress',
+  delete: 'projects.bulk.progressDelete',
+  restore: 'projects.trash.progressRestore',
+} as const;
+
+/** The items a toast names, by key: the first few, the rest counted. */
+export const useListed = (): ((keys: readonly string[]) => string) => {
+  const { t, locale } = useI18n();
+  return (keys) =>
+    new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      keys.length > NAMED_MAX
+        ? [...keys.slice(0, NAMED_MAX), t('projects.bulk.more', { count: keys.length - NAMED_MAX })]
+        : keys,
+    );
+};
+
 /** A run's own toast tag: its progress, then what it did, in one place. */
 let runs = 0;
 
 /**
  * Sends one request per item at the server's pace, with the run's progress said in a toast while it lasts and the page guarded
  * against being left; the progress toast goes when the run ends, for the caller to say what was done. For a run with no toast of
- * its own at the end (a delete, said only where it fails), and under `useBulkChange`.
+ * its own at the end, or one that says it itself (`bulk-delete.ts`), and under `useBulkChange`.
  */
 export const usePacedRun = (): (<T>(
   items: readonly T[],
@@ -221,8 +239,8 @@ export const usePacedRun = (): (<T>(
   options?: {
     readonly inOrder?: boolean;
     readonly tag?: string;
-    /** What the run is doing, in its progress: a change (the default) or a delete. */
-    readonly doing?: 'change' | 'delete';
+    /** What the run is doing, in its progress: a change unless it says otherwise. */
+    readonly doing?: keyof typeof PROGRESS;
   },
 ) => Promise<readonly boolean[]>) => {
   const { t } = useI18n();
@@ -236,13 +254,7 @@ export const usePacedRun = (): (<T>(
       inOrder,
       onBatch: (done) => {
         progress[0] = show({
-          message: t(
-            doing === 'delete' ? 'projects.bulk.progressDelete' : 'projects.bulk.progress',
-            {
-              done,
-              total: items.length,
-            },
-          ),
+          message: t(PROGRESS[doing], { done, total: items.length }),
           tag: said,
           durationMs: PROGRESS_SHOWN_MS,
         });
@@ -285,7 +297,7 @@ interface SentEnd {
 }
 
 /** A change the server never answered: the connection's failure, which the next item's would meet too. */
-const neverReached = (failure: unknown): boolean =>
+export const neverReached = (failure: unknown): boolean =>
   failureKey(codeOf(failure)) === 'failure.network';
 
 /** A move refused for the place it names: gone, or not one the item can go to. */
@@ -393,17 +405,12 @@ export const useBulkChange = (
   said: (count: number) => string,
   options?: { readonly inOrder?: boolean; readonly saidWithNext?: boolean },
 ) => Promise<BulkEnd>) => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { show } = useWorkToast();
   const held = useHeldItems(work.project.id);
   const sendAll = useSendAll(actions, held);
   const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
-  const listed = (keys: readonly string[]): string =>
-    new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-      keys.length > NAMED_MAX
-        ? [...keys.slice(0, NAMED_MAX), t('projects.bulk.more', { count: keys.length - NAMED_MAX })]
-        : keys,
-    );
+  const listed = useListed();
   /** The toast's second line: what was refused (`refused`, already in words), then what a stopped run left, with why. */
   const detailOf = (
     refused: string | null,

@@ -1,36 +1,53 @@
 /**
- * Whether an item was deleted, asked of a delete that failed: the one place that says, for whatever asks an item to be deleted.
- * A failure is not the same as "not deleted": the answer may have been lost after the server made the delete, and somebody
- * else may have deleted the item first.
+ * What became of a delete (D-508), the one place that tells: the panel, the List, the Board and the bulk bar ask here. An answer that was
+ * lost (`NETWORK`, a proxy's own page, a server that broke off) is no refusal: the server may have deleted the item before it, so the
+ * trash is asked, and a delete that was made is one like any other, with its Undo. An item that is not there any more was deleted by
+ * somebody else meanwhile.
  */
+import type { DeletedWorkItem } from '@purlay/types';
+import { isUnconfirmedMutation } from '../../data/errors';
+import { codeOf } from '../../data/failure';
 import type { ProjectsApi } from '../../data/endpoints/projects';
-import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 
 export type DeleteOutcome =
-  /** The delete was made: its answer was lost. */
-  | 'deleted'
-  /** The server says there is no such item to delete: somebody else deleted it first. */
-  | 'already-gone'
-  /** Refused, or lost and the server still holds the item. */
-  | 'kept'
-  /** Lost, and the item cannot be read either. */
-  | 'unknown';
+  /** In the trash; `null` from a server older than the trash, which deleted it for good. */
+  | { readonly state: 'moved'; readonly deleted: DeletedWorkItem | null }
+  /** Gone before this delete, by somebody else, or with the item it was under. */
+  | { readonly state: 'already' }
+  | { readonly state: 'refused'; readonly failure: unknown }
+  /** Neither the delete nor the trash was answered: nobody here knows. */
+  | { readonly state: 'unsure'; readonly failure: unknown };
 
-const isGone = (failure: unknown): boolean =>
-  isApiError(failure) && failure.code === 'WORK_ITEM_NOT_FOUND';
+/** How long the trash is waited for once an answer was lost: the item stands on the screen meanwhile. */
+const ASKED_FOR_MS = 10_000;
 
-export const deleteOutcome = async (
-  api: Pick<ProjectsApi, 'workItem'>,
+const askTheTrash = async (
+  api: ProjectsApi,
   workspaceId: string,
   itemId: string,
   failure: unknown,
 ): Promise<DeleteOutcome> => {
-  if (isGone(failure)) return 'already-gone';
-  if (!isUnconfirmedMutation(failure)) return 'kept';
   try {
-    await api.workItem(workspaceId, itemId);
-    return 'kept';
-  } catch (read) {
-    return isGone(read) ? 'deleted' : 'unknown';
+    const { entry } = await api.trashedItem(workspaceId, itemId, AbortSignal.timeout(ASKED_FOR_MS));
+    // Whoever deleted an item may put it back; one they may not, or that went under another, was somebody else's delete.
+    return entry.itemId === itemId && entry.mayRestore
+      ? { state: 'moved', deleted: { deletionId: entry.deletionId, subItems: entry.subItems } }
+      : { state: 'already' };
+  } catch (unanswered) {
+    return { state: isUnconfirmedMutation(unanswered) ? 'unsure' : 'refused', failure };
+  }
+};
+
+export const deleteOutcomeOf = async (
+  api: ProjectsApi,
+  workspaceId: string,
+  itemId: string,
+): Promise<DeleteOutcome> => {
+  try {
+    return { state: 'moved', deleted: await api.deleteWorkItem(workspaceId, itemId) };
+  } catch (failure) {
+    if (codeOf(failure) === 'WORK_ITEM_NOT_FOUND') return { state: 'already' };
+    if (!isUnconfirmedMutation(failure)) return { state: 'refused', failure };
+    return await askTheTrash(api, workspaceId, itemId, failure);
   }
 };

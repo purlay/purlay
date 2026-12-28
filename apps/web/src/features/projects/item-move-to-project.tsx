@@ -65,7 +65,7 @@ export const useMoveToProject = (
     const from = work.project.id;
     // In one turn, so the screen never draws an address that names an item it no longer holds.
     removeFromSnapshot(client, workspace.id, from, item.id);
-    leave(item);
+    leave([item]);
     settleItemMove(client, from, item.id, { state: 'moved' });
     // A project seen before is held without the item, and would be taken for one that lacks it until it is read again.
     const landed = snapshotItemOf(done);

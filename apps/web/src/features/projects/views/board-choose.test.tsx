@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
@@ -315,15 +316,12 @@ describe('the bar over chosen cards', () => {
     await leave(world);
   });
 
-  test('Delete asks, then deletes every chosen card and leaves the focus on a card still there', async () => {
+  test('Delete puts every chosen card in the trash at once and leaves the focus on a card still there', async () => {
     const world = await board();
     await click(world, 'Kira sözleşmesi', { metaKey: true });
     await click(world, 'Raf montajı', { metaKey: true });
     const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
     await person().click(within(bar).getByRole('button', { name: 'Delete' }));
-    const dialog = await world.view.findByRole('dialog');
-    expect(dialog.textContent).toContain('Delete 2 items?');
-    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(world.deleted.toSorted()).toEqual([id(2), id(3)].toSorted());
     await waitFor(() => {
@@ -342,10 +340,33 @@ describe('the bar over chosen cards', () => {
     await click(world, 'Kira sözleşmesi', { metaKey: true });
     const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
     await person().click(within(bar).getByRole('button', { name: 'Delete' }));
-    const dialog = await world.view.findByRole('dialog');
-    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(world.deleted).toEqual([id(2)]);
+    await waitFor(() => {
+      expectFocusOn(cardOf(world, 'Tabela tasarımı'));
+    });
+    await leave(world);
+  });
+
+  test('refused in part, the bar goes and the focus is on a card still there, not on one that went with its parent', async () => {
+    const world = await board({
+      items: ITEMS.map((each) =>
+        each.id === id(3) ? { ...each, parentId: id(2), depth: 3 } : each,
+      ),
+      over: {
+        deleteWorkItem: (_workspace, itemId) =>
+          itemId === id(6)
+            ? Promise.reject(new ApiError(403, 'FORBIDDEN', 'No.'))
+            : Promise.resolve({ deletionId: itemId, subItems: 1 }),
+      },
+    });
+    await click(world, 'Kira sözleşmesi', { metaKey: true });
+    await click(world, 'Işık planı', { metaKey: true });
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(counted(world)).toBeNull();
+    expect(world.view.getByText(/IZM-6/, { selector: '[data-work-toasts] *' })).toBeDefined();
     await waitFor(() => {
       expectFocusOn(cardOf(world, 'Tabela tasarımı'));
     });
@@ -397,9 +418,6 @@ describe('the context menu over chosen cards (D-417)', () => {
         { name: 'Delete' },
       ),
     );
-    const dialog = await world.view.findByRole('dialog');
-    expect(dialog.textContent).toContain('Delete 2 items?');
-    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(world.deleted.toSorted()).toEqual([id(2), id(6)].toSorted());
     expect(counted(world)).toBeNull();

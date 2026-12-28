@@ -371,18 +371,12 @@ describe('the bar, round 3', () => {
     await person().click(box(world, 'Tadilat firması seçimi'));
     await person().click(box(world, 'Açılış daveti'));
     await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
-    await person().click(
-      within(await world.view.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
-    );
     await settle();
     expect(world.deleted).toEqual([id(4)]);
     await leave(world);
 
     const many = await twentyFive();
     await person().click(within(bar(many)).getByRole('button', { name: 'Delete' }));
-    await person().click(
-      within(await many.view.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
-    );
     await settle();
     // Ten writes a second: the first ten at once, the rest after, said as a delete.
     expect(many.deleted).toHaveLength(10);

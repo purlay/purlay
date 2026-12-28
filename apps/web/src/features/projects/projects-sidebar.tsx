@@ -68,6 +68,7 @@ const projectRow = (
   label: name,
   mark,
   route: 'project',
+  alsoOn: ['projectTrash'],
   params: { projectId },
   ...(word === undefined ? { title: name } : { spoken: `, ${word}`, title: `${name} — ${word}` }),
 });

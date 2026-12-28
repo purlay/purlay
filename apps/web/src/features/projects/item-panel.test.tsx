@@ -373,7 +373,7 @@ const draw = async ({
         itemMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         recordMentions: () => Promise.resolve({ data: [], nextCursor: null }),
         itemFollow: () => Promise.resolve({ following: false }),
-        deleteWorkItem: () => Promise.resolve(),
+        deleteWorkItem: () => Promise.resolve(null),
         projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
         ...api,
       }),
@@ -2078,7 +2078,6 @@ describe('what More does', () => {
     });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Delete' }));
-    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(
       view.getByText(
@@ -2113,11 +2112,13 @@ describe('what More does', () => {
 
   test('a delete that fails is said, and the item stays open', async () => {
     const { view } = await draw({
-      api: { deleteWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+      api: {
+        deleteWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+        trashedItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'in use')),
+      },
     });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Delete' }));
-    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(view.getByText(/^The item was not deleted\./)).toBeDefined();
     expect(panelOf(view)).toBeDefined();

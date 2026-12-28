@@ -32,7 +32,7 @@ import { useWorkspace } from '../shell/workspace';
 import { fieldColumnOf } from './fields/field-text';
 import { placeKey, valueField } from './fields/field-values';
 import { ItemFieldsInvite, ItemFieldsSection } from './fields/item-fields-section';
-import { ItemDeleteDialog } from './item-delete-dialog';
+import { useDeleteItem } from './use-delete-item';
 import { Description } from './item-description';
 import { TitleField } from './item-fields';
 import { ItemLinks } from './item-links';
@@ -117,7 +117,6 @@ const ItemPanel = ({
   const panel = useRef<HTMLElement>(null);
   const neighbours = useNeighbours(itemId, work.items, actions.stepItem);
   const [leaving, setLeaving] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const refusal = usePanelRefusal();
   const row = useRowOrMoving(work.project.id, work.items, itemId);
@@ -182,6 +181,7 @@ const ItemPanel = ({
   const link = (): void => {
     copyLink(itemId);
   };
+  const deleteItem = useDeleteItem(work, actions.focusItem);
   // The palette offers what the More menu does, for the open item (D-420).
   usePanelActions({
     work,
@@ -190,8 +190,8 @@ const ItemPanel = ({
     me: user.id,
     order,
     moveUnder,
-    askDelete: () => {
-      setAsking(true);
+    onDelete: () => {
+      if (row !== undefined) void deleteItem(row);
     },
   });
 
@@ -356,13 +356,6 @@ const ItemPanel = ({
             />
           </Suspense>
         </section>
-        <ItemDeleteDialog
-          work={work}
-          item={row}
-          open={asking}
-          onOpenChange={setAsking}
-          focusItem={actions.focusItem}
-        />
       </>
     );
   }
@@ -440,7 +433,7 @@ const ItemPanel = ({
               onMoveTo={moveTo}
               onCopyLink={link}
               onDelete={() => {
-                setAsking(true);
+                void deleteItem(row);
               }}
             />
           )

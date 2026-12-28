@@ -13,7 +13,8 @@ export interface RowActs {
   readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
   readonly measure: () => void;
   readonly copyLink: (item: SnapshotItem) => void;
-  readonly askDelete: (id: string) => void;
+  /** Deletes an item into the trash, said with its Undo (`use-delete-item.ts`). */
+  readonly deleteItem: (item: SnapshotItem) => void;
   /** Moves an item under a place, said as every move is (`item-moves.ts`). */
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
   /** Opens an add line under an item, or beside it at the deepest level (the row's quick add). */

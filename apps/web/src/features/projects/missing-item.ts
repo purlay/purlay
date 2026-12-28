@@ -1,5 +1,5 @@
 /** An item the address names and the project's screen (`project-screen.tsx`) does not hold: on its way out, elsewhere, or missing. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { commentInSearch, itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { useRoute } from '../../router/router-provider';
@@ -9,6 +9,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
 import { useProjectsApi } from './projects-api';
 import { useGo } from './screen-address';
+import { useRestoreDeletion } from './trash-acts';
+import { useOpenTrash, useTrashedItem } from './trash/trashed-item';
 import { ITEM_PARAM } from './use-opened-item';
 
 interface AskedItem {
@@ -81,17 +83,35 @@ const useWhereabouts = ({
 
 /**
  * Whether the item the address opens is absent from the items here, so no panel opens on it. An address naming an item this
- * project does not hold says so and is put right (G0 minor 16), rather than opening nothing.
+ * project does not hold says so and is put right (G0 minor 16), rather than opening nothing; one that is in the trash is said to be
+ * there, with Restore for whoever may, else the way to it (D-508).
  */
 export const useMissingItem = (asked: AskedItem): boolean => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   const go = useGo();
   const { absent, missing } = useWhereabouts(asked);
+  const trashed = useTrashedItem(missing ? asked.openId : null);
+  const acts = { restore: useRestoreDeletion(), openTrash: useOpenTrash() };
+  const latest = useRef(acts);
+  latest.current = acts;
   useEffect(() => {
-    if (!missing) return;
-    show({ tone: 'error', message: t('projects.work.itemMissing') });
+    if (!missing || trashed === 'looking') return;
+    if (trashed === null) show({ tone: 'error', message: t('projects.work.itemMissing') });
+    else {
+      const { entry, projectId } = trashed;
+      show({
+        title: entry.title,
+        glyph: 'trash',
+        message: t('projects.trash.isInShort'),
+        actionLabel: t(entry.mayRestore ? 'projects.trash.restore' : 'projects.trash.open'),
+        onAction: () => {
+          if (entry.mayRestore) void latest.current.restore(entry);
+          else latest.current.openTrash(projectId);
+        },
+      });
+    }
     go({ [ITEM_PARAM]: null }, true);
-  }, [missing, show, t, go]);
+  }, [missing, trashed, show, t, go]);
   return absent;
 };

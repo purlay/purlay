@@ -136,8 +136,8 @@ describe('the List', () => {
     await run(chosen, 'Assign to me');
     expect(world.updated.map((each) => each.itemId).sort()).toEqual([id(3), id(6)].sort());
     await run(ask(null)[0], 'Delete');
-    expect(await world.view.findByRole('dialog')).toBeDefined();
-    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.deleted.toSorted()).toEqual([id(3), id(6)]);
     await leave(world);
   });
 
@@ -229,13 +229,9 @@ describe('the Board', () => {
     await choose(cardOf(world, 'Raf montajı'));
     await choose(cardOf(world, 'Kira sözleşmesi'));
     expect(ask(null)[0]).toMatchObject({ heading: '2 selected', weight: 2 });
-    await run(card, 'Delete');
-    expect(await world.view.findByRole('dialog')).toBeDefined();
-    await person().keyboard('{Escape}');
-    await settle();
     await run(ask(null)[0], 'Delete');
-    expect(await world.view.findByRole('dialog')).toBeDefined();
-    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.deleted.toSorted()).toEqual([id(3), id(6)]);
     await leave(world);
   });
 });
@@ -263,16 +259,15 @@ describe('the panel', () => {
     expect(ask(null)[0]).toMatchObject({ heading: 'Actions for IZM-6', weight: 1 });
     // A row of the List in focus is surer than the panel's item.
     expect(ask(rowOf(world, 'Tadilat firması seçimi'))[0]?.heading).toBe('Actions for IZM-4');
-    await run(inPanel, 'Delete');
-    expect(await world.view.findByRole('dialog')).toBeDefined();
-    await person().keyboard('{Escape}');
-    await settle();
     const move = ask(panel)[0]?.steps['move-to-place']?.items() ?? [];
     await act(async () => {
       await move[1]?.run();
     });
     await settle();
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { parentId: id(1) } });
+    await run(ask(panel)[0], 'Delete');
+    await settle();
+    expect(world.deleted).toEqual([id(6)]);
     await leave(world);
   });
 

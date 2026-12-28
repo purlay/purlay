@@ -26,6 +26,12 @@
  */
 @custom-variant touch-only (@media (pointer: coarse) and (hover: none));
 /*
+ * The trash's table (D-508) as wide as its columns need beside a title, or narrower, where each row stacks as on a phone. The
+ * table is asked and not the window: at 1024 wide, beside the sidebar, it has less room than at 820 without it.
+ */
+@custom-variant trash-wide (@container trash (min-width: 840px));
+@custom-variant trash-stacked (@container trash (max-width: 839.98px));
+/*
  * A pointer that cannot aim finely or cannot hover — a finger, a tablet with a mouse too: what is
  * shown on hover is shown always and a grip is wider (the List's column heads, D-440). Wider than
  * `touch-only`, which is a device with nothing but touch.

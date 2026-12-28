@@ -58,25 +58,14 @@ import {
 import { useKeptPlace } from '../parts/kept-place';
 import { isMenuKey } from '../../../ui/menu';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import {
-  branchOf,
-  currentStageOf,
-  deleteRefusalWords,
-  isContainer,
-  linksOf,
-} from '../project-work';
+import { currentStageOf, isContainer } from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
+import { useDeleteItem } from '../use-delete-item';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
-import { removeFromSnapshot } from '../project-store';
 import { revealFocused } from '../reveal';
-import { useProjectsApi } from '../projects-api';
-import { WorkConfirmDialog } from '../parts/work-dialog';
-import { keys } from '../../../data/keys';
 import { useSession } from '../../session/session';
-import { useWorkspace } from '../../shell/workspace';
-import { useQueryClient } from '@tanstack/react-query';
 import { cssVar, lengthPx } from '@purlay/tokens';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
@@ -111,7 +100,7 @@ import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-hea
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
-import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
+import { focusWithBar, useBulkDelete } from './bulk-delete';
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
@@ -829,11 +818,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const sortContext = useSortContext(collator, work.project.statuses, work.members, work.fields);
   const { show } = useWorkToast();
   const { user } = useSession();
-  const { workspace } = useWorkspace();
   const { allowed } = useSingleKeys();
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
     cards.current.get(itemId),
@@ -858,8 +843,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // The items as the last drawing has them, for a handle called later than the drawing that set it.
   const latestWork = useRef(work);
   latestWork.current = work;
-  // The card whose Delete is being asked about.
-  const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   // One context menu for the whole board, opened for the card asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
   const reduced = useReducedMotion();
@@ -1013,8 +996,28 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
   const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
   const carryMany = useCarryMany(work, actions);
-  const deleteMany = useBulkDelete(work);
-  const [deletingMany, setDeletingMany] = useState(false);
+  const deleteItem = useDeleteItem(work, actions.focusItem);
+  const deleteMany = useBulkDelete(work, actions.focusItem);
+  /**
+   * The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start. A
+   * card under a chosen one goes with it, at any depth.
+   */
+  const deleteChosen = (): void => {
+    const parents = new Map((work.allItems ?? work.items).map((item) => [item.id, item.parentId]));
+    const goes = (id: string | null): boolean =>
+      id !== null && (choice.selected.has(id) || goes(parents.get(id) ?? null));
+    const left = drawn.flat().filter((card) => !goes(card.id));
+    const first = drawn.flat().find((card) => choice.selected.has(card.id));
+    const next =
+      first === undefined
+        ? undefined
+        : (left.find((card) => laneOf(card) === laneOf(first)) ?? left[0]);
+    void deleteMany(choice.selected).then(() => {
+      const placed = !focusWithBar();
+      choice.clear();
+      if (!placed && next !== undefined) actions.focusItem.current?.(next.id);
+    });
+  };
   // The palette offers what a card's menu does: for the card in focus, the cards chosen, or a card named by its key (D-420).
   useProjectViewActions({
     place: 'card',
@@ -1025,10 +1028,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     all: () => latestWork.current.allItems ?? latestWork.current.items,
     chosen: choice.selected,
     moveUnder,
-    askDelete: setDeleting,
-    onDeleteChosen: () => {
-      setDeletingMany(true);
+    onDelete: (item) => {
+      void deleteItem(item);
     },
+    onDeleteChosen: deleteChosen,
   });
 
   const cards = useRef(new Map<string, HTMLElement>());
@@ -1579,7 +1582,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         moveUnder(card, parent);
       }}
       onDelete={() => {
-        setDeleting(card);
+        void deleteItem(card);
       }}
     />
   );
@@ -1860,9 +1863,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const contextWith = new Set(menu.target?.subject.chosen);
   const contextChosen =
     contextWith.size === 0 ? NO_CARDS : work.items.filter((item) => contextWith.has(item.id));
-  // What a card's Delete takes with it: its sub-items, named in the question where it has any.
-  const deletingUnder =
-    deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
 
   /** The bar goes with the choice: the focus goes back to a chosen card, so the keys carry on from where the choosing was. */
   const clearChosen = (): void => {
@@ -1899,9 +1899,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             me={user.id}
             keyOf={(item) => itemKeyOf(work.project.key, item.number)}
             bulk={bulk}
-            onDelete={() => {
-              setDeletingMany(true);
-            }}
+            onDelete={deleteChosen}
             onOpenChange={(open) => {
               if (!open) menu.close(opening);
             }}
@@ -2030,42 +2028,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             </div>
           ) : null}
         </div>
-        <WorkConfirmDialog
-          open={deleting !== null}
-          onOpenChange={(open) => {
-            if (!open) setDeleting(null);
-          }}
-          title={t('projects.items.deleteTitle')}
-          description={
-            deletingUnder === 0
-              ? t('projects.items.deleteBody', { title: deleting?.title ?? '' })
-              : t('projects.panel.deleteBranch', {
-                  title: deleting?.title ?? '',
-                  count: deletingUnder,
-                })
-          }
-          confirmLabel={t('projects.items.delete')}
-          confirmGlyph="trash"
-          onConfirm={() => {
-            if (deleting === null) return;
-            const gone = [...branchOf(work.allItems ?? work.items, deleting.id)];
-            void api
-              .deleteWorkItem(workspace.id, deleting.id)
-              .then(async () => {
-                for (const id of gone)
-                  removeFromSnapshot(client, workspace.id, work.project.id, id);
-                await client.invalidateQueries({
-                  queryKey: [...keys.workItems(workspace.id), 'overview'],
-                });
-              })
-              .catch((failure: unknown) => {
-                show({
-                  message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
-                  ...requestDetail(t, failure),
-                });
-              });
-          }}
-        />
       </div>
       {/* Outside the board's sideways scroller, so it stands at the foot of the view however far the columns are scrolled. */}
       {choice.choosing ? (
@@ -2075,38 +2037,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           selected={choice.selected}
           sort={view.sort}
           onClear={clearChosen}
-          onDelete={() => {
-            setDeletingMany(true);
-          }}
+          onDelete={deleteChosen}
         />
       ) : null}
-      <BulkDeleteDialog
-        work={work}
-        chosen={choice.selected}
-        open={deletingMany}
-        onOpenChange={setDeletingMany}
-        onConfirm={() => {
-          // The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start.
-          // A card under a chosen one goes with it, at any depth.
-          const parents = new Map(
-            (work.allItems ?? work.items).map((item) => [item.id, item.parentId]),
-          );
-          const goes = (id: string | null): boolean =>
-            id !== null && (choice.selected.has(id) || goes(parents.get(id) ?? null));
-          const left = drawn.flat().filter((card) => !goes(card.id));
-          const first = drawn.flat().find((card) => choice.selected.has(card.id));
-          // None of them drawn any more (deleted by someone else while the question was open): the place the question kept
-          // takes the focus (`useKeptPlace`), not the board's first card.
-          const next =
-            first === undefined
-              ? undefined
-              : (left.find((card) => laneOf(card) === laneOf(first)) ?? left[0]);
-          void deleteMany(choice.selected).then(() => {
-            choice.clear();
-            if (next !== undefined) actions.focusItem.current?.(next.id);
-          });
-        }}
-      />
     </>
   );
 };

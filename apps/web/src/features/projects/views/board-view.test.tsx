@@ -1119,61 +1119,31 @@ describe('deleting a card', () => {
     await person().click(await view.findByRole('menuitem', { name: 'Delete' }));
   };
 
-  test('the menu’s Delete asks first, says what goes with a card that holds others, and leaves everything if it is given up', async () => {
+  test('the menu’s Delete puts the card in the trash at once, by its own id, and says how many went with it', async () => {
     const deleted: string[] = [];
     const { view } = await draw(
       {},
       {
         deleteWorkItem: (_workspace, itemId) => {
           deleted.push(itemId);
-          return Promise.resolve();
+          return Promise.resolve({ deletionId: id(99), subItems: 2 });
         },
       },
     );
     await deleteFrom(view, 'IZM-14');
-    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
-    expect(dialog.textContent).toContain(
-      '“Tadilat firması seçimi” and the 2 items under it are deleted for everybody and cannot be brought back.',
-    );
-    await person().keyboard('{Escape}');
-    await waitFor(() => {
-      expect(view.queryByRole('dialog', { name: 'Delete this item?' })).toBeNull();
-    });
-    expect(deleted).toEqual([]);
-    view.unmount();
-  });
-
-  test('a card with nothing under it is deleted on the confirm, by its own id', async () => {
-    const deleted: string[] = [];
-    const { view } = await draw(
-      {},
-      {
-        deleteWorkItem: (_workspace, itemId) => {
-          deleted.push(itemId);
-          return Promise.resolve();
-        },
-      },
-    );
-    await deleteFrom(view, 'IZM-19');
-    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
-    expect(dialog.textContent).toContain(
-      '“Elektrik projesi” is deleted for everybody in the workspace and cannot be brought back.',
-    );
-    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => {
-      expect(deleted).toEqual([id(19)]);
-    });
+    expect(await view.findByText('Moved to the trash with the 2 items under it')).toBeDefined();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(view.getByRole('button', { name: 'Undo' })).toBeDefined();
+    expect(deleted).toEqual([id(14)]);
     view.unmount();
   });
 
   test('a delete the server refuses is said in a toast, and the card stays', async () => {
     const { view } = await draw(
       {},
-      { deleteWorkItem: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+      { deleteWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
     );
     await deleteFrom(view, 'IZM-19');
-    const dialog = await view.findByRole('dialog', { name: 'Delete this item?' });
-    await person().click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await view.findByText(/^The item was not deleted\./)).toBeDefined();
     expect(card(view, 'IZM-19')).toBeDefined();
     view.unmount();

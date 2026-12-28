@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
-import type { SnapshotItem, WorkItem } from '@purlay/types';
+import type { SnapshotItem, TrashedItem, WorkItem } from '@purlay/types';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { tr } from '../../i18n/catalogue/tr';
@@ -19,6 +19,7 @@ import {
   ROW,
   clearToasts,
   id,
+  inTrash,
   leave,
   open,
   recordOf,
@@ -332,8 +333,6 @@ describe('an item deleted from its panel', () => {
   const deleteIt = async (world: World): Promise<void> => {
     await person().click(within(drawnPanel()).getByRole('button', { name: 'More' }));
     await person().click(world.view.getByRole('menuitem', { name: 'Delete' }));
-    const asked = world.view.getByRole('dialog', { name: 'Delete this item?' });
-    await person().click(within(asked).getByRole('button', { name: 'Delete' }));
   };
 
   test('gives the focus to the row after it, and leaves no address that names it: Back goes to where the person was before', async () => {
@@ -356,12 +355,9 @@ describe('an item deleted from its panel', () => {
   });
 
   test('leaves the panel on the item the person went on to before the delete was answered', async () => {
-    const answer = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<null>();
     const world = await openLease({ deleteWorkItem: () => answer.promise });
     await deleteIt(world);
-    await waitFor(() => {
-      expect(world.view.queryByRole('dialog', { name: 'Delete this item?' }) === null).toBe(true);
-    });
     await person().keyboard('j');
     await waitFor(() => {
       expect(world.here()).toContain(`item=${id(4)}`);
@@ -371,7 +367,7 @@ describe('an item deleted from its panel', () => {
         row.textContent.includes('Kira sözleşmesi'),
       );
     expect(isListed()).toBe(true);
-    answer.resolve(undefined);
+    answer.resolve(null);
     await waitFor(() => {
       expect(isListed()).toBe(false);
     });
@@ -382,13 +378,13 @@ describe('an item deleted from its panel', () => {
   });
 
   test('is not said as missing when the project is read without it before the delete is answered', async () => {
-    const answer = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<null>();
     const world = await openLease({ deleteWorkItem: () => answer.promise });
     await deleteIt(world);
     await world.elsewhere(withoutLease);
     expect(world.view.queryByText(MISSING)).toBeNull();
     expect(within(drawnPanel()).getByDisplayValue('Kira sözleşmesi')).toBeDefined();
-    answer.resolve(undefined);
+    answer.resolve(null);
     await waitFor(() => {
       expect(isOpen()).toBe(false);
     });
@@ -398,7 +394,7 @@ describe('an item deleted from its panel', () => {
   });
 
   test('holds what goes with it too: an item under it is not missing while the delete is under way', async () => {
-    const answer = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<null>();
     const world = await openProject(`?item=${id(4)}`, { deleteWorkItem: () => answer.promise });
     await waitFor(() => {
       expect(isOpen()).toBe(true);
@@ -413,7 +409,7 @@ describe('an item deleted from its panel', () => {
     );
     expect(world.view.queryByText(MISSING)).toBeNull();
     expect(isOpen()).toBe(true);
-    answer.resolve(undefined);
+    answer.resolve(null);
     await settle();
     await leave(world);
   });
@@ -439,7 +435,7 @@ describe('an item deleted from its panel', () => {
 
   test('is asked once though asked again while it is under way', async () => {
     let asked = 0;
-    const answer = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<null>();
     const world = await openLease({
       deleteWorkItem: () => {
         asked += 1;
@@ -447,12 +443,9 @@ describe('an item deleted from its panel', () => {
       },
     });
     await deleteIt(world);
-    await waitFor(() => {
-      expect(world.view.queryByRole('dialog', { name: 'Delete this item?' }) === null).toBe(true);
-    });
     await deleteIt(world);
     expect(asked).toBe(1);
-    answer.resolve(undefined);
+    answer.resolve(null);
     await waitFor(() => {
       expect(isOpen()).toBe(false);
     });
@@ -554,11 +547,11 @@ describe('a move to a project that cannot be read after it', () => {
   });
 });
 
-/** A delete asked from the panel whose answer is `failure`, and what the server then holds of the item (`after`). */
+/** A delete asked from the panel whose answer is `failure`, and what the trash then says of the item (`after`). */
 const unanswered = (
-  after: Api['workItem'],
+  after: Api['trashedItem'],
   failure = new ApiError(0, 'NETWORK', 'the answer was lost'),
-): Partial<Api> => ({ deleteWorkItem: () => Promise.reject(failure), workItem: after });
+): Partial<Api> => ({ deleteWorkItem: () => Promise.reject(failure), trashedItem: after });
 
 const gone = (): Promise<never> =>
   Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Work item not found.'));
@@ -569,34 +562,34 @@ describe('an item whose delete got no answer', () => {
     const world = await openLease(over);
     await person().click(within(drawnPanel()).getByRole('button', { name: 'More' }));
     await person().click(world.view.getByRole('menuitem', { name: 'Delete' }));
-    const asked = world.view.getByRole('dialog', { name: 'Delete this item?' });
-    await person().click(within(asked).getByRole('button', { name: 'Delete' }));
     return world;
   };
 
-  test('is deleted, and said nothing more of, when the server no longer holds it', async () => {
-    const read = Promise.withResolvers<WorkItem>();
+  test('is said as any other delete, with Undo, when it is in the trash', async () => {
+    const read = Promise.withResolvers<TrashedItem>();
     const world = await deleteLease(unanswered(() => read.promise));
     await world.elsewhere(withoutLease);
     expect(world.view.queryByText(MISSING)).toBeNull();
-    read.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Work item not found.'));
+    read.resolve(inTrash(leaseRow().id));
     await waitFor(() => {
       expect(isOpen()).toBe(false);
     });
     await settle();
+    expect(await world.view.findByText('Moved to the trash')).toBeDefined();
+    expect(world.view.getByRole('button', { name: 'Undo' })).toBeDefined();
     expect(world.view.queryByText(/not deleted|isn’t in this project/)).toBeNull();
     expect(world.here()).not.toContain('item=');
     await leave(world);
   });
 
-  test('is said as not deleted when the server still holds it', async () => {
-    const world = await deleteLease(unanswered(() => Promise.resolve(recordOf(leaseRow()))));
+  test('is said as not deleted when it is not in the trash', async () => {
+    const world = await deleteLease(unanswered(gone));
     expect(await world.view.findByText(/^The item was not deleted\./)).toBeDefined();
     expect(isOpen()).toBe(true);
     await leave(world);
   });
 
-  test('is said as not known when it cannot be read either', async () => {
+  test('is said as not known when the trash does not answer either', async () => {
     const world = await deleteLease(unanswered(offline));
     expect(
       await world.view.findByText(

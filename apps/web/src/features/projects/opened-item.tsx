@@ -20,6 +20,7 @@ import { Button } from '../../ui/button';
 import { ListSkeleton } from '../../ui/list-column';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectOverview } from './overview-query';
+import { InTheTrash, useTrashedItem } from './trash/trashed-item';
 import { WorkError } from './parts/work-states';
 import type { ItemView } from './views/item-views';
 import { componentOf } from './views/view-chunks';
@@ -94,9 +95,11 @@ const OpenedItem = ({
   // Gone, the words are where focus goes, so a keyboard and a screen reader meet them, not the page's start.
   const goneNote = useRef<HTMLDivElement>(null);
   const gone = item.isError && failureKey(codeOf(item.error)) === 'failure.gone';
+  const trashed = useTrashedItem(gone ? itemId : null);
+  const said = gone && trashed !== 'looking';
   useEffect(() => {
-    if (gone) focusOnArrival(goneNote.current);
-  }, [gone]);
+    if (said) focusOnArrival(goneNote.current);
+  }, [said]);
   const projectId = item.data?.projectId ?? null;
   const told = useRef(onInProject);
   useEffect(() => {
@@ -113,18 +116,21 @@ const OpenedItem = ({
   );
 
   let body: React.JSX.Element;
-  if (item.isPending) {
+  if (item.isPending || trashed === 'looking') {
     body = <ListSkeleton label={t('projects.opened.loading')} />;
   } else if (item.isError) {
-    const gone = failureKey(codeOf(item.error)) === 'failure.gone';
     body = gone ? (
       <div
         ref={goneNote}
-        role="status"
+        {...(trashed === null ? { role: 'status' } : {})}
         tabIndex={-1}
         className="flex flex-col items-start gap-3 px-4 py-3 outline-none"
       >
-        <p className="text-body text-ink">{t('projects.opened.gone')}</p>
+        {trashed === null ? (
+          <p className="text-body text-ink">{t('projects.opened.gone')}</p>
+        ) : (
+          <InTheTrash trashed={trashed} />
+        )}
         {close}
       </div>
     ) : (

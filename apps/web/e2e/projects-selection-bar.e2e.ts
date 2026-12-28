@@ -395,7 +395,7 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
       .toBe(2);
   });
 
-  test('by the mouse: Delete asks first, and gives the focus back to “⋯” when it is not wanted', async ({
+  test('by the mouse: Delete puts both in the trash at once, and Undo brings both back', async ({
     page,
     signIn,
     api,
@@ -411,16 +411,11 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
 
     await more.click();
     await menu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    const question = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-    await expect(question).toContainText('Delete 2 items?');
-    await question.getByRole('button', { name: 'Cancel' }).click();
-    await expect(question).toHaveCount(0);
-    await expect(more).toBeFocused();
-    expect(await made.held()).toHaveLength(3);
-    await more.click();
-    await menu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    await question.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.locator('[data-work-toasts]')).toContainText('2 items moved to the trash');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(async () => (await made.held()).length).toBe(1);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await made.held()).length).toBe(3);
   });
 
   test('a finger has 44 on every button of the bar and every entry of “⋯”', async ({

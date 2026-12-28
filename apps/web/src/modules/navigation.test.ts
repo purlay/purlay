@@ -26,6 +26,19 @@ describe('a row the module hands up is the current place on its own address', ()
     expect(at('project', 'p1', 'view=board&item=i1')).toBe(true);
   });
 
+  test('on a route it stands for too, with the same params: a project’s trash', () => {
+    const project = { ...row, alsoOn: ['projectTrash'] };
+    const trashOf = (projectId: string): boolean =>
+      isCurrentRow(project, {
+        route: 'projectTrash',
+        params: { slug: 'acme', projectId },
+        search: '',
+      });
+    expect(trashOf('p1')).toBe(true);
+    expect(trashOf('p2')).toBe(false);
+    expect(at('projectTrash', 'p1')).toBe(false);
+  });
+
   test('not for another thing on the same route, nor on another route', () => {
     expect(at('project', 'p2')).toBe(false);
     expect(at('projectsOverview', 'p1')).toBe(false);

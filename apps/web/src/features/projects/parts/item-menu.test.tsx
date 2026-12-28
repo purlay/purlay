@@ -271,13 +271,12 @@ describe('one item menu', () => {
     await leave(world);
   });
 
-  test('a card’s Delete asks first, then deletes it', async () => {
+  test('a card’s Delete deletes it at once', async () => {
     const world = await open({ path: '?view=board' });
     await person().click(world.view.getByRole('button', { name: /^More for IZM-6/ }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
-    const asking = await world.view.findByRole('dialog');
-    await person().click(within(asking).getByRole('button', { name: /^Delete$/ }));
     await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
     expect(world.deleted).toEqual([id(6)]);
     await leave(world);
   });

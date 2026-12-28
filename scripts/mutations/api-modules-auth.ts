@@ -453,6 +453,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [FIRST_LINK_TESTS],
   },
   {
+    id: 'first-link-challenge-not-written',
+    why: 'a browser is sent to give a code for a challenge the library did not keep (D-506)',
+    file: 'apps/api/src/modules/auth/first-link.ts',
+    find: '    if (challenge === null || attempts === null) throw challengeOver();\n',
+    replace: '',
+    tests: ['apps/api/src/modules/auth/first-link.test.ts'],
+  },
+  {
     id: 'first-link-github-id-of-another',
     why: 'a GitHub account another account holds is waited for, its code asked, and the link refused every time (D-506)',
     file: FIRST_LINK,

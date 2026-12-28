@@ -19,7 +19,8 @@
  *   the new notice would hide the thing happening now; a loop of notices can no longer grow a person's list or badge. It is a
  *   bound and not a lock: two writes at once may leave a notice or two above it until the next one.
  * - **Another notice of the same subject**, while the first is unread, is raised to the top and takes the newer words, not added
- *   (`uq_inbox_unread_subject`): a retried request leaves one row.
+ *   (`uq_inbox_unread_subject`): a retried request leaves one row. One that stood for many (`others`) goes on saying how many: the
+ *   larger of the two counts, since the same selection is what comes twice, and beside the subject's title only what both say.
  * - **Many notices at once** (`notifyMany`, a notice for a whole workspace) are judged as one: the membership of every recipient is
  *   read in one statement, the notices are written in one `INSERT`, and the cap is kept for every recipient in one `UPDATE`, so
  *   the statements a fan-out costs do not grow with the people it reaches. One notice is a batch of one.
@@ -94,6 +95,10 @@ const problemWith = (notice: TurnNotice): string | undefined => {
   ) {
     return 'the params are not short plain values under names';
   }
+  const { others } = notice.params;
+  if (others !== undefined && !(Number.isSafeInteger(others) && Number(others) > 0)) {
+    return 'the others are not a count';
+  }
   if (new TextEncoder().encode(JSON.stringify(notice.params)).length > PARAMS_MAX_BYTES) {
     return `the params are over ${String(PARAMS_MAX_BYTES)} bytes`;
   }
@@ -140,6 +145,16 @@ const collapseOldestUnread = async (
   for (const { user_id: userId } of collapsed) counts.set(userId, (counts.get(userId) ?? 0) + 1);
   return counts;
 };
+
+/** The params of an unread notice raised by a newer one of its subject. */
+const RAISED_PARAMS = sql<string>`case when inbox_entries.params -> 'others' is null then excluded.params else
+  coalesce(
+    (select jsonb_object_agg(newer.key, newer.value) from jsonb_each(excluded.params) as newer
+      where newer.key = 'title' or inbox_entries.params -> newer.key = newer.value),
+    '{}'::jsonb
+  ) || jsonb_build_object('others', greatest(
+    (inbox_entries.params ->> 'others')::int, (excluded.params ->> 'others')::int
+  )) end`;
 
 /** Who writes a batch: a person in a workspace (`notify`) or a turn no person is taking (`notifyIn`). */
 interface Caller {
@@ -262,7 +277,7 @@ export const notificationSink = (dependencies: {
           .doUpdateSet((builder) => ({
             id: builder.ref('excluded.id'),
             actor_id: builder.ref('excluded.actor_id'),
-            params: builder.ref('excluded.params'),
+            params: RAISED_PARAMS,
             created_at: builder.ref('excluded.created_at'),
           })),
       )

@@ -9,7 +9,11 @@ import type { Transaction } from '@purlay/db';
 import type { WorkspaceContext } from '../tenancy';
 import type { WorkspaceScope } from './record-ref';
 
-/** What a notice carries about its subject: short facts, never a body or a person's words (at most 1 KiB as JSON). */
+/**
+ * What a notice carries about its subject: short facts, never a body or a person's words (at most 1 KiB as JSON). `others` is the
+ * core's: a notice that stands for many names one of them and says how many more there are, and that count outlives a newer notice of
+ * the same subject while the person has not read it.
+ */
 type NoticeParams = Readonly<Record<string, string | number | boolean | null>>;
 
 export interface ModuleNotice {

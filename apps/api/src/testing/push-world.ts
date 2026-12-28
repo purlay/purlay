@@ -19,10 +19,12 @@ import type { PushCapture } from '../platform/push-work';
 
 export const KIND = 'thing_assigned';
 /** The words of a module of the test's own: its title is in the params, and must never reach a device. */
-export const words: NoticeWords = (kind, locale, actor) =>
+export const words: NoticeWords = (kind, locale, actor, _subjectId, others) =>
   kind === KIND
     ? {
-        body: locale === 'tr' ? `${actor} sana bir şey atadı` : `${actor} assigned you a thing`,
+        body: `${locale === 'tr' ? `${actor} sana bir şey atadı` : `${actor} assigned you a thing`}${
+          others === undefined ? '' : ` +${String(others)}`
+        }`,
         path: 'things',
       }
     : undefined;
@@ -50,7 +52,7 @@ export interface World {
   readonly workspaceId: string;
   readonly ada: string;
   readonly bob: string;
-  readonly write: (recipient: string, title?: string) => Promise<WrittenNotice>;
+  readonly write: (recipient: string, title?: string, others?: number) => Promise<WrittenNotice>;
 }
 
 export const aWorld = async (db: Transaction, capture?: PushCapture): Promise<World> => {
@@ -92,13 +94,13 @@ export const aWorld = async (db: Transaction, capture?: PushCapture): Promise<Wo
     workspaceId,
     ada,
     bob,
-    write: async (recipient, title = 'The secret plan'): Promise<WrittenNotice> => {
+    write: async (recipient, title = 'The secret plan', others): Promise<WrittenNotice> => {
       clock.to(new Date(clock.now().getTime() + 1));
       const written = await sink.notify(db, context, {
         kind: KIND,
         recipientId: recipient,
         subject: { type: 'thing', id: crypto.randomUUID() },
-        params: { title },
+        params: { title, ...(others === undefined ? {} : { others }) },
       });
       if (written === undefined) throw new Error('nothing was written');
       return written;

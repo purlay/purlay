@@ -94,6 +94,21 @@ describe('integration: a device is told of a module’s notice', () => {
     });
   });
 
+  test('with how many more there are, when the notice is of many', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const browser = await aBrowser();
+      await subscribe(db, world.clock, world.ada, browser);
+      const service = aPushService();
+      const sender = await senderOn(db, world, service.post);
+      sender.toldInbox([await world.write(world.ada, 'The secret plan', 499)]);
+      await sender.flush(10_000);
+      expect(await browser.read(service.sent[0]?.body ?? new Uint8Array())).toMatchObject({
+        body: 'bob assigned you a thing +499',
+      });
+    });
+  });
+
   test('only on the devices of the person told, and only once for the same notice', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

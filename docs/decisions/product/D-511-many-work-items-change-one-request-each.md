@@ -29,7 +29,12 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
   nothing is written.
 - **As if sent one after another.** The outcome is one that single requests could have come to. An item refused is judged again once
   others went through, so a stage and its items, or a chain of blockers, finish together whatever their order. Under a hard limit
-  the first ones fit.
+  the first ones fit. Three things differ from single requests, and are meant to. An item refused for more than one reason may name
+  another of them than its own request would. "No longer blocked" is told of the items as they stand when the request ends: one
+  that finished in the same request as its blocker is not told of. And the walks that look for circles of items waiting on each other
+  have one bound for the whole request: past it an item is refused with `WAIT_GRAPH_TOO_LARGE`, and may pass when fewer are sent.
+- **Judging costs what happens.** An item refused is judged again only when something it was refused for changed, and once more in the
+  end, so the time does not depend on the order the items are named in. A test holds the number of judgements and looks.
 - **Sent twice, done once.** An item that is as asked already is `unchanged`, and that is asked before whether it changed since the
   caller read it. A request whose answer was lost is sent again as it was.
 - **Undo is a request like any other.** A change is undone by the values from before, with each item's `updatedAt` from the answer, so an
@@ -39,7 +44,15 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
 - **One transaction, all locks first**, in the order every write of a work item takes them (`lock-order.ts`), each kind of lock in one
   statement. Then the items are judged in memory and what passed is written together. The number of statements does not grow with the items.
 - **One notice** for a person told the same thing of many items: it names the first and says how many more (`others`). The trail has a
-  line for each item, as if each were changed alone.
+  line for each item, as if each were changed alone. A push says the number too. While the notice is unread and its item is told again,
+  alone or with others, it keeps the larger count: the same selection is what comes twice, and a sum would count it twice. Of the rest
+  it keeps what both say, so a notice of some finished and some reopened names neither.
+- **A request that can never pass is not told to wait.** When its facts are more than the workspace may queue in a minute, or may ever
+  have waiting, it is refused as too much (`413 PAYLOAD_TOO_LARGE`), with no time to come back. It is not cut into parts by the server:
+  which of the items were done would then depend on a limit nobody sees. The limit itself is the same for one request as for many.
+- **Many facts leave room for one.** They fill four fifths of a workspace's backlog for a module at the most (`OUTBOX_MANY_SHARE`); the
+  rest is for single changes. A backlog is a workspace's own: another workspace's facts have places of their own and their turn in every
+  batch (D-288).
 - **It costs what it is.** A request costs one write for each 25 items begun (`WORK_ITEMS_PER_WRITE`), so 500 cost 20 of the 60 a person
   may make at once: a change and its Undo pass together, and a loop of them does not. The body of a change may be 500,000 bytes
   (`WORK_ITEM_CHANGES_BODY_MAX_BYTES`), the one JSON body of a client's longer than a message, matched by its path at the edge (D-80).

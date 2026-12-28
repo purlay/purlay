@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  clockOf,
   HISTORY_LENGTH,
   historyOf,
   judge,
@@ -232,13 +233,56 @@ describe('the judgement, with the machine taken out', () => {
     const { lines } = judge(on(0.7, { [BRANCH]: 2 }), ORDINARY);
     expect(lines[0]).toBe('this machine: 0.70 times as slow as main’s, by 4 numbers (D-473)');
     expect(lines).toContain(
-      `${BRANCH}: 168.0 ms, was 156.0 ms; with the machine taken out 240.0 ms, was 120.0 ms — REGRESSED`,
+      `${BRANCH}: 168.0 ms, was 156.0 ms; with the machine taken out 236.4 ms, was 121.9 ms — REGRESSED`,
     );
   });
 
   test('does not take a frame that keeps up with the display for one a fast machine made', () => {
     // 16.7 ms is the display's own time: divided by a machine's speed it would be a slowdown nobody made.
     expect(past(on(0.4))).toEqual([]);
+  });
+
+  test('does not take the wait for the next frame for the machine’s: a fast one made 39.7 ms a slowdown (#2601)', () => {
+    // The leg that put #2584 out of the queue (job 161302600741) and main's five runs it was held to, oldest first.
+    const PICKED_UP = 'projects card picked up from a full column at 4× CPU, to the frame, median';
+    const recorded: Readonly<Record<string, readonly [leg: number, ...main: number[]]>> = {
+      'projects labels editor at 4× CPU, to the frame, median': [
+        48.3, 74.7, 72.8, 87.4, 62.2, 67.2,
+      ],
+      'projects grouping by label at 4× CPU, to the frame, median': [
+        177.6, 286.8, 293.8, 314.9, 234.1, 272.3,
+      ],
+      [PICKED_UP]: [39.7, 45.4, 51.4, 40.7, 43.8, 39.9],
+      'projects card put back with Escape on a full column at 4× CPU, to the frame painted, median':
+        [112.9, 180.1, 211.3, 175.6, 180.6, 172],
+      'projects Calendar drawn at 4× CPU, to the frame, median': [
+        150.5, 255.9, 243.2, 243.3, 229.6, 218.8,
+      ],
+      'projects Calendar month changed at 4× CPU, to the frame, median': [
+        56.2, 98, 85.6, 93.9, 78.3, 83.2,
+      ],
+    };
+    const run = (at: number): Record<string, number> =>
+      Object.fromEntries(Object.entries(recorded).map(([name, runs]) => [name, runs[at] ?? 0]));
+    const kept = [1, 2, 3, 4, 5].map(run);
+    expect(past(run(0), kept)).toEqual([]);
+    // Slower by 1.3 to 1.7 times, as D-497's real slowdown was, it is suspected on that machine too.
+    for (const slower of [1.3, 1.5, 1.7]) {
+      expect(past({ ...run(0), [PICKED_UP]: 39.7 * slower }, kept), String(slower)).toEqual([
+        PICKED_UP,
+      ]);
+    }
+  });
+
+  test('knows every number that is timed to a frame for one', () => {
+    const named = SHARDED_MEASURES.filter(
+      ({ name, at }) =>
+        /to the (next )?frame/.test(name) || at.some((part) => /Frame$|^toPainted$/.test(part)),
+    );
+    expect(named).not.toBeEmpty();
+    for (const measure of named) expect(clockOf(measure), measure.name).toBe('to a frame');
+    const scrolled = SHARDED_MEASURES.filter(({ name }) => name.endsWith('frame mean'));
+    for (const measure of scrolled) expect(clockOf(measure), measure.name).toBe('frames');
   });
 
   test('takes a change that slows everything for a change, not for a slow machine', () => {
@@ -488,9 +532,11 @@ describe('the week’s failures, through the first look as it is now (D-497)', (
     ({ look, history }) => {
       expect(judge(look, history).pastLimit).toContain(MONTH);
       // What the trials would compare: the number and main's, with the machines the other numbers tell taken out of both.
-      const numbers = week.names.map((name) => ({ name, frames: name.includes('frame mean') }));
+      const numbers = SHARDED_MEASURES.filter(({ name }) => week.names.includes(name)).map(
+        (measure) => ({ name: measure.name, clock: clockOf(measure) }),
+      );
       const alone = (run: Measured): number =>
-        machineOf(run, history, numbers)?.without(MONTH, false, run[MONTH] ?? 0) ?? 0;
+        machineOf(run, history, numbers)?.without(MONTH, 'to a frame', run[MONTH] ?? 0) ?? 0;
       const trials = { main: history.map(alone), change: [alone(look)] };
       expect(judgeTrials(new Map([[MONTH, trials]])).regressed).toBe(true);
     },

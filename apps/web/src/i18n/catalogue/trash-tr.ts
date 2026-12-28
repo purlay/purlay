@@ -36,6 +36,8 @@ export const trashTr: Words = {
   },
   'projects.trash.purged': 'Kalıcı olarak silindi',
   'projects.trash.purgeFailed': 'Silinmedi.',
+  'projects.trash.purgeUnknown':
+    'Yanıt gelmediği için işin kalıcı olarak silinip silinmediği bilinmiyor. Bağlantınızı kontrol edip çöp kutusuna bakın.',
   'projects.trash.empty': 'Çöp kutusunu boşalt',
   'projects.trash.emptyTitle': 'Çöp kutusu boşaltılsın mı?',
   'projects.trash.emptyBody': {
@@ -46,6 +48,8 @@ export const trashTr: Words = {
     other: 'Çöp kutusu boşaltıldı: {count} iş kalıcı olarak silindi',
   },
   'projects.trash.emptyFailed': 'Çöp kutusu sonuna kadar boşaltılamadı.',
+  'projects.trash.emptyUnknown':
+    'Yanıt gelmediği için çöp kutusunun boşaltılıp boşaltılmadığı bilinmiyor. Bağlantınızı kontrol edip yeniden bakın.',
   'projects.trash.none.title': 'Çöp kutusu boş',
   'projects.trash.none.body': 'Bu projeden silinen işler burada görünür ve geri getirilebilir.',
   'projects.trash.none.bodyNoProject':
@@ -65,6 +69,7 @@ export const trashTr: Words = {
   'projects.trash.movedManyUnder': { other: 'Altlarındaki {count} işle birlikte' },
   'projects.trash.alreadyMany': { other: '{count} iş zaten silinmiş' },
   'projects.trash.unsureOf': '{items} için yanıt gelmedi; silinmiş olabilir',
+  'projects.trash.restoreUnsureOf': '{items} için yanıt gelmedi; geri getirilmiş olabilir',
   'projects.trash.noneKnown': 'Bağlantı kesildi',
   'projects.trash.noneMoved': 'Hiçbir iş silinmedi',
   'projects.trash.notMoved': 'Silinemeyenler: {items}. {reason}',
@@ -84,6 +89,8 @@ export const trashTr: Words = {
   'projects.trash.deletedOn': 'Silinme: {when}.',
   'projects.trash.open': 'Çöp kutusunu aç',
   'projects.trash.restoreFailed': 'Geri getirilemedi.',
+  'projects.trash.restoreUnknown':
+    'Yanıt gelmediği için işin geri getirilip getirilmediği bilinmiyor. Bağlantınızı kontrol edip çöp kutusuna bakın.',
   'projects.trash.notThere':
     'Artık çöp kutusunda değil: geri getirilmiş ya da kalıcı olarak silinmiş.',
   'audit.action.project.trash_emptied': {

@@ -9,13 +9,16 @@ import { act, within } from '@testing-library/react';
 import { WORK_ITEM_BODY_MAX, type WorkItem, type WorkspaceMember } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { Toaster } from '../../../ui/toast';
+import { WorkToaster } from '../parts/work-toast';
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi, someMembers } from '../../../testing/fixtures';
+import type { Api } from '../../../data/api';
 import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
+import { inTrash } from '../testing/project-world';
 import ListView from './list-view';
 
 installDom();
@@ -121,6 +124,7 @@ interface Options {
   readonly canDelete?: boolean;
   /** Answers an update with this failure instead of success. */
   readonly refuse?: ApiError;
+  readonly over?: Partial<Api>;
 }
 
 /** A list that keeps its items as the server would: a delete or an update takes effect, and the list is drawn again. */
@@ -129,6 +133,7 @@ const drawWorld = async ({
   members = [],
   canDelete = true,
   refuse,
+  over = {},
 }: Options = {}): Promise<Drawn> => {
   const updates: { id: string; input: unknown }[] = [];
   const deleted: string[] = [];
@@ -163,6 +168,7 @@ const drawWorld = async ({
           heading={heading}
         />
         <Toaster dismissLabel="Dismiss" />
+        <WorkToaster />
       </>
     );
   };
@@ -188,6 +194,7 @@ const drawWorld = async ({
             subItems: 2,
           });
         },
+        ...over,
       }),
     },
   );
@@ -411,7 +418,63 @@ describe('the List deletes an item', () => {
     await person().click(view.getByRole('button', { name: 'Delete İzmir sevkiyatı' }));
     await settle();
     expect(deleted).toHaveLength(1);
-    expect(view.queryByText('İzmir sevkiyatı')).toBeNull();
+    expect(
+      within(view.getByRole('list', { name: 'Items' })).queryByText('İzmir sevkiyatı'),
+    ).toBeNull();
+    expect(await view.findByText('Moved to the trash with the 2 items under it')).toBeDefined();
+    view.unmount();
+  });
+
+  const lost = (): Promise<never> => Promise.reject(new ApiError(0, 'NETWORK', 'lost'));
+
+  test('made, its answer lost, is said as any other, with Undo, never as not deleted', async () => {
+    const { view } = await drawWorld({
+      over: {
+        deleteWorkItem: lost,
+        trashedItem: (_workspace, itemId) => Promise.resolve(inTrash(itemId, { subItems: 2 })),
+      },
+    });
+    await confirm(view, 'İzmir sevkiyatı');
+    expect(await view.findByText('Moved to the trash with the 2 items under it')).toBeDefined();
+    expect(view.getByRole('button', { name: 'Undo' })).toBeDefined();
+    expect(view.queryByText(/not deleted/)).toBeNull();
+    view.unmount();
+  });
+
+  test('deleted by somebody else first is said to have been gone, never as not deleted', async () => {
+    const { view } = await drawWorld({
+      over: {
+        deleteWorkItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+      },
+    });
+    await confirm(view, 'İzmir sevkiyatı');
+    expect(
+      await view.findByText('That item was already gone, so there was nothing to delete.'),
+    ).toBeDefined();
+    expect(view.queryByText(/not deleted/)).toBeNull();
+    view.unmount();
+  });
+
+  test('refused says why, and a delete that succeeds afterwards takes that back', async () => {
+    let refusals = 1;
+    const { view } = await drawWorld({
+      over: {
+        deleteWorkItem: () => {
+          if (refusals === 0)
+            return Promise.resolve({
+              deletionId: '019a0000-0000-7000-8000-0000000000de',
+              subItems: 0,
+            });
+          refusals -= 1;
+          return Promise.reject(new ApiError(409, 'TRASH_LIMIT', 'full'));
+        },
+      },
+    });
+    await confirm(view, 'İzmir sevkiyatı');
+    expect((await view.findByText(/^The item was not deleted\./)).textContent).toMatch(/trash/);
+    await confirm(view, 'İzmir sevkiyatı');
+    expect(await view.findByText('Moved to the trash')).toBeDefined();
+    expect(view.queryByText(/not deleted/)).toBeNull();
     view.unmount();
   });
 

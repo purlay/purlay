@@ -54,9 +54,16 @@ const panelOf = (): HTMLElement | null => document.querySelector('[data-item-pan
 const isOpen = (): boolean => panelOf() !== null;
 
 /** The project, at `path`, with another project to move its items to. */
-const openProject = (path: string, over: Partial<Api> = {}): Promise<World> =>
+type Options = NonNullable<Parameters<typeof open>[0]>;
+
+const openProject = (
+  path: string,
+  over: Partial<Api> = {},
+  more: Pick<Options, 'deleteAnswers'> = {},
+): Promise<World> =>
   open({
     path,
+    ...more,
     over: {
       projectOverview: () =>
         Promise.resolve({
@@ -70,8 +77,11 @@ const openProject = (path: string, over: Partial<Api> = {}): Promise<World> =>
   });
 
 /** The project with the lease's panel open, as an address opens it. */
-const openLease = async (over: Partial<Api> = {}): Promise<World> => {
-  const world = await openProject(`?item=${LEASE}`, over);
+const openLease = async (
+  over: Partial<Api> = {},
+  more: Pick<Options, 'deleteAnswers'> = {},
+): Promise<World> => {
+  const world = await openProject(`?item=${LEASE}`, over, more);
   await waitFor(() => {
     expect(isOpen()).toBe(true);
   });
@@ -356,7 +366,7 @@ describe('an item deleted from its panel', () => {
 
   test('leaves the panel on the item the person went on to before the delete was answered', async () => {
     const answer = Promise.withResolvers<null>();
-    const world = await openLease({ deleteWorkItem: () => answer.promise });
+    const world = await openLease({}, { deleteAnswers: () => answer.promise });
     await deleteIt(world);
     await person().keyboard('j');
     await waitFor(() => {

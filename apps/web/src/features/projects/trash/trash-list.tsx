@@ -56,6 +56,9 @@ const Head = ({ keyed }: { readonly keyed: boolean }): React.JSX.Element => {
   );
 };
 
+/** The titles' bars while the table is read, of uneven lengths as titles are. */
+const TITLE_BARS = ['w-1/2', 'w-2/5', 'w-3/5', 'w-1/3'] as const;
+
 /** The table while it is read, its rows as tall as they will be, so nothing moves when they land. */
 export const TrashWaiting = ({ keyed }: { readonly keyed: boolean }): React.JSX.Element => {
   const { t } = useI18n();
@@ -63,9 +66,9 @@ export const TrashWaiting = ({ keyed }: { readonly keyed: boolean }): React.JSX.
     <div className={FRAME}>
       <Head keyed={keyed} />
       <LoadingStatus label={t('projects.trash.loading')}>
-        {['w-1/2', 'w-2/5', 'w-3/5', 'w-1/3'].map((width) => (
+        {TITLE_BARS.map((bar) => (
           <span
-            key={width}
+            key={bar}
             aria-hidden="true"
             className="flex h-12 items-center gap-3 border-table-divider trash-stacked:h-20 max-phone:h-24 px-4 not-first:border-t-hairline"
           >
@@ -75,7 +78,7 @@ export const TrashWaiting = ({ keyed }: { readonly keyed: boolean }): React.JSX.
               </span>
             ) : null}
             <span className="min-w-0 flex-1">
-              <SkeletonBar className={width} />
+              <SkeletonBar className={bar} />
             </span>
             <span className={cn(TRASH_COL.by, 'trash-stacked:hidden')}>
               <SkeletonBar className="w-24" />

@@ -4,58 +4,61 @@
  * all the same. One that is no longer in the trash is somebody else's doing meanwhile, and is said as that.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import type { DeletedWorkItem, RestoredWorkItem } from '@purlay/types';
-import { codeOf } from '../../data/failure';
+import type { RestoredWorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../router/project-addresses';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { requestDetail, useWorkToast } from './parts/work-toast';
+import type { DeleteOutcome } from './delete-outcome';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
+import {
+  purgeOutcomeOf,
+  restoreOutcomeOf,
+  type Deletion,
+  type TrashOutcome,
+} from './trash-outcome';
 
-export interface Deletion {
-  readonly deletionId: string;
-  readonly title: string;
-}
-
-/** Why an act on a deletion was refused, in words. */
-export const useDescribeTrashFailure = (): ((failure: unknown) => string) => {
-  const { t } = useI18n();
-  const describe = useDescribeWorkFailure();
-  return (failure) =>
-    codeOf(failure) === 'WORK_ITEM_NOT_FOUND' ? t('projects.trash.notThere') : describe(failure);
-};
-
-/** An act: sent, everything that shows the items read again, a refusal said over the item's name. */
-const useTrashAct = (): (<Answer>(
-  deletion: Deletion,
-  act: () => Promise<Answer>,
-  said: { readonly refused: string; readonly done: (answer: Answer) => void },
-) => Promise<boolean>) => {
-  const { t } = useI18n();
+/**
+ * Reads again everything that shows the items, once some of them went to the trash, came back or ended: the project, the trash, My
+ * work, the counts.
+ */
+export const useReadItemsAgain = (): (() => Promise<void>) => {
   const { workspace } = useWorkspace();
   const client = useQueryClient();
-  const describe = useDescribeTrashFailure();
+  return async () => {
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
+};
+
+/** How an act on a deletion ended, said over the item's name; whether it was done. */
+const useEndTrashAct = (): (<Answer>(
+  title: string,
+  outcome: TrashOutcome<Answer>,
+  said: {
+    readonly refused: string;
+    readonly unsure: string;
+    readonly done: (answer: Answer) => void;
+  },
+) => Promise<boolean>) => {
+  const { t } = useI18n();
+  const describe = useDescribeWorkFailure();
+  const readAgain = useReadItemsAgain();
   const { show } = useWorkToast();
-  return async ({ title }, act, { refused, done }) => {
-    const readAgain = async (): Promise<void> => {
-      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-    };
-    try {
-      done(await act());
-    } catch (failure) {
+  return async (title, outcome, { refused, unsure, done }) => {
+    if (outcome.state === 'done') done(outcome.answer);
+    else if (outcome.state === 'notThere')
+      show({ title, tone: 'error', message: `${refused} ${t('projects.trash.notThere')}` });
+    else
       show({
         title,
         tone: 'error',
-        message: `${refused} ${describe(failure)}`,
-        ...requestDetail(t, failure),
+        message: outcome.state === 'unsure' ? unsure : `${refused} ${describe(outcome.failure)}`,
+        ...requestDetail(t, outcome.failure),
       });
-      await readAgain();
-      return false;
-    }
     await readAgain();
-    return true;
+    return outcome.state === 'done';
   };
 };
 
@@ -66,7 +69,7 @@ export const useRestoreDeletion = (): ((deletion: Deletion) => Promise<boolean>)
   const { navigate } = useRoute();
   const api = useProjectsApi();
   const { show } = useWorkToast();
-  const act = useTrashAct();
+  const end = useEndTrashAct();
   const say = ({ item, restored, movedToTop, linksDropped }: RestoredWorkItem): void => {
     const notes = [
       movedToTop ? t('projects.trash.toTop') : null,
@@ -87,37 +90,58 @@ export const useRestoreDeletion = (): ((deletion: Deletion) => Promise<boolean>)
     });
   };
   return async (deletion) =>
-    await act(deletion, async () => await api.restoreFromTrash(workspace.id, deletion.deletionId), {
+    await end(deletion.title, await restoreOutcomeOf(api, workspace.id, deletion), {
       refused: t('projects.trash.restoreFailed'),
+      unsure: t('projects.trash.restoreUnknown'),
       done: say,
     });
 };
 
 /**
- * Says an item went to the trash, and how many went with it, with Undo: `onBack` runs once it is back. A server older than the
- * trash answers nothing to put it back by, and nothing is said.
+ * Says what became of a delete (`delete-outcome.ts`), one way wherever it was asked. In the trash: with how many went with it, and
+ * Undo, `onBack` running once it is back; a server older than the trash answers nothing to put it back by, and nothing is said.
+ * `refusal` is why it was refused, in the words of the place. Asked again, the last answer takes the place of the one before.
  */
-export const useSayMovedToTrash = (): ((
-  deleted: DeletedWorkItem | null,
-  title: string,
+export const useSayDeleteOutcome = (): ((
+  outcome: DeleteOutcome,
+  item: { readonly id: string; readonly title: string },
+  refusal: (failure: unknown) => string,
   onBack?: () => void,
 ) => void) => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   const restore = useRestoreDeletion();
-  return (deleted, title, onBack) => {
+  return (outcome, { id, title }, refusal, onBack) => {
+    const about = { title, tag: `delete:${id}` };
+    if (outcome.state === 'already') {
+      show({ ...about, glyph: 'trash', message: t('projects.panel.alreadyGone') });
+      return;
+    }
+    if (outcome.state !== 'moved') {
+      const { failure } = outcome;
+      show({
+        ...about,
+        tone: 'error',
+        message:
+          outcome.state === 'unsure'
+            ? t('projects.panel.deleteUnknown')
+            : `${t('projects.items.deleteFailed')} ${refusal(failure)}`,
+        ...requestDetail(t, failure),
+      });
+      return;
+    }
+    const { deleted } = outcome;
     if (deleted === null) return;
-    const { deletionId, subItems } = deleted;
     show({
-      title,
+      ...about,
       glyph: 'trash',
       message:
-        subItems === 0
+        deleted.subItems === 0
           ? t('projects.trash.moved')
-          : t('projects.trash.movedUnder', { count: subItems }),
+          : t('projects.trash.movedUnder', { count: deleted.subItems }),
       actionLabel: t('projects.board.undo'),
       onAction: () => {
-        void restore({ deletionId, title }).then((back) => {
+        void restore({ ...deleted, itemId: id, title }).then((back) => {
           if (back) onBack?.();
         });
       },
@@ -131,18 +155,13 @@ export const usePurgeDeletion = (): ((deletion: Deletion) => Promise<boolean>) =
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const { show } = useWorkToast();
-  const act = useTrashAct();
+  const end = useEndTrashAct();
   return async (deletion) =>
-    await act(
-      deletion,
-      async () => {
-        await api.purgeFromTrash(workspace.id, deletion.deletionId);
+    await end(deletion.title, await purgeOutcomeOf(api, workspace.id, deletion), {
+      refused: t('projects.trash.purgeFailed'),
+      unsure: t('projects.trash.purgeUnknown'),
+      done: () => {
+        show({ title: deletion.title, glyph: 'trash', message: t('projects.trash.purged') });
       },
-      {
-        refused: t('projects.trash.purgeFailed'),
-        done: () => {
-          show({ title: deletion.title, glyph: 'trash', message: t('projects.trash.purged') });
-        },
-      },
-    );
+    });
 };

@@ -46,7 +46,14 @@ export const useOpenTrash = (): ((projectId: string | null) => void) => {
 };
 
 /** Says an item is in the trash, in the place it was opened in. */
-export const InTheTrash = ({ trashed }: { readonly trashed: TrashedItem }): React.JSX.Element => {
+export const InTheTrash = ({
+  trashed,
+  onClose,
+}: {
+  readonly trashed: TrashedItem;
+  /** Takes it off the screen, where it stands over other things. */
+  readonly onClose?: () => void;
+}): React.JSX.Element => {
   const { t, format } = useI18n();
   const { dayOf } = useWorkspaceDays();
   const restore = useRestoreDeletion();
@@ -78,7 +85,12 @@ export const InTheTrash = ({ trashed }: { readonly trashed: TrashedItem }): Reac
       </div>
       <div className="flex flex-wrap gap-2">
         {entry.mayRestore ? (
-          <WorkButton tier="primary" phone="touch" onClick={() => void restore(entry)}>
+          <WorkButton
+            tier="primary"
+            height="control"
+            phone="touch"
+            onClick={() => void restore(entry)}
+          >
             {t('projects.trash.restore')}
           </WorkButton>
         ) : null}
@@ -90,6 +102,11 @@ export const InTheTrash = ({ trashed }: { readonly trashed: TrashedItem }): Reac
         >
           {t('projects.trash.open')}
         </WorkButton>
+        {onClose === undefined ? null : (
+          <WorkButton tier="ghost" phone="touch" onClick={onClose}>
+            {t('projects.opened.close')}
+          </WorkButton>
+        )}
       </div>
     </div>
   );

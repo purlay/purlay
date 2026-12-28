@@ -2,9 +2,7 @@
  * Empties the trash (D-508): asked with the number of items that go, those under a deleted one among them, and only what the
  * person saw goes. Cut off half way, what went is gone and the rest is still there to be emptied again.
  */
-import { useQueryClient } from '@tanstack/react-query';
 import { useState, type RefObject } from 'react';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { useWorkspace } from '../../shell/workspace';
@@ -12,6 +10,8 @@ import { WorkButton } from '../parts/work-button';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
+import { useReadItemsAgain } from '../trash-acts';
+import { emptyOutcomeOf } from '../trash-outcome';
 
 export const EmptyTrashButton = ({
   projectId,
@@ -29,24 +29,26 @@ export const EmptyTrashButton = ({
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
-  const client = useQueryClient();
+  const readAgain = useReadItemsAgain();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
   const [asking, setAsking] = useState(false);
   const [emptying, setEmptying] = useState(false);
   const empty = async (): Promise<void> => {
     setEmptying(true);
-    try {
-      const { items: gone } = await api.emptyTrash(workspace.id, projectId, through);
-      show({ glyph: 'trash', message: t('projects.trash.emptied', { count: gone }) });
-    } catch (failure) {
+    const outcome = await emptyOutcomeOf(api, workspace.id, { projectId, through, items });
+    if (outcome.state === 'done')
+      show({ glyph: 'trash', message: t('projects.trash.emptied', { count: outcome.answer }) });
+    else
       show({
         tone: 'error',
-        message: `${t('projects.trash.emptyFailed')} ${describe(failure)}`,
-        ...requestDetail(t, failure),
+        message:
+          outcome.state === 'unsure'
+            ? t('projects.trash.emptyUnknown')
+            : `${t('projects.trash.emptyFailed')} ${describe(outcome.failure)}`,
+        ...requestDetail(t, outcome.failure),
       });
-    }
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+    await readAgain();
     setEmptying(false);
     if (document.activeElement === document.body) focusOnArrival(title.current);
   };
@@ -54,7 +56,7 @@ export const EmptyTrashButton = ({
     <>
       <WorkButton
         glyph="trash"
-        press="grown"
+        phone="touch"
         aria-disabled={emptying}
         onClick={() => {
           if (!emptying) setAsking(true);

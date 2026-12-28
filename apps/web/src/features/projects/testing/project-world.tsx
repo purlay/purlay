@@ -11,6 +11,7 @@ import type {
   LinkedItem,
   WorkItemLink,
   CreateWorkItemRequest,
+  DeletedWorkItem,
   MeResponse,
   ProjectDetail,
   ProjectOverview,
@@ -361,6 +362,7 @@ export const open = async ({
   guest = false,
   role = 'owner',
   over = {},
+  deleteAnswers,
   refuse = (): boolean => false,
   arrives,
   links = [],
@@ -373,6 +375,8 @@ export const open = async ({
   readonly guest?: boolean;
   readonly role?: 'owner' | 'member';
   readonly over?: Partial<Api>;
+  /** What a delete is answered with once the item has gone: later, or not at all, or as somebody else's delete before it. */
+  readonly deleteAnswers?: () => Promise<DeletedWorkItem | null>;
   /** A change the server refuses, after it is recorded in `updated`: with its own failure, or a validation one when `true`. */
   readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean | ApiError;
   /** How long a change is on its way: the server takes changes in the order they arrive, not the order they were sent in. */
@@ -514,7 +518,9 @@ export const open = async ({
             snapshot.filter((each) => branch.has(each.id)),
           );
           snapshot = snapshot.filter((each) => !branch.has(each.id));
-          return Promise.resolve({ deletionId, subItems: branch.size - 1 });
+          return deleteAnswers === undefined
+            ? Promise.resolve({ deletionId, subItems: branch.size - 1 })
+            : deleteAnswers();
         },
         restoreFromTrash: (_workspace, deletionId) => {
           const back = trashed.get(deletionId);

@@ -8,6 +8,7 @@ import { memo } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import type { TrashAct } from './trash-model';
@@ -43,6 +44,10 @@ export const TrashRow = memo(function TrashRow({
   const act = (which: TrashAct) => (): void => {
     onAct(which, entry);
   };
+  const leftSaid =
+    daysLeft === 0
+      ? t('projects.trash.leftTodaySaid')
+      : t('projects.trash.leftSaid', { count: daysLeft });
   return (
     <li
       data-deletion={entry.deletionId}
@@ -104,11 +109,10 @@ export const TrashRow = memo(function TrashRow({
               ? t('projects.trash.leftToday')
               : t('projects.trash.left', { count: daysLeft })}
           </span>
-          <span className="trash-wide:sr-only">
-            {daysLeft === 0
-              ? t('projects.trash.leftTodaySaid')
-              : t('projects.trash.leftSaid', { count: daysLeft })}
+          <span aria-hidden="true" className="trash-wide:hidden">
+            {leftSaid}
           </span>
+          <VisuallyHidden>{leftSaid}</VisuallyHidden>
         </span>
       </span>
       <span

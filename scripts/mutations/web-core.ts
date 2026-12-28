@@ -876,6 +876,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/i18n/i18n-provider.test.tsx'],
   },
   {
+    id: 'many-items-refused-lines-move-the-list',
+    why: 'The lines a run puts under refused rows push the row the person looks at out of sight (D-511)',
+    file: 'apps/web/src/ui/windowed-place.ts',
+    find: '  return after.asides - before.asides;',
+    replace: '  return 0 * (after.asides - before.asides);',
+    tests: ['apps/web/src/ui/windowed-rows.test.tsx'],
+  },
+  {
     id: 'menu-dormant-cuts-closing',
     why: 'a menu whose bar hides as it closes, its item having opened a dialog, vanishes mid-motion instead of finishing (#1978)',
     file: 'apps/web/src/ui/menu.tsx',

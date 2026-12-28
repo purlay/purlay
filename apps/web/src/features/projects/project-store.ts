@@ -6,6 +6,7 @@
  */
 import {
   defaultScheduler,
+  hashKey,
   notifyManager,
   replaceEqualDeep,
   useQuery,
@@ -315,6 +316,22 @@ export const reloadSnapshot = (
 ): Promise<void> =>
   client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
 
+/**
+ * Everything that shows the project's items but its snapshot, read again after a change of many: My work, the open item, the
+ * overview. The snapshot is its change's own to read, once nothing is in flight: read before that, it draws a row as it was.
+ */
+export const readAroundSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+): Promise<void> => {
+  const snapshot = hashKey(projectSnapshotKey(workspaceId, projectId));
+  return client.invalidateQueries({
+    queryKey: keys.workItems(workspaceId),
+    predicate: (query) => query.queryHash !== snapshot,
+  });
+};
+
 /** A project's items as the cache holds them, whether or not its screen is still drawn. */
 export interface HeldItems {
   /** The items now, every answer already in them; none once the cache has let the project go. */
@@ -339,6 +356,32 @@ export const useHeldItems = (projectId: string): HeldItems => {
         exact: true,
         type: which === 'always' ? 'all' : 'inactive',
       }),
+  };
+};
+
+/** A list's rows in the cache, as a change shown at once reads and draws them. */
+export interface HeldRows {
+  readonly rowOf: (itemId: string) => SnapshotItem | undefined;
+  readonly patch: (...rows: readonly SnapshotItem[]) => void;
+  /** Lets a read under way go: it would lay what was there before a change over it. */
+  readonly stopReading: () => void;
+  readonly readAgain: () => Promise<void>;
+}
+
+export const heldRows = (client: QueryClient, workspaceId: string, projectId: string): HeldRows => {
+  const queryKey = projectSnapshotKey(workspaceId, projectId);
+  return {
+    rowOf: (itemId): SnapshotItem | undefined => {
+      const items = client.getQueryData<ProjectSnapshot>(queryKey)?.items;
+      return items === undefined ? undefined : snapshotRowOf(items, itemId);
+    },
+    patch: (...rows): void => {
+      patchSnapshot(client, workspaceId, projectId, ...rows);
+    },
+    stopReading: (): void => {
+      void client.cancelQueries({ queryKey });
+    },
+    readAgain: () => client.invalidateQueries({ queryKey }),
   };
 };
 
@@ -419,30 +462,42 @@ export const useSnapshotRow = (
   return useSyncExternalStore(subscribe, read, read);
 };
 
-/** One row replaced in place, or added in the order items were made (by id). */
+/** Rows replaced in place, or added in the order items were made (by id): all in one step, drawn together. */
 export const patchSnapshot = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
-  row: SnapshotItem,
+  ...rows: readonly SnapshotItem[]
 ): void => {
-  let step: { readonly from: readonly SnapshotItem[]; readonly was: SnapshotItem } | undefined;
+  if (rows.length === 0) return;
+  let step: { readonly from: readonly SnapshotItem[]; readonly rows: RowChange[] } | undefined;
   const held = change(client, workspaceId, projectId, (items) => {
     const known = positionsOf(items);
-    const at = known.get(row.id);
-    const was = at === undefined ? undefined : items[at];
-    if (at !== undefined && was !== undefined) {
-      step = { from: items, was };
-      return items.with(at, row);
+    const next = [...items];
+    const replaced: RowChange[] = [];
+    const added: SnapshotItem[] = [];
+    for (const row of rows) {
+      const at = known.get(row.id);
+      const was = at === undefined ? undefined : items[at];
+      if (at === undefined || was === undefined) {
+        added.push(row);
+        continue;
+      }
+      next[at] = row;
+      replaced.push({ was, now: row });
     }
-    const before = items.findIndex((item) => item.id > row.id);
-    return before === -1 ? [...items, row] : items.toSpliced(before, 0, row);
+    step = added.length === 0 ? { from: items, rows: replaced } : undefined;
+    for (const row of added) {
+      const before = next.findIndex((item) => item.id > row.id);
+      next.splice(before === -1 ? next.length : before, 0, row);
+    }
+    return next;
   });
-  // Replaced in place: the new items keep every position, and are told apart from the old by this one row.
+  // Replaced in place: the new items keep every position, and are told apart from the old by these rows.
   if (step !== undefined && held !== undefined && held !== step.from) {
     positions.set(held, positionsOf(step.from));
     steps.delete(step.from);
-    steps.set(held, { from: step.from, rows: [{ was: step.was, now: row }] });
+    steps.set(held, step);
   }
   for (const told of readersOf(client, workspaceId, projectId)) told();
 };

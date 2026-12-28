@@ -1,0 +1,192 @@
+/**
+ * What a change of many items says (design §6.34): how far it is while it lasts, and at its end which items were left out and why,
+ * those of one reason together, so fifty refused alike are one reason and not fifty.
+ */
+import { useCallback } from 'react';
+import { itemKeyOf, type ProjectDetail, type SnapshotItem, type WorkItemSet } from '@purlay/types';
+import { isApiError, type ApiError, type ApiErrorCode } from '../../../data/errors';
+import { useI18n } from '../../../i18n/i18n-provider';
+import type { PlainKey, Translate } from '../../../i18n/types';
+import { useWorkToast } from '../parts/work-toast';
+import { useDescribeWorkFailure } from '../projects-api';
+import { isContainer } from '../project-work';
+import { whileSending } from '../while-sending';
+
+/** How many items the toast names before it counts the rest. */
+const NAMED_MAX = 3;
+/** How long the progress toast stays without news: each part shows it again, the end takes its place. */
+const PROGRESS_SHOWN_MS = 30_000;
+
+/** What a run says while it lasts, by what it does. */
+const PROGRESS = {
+  change: 'projects.bulk.progress',
+  delete: 'projects.bulk.progressDelete',
+  restore: 'projects.trash.progressRestore',
+} as const;
+
+/** The items a toast names, by key: the first few, the rest counted. */
+export const useListed = (): ((keys: readonly string[]) => string) => {
+  const { t, locale } = useI18n();
+  return useCallback(
+    (keys) =>
+      new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+        keys.length > NAMED_MAX
+          ? [
+              ...keys.slice(0, NAMED_MAX),
+              t('projects.bulk.more', { count: keys.length - NAMED_MAX }),
+            ]
+          : keys,
+      ),
+    [t, locale],
+  );
+};
+
+/** An item left out, by its key, and why, in words. */
+export interface LeftOut {
+  readonly key: string;
+  readonly reason: string;
+}
+
+/** The items of each reason, in the order the reasons were met. */
+export const byReason = (left: readonly LeftOut[]): ReadonlyMap<string, readonly string[]> => {
+  const groups = new Map<string, string[]>();
+  for (const { key, reason } of left) groups.set(reason, [...(groups.get(reason) ?? []), key]);
+  return groups;
+};
+
+/** Those left out in one phrase, "IZM-3 and IZM-4 (it starts after that day)"; null for none. */
+export const useLeftOut = (): ((left: readonly LeftOut[]) => string | null) => {
+  const { t, locale } = useI18n();
+  const listed = useListed();
+  return useCallback(
+    (left) =>
+      left.length === 0
+        ? null
+        : new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+            [...byReason(left)].map(([reason, keys]) =>
+              t('projects.bulk.refusedOne', { key: listed(keys), reason }),
+            ),
+          ),
+    [t, locale, listed],
+  );
+};
+
+/** The lines of a toast's second part as one: one that ends its own sentence is given no second full stop. */
+export const inOneLine = (lines: readonly (string | null)[]): { readonly detail?: string } => {
+  const said = lines.filter((line) => line !== null);
+  if (said.length === 0) return {};
+  return {
+    detail: said.reduce((all, line) => `${all}${/[.!?]$/.test(all) ? '' : '.'} ${line}`),
+  };
+};
+
+/** The short words of a refusal, or none where it is said in full. */
+const SHORT: Partial<
+  Record<
+    ApiErrorCode,
+    (refused: {
+      readonly failure: ApiError;
+      readonly request: WorkItemSet;
+      readonly container: boolean;
+    }) => PlainKey | null
+  >
+> = {
+  WORK_ITEM_CHANGED: () => 'projects.bulk.changedSince',
+  WORK_ITEM_NOT_FOUND: () => 'projects.bulk.gone',
+  STAGE_HAS_OPEN_ITEMS: () => 'projects.bulk.openUnder',
+  BLOCKED_BY_OPEN_ITEM: () => 'projects.mine.bulk.blocked',
+  CONTAINER_DONE: ({ request }) =>
+    request.parentId === undefined ? 'projects.bulk.parentDone' : 'projects.bulk.placeDone',
+  DEPTH_LIMIT: () => 'projects.bulk.tooDeep',
+  WIP_LIMIT_REACHED: () => 'projects.bulk.full',
+  BLOCKING_LEAD_REQUIRED: ({ failure }) =>
+    failure.blockingLead?.leadless === true ? 'projects.bulk.adminOnly' : 'projects.bulk.leadOnly',
+  FORBIDDEN: ({ container }) => (container ? 'projects.bulk.leadOnly' : null),
+  VALIDATION_FAILED: ({ failure: { fields } }) => {
+    if ('dueOn' in fields) return 'projects.bulk.startsAfter';
+    if ('parentId' in fields) return 'projects.bulk.placeRefused';
+    // The sibling it was to follow has gone elsewhere since.
+    return 'after' in fields ? 'projects.bulk.changedSince' : null;
+  },
+};
+
+/**
+ * Why the server left one item of many out, short enough for the brackets after its key; what has no short words is said as any
+ * failure is (`describe`).
+ */
+export const leftOutReason = (
+  t: Translate,
+  describe: (failure: unknown) => string,
+  failure: unknown,
+  project: ProjectDetail,
+  item: SnapshotItem,
+  request: WorkItemSet = {},
+): string => {
+  if (!isApiError(failure)) return describe(failure);
+  const short =
+    SHORT[failure.code]?.({ failure, request, container: isContainer(project, item) }) ?? null;
+  return short === null ? describe(failure) : t(short);
+};
+
+/**
+ * A failure of a run in words. A server that does not know the route is one an update has not reached yet, for the minutes a
+ * deploy takes: the items are there, so it is said to try again, not that they are gone.
+ */
+export const useDescribeRunFailure = (): ((failure: unknown) => string) => {
+  const { t } = useI18n();
+  const describe = useDescribeWorkFailure();
+  return useCallback(
+    (failure) =>
+      isApiError(failure) && failure.code === 'ROUTE_NOT_FOUND'
+        ? t('failure.generic')
+        : describe(failure),
+    [t, describe],
+  );
+};
+
+/** An item's key, as a toast names it. */
+export const useKeyOf =
+  (project: ProjectDetail): ((item: SnapshotItem) => string) =>
+  (item) =>
+    itemKeyOf(project.key, item.number);
+
+/** Each run says its progress and its end in one place: the tag its toasts share. */
+let runs = 0;
+export const nextRunTag = (kind: 'bulk' | 'trash'): string => {
+  runs += 1;
+  return `${kind}:${String(runs)}`;
+};
+
+/**
+ * Runs what sends many items, with the page guarded against being left and how far it is said in the run's own toast. The end
+ * takes that toast's place where it is said; `quiet` is for a run whose end is not, whose progress then goes.
+ */
+export const useRunOfMany = (): (<T>(
+  run: (onProgress: (done: number) => void) => Promise<T>,
+  said: {
+    readonly total: number;
+    readonly tag: string;
+    readonly doing: keyof typeof PROGRESS;
+  },
+) => Promise<{ readonly end: T; readonly quiet: () => void }>) => {
+  const { t } = useI18n();
+  const { show, dismiss } = useWorkToast();
+  return async (run, { total, tag, doing }) => {
+    const shown: number[] = [];
+    const end = await whileSending(() =>
+      run((done) => {
+        shown[0] = show({
+          message: t(PROGRESS[doing], { done, total }),
+          tag,
+          durationMs: PROGRESS_SHOWN_MS,
+        });
+      }),
+    );
+    return {
+      end,
+      quiet: (): void => {
+        if (shown[0] !== undefined) dismiss(shown[0]);
+      },
+    };
+  };
+};

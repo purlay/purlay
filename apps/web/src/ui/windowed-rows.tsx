@@ -31,6 +31,7 @@ import {
   useState,
 } from 'react';
 import { cn } from './cn';
+import { useFlowedHeight } from './flowed-height';
 import {
   CELL_ATTRIBUTE,
   cellColumnOf,
@@ -40,6 +41,7 @@ import {
   ownRowOf,
   rowStep,
 } from './grid-focus';
+import { usePlaceKept } from './windowed-place';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
 export const WINDOW_ALL_BELOW = 200;
@@ -267,6 +269,8 @@ export interface WindowedRowsProps<Row> {
    */
   readonly fit?: boolean;
   readonly rowKey: (row: Row) => string;
+  /** Whether a row is a line that comes and goes by itself under another: the rows in sight stay put as it does. */
+  readonly isAside?: (row: Row) => boolean;
   /**
    * Draws a row; it spreads the attributes on its outer element, which takes the row's own role. `stopCell` is the column whose
    * cell holds the tab stop (`tabIndex` 0, the row's then -1), or none: only ever on one row.
@@ -336,6 +340,7 @@ export const WindowedRows = <Row,>({
   flowWhenShort = false,
   fit = false,
   rowKey,
+  isAside,
   renderRow,
   cellsOf,
   role = 'grid',
@@ -525,24 +530,18 @@ export const WindowedRows = <Row,>({
   );
   const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
   const flowing = flowWhenShort && count < WINDOW_ALL_BELOW;
-  // Fitted, flowing rows are measured, whole pixels up: a fraction left over would scroll the list by a pixel.
   const rowsBox = useRef<HTMLDivElement>(null);
-  const [flowedHeight, setFlowedHeight] = useState(0);
   const measureFlow = fit && flowing;
-  useLayoutEffect(() => {
-    const element = rowsBox.current;
-    if (!measureFlow || element === null) return;
-    const read = (): void => {
-      setFlowedHeight(Math.ceil(element.getBoundingClientRect().height));
-    };
-    read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(read);
-    observer.observe(element);
-    return (): void => {
-      observer.disconnect();
-    };
-  }, [measureFlow]);
+  const flowedHeight = useFlowedHeight(rowsBox, measureFlow);
+  const scrolledTo = usePlaceKept({
+    viewport,
+    rows,
+    offsets,
+    flowing,
+    rowKey,
+    isAside,
+    moved: setScrollTop,
+  });
   // The rows start below the head: the window is found from where the scroll is among them.
   const windowAt = (top: number): { readonly start: number; readonly end: number } => {
     const among = Math.max(0, top - headHeight);
@@ -576,9 +575,10 @@ export const WindowedRows = <Row,>({
       else if (bottom + coverBottom > to + element.clientHeight)
         to = bottom + coverBottom - element.clientHeight;
       element.scrollTop = Math.max(0, to);
+      scrolledTo(element.scrollTop);
       setScrollTop(element.scrollTop);
     },
-    [topOf, heightAt, flowing, headHeight, coverTop, coverBottom],
+    [topOf, heightAt, flowing, headHeight, coverTop, coverBottom, scrolledTo],
   );
   /**
    * Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. The stop leaves the head or the foot now,
@@ -887,6 +887,7 @@ export const WindowedRows = <Row,>({
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
         // inside it, and drawing the window's rows on each of them was the List's whole cost of scrolling.
         const top = event.currentTarget.scrollTop;
+        scrolledTo(top);
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
         if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);

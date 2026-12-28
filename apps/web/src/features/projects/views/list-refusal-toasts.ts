@@ -27,7 +27,7 @@ export const useListRefusalToasts = (
   );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
-      if (!note.refused || told.current.has(itemId)) continue;
+      if (!note.refused || note.said === true || told.current.has(itemId)) continue;
       const { conflict } = note;
       told.current.add(itemId);
       // A conflict on a drawn row is said by its line, and counts as told: scrolled away later, it is not said again.

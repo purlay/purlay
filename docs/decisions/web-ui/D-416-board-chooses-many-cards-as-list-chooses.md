@@ -21,8 +21,8 @@ Undos.
   - What is chosen is what is drawn: a card filtered away, moved out by someone else, or in a folded column is neither
     counted nor acted on.
   - Only one who may change items chooses them, as only they have the bar. A guest's ⌘-click opens the card.
-- **The List's bulk bar, unchanged** (`views/bulk-bar.tsx`): Status, Assignee, Priority, Due date, Move and Delete, sent at
-  the server's pace and said once with one Undo (`views/bulk-changes.ts`). It is drawn outside the Board's sideways scroller,
+- **The List's bulk bar, unchanged** (`views/bulk-bar.tsx`): Status, Assignee, Priority, Due date, Move and Delete, sent
+  together (D-511) and said once with one Undo (`views/bulk-changes.ts`). It is drawn outside the Board's sideways scroller,
   so it stays at the foot of the view however far the columns are scrolled. Clear gives the focus back to a chosen card. The
   bulk delete is shared with the List (`views/bulk-delete.ts`). After it, the focus goes to the first card left in the first
   chosen card's column, else the Board's first card. A card under a chosen one goes with it, so it is never "left".

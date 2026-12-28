@@ -1,0 +1,123 @@
+/**
+ * What each of many chosen items is to become, and what puts it back (design §6.34, G1.8): the bar's Status, Assignee, Priority
+ * and Move, and a Board drop. `bulk-changes.ts` sends them.
+ */
+import type { ProjectStatus, SnapshotItem, WorkItemPriority, WorkItemSet } from '@purlay/types';
+import type { ItemChange } from './project-views';
+import { placeAfter, siblingsBefore } from './manual-order';
+
+type Shown = Parameters<ItemChange>[1];
+
+/** What puts an item back: as it was planned, or worked out when Undo is pressed from the items as they are then. */
+export interface BulkBack {
+  readonly shown: Shown;
+  readonly request: WorkItemSet;
+}
+
+/** What one item is to become, and what puts it back. */
+export interface Changing extends BulkBack {
+  readonly kind: 'change';
+  /**
+   * Worked out at Undo, from the items then, those this Undo is putting back before it among them; `null` where the place it was
+   * in is gone. An item somebody has changed since is not asked for: it is left as they put it.
+   */
+  readonly back: BulkBack | ((itemsNow: readonly SnapshotItem[]) => BulkBack | null);
+}
+
+/** What one item is to become, and what puts it back; or why it is not changed at all. */
+export type BulkStep =
+  Changing | { readonly kind: 'skip' } | { readonly kind: 'refuse'; readonly reason: string };
+
+/** Each item to `status`, one already there skipped, and back to its own: the bar's Status and a Board drop on a column. */
+export const statusStep =
+  (status: ProjectStatus) =>
+  (item: SnapshotItem): BulkStep =>
+    item.statusId === status.id
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { statusId: status.id, state: status.category },
+          request: { status: status.id },
+          back: {
+            shown: { statusId: item.statusId, state: item.state },
+            request: { status: item.statusId },
+          },
+        };
+
+/** Each item given to `assigneeId` (nobody for `null`), and back to whom it had: the bar's Assignee and a drop on a person. */
+export const assigneeStep =
+  (assigneeId: string | null) =>
+  (item: SnapshotItem): BulkStep =>
+    item.assigneeId === assigneeId
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { assigneeId },
+          request: { assigneeId },
+          back: {
+            shown: { assigneeId: item.assigneeId },
+            request: { assigneeId: item.assigneeId },
+          },
+        };
+
+/** Each item given `priority`, and back to its own: the bar's Priority and a Board drop on a priority's column (#2209). */
+export const priorityStep =
+  (priority: WorkItemPriority) =>
+  (item: SnapshotItem): BulkStep =>
+    item.priority === priority
+      ? { kind: 'skip' }
+      : {
+          kind: 'change',
+          shown: { priority },
+          request: { priority },
+          back: { shown: { priority: item.priority }, request: { priority: item.priority } },
+        };
+
+/**
+ * An item moved under `parentId` (the project's top for `null`), where the server puts it last: many keep the order they are
+ * given in, as the server takes them one after another (#2411). And back to its place.
+ */
+export const moveStep = (
+  all: readonly SnapshotItem[],
+  item: SnapshotItem,
+  parentId: string | null,
+): Changing => {
+  const was = item.parentId;
+  const before = siblingsBefore(all, item);
+  return {
+    kind: 'change',
+    shown: { parentId },
+    request: { parentId },
+    // Back after the nearest sibling it followed that is there again: one moved with it is put back first, as Undo goes in this
+    // order. Where none is, it goes first, as every item left there stood after it. A parent gone since takes nothing back.
+    back: (itemsNow): BulkBack | null => {
+      if (was !== null && !itemsNow.some((each) => each.id === was)) return null;
+      const there = new Set(
+        itemsNow.filter((each) => each.parentId === was).map((each) => each.id),
+      );
+      const after = before.find((each) => there.has(each)) ?? null;
+      const { rank } = placeAfter(itemsNow, item.id, was, after);
+      return {
+        shown: { parentId: was, ...(rank === null ? {} : { rank }) },
+        request: { parentId: was, after },
+      };
+    },
+  };
+};
+
+/**
+ * The chosen items that no other chosen item holds (r3 M7, M16): a task chosen with its sub-items moves, or is deleted, as one
+ * branch, by the task alone. Sent for each, a sub-item would leave its parent on a move, and be gone already on a delete.
+ */
+export const outermostChosen = (
+  all: readonly SnapshotItem[],
+  chosen: ReadonlySet<string>,
+): readonly SnapshotItem[] => {
+  const byId = new Map(all.map((each) => [each.id, each]));
+  const heldByChosen = (item: SnapshotItem): boolean => {
+    for (let up = item.parentId; up !== null; up = byId.get(up)?.parentId ?? null)
+      if (chosen.has(up)) return true;
+    return false;
+  };
+  return all.filter((each) => chosen.has(each.id) && !heldByChosen(each));
+};

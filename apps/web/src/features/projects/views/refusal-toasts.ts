@@ -22,7 +22,8 @@ export const useRefusalToasts = (work: ProjectWork, actions: WorkActions): void 
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
       // A conflict the person moved on from is said by its own line under the row (`role="alert"`), once (spec §7.4).
-      if (!note.refused || note.conflict !== undefined || told.current.has(itemId)) continue;
+      if (!note.refused || note.said === true || note.conflict !== undefined) continue;
+      if (told.current.has(itemId)) continue;
       told.current.add(itemId);
       show({
         tone: 'error',

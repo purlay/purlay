@@ -40,6 +40,9 @@ export interface WorkToastInput {
   readonly tone?: 'info' | 'error';
   readonly actionLabel?: string;
   readonly onAction?: () => void;
+  /** A second way on, before the action, which it leaves there: an Undo beside it is still to be had. */
+  readonly firstActionLabel?: string;
+  readonly onFirstAction?: () => void;
   readonly durationMs?: number;
   /** Waits until it is closed or its action taken, with a Close of this name: what it offers is nowhere else (#2490). */
   readonly closeLabel?: string;
@@ -132,7 +135,9 @@ const workToast: WorkToast = {
         <WorkGlyph name={glyph} />
       );
     return say({
-      ...(input.actionLabel === undefined ? {} : { durationMs: ACTION_TOAST_MS }),
+      ...(input.actionLabel === undefined && input.firstActionLabel === undefined
+        ? {}
+        : { durationMs: ACTION_TOAST_MS }),
       ...(lead === undefined ? {} : { lead }),
       ...(tone === undefined ? {} : { tone }),
       ...input,
@@ -216,6 +221,62 @@ const CloseToast = ({
     <WorkGlyph name="close" size="sm" />
   </button>
 );
+
+/** 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24), and on a phone 44 by 44 at least. */
+const ToastActionButton = ({
+  label,
+  describedBy,
+  onPress,
+}: {
+  readonly label: string;
+  readonly describedBy: string | undefined;
+  readonly onPress: () => void;
+}): React.JSX.Element => (
+  <button
+    type="button"
+    aria-describedby={describedBy}
+    className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
+    onClick={onPress}
+  >
+    {label}
+  </button>
+);
+
+interface ToastWay {
+  readonly label: string;
+  readonly run: () => void;
+}
+
+/** What a toast offers: its action beside the words; with a way before it, both in a row of their own under them, it last. */
+const ToastActions = ({
+  first,
+  action,
+  describedBy,
+  onAction,
+}: {
+  readonly first: ToastWay | null;
+  readonly action: ToastWay | null;
+  readonly describedBy: string | undefined;
+  readonly onAction: (run: () => void) => void;
+}): React.JSX.Element | null => {
+  const last =
+    action === null ? null : (
+      <ToastActionButton
+        label={action.label}
+        describedBy={describedBy}
+        onPress={() => {
+          onAction(action.run);
+        }}
+      />
+    );
+  if (first === null) return last;
+  return (
+    <span className="flex basis-full justify-end gap-3">
+      <ToastActionButton label={first.label} describedBy={describedBy} onPress={first.run} />
+      {last}
+    </span>
+  );
+};
 
 /** A toast's lead and words; `id` names the words for the buttons they describe. */
 const ToastWords = ({
@@ -345,12 +406,16 @@ export const WorkToaster = ({
       className={stackClasses}
       style={{ '--toasts-foot': foot, '--toasts-foot-narrow': footNarrow } as React.CSSProperties}
     >
-      {drawn.map(({ toast, toast: { action }, out }) => (
+      {drawn.map(({ toast, toast: { action, firstAction }, out }) => (
         <div
           key={toast.id}
           {...aToast(toast.id)}
           {...(toast.tone === 'error' ? { role: 'alert' } : {})}
-          className={cn(toastClasses, out ? 'animate-work-toast-out' : 'animate-work-toast-in')}
+          className={cn(
+            toastClasses,
+            firstAction !== null && 'flex-wrap',
+            out ? 'animate-work-toast-out' : 'animate-work-toast-in',
+          )}
           onPointerEnter={(event) => {
             pause(toast.id);
             endHold(toast.id);
@@ -380,19 +445,16 @@ export const WorkToaster = ({
           }}
         >
           <ToastWords toast={toast} id={wordsId(toast)} />
-          {action === null || out ? null : (
-            <button
-              type="button"
-              aria-describedby={wordsId(toast)}
-              // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24), and on a phone 44 by 44 at least.
-              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
-              onClick={() => {
-                if (toast.staysOnAction === true) action.run();
-                else act(toast.id, action.run);
+          {out ? null : (
+            <ToastActions
+              first={firstAction}
+              action={action}
+              describedBy={wordsId(toast)}
+              onAction={(run) => {
+                if (toast.staysOnAction === true) run();
+                else act(toast.id, run);
               }}
-            >
-              {action.label}
-            </button>
+            />
           )}
           {toast.closeLabel === undefined || out ? null : (
             <CloseToast

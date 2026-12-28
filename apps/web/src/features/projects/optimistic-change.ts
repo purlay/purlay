@@ -5,12 +5,7 @@
  */
 import { useMemo, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type {
-  ChangedWorkItem,
-  ProjectSnapshot,
-  SnapshotItem,
-  UpdateWorkItemRequest,
-} from '@purlay/types';
+import type { ChangedWorkItem, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useReducedMotion } from '../../ui/reduced-motion';
@@ -18,52 +13,26 @@ import { useWorkspace } from '../shell/workspace';
 import {
   answeredRowOf,
   type AnsweredItem,
+  heldRows,
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
-  snapshotRowOf,
 } from './project-store';
-import { holdsAll } from './conflict';
 import {
-  valueField,
-  valuesChanged,
-  withShown,
-  type ShownFields,
-  type ValueField,
-  type ValuesPatch,
-} from './fields/field-values';
+  CHANGED_FIELDS,
+  changesInFlight,
+  owedRead,
+  undone,
+  type ChangedField,
+  type OptimisticFields,
+  type Pending,
+} from './changes-in-flight';
+import { holdsAll } from './conflict';
+import { valueField, valuesChanged, withShown, type ValueField } from './fields/field-values';
 import { itemTurns, type ItemTurns, type UnguardedRequest } from './item-turns';
+import { manyChanges, type ChangeMany } from './many-changes';
 import { useProjectsApi } from './projects-api';
 import { sameValue } from './same-value';
-
-/** The fields of a row a person changes; the rest (its depth, its times) follow from them on the server. */
-const CHANGED_FIELDS = [
-  'title',
-  'state',
-  'statusId',
-  'assigneeId',
-  'parentId',
-  'startsOn',
-  'dueOn',
-  'estimateMinutes',
-  'remainingMinutes',
-  'priority',
-  'labelRefs',
-] as const satisfies readonly (keyof SnapshotItem)[];
-
-/**
- * A field a change shows at once, the rank among them (a reorder, design §6.28): an item's place, which is never "somebody else's
- * change" of its content, so it is not one of `CHANGED_FIELDS`.
- */
-type ChangedField = (typeof CHANGED_FIELDS)[number] | 'rank';
-
-/**
- * What a change shown at once looks like on its row: the fields it sets, and the values of its project's fields it sets, each
- * by its place (D-457), laid over the row one by one (`withShown`).
- */
-type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>> & {
-  readonly values?: ValuesPatch;
-};
 
 /**
  * What an answer changed that the change did not set, against the row the change expected (`expected`, the row before it with
@@ -81,21 +50,6 @@ const elsewhere = (
     ),
     ...valuesChanged(answered, expected).filter((field) => !set.has(field)),
   ];
-};
-
-/** The row as it was before a change, where the change set it: what taking the change off puts back. */
-const undone = (before: SnapshotItem, change: OptimisticFields): ShownFields => {
-  const { values, ...own } = change;
-  return {
-    ...Object.fromEntries(Object.keys(own).map((field) => [field, before[field as ChangedField]])),
-    ...(values === undefined
-      ? {}
-      : {
-          values: Object.fromEntries(
-            Object.keys(values).map((key) => [key, before.values?.[key] ?? null]),
-          ),
-        }),
-  };
 };
 
 /**
@@ -139,6 +93,8 @@ export interface OptimisticChanges {
     guard?: ChangeGuard,
     options?: { readonly reread?: boolean },
   ) => Promise<ChangeOutcome>;
+  /** Many changes shown at once and sent together (`many-changes.ts`), each in its item's turn among the changes above. */
+  readonly changeMany: ChangeMany;
   /**
    * A guarded write of the item that nothing is shown of before its answer (the description's save, #1992), in its turn among
    * the changes above and the person's own as they are: it is sent against `seen` carried on by their earlier writes, which
@@ -151,35 +107,6 @@ export interface OptimisticChanges {
     sending?: (expectedUpdatedAt: string) => void,
   ) => Promise<ChangedWorkItem>;
 }
-
-interface Pending {
-  readonly fields: OptimisticFields;
-}
-
-/** The changes shown and not yet answered, by item, in the order they were made. */
-const changesInFlight = (): {
-  readonly add: (itemId: string, pending: Pending) => void;
-  readonly settle: (itemId: string, pending: Pending) => void;
-  /** A row with the changes still in flight laid over it. */
-  readonly withPending: (base: SnapshotItem, itemId: string) => SnapshotItem;
-} => {
-  const inFlight = new Map<string, Pending[]>();
-  return {
-    add: (itemId: string, pending: Pending): void => {
-      inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
-    },
-    settle: (itemId: string, pending: Pending): void => {
-      const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
-      if (left.length === 0) inFlight.delete(itemId);
-      else inFlight.set(itemId, left);
-    },
-    withPending: (base, itemId) =>
-      (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(
-        (row, pending) => withShown(row, pending.fields),
-        base,
-      ),
-  };
-};
 
 /** How a list's server takes a change, and how the list draws its answer. */
 interface ListServer {
@@ -215,32 +142,39 @@ export const optimisticChanges = ({
   shape = (change: UnguardedRequest): UnguardedRequest => change,
   draw = (item: ChangedWorkItem): ChangedWorkItem => item,
   read,
+  readAll,
   onMoveBack,
 }: {
   readonly client: QueryClient;
   readonly workspaceId: string;
   readonly projectId: string;
-  readonly api: Pick<ProjectsApi, 'updateWorkItem'>;
+  readonly api: Pick<ProjectsApi, 'updateWorkItem' | 'changeWorkItems'>;
   /** A change as this list's server takes it, before its guard is put on. */
   readonly shape?: (change: UnguardedRequest) => UnguardedRequest;
   /** An answer as this list draws it. */
   readonly draw?: (item: ChangedWorkItem) => ChangedWorkItem;
   /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
   readonly read: (itemId: string) => Promise<AnsweredItem>;
+  /** Every row of the list as the server has it now: read after some of many were refused as stale. */
+  readonly readAll: () => Promise<readonly SnapshotItem[]>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
-  const { add, settle, withPending } = changesInFlight();
-  const { inTurn, expectedAt, send } = listTurns({ api, workspaceId, shape, draw });
-  const rowOf = (itemId: string): SnapshotItem | undefined => {
-    const items = client.getQueryData<ProjectSnapshot>(
-      projectSnapshotKey(workspaceId, projectId),
-    )?.items;
-    return items === undefined ? undefined : snapshotRowOf(items, itemId);
-  };
+  const flight = changesInFlight();
+  const { add, settle, withPending } = flight;
+  const turns = listTurns({ api, workspaceId, shape, draw });
+  const { inTurn, expectedAt, send } = turns;
+  const rows = heldRows(client, workspaceId, projectId);
+  const { rowOf, patch } = rows;
+  const answeredRow = (
+    item: AnsweredItem,
+    before?: SnapshotItem,
+  ): ReturnType<typeof answeredRowOf> =>
+    answeredRowOf(client, workspaceId, projectId, item, before);
   /** Reads the snapshot again: an answer wore a label made since it was read, which its `labels` do not hold yet. */
   const relearn = (): void => {
-    void client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
+    void rows.readAgain();
   };
+  const owed = owedRead(rows.readAgain, flight.none);
 
   const change: OptimisticChanges['change'] = (
     itemId,
@@ -256,9 +190,9 @@ export const optimisticChanges = ({
     const pending: Pending = { fields: optimistic };
     add(itemId, pending);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
-    void client.cancelQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
-    if (before !== undefined)
-      patchSnapshot(client, workspaceId, projectId, withShown(before, optimistic));
+    owed.letGo();
+    rows.stopReading();
+    if (before !== undefined) patch(withShown(before, optimistic));
     const run = async (): Promise<ChangeOutcome> => {
       const against = seen === undefined ? undefined : expectedAt(itemId, seen);
       try {
@@ -266,14 +200,14 @@ export const optimisticChanges = ({
           // Try again (spec §7.8): a first send whose answer was lost may have been taken. An item that already holds what this
           // change shows is saved as it is, never sent twice nor refused as somebody else's write.
           const stored = await read(itemId);
-          const fresh = answeredRowOf(client, workspaceId, projectId, stored, before);
+          const fresh = answeredRow(stored, before);
           if (
             fresh.row !== null &&
             stored.projectId === projectId &&
             holdsAll(fresh.row, optimistic)
           ) {
             settle(itemId, pending);
-            patchSnapshot(client, workspaceId, projectId, withPending(fresh.row, itemId));
+            patch(withPending(fresh.row, itemId));
             if (fresh.unknownRefs) relearn();
             return {
               kind: 'settled',
@@ -285,17 +219,11 @@ export const optimisticChanges = ({
         }
         const item = await send(itemId, request, against);
         settle(itemId, pending);
-        const { row: answered, unknownRefs } = answeredRowOf(
-          client,
-          workspaceId,
-          projectId,
-          item,
-          before,
-        );
+        const { row: answered, unknownRefs } = answeredRow(item, before);
         if (answered === null || item.projectId !== projectId) {
           removeFromSnapshot(client, workspaceId, projectId, itemId);
         } else {
-          patchSnapshot(client, workspaceId, projectId, withPending(answered, itemId));
+          patch(withPending(answered, itemId));
           if (unknownRefs) relearn();
         }
         const changedElsewhere: readonly (ChangedField | ValueField)[] =
@@ -313,12 +241,12 @@ export const optimisticChanges = ({
           failure.code === 'WORK_ITEM_CHANGED'
         ) {
           const reread = await read(itemId).then(
-            (item) => answeredRowOf(client, workspaceId, projectId, item, before),
+            (item) => answeredRow(item, before),
             () => null,
           );
           const fresh = reread?.row ?? null;
           if (fresh !== null) {
-            patchSnapshot(client, workspaceId, projectId, withPending(fresh, itemId));
+            patch(withPending(fresh, itemId));
             if (reread?.unknownRefs === true) relearn();
             return { kind: 'conflict', shown: seenRow, current: fresh };
           }
@@ -332,18 +260,22 @@ export const optimisticChanges = ({
                 current === undefined ? before : withShown(current, undone(before, optimistic)),
                 itemId,
               );
-        if (restored !== undefined) patchSnapshot(client, workspaceId, projectId, restored);
+        if (restored !== undefined) patch(restored);
         onMoveBack(itemId);
-        if (isUnconfirmedMutation(failure))
-          void client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
+        if (isUnconfirmedMutation(failure)) relearn();
         return { kind: 'refused', failure, restored: restored ?? before ?? emptyRow(itemId) };
       }
     };
-    return inTurn(itemId, run);
+    return inTurn([itemId], () => {
+      const ended = run();
+      // Beside the end, not before it: what the end says under the row is drawn in the row's own frame (`afterRowsDrawn`).
+      void ended.then(owed.settled, owed.settled);
+      return ended;
+    });
   };
 
   const write: OptimisticChanges['write'] = (itemId, seen, request, sending) =>
-    inTurn(itemId, async () => {
+    inTurn([itemId], async () => {
       const against = expectedAt(itemId, seen);
       sending?.(against);
       const item = await send(itemId, request, against);
@@ -360,7 +292,8 @@ export const optimisticChanges = ({
       }
       return item;
     });
-  return { change, write };
+  const many = { workspaceId, api, shape, readAll, rows, flight, turns, owed, onMoveBack };
+  return { change, changeMany: manyChanges(many), write };
 };
 
 /**
@@ -420,6 +353,7 @@ export const useOptimisticChanges = (
         projectId,
         api,
         read: (itemId) => api.workItem(workspace.id, itemId),
+        readAll: async () => (await api.projectSnapshot(workspace.id, projectId)).items,
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);
         },

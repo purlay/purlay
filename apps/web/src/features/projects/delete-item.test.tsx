@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
-import type { RestoredWorkItem } from '@purlay/types';
+import type { DeletedWorkItems, RestoredWorkItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
@@ -181,14 +181,32 @@ describe('a delete that is not answered, or comes too late', () => {
   });
 
   test('of many, says what went, what had gone already and what nobody knows, each apart', async () => {
+    // Too large as one request, so it goes as two: the first is answered, and no answer comes for the second.
+    const asked: string[] = [];
     const world = await open({
       over: {
-        deleteWorkItem: (_workspace, itemId) => {
-          if (itemId === id(4))
-            return Promise.resolve({ deletionId: deletionOf(itemId), subItems: 1 });
-          return itemId === id(6) ? noLongerThere() : lost();
+        deleteWorkItems: (_workspace, { itemIds }) => {
+          if (itemIds.length === 3)
+            return Promise.reject(new ApiError(413, 'PAYLOAD_TOO_LARGE', 'large'));
+          asked.push(...itemIds);
+          if (itemIds.length === 1) return lost();
+          return Promise.resolve({
+            results: itemIds.map((itemId) =>
+              itemId === id(4)
+                ? {
+                    itemId,
+                    outcome: 'refused' as const,
+                    error: { code: 'WORK_ITEM_NOT_FOUND' as const, message: 'gone' },
+                  }
+                : {
+                    itemId,
+                    outcome: 'changed' as const,
+                    deletionId: deletionOf(itemId),
+                    subItems: 1,
+                  },
+            ),
+          });
         },
-        trashedItem: lost,
       },
     });
     await deleteChosen(world, ['Raf montajı', 'Tadilat firması seçimi', 'Kira sözleşmesi']);
@@ -197,6 +215,8 @@ describe('a delete that is not answered, or comes too late', () => {
     expect(said).toContain('1 item had been deleted already');
     expect(said).toMatch(/No answer came for IZM-\d+, which may have been deleted/);
     expect(said).not.toContain('Not deleted');
+    // The lost one is asked for once more, and no more than that.
+    expect(asked.slice(2)).toEqual([must(asked[2]), must(asked[2])]);
     expect(world.view.getByRole('button', { name: 'Undo' })).toBeDefined();
     await leave(world);
   });
@@ -214,6 +234,21 @@ describe('a delete that is not answered, or comes too late', () => {
                 resolve({ deletionId: deletionOf(itemId), subItems: 1 });
               });
             }),
+          ...(count === 'many' && {
+            deleteWorkItems: (_workspace, { itemIds }): Promise<DeletedWorkItems> =>
+              new Promise((resolve) => {
+                answers.push(() => {
+                  resolve({
+                    results: itemIds.map((itemId) => ({
+                      itemId,
+                      outcome: 'changed',
+                      deletionId: deletionOf(itemId),
+                      subItems: 1,
+                    })),
+                  });
+                });
+              }),
+          }),
         },
       });
       if (count === 'one') await deleteFromRow(world, 'Tadilat firması seçimi');

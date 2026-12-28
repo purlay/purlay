@@ -638,7 +638,7 @@
     },
     "apps/web/src/data/http.ts": {
       "functions": [175],
-      "complexity": [27]
+      "complexity": [21]
     },
     "apps/web/src/features/administration/batch-approvals.tsx": {
       "functions": [220]
@@ -1129,7 +1129,7 @@
       "complexity": [37]
     },
     "apps/web/src/features/projects/views/tree-lines.ts": {
-      "lines": [700],
+      "lines": [675],
       "complexity": [28, 22, 21]
     },
     "apps/web/src/features/projects/views/tree-view.tsx": {

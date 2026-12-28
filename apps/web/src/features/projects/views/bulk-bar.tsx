@@ -31,14 +31,9 @@ import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { isContainer, statusOfKey } from '../project-work';
-import {
-  assigneeStep,
-  priorityStep,
-  statusStep,
-  useBulkChange,
-  type BulkStep,
-} from './bulk-changes';
+import { useBulkChange } from './bulk-changes';
 import { BulkMove } from './bulk-move';
+import { assigneeStep, priorityStep, statusStep, type BulkStep } from './bulk-steps';
 import type { ProjectWork, WorkActions } from './project-views';
 
 type Bulk = ReturnType<typeof useBulkChange>;

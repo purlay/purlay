@@ -8,7 +8,8 @@ import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
 import { isContainer, stageType } from '../project-work';
-import { moveStep, useBulkChange, type BulkEnd } from './bulk-changes';
+import { useBulkChange, type BulkEnd } from './bulk-changes';
+import { moveStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
@@ -192,7 +193,7 @@ const useStageChanges = ({
         inManualOrder(open),
         (item) => moveStep(all, item, next.id),
         (count) => t('projects.bulk.movedUnder', { count, place: next.title }),
-        { inOrder: true, saidWithNext: true },
+        { saidWithNext: true },
       );
       if (moved.notChanged === 0) setStage(stage, 'done', moved);
     },

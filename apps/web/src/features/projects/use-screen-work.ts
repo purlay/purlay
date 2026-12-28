@@ -3,7 +3,7 @@
  * search and the filter leave, the changes on their way and what is said beside the rows. Put together here, each from a hook of
  * its own, for the parts of the screen that draw it.
  */
-import type { ItemChange } from './views/project-views';
+import type { ItemChange, NoteRefused } from './views/project-views';
 import {
   failedRead,
   heldOf,
@@ -49,6 +49,7 @@ export interface ScreenWork extends AskedProject {
   readonly notes: RowNotes;
   /** None until the project is read. */
   readonly change: ItemChange | null;
+  readonly noteRefused: NoteRefused | null;
   /** What the views and the panel draw from; none until the project and its items are read. */
   readonly work: OpenWork | null;
 }
@@ -73,7 +74,7 @@ export const useScreenWork = (
   const narrowing = useNarrowing({ held, state, blockedBy: blocking.blockedBy, today });
   const { members } = people;
   const { changes } = changing;
-  const change = useRowChange({ projectId, held, members, changes, notes });
+  const row = useRowChange({ projectId, held, members, changes, notes });
   const work = useProjectWork({
     noProject,
     held,
@@ -106,7 +107,8 @@ export const useScreenWork = (
     order,
     changing,
     notes,
-    change,
+    change: row?.change ?? null,
+    noteRefused: row?.noteRefused ?? null,
     work,
   };
 };

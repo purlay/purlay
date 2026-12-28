@@ -12,7 +12,7 @@ import { fieldColumnOf } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
 import type { BoardLane } from './board-lanes';
-import type { BulkStep } from './bulk-changes';
+import type { BulkStep } from './bulk-steps';
 import { valueSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 

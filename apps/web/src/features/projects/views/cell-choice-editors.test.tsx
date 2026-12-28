@@ -32,6 +32,7 @@ const WORK: ProjectWork = {
   // The menus are drawn alone here: what a choice sends is the test's `move` or `onSave`, never the screen's changes.
   changes: {
     change: () => new Promise(() => undefined),
+    changeMany: () => new Promise(() => undefined),
     write: () => new Promise(() => undefined),
   },
   blockedBy: new Map(),

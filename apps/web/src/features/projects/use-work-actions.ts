@@ -77,7 +77,7 @@ const useViewActions = (
 };
 
 export const useWorkActions = ({
-  screen: { projectId, held, views, change, notes, changing },
+  screen: { projectId, held, views, change, noteRefused, notes, changing },
   handles,
   say,
   open,
@@ -86,7 +86,7 @@ export const useWorkActions = ({
 }: {
   readonly screen: Pick<
     ScreenWork,
-    'projectId' | 'held' | 'views' | 'change' | 'notes' | 'changing'
+    'projectId' | 'held' | 'views' | 'change' | 'noteRefused' | 'notes' | 'changing'
   >;
   readonly handles: ViewHandles;
   readonly say: LiveLine['say'];
@@ -102,8 +102,8 @@ export const useWorkActions = ({
   const { navigate } = useRoute();
   const go = useGo();
   const viewActions = useViewActions(views, fields, say);
-  const latest = useRef({ change, container, go, navigate, slug: workspace.slug });
-  latest.current = { change, container, go, navigate, slug: workspace.slug };
+  const latest = useRef({ change, noteRefused, container, go, navigate, slug: workspace.slug });
+  latest.current = { change, noteRefused, container, go, navigate, slug: workspace.slug };
   const addsContainer = container !== undefined;
   const openRow = row.open;
   return useMemo(
@@ -122,6 +122,9 @@ export const useWorkActions = ({
       },
       change: (...asked): void => {
         latest.current.change?.(...asked);
+      },
+      noteRefused: (...asked): void => {
+        latest.current.noteRefused?.(...asked);
       },
       finishAnyway,
       dismissNote,

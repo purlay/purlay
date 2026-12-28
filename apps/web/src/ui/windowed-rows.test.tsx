@@ -115,6 +115,75 @@ describe('rows of more than one height', () => {
   });
 });
 
+describe('lines that come and go under the rows', () => {
+  const LINE = 72;
+  const isLine = (row: string): boolean => row.startsWith('Why ');
+  const heightOf = (row: string): number => (isLine(row) ? LINE : ROW);
+  /** Under each of the rows `refused` its line. */
+  const withLines = (refused: ReadonlySet<number>): readonly string[] =>
+    rowsOf(300).flatMap((row, at) =>
+      refused.has(at + 1) ? [row, `Why ${String(at + 1)}`] : [row],
+    );
+  const EVEN = new Set(Array.from({ length: 150 }, (_, at) => (at + 1) * 2));
+
+  const list = (rows: readonly string[]): React.JSX.Element => (
+    <WindowedRows
+      label="Items"
+      rows={rows}
+      rowHeight={ROW}
+      heightOf={heightOf}
+      isAside={isLine}
+      rowKey={(row) => row}
+      renderRow={(row, attributes) => (
+        <div {...attributes} role="row">
+          {row}
+        </div>
+      )}
+    />
+  );
+  /** Where a row stands in sight, from the viewport's top; none where it is not drawn. */
+  const placeOf = (view: ReturnType<typeof render>, words: string): number | null => {
+    const row = view.queryByRole('row', { name: words });
+    if (row === null) return null;
+    const top = Number(/translateY\((-?[\d.]+)px\)/u.exec(row.style.transform)?.[1]);
+    return top - view.getByRole('grid').scrollTop;
+  };
+  const scrolledTo = (rows: readonly string[], top: number): ReturnType<typeof render> => {
+    observeResizes();
+    const view = render(list(rows));
+    const viewport = view.getByRole('grid');
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    viewport.scrollTop = top;
+    fireEvent.scroll(viewport);
+    return view;
+  };
+
+  test('put a hundred above, the row in sight stays where it is, and stays as they go', () => {
+    const view = scrolledTo(rowsOf(300), 199 * ROW);
+    expect(placeOf(view, 'Row 200')).toBe(0);
+    view.rerender(list(withLines(EVEN)));
+    expect(placeOf(view, 'Row 200')).toBe(0);
+    expect(placeOf(view, 'Why 200')).toBe(ROW);
+    view.rerender(list(rowsOf(300)));
+    expect(placeOf(view, 'Row 200')).toBe(0);
+  });
+
+  test('at the very top they are seen as they come, and other rows moved move what is in sight', () => {
+    const atTop = scrolledTo(rowsOf(300), 0);
+    atTop.rerender(list(withLines(new Set([1]))));
+    expect(placeOf(atTop, 'Row 1')).toBe(0);
+    expect(placeOf(atTop, 'Why 1')).toBe(ROW);
+    atTop.unmount();
+    // A row made above: the scroll stays, as it does for every change the person asked for.
+    const view = scrolledTo(rowsOf(300), 199 * ROW);
+    view.rerender(list(['Row 0', ...withLines(EVEN)]));
+    expect(view.getByRole('grid').scrollTop).toBe(199 * ROW);
+  });
+});
+
 describe('the layout after the rows change', () => {
   interface Line {
     readonly id: string;

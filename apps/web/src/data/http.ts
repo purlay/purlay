@@ -154,6 +154,34 @@ const libraryFailureOf = (
   return new LibraryFailure(status, code, reason, wait);
 };
 
+/** A refusal in the contract's shape as the client's error: a whole answer's, or one item's in an answer of many. */
+export const apiErrorOf = (
+  status: number,
+  body: AppErrorBody,
+  retryAfter: number | null = null,
+  requestId: string | null = null,
+): ApiError =>
+  new ApiError(
+    status,
+    body.code,
+    body.message,
+    body.code === 'VALIDATION_FAILED' ? body.details.fields : {},
+    undefined,
+    body.code === 'LAST_OWNER' ? (body.details?.workspaceIds ?? []) : [],
+    body.code === 'STORAGE_QUOTA_EXCEEDED' ? (body.details?.remainingBytes ?? null) : null,
+    body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
+    body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
+    retryAfter,
+    body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
+    requestId,
+    body.code === 'BLOCKING_LEAD_REQUIRED' ? body.details : null,
+    body.code === 'BLOCKED_BY_OPEN_ITEM' ? body.details : null,
+    body.code === 'LINK_CYCLE' ? body.details.path : null,
+    body.code === 'LINK_EXISTS' ? body.details.link : null,
+    body.code === 'WIP_LIMIT_REACHED' ? body.details : null,
+    body.code === 'FORBIDDEN_WORD' ? body.details.word : null,
+  );
+
 /** An error answer, read the same whichever transport carried it. */
 const failureOf = (
   status: number,
@@ -170,26 +198,7 @@ const failureOf = (
   const body: unknown =
     typeof parsed === 'object' && parsed !== null && 'error' in parsed ? parsed.error : undefined;
   if (!Value.Check(AppErrorBody, body)) return unanswered(status);
-  return new ApiError(
-    status,
-    body.code,
-    body.message,
-    body.code === 'VALIDATION_FAILED' ? body.details.fields : {},
-    undefined,
-    body.code === 'LAST_OWNER' ? (body.details?.workspaceIds ?? []) : [],
-    body.code === 'STORAGE_QUOTA_EXCEEDED' ? (body.details?.remainingBytes ?? null) : null,
-    body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
-    body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
-    waitOf(retryAfter),
-    body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
-    requestId === '' ? null : requestId,
-    body.code === 'BLOCKING_LEAD_REQUIRED' ? body.details : null,
-    body.code === 'BLOCKED_BY_OPEN_ITEM' ? body.details : null,
-    body.code === 'LINK_CYCLE' ? body.details.path : null,
-    body.code === 'LINK_EXISTS' ? body.details.link : null,
-    body.code === 'WIP_LIMIT_REACHED' ? body.details : null,
-    body.code === 'FORBIDDEN_WORD' ? body.details.word : null,
-  );
+  return apiErrorOf(status, body, waitOf(retryAfter), requestId === '' ? null : requestId);
 };
 
 /** A successful answer, believed only once it satisfies the contract's schema. */

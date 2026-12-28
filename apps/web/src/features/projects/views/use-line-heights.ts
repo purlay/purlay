@@ -7,7 +7,8 @@ import type { SavedViewDensity } from '@purlay/types';
 import { barRoomPixels } from '../parts/selection-bar';
 import type { ProjectWork } from './project-views';
 import { textLinePixels, tokenPixels } from './row-parts';
-import { goneNoteKeys, isNoteLineKey, type Line } from './tree-lines';
+import { goneNoteKeys, isNoteLineKey } from './note-lines';
+import type { Line } from './tree-lines';
 
 /** The heights are the tokens', in pixels as the window's arithmetic needs them (design §3, sizes row/stage/refusal). */
 interface ListSizes {

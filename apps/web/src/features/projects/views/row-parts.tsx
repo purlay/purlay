@@ -372,7 +372,7 @@ export const RefusalActions = ({
 /** A refused finish's toast action: Finish anyway… for the one who may, else open the first blocker; none for another refusal. */
 export const refusalToastAction = (
   t: Translate,
-  note: Note,
+  note: Pick<Note, 'blocked'>,
   itemId: string,
   actions: Pick<WorkActions, 'openLinked' | 'finishAnyway'>,
 ): { readonly actionLabel?: string; readonly onAction?: () => void } => {

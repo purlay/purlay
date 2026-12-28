@@ -5,7 +5,7 @@
  * the answer changed is named, since somebody else's write landed between.
  */
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, notifyManager } from '@tanstack/react-query';
 import type {
   ChangedWorkItem,
   ProjectSnapshot,
@@ -113,8 +113,12 @@ const aWorld = (
     client,
     workspaceId: WORKSPACE,
     projectId: PROJECT,
-    api: { updateWorkItem: (_workspace, itemId, request) => server.send(itemId, request) },
+    api: {
+      updateWorkItem: (_workspace, itemId, request) => server.send(itemId, request),
+      changeWorkItems: (): Promise<never> => Promise.reject(new Error('one item is not many')),
+    },
     read,
+    readAll: () => Promise.reject(new Error('not read')),
     onMoveBack: (itemId) => movedBack.push(itemId),
   });
   const rowOf = (id: string): SnapshotItem | undefined =>
@@ -278,6 +282,45 @@ describe('a change guarded against a write it did not see', () => {
       title: 'Mine',
       expectedUpdatedAt: '2026-11-30T09:30:00.000Z',
     });
+  });
+
+  test('the end is heard before the row is drawn, so what is said under the row is drawn with it, not a frame later', async () => {
+    const { client, server, changes } = aWorld(() => Promise.resolve(theirs));
+    const order: string[] = [];
+    const leave = new QueryObserver<ProjectSnapshot>(client, {
+      queryKey: projectSnapshotKey(WORKSPACE, PROJECT),
+      staleTime: Infinity,
+    }).subscribe(
+      // Told as `useQuery` tells a component.
+      notifyManager.batchCalls(({ data }) => {
+        order.push(`drawn: ${data?.items[0]?.title ?? ''}`);
+      }),
+    );
+    for (const [answer, end] of [
+      [
+        (): void => {
+          server.refuse(STALE);
+        },
+        'conflict',
+      ],
+      [
+        (): void => {
+          server.answer(theirs);
+        },
+        'settled',
+      ],
+    ] as const) {
+      const change = changes
+        .change(ITEM, { title: 'Mine' }, { title: 'Mine' }, 'now')
+        .then(({ kind }) => order.push(kind));
+      await flush();
+      order.length = 0;
+      answer();
+      await change;
+      await flush();
+      expect(order).toEqual([end, 'drawn: Ayşe’s title']);
+    }
+    leave();
   });
 
   test('a second quick change is sent against the first one’s answer, not the stale time', async () => {

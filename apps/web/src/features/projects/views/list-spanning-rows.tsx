@@ -141,7 +141,8 @@ export const RefusalRow = ({
       cellClass="h-full pt-2 pb-1 pl-2"
     >
       <div
-        {...(line.blocked === undefined ? { role: 'alert' } : { 'data-refusal-line': itemId })}
+        {...(line.blocked === undefined ? {} : { 'data-refusal-line': itemId })}
+        {...(line.blocked === undefined && line.said !== true ? { role: 'alert' } : {})}
         className="flex items-start gap-2 rounded-row bg-pill-red-bg px-3 py-2 text-note text-pill-red-ink max-phone:flex-wrap"
       >
         <WorkGlyph name="lock" className="mt-hair" />

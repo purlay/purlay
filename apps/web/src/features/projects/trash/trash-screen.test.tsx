@@ -64,6 +64,15 @@ interface Opened {
   readonly elsewhere: (entries: readonly TrashEntry[]) => Promise<void>;
 }
 
+/** What the server does though its answer is lost. */
+interface Server {
+  readonly restore: (deletionId: string) => void;
+  readonly end: (deletionIds: readonly string[]) => void;
+}
+
+const missing = (): ApiError => new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Not found.');
+const lost = (): Promise<never> => Promise.reject(new ApiError(0, 'NETWORK', 'lost'));
+
 const open = async ({
   entries = ENTRIES,
   over = {},
@@ -72,7 +81,7 @@ const open = async ({
   path = `p/${PROJECT_ID}/trash`,
 }: {
   readonly entries?: readonly TrashEntry[];
-  readonly over?: Partial<Api>;
+  readonly over?: Partial<Api> | ((server: Server) => Partial<Api>);
   readonly project?: ProjectDetail;
   readonly viewer?: IdeasViewer;
   readonly path?: string;
@@ -80,12 +89,13 @@ const open = async ({
   await clearToasts();
   await Promise.all([import('../no-project-screen'), import('./trash-screen')]);
   let held = entries;
+  const inUse = new Set<string>();
   const restored: string[] = [];
   const purged: string[] = [];
   const emptied: (readonly [string | null, string])[] = [];
   const take = (deletionId: string): TrashEntry => {
     const found = held.find((each) => each.deletionId === deletionId);
-    if (found === undefined) throw new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Not in the trash.');
+    if (found === undefined) throw missing();
     held = held.filter((each) => each !== found);
     return found;
   };
@@ -123,7 +133,24 @@ const open = async ({
         held = [];
         return Promise.resolve({ items });
       },
-      ...over,
+      trashedItem: (_workspace, itemId) => {
+        const found = held.find((each) => each.itemId === itemId);
+        return found === undefined
+          ? Promise.reject(missing())
+          : Promise.resolve({ projectId: PROJECT_ID, entry: found });
+      },
+      workItem: (_workspace, itemId) =>
+        inUse.has(itemId) ? Promise.resolve(recordOf(item(1))) : Promise.reject(missing()),
+      ...(typeof over === 'function'
+        ? over({
+            restore: (deletionId) => {
+              inUse.add(take(deletionId).itemId);
+            },
+            end: (deletionIds) => {
+              for (const deletionId of deletionIds) take(deletionId);
+            },
+          })
+        : over),
     }),
   });
   await settle();
@@ -293,6 +320,121 @@ describe('Delete for good', () => {
     await waitFor(() => {
       expectFocusOn(view.getByRole('button', { name: 'Delete “Çatı onarımı” for good' }));
     });
+    await leave({ view });
+  });
+});
+
+describe('an answer that is lost', () => {
+  const purge = async (view: Opened['view']): Promise<void> => {
+    await person().click(view.getByRole('button', { name: 'Delete “Işık planı” for good' }));
+    await person().click(
+      within(view.getByRole('dialog')).getByRole('button', { name: 'Delete for good' }),
+    );
+    await settle();
+  };
+
+  test('of a restore that was made is said as any other', async () => {
+    const { view } = await open({
+      over: ({ restore }): Partial<Api> => ({
+        restoreFromTrash: (_workspace, deletionId): Promise<never> => {
+          restore(deletionId);
+          return lost();
+        },
+      }),
+    });
+    await person().click(restoreOf(view, 'Işık planı'));
+    await settle();
+    expect(await view.findByText('Restored with the 2 items under it')).toBeDefined();
+    expect(view.queryByText(/^Not restored/)).toBeNull();
+    expect(view.queryByRole('button', { name: 'Restore “Işık planı”' })).toBeNull();
+    await leave({ view });
+  });
+
+  test('of a delete for good that was made is said as any other', async () => {
+    const { view } = await open({
+      over: ({ end }): Partial<Api> => ({
+        purgeFromTrash: (_workspace, deletionId): Promise<never> => {
+          end([deletionId]);
+          return lost();
+        },
+      }),
+    });
+    await purge(view);
+    expect(await view.findByText('Deleted for good')).toBeDefined();
+    expect(view.queryByText(/^Not deleted/)).toBeNull();
+    await leave({ view });
+  });
+
+  test('of a delete for good of what somebody restored meanwhile says that it is no longer there', async () => {
+    const { view } = await open({
+      over: ({ restore }): Partial<Api> => ({
+        purgeFromTrash: (_workspace, deletionId): Promise<never> => {
+          restore(deletionId);
+          return lost();
+        },
+      }),
+    });
+    await purge(view);
+    expect(await view.findByText(/^Not deleted\. It is no longer in the trash/)).toBeDefined();
+    expect(view.queryByText('Deleted for good')).toBeNull();
+    await leave({ view });
+  });
+
+  test('and that nothing can be read about is not said to have failed', async () => {
+    const { view } = await open({
+      over: { restoreFromTrash: lost, purgeFromTrash: lost, trashedItem: lost },
+    });
+    await person().click(restoreOf(view, 'Işık planı'));
+    await settle();
+    expect(await view.findByText(/not known whether the item was restored/)).toBeDefined();
+    await purge(view);
+    expect(await view.findByText(/not known whether the item was deleted for good/)).toBeDefined();
+    expect(view.queryByText(/^Not /)).toBeNull();
+    expect(rowOf(view, 'Işık planı')).toBeDefined();
+    await leave({ view });
+  });
+
+  test('of an emptying that went to its end is said as any other', async () => {
+    const { view } = await open({
+      over: ({ end }): Partial<Api> => ({
+        emptyTrash: (): Promise<never> => {
+          end(ENTRIES.map((each) => each.deletionId));
+          return lost();
+        },
+      }),
+    });
+    await person().click(view.getByRole('button', { name: 'Empty the trash' }));
+    await person().click(
+      within(view.getByRole('dialog')).getByRole('button', { name: 'Empty the trash' }),
+    );
+    await settle();
+    expect(
+      await view.findByText('The trash is empty: 5 items were deleted for good'),
+    ).toBeDefined();
+    expect(view.queryByText(/not emptied/)).toBeNull();
+    await leave({ view });
+  });
+
+  test('of an emptying, with the trash out of reach too, says that nobody knows', async () => {
+    let reads = 0;
+    const { view } = await open({
+      over: {
+        emptyTrash: lost,
+        trash: () => {
+          reads += 1;
+          return reads === 1
+            ? Promise.resolve({ data: [...ENTRIES], items: 5, nextCursor: null })
+            : lost();
+        },
+      },
+    });
+    await person().click(view.getByRole('button', { name: 'Empty the trash' }));
+    await person().click(
+      within(view.getByRole('dialog')).getByRole('button', { name: 'Empty the trash' }),
+    );
+    await settle();
+    expect(await view.findByText(/not known whether the trash was emptied/)).toBeDefined();
+    expect(view.queryByText(/not emptied/)).toBeNull();
     await leave({ view });
   });
 });

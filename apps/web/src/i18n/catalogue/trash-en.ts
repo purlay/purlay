@@ -30,6 +30,8 @@ export const trashEn = {
   },
   'projects.trash.purged': 'Deleted for good',
   'projects.trash.purgeFailed': 'Not deleted.',
+  'projects.trash.purgeUnknown':
+    'No answer came, so it is not known whether the item was deleted for good. Check your connection and look in the trash.',
   'projects.trash.empty': 'Empty the trash',
   'projects.trash.emptyTitle': 'Empty the trash?',
   'projects.trash.emptyBody': {
@@ -42,6 +44,8 @@ export const trashEn = {
     other: 'The trash is empty: {count} items were deleted for good',
   },
   'projects.trash.emptyFailed': 'The trash was not emptied to the end.',
+  'projects.trash.emptyUnknown':
+    'No answer came, so it is not known whether the trash was emptied. Check your connection and look again.',
   'projects.trash.none.title': 'The trash is empty',
   'projects.trash.none.body':
     'An item deleted from this project is found here, and can be restored.',
@@ -74,6 +78,7 @@ export const trashEn = {
     other: '{count} items had been deleted already',
   },
   'projects.trash.unsureOf': 'No answer came for {items}, which may have been deleted',
+  'projects.trash.restoreUnsureOf': 'No answer came for {items}, which may have been restored',
   'projects.trash.noneKnown': 'The connection was lost',
   'projects.trash.noneMoved': 'Nothing was deleted',
   'projects.trash.notMoved': 'Not deleted: {items}. {reason}',
@@ -97,6 +102,8 @@ export const trashEn = {
   'projects.trash.deletedOn': 'Deleted on {when}.',
   'projects.trash.open': 'Open the trash',
   'projects.trash.restoreFailed': 'Not restored.',
+  'projects.trash.restoreUnknown':
+    'No answer came, so it is not known whether the item was restored. Check your connection and look in the trash.',
   'projects.trash.notThere':
     'It is no longer in the trash: somebody restored it or deleted it for good.',
   'audit.action.project.trash_emptied': {

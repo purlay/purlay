@@ -120,17 +120,14 @@ test.describe('the trash of a project', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openTrash(page, made);
     const empty = page.getByRole('button', { name: 'Empty the trash' });
-    // Drawn 40 tall as every button on a phone, pressed over a finger's 44.
-    const pressed = await empty.evaluate((button) => {
-      const box = button.getBoundingClientRect();
-      const middle = box.left + box.width / 2;
-      const hit = (y: number): boolean => button.contains(document.elementFromPoint(middle, y));
-      return hit(box.top - 1.5) && hit(box.bottom + 1.5);
-    });
-    expect(pressed).toBe(true);
+    expect((await empty.boundingBox())?.height).toBeGreaterThanOrEqual(TOUCH_PX);
     await empty.click();
     const question = page.getByRole('dialog');
     await expect(question).toContainText('3 items');
+    for (const name of ['Cancel', 'Empty the trash']) {
+      const box = await question.getByRole('button', { name }).boundingBox();
+      expect(box?.height, name).toBeGreaterThanOrEqual(TOUCH_PX);
+    }
     await question.getByRole('button', { name: 'Empty the trash' }).click();
     await expect(page.getByRole('heading', { name: 'The trash is empty' })).toBeVisible();
   });
@@ -221,6 +218,62 @@ test.describe('the trash of a project', () => {
       expect(boxes.width, `the title's room at ${String(width)}`).toBeGreaterThan(100);
       if (width === 390) for (const act of boxes.acts) expect(act).toBeGreaterThanOrEqual(TOUCH_PX);
     }
+  });
+
+  test('an item opened over the overview while it is there has its acts in one line, all of one height', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { ids } = await projectWithItems(api, tenant);
+    const [itemId = ''] = ids;
+    await api('dogancan').del(`/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`);
+    await signIn();
+    for (const [width, height] of [
+      [1440, 32],
+      [390, TOUCH_PX],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/w/${tenant.slug}/projects?item=${itemId}`);
+      const opened = page.getByRole('region', { name: 'Opened item' });
+      await expect(opened).toContainText('is in the trash');
+      const boxes = await opened.getByRole('button').evaluateAll((all) =>
+        all.map((button) => {
+          const { top, height } = button.getBoundingClientRect();
+          return { top, height };
+        }),
+      );
+      expect(boxes.map((box) => box.height)).toEqual([height, height, height]);
+      expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+    }
+  });
+
+  test('an item opened from My work and deleted in its panel is not among the work on the way back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { made } = await projectWithItems(api, tenant);
+    const title = uniqueName('Kira sözleşmesi');
+    await addItem(api('dogancan'), tenant.workspaceId, made.detail.id, title, {
+      parentId: made.stages[0]?.id,
+      assigneeId: tenant.userIds.dogancan,
+    });
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/mine`);
+    await itemRow(page, title).focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('[data-item-panel]');
+    await panel.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(page.locator('[data-work-toasts]')).toContainText('Moved to the trash');
+    const readAgain = page.waitForResponse(/\/my-work\?/);
+    await page.goBack();
+    await readAgain;
+    await expect(page.getByRole('heading', { level: 1, name: 'My work' })).toBeVisible();
+    await expect(itemRow(page, title)).toHaveCount(0);
   });
 
   test('an item opened by its link while it is there says so, and Restore brings it back', async ({

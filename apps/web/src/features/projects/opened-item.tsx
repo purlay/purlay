@@ -127,11 +127,13 @@ const OpenedItem = ({
         className="flex flex-col items-start gap-3 px-4 py-3 outline-none"
       >
         {trashed === null ? (
-          <p className="text-body text-ink">{t('projects.opened.gone')}</p>
+          <>
+            <p className="text-body text-ink">{t('projects.opened.gone')}</p>
+            {close}
+          </>
         ) : (
-          <InTheTrash trashed={trashed} />
+          <InTheTrash trashed={trashed} onClose={onClose} />
         )}
-        {close}
       </div>
     ) : (
       // In the marked section itself, not a card within it: the error every Projects view draws (D-441).

@@ -165,7 +165,7 @@ export const WorkDialog = ({
 
 /**
  * A question before an action that cannot be undone, or that the person should mean, in the Projects dialog (G0a audit B2): a
- * title, one sentence, a 36px Cancel with its edge and the action at 36 beside it, red for a delete. Its own, so a confirmation
+ * title, one sentence, a 36px Cancel with its edge and the action at 36 beside it (a finger's 44 on a phone), red for a delete. Its own, so a confirmation
  * in Projects is never the chat dialog at the top of the window.
  */
 export const WorkConfirmDialog = ({
@@ -208,12 +208,13 @@ export const WorkConfirmDialog = ({
       {...(returnFocus === undefined ? {} : { returnFocus })}
       footer={
         <>
-          <WorkButton height="primary" onClick={close}>
+          <WorkButton height="primary" phone="touch" onClick={close}>
             {t('common.cancel')}
           </WorkButton>
           <WorkButton
             tier={tone}
             height="primary"
+            phone="touch"
             glyph={confirmGlyph}
             onClick={() => {
               close();

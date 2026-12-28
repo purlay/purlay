@@ -6,7 +6,9 @@ import { describe, expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import type { RestoredWorkItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
+import { IDS } from '../../testing/fixtures';
 import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
 import {
@@ -69,6 +71,16 @@ describe('one item', () => {
     await leave(world);
   });
 
+  test('is asked for again by every screen that holds it, My work among them', async () => {
+    const world = await open();
+    const { client } = world.view.world;
+    const myWork = keys.myWork(IDS.workspace);
+    client.setQueryData(myWork, { held: true });
+    await deleteFromRow(world, 'Raf montajı');
+    expect(client.getQueryState(myWork)?.isInvalidated).toBe(true);
+    await leave(world);
+  });
+
   test('refused for a trash that is full says so, and stays', async () => {
     const world = await open({
       over: { deleteWorkItem: () => Promise.reject(new ApiError(409, 'TRASH_LIMIT', 'full')) },
@@ -92,15 +104,16 @@ describe('one item', () => {
   });
 });
 
-const lost = (): Promise<never> => Promise.reject(new ApiError(0, 'NETWORK', 'lost'));
+const LOST = new ApiError(0, 'NETWORK', 'lost');
+const lost = (): Promise<never> => Promise.reject(LOST);
 const noLongerThere = (): Promise<never> =>
   Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone'));
 
 describe('a delete that is not answered, or comes too late', () => {
   test('made, its answer lost, is said as any other, with Undo', async () => {
     const world = await open({
+      deleteAnswers: lost,
       over: {
-        deleteWorkItem: lost,
         trashedItem: (_workspace, itemId) => Promise.resolve(inTrash(itemId, { subItems: 1 })),
       },
     });
@@ -122,8 +135,13 @@ describe('a delete that is not answered, or comes too late', () => {
     await leave(world);
   });
 
-  test('is not said to have failed while nobody knows', async () => {
-    const world = await open({ over: { deleteWorkItem: lost, trashedItem: lost } });
+  test.each([
+    ['is not answered either', LOST],
+    ['answers nothing of the item', new ApiError(429, 'RATE_LIMITED', 'slow down')],
+  ] as const)('is not said to have failed when the trash %s', async (_, unread) => {
+    const world = await open({
+      over: { deleteWorkItem: lost, trashedItem: () => Promise.reject(unread) },
+    });
     await deleteFromRow(world, 'Raf montajı');
     expect(
       await world.view.findByText(
@@ -136,7 +154,7 @@ describe('a delete that is not answered, or comes too late', () => {
   });
 
   test('deleted by somebody else meanwhile is said in one sentence, without an Undo, and leaves', async () => {
-    const world = await open({ over: { deleteWorkItem: noLongerThere } });
+    const world = await open({ deleteAnswers: noLongerThere });
     await deleteFromRow(world, 'Raf montajı');
     expect(
       await world.view.findByText('That item was already gone, so there was nothing to delete.'),
@@ -148,8 +166,8 @@ describe('a delete that is not answered, or comes too late', () => {
 
   test('that somebody else made first, its answer lost, is theirs: no Undo', async () => {
     const world = await open({
+      deleteAnswers: lost,
       over: {
-        deleteWorkItem: lost,
         trashedItem: (_workspace, itemId) =>
           Promise.resolve(inTrash(itemId, { mayRestore: false })),
       },
@@ -253,6 +271,31 @@ describe('many items', () => {
     await undo(world);
     expect(await world.view.findByText('Nothing was restored')).toBeDefined();
     expect(world.view.getByText(/no longer in the trash/)).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('an Undo whose answer is lost', () => {
+  test('of one item is said as any other once the item is back', async () => {
+    const world = await open({ over: { restoreFromTrash: lost } });
+    await deleteFromRow(world, 'Raf montajı');
+    await undo(world);
+    expect(await world.view.findByText('Restored')).toBeDefined();
+    expect(world.view.queryByText(/^Not restored/)).toBeNull();
+    await leave(world);
+  });
+
+  test('of many names what nobody knows apart from what was not restored', async () => {
+    const world = await open({
+      over: {
+        restoreFromTrash: lost,
+        trashedItem: (_workspace, itemId) =>
+          itemId === id(6) ? Promise.resolve(inTrash(itemId)) : lost(),
+      },
+    });
+    await deleteChosen(world, ['Raf montajı', 'Kira sözleşmesi']);
+    await undo(world);
+    expect(await world.view.findByText(/may have been restored/)).toBeDefined();
     await leave(world);
   });
 });

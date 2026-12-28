@@ -7,7 +7,6 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { itemKeyOf, type RestoredWorkItem, type SnapshotItem } from '@purlay/types';
-import { keys } from '../../../data/keys';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
@@ -17,17 +16,16 @@ import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
 import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
 import { useWorkToast } from '../parts/work-toast';
-import { useDescribeTrashFailure } from '../trash-acts';
+import { useReadItemsAgain } from '../trash-acts';
+import { restoreOutcomeOf, type Deletion } from '../trash-outcome';
 import { useDeleteItem } from '../use-delete-item';
 import { deleteOutcomeOf } from '../delete-outcome';
 import { neverReached, outermostChosen, useListed, usePacedRun } from './bulk-changes';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** An item in the trash, with what puts it back. */
-interface Gone {
+interface Gone extends Deletion {
   readonly item: SnapshotItem;
-  readonly deletionId: string;
-  readonly subItems: number;
 }
 
 /** Whether the focus is the delete's to place once the items are gone: it fell to the page, or is still in the bar that goes. */
@@ -44,48 +42,54 @@ const useRestoreMany = (
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
-  const client = useQueryClient();
-  const describe = useDescribeTrashFailure();
+  const readAgain = useReadItemsAgain();
+  const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
   const listed = useListed();
   const run = usePacedRun();
   return async (gone, tag) => {
     const back: RestoredWorkItem[] = [];
-    const failures: unknown[] = [];
+    /** Asked, the answer lost and the item not read either: named apart, as nobody here knows. */
+    const unsure: Gone[] = [];
+    const reasons: string[] = [];
     const taken = await run(
       gone,
-      async ({ deletionId }) => {
-        try {
-          back.push(await api.restoreFromTrash(workspace.id, deletionId));
+      async (each) => {
+        const outcome = await restoreOutcomeOf(api, workspace.id, each);
+        if (outcome.state === 'done') {
+          back.push(outcome.answer);
           return true;
-        } catch (failure) {
-          failures.push(failure);
-          return neverReached(failure) ? 'stop' : false;
         }
+        if (outcome.state === 'notThere') {
+          reasons.push(t('projects.trash.notThere'));
+          return false;
+        }
+        if (outcome.state === 'unsure') unsure.push(each);
+        reasons.push(describe(outcome.failure));
+        return outcome.state === 'unsure' || neverReached(outcome.failure) ? 'stop' : false;
       },
       { doing: 'restore', tag },
     );
-    const left = gone.filter((_, at) => taken[at] !== true);
+    const left = gone.filter((each, at) => taken[at] !== true && !unsure.includes(each));
+    const named = (some: readonly Gone[]): string => listed(some.map((each) => keyOf(each.item)));
     const dropped = back.reduce((sum, each) => sum + each.linksDropped, 0);
     const detail = [
       dropped === 0 ? null : t('projects.trash.linksDropped', { count: dropped }),
+      unsure.length === 0 ? null : t('projects.trash.restoreUnsureOf', { items: named(unsure) }),
       left.length === 0
         ? null
-        : t('projects.trash.notRestored', {
-            items: listed(left.map((each) => keyOf(each.item))),
-            reason: describe(failures[0]),
-          }),
+        : t('projects.trash.notRestored', { items: named(left), reason: reasons[0] ?? '' }),
     ].filter((line) => line !== null);
     show({
       tag,
       ...(back.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
       message:
         back.length === 0
-          ? t('projects.trash.noneRestored')
+          ? t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.trash.noneRestored')
           : t('projects.trash.restoredMany', { count: back.length }),
       ...(detail.length === 0 ? {} : { detail: detail.join('. ') }),
     });
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+    await readAgain();
   };
 };
 
@@ -98,6 +102,7 @@ export const useBulkDelete = (
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
+  const readAgain = useReadItemsAgain();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
   const listed = useListed();
@@ -144,7 +149,8 @@ export const useBulkDelete = (
       async (item) => {
         const outcome = await deleteOutcomeOf(api, workspace.id, item.id);
         if (outcome.state === 'moved') {
-          if (outcome.deleted !== null) gone.push({ item, ...outcome.deleted });
+          if (outcome.deleted !== null)
+            gone.push({ item, itemId: item.id, title: item.title, ...outcome.deleted });
           return true;
         }
         if (outcome.state === 'already') {
@@ -201,7 +207,7 @@ export const useBulkDelete = (
           }),
     });
     leave(under(items.filter((_, at) => taken[at] === true)));
-    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+    await readAgain();
     for (const row of going) settleItemMove(client, from, row.id, null);
   };
 };

@@ -90,7 +90,7 @@ const TrashCount = ({
       className={cn(
         'mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-control font-normal text-ink-secondary max-phone:mt-0',
         // As tall as the button beside it, before it is there too.
-        items !== 0 && 'max-phone:min-h-10',
+        items !== 0 && 'max-phone:min-h-touch',
       )}
     >
       {/* The count last: it comes with the answer, and moves nothing when it does. */}

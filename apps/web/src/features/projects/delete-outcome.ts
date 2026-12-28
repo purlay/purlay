@@ -34,7 +34,8 @@ const askTheTrash = async (
       ? { state: 'moved', deleted: { deletionId: entry.deletionId, subItems: entry.subItems } }
       : { state: 'already' };
   } catch (unanswered) {
-    return { state: isUnconfirmedMutation(unanswered) ? 'unsure' : 'refused', failure };
+    // Not in the trash, it was not deleted; any other answer says nothing of the item.
+    return { state: codeOf(unanswered) === 'WORK_ITEM_NOT_FOUND' ? 'refused' : 'unsure', failure };
   }
 };
 

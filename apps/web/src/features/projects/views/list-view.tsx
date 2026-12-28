@@ -7,8 +7,8 @@
  *   closes it and focus returns to the row. One row is in the Tab order at a time; Tab from it reaches its own buttons.
  * - **Painted from the server's answer**, not guessed: every change asks, then reads the list again, and a refusal is said
  *   beside its field or in a toast.
- * - **Delete is quiet until it is meant**: a plain mark on every row, its danger tone only under the pointer or focus, and the
- *   confirmation names the item, so nobody deletes the wrong one of a long list.
+ * - **Delete is quiet until it is meant**: a plain mark on every row, its danger tone only under the pointer or focus; the item
+ *   goes to the trash at once, said as every delete is (`trash-acts.ts`).
  * - **The details are shown as the text they are**, one line of them: rendering markdown is chat's work.
  */
 import { useEffect, useId, useRef, useState } from 'react';
@@ -20,7 +20,7 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { Icon } from '../../../components/icon';
-import { useProjectsApi } from '../projects-api';
+import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Avatar } from '../../../ui/avatar';
@@ -34,7 +34,8 @@ import { REFUSED, refusedFields, titleReason, useChange, type ItemField } from '
 import { bodyProblem, characters, titleProblem } from '../work-item-text';
 import type { ItemViewProps } from './item-views';
 import { RAISED_CONTAINER, TABLE_HEAD } from '../parts/table-frame';
-import { useSayMovedToTrash } from '../trash-acts';
+import { deleteOutcomeOf } from '../delete-outcome';
+import { useReadItemsAgain, useSayDeleteOutcome } from '../trash-acts';
 
 interface EditFormProps {
   readonly item: WorkItem;
@@ -252,6 +253,23 @@ const focusAfterLeaving = (
   };
 };
 
+/** Deletes the item, and says what became of it. A second press while the first is on its way asks nothing: it would find the item gone. */
+const useDeleteOnce = (item: WorkItem): (() => Promise<void>) => {
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const describe = useDescribeWorkFailure();
+  const say = useSayDeleteOutcome();
+  const readAgain = useReadItemsAgain();
+  const underWay = useRef(false);
+  return async () => {
+    if (underWay.current) return;
+    underWay.current = true;
+    say(await deleteOutcomeOf(api, workspace.id, item.id), item, describe);
+    await readAgain();
+    underWay.current = false;
+  };
+};
+
 interface RowProps {
   readonly item: WorkItem;
   readonly members: readonly WorkspaceMember[];
@@ -283,7 +301,7 @@ const Row = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const change = useChange();
-  const sayMoved = useSayMovedToTrash();
+  const deleteItem = useDeleteOnce(item);
   const row = useRef<HTMLLIElement>(null);
   // Set by a change that may take the row away; run when it does, after the list is drawn without it.
   const leaving = useRef<(() => void) | null>(null);
@@ -430,9 +448,7 @@ const Row = ({
             glyph="delete"
             onClick={() => {
               leaving.current = focusAfterLeaving(row.current, heading);
-              void change(async () => {
-                sayMoved(await api.deleteWorkItem(workspace.id, item.id), item.title);
-              }, t('projects.items.deleteFailed'));
+              void deleteItem();
             }}
             // Quiet at rest on every row; its danger tone only where it is about to be used.
             className="hover:bg-danger-subtle hover:text-danger-text focus-visible:text-table-danger-text"

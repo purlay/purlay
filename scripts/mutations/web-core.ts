@@ -1223,8 +1223,8 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'toast-that-waits-thrown-out',
     why: 'an error takes away the offer that is the only way back to what the person wrote (#2490, D-494)',
     file: 'apps/web/src/ui/toast.tsx',
-    find: 'get().toasts.filter(passes)',
-    replace: 'get().toasts',
+    find: 'thin(passes, mayGo)',
+    replace: 'thin(() => true, mayGo)',
     tests: ['apps/web/src/ui/toast.test.tsx'],
   },
   {

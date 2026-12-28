@@ -29,10 +29,11 @@ test('a fourth toast takes the next oldest, not the one with the focus, whose Un
   const answered = Promise.withResolvers<undefined>();
   let deletes = 0;
   await page.route('**/work-items/*', async (route) => {
-    if (route.request().method() !== 'DELETE') return route.fallback();
-    deletes += 1;
-    if (deletes === 4) await answered.promise;
-    return route.fallback();
+    if (route.request().method() === 'DELETE') {
+      deletes += 1;
+      if (deletes === 4) await answered.promise;
+    }
+    await route.fallback();
   });
 
   const toasts = page.locator('[data-work-toasts] [data-toast]:not(.animate-work-toast-out)');

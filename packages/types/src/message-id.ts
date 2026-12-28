@@ -28,9 +28,9 @@
 export const MESSAGE_ID_SKEW = { behindMs: 60_000, aheadMs: 5_000 } as const;
 
 /**
- * The longest a send may still be stored after the server began on it and looked at its id's age: a client takes a fresh
- * id for one refused as too old only after this, or the message could be there twice (D-82). More than the server's
- * deadline for a send, by which its transaction is cancelled (D-270).
+ * How long a client waits, for one the server refused as too old, before it takes a fresh id: a copy the server began on
+ * while the id was new enough may be stored meanwhile, and the message would be there twice (D-82). More than the server's
+ * deadline for a send (D-270), after which it asks the database to cancel it.
  */
 export const MESSAGE_SEND_LIFE_MS = 30_000;
 

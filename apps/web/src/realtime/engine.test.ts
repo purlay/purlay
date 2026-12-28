@@ -101,6 +101,7 @@ const channel = (id: string, over: Partial<Channel> = {}): Channel => ({
 });
 
 interface Socket {
+  readonly url: string;
   readonly handlers: SocketHandlers;
   readonly sent: string[];
   closed: boolean;
@@ -155,8 +156,8 @@ const world = (api: Partial<Api> = {}, extras: Extras = {}): World => {
     userId: extras.userId ?? ME.id,
     ...(extras.storage === undefined ? {} : { storage: extras.storage }),
     url: 'ws://purlay.test/ws',
-    openSocket: (_url, handlers) => {
-      const socket: Socket = { handlers, sent: [], closed: false };
+    openSocket: (url, handlers) => {
+      const socket: Socket = { url, handlers, sent: [], closed: false };
       sockets.push(socket);
       return {
         send: (text): void => {
@@ -853,6 +854,7 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
   interface Asked {
     readonly channelId: string;
     readonly input: Parameters<Api['send']>[1];
+    readonly person: string;
     readonly signal: AbortSignal | undefined;
     readonly answer: (message: Message) => Promise<void>;
     readonly refuse: (error: Error) => Promise<void>;
@@ -863,7 +865,7 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
   const silentSocket = (): { w: World; asked: Asked[] } => {
     const asked: Asked[] = [];
     const w = world({
-      send: (channelId, input, _foreground, signal) =>
+      send: (channelId, input, person, _foreground, signal) =>
         new Promise<Message>((resolve, reject) => {
           signal?.addEventListener('abort', () => {
             reject(new ApiError(0, 'NETWORK', 'given up'));
@@ -871,6 +873,7 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
           asked.push({
             channelId,
             input,
+            person,
             signal,
             answer: async (message) => {
               resolve(message);
@@ -983,6 +986,19 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
     },
   );
 
+  // The browser's cookie is one for every tab: signed in as somebody else in another, it must not carry this.
+  test('says whose it is by both doors, and refused for that it is told, and the page asks who is signed in', async () => {
+    const { w, asked } = silentSocket();
+    w.engine.send({ channelId: CH, content: 'hello' });
+    await untilFailed(w);
+    expect(asked[0]?.person).toBe(ME.id);
+    expect(w.sockets.map(({ url }) => url)).toEqual([`ws://purlay.test/ws?person=${ME.id}`]);
+    expect(w.ended.count).toBe(0);
+    await asked[0]?.refuse(new ApiError(401, 'UNAUTHENTICATED', 'Sign in first.'));
+    expect(row(w)).toEqual({ delivery: 'failed', reason: 'UNAUTHENTICATED' });
+    expect(w.ended.count).toBe(1);
+  });
+
   test('a channel gone meanwhile takes the row with it, and says so', async () => {
     const { w, asked } = silentSocket();
     w.engine.send({ channelId: CH, content: 'hello' });
@@ -1008,7 +1024,7 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
   test('the first socket to open takes over a send that began over HTTP', () => {
     const asked: (AbortSignal | undefined)[] = [];
     const w = world({
-      send: (_channelId, _input, _foreground, signal) => {
+      send: (_channelId, _input, _person, _foreground, signal) => {
         asked.push(signal);
         return new Promise(() => undefined);
       },
@@ -4918,7 +4934,7 @@ test('session-ended frame and physical close notify once, and a fresh authentica
 test('foreground HTTP intent distinguishes a new send and deliberate Retry from a delayed background producer', async () => {
   const intent: (boolean | undefined)[] = [];
   const w = world({
-    send: (_channel, _input, foreground) => {
+    send: (_channel, _input, _person, foreground) => {
       intent.push(foreground);
       return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'refused'));
     },

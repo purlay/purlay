@@ -83,7 +83,7 @@ export const wallClock = (): Date => new Date(performance.timeOrigin + performan
  * once more after three seconds (D-82). It stays `failed` for as long as the test looks.
  */
 export const leaveSendsUnanswered = async (page: Page): Promise<void> => {
-  await page.routeWebSocket(/\/ws$/, (route) => {
+  await page.routeWebSocket(/\/ws\?/, (route) => {
     route.connectToServer();
     route.onMessage(() => undefined);
   });

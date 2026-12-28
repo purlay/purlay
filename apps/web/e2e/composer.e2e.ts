@@ -479,7 +479,7 @@ test.describe('without a connection', () => {
         else await pass(route);
       },
     );
-    await page.routeWebSocket(/\/ws$/, (route) => {
+    await page.routeWebSocket(/\/ws\?/, (route) => {
       if (mode === 'down') {
         void route.close();
         return;
@@ -657,6 +657,54 @@ test.describe('without a connection', () => {
       expect.arrayContaining(['sent by Retry', 'sent by itself']),
     );
     expect(await stored((path) => api('dogancan').get(path), made.id)).toHaveLength(2);
+  });
+
+  // Two tabs hold one cookie. What the first person wrote and could not send yet is nobody else's to send.
+  test.describe('a waiting message is sent only by the account that wrote it, after somebody else signed in in another tab', () => {
+    const isTheirsWithoutTheWords = async (page: Page, name: string): Promise<void> => {
+      await expect(rowWith(page, 'mine alone')).toHaveCount(0, { timeout: 25_000 });
+      await expect(boxOf(page, name)).toBeEnabled();
+    };
+
+    test('over HTTP', async ({ page, context, signIn, room, api }) => {
+      const made = await room({ members: ['dogancan', 'alice'] });
+      const link = await wreckable(page);
+      await signIn();
+      await page.goto(made.path);
+      const box = boxOf(page, made.name);
+      await expect(box).toBeEnabled();
+      await link.set('blackhole');
+      await box.fill('mine alone');
+      await box.press('Enter');
+      await expect(rowWith(page, 'mine alone').getByText('Failed to send')).toBeVisible();
+      await expect.poll(link.hanging).toBe(1);
+      // The request leaves only now, under the cookie of now.
+      await signIn('alice');
+      await link.set('deaf');
+      await isTheirsWithoutTheWords(page, made.name);
+      const other = await context.newPage();
+      await other.goto(made.path);
+      await isTheirsWithoutTheWords(other, made.name);
+      expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
+    });
+
+    // A socket of its own, not one a test routes: that one is open to the page before the server has refused it.
+    test('by a new socket', async ({ page, context, signIn, room, api }) => {
+      test.setTimeout(60_000);
+      const made = await room({ members: ['dogancan', 'alice'] });
+      await signIn();
+      await page.goto(made.path);
+      const box = boxOf(page, made.name);
+      await expect(box).toBeEnabled();
+      await context.setOffline(true);
+      await box.fill('mine alone');
+      await box.press('Enter');
+      await expect(rowWith(page, 'mine alone')).toBeVisible();
+      await signIn('alice');
+      await context.setOffline(false);
+      await isTheirsWithoutTheWords(page, made.name);
+      expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
+    });
   });
 
   test('a failed send can be deleted, and then is nowhere — not on the screen, not on the server', async ({

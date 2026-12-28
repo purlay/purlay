@@ -359,7 +359,7 @@ describe('integration: one message by both doors', () => {
 
   // The id's age is looked at as a copy is begun on. So "too old" does not say that no copy is stored a moment later:
   // the client waits that out under the same id before it takes a new one (D-82), and is then answered with the message.
-  test('a send is cancelled before the client takes no copy of it to be on its way any more', () => {
+  test('the server gives a send up before the client takes a fresh id for it', () => {
     expect(deadlinesOf([chatModule.manifest])('chat')).toBeLessThan(MESSAGE_SEND_LIFE_MS);
   });
 

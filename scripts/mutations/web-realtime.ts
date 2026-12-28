@@ -837,6 +837,22 @@ export const WEB_REALTIME: readonly Mutation[] = [
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
+    id: 'send-names-nobody-on-its-socket',
+    why: 'a socket opened after somebody else signed in in another tab takes the first person’s waiting message as theirs (#2628)',
+    file: 'apps/web/src/realtime/engine.ts',
+    find: '`${options.url}?${SOCKET_PERSON_PARAM}=${options.userId}`',
+    replace: '`${options.url}?${SOCKET_PERSON_PARAM}=`',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
+    id: 'send-names-nobody-over-http',
+    why: 'a send over HTTP does not say whose it is, so the server takes it as whoever is signed in by then (#2628)',
+    file: 'apps/web/src/realtime/engine.ts',
+    find: '        options.userId,\n        foreground,\n',
+    replace: "        '',\n        foreground,\n",
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
     id: 'send-unanswered-left-by-a-new-socket',
     why: 'a send whose request hangs is passed over by the socket that opens, and never goes (#2628)',
     file: 'apps/web/src/realtime/unanswered-sends.ts',

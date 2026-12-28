@@ -33,10 +33,10 @@ test('activity is opt-in, re-read at fetch time, and never attached to default/r
     () => workspace,
   );
   const api = createApi(http);
-  await api.send(IDS.api, { id: IDS.dm, content: 'background' });
-  await api.send(IDS.api, { id: IDS.dm, content: 'actual user send' }, true);
+  await api.send(IDS.api, { id: IDS.dm, content: 'background' }, IDS.dm);
+  await api.send(IDS.api, { id: IDS.dm, content: 'actual user send' }, IDS.dm, true);
   workspace = null;
-  await api.send(IDS.api, { id: IDS.dm, content: 'hidden or settings' }, true);
+  await api.send(IDS.api, { id: IDS.dm, content: 'hidden or settings' }, IDS.dm, true);
   expect(new Headers(seen[0]?.headers).get('x-purlay-active-workspace')).toBeNull();
   expect(new Headers(seen[1]?.headers).get('x-purlay-active-workspace')).toBe(IDS.workspace);
   expect(new Headers(seen[2]?.headers).get('x-purlay-active-workspace')).toBeNull();

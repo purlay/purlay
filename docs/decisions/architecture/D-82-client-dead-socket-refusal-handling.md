@@ -105,9 +105,20 @@ took the connections of everybody else's reads.
 
 **Too old is not yet "not stored".** The server looks at an id's age as it begins on a copy, so one begun in time may be
 stored after the id is refused as `INVALID_MESSAGE_ID`, and a fresh id beside it would be the message twice. The fresh id
-is taken only `MESSAGE_SEND_LIFE_MS` (30 s) after the id aged out: a send is cancelled as a whole at chat's deadline of
-20 s (D-270), on either door. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
+is taken only `MESSAGE_SEND_LIFE_MS` (30 s) after the id aged out: at chat's deadline of 20 s (D-270) the server gives a
+send up on either door and asks the database to cancel it. That is no hard bound: a cancel that finds no free connection, or
+falls between two statements, leaves the transaction to its own statements' limits. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
 90 s may so arrive up to 30 s later.
+
+**A waiting message is sent only by the account that wrote it.** A browser's tabs share one cookie, so a tab may hold what
+one person wrote when another has signed in since. The client cannot rule it out: whatever it checks, it checks before the
+cookie leaves. So a send says whose it is, and the server refuses it with `UNAUTHENTICATED` when the session of that same
+request is somebody else's: a header over HTTP (`PERSON_HEADER`), a query on the socket's address (`SOCKET_PERSON_PARAM`),
+which holds for its frames as a socket's identity is fixed when it opens. Refused, the page asks who is signed in and is
+theirs. Neither is a field of the body or a frame, which refuse what they do not know: a new client beside an older server
+would have every send refused. **What stays:** an older server takes no notice of either; and only sends name the person, not a
+page's other writes. The unsent message itself goes when its writer signs out or another person signs in there (#694); when the
+session merely ended and the same person returns, it is there with **Retry**.
 
 The heartbeat's own times stay, and so does the server: a repeated id is still told to the room again, which repairs a lost
 event (D-88), and readers keep one message for an id. **Rejected — a longer *Sending*:** the person would wait longer to

@@ -619,7 +619,8 @@ of use, and the socket's `ACTIVE` counts as use.
 
 The upgrade request carries the same cookie. The session is looked up **before** the socket is
 bound; an invalid or expired session is rejected at handshake, never after. There is no
-token-in-query-string path — query strings land in access logs.
+token-in-query-string path — query strings land in access logs. The one thing the query may carry is `person`, the id of
+whom the page is for: it proves nothing, and an upgrade whose session is somebody else's is refused (D-82).
 
 **After the handshake, a connection lives exactly as long as its session.** Signing out and signing
 out everywhere publish `SESSION_ENDED` on each ended session's topic; expiry is a timer set from

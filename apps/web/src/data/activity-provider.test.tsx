@@ -70,14 +70,14 @@ test('foreground activity follows content navigation without recreating the API;
         </button>
         <button
           onClick={() => {
-            void api.send(IDS.api, { id: IDS.dm, content: 'foreground' }, true);
+            void api.send(IDS.api, { id: IDS.dm, content: 'foreground' }, IDS.dm, true);
           }}
         >
           Send
         </button>
         <button
           onClick={() => {
-            void api.send(IDS.api, { id: IDS.dm, content: 'background' });
+            void api.send(IDS.api, { id: IDS.dm, content: 'background' }, IDS.dm);
           }}
         >
           Background

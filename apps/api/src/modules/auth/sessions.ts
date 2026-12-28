@@ -282,6 +282,21 @@ export const requireSessionFromHeaders = async (
 };
 
 /**
+ * The session's owner, unless the request says it is somebody else's (`PERSON_HEADER`, D-82): a page open since before
+ * another person signed in on that browser still holds what the first one wrote, and the cookie it sends is the second's.
+ * The same refusal as with no session, so it says nothing about whose the session is. Named nobody, it is the owner's.
+ */
+export const requirePerson = <Owner extends { readonly userId: string }>(
+  owner: Owner,
+  named: string | null,
+): Owner => {
+  if (named !== null && named !== owner.userId) {
+    throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
+  }
+  return owner;
+};
+
+/**
  * Inside a transaction that is about to write on a session's behalf: the session must still be
  * live, and stays live until this transaction ends.
  *

@@ -19,7 +19,7 @@ test('Deep Work started after the page read the person and before its socket ope
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.routeWebSocket(/\/ws$/, async (ws) => {
+  await page.routeWebSocket(/\/ws\?/, async (ws) => {
     await released;
     const server = ws.connectToServer();
     ws.onMessage((frame) => {

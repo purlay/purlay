@@ -178,7 +178,7 @@ test.describe('the item picker', () => {
     await skipReleaseNotes(page.context());
     // The first send that refers to an item is answered at the socket's route as the server answers a busy item.
     let refused = false;
-    await page.routeWebSocket('**/ws', (socket) => {
+    await page.routeWebSocket(/\/ws\?/, (socket) => {
       const server = socket.connectToServer();
       socket.onMessage((message) => {
         const frame = JSON.parse(String(message)) as {

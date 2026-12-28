@@ -26,11 +26,13 @@ export const trackInputModality = (target: Document): (() => void) => {
       return;
     root.removeAttribute(POINTER_ATTRIBUTE);
   };
+  // Keys are heard at the window, first on their way in: what goes round the toasts takes Tab there and stops it (#2592).
+  const keys: GlobalEventHandlers = target.defaultView ?? target;
   target.addEventListener('pointerdown', onPointer, true);
-  target.addEventListener('keydown', onKey, true);
+  keys.addEventListener('keydown', onKey, true);
   return () => {
     target.removeEventListener('pointerdown', onPointer, true);
-    target.removeEventListener('keydown', onKey, true);
+    keys.removeEventListener('keydown', onKey, true);
     root.removeAttribute(POINTER_ATTRIBUTE);
   };
 };

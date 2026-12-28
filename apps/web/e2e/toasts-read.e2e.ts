@@ -6,6 +6,42 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+test('after a click, the first Tab onto a toast’s button beside a sheet wears the ring (#2592) @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const owner = api('dogancan');
+  const name = uniqueName('Vitrin');
+  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, name);
+
+  await page.getByRole('main').getByRole('button', { name: 'New item', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'New item' });
+  const title = sheet.getByRole('textbox', { name: 'Title' });
+  await title.fill(uniqueName('Raf'));
+  await sheet.getByRole('button', { name: 'Create and add another' }).click();
+  const open = page.locator('[data-work-toasts]').getByRole('button', { name: 'Open' });
+  await expect(open).toBeVisible();
+  await title.fill(uniqueName('Zemin'));
+  await title.click();
+  await expect(page.locator('html')).toHaveAttribute('data-pointer', '');
+
+  // Placed, not typed: the Tab below is the first key since the click.
+  await sheet.getByRole('button', { name: 'Create', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(open).toBeFocused();
+  await expect(open).toHaveCSS('outline-style', 'solid');
+
+  // And a click alone asks for no ring.
+  await title.click();
+  await open.focus();
+  await expect(open).toHaveCSS('outline-style', 'none');
+});
+
 test('a fourth toast takes the next oldest, not the one with the focus, whose Undo gives the focus back', async ({
   page,
   signIn,

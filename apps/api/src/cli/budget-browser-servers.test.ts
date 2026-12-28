@@ -1,22 +1,47 @@
 /** The servers the browser budget's trials are taken against, started as a checkout's own configuration says (D-505). */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { measuringEnvironment, SERVED_CONFIG, startServers } from './budget-browser-servers';
 
 const made: string[] = [];
+const doors: Server[] = [];
 afterEach(() => {
+  for (const door of doors.splice(0)) door.close();
   for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-/** A port nothing listens at. */
-const freePort = async (): Promise<number> => {
-  const server = Bun.serve({ port: 0, fetch: () => new Response() });
-  const { port } = server;
-  await server.stop(true);
-  if (port === undefined) throw new Error('no port');
-  return port;
+/** Where a checkout's server tells its port. */
+const PORT_TOLD = 'port';
+
+/**
+ * The address a checkout's configuration names, before its server is there. It is held for the whole test and leads to the
+ * port the server was given and told: a free port looked for and let go again can be given to somebody else (#2698). While
+ * no server is there the connection is dropped, as it is where nothing listens.
+ */
+const doorTo = async (source: string): Promise<string> => {
+  const door = createServer((caller) => {
+    const told = join(source, PORT_TOLD);
+    if (!existsSync(told)) {
+      caller.destroy();
+      return;
+    }
+    const server = connect(Number(readFileSync(told, 'utf8')), 'localhost');
+    const hangUp = (): void => {
+      caller.destroy();
+      server.destroy();
+    };
+    for (const end of [caller, server]) end.on('error', hangUp).on('close', hangUp);
+    caller.pipe(server).pipe(caller);
+  });
+  doors.push(door);
+  await once(door.listen(0), 'listening');
+  const address = door.address();
+  if (address === null || typeof address === 'string') throw new Error('no port');
+  return `http://localhost:${String(address.port)}/health`;
 };
 
 interface Checkout {
@@ -29,20 +54,20 @@ const OWN_END = 'ended-by-itself';
 const ENDS = `setTimeout(() => { require('node:fs').writeFileSync('${OWN_END}', ''); process.exit(9); }, 15_000);`;
 const SILENT = 'setInterval(() => {}, 1_000);';
 
-/** A checkout whose configuration starts `script`, a server of its own port that writes what it was started with. */
+/** A checkout whose configuration starts `script`, a server that writes what it was started with and tells its port. */
 const checkout = async (script?: string, timeout = 20_000): Promise<Checkout> => {
   const source = mkdtempSync(join(tmpdir(), 'purlay-budget-servers-'));
   made.push(source);
   mkdirSync(join(source, 'apps/web'), { recursive: true });
-  const port = await freePort();
-  const url = `http://localhost:${String(port)}/health`;
+  const url = await doorTo(source);
   writeFileSync(
     join(source, 'server.ts'),
     `${ENDS}\n${
       script ??
       `await Bun.write('started.json', JSON.stringify([process.env.PURLAY_E2E_PORT, process.env.VITE_GALLERY]));
-Bun.serve({ port: ${String(port)}, fetch: () => new Response('up') });
-process.on('SIGTERM', async () => { await Bun.write('stopped', ''); process.exit(0); });`
+process.on('SIGTERM', async () => { await Bun.write('stopped', ''); process.exit(0); });
+const server = Bun.serve({ port: 0, fetch: () => new Response('up') });
+await Bun.write('${PORT_TOLD}', String(server.port));`
     }`,
   );
   writeFileSync(
@@ -134,8 +159,8 @@ describe('the servers', () => {
 
   test('are never one that was up before: its numbers would be another build’s', async () => {
     const [main, change] = [await checkout(), await checkout()];
-    const { port } = new URL(change.url);
-    const other = Bun.serve({ port: Number(port), fetch: () => new Response('another') });
+    const other = Bun.serve({ port: 0, fetch: () => new Response('another') });
+    writeFileSync(join(change.source, PORT_TOLD), String(other.port));
     try {
       const starting = startServers({ main: main.source, change: change.source }, RUN);
       expect(await refusal(starting)).toContain('something else already answers');

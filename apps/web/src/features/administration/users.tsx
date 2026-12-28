@@ -422,9 +422,9 @@ const UserDetail = ({
                 [t('admin.created'), format.absolute(data.user.createdAt)],
                 [
                   t('admin.lastSeen'),
-                  data.user.lastSeenAt === null
-                    ? t('admin.never')
-                    : format.absolute(data.user.lastSeenAt),
+                  data.lastSeenAt === null
+                    ? t('admin.lastSeen.unknown')
+                    : t('admin.lastSeen.since', { when: format.absolute(data.lastSeenAt) }),
                 ],
                 [t('admin.sessions'), data.activeSessions],
               ]}

@@ -150,11 +150,10 @@ export const issueSession = async (
  * How stale `last_used_at` may get before a resolve refreshes it.
  *
  * Writing it on every request would put an `UPDATE` on the hottest path in the system to maintain a
- * column whose only consumer is a device list nobody has built yet; not writing it at all would make
- * it fiction. An hour is precise enough for *when was this device last seen* and costs one write per
+ * column a device list and the server's console read; not writing it at all would make it fiction. An hour is precise enough for *when was this device last seen* and costs one write per
  * session per hour. (D-60)
  */
-const LAST_USED_STALE_AFTER_MS = 60 * 60 * 1000;
+export const LAST_USED_STALE_AFTER_MS = 60 * 60 * 1000;
 
 /** A `users` column the library maps (`deletedAt`, `suspendedAt`); absent reads as never set. */
 const markOf = (user: object, field: 'deletedAt' | 'suspendedAt'): unknown => {

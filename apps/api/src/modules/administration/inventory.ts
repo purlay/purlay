@@ -21,6 +21,7 @@ import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
 import { accountMaySignIn } from '../users/may-sign-in';
 import { serverRetention } from '../workspaces/retention';
+import { LAST_USED_STALE_AFTER_MS } from '../auth/sessions';
 import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
 
@@ -35,7 +36,6 @@ const userColumns = [
   'two_factor_enabled',
   'suspended_at',
   'created_at',
-  'last_seen_at',
 ] as const;
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
 const userView = (row: {
@@ -49,7 +49,6 @@ const userView = (row: {
   two_factor_enabled: boolean;
   suspended_at: Date | null;
   created_at: Date;
-  last_seen_at: Date | null;
 }): ServerUser => ({
   id: row.id,
   username: row.username,
@@ -64,7 +63,6 @@ const userView = (row: {
   twoFactor: row.two_factor_enabled,
   suspendedAt: iso(row.suspended_at),
   createdAt: row.created_at.toISOString(),
-  lastSeenAt: iso(row.last_seen_at),
 });
 
 export const listServerUsers = async (
@@ -134,6 +132,12 @@ const soleOwnershipsOf = async (
   return { count: Number(rows[0]?.count ?? 0), workspaceNames: rows.map((row) => row.name) };
 };
 
+/** A session's last use is written once in this step (D-60): anything finer would be a guess, and is not sent. */
+const startOfStep = (lastUsed: Date | null): string | null =>
+  lastUsed === null
+    ? null
+    : new Date(lastUsed.getTime() - (lastUsed.getTime() % LAST_USED_STALE_AFTER_MS)).toISOString();
+
 export const serverUserDetail = async (
   db: Executor,
   _admin: ServerAdminSession,
@@ -163,7 +167,10 @@ export const serverUserDetail = async (
   const { usedBy, createdBy } = lapseCutoffs(lifetime, now);
   let live = db
     .selectFrom('sessions')
-    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .select((eb) => [
+      eb.fn.countAll<string>().as('count'),
+      eb.fn.max('last_used_at').as('last_used_at'),
+    ])
     .where('user_id', '=', userId)
     .where('revoked_at', 'is', null)
     .where('expires_at', '>', now);
@@ -180,6 +187,7 @@ export const serverUserDetail = async (
     })),
     nextCursor: rows.length > 50 ? (rows[49]?.id ?? null) : null,
     activeSessions: Number(sessions.count),
+    lastSeenAt: startOfStep(sessions.last_used_at),
     soleOwnerships: await soleOwnershipsOf(db, userId),
   };
 };

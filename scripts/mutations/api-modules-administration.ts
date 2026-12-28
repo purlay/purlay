@@ -19,6 +19,22 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
+    id: 'last-seen-finer-than-the-hour',
+    why: 'the console names a minute nobody recorded: a use is written once an hour (D-60)',
+    file: 'apps/api/src/modules/administration/inventory.ts',
+    find: '(lastUsed.getTime() % LAST_USED_STALE_AFTER_MS)',
+    replace: '0',
+    tests: ['apps/api/src/ingress/http/server.integration.test.ts'],
+  },
+  {
+    id: 'last-seen-from-a-session-that-ended',
+    why: 'the console says when somebody was last seen from a session that is over, and counts it as open',
+    file: 'apps/api/src/modules/administration/inventory.ts',
+    find: "    .where('expires_at', '>', now);\n",
+    replace: "    .where('expires_at', '>', new Date(-1));\n",
+    tests: ['apps/api/src/ingress/http/server.integration.test.ts'],
+  },
+  {
     id: 'legal-address-accepts-mailto',
     why: 'an administrator can publish a mailto address in place of an HTTPS legal page',
     file: 'apps/api/src/modules/administration/admission.ts',

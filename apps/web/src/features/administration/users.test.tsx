@@ -346,6 +346,7 @@ describe('server account operations', () => {
         memberships: [],
         nextCursor: null,
         activeSessions: 1,
+        lastSeenAt: null,
         soleOwnerships,
       } satisfies ServerUserDetail);
     const ask = async (): Promise<BoundFunctions<typeof queries>> => {
@@ -485,6 +486,7 @@ describe('server account operations', () => {
           memberships: [],
           nextCursor: null,
           activeSessions: 0,
+          lastSeenAt: null,
           soleOwnerships: { count: 0, workspaceNames: [] },
         } satisfies ServerUserDetail);
       if (call.path.endsWith('/suspension')) {
@@ -527,7 +529,8 @@ describe('server account operations', () => {
         return adminJson({ data: [account], nextCursor: null });
       if (call.path.startsWith(`/api/server/users/${account.id}`))
         return adminJson({
-          user: { ...account, lastSeenAt: ADMIN_STAMP },
+          user: account,
+          lastSeenAt: ADMIN_STAMP,
           memberships: call.path.includes('after=')
             ? []
             : [
@@ -549,6 +552,7 @@ describe('server account operations', () => {
     const dialog = within(view.getByRole('dialog'));
     expect(await dialog.findByText(/Research team/)).toBeDefined();
     expect(dialog.getByText('2')).toBeDefined();
+    expect(dialog.getByText(/^\w{3} \d+, \d{4}.* or later$/)).toBeDefined();
     await person().click(dialog.getByRole('button', { name: 'Next page' }));
     expect(await dialog.findByText('No matching records')).toBeDefined();
     await person().click(dialog.getByRole('button', { name: 'Previous page' }));
@@ -557,7 +561,7 @@ describe('server account operations', () => {
     expect(view.queryByRole('dialog')).toBeNull();
     view.unmount();
   });
-  test('never-seen accounts and a failed details read are recoverable, and filters select each account status', async () => {
+  test('an account with no open session and a failed details read are recoverable, and filters select each account status', async () => {
     let fail = true;
     const view = await renderAdministration('users', (call) => {
       if (call.path.startsWith('/api/server/users?'))
@@ -570,6 +574,7 @@ describe('server account operations', () => {
               memberships: [],
               nextCursor: null,
               activeSessions: 0,
+              lastSeenAt: null,
               soleOwnerships: { count: 0, workspaceNames: [] },
             });
       return undefined;
@@ -578,7 +583,7 @@ describe('server account operations', () => {
     const dialog = within(view.getByRole('dialog'));
     fail = false;
     await person().click(await dialog.findByRole('button', { name: 'Retry' }));
-    expect(await dialog.findByText('No recorded activity')).toBeDefined();
+    expect(await dialog.findByText('Not known: no open session')).toBeDefined();
     await person().keyboard('{Escape}');
     for (const status of ['active', 'suspended', 'admins', 'pending', 'denied', '']) {
       await person().selectOptions(view.getByLabelText('Status'), status);

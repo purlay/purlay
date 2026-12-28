@@ -171,7 +171,6 @@ export const ServerUser = Type.Object({
   twoFactor: Type.Boolean(),
   suspendedAt: Type.Union([Timestamp, Type.Null()]),
   createdAt: Timestamp,
-  lastSeenAt: Type.Union([Timestamp, Type.Null()]),
 });
 export type ServerUser = Static<typeof ServerUser>;
 export const ServerUserPage = Page(ServerUser);
@@ -190,6 +189,12 @@ export const ServerUserDetail = Type.Object({
   ),
   nextCursor: Type.Union([Uuid, Type.Null()]),
   activeSessions: Type.Integer({ minimum: 0 }),
+  /**
+   * The last use kept of the sessions open now, in a browser or the native app, at the start of its hour: a session
+   * writes its use once an hour (D-60), so the person was there then or later. `null` with no session open: an ended
+   * session keeps nothing, and nobody knows when they were last here.
+   */
+  lastSeenAt: Type.Union([Timestamp, Type.Null()]),
   /**
    * The workspaces nobody else who can sign in owns: what suspending the account leaves without an owner. The first
    * `SERVER_SOLE_OWNERSHIPS_MAX` by name, and how many there are.

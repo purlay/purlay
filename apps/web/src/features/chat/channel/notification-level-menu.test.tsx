@@ -3,8 +3,9 @@
  * server answers, put back when it refuses, and said in both languages.
  */
 import { describe, expect, test } from 'bun:test';
-import type { NotificationLevel } from '@purlay/types';
+import type { Channel, NotificationLevel } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { families } from '../../../data/keys';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
@@ -62,6 +63,92 @@ describe('the notification level', () => {
     expect(await view.findByText(/The notification level was not changed\./)).toBeDefined();
     await settle();
     expect(view.getByRole('button', { name: 'Notifications: mentions and replies' })).toBeDefined();
+    view.unmountAll();
+  });
+
+  test('refused where the list cannot be read again, the level it had still comes back', async () => {
+    let reading = true;
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        channels: () =>
+          reading ? Promise.resolve(someChannels()) : new Promise<Channel[]>(() => undefined),
+        setNotificationLevel: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+      },
+    });
+    reading = false;
+    await person().click(view.getByRole('button', { name: /^Notifications:/ }));
+    await person().click(view.getByRole('menuitemradio', { name: /Every message/ }));
+    await settle();
+    expect(view.getByRole('button', { name: 'Notifications: mentions and replies' })).toBeDefined();
+    view.unmountAll();
+  });
+
+  // The list is read again for many reasons; one that set out before the server had the choice answers with the old level.
+  for (const when of ['before', 'after'] as const) {
+    test(`a list read out while choosing, answering ${when} the server takes it, does not put the old level back`, async () => {
+      const reads: ((list: Channel[]) => void)[] = [];
+      let holding = false;
+      let accept = (): void => undefined;
+      const view = await mountChannel({
+        messages: page([]),
+        api: {
+          channels: () =>
+            holding ? new Promise((answer) => reads.push(answer)) : Promise.resolve(someChannels()),
+          setNotificationLevel: () =>
+            new Promise<void>((resolve) => {
+              accept = resolve;
+            }),
+        },
+      });
+      const shown = (): string | null =>
+        view.getByRole('button', { name: /^Notifications:/ }).getAttribute('aria-label');
+      holding = true;
+      void view.world.client.invalidateQueries({ queryKey: families.channels });
+      await settle();
+      await person().click(view.getByRole('button', { name: /^Notifications:/ }));
+      await person().click(view.getByRole('menuitemradio', { name: /Nothing/ }));
+
+      const stale = async (): Promise<void> => {
+        reads[0]?.(someChannels());
+        await settle();
+      };
+      if (when === 'before') {
+        await stale();
+        expect(shown()).toBe('Notifications: nothing');
+      }
+      accept();
+      await settle();
+      if (when === 'after') await stale();
+      expect(shown()).toBe('Notifications: nothing');
+      view.unmountAll();
+    });
+  }
+
+  // A read asked for after the choice can still answer with the old level before the server has taken it.
+  test('the server taking the choice paints it over a read that answered with the old level meanwhile, and reads again', async () => {
+    let reading = 0;
+    let accept = (): void => undefined;
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        channels: () => {
+          reading += 1;
+          return Promise.resolve(someChannels());
+        },
+        setNotificationLevel: () =>
+          new Promise<void>((resolve) => {
+            accept = resolve;
+          }),
+      },
+    });
+    await person().click(view.getByRole('button', { name: /^Notifications:/ }));
+    await person().click(view.getByRole('menuitemradio', { name: /Every message/ }));
+    await view.world.client.invalidateQueries({ queryKey: families.channels });
+    const before = reading;
+    accept();
+    await settle();
+    expect(reading).toBeGreaterThan(before);
     view.unmountAll();
   });
 

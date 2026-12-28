@@ -3,7 +3,7 @@
  * Every state of every section, every action, and the keyboard.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { Outlet } from '../../../app/outlet';
 import { OverlayProvider } from '../../shell/overlay';
 import { JumpField } from './jump-field';
@@ -1032,11 +1032,75 @@ describe('a new channel', () => {
   test('a name typed the way it is said is put into the rule’s form as it is typed, and sent so (D-123)', async () => {
     const { calls, api } = asked();
     const view = await open(api);
-    await fill(view, 'Genel Sohbet İş ');
-    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('genel-sohbet-is-');
+    await fill(view, 'Çalışma İzleri ');
+    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('çalışma-izleri-');
     await person().click(view.getByRole('button', { name: 'Create channel' }));
     await settle();
-    expect(calls).toEqual([{ name: 'genel-sohbet-is' }]);
+    expect(calls).toEqual([{ name: 'çalışma-izleri' }]);
+  });
+
+  test('a name pasted is put into the same form, its letters whole when they come in two parts', async () => {
+    const view = await open(asked().api);
+    await person().click(view.getByRole('button', { name: 'New channel' }));
+    const field = view.getByLabelText('Name') as HTMLInputElement;
+    await person().click(field);
+    await person().paste('Çalışma İzleri'.normalize('NFD'));
+    expect(field.value).toBe('çalışma-izleri');
+  });
+
+  test('a letter being composed is left to the input method, and put into the form when it is whole', async () => {
+    const view = await open(asked().api);
+    await fill(view, 'g');
+    const field = view.getByLabelText('Name') as HTMLInputElement;
+    fireEvent.compositionStart(field);
+    fireEvent.input(field, { target: { value: 'g¨' }, isComposing: true });
+    expect(field.value).toBe('g¨');
+    fireEvent.input(field, { target: { value: 'gÖ' }, isComposing: true });
+    fireEvent.compositionEnd(field, { data: 'Ö' });
+    expect(field.value).toBe('gö');
+  });
+
+  test('a capital I waits for its word, and one put right by hand stays', async () => {
+    const view = await open(asked().api);
+    await fill(view, 'DI');
+    const field = view.getByLabelText('Name') as HTMLInputElement;
+    expect(field.value).toBe('di');
+    await person().keyboard('Ş');
+    expect(field.value).toBe('dış');
+    await person().keyboard('{Backspace}');
+    expect(field.value).toBe('di');
+    // The same letter over itself, which React tells nobody of as a change.
+    await person().type(field, 'i', { initialSelectionStart: 1, initialSelectionEnd: 2 });
+    await person().keyboard('Ş');
+    expect(field.value).toBe('diş');
+  });
+
+  test('undo gives back what each letter was typed as, not only the letter', async () => {
+    const view = await open(asked().api);
+    await fill(view, 'DI');
+    const field = view.getByLabelText('Name') as HTMLInputElement;
+    await person().clear(field);
+    expect(field.value).toBe('');
+    fireEvent.input(field, { target: { value: 'di' }, inputType: 'historyUndo' });
+    fireEvent.input(field, { target: { value: 'diŞ' }, inputType: 'insertText', data: 'Ş' });
+    expect(field.value).toBe('dış');
+  });
+
+  test('a word composed over an I typed before it is read with it', async () => {
+    const view = await open(asked().api);
+    await fill(view, 'DI');
+    const field = view.getByLabelText('Name') as HTMLInputElement;
+    fireEvent.compositionStart(field);
+    fireEvent.input(field, { target: { value: 'diŞ' }, isComposing: true, data: 'diŞ' });
+    fireEvent.compositionEnd(field, { data: 'diŞ' });
+    expect(field.value).toBe('dış');
+  });
+
+  test('forty letters pasted with their marks apart are forty', async () => {
+    const view = await open(asked().api);
+    await fill(view, 'a');
+    await person().paste('ş'.repeat(40).normalize('NFD'));
+    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe(`a${'ş'.repeat(40)}`);
   });
 
   test('typing in the middle of a name keeps the caret where the person is typing', async () => {

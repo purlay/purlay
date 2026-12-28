@@ -490,9 +490,11 @@ message with them already picked — a group's people never change, so more peop
 conversation.
 
 **A channel's name is typed as it is said** (D-123). In **New channel** and in the details, what is typed is turned
-into the name's form as it is typed — *Genel Sohbet* becomes `genel-sohbet`, *İstanbul* becomes
-`istanbul`: lowercase, accents and Turkish letters folded to their plain letter, anything else one
-hyphen (`features/chat/channel/channel-name.ts`). Somebody looking at a channel that is archived, or that
+into the name's form as it is typed — *Genel Sohbet* becomes `genel-sohbet`, *Çalışma İzleri* becomes
+`çalışma-izleri`: lowercase, Turkish letters kept, another letter's accent taken off, anything else one
+hyphen. A capital I is ı in a word that holds a letter only Turkish has, and i in any other: *ÇALIŞMA* is
+`çalışma`, *API* is `api`; the word may settle it after the I, and a letter typed by hand is never changed
+(`features/chat/channel/channel-name.ts`). Somebody looking at a channel that is archived, or that
 they left on another screen, is told which, instead of *not found*. A refreshed HTTP list may arrive before
 reconnect; the client still asks for the server departure reason without retaining membership or unsent
 messages while it waits (D-303).

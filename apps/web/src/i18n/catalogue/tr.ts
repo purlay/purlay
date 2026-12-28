@@ -1661,7 +1661,7 @@ export const tr = {
   'newChannel.description': 'Çalışma alanındaki herkes herkese açık bir kanalı bulup katılabilir.',
   'newChannel.name': 'Ad',
   'newChannel.nameHint':
-    'Küçük harf, rakam ve tire: boşluklar ve büyük harfler yazarken bunlara dönüşür. En çok 64.',
+    'Küçük harf, rakam ve tire: boşluklar ve büyük harfler yazarken bunlara dönüşür. Gerekirse ı harfini elle yazın. En çok 64.',
   'newChannel.topic': 'Açıklama',
   'newChannel.topicHint': 'İsteğe bağlı. Kanalın ne için olduğunu anlatan tek satır.',
   'newChannel.private': 'Özel',

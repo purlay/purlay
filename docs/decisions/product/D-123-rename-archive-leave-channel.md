@@ -55,6 +55,26 @@ to decide and proceed, and open to their reversal.
    (`UX.md` §2): lowercase, a letter's accents taken off and the dotless ı spelled, anything else one
    hyphen. The server's rule is unchanged — it still accepts any `name` the contract does — so an
    older client or a script is not refused; the form is the interface's, which is where people type.
+   *Amended 2026-12-28 (#2352):* the Turkish letters ç ğ ı ö ş ü stay, so *Çalışma İzleri* is `çalışma-izleri`;
+   another letter's accent still comes off, and a letter of another script is a hyphen, since а could pass for a.
+   Channels made before keep their names.
+
+   *A capital I* is ı in a word that holds one of ç ğ ı İ ö ş ü, and i in every other word, whatever the interface's
+   language: the same person types `API` and *Işık*, and a rule by language would write `apı` for one of two people typing
+   one name. A word ends at anything that is not a letter.
+
+   | Typed            | The name         | Why                                                       |
+   | ---------------- | ---------------- | --------------------------------------------------------- |
+   | `ÇALIŞMA İZLERİ` | `çalışma-izleri` | Ç and Ş, then İ                                           |
+   | `IŞIK`, `Işık`   | `ışık`           | Ş                                                         |
+   | `API ÇALIŞMASI`  | `api-çalışması`  | word by word                                              |
+   | `CI/ÇIKTI`       | `ci-çıktı`       | `/` ends a word                                           |
+   | `API`, `CI`      | `api`, `ci`      | nothing Turkish in it                                     |
+   | `ISPARTA`        | `isparta`        | cannot be known without a dictionary: who means ı types it |
+
+   The field shows the name at each key, and the letter that settles a word may come after the I (`DI` is `di`, `DIŞ` is
+   `dış`), so it remembers which i was typed as a capital, through deleting, a paste, undo and an input method. A letter
+   typed by hand is never changed. The limit is counted in the name's letters, after this.
 
 **Rejected: archiving a private channel when its last member leaves.** It makes archiving a member's
 act by another door, against 2. **Rejected: letting the last member go.** A conversation nobody can

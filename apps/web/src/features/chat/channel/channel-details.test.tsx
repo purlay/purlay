@@ -596,20 +596,20 @@ describe('the name and the topic', () => {
     const dialog = await openDetails(view);
     const name = within(dialog).getByLabelText<HTMLInputElement>('Name');
     await person().clear(name);
-    await person().type(name, 'Genel Sohbet');
-    expect(name.value).toBe('genel-sohbet');
+    await person().type(name, 'Çalışma İzleri');
+    expect(name.value).toBe('çalışma-izleri');
     const topic = within(dialog).getByLabelText<HTMLInputElement>('Topic');
     // Emptied key by key, as a person does it: an empty topic is sent as none.
     await person().type(topic, '{Backspace}'.repeat(topic.value.length));
     expect(topic.value).toBe('');
     await person().click(within(dialog).getByRole('button', { name: 'Save' }));
     await settle();
-    expect(asked).toEqual([{ name: 'genel-sohbet', topic: null }]);
+    expect(asked).toEqual([{ name: 'çalışma-izleri', topic: null }]);
     expect(within(dialog).getByText('Saved.')).toBeDefined();
     // The header reads from the same list the answer was written to.
     // Behind the dialog, so hidden from the accessibility tree while it is open.
     expect(
-      view.getByRole('heading', { level: 1, name: 'genel-sohbet', hidden: true }),
+      view.getByRole('heading', { level: 1, name: 'çalışma-izleri', hidden: true }),
     ).toBeDefined();
     view.unmountAll();
   });

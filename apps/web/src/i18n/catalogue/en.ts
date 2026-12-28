@@ -1644,7 +1644,7 @@ export const en = {
   'newChannel.description': 'Anyone in the workspace can find and join a public channel.',
   'newChannel.name': 'Name',
   'newChannel.nameHint':
-    'Lowercase letters, numbers and hyphens: spaces and capitals become them as you type. Up to 64.',
+    'Lowercase letters, numbers and hyphens: spaces and capitals become them as you type. Type ı yourself where you need it. Up to 64.',
   'newChannel.topic': 'Topic',
   'newChannel.topicHint': 'Optional. One line on what the channel is for.',
   'newChannel.create': 'Create channel',

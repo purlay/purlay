@@ -1,14 +1,25 @@
 /**
  * What `bun run db:nondurable` (`db-nondurable.ts`) decides, apart from the server it talks to: which server it may
- * touch, which settings it turns off, and whether the server took them. That command is the connection around this.
+ * touch, which settings it gives it, and whether the server took them. That command is the connection around this.
  *
  * A crash of a server left non-durable can corrupt every database on it. So the command refuses unless
  * `PURLAY_ALLOW_NONDURABLE_ON` names exactly the database `DATABASE_URL` names: a statement that the server exists
  * for nothing else, as `PURLAY_ALLOW_DB_CHECK_ON` is for `db:check`. A developer's server holds their own data.
  */
 
-/** The settings that make a commit wait on the disk, each turned `off`. */
-export const NONDURABLE_SETTINGS = ['fsync', 'synchronous_commit', 'full_page_writes'] as const;
+/**
+ * What the server is told, each value as `show` gives it back. The first three stop a commit from waiting on the disk.
+ * The rest make its log say what stood still: a statement that took a second, a wait for a lock that lasted as long. A
+ * statement's parameters stay out of it: a job's log is public, and they hold what the tests sign in with.
+ */
+export const THROWAWAY_SETTINGS: Readonly<Record<string, string>> = {
+  fsync: 'off',
+  synchronous_commit: 'off',
+  full_page_writes: 'off',
+  log_min_duration_statement: '1s',
+  log_lock_waits: 'on',
+  log_parameter_max_length: '0',
+};
 
 /** Why the server named in `environment` is not to be touched, or undefined when it has been declared throwaway. */
 export const refusal = (environment: Record<string, string | undefined>): string | undefined => {
@@ -22,6 +33,6 @@ export const refusal = (environment: Record<string, string | undefined>): string
   );
 };
 
-/** Whether the server runs with every setting off: the reload is a signal it acts on in its own time. */
+/** Whether the server runs with every one of the settings: the reload is a signal it acts on in its own time. */
 export const tookSettings = (values: Readonly<Record<string, string>>): boolean =>
-  NONDURABLE_SETTINGS.every((setting) => values[setting] === 'off');
+  Object.entries(THROWAWAY_SETTINGS).every(([setting, value]) => values[setting] === value);

@@ -377,6 +377,11 @@ jobs:
         if: steps.proof.outputs.reused != 'true'
         run: bun run modules:suites -- ${{ matrix.cell }}
 
+      # What the server says of itself: statements of a second and more, waits for a lock, and how long a checkpoint synced.
+      - name: what stood still in the database
+        if: failure() && steps.proof.outputs.reused != 'true'
+        run: bun run db:slow
+
       # The proof the next run looks for (D-399): kept only when this leg did its work, and it succeeded.
       - name: keep a proof that this leg passed on these inputs
         if: success() && steps.proof.outputs.key != '' && steps.proof.outputs.reused != 'true'
@@ -607,6 +612,8 @@ jobs:
       packages: read
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
+      # A suite's server exists for nothing else and goes with the runner, as schema-area's does; a measuring leg's is not touched.
+      PURLAY_ALLOW_NONDURABLE_ON: ${{ matrix.part == 'suite' && 'purlay' || '' }}
       # How many shards each project's suite is. The matrix lists them: `scripts/browser-measurement.test.ts` holds the two together.
       SUITE_SHARDS: '{"chromium-dark":3,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":2}'
     steps:
@@ -660,6 +667,13 @@ jobs:
       - name: start the database
         if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
+
+      # A test that waits for a message waits for its commit, and the runner's disk may stand still for longer than any
+      # test waits (8.6 s, #2628). The suite's server goes with the runner, so nothing on it has to reach the disk. The
+      # measuring legs keep a production server's durability: their numbers are compared with ones taken on such a server.
+      - name: the job's throwaway database does not wait on the disk
+        if: matrix.part == 'suite' && steps.proof.outputs.reused != 'true'
+        run: bun run db:nondurable
 
       - name: start the pinned browser server
         if: steps.proof.outputs.reused != 'true'
@@ -832,6 +846,11 @@ jobs:
           path: .proof
           key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # What the server says of itself: statements of a second and more, waits for a lock, and how long a checkpoint synced.
+      - name: what stood still in the database
+        if: failure() && matrix.part == 'suite' && steps.proof.outputs.reused != 'true'
+        run: bun run db:slow
+
       # Only when something failed: the report and the traces are how a screenshot that
       # differs is looked at, and the screenshots that were written are how it is judged.
       - name: keep the report
@@ -888,6 +907,8 @@ jobs:
     timeout-minutes: 30
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
+      # The shard's server exists for nothing else and goes with the runner, as schema-area's does.
+      PURLAY_ALLOW_NONDURABLE_ON: purlay
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -936,6 +957,11 @@ jobs:
         if: steps.proof.outputs.reused != 'true'
         run: bun run db:up:postgres
 
+      # As in the browser suites, whose comment says why.
+      - name: the job's throwaway database does not wait on the disk
+        if: steps.proof.outputs.reused != 'true'
+        run: bun run db:nondurable
+
       - name: start the pinned browser server
         if: steps.proof.outputs.reused != 'true'
         timeout-minutes: 10
@@ -957,6 +983,11 @@ jobs:
         with:
           path: .proof
           key: ${{ steps.proof.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # What the server says of itself: statements of a second and more, waits for a lock, and how long a checkpoint synced.
+      - name: what stood still in the database
+        if: failure() && steps.proof.outputs.reused != 'true'
+        run: bun run db:slow
 
       - name: keep the report
         if: failure() && steps.proof.outputs.reused != 'true'
@@ -1076,8 +1107,8 @@ jobs:
       # The server lives for this job and goes with the runner, so no commit has to reach the disk. The harness cost
       # test (packages/db, 2.5 s for a template of every migration, one transaction each) runs alone before the pool
       # (`*.solo.integration.test.ts`); beside the other worker's volume test its lowest trial was 3.6 s durable and
-      # 2.5 s with this, against 1.7-2.3 s quiet. Only the jobs whose tests run it (here and module-suites) do this:
-      # the measuring jobs keep a production server's durability. No decision record, so as not to take a number
+      # 2.5 s with this, against 1.7-2.3 s quiet. The jobs that run tests do this and no other (here, module-suites,
+      # the browser suites): the measuring jobs keep a production server's durability. No decision record, so as not to take a number
       # beside the open D-383 and D-384 (#1684, #1687): CONTRIBUTING.md's `db:nondurable` row says the same.
       - name: the job's throwaway database does not wait on the disk
         if: matrix.area != 'web' && steps.proof.outputs.reused != 'true'
@@ -1093,6 +1124,11 @@ jobs:
       - name: this area's tests, with coverage
         if: steps.proof.outputs.reused != 'true'
         run: bun run test:all
+
+      # What the server says of itself: statements of a second and more, waits for a lock, and how long a checkpoint synced.
+      - name: what stood still in the database
+        if: failure() && matrix.area != 'web' && steps.proof.outputs.reused != 'true'
+        run: bun run db:slow
 
       - name: the proven area’s coverage, from the run that proved it
         if: steps.proof.outputs.reused == 'true'

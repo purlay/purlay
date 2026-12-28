@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { refusal, tookSettings } from './nondurable-server';
+import { THROWAWAY_SETTINGS, refusal, tookSettings } from './nondurable-server';
 
 /**
  * `bun run db:nondurable` turns durability off for a whole server: a developer's, which holds their own data,
@@ -45,14 +45,20 @@ describe('db:nondurable refuses a server nobody declared throwaway', () => {
 });
 
 describe('db:nondurable says the server took the settings', () => {
-  test('only when every one of them is off', () => {
-    expect(tookSettings({ fsync: 'off', synchronous_commit: 'off', full_page_writes: 'off' })).toBe(
-      true,
-    );
-    expect(tookSettings({ fsync: 'off', synchronous_commit: 'on', full_page_writes: 'off' })).toBe(
-      false,
-    );
+  test('only when it runs with every one of them', () => {
+    expect(tookSettings(THROWAWAY_SETTINGS)).toBe(true);
     // A reload not yet acted on, or a setting not read at all, is not taken.
-    expect(tookSettings({ fsync: 'off', synchronous_commit: 'off' })).toBe(false);
+    expect(tookSettings({ ...THROWAWAY_SETTINGS, synchronous_commit: 'on' })).toBe(false);
+    const read = Object.entries(THROWAWAY_SETTINGS).filter(([setting]) => setting !== 'fsync');
+    expect(tookSettings(Object.fromEntries(read))).toBe(false);
+  });
+
+  test('no commit waits on the disk, and the log holds no statement’s parameters', () => {
+    expect(THROWAWAY_SETTINGS).toMatchObject({
+      fsync: 'off',
+      synchronous_commit: 'off',
+      full_page_writes: 'off',
+      log_parameter_max_length: '0',
+    });
   });
 });

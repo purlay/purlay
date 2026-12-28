@@ -221,9 +221,9 @@ export const API_PLATFORM: readonly Mutation[] = [
   {
     id: 'company-source-deleted-retirement-ignored',
     why: 'An open company socket must lose authority when its current deleted condition no longer holds.',
-    file: 'apps/api/src/platform/company-session.ts',
-    find: '    and ${sql.ref(`${person}.deleted_at`)} is null\n',
-    replace: '',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "${column('deleted_at')} is null",
+    replace: 'true',
     tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
@@ -245,9 +245,9 @@ export const API_PLATFORM: readonly Mutation[] = [
   {
     id: 'company-source-pending-retirement-ignored',
     why: 'An open company socket must lose authority when its current pending condition no longer holds.',
-    file: 'apps/api/src/platform/company-session.ts',
-    find: "    and ${sql.ref(`${person}.admission_state`)} = 'approved'\n",
-    replace: '',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "${column('admission_state')} = 'approved'",
+    replace: 'true',
     tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
@@ -280,17 +280,17 @@ export const API_PLATFORM: readonly Mutation[] = [
   {
     id: 'company-source-suspended-retirement-ignored',
     why: 'An open company socket must lose authority when its current suspended condition no longer holds.',
-    file: 'apps/api/src/platform/company-session.ts',
-    find: '    and ${sql.ref(`${person}.suspended_at`)} is null\n',
-    replace: '',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "${column('suspended_at')} is null",
+    replace: 'true',
     tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
     id: 'company-source-verification-retirement-ignored',
     why: 'An open company socket must lose authority when its current verification condition no longer holds.',
-    file: 'apps/api/src/platform/company-session.ts',
-    find: '    and (not ${sql.ref(`${person}.admission_requires_verified_email`)} or ${sql.ref(`${person}.email_verified`)})\n',
-    replace: '',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "(not ${column('admission_requires_verified_email')} or ${column('email_verified')})",
+    replace: 'true',
     tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {
@@ -2531,6 +2531,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/config.test.ts'],
   },
   {
+    id: 'suspended-account-may-sign-in',
+    why: 'a suspended owner counts as one, and the last who can sign in leaves the workspace to nobody (#2527)',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "${column('suspended_at')} is null",
+    replace: 'true',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'suspension-cache-asks-the-table-on-every-call',
     why: 'the hot path pays a query on every request, which the cache exists to prevent (D-296)',
     file: 'apps/api/src/platform/suspended-modules.ts',
@@ -2692,6 +2700,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: "        counted(answer.ok ? 'exported' : 'failed', batch.length);",
     replace: "        counted('exported', batch.length);",
     tests: ['apps/api/src/platform/tracing.test.ts'],
+  },
+  {
+    id: 'unapproved-account-may-sign-in',
+    why: 'an owner whose account was never approved counts as one (#2527)',
+    file: 'apps/api/src/platform/may-sign-in.ts',
+    find: "${column('admission_state')} = 'approved'",
+    replace: 'true',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {
     id: 'vapid-pair-unchecked',
@@ -2929,7 +2945,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     id: 'workspace-content-final-user-suspension-ignored',
     why: 'Suspension invalidates captured authority.',
     file: 'apps/api/src/platform/workspace-content-fence.ts',
-    find: 'and final_user.suspended_at is null',
+    find: "        and ${accountMaySignIn('final_user')}\n",
     replace: '',
     tests: ['apps/api/src/modules/workspaces/security/content-fence.integration.test.ts'],
   },

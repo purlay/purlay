@@ -19,11 +19,11 @@ import type { EntitlementCatalogue } from '../entitlements/apply';
 import type { ServerAdminSession } from '../setup/setup';
 import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
-import { accountMaySignIn } from '../users/may-sign-in';
 import { serverRetention } from '../workspaces/retention';
 import { LAST_USED_STALE_AFTER_MS } from '../auth/sessions';
 import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
+import { accountMaySignIn } from '../../platform/may-sign-in';
 
 const userColumns = [
   'id',

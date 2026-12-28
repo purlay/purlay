@@ -1,5 +1,6 @@
 /** Current company authority, shared by session resolution and canonical resource guards (D-309). */
 import { sql, type AliasableExpression, type RawBuilder } from '@purlay/db';
+import { accountMaySignIn } from './may-sign-in';
 
 interface CompanyProofCompanions {
   readonly member: string;
@@ -131,10 +132,7 @@ const canonicalLiveCompanySessionProof = (
     and company_domain.verified_at is not null
     and company_domain.revoked_at is null
     and ${sql.ref(`${member}.access_kind`)} = 'member'
-    and ${sql.ref(`${person}.deleted_at`)} is null
-    and ${sql.ref(`${person}.suspended_at`)} is null
-    and ${sql.ref(`${person}.admission_state`)} = 'approved'
-    and (not ${sql.ref(`${person}.admission_requires_verified_email`)} or ${sql.ref(`${person}.email_verified`)})
+    and ${accountMaySignIn(person)}
     and ${sql.ref(`${workspace}.deleted_at`)} is null
 )`;
 };

@@ -40,51 +40,124 @@ const expectNoSidewaysScroll = async (page: Page): Promise<void> => {
   ).toBe(0);
 };
 
-test('an empty channel says to each person what they can do there, and an archived one what happened @look', async ({
-  newcomer,
-  world,
-  expectNoAxe,
-}) => {
-  const owner = await newcomer('empty-owner');
-  const member = await newcomer('empty-member');
-  const guest = await newcomer('empty-guest');
-  const workspace = await workspaceFor(owner, member);
-  const fresh = await makeChannel(owner, workspace.id, 'fresh');
+/** Someone who meets a channel with nothing to read, and the empty channel made for them. */
+interface Arrival {
+  readonly person: Newcomer;
+  readonly slug: string;
+  readonly channelId: string;
+}
+
+/** A channel only its owners and admins post in, with a member who has joined it. */
+const announcementsWithMember = async (
+  newcomer: (label: string) => Promise<Newcomer>,
+  label: string,
+): Promise<Arrival & { readonly owner: Newcomer }> => {
+  const owner = await newcomer(`${label}-owner`);
+  const person = await newcomer(`${label}-member`);
+  const workspace = await workspaceFor(owner, person);
   const news = await makeChannel(owner, workspace.id, 'news');
   await owner.api.patch(`/api/channels/${news.id}`, { onlyAdminsPost: true });
-  await member.api.join(news.id);
-  const shared = await makeChannel(owner, workspace.id, 'shared-with-guests');
-  await owner.api.say(shared.id, 'Written before the guest came');
-  await admitGuest(world.database, workspace.id, owner.userId, guest.userId, [shared.id]);
+  await person.api.join(news.id);
+  return { owner, person, slug: workspace.slug, channelId: news.id };
+};
 
-  const ownerPage = await pageOf(owner);
-  const memberPage = await pageOf(member);
-  const guestPage = await pageOf(guest);
-  for (const { page, channel, words, composer } of [
-    { page: ownerPage, channel: fresh, words: /^This channel is new\./, composer: true },
-    { page: memberPage, channel: fresh, words: /^Join the channel to write/, composer: false },
-    { page: memberPage, channel: news, words: /^What the owners and admins post/, composer: false },
-    { page: guestPage, channel: shared, words: /^As a guest you see only what is/, composer: true },
-  ]) {
+// One test for each, so that no one test has all their pages and audits to fit into its time.
+for (const { who, words, composer, unseen, arrive } of [
+  {
+    who: 'its owner',
+    words: /^This channel is new\./,
+    composer: true,
+    unseen: null,
+    arrive: async (newcomer: (label: string) => Promise<Newcomer>): Promise<Arrival> => {
+      const person = await newcomer('empty-owner');
+      const workspace = await workspaceFor(person);
+      const fresh = await makeChannel(person, workspace.id, 'fresh');
+      return { person, slug: workspace.slug, channelId: fresh.id };
+    },
+  },
+  {
+    who: 'a member who has not joined',
+    words: /^Join the channel to write/,
+    composer: false,
+    unseen: null,
+    arrive: async (newcomer: (label: string) => Promise<Newcomer>): Promise<Arrival> => {
+      const owner = await newcomer('unjoined-owner');
+      const person = await newcomer('unjoined-member');
+      const workspace = await workspaceFor(owner, person);
+      const fresh = await makeChannel(owner, workspace.id, 'fresh');
+      return { person, slug: workspace.slug, channelId: fresh.id };
+    },
+  },
+  {
+    who: 'a member where only admins post',
+    words: /^What the owners and admins post/,
+    composer: false,
+    unseen: null,
+    arrive: (newcomer: (label: string) => Promise<Newcomer>): Promise<Arrival> =>
+      announcementsWithMember(newcomer, 'announced'),
+  },
+  {
+    who: 'a guest',
+    words: /^As a guest you see only what is/,
+    composer: true,
+    unseen: 'Written before the guest came',
+    arrive: async (
+      newcomer: (label: string) => Promise<Newcomer>,
+      database: string,
+    ): Promise<Arrival> => {
+      const owner = await newcomer('empty-host');
+      const person = await newcomer('empty-guest');
+      const workspace = await workspaceFor(owner);
+      const shared = await makeChannel(owner, workspace.id, 'shared-with-guests');
+      await owner.api.say(shared.id, 'Written before the guest came');
+      await admitGuest(database, workspace.id, owner.userId, person.userId, [shared.id]);
+      return { person, slug: workspace.slug, channelId: shared.id };
+    },
+  },
+]) {
+  test(`an empty channel says to ${who} what they can do there @look`, async ({
+    newcomer,
+    world,
+    expectNoAxe,
+  }) => {
+    const { person, slug, channelId } = await arrive(newcomer, world.database);
+    const page = await pageOf(person);
     for (const size of SIZES) {
       await page.setViewportSize(size);
-      await page.goto(`/w/${workspace.slug}/c/${channel.id}`);
+      await page.goto(`/w/${slug}/c/${channelId}`);
       await expect(page.getByRole('heading', { level: 2, name: 'No messages yet' })).toBeVisible();
       await expect(page.getByText(words)).toBeVisible();
       await expect(page.getByRole('textbox', { name: /^Message / })).toHaveCount(composer ? 1 : 0);
       await expectNoSidewaysScroll(page);
       await expectNoAxe(page.getByRole('main'));
     }
-  }
-  await expect(guestPage.getByText('Written before the guest came')).toHaveCount(0);
+    if (unseen !== null) await expect(page.getByText(unseen)).toHaveCount(0);
+  });
+}
 
-  // The first message takes its place.
-  await owner.api.say(news.id, 'The first of the news');
-  await memberPage.goto(`/w/${workspace.slug}/c/${news.id}`);
+test('the first message takes the empty channel’s place, and an archived one says what happened @look', async ({
+  newcomer,
+  expectNoAxe,
+}) => {
+  const {
+    owner,
+    person,
+    slug,
+    channelId: newsId,
+  } = await announcementsWithMember(newcomer, 'archived');
+  const memberPage = await pageOf(person);
+  await memberPage.setViewportSize(SIZES[1]);
+  await memberPage.goto(`/w/${slug}/c/${newsId}`);
+  await expect(
+    memberPage.getByRole('heading', { level: 2, name: 'No messages yet' }),
+  ).toBeVisible();
+
+  await owner.api.say(newsId, 'The first of the news');
+  await memberPage.goto(`/w/${slug}/c/${newsId}`);
   await expect(memberPage.getByText('The first of the news')).toBeVisible();
   await expect(memberPage.getByRole('heading', { name: 'No messages yet' })).toHaveCount(0);
 
-  await owner.api.del(`/api/channels/${news.id}`);
+  await owner.api.del(`/api/channels/${newsId}`);
   await expect(
     memberPage.getByRole('heading', { level: 1, name: 'This channel was archived' }),
   ).toBeVisible();

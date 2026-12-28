@@ -185,6 +185,7 @@ const draw = async (
     movingBack: new Set(),
     changes: {
       change: () => new Promise(() => undefined),
+      changeMany: () => new Promise(() => undefined),
       write: () => new Promise(() => undefined),
     },
     blockedBy: new Map(),
@@ -203,6 +204,7 @@ const draw = async (
       changed.push({ id: item.id, request });
     },
     movedBack: () => undefined,
+    noteRefused: () => undefined,
     dismissNote: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,

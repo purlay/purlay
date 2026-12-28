@@ -9,6 +9,7 @@ import { itemHref } from '../../router/project-addresses';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type {
+  ChangeWorkItemsRequest,
   ChangedWorkItem,
   CreateWorkItemRequest,
   MeResponse,
@@ -464,6 +465,55 @@ describe('the items with no project, drawn as a project', () => {
     expect(
       within(row).getByRole('button', { name: /^Status of Başkasının başlığı/ }).textContent,
     ).toContain('Done');
+    view.unmount();
+  });
+
+  test('many changed from the bar, met by a write of somebody else’s: the list’s pages are read again and it is sent over what is there', async () => {
+    const LATER = '2026-12-02T09:00:00.000Z';
+    let theirs = false;
+    const asked: ChangeWorkItemsRequest['changes'][] = [];
+    const view = await visit({
+      workItems: () =>
+        Promise.resolve(
+          page([
+            anItem(1, theirs ? { title: 'Başkasının başlığı', updatedAt: LATER } : {}),
+            anItem(2),
+          ]),
+        ),
+      changeWorkItems: (_workspace, { changes }) => {
+        asked.push(changes);
+        const first = asked.length === 1;
+        theirs = true;
+        return Promise.resolve({
+          results: changes.map(({ itemId }) =>
+            first && itemId === anItem(1).id
+              ? {
+                  itemId,
+                  outcome: 'refused' as const,
+                  error: { code: 'WORK_ITEM_CHANGED' as const, message: 'changed' },
+                }
+              : { itemId, outcome: 'changed' as const, updatedAt: LATER },
+          ),
+        });
+      },
+    });
+    rowOf(view, 'Item 1').focus();
+    await person().keyboard('{Control>}a{/Control}');
+    await settle();
+    const bar = view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Status' }));
+    await person().click(await view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    // A status is sent as the state it stands for; the second time only what was met, by the time of what is there now.
+    expect(
+      asked.map((changes) => changes.map(({ expectedUpdatedAt, set }) => [expectedUpdatedAt, set])),
+    ).toEqual([
+      [
+        [anItem(1).updatedAt, { state: 'done' }],
+        [anItem(2).updatedAt, { state: 'done' }],
+      ],
+      [[LATER, { state: 'done' }]],
+    ]);
     view.unmount();
   });
 

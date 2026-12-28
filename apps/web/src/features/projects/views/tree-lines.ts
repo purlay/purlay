@@ -23,7 +23,15 @@ import {
 } from '@purlay/types';
 import { hueOfTone, priorityHue, type Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
-import type { BlockedRefusal, Note, ProjectWork, WorkView } from './project-views';
+import {
+  noteLineKey,
+  noteLineOf,
+  refusalLineKey,
+  stageRefusalOf,
+  type NoteLine,
+  type RefusalLine,
+} from './note-lines';
+import type { ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
 /** A line that holds an item: a stage's heading or an item's row. */
@@ -50,26 +58,8 @@ export type Line =
       readonly depth?: number;
     }
   | { readonly kind: 'add-stage'; readonly key: string }
-  | {
-      readonly kind: 'refusal';
-      readonly key: string;
-      /** The item refused: a stage whose close was, or an item whose finish waits on open work (G2 design §3.1). */
-      readonly stage: SnapshotItem;
-      readonly words: string;
-      readonly more: string | undefined;
-      readonly blocked?: BlockedRefusal | undefined;
-    }
-  /**
-   * The note line under an item (D-458): a same-field conflict of a cell's save (spec §7.4), or another person's change to
-   * other fields said meanwhile, which the List says here instead of beside the title (#2026).
-   */
-  | {
-      readonly kind: 'note';
-      readonly key: string;
-      readonly item: SnapshotItem;
-      readonly words: string;
-      readonly conflict?: Note['conflict'];
-    };
+  | RefusalLine
+  | NoteLine;
 
 /**
  * What a group's pill draws before its words: its status's glyph, a person or a stage's flag, a priority's mark, a label's dot
@@ -332,64 +322,7 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
   return count;
 };
 
-const NOTE_LINE = 'note:';
-
-/** A note line's key: its item's, so a new note of the same item reuses the line (D-458). */
-export const noteLineKey = (itemId: string): string => `${NOTE_LINE}${itemId}`;
-
-/** Whether a line's key is a note line's. */
-export const isNoteLineKey = (key: string): boolean => key.startsWith(NOTE_LINE);
-
-/**
- * Of the lines' keys a List has measured, those of note lines whose note is gone (answered, dismissed, cleared by another
- * view): their heights are let go with them, so they do not pile up (D-458). Every other key is left alone.
- */
-export const goneNoteKeys = (
-  keys: Iterable<string>,
-  notes: Pick<ProjectWork, 'notes'>['notes'],
-): readonly string[] =>
-  [...keys].filter((key) => isNoteLineKey(key) && !notes.has(key.slice(NOTE_LINE.length)));
-
 type Notes = ProjectWork['notes'];
-
-/** A stage's line under its heading, while a refusal of it stands (G0a B2): a close refused, said with why. */
-const stageRefusalOf = (note: Note | undefined, stage: SnapshotItem): Line | null =>
-  note?.refused === true
-    ? {
-        kind: 'refusal',
-        key: `refusal:${stage.id}`,
-        stage,
-        words: note.words,
-        more: note.more,
-        blocked: note.blocked,
-      }
-    : null;
-
-/**
- * The line under an item, while its note stands: a finish refused over open blockers (G2 design §3.1); else a cell's save
- * another person's write of the same field beat (spec §7.4), or another person's change said meanwhile (D-458). A refusal of
- * any other kind is said beside the title.
- */
-const noteLineOf = (note: Note | undefined, item: SnapshotItem): Line | null => {
-  if (note === undefined) return null;
-  if (note.blocked !== undefined)
-    return {
-      kind: 'refusal',
-      key: `refusal:${item.id}`,
-      stage: item,
-      words: note.words,
-      more: note.more,
-      blocked: note.blocked,
-    };
-  if (note.refused && note.conflict === undefined) return null;
-  return {
-    kind: 'note',
-    key: noteLineKey(item.id),
-    item,
-    words: note.words,
-    conflict: note.conflict,
-  };
-};
 
 const pushNoteLine = (
   lines: Line[],
@@ -435,7 +368,7 @@ export const notedLines = (
     const under = next[at + 1];
     const had =
       (under?.kind === 'note' || under?.kind === 'refusal') &&
-      (under.key === noteLineKey(row.item.id) || under.key === `refusal:${row.item.id}`);
+      (under.key === noteLineKey(row.item.id) || under.key === refusalLineKey(row.item.id));
     const line = lineUnder(row, now);
     if (line === null) {
       if (had) next.splice(at + 1, 1);

@@ -20,6 +20,7 @@ import {
   type SnapshotItem,
   type WorkItem,
 } from '@purlay/types';
+import type { ProjectsApi } from '../../data/endpoints/projects';
 import type { Translate } from '../../i18n/types';
 import { NO_PROJECT_ID } from '../../router/project-addresses';
 import { useReducedMotion } from '../../ui/reduced-motion';
@@ -134,33 +135,40 @@ export const noProjectDetail = (
   };
 };
 
-/** Every item in no project, read page after page into one snapshot, in the order they were made (by id). */
+/** Every item in no project, read page after page, in the order they were made (by id). */
+const noProjectItems = async (
+  api: ProjectsApi,
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<SnapshotItem[]> => {
+  const items: SnapshotItem[] = [];
+  let before: string | undefined;
+  do {
+    const page = await api.workItems(
+      workspaceId,
+      {
+        project: 'none',
+        limit: PAGE_LIMIT.max,
+        ...(before === undefined ? {} : { before }),
+      },
+      signal,
+    );
+    items.push(...page.data.map(noProjectRow));
+    before = page.nextCursor ?? undefined;
+  } while (before !== undefined);
+  return items.toSorted((one, two) => (one.id < two.id ? -1 : one.id > two.id ? 1 : 0));
+};
+
+/** The items in no project as one snapshot. */
 export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const snapshot = useQuery({
     queryKey: projectSnapshotKey(workspace.id, NO_PROJECT_ID),
-    queryFn: async ({ signal }): Promise<ProjectSnapshot> => {
-      const items: SnapshotItem[] = [];
-      let before: string | undefined;
-      do {
-        const page = await api.workItems(
-          workspace.id,
-          {
-            project: 'none',
-            limit: PAGE_LIMIT.max,
-            ...(before === undefined ? {} : { before }),
-          },
-          signal,
-        );
-        items.push(...page.data.map(noProjectRow));
-        before = page.nextCursor ?? undefined;
-      } while (before !== undefined);
-      return {
-        projectId: NO_PROJECT_ID,
-        items: items.toSorted((one, two) => (one.id < two.id ? -1 : one.id > two.id ? 1 : 0)),
-      };
-    },
+    queryFn: async ({ signal }): Promise<ProjectSnapshot> => ({
+      projectId: NO_PROJECT_ID,
+      items: await noProjectItems(api, workspace.id, signal),
+    }),
     refetchOnWindowFocus: 'always',
   });
   useRefetchOnWindowFocus(snapshot.refetch);
@@ -185,6 +193,7 @@ export const useNoProjectChanges = (onMoveBack: (itemId: string) => void): Optim
         shape: noProjectRequest,
         draw: asHere,
         read: async (itemId) => asHere(await api.workItem(workspace.id, itemId)),
+        readAll: () => noProjectItems(api, workspace.id),
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);
         },

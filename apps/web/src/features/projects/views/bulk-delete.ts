@@ -1,39 +1,88 @@
 /**
  * Deleting the chosen items from the bulk bar, one way for the List and the Board (r3 M16, D-508): at once, into the trash, with one
  * toast that says how many went and one Undo that brings them all back. A sub-item goes with its chosen parent, not on its own,
- * since sent alone too it would be gone already and said as a failure; the deletes, and the Undo's restores, go at the server's
- * pace (`bulk-changes.ts`). What was refused is named with the first reason, the rest done all the same; what every item would
- * meet (no connection, a session that is over, a trash that is full) stops the run. One chosen item is deleted as one is anywhere (`use-delete-item.ts`).
+ * since asked for alone too it would be gone already and said as a failure. The deletes, and the Undo's restores, go together, five
+ * hundred in a request (D-511). What was refused is named with why, the rest done all the same; what every item would meet (no
+ * connection, a session that is over) stops the run. One chosen item is deleted as one is anywhere (`use-delete-item.ts`).
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { itemKeyOf, type RestoredWorkItem, type SnapshotItem } from '@purlay/types';
+import type { SnapshotItem } from '@purlay/types';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { whilePersonHere } from '../../../lib/page-person';
 import { useWorkspace } from '../../shell/workspace';
 import { focusFell } from '../item-fields';
 import { useLeaveItem } from '../item-leaving';
+import { sendMany, type ManyEnd } from '../many-items';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-under-way';
-import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
+import { useProjectsApi } from '../projects-api';
 import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
 import { useWorkToast } from '../parts/work-toast';
 import { useReadItemsAgain } from '../trash-acts';
-import { restoreOutcomeOf, type Deletion } from '../trash-outcome';
 import { useDeleteItem } from '../use-delete-item';
-import { deleteOutcomeOf } from '../delete-outcome';
-import { outermostChosen, stopsARun, useListed, usePacedRun } from './bulk-changes';
+import { outermostChosen } from './bulk-steps';
+import {
+  byReason,
+  inOneLine,
+  nextRunTag,
+  useDescribeRunFailure,
+  useKeyOf,
+  useListed,
+  useRunOfMany,
+  type LeftOut,
+} from './many-said';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** An item in the trash, with what puts it back. */
-interface Gone extends Deletion {
+interface Gone {
   readonly item: SnapshotItem;
+  readonly deletionId: string;
+  readonly subItems: number;
 }
 
 /** Whether the focus is the delete's to place once the items are gone: it fell to the page, or is still in the bar that goes. */
 export const focusWithBar = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-selection-bar]') != null;
 
-/** Each run says its progress and its end in one place. */
-let runs = 0;
+/** Nobody here knows of it: its request went out twice and no answer came. */
+const isUnsure = (end: ManyEnd<unknown>): boolean => end.kind === 'left' && end.asked;
+
+const isNotFound = (end: ManyEnd<unknown>): boolean =>
+  end.kind === 'refused' && codeOf(end.failure) === 'WORK_ITEM_NOT_FOUND';
+
+/** What became of each item a delete asked for. */
+interface Ended {
+  readonly gone: readonly Gone[];
+  /** Gone before this delete: by somebody else, or by the person themselves elsewhere. */
+  readonly already: readonly SnapshotItem[];
+  readonly unsure: readonly SnapshotItem[];
+  readonly left: readonly { readonly item: SnapshotItem; readonly failure: unknown }[];
+}
+
+const endedAs = (
+  items: readonly SnapshotItem[],
+  ends: readonly ManyEnd<{
+    readonly outcome: 'changed' | 'unchanged';
+    readonly deletionId: string;
+    readonly subItems: number;
+  }>[],
+): Ended => {
+  const gone: Gone[] = [];
+  const already: SnapshotItem[] = [];
+  const unsure: SnapshotItem[] = [];
+  const left: { item: SnapshotItem; failure: unknown }[] = [];
+  for (const [at, item] of items.entries()) {
+    const end = ends[at];
+    if (end === undefined) continue;
+    if (end.kind === 'done' && (end.answer.outcome === 'changed' || end.again)) {
+      const { deletionId, subItems } = end.answer;
+      gone.push({ item, deletionId, subItems });
+    } else if (end.kind === 'done' || isNotFound(end)) already.push(item);
+    else if (isUnsure(end)) unsure.push(item);
+    else left.push({ item, failure: end.failure });
+  }
+  return { gone, already, unsure, left };
+};
 
 /** Brings back what a run put in the trash, each as far as it can, and says it once. */
 const useRestoreMany = (
@@ -43,43 +92,35 @@ const useRestoreMany = (
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const readAgain = useReadItemsAgain();
-  const describe = useDescribeWorkFailure();
+  const describe = useDescribeRunFailure();
   const { show } = useWorkToast();
   const listed = useListed();
-  const run = usePacedRun();
+  const run = useRunOfMany();
   return async (gone, tag) => {
-    const back: RestoredWorkItem[] = [];
-    /** Asked, the answer lost and the item not read either: named apart, as nobody here knows. */
-    const unsure: Gone[] = [];
-    const reasons: string[] = [];
-    const taken = await run(
-      gone,
-      async (each) => {
-        const outcome = await restoreOutcomeOf(api, workspace.id, each);
-        if (outcome.state === 'done') {
-          back.push(outcome.answer);
-          return true;
-        }
-        if (outcome.state === 'notThere') {
-          reasons.push(t('projects.trash.notThere'));
-          return false;
-        }
-        if (outcome.state === 'unsure') unsure.push(each);
-        reasons.push(describe(outcome.failure));
-        return outcome.state === 'unsure' || stopsARun(outcome.failure) ? 'stop' : false;
-      },
-      { doing: 'restore', tag },
+    const here = whilePersonHere();
+    const { end: ends } = await run(
+      (onProgress) =>
+        sendMany(gone, {
+          here,
+          onProgress,
+          send: (part) =>
+            api.restoreWorkItems(workspace.id, {
+              deletions: part.map(({ item, deletionId }) => ({ itemId: item.id, deletionId })),
+            }),
+        }),
+      { total: gone.length, tag, doing: 'restore' },
     );
-    const left = gone.filter((each, at) => taken[at] !== true && !unsure.includes(each));
-    const named = (some: readonly Gone[]): string => listed(some.map((each) => keyOf(each.item)));
+    const back = ends.flatMap((end) => (end.kind === 'done' ? [end.answer] : []));
     const dropped = back.reduce((sum, each) => sum + each.linksDropped, 0);
-    const detail = [
-      dropped === 0 ? null : t('projects.trash.linksDropped', { count: dropped }),
-      unsure.length === 0 ? null : t('projects.trash.restoreUnsureOf', { items: named(unsure) }),
-      left.length === 0
-        ? null
-        : t('projects.trash.notRestored', { items: named(left), reason: reasons[0] ?? '' }),
-    ].filter((line) => line !== null);
+    const unsure = gone.flatMap(({ item }, at) =>
+      ends[at] !== undefined && isUnsure(ends[at]) ? [keyOf(item)] : [],
+    );
+    const left = gone.flatMap(({ item }, at): LeftOut[] => {
+      const end = ends[at];
+      if (end === undefined || end.kind === 'done' || isUnsure(end)) return [];
+      const reason = isNotFound(end) ? t('projects.trash.notThere') : describe(end.failure);
+      return [{ key: keyOf(item), reason }];
+    });
     show({
       tag,
       ...(back.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
@@ -87,9 +128,15 @@ const useRestoreMany = (
         back.length === 0
           ? t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.trash.noneRestored')
           : t('projects.trash.restoredMany', { count: back.length }),
-      ...(detail.length === 0 ? {} : { detail: detail.join('. ') }),
+      ...inOneLine([
+        dropped === 0 ? null : t('projects.trash.linksDropped', { count: dropped }),
+        unsure.length === 0 ? null : t('projects.trash.restoreUnsureOf', { items: listed(unsure) }),
+        ...[...byReason(left)].map(([reason, keys]) =>
+          t('projects.trash.notRestored', { items: listed(keys), reason }),
+        ),
+      ]),
     });
-    await readAgain();
+    if (here()) await readAgain();
   };
 };
 
@@ -103,13 +150,13 @@ export const useBulkDelete = (
   const api = useProjectsApi();
   const client = useQueryClient();
   const readAgain = useReadItemsAgain();
-  const describe = useDescribeWorkFailure();
+  const describe = useDescribeRunFailure();
   const { show } = useWorkToast();
   const listed = useListed();
-  const run = usePacedRun();
+  const run = useRunOfMany();
   const deleteOne = useDeleteItem(work, focusItem);
   const leave = useLeaveItem(work, focusItem);
-  const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
+  const keyOf = useKeyOf(work.project);
   const restoreMany = useRestoreMany(keyOf);
   /** What the toast says first: what was deleted, else what somebody else had, else that nothing was, as far as is known. */
   const headline = (moved: number, already: number, unsure: number): string => {
@@ -135,66 +182,44 @@ export const useBulkDelete = (
       await deleteOne(only);
       return;
     }
-    runs += 1;
-    const tag = `trash:${String(runs)}`;
+    const tag = nextRunTag('trash');
+    const here = whilePersonHere();
     const going = under(items);
     for (const row of going) startItemMove(client, from, row.id, { state: 'deleting', row });
-    const gone: Gone[] = [];
-    let already = 0;
-    /** Sent, the answer lost and the trash out of reach: named apart, as nobody here knows. */
-    const unsure: SnapshotItem[] = [];
-    const refusals: { readonly failure: unknown; readonly item: SnapshotItem }[] = [];
-    const taken = await run(
-      items,
-      async (item) => {
-        const outcome = await deleteOutcomeOf(api, workspace.id, item.id);
-        if (outcome.state === 'moved') {
-          if (outcome.deleted !== null)
-            gone.push({ item, itemId: item.id, title: item.title, ...outcome.deleted });
-          return true;
-        }
-        if (outcome.state === 'already') {
-          already += 1;
-          return true;
-        }
-        const { failure } = outcome;
-        if (outcome.state === 'unsure') unsure.push(item);
-        refusals.push({ failure, item });
-        return outcome.state === 'unsure' || stopsARun(failure) || codeOf(failure) === 'TRASH_LIMIT'
-          ? 'stop'
-          : false;
-      },
-      { doing: 'delete', tag },
+    const { end: ends } = await run(
+      (onProgress) =>
+        sendMany(items, {
+          here,
+          onProgress,
+          send: (part) =>
+            api.deleteWorkItems(workspace.id, { itemIds: part.map((item) => item.id) }),
+        }),
+      { total: items.length, tag, doing: 'delete' },
     );
-    const left = items.filter((item, at) => taken[at] !== true && !unsure.includes(item));
+    const { gone, already, unsure, left } = endedAs(items, ends);
+    const notMoved = left.map(({ item, failure }) => ({
+      key: keyOf(item),
+      reason: deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
+    }));
     const subItems = gone.reduce((sum, each) => sum + each.subItems, 0);
-    const [refused] = refusals;
-    const moved = taken.filter(Boolean).length - already;
-    const detail = [
-      subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
-      unsure.length === 0
-        ? null
-        : t('projects.trash.unsureOf', { items: listed(unsure.map(keyOf)) }),
-      already === 0 || moved === 0 ? null : t('projects.trash.alreadyMany', { count: already }),
-      refused === undefined || left.length === 0
-        ? null
-        : t('projects.trash.notMoved', {
-            items: listed(left.map(keyOf)),
-            reason: deleteRefusalWords(
-              t,
-              describe,
-              refused.failure,
-              work.project,
-              refused.item,
-              linksOf(work),
-            ),
-          }),
-    ].filter((line) => line !== null);
     show({
       tag,
-      ...(moved + already === 0 ? { tone: 'error' as const } : { glyph: 'trash' as const }),
-      message: headline(moved, already, unsure.length),
-      ...(detail.length === 0 ? {} : { detail: detail.join('. ') }),
+      ...(gone.length + already.length === 0
+        ? { tone: 'error' as const }
+        : { glyph: 'trash' as const }),
+      message: headline(gone.length, already.length, unsure.length),
+      ...inOneLine([
+        subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
+        unsure.length === 0
+          ? null
+          : t('projects.trash.unsureOf', { items: listed(unsure.map(keyOf)) }),
+        already.length === 0 || gone.length === 0
+          ? null
+          : t('projects.trash.alreadyMany', { count: already.length }),
+        ...[...byReason(notMoved)].map(([reason, keys]) =>
+          t('projects.trash.notMoved', { items: listed(keys), reason }),
+        ),
+      ]),
       ...(gone.length === 0
         ? {}
         : {
@@ -204,8 +229,10 @@ export const useBulkDelete = (
             },
           }),
     });
-    leave(under(items.filter((_, at) => taken[at] === true)));
-    await readAgain();
+    if (here()) {
+      leave(under([...gone.map((each) => each.item), ...already]));
+      await readAgain();
+    }
     for (const row of going) settleItemMove(client, from, row.id, null);
   };
 };

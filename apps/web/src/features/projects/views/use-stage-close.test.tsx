@@ -60,6 +60,9 @@ const FIVE = [
 /** The first stage and the items under it as they stood, with the next stage. */
 const PLAN_AS_IT_STOOD = ['Plan', 'Sıra 1', 'Sıra 2', 'Sıra 3', 'Sıra 4', 'Sıra 5', 'Hazırlık'];
 
+/** What the server answers a move that would take a branch too deep. */
+const TOO_DEEP = new ApiError(409, 'DEPTH_LIMIT', 'Too deep.');
+
 /** What the server answers a move under an item it does not have, or will not have the moved one under. */
 const PARENT_GONE = new ApiError(400, 'VALIDATION_FAILED', 'Refused.', {
   parentId: 'Choose an item of the same project.',
@@ -152,13 +155,13 @@ describe('a stage closed with its rest moved to the next', () => {
     const world = await open({
       items: FIVE,
       arrives: firstIsLate,
-      refuse: (itemId) => itemId === id(21),
+      refuse: (itemId) => itemId === id(21) && TOO_DEEP,
     });
     await moveRestAndClose(world);
     expect(statusesOf(world, PLAN)).toEqual([]);
     expect(world.view.queryByText('Closed Plan')).toBeNull();
     expect(world.view.getByText('Moved 3 items to Hazırlık')).toBeDefined();
-    expect(world.view.getByText('Not changed: IZM-21')).toBeDefined();
+    expect(world.view.getByText('Not changed: IZM-21 (it would be too deep there)')).toBeDefined();
     expect(drawn(world)).toEqual([
       'Plan',
       'Sıra 2',
@@ -192,7 +195,9 @@ describe('a stage closed with its rest moved to the next', () => {
     const sentBefore = world.updated.length;
     await undo(world);
     expect(world.updated.slice(sentBefore).map((each) => each.itemId)).not.toContain(id(21));
-    expect(world.view.getByText('Not put back: IZM-21')).toBeDefined();
+    expect(
+      world.view.getByText('Not put back: IZM-21 (somebody changed it meanwhile)'),
+    ).toBeDefined();
     // Sıra 2 is under Açılış, which is folded.
     expect(drawn(world)).toEqual([
       'Plan',
@@ -277,7 +282,9 @@ describe('a stage closed with its rest moved to the next', () => {
       id(23),
       id(24),
     ]);
-    expect(world.view.getByText('Not put back: IZM-21')).toBeDefined();
+    expect(
+      world.view.getByText('Not put back: IZM-21 (somebody changed it meanwhile)'),
+    ).toBeDefined();
     await leave(world);
   });
 
@@ -300,20 +307,23 @@ describe('a stage closed with its rest moved to the next', () => {
     await leave(world);
   });
 
-  test('a lost connection stops the run: the rest is not tried, and is said once with the reason', async () => {
+  test('a lost connection is asked over once, then said once: nobody knows of the items, and the stage stays open', async () => {
     const world = await open({
       items: FIVE,
-      refuse: (itemId) => itemId !== id(20) && new ApiError(0, 'NETWORK', 'No answer.'),
+      refuse: () => new ApiError(0, 'NETWORK', 'No answer.'),
     });
+    const before = drawn(world);
     await moveRestAndClose(world);
-    expect(world.updated.map((each) => each.itemId)).toEqual([id(20), id(21)]);
-    expect(world.view.getByText('Moved 1 item to Hazırlık')).toBeDefined();
+    expect(world.manyRequests).toEqual([4, 4]);
+    expect(statusesOf(world, PLAN)).toEqual([]);
+    expect(world.view.getByText('The connection was lost')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-21, IZM-23, and IZM-24. Check your connection and try again.',
+        'No answer came for IZM-20, IZM-21, IZM-23, and 1 more, which may have been changed. Check your connection and try again.',
       ),
     ).toBeDefined();
-    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
+    expect(world.view.queryAllByRole('alert')).toHaveLength(1);
+    expect(drawn(world)).toEqual(before);
     await leave(world);
   });
 
@@ -328,11 +338,12 @@ describe('a stage closed with its rest moved to the next', () => {
     lost = true;
     const sentBefore = world.updated.length;
     await undo(world);
-    expect(world.updated.slice(sentBefore).map((each) => each.itemId)).toEqual([PLAN, id(20)]);
-    expect(world.view.getByText('Nothing was put back')).toBeDefined();
+    expect(world.updated[sentBefore]?.itemId).toBe(PLAN);
+    expect(world.manyRequests).toEqual([4, 4, 4]);
+    expect(world.view.getByText('The connection was lost')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-20, IZM-21, IZM-23, and 1 more. Check your connection and try again.',
+        'No answer came for IZM-20, IZM-21, IZM-23, and 1 more, which may have been put back. Check your connection and try again.',
       ),
     ).toBeDefined();
     expect(world.view.queryAllByRole('alert')).toHaveLength(1);
@@ -357,7 +368,7 @@ describe('a stage closed with its rest moved to the next', () => {
     });
     deleted = true;
     await moveRestAndClose(world);
-    expect(world.updated.map((each) => each.itemId)).toEqual([id(20)]);
+    expect(world.manyRequests).toEqual([4]);
     expect(world.view.getByText('Nothing was changed')).toBeDefined();
     expect(
       world.view.getByText(
@@ -375,7 +386,7 @@ describe('a stage closed with its rest moved to the next', () => {
     });
     await moveRestAndClose(world);
     expect(world.view.getByText('Moved 3 items to Hazırlık')).toBeDefined();
-    expect(world.view.getByText('Not changed: IZM-21')).toBeDefined();
+    expect(world.view.getByText('Not changed: IZM-21 (it can’t go there)')).toBeDefined();
     await leave(world);
   });
 

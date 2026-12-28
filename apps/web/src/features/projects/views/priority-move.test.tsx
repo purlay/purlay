@@ -23,6 +23,7 @@ const WORK: ProjectWork = {
   movingBack: new Set(),
   changes: {
     change: () => new Promise(() => undefined),
+    changeMany: () => new Promise(() => undefined),
     write: () => new Promise(() => undefined),
   },
   blockedBy: new Map(),
@@ -44,6 +45,7 @@ describe('a priority asked of a card', () => {
         changed.push(asked);
       },
       movedBack: () => undefined,
+      noteRefused: () => undefined,
       dismissNote: () => undefined,
       focusItem: { current: null },
     };

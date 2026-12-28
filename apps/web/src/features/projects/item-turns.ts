@@ -8,10 +8,15 @@ import type { ChangedWorkItem, UpdateWorkItemRequest } from '@purlay/types';
 export type UnguardedRequest = Omit<UpdateWorkItemRequest, 'expectedUpdatedAt'>;
 
 export interface ItemTurns {
-  /** Run at once when nothing of the item's is in flight, so a request leaves in the turn of the click; else after it. */
-  readonly inTurn: <T>(itemId: string, run: () => Promise<T>) => Promise<T>;
+  /**
+   * Run at once when nothing of the items' is in flight, so a request leaves in the turn of the click; else once all of it is
+   * answered. Many items take their places together, in the call, so two runs over the same ones never wait on each other.
+   */
+  readonly inTurn: <T>(itemIds: readonly string[], run: () => Promise<T>) => Promise<T>;
   /** The `updatedAt` to send against: what the person saw, carried on by their own writes since. */
   readonly expectedAt: (itemId: string, seen: string) => string;
+  /** The person's own write, guarded by `against`, left the item at `at`: for one not sent here, one of many in a request. */
+  readonly wrote: (itemId: string, against: string, at: string) => void;
   /**
    * Sends a change, guarded by `against` where given. Only a guarded one the server accepted turned `against` into its
    * answer's time for certain: an unguarded one may have landed over somebody else's write, and is carried on by nothing.
@@ -36,16 +41,17 @@ export const itemTurns = (
     ownWrites.set(itemId, writes);
   };
   return {
-    inTurn: <T>(itemId: string, run: () => Promise<T>): Promise<T> => {
-      const previous = queues.get(itemId);
-      const queued = previous === undefined ? run() : previous.then(run, run);
+    inTurn: <T>(itemIds: readonly string[], run: () => Promise<T>): Promise<T> => {
+      const before = itemIds.flatMap((itemId) => queues.get(itemId) ?? []);
+      const queued = before.length === 0 ? run() : Promise.allSettled(before).then(run);
       const over = (): void => {
-        if (queues.get(itemId) === queued) queues.delete(itemId);
+        for (const itemId of itemIds) if (queues.get(itemId) === queued) queues.delete(itemId);
       };
-      queues.set(itemId, queued);
+      for (const itemId of itemIds) queues.set(itemId, queued);
       void queued.then(over, over);
       return queued;
     },
+    wrote,
     expectedAt: (itemId: string, seen: string): string => {
       const writes = ownWrites.get(itemId);
       let at = seen;

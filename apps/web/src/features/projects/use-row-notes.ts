@@ -57,7 +57,8 @@ export const useRowNotes = ({
       setNotes((was) => new Map(was).set(itemId, note));
       if (offline) offlineNotes.current.add(itemId);
       // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
-      if (!note.refused) say(note.more === undefined ? note.words : `${note.words} ${note.more}`);
+      if (!note.refused && note.said !== true)
+        say(note.more === undefined ? note.words : `${note.words} ${note.more}`);
       // A refused finish over a blocker, and a conflict that waits on the person's Use mine, stay until dismissed or the row
       // changes again (G2 design §3.1, spec §7.4).
       if (note.blocked !== undefined || note.conflict !== undefined) return;

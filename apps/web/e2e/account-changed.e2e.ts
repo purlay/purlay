@@ -3,13 +3,20 @@
  * tab, what this one still asks for is refused, not taken as theirs, and the page becomes the other account's.
  */
 import type { Page } from '@playwright/test';
-import type { ProjectViews, SnapshotItem } from '@purlay/types';
+import {
+  WORK_ITEMS_PER_REQUEST_MAX,
+  type ProjectViews,
+  type SnapshotItem,
+  type WorkItem,
+} from '@purlay/types';
 import { expect, test } from './fixtures';
 import {
   addItem,
+  copiesOf,
   itemRow,
   makeProject,
   projectReady,
+  stageRow,
   saveViews,
   snapshotOf,
   type MadeProject,
@@ -120,10 +127,19 @@ test.describe('after somebody else signed in in another tab', () => {
   });
 
   /** A project of Dogancan's that Alice leads, so whatever is asked for in it she may do too. */
-  const sharedProject = async (
-    { api, tenant }: { readonly api: (persona: Persona) => ApiClient; readonly tenant: Tenant },
-    items: number,
-  ): Promise<MadeProject & { readonly held: () => Promise<readonly SnapshotItem[]> }> => {
+  const sharedProject = async ({
+    api,
+    tenant,
+  }: {
+    readonly api: (persona: Persona) => ApiClient;
+    readonly tenant: Tenant;
+  }): Promise<
+    MadeProject & {
+      /** Its one task, `Görev 01`. */
+      readonly task: WorkItem;
+      readonly held: () => Promise<readonly SnapshotItem[]>;
+    }
+  > => {
     const client = api('dogancan');
     const made = await makeProject(
       client,
@@ -133,17 +149,12 @@ test.describe('after somebody else signed in in another tab', () => {
         leadId: tenant.userIds.alice,
       },
     );
-    const parentId = made.stages[0]?.id;
-    for (let n = 1; n <= items; n += 1)
-      await addItem(
-        client,
-        tenant.workspaceId,
-        made.detail.id,
-        `Görev ${String(n).padStart(2, '0')}`,
-        { parentId },
-      );
+    const task = await addItem(client, tenant.workspaceId, made.detail.id, 'Görev 01', {
+      parentId: made.stages[0]?.id,
+    });
     return {
       ...made,
+      task,
       held: async () =>
         (await snapshotOf(api('alice'), tenant.workspaceId, made.detail.id)).filter(({ title }) =>
           title.startsWith('Görev '),
@@ -161,23 +172,22 @@ test.describe('after somebody else signed in in another tab', () => {
     signIn,
     api,
     tenant,
+    world,
   }) => {
     test.setTimeout(60_000);
-    const made = await sharedProject({ api, tenant }, 25);
+    const made = await sharedProject({ api, tenant });
+    // One more request than one holds.
+    copiesOf(world.database, made.task, WORK_ITEMS_PER_REQUEST_MAX, 'Görev ', 2);
     await signIn();
-    // The first ten are taken as Dogancan's; their answers come once Alice has signed in.
+    // The first request is taken as Dogancan's; its answer comes once Alice has signed in.
     let asked = 0;
     let signedIn = (): void => undefined;
     const aliceSignedIn = new Promise<void>((resolve) => {
       signedIn = resolve;
     });
-    await page.route('**/work-items/*', async (route) => {
-      if (route.request().method() !== 'PATCH') {
-        await route.fallback();
-        return;
-      }
+    await page.route('**/work-items/changes', async (route) => {
       asked += 1;
-      if (asked > 10) {
+      if (asked > 1) {
         await route.fallback();
         return;
       }
@@ -188,24 +198,28 @@ test.describe('after somebody else signed in in another tab', () => {
     await page.clock.install();
     let refused = 0;
     page.on('response', (response) => {
-      if (response.request().method() === 'PATCH' && response.status() === 401) refused += 1;
+      if (response.url().endsWith('/work-items/changes') && response.status() === 401) refused += 1;
     });
     await page.goto(made.path);
     await projectReady(page, made.detail.name);
+    // So long a List opens with its stages closed.
+    await stageRow(page, 'Plan').getByRole('button', { name: /^Plan/ }).click();
     await itemRow(page, 'Görev 01').focus();
     await page.keyboard.press('ControlOrMeta+a');
     await setUrgent(page);
-    await expect.poll(async () => (await made.held()).filter(isUrgent).length).toBe(10);
+    await expect
+      .poll(async () => (await made.held()).filter(isUrgent).length)
+      .toBe(WORK_ITEMS_PER_REQUEST_MAX);
     await signIn('alice');
     signedIn();
     await becomesTheirs(page);
     await projectReady(page, made.detail.name);
-    await expect.poll(() => refused).toBe(10);
-    // The run hears its refusals and ends; a notice of its own would stand for six seconds and more.
+    await expect.poll(() => refused).toBe(1);
+    // The run hears its refusal and ends; a notice of its own would stand for six seconds and more.
     await page.clock.runFor(1_000);
-    expect(await page.getByText(/^Priority set to Urgent|^Remaining:/).count()).toBe(0);
-    expect(asked).toBe(20);
-    expect((await made.held()).filter(isUrgent)).toHaveLength(10);
+    expect(await page.getByText(/^Priority set to Urgent|^Remaining:|^Changing/).count()).toBe(0);
+    expect(asked).toBe(2);
+    expect((await made.held()).filter(isUrgent)).toHaveLength(WORK_ITEMS_PER_REQUEST_MAX);
   });
 
   test('a view’s delete still offering its Undo is not made as theirs', async ({
@@ -215,7 +229,7 @@ test.describe('after somebody else signed in in another tab', () => {
     tenant,
   }) => {
     test.setTimeout(60_000);
-    const made = await sharedProject({ api, tenant }, 1);
+    const made = await sharedProject({ api, tenant });
     const [view] = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 1);
     if (view === undefined) throw new Error('no view was made');
     await page.clock.install();

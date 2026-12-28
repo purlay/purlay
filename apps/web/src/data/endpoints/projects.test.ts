@@ -4,14 +4,17 @@
  */
 import { describe, expect, test } from 'bun:test';
 import type {
+  ChangedWorkItems,
   CreateProjectFieldRequest,
   DashboardItemPage,
+  DeletedWorkItems,
   Project,
   ProjectField,
   ProjectFieldOption,
   ProjectOverview,
   ProjectSnapshot,
   ProjectViewsReceived,
+  RestoredWorkItems,
   SavedViewReceived,
   WorkItem,
 } from '@purlay/types';
@@ -520,6 +523,57 @@ describe('the projects endpoints', () => {
       `GET ${w}/work-items/${ITEM}/follow undefined`,
       `PUT ${w}/work-items/${ITEM}/follow undefined`,
       `DELETE ${w}/work-items/${ITEM}/follow undefined`,
+    ]);
+  });
+});
+
+describe('many work items in one request (D-511)', () => {
+  test('each run has its own path, its body goes as it is, and its answer is read item by item', async () => {
+    const at = '2026-09-09T08:00:00.000Z';
+    const refused = {
+      itemId: ID,
+      outcome: 'refused',
+      error: { code: 'WORK_ITEM_NOT_FOUND', message: 'gone' },
+    } as const;
+    const w = `/api/workspaces/${ID}`;
+
+    const changed: ChangedWorkItems = {
+      results: [{ itemId: ITEM, outcome: 'changed', updatedAt: at }, refused],
+    };
+    const changing = harness(changed);
+    const changes = [{ itemId: ITEM, expectedUpdatedAt: at, set: { assigneeId: null } }];
+    expect(await changing.api.changeWorkItems(ID, { changes })).toEqual(changed);
+    expect(changing.calls).toEqual([
+      { method: 'POST', url: `${w}/work-items/changes`, body: { changes } },
+    ]);
+
+    const deleted: DeletedWorkItems = {
+      results: [{ itemId: ITEM, outcome: 'changed', deletionId: ID, subItems: 2 }, refused],
+    };
+    const deleting = harness(deleted);
+    expect(await deleting.api.deleteWorkItems(ID, { itemIds: [ITEM, ID] })).toEqual(deleted);
+    expect(deleting.calls).toEqual([
+      { method: 'POST', url: `${w}/work-items/deletions`, body: { itemIds: [ITEM, ID] } },
+    ]);
+
+    const restored: RestoredWorkItems = {
+      results: [
+        {
+          itemId: ITEM,
+          outcome: 'changed',
+          updatedAt: at,
+          restored: 3,
+          movedToTop: false,
+          linksDropped: 0,
+        },
+        refused,
+      ],
+    };
+    const restoring = harness(restored);
+    const deletions = [{ itemId: ITEM, deletionId: ID }];
+    expect(await restoring.api.restoreWorkItems(ID, { deletions })).toEqual(restored);
+    expect(restoring.calls).toEqual([
+      { method: 'POST', url: `${w}/trash/restorations`, body: { deletions } },
     ]);
   });
 });

@@ -24,9 +24,10 @@ import { useWorkspace } from '../../shell/workspace';
 import { shortDay } from '../health-words';
 import { useProjectsApi } from '../projects-api';
 import { useWorkToast } from '../parts/work-toast';
-import { sessionOver, useListed, usePacedRun } from '../views/bulk-changes';
+import { useLeftOut, useListed } from '../views/many-said';
 import { SECTION_KEYS, sectionOf, sectionsOf, type SectionKey } from './model';
 import type { MyWorkMoves, MyWorkRead, RowProject } from './my-work-data';
+import { sessionOver, usePacedRun } from './paced-run';
 
 export interface MyWorkBulk {
   /** Each resolves with the ids that could not be changed: what the bar keeps chosen for Retry. */
@@ -88,6 +89,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
 
   const listed = useListed();
+  const leftOut = useLeftOut();
 
   /** An item drawn as `patch` makes it, or taken off the list (`null`); the read at the run's end settles it. */
   const patchItem = useCallback(
@@ -182,24 +184,13 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       readonly some: (done: number, count: number, failed: number) => string;
       readonly undo: () => void;
     }): void => {
-      // Grouped by reason, so a request of a hundred refused for one reason says it once.
-      const byReason = new Map<string, string[]>();
-      for (const each of [...refused, ...failed])
-        byReason.set(each.reason, [
-          ...(byReason.get(each.reason) ?? []),
-          latest.current.name(each.item),
-        ]);
-      const names = [...byReason].map(([reason, keys]) =>
-        t('projects.bulk.refusedOne', { key: listed(keys), reason }),
+      const names = leftOut(
+        [...refused, ...failed].map(({ item, reason }) => ({
+          key: latest.current.name(item),
+          reason,
+        })),
       );
-      const detail =
-        names.length === 0
-          ? {}
-          : {
-              detail: t('projects.bulk.refused', {
-                items: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names),
-              }),
-            };
+      const detail = names === null ? {} : { detail: t('projects.bulk.refused', { items: names }) };
       if (done === 0) {
         show({ tag, tone: 'error', message: t('projects.bulk.noneChanged'), ...detail });
         return;
@@ -207,13 +198,13 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       show({
         tag,
         glyph: 'check',
-        message: names.length === 0 ? all(done) : some(done, total, total - done),
+        message: names === null ? all(done) : some(done, total, total - done),
         ...detail,
         actionLabel: t('projects.board.undo'),
         onAction: undo,
       });
     },
-    [show, t, listed, locale],
+    [show, t, leftOut],
   );
 
   // Each run's toast tag: its words, then an Undo's failure, in one place.

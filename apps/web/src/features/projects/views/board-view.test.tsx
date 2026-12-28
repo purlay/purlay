@@ -203,6 +203,7 @@ const draw = async (
     // The Board changes items through the screen's `actions.change`, never through these directly.
     changes: {
       change: () => new Promise(() => undefined),
+      changeMany: () => new Promise(() => undefined),
       write: () => new Promise(() => undefined),
     },
     blockedBy: new Map(),
@@ -224,6 +225,7 @@ const draw = async (
     movedBack: (itemId) => {
       movedBack.push(itemId);
     },
+    noteRefused: () => undefined,
     dismissNote: (itemId) => {
       dismissed.push(itemId);
     },

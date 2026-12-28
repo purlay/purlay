@@ -229,6 +229,7 @@ const Harness = ({
     finishAnyway: () => undefined,
     change: () => undefined,
     movedBack: () => undefined,
+    noteRefused: () => undefined,
     dismissNote: () => undefined,
     focusItem: {
       current: (itemId) => {

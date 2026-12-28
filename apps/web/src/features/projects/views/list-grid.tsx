@@ -9,8 +9,11 @@ import { treeStep } from './list-moves';
 import type { ListRowParts } from './list-row-parts';
 import { drawRow } from './list-rows';
 import { headingAt } from './sticky-group';
-import { keyOfLine } from './tree-lines';
+import { keyOfLine, type Line } from './tree-lines';
 import type { ListColumns } from './use-list-columns';
+
+/** The lines a note puts under a row and takes away again: the rows in sight do not move for them. */
+const isNoteOrRefusal = (line: Line): boolean => line.kind === 'note' || line.kind === 'refusal';
 
 export const ListGrid = ({
   label,
@@ -112,6 +115,7 @@ export const ListGrid = ({
         fit
         handle={parts.handle}
         rowKey={keyOfLine}
+        isAside={isNoteOrRefusal}
         // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
         cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
         moveFrom={(key, at) => {

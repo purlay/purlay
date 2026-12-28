@@ -50,12 +50,23 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
 - **A request that can never pass is not told to wait.** When its facts are more than the workspace may queue in a minute, or may ever
   have waiting, it is refused as too much (`413 PAYLOAD_TOO_LARGE`), with no time to come back. It is not cut into parts by the server:
   which of the items were done would then depend on a limit nobody sees. The limit itself is the same for one request as for many.
-- **Many facts leave room for one.** They fill four fifths of a workspace's backlog for a module at the most (`OUTBOX_MANY_SHARE`); the
-  rest is for single changes. A backlog is a workspace's own: another workspace's facts have places of their own and their turn in every
-  batch (D-288).
+- **Many facts leave room for one, as far as one request can see.** A request is refused when its facts would take a workspace's backlog
+  for a module past four fifths (`OUTBOX_MANY_SHARE`); the rest is for single changes. The count is what the request finds written, so
+  the share is soft, as the limit itself is: requests under way at once do not see each other's facts. Three of 500 sent together with
+  3,500 waiting filled a backlog of 5,000, and a single change was then answered `503` until the worker had taken some. A backlog is a
+  workspace's own: another workspace's facts have places of their own and their turn in every batch (D-288).
 - **It costs what it is.** A request costs one write for each 25 items begun (`WORK_ITEMS_PER_WRITE`), so 500 cost 20 of the 60 a person
   may make at once: a change and its Undo pass together, and a loop of them does not. The body of a change may be 500,000 bytes
   (`WORK_ITEM_CHANGES_BODY_MAX_BYTES`), the one JSON body of a client's longer than a message, matched by its path at the edge (D-80).
+
+- **The web shows it before it is answered** (`many-changes.ts`), and never puts it over somebody else's write. Each item is sent with
+  the `updatedAt` the person saw. Those refused as changed since are read once and sent once more, where the other person touched other
+  fields; where it is the same field, theirs stays and the item is named. A lost answer is asked for by the same request once more, and
+  if that is lost too the items are said to be unknown, not unchanged. What is refused is said in one toast, and noted beside each item
+  as after a change of it alone: finishing over open work is still offered item by item, each by a request of its own with its reason
+  (D-378), since a request for many takes no reason. There is no pace of the web's own. A server an update has not
+  reached yet has none of the three routes: the person is told to try again, and nothing falls back to one request an item. My work and
+  the closing of a stage still send one request an item, until each is moved over.
 
 **Rejected.**
 

@@ -6,8 +6,18 @@
  * Each test makes its own project through the API, and every claim of the page is held against the server's snapshot.
  */
 import type { Locator, Page } from '@playwright/test';
+import { WORK_ITEMS_PER_REQUEST_MAX } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
+import {
+  addItem,
+  copiesOf,
+  itemRow,
+  keyOf,
+  makeProject,
+  projectReady,
+  snapshotOf,
+  stageRow,
+} from './projects-world';
 import { WEBKIT_TAB, isNarrow, onEngine, uniqueName } from './support';
 
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
@@ -505,10 +515,11 @@ test.describe('a long change from the bar (M9)', () => {
 
   test('shows how far it is, asks before the page is left, and goes on to the end when another screen is opened', async ({
     newcomer,
+    world,
   }) => {
     test.setTimeout(120_000);
     // A person of this test alone, in a workspace of their own: the run below is held to the real write budget, which is
-    // per person (`WRITE_BUDGET`, sixty at once, then ten a second), and the seeded people are every parallel test's at once.
+    // per person (`WRITE_BUDGET`), and the seeded people are every parallel test's at once.
     const person = await newcomer('long-bar');
     const owner = person.api;
     const workspace = await owner.post<{ id: string; slug: string }>('/api/workspaces', {
@@ -521,25 +532,41 @@ test.describe('a long change from the bar (M9)', () => {
     await makeProject(owner, workspace, elsewhere);
     const [plan] = made.stages;
     if (plan === undefined) throw new Error('no stages');
-    const count = 25;
-    // With the workspace and the two projects, 28 writes of the burst's 60: the page's run, ten a second, has the rest.
-    for (let at = 1; at <= count; at += 1) {
-      await addItem(owner, workspace.id, made.detail.id, `Toplu ${String(at).padStart(2, '0')}`, {
-        parentId: plan.id,
-      });
-    }
+    const task = await addItem(owner, workspace.id, made.detail.id, 'Toplu 01', {
+      parentId: plan.id,
+    });
+    // One more than a request holds, so the run is two requests and says how far it is between them.
+    copiesOf(world.database, task, WORK_ITEMS_PER_REQUEST_MAX, 'Toplu ', 2);
+    const count = WORK_ITEMS_PER_REQUEST_MAX + 1;
     const waiting = made.detail.statuses.find((status) => status.name === 'Waiting');
     if (waiting === undefined) throw new Error('no Waiting status');
     const page = await person.page();
+    // The second request waits until the other screen is open, so all that is looked at here is mid-run.
+    let asked = 0;
+    let goOn = (): void => undefined;
+    const elsewhereOpen = new Promise<void>((resolve) => {
+      goOn = resolve;
+    });
+    await page.route('**/work-items/changes', async (route) => {
+      asked += 1;
+      if (asked > 1) await elsewhereOpen;
+      await route.fallback();
+    });
     await page.goto(made.path);
     await projectReady(page, name);
+    // So long a List opens with its stages closed.
+    await stageRow(page, plan.title).getByRole('button', { name: /^Plan/ }).click();
     await itemRow(page, 'Toplu 01').focus();
     await page.keyboard.press('ControlOrMeta+a');
     const bar = page.getByRole('toolbar', { name: 'Selected items' });
     await expect(bar.getByText(`${String(count)} selected`, { exact: true }).first()).toBeVisible();
     await bar.getByRole('button', { name: 'Status' }).click();
     await page.getByRole('menuitemradio', { name: /^Waiting/ }).click();
-    await expect(toasts(page).getByText(`Changing 10 of ${String(count)} items…`)).toBeVisible();
+    await expect(
+      toasts(page).getByText(
+        `Changing ${String(WORK_ITEMS_PER_REQUEST_MAX)} of ${String(count)} items…`,
+      ),
+    ).toBeVisible();
     // While it runs, leaving the page is asked about.
     expect(
       await page.evaluate(() => {
@@ -551,6 +578,7 @@ test.describe('a long change from the bar (M9)', () => {
     // Another screen opened mid-run: the rest is still sent. The other project is a row of the sidebar's projects.
     await page.getByRole('link', { name: elsewhere }).first().click();
     await projectReady(page, elsewhere);
+    goOn();
     await expect
       .poll(
         async () =>
@@ -561,6 +589,7 @@ test.describe('a long change from the bar (M9)', () => {
       )
       .toBe(count);
     await expect(toasts(page).getByText(`Moved ${String(count)} items to Waiting`)).toBeVisible();
+    expect(asked).toBe(2);
   });
 });
 

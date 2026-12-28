@@ -15,13 +15,12 @@ import {
 } from '@purlay/types';
 import type { Note, ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
+import { goneNoteKeys, noteLineKey } from './note-lines';
 import {
   blockOf,
   withAddUnder,
   carriedLines,
   drawnOrderOf,
-  goneNoteKeys,
-  noteLineKey,
   inPlanOrder,
   keyOfLine,
   LOOSE_FOLD,

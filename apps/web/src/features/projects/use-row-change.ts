@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ProjectDetail, WorkspaceMember } from '@purlay/types';
+import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -12,7 +12,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf, courseOf } from './conflict';
+import { conflictOf, courseOf, fieldsAsked } from './conflict';
 import { placeOfValueField } from './fields/field-values';
 import type { ChangeGuard, ChangeOutcome, OptimisticChanges } from './optimistic-change';
 import type { ProjectHeld } from './project-source';
@@ -20,7 +20,15 @@ import { NO_ITEMS } from './project-source';
 import { projectSnapshotKey } from './project-store';
 import { refusalLines, useUnlinkRights } from './project-work';
 import type { RowNotes } from './use-row-notes';
-import { plainOf, type ItemChange, type SaidByView } from './views/project-views';
+import {
+  blockedRefusalOf,
+  plainOf,
+  type BlockedRefusal,
+  type ItemChange,
+  type Note,
+  type NoteRefused,
+  type SaidByView,
+} from './views/project-views';
 
 type OutcomeOf<Kind extends ChangeOutcome['kind']> = Extract<ChangeOutcome, { kind: Kind }>;
 
@@ -55,7 +63,7 @@ const fieldWordsOf = (
 
 /**
  * Whether the view that asked says a refusal itself, so the screen does not say it twice: a change that never left (`unsent`), in
- * its own toast with Try again (D-448), or what stopped a run of many, in the run's one toast.
+ * its own toast with Try again (D-448), or one the view names (`refusal`).
  */
 const isSaidByView = (failure: unknown, unsent: boolean, byView: SaidByView | undefined): boolean =>
   (unsent && byView?.unsent === true) || byView?.refusal?.(failure) === true;
@@ -97,24 +105,43 @@ const rowChange = ({
   notes,
   readPlaces,
   readOverview,
-}: RowChangeInputs): ItemChange => {
+}: RowChangeInputs): RowChange => {
   const items = held.items ?? NO_ITEMS;
   const personOf = (userId: string | null): WorkspaceMember['user'] | undefined =>
     members?.find((member) => member.user.id === userId)?.user;
   const fieldWords = (fields: readonly string[]): string => fieldWordsOf(t, held.fields, fields);
 
+  const refusalNote = (
+    item: SnapshotItem,
+    asked: Pick<BlockedRefusal, 'shown' | 'request'>,
+    failure: unknown,
+  ): Note => {
+    const { links, linkedItems } = held;
+    const context = { items, links, linkedItems, unlink };
+    const { words, more } = refusalLines(t, describe, failure, project, items, item, context);
+    const blocked = blockedRefusalOf(failure, asked);
+    return { words, more: more ?? undefined, refused: true, blocked };
+  };
+
   const refused = ({ item, shown, request, then, byView }: Asked, failure: unknown): void => {
     then?.('refused', failure);
     const unsent = failureKey(codeOf(failure)) === 'failure.network';
     if (isSaidByView(failure, unsent, byView)) return;
-    const { links, linkedItems } = held;
-    const context = { items, links, linkedItems, unlink };
-    const { words, more } = refusalLines(t, describe, failure, project, items, item, context);
-    const blocked =
-      isApiError(failure) && failure.blocked !== null
-        ? { ...failure.blocked, shown, request }
-        : undefined;
-    notes.put(item.id, { words, more: more ?? undefined, refused: true, blocked }, unsent);
+    notes.put(item.id, refusalNote(item, { shown, request }, failure), unsent);
+  };
+
+  const noteRefused: NoteRefused = (item, asked, failure) => {
+    // Somebody else's value stands, which is no refusal: said as it is after a single change.
+    const note =
+      isApiError(failure) && failure.code === 'WORK_ITEM_CHANGED'
+        ? {
+            words: t('projects.work.changedElsewhere', {
+              fields: fieldWords(fieldsAsked(asked.request, asked.shown)),
+            }),
+            refused: false,
+          }
+        : refusalNote(item, asked, failure);
+    notes.put(item.id, { ...note, said: true });
   };
 
   // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again; one that did
@@ -194,8 +221,14 @@ const rowChange = ({
       readOverview();
     });
   };
-  return send;
+  return { change: send, noteRefused };
 };
+
+/** What the screen does to an item's row. */
+interface RowChange {
+  readonly change: ItemChange;
+  readonly noteRefused: NoteRefused;
+}
 
 /** None until the project is read: there is nothing to change. */
 export const useRowChange = ({
@@ -211,7 +244,7 @@ export const useRowChange = ({
   readonly members: readonly WorkspaceMember[] | undefined;
   readonly changes: OptimisticChanges;
   readonly notes: RowNotes;
-}): ItemChange | null => {
+}): RowChange | null => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();

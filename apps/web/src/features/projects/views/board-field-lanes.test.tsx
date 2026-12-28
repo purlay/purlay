@@ -394,7 +394,7 @@ describe('a card carried between a field’s columns', () => {
         ...server.over,
         updateWorkItem: (workspace, itemId, request) =>
           itemId === id(4)
-            ? Promise.reject(new Error('refused'))
+            ? Promise.reject(new ApiError(409, 'CONTAINER_DONE', 'refused'))
             : must(server.over.updateWorkItem)(workspace, itemId, request),
       },
     });

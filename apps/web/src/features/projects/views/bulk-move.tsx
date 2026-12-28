@@ -17,7 +17,8 @@ import {
   stageType,
   type Place,
 } from '../project-work';
-import { moveStep, outermostChosen, type BulkStep, type useBulkChange } from './bulk-changes';
+import type { useBulkChange } from './bulk-changes';
+import { moveStep, outermostChosen, type BulkStep } from './bulk-steps';
 import { inListOrder } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
@@ -90,7 +91,6 @@ export const BulkMove = ({
         return moveStep(all, item, parentId);
       },
       (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
-      { inOrder: true },
     ).then(() => {
       if (parentId !== null) actions.revealItem?.current?.(moved[0]?.id ?? parentId);
     });

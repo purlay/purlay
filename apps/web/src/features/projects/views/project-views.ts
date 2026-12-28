@@ -13,6 +13,7 @@ import {
   type TreeGrouping,
   type TreeSort,
 } from '@purlay/types';
+import { isApiError } from '../../../data/errors';
 import type { ShippedViewKind } from './shipped-views';
 import type { ViewLanes } from './board-lanes';
 import { chainIn } from './sort-chain';
@@ -87,8 +88,7 @@ export interface ConflictSaid {
  * What the view that asked for a change says itself, instead of the screen beside its row (a cell edited in place, D-448):
  * `unsent`, a change that never reached the server, in its own toast with Try again; `conflict`, a field another person changed
  * meanwhile, which `conflict` says and reports how. `reread` is Try again's: the item is read first, and a change it already
- * holds is saved as it is (spec §7.8). `refusal` tells which refusals the view says itself, whatever they are (a run of many,
- * whose end says them in one toast).
+ * holds is saved as it is (spec §7.8). `refusal` tells which refusals the view says itself, whatever they are.
  */
 export interface SaidByView {
   readonly unsent?: boolean;
@@ -142,11 +142,22 @@ export interface BlockedRefusal {
   readonly request: UpdateWorkItemRequest;
 }
 
+/** The refusal of a finish over open blockers a failed change carries, with the change asked for; none for another failure. */
+export const blockedRefusalOf = (
+  failure: unknown,
+  { shown, request }: Pick<BlockedRefusal, 'shown' | 'request'>,
+): BlockedRefusal | undefined =>
+  isApiError(failure) && failure.blocked !== null
+    ? { ...failure.blocked, shown, request }
+    : undefined;
+
 /** A note beside an item: its words, a second line under them where there is one, and whether it is a refusal. */
 export interface Note {
   readonly words: string;
   readonly more?: string | undefined;
   readonly refused: boolean;
+  /** Said already, by the one toast of a run of many: it is drawn beside the item, with no toast and nothing said of its own. */
+  readonly said?: boolean | undefined;
   /** A refused finish over open blockers: kept until dismissed or the row's next change, with its line under the row. */
   readonly blocked?: BlockedRefusal | undefined;
   /**
@@ -247,6 +258,12 @@ export interface WorkView {
 /** What the panel opens on, asked for with the item: its due date's field (D), or its add line for a sub-item. */
 export type PanelAsk = 'due' | 'sub-item';
 
+export type NoteRefused = (
+  item: SnapshotItem,
+  asked: Pick<BlockedRefusal, 'shown' | 'request'>,
+  failure: unknown,
+) => void;
+
 export interface WorkActions {
   /** Opens the item in the panel, with `ask` open there where it is given. */
   readonly open: (itemId: string, ask?: PanelAsk) => void;
@@ -255,6 +272,8 @@ export interface WorkActions {
   /** Opens Finish anyway for an item whose finish was refused over open blockers (the lead's, an owner's, an admin's). */
   readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
   readonly change: ItemChange;
+  /** Puts beside an item why a run of many left it out, as a single change's refusal is put there; the run's toast says it. */
+  readonly noteRefused: NoteRefused;
   readonly movedBack: (itemId: string) => void;
   /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
   readonly dismissNote: (itemId: string) => void;

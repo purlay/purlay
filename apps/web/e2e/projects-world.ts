@@ -217,7 +217,7 @@ export const chooseView = async (
  * not about how they were made. Through the API they would be hundreds of makes, and every make in a workspace waits its turn
  * for the workspace's row (`requireRoom`); sent twenty at once on a busy machine, the last of them waited past the projects
  * module's share of the database and were answered 503 DATABASE_UNAVAILABLE, a pace no person and no screen of ours sends
- * (the List's bulk changes go ten at a time, a batch a second, `bulk-changes.ts`).
+ * (the List changes many items in one request, `many-items.ts`).
  */
 export const copiesOf = (
   database: string,

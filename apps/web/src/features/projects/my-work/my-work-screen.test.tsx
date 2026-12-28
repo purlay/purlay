@@ -2490,6 +2490,24 @@ describe('My work’s context menu (D-417)', () => {
     view.unmount();
   });
 
+  test('many changed at once by someone else are all as they are now: one finished is under Done lately, one given away is gone', async () => {
+    const { view, elsewhere } = await visit();
+    await elsewhere((items) =>
+      items.flatMap((each) => {
+        if (each.id === id(2)) return [{ ...each, state: 'done' as const, statusId: DONE }];
+        if (each.id === id(3)) return [];
+        if (each.id === id(1)) return [{ ...each, title: 'Sözleşme imzalandı', dueOn: null }];
+        return [{ ...each, title: 'Ayşe’nin notu' }];
+      }),
+    );
+    const [open, done] = main(view).textContent.split('Done lately');
+    for (const now of ['Sözleşme imzalandı', 'Ayşe’nin notu']) expect(open).toContain(now);
+    for (const gone of ['Write the release notes', 'Taşıma firmasına', 'Kişisel not'])
+      expect(open).not.toContain(gone);
+    expect(done).toContain('Write the release notes');
+    view.unmount();
+  });
+
   test('on a phone, a row’s sheet whose item someone else deletes goes, the focus to the next row (#1812)', async () => {
     await onPhone(async () => {
       const { view, elsewhere } = await visit();

@@ -1624,7 +1624,8 @@ The item's thread, **Create item…** from a message and status lines stay in th
 - **More filters…**: status, assignee, priority, type, due (before, between, none) and, from G2, blocked; all from the
   snapshot, kept in the address, counted on the Filter button.
 - **The bulk bar** adds **Due date** (one date for the chosen items) and **Move** (to a stage or under an item); each is one
-  change per item, the refused ones listed with their reason, the rest kept, and one Undo puts the moved back.
+  change per item, the refused ones listed with their reason, the rest kept, and one Undo puts the moved back. The changes go
+  together, five hundred in a request (D-511).
 - **Toasts as drawn:** a status changed from the List's pill or the panel says "Moved *key* to *status*" with **Undo**, as the
   Board does; Follow and Unfollow say what they do ("You'll be told about comments and when this item finishes" / "You won't be
   told about this item any more"); Close on a closed stage says "*stage* is already closed".

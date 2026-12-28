@@ -8,6 +8,7 @@ import { act, fireEvent } from '@testing-library/react';
 import { Profiler, type ProfilerOnRenderCallback } from 'react';
 import type {
   BlockedByOpenItemDetails,
+  ChangedWorkItem,
   LinkedItem,
   WorkItemLink,
   CreateWorkItemRequest,
@@ -15,6 +16,7 @@ import type {
   MeResponse,
   ProjectDetail,
   ProjectOverview,
+  RestoredWorkItem,
   SnapshotItem,
   TrashedItem,
   UpdateProjectRequest,
@@ -30,6 +32,7 @@ import { branchOf } from '../project-work';
 import { ApiError } from '../../../data/errors';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { manyServer } from './many-server';
 
 /**
  * The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height while the
@@ -315,6 +318,10 @@ export interface World {
   readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
   readonly projectChanges: UpdateProjectRequest[];
   readonly deleted: string[];
+  /** The requests for many items at once, by how many each asked for; each item is in `updated` or `deleted` too. */
+  readonly manyRequests: readonly number[];
+  /** The server's items as they are now: what another screen's fake answers from. */
+  readonly items: () => readonly SnapshotItem[];
   /**
    * Someone else's change: the server's items become `change`'s, and the screen reads them again as it does when the window takes
    * the focus back.
@@ -415,6 +422,104 @@ export const open = async ({
     })),
   };
   let snapshot = items;
+  const manyRequests: number[] = [];
+  const one = {
+    updateWorkItem: async (
+      _workspace: string,
+      itemId: string,
+      request: UpdateWorkItemRequest,
+    ): Promise<ChangedWorkItem> => {
+      updated.push({ itemId, request });
+      if (arrives !== undefined) await arrives(itemId);
+      const refused = refuse(itemId, request);
+      if (refused instanceof ApiError) throw refused;
+      if (refused) throw new ApiError(400, 'VALIDATION_FAILED', 'Refused.');
+      const was = snapshot.find((each) => each.id === itemId) ?? item(99);
+      // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
+      const lands = request.parentId === undefined ? was.parentId : request.parentId;
+      if (
+        request.after !== undefined &&
+        request.after !== null &&
+        snapshot.find((each) => each.id === request.after)?.parentId !== lands
+      )
+        throw new ApiError(400, 'VALIDATION_FAILED', 'Refused.', {
+          after: 'Choose an item under the same parent.',
+        });
+      const status = project.statuses.find((each) => each.id === request.status);
+      const now: SnapshotItem = {
+        ...was,
+        ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
+        ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+        ...(request.priority === undefined ? {} : { priority: request.priority }),
+        ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+        ...(request.title === undefined ? {} : { title: request.title }),
+        ...(request.dueOn === undefined ? {} : { dueOn: request.dueOn }),
+        ...(request.estimateMinutes === undefined
+          ? {}
+          : { estimateMinutes: request.estimateMinutes }),
+        ...(request.after === undefined
+          ? lands === was.parentId
+            ? {}
+            : { rank: rankLastUnder(snapshot, lands) }
+          : {
+              // Among the siblings where it lands: a move with a place names its new parent too.
+              rank: rankAfterSibling(
+                snapshot,
+                request.parentId === undefined ? was : { ...was, parentId: request.parentId },
+                request.after,
+              ),
+            }),
+        // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
+        updatedAt:
+          request.after !== undefined && Object.keys(request).length === 1
+            ? was.updatedAt
+            : '2026-12-01T09:00:00.000Z',
+      };
+      snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
+      return { ...recordOf(now), previousUpdatedBy: null };
+    },
+    deleteWorkItem: (_workspace: string, itemId: string): Promise<DeletedWorkItem | null> => {
+      deleted.push(itemId);
+      const branch = branchOf(snapshot, itemId);
+      const deletionId = deletionOf(itemId);
+      trashed.set(
+        deletionId,
+        snapshot.filter((each) => branch.has(each.id)),
+      );
+      snapshot = snapshot.filter((each) => !branch.has(each.id));
+      return deleteAnswers === undefined
+        ? Promise.resolve({ deletionId, subItems: branch.size - 1 })
+        : deleteAnswers();
+    },
+    restoreFromTrash: (_workspace: string, deletionId: string): Promise<RestoredWorkItem> => {
+      const back = trashed.get(deletionId);
+      const top = back?.find((each) => deletionOf(each.id) === deletionId);
+      if (back === undefined || top === undefined) return Promise.reject(notInTrash());
+      trashed.delete(deletionId);
+      snapshot = [...snapshot, ...back].toSorted((a, b) => a.number - b.number);
+      return Promise.resolve({
+        item: recordOf(top),
+        restored: back.length,
+        movedToTop: false,
+        linksDropped: 0,
+      });
+    },
+  };
+  // What a test says of one item's route holds for one of many.
+  const { updateWorkItem, deleteWorkItem, restoreFromTrash } = { ...one, ...over };
+  const many = manyServer({
+    rowOf: (itemId) => snapshot.find((each) => each.id === itemId),
+    update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
+    remove: async (itemId) => must(await deleteWorkItem(IDS.workspace, itemId)),
+    restore: (deletionId) => restoreFromTrash(IDS.workspace, deletionId),
+    keep: () => {
+      const was = snapshot;
+      return (): void => {
+        snapshot = was;
+      };
+    },
+    onRequest: (count) => manyRequests.push(count),
+  });
   const view = await renderApp(
     onCommit === undefined ? (
       <Outlet />
@@ -462,79 +567,8 @@ export const open = async ({
           snapshot = [...snapshot, made];
           return Promise.resolve(recordOf(made));
         },
-        updateWorkItem: async (_workspace, itemId, request) => {
-          updated.push({ itemId, request });
-          if (arrives !== undefined) await arrives(itemId);
-          const refused = refuse(itemId, request);
-          if (refused instanceof ApiError) throw refused;
-          if (refused) throw new ApiError(400, 'VALIDATION_FAILED', 'Refused.');
-          const was = snapshot.find((each) => each.id === itemId) ?? item(99);
-          // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
-          const lands = request.parentId === undefined ? was.parentId : request.parentId;
-          if (
-            request.after !== undefined &&
-            request.after !== null &&
-            snapshot.find((each) => each.id === request.after)?.parentId !== lands
-          )
-            throw new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.');
-          const status = project.statuses.find((each) => each.id === request.status);
-          const now: SnapshotItem = {
-            ...was,
-            ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
-            ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
-            ...(request.priority === undefined ? {} : { priority: request.priority }),
-            ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
-            ...(request.title === undefined ? {} : { title: request.title }),
-            ...(request.estimateMinutes === undefined
-              ? {}
-              : { estimateMinutes: request.estimateMinutes }),
-            ...(request.after === undefined
-              ? lands === was.parentId
-                ? {}
-                : { rank: rankLastUnder(snapshot, lands) }
-              : {
-                  // Among the siblings where it lands: a move with a place names its new parent too.
-                  rank: rankAfterSibling(
-                    snapshot,
-                    request.parentId === undefined ? was : { ...was, parentId: request.parentId },
-                    request.after,
-                  ),
-                }),
-            // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
-            updatedAt:
-              request.after !== undefined && Object.keys(request).length === 1
-                ? was.updatedAt
-                : '2026-12-01T09:00:00.000Z',
-          };
-          snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
-          return { ...recordOf(now), previousUpdatedBy: null };
-        },
-        deleteWorkItem: (_workspace, itemId) => {
-          deleted.push(itemId);
-          const branch = branchOf(snapshot, itemId);
-          const deletionId = deletionOf(itemId);
-          trashed.set(
-            deletionId,
-            snapshot.filter((each) => branch.has(each.id)),
-          );
-          snapshot = snapshot.filter((each) => !branch.has(each.id));
-          return deleteAnswers === undefined
-            ? Promise.resolve({ deletionId, subItems: branch.size - 1 })
-            : deleteAnswers();
-        },
-        restoreFromTrash: (_workspace, deletionId) => {
-          const back = trashed.get(deletionId);
-          const top = back?.find((each) => deletionOf(each.id) === deletionId);
-          if (back === undefined || top === undefined) return Promise.reject(notInTrash());
-          trashed.delete(deletionId);
-          snapshot = [...snapshot, ...back].toSorted((a, b) => a.number - b.number);
-          return Promise.resolve({
-            item: recordOf(top),
-            restored: back.length,
-            movedToTop: false,
-            linksDropped: 0,
-          });
-        },
+        ...one,
+        ...many,
         trashedItem: () => Promise.reject(notInTrash()),
         updateProject: (_workspace, _project, request) => {
           projectChanges.push(request);
@@ -563,6 +597,8 @@ export const open = async ({
     updated,
     projectChanges,
     deleted,
+    manyRequests,
+    items: () => snapshot,
     elsewhere: async (change): Promise<void> => {
       snapshot = change(snapshot);
       window.dispatchEvent(new Event('focus'));

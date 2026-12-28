@@ -1111,7 +1111,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
-      if (!note.refused || told.current.has(itemId)) continue;
+      if (!note.refused || note.said === true || told.current.has(itemId)) continue;
       told.current.add(itemId);
       show({
         tone: 'error',

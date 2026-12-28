@@ -50,10 +50,11 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http } from '../http';
+import { createManyItemsApi, type ManyItemsApi } from './projects-many';
 import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
-export interface ProjectsApi extends TrashApi {
+export interface ProjectsApi extends TrashApi, ManyItemsApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -351,6 +352,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
+  ...createManyItemsApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',
@@ -363,12 +365,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       ),
     ),
   workItem: (workspaceId, itemId, signal) =>
-    http.request(
-      'GET',
-      `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`,
-      WorkItem,
-      options({}, signal),
-    ),
+    http.request('GET', itemPath(workspaceId, itemId), WorkItem, options({}, signal)),
   createWorkItem: (workspaceId, input) =>
     http.request(
       'POST',

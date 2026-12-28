@@ -17,7 +17,8 @@ import {
   useCopyItemIds,
 } from '../parts/item-menu';
 import { WorkMenuLabel } from '../parts/work-menu';
-import { assigneeStep, type useBulkChange } from './bulk-changes';
+import type { useBulkChange } from './bulk-changes';
+import { assigneeStep } from './bulk-steps';
 import type { ProjectWork } from './project-views';
 
 /** What a view's context menu is open for: an item, and whether it stood among other chosen items when it was asked. */

@@ -12,13 +12,18 @@ import { person } from '../../../testing/user';
 import { IDS } from '../../../testing/fixtures';
 import { barRoom, type BarRoom } from '../testing/bar-room';
 import {
+  DOING,
+  DONE,
   ITEMS,
   PROJECT,
   STAGE,
+  TODO,
+  blockingLeadRefusal,
   clearToasts,
   id,
   item,
   leave,
+  must,
   open,
   rowOf,
   settle,
@@ -320,15 +325,19 @@ describe('the bar, round 3', () => {
     await settle();
   };
 
-  /** Twenty-five tasks under one stage, chosen all by Ctrl A. */
-  const twentyFive = async (
-    over: Pick<NonNullable<Parameters<typeof open>[0]>, 'refuse' | 'over'> = {},
+  /** Many tasks under one stage, chosen all by Ctrl A. */
+  const chosenOf = async (
+    count: number,
+    over: Pick<
+      NonNullable<Parameters<typeof open>[0]>,
+      'refuse' | 'over' | 'arrives' | 'path'
+    > = {},
   ): Promise<World> => {
     const world = await open({
       ...over,
       items: [
         item(1, { typeId: STAGE, title: 'Plan' }),
-        ...Array.from({ length: 25 }, (_, at) =>
+        ...Array.from({ length: count }, (_, at) =>
           item(10 + at, { parentId: id(1), depth: 2, title: `Görev ${String(10 + at)}` }),
         ),
       ],
@@ -368,7 +377,18 @@ describe('the bar, round 3', () => {
     await leave(world);
   });
 
-  test('deletes a task with its sub-item once, the branch going with it, and paces many to the server’s writes (M16)', async () => {
+  const inProgress = async (world: World): Promise<void> => {
+    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
+    await settle();
+  };
+
+  const undo = async (world: World): Promise<void> => {
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+  };
+
+  test('deletes a task with its sub-item once, the branch going with it, and many in one request, as their Undo is (M16)', async () => {
     const world = await open();
     await openBranch(world);
     await person().click(box(world, 'Tadilat firması seçimi'));
@@ -378,118 +398,216 @@ describe('the bar, round 3', () => {
     expect(world.deleted).toEqual([id(4)]);
     await leave(world);
 
-    const many = await twentyFive();
+    const many = await chosenOf(25);
     await person().click(within(bar(many)).getByRole('button', { name: 'Delete' }));
     await settle();
-    // Ten writes a second: the first ten at once, the rest after, said as a delete.
-    expect(many.deleted).toHaveLength(10);
-    expect(await many.view.findByText('Deleting 10 of 25 items…')).toBeDefined();
-    await waitFor(
-      () => {
-        expect(many.deleted).toHaveLength(25);
-      },
-      { timeout: 4000 },
-    );
+    expect(many.deleted).toHaveLength(25);
+    expect(many.view.getByText('25 items moved to the trash')).toBeDefined();
+    await undo(many);
+    expect(many.view.getByText('25 items restored')).toBeDefined();
+    expect(many.manyRequests).toEqual([25, 25]);
     await leave(many);
   });
 
-  test('a long change shows how far it is, warns before the page is left, and goes on to the end when the List is left (M9)', async () => {
-    const world = await twentyFive();
-    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
-    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
-    await settle();
-    expect(await world.view.findByText('Changing 10 of 25 items…')).toBeDefined();
+  test('48 items are one request, and one for their Undo, which a screen reader is told of', async () => {
+    const world = await chosenOf(48);
+    await inProgress(world);
+    expect(world.view.getByText('Moved 48 items to In progress')).toBeDefined();
+    expect(world.manyRequests).toEqual([48]);
+    // The items stay chosen, and the focus where the next change is made from.
+    expect(document.activeElement?.closest('[role="toolbar"]')).toBe(bar(world));
+    await undo(world);
+    expect(world.manyRequests).toEqual([48, 48]);
+    expect(world.updated.slice(48).every((each) => each.request.status === TODO)).toBe(true);
+    // No toast for what every row shows; the live line says it.
+    expect(world.view.getByText('Put back 48 items').closest('[data-work-toasts]')).toBeNull();
+    await leave(world);
+  });
+
+  test('501 items are two requests, how far it is said between them, the page guarded, on to the end when the List is left (M9)', async () => {
+    let arrive: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const world = await chosenOf(501, {
+      arrives: (itemId) => (itemId === id(510) ? held : Promise.resolve()),
+    });
+    await inProgress(world);
+    expect(await world.view.findByText('Changing 500 of 501 items…')).toBeDefined();
     const leaving = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);
-    // Left mid-run: the rest is still sent.
-    world.view.unmount();
-    await waitFor(
-      () => {
-        expect(world.updated).toHaveLength(25);
-      },
-      { timeout: 4000 },
-    );
+    // Left mid-run: it still ends, one toast for all of it.
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
+    arrive();
     await settle();
+    expect(world.manyRequests).toEqual([500, 1]);
+    expect(await world.view.findByText('Moved 501 items to In progress')).toBeDefined();
+    expect(world.view.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
     const after = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
-    await clearToasts();
-  });
-
-  test('a connection lost in the first ten stops a long change there: said once, with no alert for each item', async () => {
-    const world = await twentyFive({
-      refuse: (itemId) => itemId !== id(10) && new ApiError(0, 'NETWORK', 'No answer.'),
-    });
-    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
-    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
-    await settle();
-    expect(world.view.getByText('Moved 1 item to In progress')).toBeDefined();
-    expect(
-      world.view.getByText(
-        'Remaining: IZM-11, IZM-12, IZM-13, and 21 more. Check your connection and try again.',
-      ),
-    ).toBeDefined();
-    expect(world.updated).toHaveLength(10);
-    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
     await leave(world);
   });
 
-  test('a session over on the way stops a long change there: said once, what was changed and what was not, and so for its Undo', async () => {
-    const taken = new Set([id(10), id(11)]);
-    const world = await twentyFive({
-      refuse: (itemId) => !taken.has(itemId) && SESSION_OVER,
+  test('a connection lost is said once, as nobody knows what became of the items, with no alert for each', async () => {
+    const world = await chosenOf(25, {
+      refuse: () => new ApiError(0, 'NETWORK', 'No answer.'),
     });
-    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
-    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
-    await settle();
-    expect(world.view.getByText('Moved 2 items to In progress')).toBeDefined();
+    await inProgress(world);
+    expect(world.manyRequests).toEqual([25, 25]);
+    expect(world.view.getByText('The connection was lost')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-12, IZM-13, IZM-14, and 20 more. Your session ended. Sign in again to carry on.',
+        'No answer came for IZM-10, IZM-11, IZM-12, and 22 more, which may have been changed. Check your connection and try again.',
       ),
     ).toBeDefined();
-    expect(world.updated).toHaveLength(10);
-    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
-    taken.clear();
-    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    expect(world.view.queryAllByRole('alert')).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('a server an update has not reached yet is said to be tried again, not that the items are gone', async () => {
+    const missing = (): Promise<never> =>
+      Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'No such route.'));
+    const world = await chosenOf(2, {
+      over: { changeWorkItems: missing, deleteWorkItems: missing },
+    });
+    await inProgress(world);
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+      ),
+    ).toBeDefined();
+    await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
     await settle();
+    expect(
+      world.view.getByText(
+        'Not deleted: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+      ),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('a session over is said once, with what was not changed, and so for an Undo', async () => {
+    let over = true;
+    const world = await chosenOf(25, { refuse: () => over && SESSION_OVER });
+    await inProgress(world);
+    expect(world.manyRequests).toEqual([25]);
+    expect(world.view.getByText('Nothing was changed')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryAllByRole('alert')).toHaveLength(1);
+    await clearToasts();
+    over = false;
+    await inProgress(world);
+    over = true;
+    await undo(world);
     expect(world.view.getByText('Nothing was put back')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
+        'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
       ),
     ).toBeDefined();
     await leave(world);
   });
 
-  test('a session over on the way stops a long delete there, and its Undo: each says what went, or came back, and what is left', async () => {
-    const asked: string[] = [];
-    const world = await twentyFive({
+  test('a delete says what went and what did not, those of one reason together, and so does its Undo', async () => {
+    const refusals = new Map([
+      [id(12), blockingLeadRefusal('delete')],
+      [id(13), new ApiError(409, 'TRASH_LIMIT', 'Full.')],
+      [id(14), new ApiError(409, 'TRASH_LIMIT', 'Full.')],
+    ]);
+    const world = await chosenOf(5, {
       over: {
-        deleteWorkItem: (_workspace, itemId) =>
-          asked.push(itemId) > 2
-            ? Promise.reject(SESSION_OVER)
-            : Promise.resolve({ deletionId: itemId, subItems: 0 }),
+        deleteWorkItem: (_workspace, itemId) => {
+          const refusal = refusals.get(itemId);
+          return refusal === undefined
+            ? Promise.resolve({ deletionId: itemId, subItems: 0 })
+            : Promise.reject(refusal);
+        },
         restoreFromTrash: () => Promise.reject(SESSION_OVER),
       },
     });
     await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
     await settle();
-    expect(asked).toHaveLength(10);
-    expect(world.view.getByText('2 items moved to the trash')).toBeDefined();
-    expect(
-      world.view.getByText(
-        'Not deleted: IZM-12, IZM-13, IZM-14, and 20 more. Your session ended. Sign in again to carry on.',
-      ),
-    ).toBeDefined();
-    await person().click(world.view.getByRole('button', { name: 'Undo' }));
-    await settle();
+    const said = world.view.getByText('2 items moved to the trash').parentElement?.textContent;
+    expect(said).toMatch(/Not deleted: IZM-12\. .+Not deleted: IZM-13 and IZM-14\. /);
+    await undo(world);
     expect(world.view.getByText('Nothing was restored')).toBeDefined();
     expect(
       world.view.getByText(
         'Not restored: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
       ),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('the open panel follows a change of many and its Undo, and a change made in it then goes against the item as it is', async () => {
+    const world = await chosenOf(2, { path: `?item=${id(10)}` });
+    const status = (): HTMLElement =>
+      within(must(document.querySelector<HTMLElement>('[data-item-panel]'))).getByRole('button', {
+        name: /^Status of Görev 10/,
+      });
+    const before = status().textContent;
+    await inProgress(world);
+    expect(status().textContent).toContain('In progress');
+    await undo(world);
+    expect(status().textContent).toBe(before);
+    await person().click(status());
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^Done/ }));
+    await settle();
+    expect(status().textContent).toContain('Done');
+    expect(world.updated.slice(4)).toMatchObject([
+      { itemId: id(10), request: { status: DONE, expectedUpdatedAt: '2026-12-01T09:00:00.000Z' } },
+    ]);
+    await leave(world);
+  });
+
+  test('one of the chosen changed alone while their request is on its way: it goes after it, and both changes stand', async () => {
+    let arrive = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const world = await chosenOf(2, { arrives: () => held });
+    await inProgress(world);
+    fireEvent.keyDown(rowOf(world, 'Görev 10'), { key: 'Escape' });
+    await settle();
+    act(() => {
+      rowOf(world, 'Görev 10').focus();
+    });
+    await person().keyboard('i');
+    await settle();
+    // Only the first of the chosen has reached the server: the row's own change waits for all of them.
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(10)]);
+    arrive();
+    await settle();
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(10),
+      request: { assigneeId: IDS.me, expectedUpdatedAt: '2026-12-01T09:00:00.000Z' },
+    });
+    expect(world.items().find((each) => each.id === id(10))).toMatchObject({
+      statusId: DOING,
+      assigneeId: IDS.me,
+    });
+    expect(rowOf(world, 'Görev 10').textContent).toContain('In progress');
+    await leave(world);
+  });
+
+  test('Undo leaves an item somebody changed since as they put it, and names it with why', async () => {
+    const world = await chosenOf(3);
+    await inProgress(world);
+    await world.elsewhere((items) =>
+      items.map((each) => (each.id === id(11) ? { ...each, statusId: DONE } : each)),
+    );
+    await undo(world);
+    expect(world.updated.slice(3).map((each) => each.itemId)).toEqual([id(10), id(12)]);
+    expect(world.view.getByText('Put back 2 items')).toBeDefined();
+    expect(
+      world.view.getByText('Not put back: IZM-11 (somebody changed it meanwhile)'),
     ).toBeDefined();
     await leave(world);
   });
@@ -576,7 +694,10 @@ describe('the bar, round 3', () => {
         ...five,
       ],
       // Sıra 3's way back is refused by the server.
-      refuse: (itemId, request) => itemId === id(22) && request.parentId === id(1),
+      refuse: (itemId, request) =>
+        itemId === id(22) &&
+        request.parentId === id(1) &&
+        new ApiError(409, 'CONTAINER_DONE', 'Done.'),
     });
     await person().click(box(world, 'Sıra 2'));
     await person().click(box(world, 'Sıra 3'));
@@ -590,11 +711,12 @@ describe('the bar, round 3', () => {
       world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
     );
     expect(await world.view.findByText('Put back 2 items', {}, { timeout: 3000 })).toBeDefined();
-    expect(world.view.getByText('Not put back: IZM-22')).toBeDefined();
-    // Sıra 4 does not ask to follow Sıra 3, which is not back: it follows Sıra 2, the nearest before it that is there.
+    expect(world.view.getByText('Not put back: IZM-22 (that place is done)')).toBeDefined();
+    // Sıra 4 asked to follow Sıra 3, which is not back: asked again, it follows Sıra 2, the nearest before it that is there.
     expect(world.updated.slice(3)).toMatchObject([
       { itemId: id(21), request: { parentId: id(1), after: id(20) } },
       { itemId: id(22), request: { parentId: id(1), after: id(21) } },
+      { itemId: id(23), request: { parentId: id(1), after: id(22) } },
       { itemId: id(23), request: { parentId: id(1), after: id(21) } },
     ]);
     const order = [...world.main().querySelectorAll('[data-item-row]')]

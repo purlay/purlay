@@ -399,3 +399,68 @@ test('reading a new message with an earlier client id does not resurrect pre-joi
   await viewer.markRead(made.id, arrived.id);
   expect((await viewer.channelState(made.id))?.unreadCount).toBe(0);
 });
+
+test('opening asks only for the channels near what is in view, and the keyboard and a jump bring the others', async ({
+  newcomer,
+}) => {
+  const WAITING = 40;
+  const viewer = await newcomer('near-viewer');
+  const writer = await newcomer('near-writer');
+  const workspace = await workspaceFor(viewer, writer);
+  const nameOf = (n: number): string => `depot-${String(n).padStart(2, '0')}`;
+  const ids: string[] = [];
+  for (let n = 1; n <= WAITING; n += 1) {
+    const made = await viewer.api.post<Channel>(`/api/workspaces/${workspace.id}/channels`, {
+      name: nameOf(n),
+    });
+    await writer.api.join(made.id);
+    await writer.api.say(made.id, `Handover of ${nameOf(n)}`);
+    await writer.api.say(made.id, 'The keys are at the front desk');
+    ids.push(made.id);
+  }
+  const page = await viewer.page();
+  const asked = new Set<string | undefined>();
+  page.on('request', (request) => {
+    const id = /\/api\/channels\/([^/]+)\/unreads/.exec(request.url())?.[1];
+    if (id !== undefined) asked.add(id);
+  });
+  await page.goto(`/w/${workspace.slug}/unreads`);
+  const card = (n: number): Locator => page.getByRole('region', { name: nameOf(n), exact: true });
+  await expect(card(1).getByText(`Handover of ${nameOf(1)}`)).toBeVisible();
+  await expect(card(WAITING)).toHaveCount(1);
+  await expect(page.getByRole('region', { name: /^depot-/ })).toHaveCount(WAITING);
+  expect(asked.has(ids[WAITING - 1])).toBe(false);
+
+  // The focus on a channel not asked for yet, as Tab puts it: it comes into view, and its messages with it.
+  const last = card(WAITING).getByRole('link', { name: nameOf(WAITING), exact: true });
+  await last.focus();
+  await expect(card(WAITING).getByText(`Handover of ${nameOf(WAITING)}`)).toBeVisible();
+  await expect(last).toBeFocused();
+  // What was jumped over still waits. Back among it, what comes above the first line in view does not move that line; the
+  // answers are held until its place is known.
+  const MIDDLE = WAITING / 2;
+  expect(asked.has(ids[MIDDLE - 1])).toBe(false);
+  const measured = Promise.withResolvers<undefined>();
+  await page.route(/\/api\/channels\/[^/]+\/unreads/, async (route) => {
+    await measured.promise;
+    await route.continue();
+  });
+  const heading = card(MIDDLE).getByRole('heading');
+  await expect(card(MIDDLE - 1).getByRole('listitem')).toHaveCount(1);
+  await heading.evaluate((element) => {
+    element.scrollIntoView({ block: 'start' });
+  });
+  await expect.poll(() => asked.has(ids[MIDDLE - 2])).toBe(true);
+  const before = (await heading.boundingBox())?.y ?? Number.NaN;
+  const heightAbove = async (): Promise<number> =>
+    (await card(MIDDLE - 1).boundingBox())?.height ?? Number.NaN;
+  const shape = await heightAbove();
+  measured.resolve(undefined);
+  await expect(card(MIDDLE).getByText(`Handover of ${nameOf(MIDDLE)}`)).toBeVisible();
+  await expect(card(MIDDLE - 1).getByText(`Handover of ${nameOf(MIDDLE - 1)}`)).toHaveCount(1);
+  // The card above did change its height, so there was something to hold against.
+  expect(Math.abs((await heightAbove()) - shape)).toBeGreaterThan(1);
+  await expect
+    .poll(async () => Math.abs(((await heading.boundingBox())?.y ?? Number.NaN) - before))
+    .toBeLessThanOrEqual(1);
+});

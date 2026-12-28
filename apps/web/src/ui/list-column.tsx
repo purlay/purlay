@@ -11,6 +11,7 @@ import { SlideTrack } from './slide-track';
 import { slideFocusIntoView, useSlidingStrip } from './sliding-strip';
 
 interface ListCardProps {
+  readonly ref?: React.Ref<HTMLElement>;
   /** Above the card: what the rows are — a day, a channel. */
   readonly heading?: React.ReactNode;
   readonly headingId?: string;
@@ -20,12 +21,14 @@ interface ListCardProps {
 
 /** A titled list: the heading above, the rows in one card. */
 export const ListCard = ({
+  ref,
   heading,
   headingId,
   label,
   children,
 }: ListCardProps): React.JSX.Element => (
   <section
+    ref={ref}
     className="flex flex-col gap-2"
     {...(headingId === undefined ? {} : { 'aria-labelledby': headingId })}
   >

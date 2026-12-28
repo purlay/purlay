@@ -2603,6 +2603,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
   },
   {
+    id: 'unreads-asks-for-every-channel-at-once',
+    why: 'All unreads asks for every waiting channel as it opens, so it is slower the more there is to catch up on',
+    file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
+    find: '    enabled: near,\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/unreads/near-view.test.tsx'],
+  },
+  {
     id: 'unreads-card-empties-when-a-message-comes',
     why: 'a live message makes the card another list, so it falls back to its loading shape and what is under it moves twice',
     file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
@@ -2617,6 +2625,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'if (isClosed(failure)) unreadsRefused(client, channelId);',
     replace: '',
     tests: ['apps/web/src/features/chat/unreads/unreads-screen.test.tsx'],
+  },
+  {
+    id: 'unreads-count-asks-out-of-view',
+    why: 'a message to a channel out of view has its messages asked for, though nobody is about to see them',
+    file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
+    find: 'if (near && !isFetching && askedFor',
+    replace: 'if (!isFetching && askedFor',
+    tests: ['apps/web/src/features/chat/unreads/near-view.test.tsx'],
   },
   {
     id: 'unreads-place-lost-under-own-scroll',

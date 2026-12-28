@@ -293,7 +293,8 @@ receiving client has no way to learn it should forget it. Publish and ACK both f
 
 - **No ACK within 3 s** → status `failed`, with a retry action. Never silently dropped. Behind the row
   the send goes once more, over HTTP with the same id: an open socket may be dead, or have lost the frame
-  or its answer. The first answer by either door settles the row. (D-82)
+  or its answer. Such sends are asked for one at a time, in order. The first answer by either door settles
+  the row. (D-82)
 - **Retry** → resends the *same* id. The insert is `ON CONFLICT (id) DO NOTHING`, so a
   duplicate is naturally idempotent — no dedup table required. The existing row is then read back
   and its `sender_id` and `channel_id` compared with the requester: a match returns the same ACK,
@@ -303,9 +304,9 @@ receiving client has no way to learn it should forget it. Publish and ACK both f
   row in the channel returns that row, and any other id outside the window is refused identically
   whether or not it exists. (D-33)
 - **Socket drops** → the buffer is preserved; on reconnect, pending sends are replayed and
-  missed messages are fetched by keyset cursor (§5.4). A send the server never had — the HTTP door
-  got no answer, or only a proxy's 502/503/504 while the API was down — is still pending, and is
-  replayed with them even though it is shown as failed meanwhile. A refusal is not: its Retry is
+  missed messages are fetched by keyset cursor (§5.4). A send without an answer — none in 3 s, none over
+  HTTP, or only a proxy's 502/503/504 while the API was down — is still pending, and is
+  replayed with them even though it is shown as failed meanwhile, and though its request may still hang. A refusal is not: its Retry is
   the person's.
 - **Server rejects** → `ERROR` with `refId`; the optimistic row is marked failed and carries
   the reason. It is never removed without telling the user.

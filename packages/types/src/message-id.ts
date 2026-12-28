@@ -27,6 +27,13 @@
  */
 export const MESSAGE_ID_SKEW = { behindMs: 60_000, aheadMs: 5_000 } as const;
 
+/**
+ * The longest a send may still be stored after the server began on it and looked at its id's age: a client takes a fresh
+ * id for one refused as too old only after this, or the message could be there twice (D-82). More than the server's
+ * deadline for a send, by which its transaction is cancelled (D-270).
+ */
+export const MESSAGE_SEND_LIFE_MS = 30_000;
+
 // Lower-case only, as the `uuid` format is (`formats.ts`): ids are compared as text.
 const HEX = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

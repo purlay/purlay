@@ -12,10 +12,11 @@
  * 3. The frame goes out over the socket; if the socket is not open, over HTTP, which
  *    is the same service (`API.md` §5).
  * 4. No ACK within three seconds is `failed`, with the reason, and goes once more over HTTP
- *    behind that (`unanswered-sends.ts`); the person's Retry sends the *same id* again —
- *    idempotent by construction (D-8). A row is never dropped without telling anybody.
+ *    behind that, one send at a time; the person's Retry sends the *same id* again, now —
+ *    idempotent by construction (D-8). One carrier has a send at a time, and the newest takes it
+ *    over (`unanswered-sends.ts`). A row is never dropped without telling anybody.
  * 5. The server's `MESSAGE_CREATED` echo teaches the cache the real row and retires
- *    the pending one. A reconnect re-sends what was still `sending`.
+ *    the pending one. A socket that opens carries every send without an answer.
  * 6. What is in flight is kept in the browser, per person, and comes back after a reload
  *    as `failed` with its Retry (`pending-store.ts`): a send is never dropped, including
  *    by a tab that closed while it waited.
@@ -79,7 +80,7 @@ import {
 import { type Schedule } from '../lib/schedule';
 import { loadStored, saveStored, type StoredMessage } from './pending-store';
 import { createServerClock } from './server-clock';
-import { createSecondRequests, createSendDeadlines } from './unanswered-sends';
+import { createCarriers, createTurns, isUnanswered, untilNoCopyIsStored } from './unanswered-sends';
 
 /** Refused for a reason waiting will not change: the channel is gone, or the person lost it. */
 const PERMANENT: ReadonlySet<string> = new Set(['CHANNEL_NOT_FOUND', 'FORBIDDEN']);
@@ -260,8 +261,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     lost: null,
   }));
   const serverClock = createServerClock(options.clock);
-  const deadlines = createSendDeadlines(schedule);
-  const secondRequests = createSecondRequests();
+  const carriers = createCarriers(schedule);
+  const inTurn = createTurns();
   const watched = new Set<string>();
   // The newest version of each whole state a frame has taught the cache, by kind and thing.
   // Frames are published after their commits and from different requests, so a late one can
@@ -276,8 +277,6 @@ export const createEngine = (options: EngineOptions): Engine => {
   };
   let connection: Connection | null = null;
   let opened = false;
-  // A stop that left sends waiting: the next open owes them what a reconnect owes.
-  let resumeOnOpen = false;
   // Moves on every stop, so asynchronous replies cannot write into a later engine life.
   let epoch = 0;
   let endedOnce = false;
@@ -291,7 +290,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     for (const replay of [...continuing.values()]) replay.cancel();
   };
   // Frames whose ERROR says nothing new: a subscription the connection already reported as refused, and a
-  // send that HTTP answered first.
+  // send that was asked for again over HTTP, once it is settled.
   const reported = new Set<string>();
 
   const persist = (pending: readonly PendingMessage[]): void => {
@@ -385,7 +384,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const find = (id: string): PendingMessage | undefined =>
     store.getState().pending.find((p) => p.id === id);
   const forget = (id: string): void => {
-    deadlines.cancel(id);
+    carriers.release(id);
     change((all) => all.filter((p) => p.id !== id));
   };
   /**
@@ -395,7 +394,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const drop = (doomed: readonly PendingMessage[]): void => {
     if (doomed.length === 0) return;
     const ids = new Set(doomed.map((p) => p.id));
-    for (const id of ids) deadlines.cancel(id);
+    for (const id of ids) carriers.release(id);
     if (!change((all) => all.filter((p) => !ids.has(p.id)))) return;
     const seq = (store.getState().lost?.seq ?? 0) + 1;
     store.setState({ lost: { count: ids.size, seq } });
@@ -410,7 +409,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       drop([failing]);
       return;
     }
-    deadlines.cancel(id);
+    carriers.release(id);
     if (find(id) !== undefined)
       update(id, {
         delivery: 'failed',
@@ -428,15 +427,26 @@ export const createEngine = (options: EngineOptions): Engine => {
    * this refusal, so it does not hold the message, and retrying the same id could never succeed: a message
    * kept across a reload, or one that waited out a long disconnect, would fail on every Retry. One try: an
    * id that is still plausible, or a fresh one refused again, means the clock is wrong and a new id would be
-   * too — that is shown, not looped. Returns whether it sent again.
+   * too — that is shown, not looped. Returns whether it goes again.
+   *
+   * Not while a copy the server began on in time may still be stored: the send waits that out, and then asks under
+   * the same id, which is answered with the message if there is one.
    */
   const remint = (oldId: string): boolean => {
     const pending = find(oldId);
     if (pending === undefined || reminted.has(oldId)) return false;
     if (isPlausibleMessageId(oldId, serverClock.now())) return false;
+    const wait = untilNoCopyIsStored(oldId, serverClock.now());
+    if (wait > 0) {
+      fail(oldId, 'TIMEOUT');
+      carriers.wait(oldId, wait, () => {
+        sendAgain(oldId);
+      });
+      return true;
+    }
     const id = messageId(serverClock.now());
     reminted.add(id);
-    deadlines.cancel(oldId);
+    carriers.release(oldId);
     const fresh: PendingMessage = {
       ...pending,
       id,
@@ -447,6 +457,9 @@ export const createEngine = (options: EngineOptions): Engine => {
     change((all) => all.map((p) => (p.id === oldId ? fresh : p)));
     transmit(fresh);
     return true;
+  };
+  const refuseSend = (id: string, code: FailureCode, forbiddenWord?: string): void => {
+    if (code !== 'INVALID_MESSAGE_ID' || !remint(id)) fail(id, code, forbiddenWord);
   };
 
   /** The ids a send names, on either door; none when it carries nothing. */
@@ -470,7 +483,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const overHttp = async (
     pending: PendingMessage,
     foreground: boolean,
-    signal?: AbortSignal,
+    signal: AbortSignal,
   ): Promise<void> => {
     if (!ownsAccount()) return;
     const mine = epoch;
@@ -492,21 +505,22 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (currentAccess()) messageCreated(client, message);
       forget(pending.id);
     } catch (error) {
-      if (!current()) return;
-      const row = find(pending.id);
-      // Answered over the socket meanwhile, or deleted: this answer has nothing left to say.
-      if (row === undefined || row.delivery === 'sent') return;
+      // Let go of: another carrier has the send, or it is settled, and this one has nothing left to say.
+      if (!current() || signal.aborted) return;
       const code = codeOf(error);
-      if (!UNREACHED.has(code) || row.delivery === 'failed') {
-        fail(pending.id, code, (isApiError(error) ? error.forbiddenWord : null) ?? undefined);
+      if (!UNREACHED.has(code)) {
+        refuseSend(pending.id, code, (isApiError(error) ? error.forbiddenWord : null) ?? undefined);
         return;
       }
       // Wanting a server is not yet a failure: the send stays `sending` until its three seconds are
-      // out, as it would over the socket (UX §3.1), and a reconnect inside them sends it — `transmit`
-      // cancels this deadline for its own (#655). After them it is failed, and still resent then.
-      const age = options.clock.now().getTime() - Date.parse(pending.createdAt);
-      deadlines.set(pending.id, Math.max(0, ACK_DEADLINE_MS - age), () => {
-        fail(pending.id, code);
+      // out, as it would over the socket (UX §3.1), and a reconnect inside them sends it (#655). After
+      // them it is failed, and still resent then: said so only where a reconnect is on its way.
+      const age =
+        find(pending.id)?.delivery === 'failed'
+          ? ACK_DEADLINE_MS
+          : options.clock.now().getTime() - Date.parse(pending.createdAt);
+      carriers.wait(pending.id, Math.max(0, ACK_DEADLINE_MS - age), () => {
+        fail(pending.id, store.getState().status === 'open' ? 'TIMEOUT' : code);
       });
     }
   };
@@ -517,16 +531,11 @@ export const createEngine = (options: EngineOptions): Engine => {
    * its answer lost — and the server keeps one message whichever of the two it takes (D-33).
    */
   const awaitAnswer = (pending: PendingMessage, foreground: boolean): void => {
-    const { id } = pending;
-    deadlines.set(id, ACK_DEADLINE_MS, () => {
-      fail(id, 'TIMEOUT');
-      void secondRequests.ask(
-        id,
-        (signal) => overHttp(pending, foreground, signal),
-        () => {
-          if (find(id) === undefined) reported.add(id);
-        },
-      );
+    carriers.wait(pending.id, ACK_DEADLINE_MS, () => {
+      fail(pending.id, 'TIMEOUT');
+      reported.add(pending.id);
+      const signal = carriers.request(pending.id);
+      inTurn(() => overHttp(pending, foreground, signal), signal);
     });
   };
 
@@ -542,29 +551,28 @@ export const createEngine = (options: EngineOptions): Engine => {
       },
     };
     if (connection?.send(frame) !== true) {
-      void overHttp(pending, foreground);
+      void overHttp(pending, foreground, carriers.request(pending.id));
       return;
     }
     awaitAnswer(pending, foreground);
   };
 
-  /**
-   * What a reconnect owes: the sends that never got an answer — those still on their way, and those
-   * the server never had, which the bar promised would send when it was back — and a fresh look at
-   * what was missed. A refusal stays failed, for the person; so does a send with no answer yet, which
-   * was already asked again over HTTP.
-   */
+  const sendAgain = (id: string, foreground = false): void => {
+    const pending = find(id);
+    if (pending === undefined) return;
+    if (pending.delivery === 'failed') update(id, { delivery: 'sending', reason: null });
+    transmit({ ...pending, delivery: 'sending', reason: null }, foreground);
+  };
+
+  /** A socket that opens carries every send without an answer, whoever had it: the one before may hang on a dead network. */
+  const carryUnanswered = (): void => {
+    for (const { id } of store.getState().pending.filter(isUnanswered)) sendAgain(id);
+  };
+
+  /** What a reconnect owes beside the sends: a fresh look at what was missed. */
   const resync = (): void => {
     // A server back from a gap may have forgotten who is in front of a page: the next word goes at once.
     saidActive.clear();
-    for (const pending of store.getState().pending) {
-      if (pending.delivery === 'sending') {
-        transmit(pending);
-      } else if (pending.reason !== null && UNREACHED.has(pending.reason)) {
-        update(pending.id, { delivery: 'sending', reason: null });
-        transmit({ ...pending, delivery: 'sending', reason: null });
-      }
-    }
     // A reply missed during the gap is not a root and has no place in the feed's
     // cursor; the counters and the open questions moved without a frame to say so.
     void client.invalidateQueries({ queryKey: families.thread });
@@ -712,7 +720,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       case 'ACK': {
         if (isSendAck(frame)) {
           const id = frame.data.id;
-          deadlines.cancel(id);
+          carriers.release(id);
           if (find(id) !== undefined) update(id, { delivery: 'sent', reason: null });
         } else if ('channels' in frame.data) {
           for (const { channelId, nextCursor } of frame.data.channels) {
@@ -763,8 +771,7 @@ export const createEngine = (options: EngineOptions): Engine => {
           // An announcement the server would not take — the channel went, or the budget is spent —
           // costs the room a hint and nothing else; the channel itself is told by its own frames.
         } else if (refId !== undefined && find(refId) !== undefined) {
-          if (frame.data.code === 'INVALID_MESSAGE_ID' && remint(refId)) return;
-          fail(
+          refuseSend(
             refId,
             frame.data.code,
             frame.data.code === 'FORBIDDEN_WORD' ? frame.data.details.word : undefined,
@@ -969,7 +976,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     // Whatever the page read before this open may have moved since: the first open owes it as a reopen does.
     readUserTopicAgain();
     // The first open is the page loading; every later one is a return from a gap.
-    if (opened || resumeOnOpen) {
+    carryUnanswered();
+    if (opened) {
       resync();
       // Who is online is read again once the people who were on a restarted node are back on it:
       // once, a grace after the last of several reconnects, and never after the engine stopped.
@@ -979,7 +987,6 @@ export const createEngine = (options: EngineOptions): Engine => {
         store.setState((state) => ({ presenceEpoch: state.presenceEpoch + 1 }));
       }, PRESENCE_GRACE_MS);
     }
-    resumeOnOpen = false;
     opened = true;
   };
 
@@ -1017,9 +1024,12 @@ export const createEngine = (options: EngineOptions): Engine => {
     store,
     isCurrent: ownsAccount,
     networkLost: (): void => {
-      // The socket is known gone, so no ACK can come: a send waiting for one is not failed on its
-      // deadline but stays `sending`, and the reconnect sends it again with the same id (D-33).
-      deadlines.cancelAll();
+      // The network is known gone, so no answer can come by either door: a send waiting for one is not
+      // failed on its deadline but stays `sending`, one shown as failed says that it goes on its own,
+      // and the reconnect sends both again with the same id (D-33).
+      carriers.releaseAll();
+      for (const { id, reason } of store.getState().pending)
+        if (reason === 'TIMEOUT') update(id, { reason: 'NETWORK' });
       connection?.networkLost();
     },
     networkBack: (): void => {
@@ -1039,9 +1049,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       rereadPresence = null;
       forgetPresence?.();
       forgetPresence = null;
-      deadlines.cancelAll();
-      // Their answers are not heard after this: a Retry has nothing to wait for.
-      secondRequests.forgetAll();
+      carriers.releaseAll();
       // Who was typing is not known while nothing is heard; the next announcement says again.
       announced.clear();
       for (const cancel of typingEnds.values()) cancel();
@@ -1049,8 +1057,6 @@ export const createEngine = (options: EngineOptions): Engine => {
       store.setState({ typing: {} });
       // Socket status has cancelled replays; delayed HTTP send replies also lose this life.
       epoch += 1;
-      // A send still waiting has lost its deadline timer with the rest: the next open owes it a re-send.
-      resumeOnOpen = store.getState().pending.some((p) => p.delivery === 'sending');
     },
     watch: (channelIds): void => {
       const wanted = new Set(channelIds);
@@ -1087,19 +1093,12 @@ export const createEngine = (options: EngineOptions): Engine => {
       return id;
     },
     retry: (id): void => {
-      const pending = find(id);
-      if (pending?.delivery !== 'failed') return;
-      const next: PendingMessage = { ...pending, delivery: 'sending', reason: null };
-      update(id, { delivery: 'sending', reason: null });
-      // Already on its way over HTTP: its answer is waited for, not a second one asked for.
-      if (secondRequests.isOut(id)) awaitAnswer(next, true);
-      else transmit(next, true);
+      if (find(id)?.delivery === 'failed') sendAgain(id, true);
     },
     discard: (id): void => {
       if (find(id)?.delivery !== 'failed') return;
+      // Lets go of what carries it: what has not left yet must not, they took it back.
       forget(id);
-      // What has not left yet must not: they took it back.
-      secondRequests.giveUp(id);
     },
     applyPresence,
     forgetPresence: (userIds): void => {

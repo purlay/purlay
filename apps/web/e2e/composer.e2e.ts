@@ -448,17 +448,21 @@ test.describe('without a connection', () => {
   /**
    * A connection the test can wreck: `up` passes everything, `deaf` swallows the socket's frames
    * while the page still believes it is connected (a dead NAT mapping), `blackhole` lets a send over
-   * HTTP hang as well (a sleeping laptop), `down` refuses both.
+   * HTTP hang as well (a sleeping laptop), `half` has the socket sound again while those still hang,
+   * `down` refuses both.
    */
-  type Mode = 'up' | 'deaf' | 'blackhole' | 'down';
+  type Mode = 'up' | 'deaf' | 'blackhole' | 'half' | 'down';
   const wreckable = async (
     page: Page,
   ): Promise<{
     readonly set: (mode: Mode) => Promise<void>;
     /** How many sends over HTTP hang and are still wanted by the page. */
     readonly hanging: () => number;
+    /** Ends the sockets that are open: the page opens a new one. */
+    readonly endSockets: () => void;
   }> => {
     let mode: Mode = 'up';
+    const socketIsSound = (): boolean => mode === 'up' || mode === 'half';
     const open = new Set<WebSocketRoute>();
     const hanging = new Set<Route>();
     page.on('requestfailed', (request) => {
@@ -471,7 +475,7 @@ test.describe('without a connection', () => {
       (url) => /\/api\/channels\/[^/]+\/messages$/.test(url.pathname),
       async (route) => {
         if (route.request().method() !== 'POST') await route.fallback();
-        else if (mode === 'blackhole') hanging.add(route);
+        else if (mode === 'blackhole' || mode === 'half') hanging.add(route);
         else await pass(route);
       },
     );
@@ -486,22 +490,25 @@ test.describe('without a connection', () => {
         open.delete(route);
       });
       route.onMessage((message) => {
-        if (mode === 'up') server.send(message);
+        if (socketIsSound()) server.send(message);
       });
       server.onMessage((message) => {
-        if (mode === 'up') route.send(message);
+        if (socketIsSound()) route.send(message);
       });
     });
     return {
       set: async (next): Promise<void> => {
         mode = next;
         if (next === 'down') for (const route of open) void route.close();
-        if (next === 'blackhole') return;
+        if (next === 'blackhole' || next === 'half') return;
         const held = [...hanging];
         hanging.clear();
         for (const route of held) await pass(route);
       },
       hanging: () => hanging.size,
+      endSockets: (): void => {
+        for (const route of open) void route.close();
+      },
     };
   };
 
@@ -596,13 +603,60 @@ test.describe('without a connection', () => {
     await box.press('Enter');
     const row = rowWith(page, 'lost on the way');
     await expect(row.getByText('Failed to send')).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await row.getByRole('button', { name: 'Retry' }).focus();
 
     await link.set('deaf');
     await expect(row.getByText('Failed to send')).toHaveCount(0);
     await expect(row.getByRole('img', { name: 'Sending' })).toHaveCount(0);
     await expect(row).toHaveCount(1);
+    // The button the focus was on went with the failure: the message has it, not the page.
+    await expect(row).toBeFocused();
     expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual(['lost on the way']);
+  });
+
+  test('while its request over HTTP hangs, a send goes at once by Retry on a sound socket, and by itself on a new one', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    const link = await wreckable(page);
+    await signIn();
+    await page.goto(made.path);
+    const box = boxOf(page, made.name);
+    await expect(box).toBeEnabled();
+    const failedWithItsRequestOut = async (words: string): Promise<Locator> => {
+      await link.set('blackhole');
+      await box.fill(words);
+      await box.press('Enter');
+      const row = rowWith(page, words);
+      await expect(row.getByText('Failed to send')).toBeVisible();
+      await expect.poll(link.hanging).toBe(1);
+      await link.set('half');
+      return row;
+    };
+    const isSent = async (row: Locator): Promise<void> => {
+      await expect(row.getByText('Failed to send')).toHaveCount(0);
+      await expect(row.getByRole('img', { name: 'Sending' })).toHaveCount(0);
+      await expect(row).toHaveCount(1);
+      // The request that hung was let go: nothing of it is left to arrive.
+      await expect.poll(link.hanging).toBe(0);
+    };
+
+    const retried = await failedWithItsRequestOut('sent by Retry');
+    await retried.getByRole('button', { name: 'Retry' }).press('Enter');
+    await isSent(retried);
+    // The button went with the failure; the focus is on the message, not on the page.
+    await expect(retried).toBeFocused();
+
+    const byItself = await failedWithItsRequestOut('sent by itself');
+    link.endSockets();
+    await isSent(byItself);
+    expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual(
+      expect.arrayContaining(['sent by Retry', 'sent by itself']),
+    );
+    expect(await stored((path) => api('dogancan').get(path), made.id)).toHaveLength(2);
   });
 
   test('a failed send can be deleted, and then is nowhere — not on the screen, not on the server', async ({

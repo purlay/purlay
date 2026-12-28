@@ -752,8 +752,8 @@
       "complexity": [49]
     },
     "apps/web/src/features/chat/messages/message-row.tsx": {
-      "functions": [250],
-      "complexity": [69]
+      "functions": [230],
+      "complexity": [66]
     },
     "apps/web/src/features/chat/messages/pdf-preview.tsx": {
       "functions": [300],
@@ -1345,7 +1345,7 @@
     "apps/web/src/realtime/engine.ts": {
       "lines": [900],
       "functions": [775, 180],
-      "complexity": [43],
+      "complexity": [41],
       "depth": [4, 4, 4, 4, 4]
     },
     "apps/web/src/realtime/pending-store.ts": {

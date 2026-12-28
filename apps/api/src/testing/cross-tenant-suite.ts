@@ -41,6 +41,7 @@ import {
   listEndpoints,
   pathFor,
   queriesFor,
+  type CrossTenantCase,
   type Ids,
   requestInit,
   rowsIn,
@@ -456,7 +457,7 @@ const aTenant = async (
   if (idea === undefined) throw new Error('the projects seeder made no idea');
   const ideaId = idea.id;
   // Two items in the trash (D-508): one of the project, whose deletion a restore and a purge act on, and one of no project.
-  const [deletionId] = await Promise.all(
+  const [trashed] = await Promise.all(
     [projectId, undefined].map(async (of) => {
       const items = `/api/workspaces/${workspaceId}/work-items`;
       const doomed = await call(db, 'POST', items, cookie, {
@@ -467,10 +468,11 @@ const aTenant = async (
       const { id } = (await doomed.json()) as { id: string };
       const deleted = await call(db, 'DELETE', `${items}/${id}`, cookie);
       expect(deleted.status).toBe(200);
-      return ((await deleted.json()) as { deletionId: string }).deletionId;
+      const { deletionId } = (await deleted.json()) as { deletionId: string };
+      return { deletionId, trashedItemId: id };
     }),
   );
-  if (deletionId === undefined) throw new Error('nothing went to the trash');
+  if (trashed === undefined) throw new Error('nothing went to the trash');
   // A second idea, on Sonra: what a merge goes into, "reconsider now" brings back and an undo takes back (D-450).
   const laterIdeaId = messageId(new Date(NOW.getTime() + 2));
   const laterIdea = await call(db, 'POST', `/api/workspaces/${workspaceId}/ideas`, cookie, {
@@ -678,7 +680,7 @@ const aTenant = async (
     optionId,
     placedItemId,
     linkId,
-    deletionId,
+    ...trashed,
     ideaId,
     laterIdeaId,
     laterEventId,
@@ -788,6 +790,25 @@ const seedList = async (db: Executor, variant: Variant): Promise<ListWorld> => {
   return { member, first, second };
 };
 
+// A discard names an upload nobody has sent; everything else, the one the root carries.
+// A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap; a merge, the one just captured.
+const aimedBy = (crossing: CrossTenantCase, ids: Ids): Ids => {
+  if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
+  if (crossing.colleagues === true && ids.colleaguesMessageId !== undefined)
+    return { ...ids, messageId: ids.colleaguesMessageId };
+  if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
+    return { ...ids, ideaId: ids.laterIdeaId };
+  if (crossing.doIdea === true && ids.doIdeaId !== undefined)
+    return { ...ids, ideaId: ids.doIdeaId };
+  if (crossing.freshIdea === true && ids.freshIdeaId !== undefined)
+    return { ...ids, ideaId: ids.freshIdeaId };
+  if (crossing.ideaWork === true && ids.ideaWorkItemId !== undefined)
+    return { ...ids, itemId: ids.ideaWorkItemId };
+  if (crossing.trashed === true && ids.trashedItemId !== undefined)
+    return { ...ids, itemId: ids.trashedItemId };
+  return ids;
+};
+
 /** How many files the suite is split into. A part file takes its number from its own name. */
 export const CROSS_TENANT_PARTS = 16;
 
@@ -853,23 +874,6 @@ export const crossTenantPart = (
     for (const [key, crossing] of Object.entries(CROSS_TENANT)) {
       const [method = '', path = ''] = key.split(' ');
 
-      // A discard names an upload nobody has sent; everything else, the one the root carries.
-      // A change of a Sonra (D-450) names the idea on Sonra; a convert, the idea decided Yap; a merge, the one just captured.
-      const aimed = (ids: Ids): Ids => {
-        if (crossing.unsent === true) return { ...ids, attachmentId: ids.unsentAttachmentId };
-        if (crossing.colleagues === true && ids.colleaguesMessageId !== undefined)
-          return { ...ids, messageId: ids.colleaguesMessageId };
-        if (crossing.laterIdea === true && ids.laterIdeaId !== undefined)
-          return { ...ids, ideaId: ids.laterIdeaId };
-        if (crossing.doIdea === true && ids.doIdeaId !== undefined)
-          return { ...ids, ideaId: ids.doIdeaId };
-        if (crossing.freshIdea === true && ids.freshIdeaId !== undefined)
-          return { ...ids, ideaId: ids.freshIdeaId };
-        if (crossing.ideaWork === true && ids.ideaWorkItemId !== undefined)
-          return { ...ids, itemId: ids.ideaWorkItemId };
-        return ids;
-      };
-
       for (const [what, query] of queriesFor(crossing)) {
         if (!mine()) continue;
         const variant: Variant = {
@@ -893,7 +897,7 @@ export const crossTenantPart = (
             const across = await call(
               db,
               method,
-              pathFor(`${path}${query}`, aimed(theirs)),
+              pathFor(`${path}${query}`, aimedBy(crossing, theirs)),
               stranger,
               body,
             );
@@ -905,7 +909,7 @@ export const crossTenantPart = (
               const elsewhere = await call(
                 db,
                 method,
-                pathFor(`${path}${query}`, aimed(ids)),
+                pathFor(`${path}${query}`, aimedBy(crossing, ids)),
                 stranger,
                 body,
               );
@@ -939,7 +943,7 @@ export const crossTenantPart = (
             const own = await call(
               db,
               method,
-              pathFor(`${path}${query}`, aimed(theirs)),
+              pathFor(`${path}${query}`, aimedBy(crossing, theirs)),
               owner,
               body,
             );
@@ -980,7 +984,12 @@ export const crossTenantPart = (
             [second, first],
           ];
           for (const [here, other] of directions) {
-            const own = await call(db, method, pathFor(`${path}${query}`, here), member);
+            const own = await call(
+              db,
+              method,
+              pathFor(`${path}${query}`, aimedBy(crossing, here)),
+              member,
+            );
             expect(own.ok).toBe(true);
             const text = await own.text();
             // A list that holds nothing cannot leak: it would pass this case and prove nothing.

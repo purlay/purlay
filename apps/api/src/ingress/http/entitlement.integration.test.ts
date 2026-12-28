@@ -152,8 +152,7 @@ const crossings = (
   };
   return Object.entries(CROSS_TENANT).flatMap(([key, crossing]) => {
     const [method, template] = key.split(' ') as [string, string];
-    const path = pathFor(template, ids);
-    if (!ownedByAGrant(path)) return [];
+    if (!ownedByAGrant(pathFor(template, ids))) return [];
     const owner = {
       replyId: fresh(),
       userId: fresh(),
@@ -162,9 +161,8 @@ const crossings = (
       channelId: ids.channelId,
     };
     // With the query the case needs, so the request is one the module would answer: the overview's `today`.
-    return [
-      { key, method, path: `${path}${queryFor(crossing)}`, body: crossing.body?.(NOW, owner) },
-    ];
+    const path = pathFor(`${template}${queryFor(crossing)}`, ids);
+    return [{ key, method, path, body: crossing.body?.(NOW, owner) }];
   });
 };
 

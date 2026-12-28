@@ -72,11 +72,14 @@ export interface DayPickerProps {
 
 /** A quick choice: a quiet row with its glyph, its words and the weekday it lands on. */
 const quickRowClasses =
-  'group flex h-control w-full items-center gap-2 rounded-md px-2 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard enabled:hover:bg-table-hover disabled:cursor-not-allowed disabled:text-ink-faint max-narrow:h-touch';
+  'group flex h-control w-full items-center gap-2 rounded-md px-2 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard enabled:hover:bg-table-hover disabled:cursor-not-allowed disabled:text-ink-faint max-narrow:h-touch coarse:h-touch';
 
 /** A month button: the design's quiet square, its chevron leaning the way it turns under the pointer. */
 const monthButtonClasses =
-  'group inline-grid size-control place-items-center rounded-md text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink active:bg-button-press max-narrow:size-touch';
+  'group inline-grid size-control place-items-center rounded-md text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink active:bg-button-press max-narrow:size-touch coarse:size-touch';
+
+/** The field a day is typed into: a form's compact field, a finger's height where the rows are. */
+const typedFieldClasses = cn(compactFieldClasses, 'tabular-nums max-narrow:h-touch coarse:h-touch');
 
 /** The picker's formatters, built once per language for every picker: constructing one is the costly part of formatting. */
 const FORMATTERS = new Map<
@@ -380,7 +383,7 @@ export const DayPicker = ({
                   event.preventDefault();
                   readTyped();
                 }}
-                className={cn(compactFieldClasses, 'tabular-nums max-narrow:h-touch')}
+                className={typedFieldClasses}
               />
             </label>
             {/* The reason lies over the quick choices, under the field, as wide as the month: nothing under it moves, so the
@@ -597,7 +600,7 @@ const DayCell = ({
         if (!allowed) event.preventDefault();
       }}
       className={cn(
-        'relative flex size-control items-center justify-center rounded-md text-control tabular-nums transition-colors duration-hover ease-standard max-narrow:size-touch',
+        'relative flex size-control items-center justify-center rounded-md text-control tabular-nums transition-colors duration-hover ease-standard max-narrow:size-touch coarse:size-touch',
         // The chosen day and today have edges clear until forced colours draw them, where the fills are dropped.
         selected
           ? 'border-hairline border-transparent bg-accent font-medium text-on-accent'

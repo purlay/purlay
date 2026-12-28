@@ -401,7 +401,7 @@ const Composer = ({
                 pick(member);
               }}
               className={cn(
-                'flex h-control cursor-default items-center gap-2 rounded-md px-3 text-control font-normal text-ink',
+                'flex h-control cursor-default items-center gap-2 rounded-md px-3 text-control font-normal text-ink coarse:h-touch',
                 at === active && 'bg-table-hover',
               )}
             >

@@ -6,9 +6,9 @@ import { cn } from '../../../ui/cn';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { CheckMark, workMenuLabelClasses, workMenuSeparatorClasses } from '../parts/work-menu';
 
-/** A row of the popover: the menu's 32px item, its focus drawn inside it. */
+/** A row of the popover: the menu's item (32px, 44 for a finger), its focus drawn inside it. */
 export const rowClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch';
+  'flex h-control w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus max-narrow:h-touch coarse:h-touch';
 
 /** The list with the value taken off where it is held, put on at its end where it is not. */
 export const toggled = <Value,>(values: readonly Value[] | undefined, value: Value): Value[] => {

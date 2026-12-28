@@ -827,13 +827,14 @@ export const DepthLimitDetails = Type.Object({
 export type DepthLimitDetails = Static<typeof DepthLimitDetails>;
 
 /**
- * The status a refused write would have put one card more into, its hard work-in-progress limit, and the cards it holds now
- * (`409 WIP_LIMIT_REACHED`, D-396): at the limit, or past it where the limit was lowered below the count.
+ * The status a refused write would have put cards into, its hard work-in-progress limit, and the cards it holds now (`409
+ * WIP_LIMIT_REACHED`, D-396): at the limit, or past it where the limit was lowered below the count; below it, even none, where a
+ * deletion put back has more cards than there is room for (D-508).
  */
 export const WipLimitReachedDetails = Type.Object({
   statusId: Uuid,
   limit: Type.Integer({ minimum: 1 }),
-  count: Type.Integer({ minimum: 1 }),
+  count: Type.Integer({ minimum: 0 }),
 });
 export type WipLimitReachedDetails = Static<typeof WipLimitReachedDetails>;
 

@@ -792,6 +792,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
   },
   {
+    id: 'live-line-keeps-the-last-of-one-moment',
+    why: 'two changes that come together are drawn as one, and a screen reader never reads the first',
+    file: 'apps/web/src/features/projects/use-live-line.ts',
+    find: 'since.current = [...since.current, sentence];',
+    replace: 'since.current = [sentence];',
+    tests: ['apps/web/src/features/projects/use-live-line.test.tsx'],
+  },
+  {
+    id: 'live-line-same-words-not-read-anew',
+    why: 'the second of two changes said with the same words leaves the line as it is, and is not read (#2606)',
+    file: 'apps/web/src/features/projects/use-live-line.ts',
+    find: 'line === drawn.current ? `${line}\\u00a0` : line',
+    replace: 'line',
+    tests: ['apps/web/src/features/projects/use-live-line.test.tsx'],
+  },
+  {
     id: 'module-stop-sent-before-it-is-meant',
     why: 'Enter in the reason field sends a stop that takes the product down before the operator ticked that it is meant (D-323)',
     file: 'apps/web/src/features/administration/modules.tsx',

@@ -2405,6 +2405,37 @@ describe('somebody else’s write', () => {
     await leave(world);
   });
 
+  test('landing twice with the same words is read out twice (#2606)', async () => {
+    let writes = 0;
+    const world = await open({
+      over: {
+        updateWorkItem: async (workspace, itemId, request) => ({
+          ...(await landedMeanwhile.updateWorkItem(workspace, itemId, request)),
+          title: `Raf montajı ${String((writes += 1))}`,
+        }),
+      },
+    });
+    const said = 'Changed by Ayşe Yılmaz meanwhile: title';
+    const lineOf = (): string =>
+      [...world.main().querySelectorAll('[role="status"]')]
+        .map((each) => each.textContent)
+        .find((words) => words.startsWith(said)) ?? '';
+    const setTo = async (status: RegExp): Promise<void> => {
+      await person().click(
+        within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
+      );
+      await person().click(await world.view.findByRole('menuitemradio', { name: status }));
+      await settle();
+    };
+    await setTo(/In progress/);
+    const first = lineOf();
+    expect(first).toBe(said);
+    await setTo(/To do/);
+    expect(lineOf().trim()).toBe(said);
+    expect(lineOf()).not.toBe(first);
+    await leave(world);
+  });
+
   test('by somebody unknown is said as changed elsewhere', async () => {
     const world = await open({
       over: {

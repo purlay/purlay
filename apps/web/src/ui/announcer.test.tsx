@@ -1,5 +1,5 @@
 /** The live regions of the frame belong to whoever the page is for: the next person finds nothing read out before (#694). */
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import { personLeft } from '../lib/page-person';
 import { installDom } from '../testing/dom';
@@ -57,4 +57,50 @@ test('an answer that comes after they have left is not read out; the next one’
   taken.at(-1)?.('polite', 'PUR-9 scored 4');
   await nextFrame();
   expect(said()).toBe('PUR-9 scored 4');
+});
+
+describe.each(['polite', 'assertive'] as const)('what the %s region gets', (tone) => {
+  /** Every text the region had, in order, as a screen reader is told of it. */
+  const watch = (): (() => readonly string[]) => {
+    const { container } = render(<Announcer />);
+    const region = container.querySelector(`[aria-live="${tone}"]`)!;
+    const got: string[] = [];
+    const keep = (records: readonly MutationRecord[]): void => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) got.push(node.textContent ?? '');
+    };
+    const observer = new MutationObserver(keep);
+    observer.observe(region, { childList: true, characterData: true, subtree: true });
+    return () => {
+      keep(observer.takeRecords());
+      return got;
+    };
+  };
+
+  test('is the same sentence anew when it is said twice in a row', async () => {
+    const got = watch();
+    announce(tone, 'PUR-7 scored 12');
+    await nextFrame();
+    announce(tone, 'PUR-7 scored 12');
+    await nextFrame();
+    expect(got()).toEqual(['PUR-7 scored 12', 'PUR-7 scored 12']);
+  });
+
+  test('is the later of two said in one moment: it tells how things stand', async () => {
+    const got = watch();
+    announce(tone, '4 items');
+    announce(tone, '3 items');
+    await nextFrame();
+    expect(got()).toEqual(['3 items']);
+  });
+
+  test('is the next person’s own first sentence, also when the last one heard the same', async () => {
+    const got = watch();
+    announce(tone, 'PUR-7 scored 12');
+    await nextFrame();
+    act(personLeft);
+    announce(tone, 'PUR-7 scored 12');
+    await nextFrame();
+    expect(got()).toEqual(['PUR-7 scored 12', 'PUR-7 scored 12']);
+  });
 });

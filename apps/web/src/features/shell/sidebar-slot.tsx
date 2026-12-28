@@ -16,6 +16,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
+import { forgetWaiting } from '../../ui/ask-for-focus';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { isModuleMatch, moduleOf } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
@@ -192,6 +193,7 @@ export const SidebarSlot = (): React.JSX.Element => {
           id={nav.panelId}
           className="fixed inset-y-0 left-0 z-overlay flex max-w-full shadow-float outline-none data-[state=closed]:animate-nav-drawer-out data-[state=open]:animate-nav-drawer-in"
           onOpenAutoFocus={(event) => {
+            forgetWaiting();
             // A screen that sent focus somewhere in the panel gets it there, not on the panel's first control.
             const wanted = nav.focusOnOpen.current;
             if (wanted !== null) {

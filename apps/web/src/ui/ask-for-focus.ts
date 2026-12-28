@@ -12,8 +12,8 @@ const OPEN_LAYERS = ['dialog', 'alertdialog', 'menu']
   .join(', ');
 
 /** Each layer is drawn at the page's end as it opens: what comes after `target` lies over it, what comes before is under it. */
-const isBehindALayer = (target: Element): boolean =>
-  [...document.querySelectorAll(OPEN_LAYERS)].some(
+const layersOver = (target: Element): readonly Element[] =>
+  [...document.querySelectorAll(OPEN_LAYERS)].filter(
     (layer) =>
       (target.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
       !target.contains(layer),
@@ -23,6 +23,8 @@ interface Asked {
   readonly target: Element;
   readonly take: () => void;
   readonly address: string;
+  /** What was open over it as it asked. */
+  readonly layers: readonly Element[];
 }
 
 /** Who asked from behind a layer, in the order they asked: each decides as it would have then (`takeFocus` leaves a field its focus). */
@@ -35,9 +37,13 @@ const isStillHere = ({ target, address }: Asked): boolean =>
 /** Runs `take`, which gives `target` or something in it the focus: now, or from behind an open layer once that has closed. */
 export const askForFocus = (target: Element | null, take: () => void): void => {
   if (target === null) return;
-  if (isBehindALayer(target))
-    waiting = [...waiting.filter(isStillHere), { target, take, address: window.location.pathname }];
-  else take();
+  const layers = layersOver(target);
+  if (layers.length === 0) take();
+  else
+    waiting = [
+      ...waiting.filter(isStillHere),
+      { target, take, address: window.location.pathname, layers },
+    ];
 };
 
 /** The focus for `target`, which has just come: a panel's title, a row an address names. */
@@ -55,7 +61,15 @@ export const giveToWaiting = (): void => {
   for (const { target, take } of asked) askForFocus(target, take);
 };
 
-/** As a window gives the focus back: nobody waits any longer, but behind a layer that was open under it (a phone's sidebar). */
+/**
+ * As a window gives the focus back, and as another opens: who waits for a layer that has closed waits no longer. A menu gives the
+ * focus back without a word to us, and the next window would give it to one who asked behind that menu. Who asked behind a layer
+ * still open under it (a phone's sidebar) waits on.
+ */
 export const forgetWaiting = (): void => {
-  waiting = waiting.filter((asked) => isStillHere(asked) && isBehindALayer(asked.target));
+  waiting = waiting.filter(
+    (asked) =>
+      isStillHere(asked) &&
+      asked.layers.some((layer) => layer.matches(OPEN_LAYERS) && layer.isConnected),
+  );
 };

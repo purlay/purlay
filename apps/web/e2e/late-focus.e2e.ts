@@ -126,10 +126,12 @@ test('on a phone the open sidebar keeps the focus while the message box arrives,
   const inside = (): Promise<boolean> =>
     sidebar.evaluate((panel) => panel.contains(document.activeElement));
   await expect.poll(inside).toBe(true);
-  const stops = sidebar.locator('a, button');
-  await stops.last().focus();
+  // One that is there from the start: the rest of the sidebar may still be loading.
+  const place = sidebar.getByRole('button', { name: /^Account/ });
+  await place.focus();
+  await expect(place).toBeFocused();
   expect(await timesTheFocusLeft(world)).toBe(0);
-  await expect(stops.last()).toBeFocused();
+  await expect(place).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sidebar).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused();

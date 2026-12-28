@@ -148,6 +148,14 @@ import {
   ProjectDashboard,
 } from './projects-dashboard';
 import {
+  ChangedWorkItems,
+  ChangeWorkItemsRequest,
+  DeletedWorkItems,
+  DeleteWorkItemsRequest,
+  RestoredWorkItems,
+  RestoreWorkItemsRequest,
+} from './projects-many';
+import {
   DeletedWorkItem,
   EmptiedTrash,
   EmptyTrashQuery,
@@ -1280,6 +1288,30 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/trash/:deletionId/restore',
     auth: 'session',
     responses: { 200: RestoredWorkItem },
+  }),
+  read({
+    id: 'changeWorkItems',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/work-items/changes',
+    auth: 'session',
+    body: ChangeWorkItemsRequest,
+    responses: { 200: ChangedWorkItems },
+  }),
+  read({
+    id: 'deleteWorkItems',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/work-items/deletions',
+    auth: 'session',
+    body: DeleteWorkItemsRequest,
+    responses: { 200: DeletedWorkItems },
+  }),
+  read({
+    id: 'restoreWorkItems',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/trash/restorations',
+    auth: 'session',
+    body: RestoreWorkItemsRequest,
+    responses: { 200: RestoredWorkItems },
   }),
   read({
     id: 'purgeFromTrash',

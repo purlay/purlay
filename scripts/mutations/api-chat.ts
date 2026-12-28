@@ -123,8 +123,16 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'channel-made-before-the-session-is-held',
     why: 'a channel made beside the erasure of the account is answered as a fault, and the trail names a session nobody holds (D-139)',
     file: 'apps/api/src/features/chat/http/channels.ts',
-    find: 'const made = await atomicallyAs(\n    database,\n    clock,\n    sessionId,\n',
+    find: 'const made = await atomicallyIn(\n    database,\n    clock,\n    sessionId,\n    context,\n',
     replace: 'const made = await atomicallyOn(database)(\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'channel-member-added-before-the-workspace',
+    why: 'somebody added to a channel is held before the workspace, which the erasure of their account takes first: one of the two is answered as a fault (D-139)',
+    file: 'apps/api/src/features/chat/http/channels.ts',
+    find: 'const added = await atomicallyIn(\n    database,\n    clock,\n    sessionId,\n    context,\n',
+    replace: 'const added = await atomicallyAs(\n    database,\n    clock,\n    sessionId,\n',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
@@ -950,6 +958,14 @@ export const API_CHAT: readonly Mutation[] = [
     find: 'if (Number(open) >= REPORTS_OPEN_MAX)',
     replace: 'if (Number(open) < 0)',
     tests: ['apps/api/src/features/chat/http/reports.integration.test.ts'],
+  },
+  {
+    id: 'report-decided-before-the-workspace',
+    why: 'a decision holds the report and then waits for the workspace, while the erasure of whoever reported holds that and waits for the report: one of the two is answered as a fault (D-139)',
+    file: 'apps/api/src/features/chat/reports/decide.ts',
+    find: '  await holdWorkspace(transaction, seen.workspace_id);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'report-decided-by-a-member',

@@ -49,7 +49,7 @@ export const setWorkspaceTimeZone = async (
 ): Promise<TimeZoneChange> => {
   if (context.role === 'member') throw managersOnly();
   const zone = requested === null ? null : knownTimeZone(requested);
-  // The workspace's row first, as every writer that holds several rows takes it (projects' `lock-order.ts` level 1), so two
+  // The workspace's row first, as every writer that holds several rows takes it (projects' `lock-order.ts` level 0), so two
   // changes take turns and the trail's "from" is the zone the change replaced. No key update: the key share a projects
   // write's foreign keys take of the row goes on meanwhile, as nothing a write records waits on the zone being settled.
   const workspace = await transaction

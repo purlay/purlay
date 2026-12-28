@@ -49,7 +49,12 @@ critique of the first plan found four of its answers wrong; what follows is what
    sockets are ended. The locks are taken in the order every other writer takes them, kept as one
    list in `modules/auth/person-locks.ts` — the sessions, the address's links, the workspaces in id order,
    then the person and their other one-time rows — so a send, a sign-in or a role change at that moment
-   takes turns with it; and a GitHub sign-in that read the account before it was
+   takes turns with it. *Amended 2026-12-28 (#2691): what is done in a workspace takes the workspace before anybody it names and
+   before anything of theirs*, so giving an item, a project or a field to somebody, bringing them into a channel or deciding
+   on what they reported is wholly before their erasure, which then takes them off it, or after it, and is refused as for
+   anybody who is no member. The workspace is taken with the session, in one statement. *Rejected:* trying again after the
+   database ended one of the two, which hides an order that is wrong and leaves the erasure to chance.
+   A GitHub sign-in that read the account before it was
    erased writes nothing back onto the tombstone. *Rejected:* an operator's command — the process has no bus, so the person's open
    sockets would keep receiving every message until their session's natural end; erasing for somebody who
    cannot sign in is a separate issue.

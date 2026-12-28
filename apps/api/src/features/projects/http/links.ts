@@ -6,7 +6,7 @@
  * body says. Only then is a removal weighed against who may take away a link that holds open work back (`../links.ts`, D-378).
  */
 import { CreateWorkItemLinkRequest, type WorkItemLink, type WorkItemLinks } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -42,7 +42,7 @@ export const postWorkItemLink = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireItemInUse(transaction, context, itemId);
     const other = idIn(body, 'otherId');
     if (other !== null) await requireItemInUse(transaction, context, other);
@@ -60,7 +60,7 @@ export const removeWorkItemLink = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     const link = await linkEnds(transaction, context, linkId);
     if (link !== undefined) {
       await requireItemInUse(transaction, context, link.source_id);

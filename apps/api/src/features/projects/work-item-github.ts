@@ -36,7 +36,6 @@ import {
   GITHUB_ISSUE_TITLE_MAX,
   GitHubLink,
   githubIssueMarker,
-  itemKeyOf,
   type CreateWorkItemGitHubIssueRequest,
   type LinkWorkItemGitHubRequest,
   type PushLocale,
@@ -65,9 +64,11 @@ import {
 import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { atomicallyAsCaller } from '../../modules/auth/sessions';
+import { holdWorkspace } from '../../modules/auth/person-locks';
+import { atomicallyInAsCaller } from '../../modules/auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
+import { ideaWorkOf, reachesGitHub, type IdeaWork } from './ideas/idea-work';
 import { invalid, itemNotFound, requireItemId } from './item-row';
 import { liveItems } from './live-items';
 import { yieldGitHubWork } from './trash-links';
@@ -171,64 +172,6 @@ const digestOf = (itemId: string, repositoryId: number): string =>
   contentDigest([itemId, repositoryId]);
 
 type Created = Extract<WorkItemGitHubIssueOutcome, { status: 'created' }>;
-
-/** One of the work an idea became, with its key while it is in a project. */
-interface WorkPart {
-  readonly id: string;
-  readonly title: string;
-  readonly key: string | null;
-}
-
-/** The idea an item is the work of, and all of that work, its first (the shallowest) first. */
-interface IdeaWork {
-  readonly idea: {
-    readonly id: string;
-    readonly status: string;
-    readonly decision: string | null;
-    readonly decision_reason: string | null;
-  };
-  readonly items: readonly WorkPart[];
-}
-
-const ideaWorkOf = async (
-  transaction: ProjectsTx,
-  workspaceId: string,
-  itemId: string,
-): Promise<IdeaWork | null> => {
-  const idea = await transaction
-    .selectFrom('idea_work_items')
-    .innerJoin('ideas', 'ideas.id', 'idea_work_items.idea_id')
-    .select(['ideas.id', 'ideas.status', 'ideas.decision', 'ideas.decision_reason'])
-    .where('idea_work_items.work_item_id', '=', itemId)
-    .where('idea_work_items.workspace_id', '=', workspaceId)
-    .executeTakeFirst();
-  if (idea === undefined) return null;
-  const rows = await transaction
-    .selectFrom('idea_work_items')
-    .innerJoin(liveItems(), 'work_items.id', 'idea_work_items.work_item_id')
-    .leftJoin('projects', 'projects.id', 'work_items.project_id')
-    .select(['work_items.id', 'work_items.title', 'work_items.number', 'projects.key'])
-    .where('idea_work_items.idea_id', '=', idea.id)
-    .orderBy('work_items.depth')
-    .orderBy('work_items.number')
-    .orderBy('work_items.id')
-    .execute();
-  return {
-    idea,
-    items: rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
-    })),
-  };
-};
-
-/** Whether the item is the idea's first work, of an idea still decided Yap (D-454 §2). */
-const reachesGitHub = (work: IdeaWork | null, itemId: string): work is IdeaWork =>
-  work !== null &&
-  work.items[0]?.id === itemId &&
-  work.idea.status === 'decided' &&
-  work.idea.decision === 'do';
 
 /** Where the item stands: there (else `404`), the idea's work it is, its link, and its undecided operation. */
 interface Standing {
@@ -438,7 +381,8 @@ const finish = async (
   issue: IssueOnGitHub,
 ): Promise<Created> => {
   const { database, clock } = dependencies;
-  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
+  const workspace = { workspaceId: operation.workspace_id };
+  const done = await atomicallyInAsCaller(database, clock, workspace, async (transaction) => {
     const item = await transaction
       .selectFrom(liveItems())
       .select('id')
@@ -559,6 +503,7 @@ const claim = async (
     }
 > =>
   await atomicallyOn(dependencies.database)(async (transaction) => {
+    await holdWorkspace(transaction, context.workspaceId);
     const held = await holdForGitHub(transaction, context, itemId);
     const mine = await operationOf(transaction, context, input.clientRequestId);
     if (mine !== undefined) return { mine };
@@ -714,7 +659,7 @@ export const linkWorkItemGitHub = async (
       'GitHub has no such issue or pull request that you and the App can both reach.',
     );
   const { repository, work } = found;
-  return await atomicallyAsCaller(database, clock, async (transaction) => {
+  return await atomicallyInAsCaller(database, clock, context, async (transaction) => {
     const held = await holdForGitHub(transaction, context, itemId);
     if (held.link !== undefined) {
       if (isSameWork(held.link, repository.id, work.number))

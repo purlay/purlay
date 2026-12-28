@@ -5,6 +5,7 @@
  */
 import type { ContentReport, ReportOutcome } from '@purlay/types';
 import { recordAudit } from '../../../modules/audit/audit';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { Clock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
@@ -104,6 +105,8 @@ export const decideReport = async (
     .where('id', '=', reportId)
     .executeTakeFirst();
   if (seen === undefined) throw reportNotFound();
+  // Before the report's row, which an erasure of whoever reported takes after the workspace (`person-locks.ts`).
+  await holdWorkspace(transaction, seen.workspace_id);
   const scope = await scopeOf(transaction, userId, serverAdmin, seen.workspace_id);
   // As its list has it: one about the caller is not there, nor a deleted workspace's.
   await readReport(transaction, clock, scope, reportId);

@@ -10,6 +10,7 @@
  */
 import { CORE_MEMBER_LEFT, PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
 import { recordAudits } from '../../modules/audit/audit';
+import { holdWorkspace } from '../../modules/auth/person-locks';
 import { fixedClock } from '../../platform/clock';
 import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
 import { shipIdeas } from './ideas/idea-shipped';
@@ -21,6 +22,7 @@ export const projectsFactConsumers: FactConsumers = {
   ...consumerOf(PROJECTS_ITEM_STATUS_CHANGED, shipIdeas),
   ...consumerOf(CORE_MEMBER_LEFT, async (fact, transaction) => {
     const { workspaceId, payload, deliveredAt } = fact;
+    await holdWorkspace(transaction, workspaceId);
     if (await isAssignable(transaction, workspaceId, payload.userId)) return 'skipped';
     // The projects, then the items, each in the one order every writer takes them in (`lock-order.ts`): taken in the order a
     // scan found them, the items waited in a circle with a project's or a stage's delete, which locks a stage's items first.

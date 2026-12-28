@@ -3,7 +3,7 @@ import { Elysia, type AnyElysia } from 'elysia';
 import { SetChannelRetentionRequest, type ChannelRetention } from '@purlay/types';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireChannelById } from '../channels/guard';
 import { readChannelRetention, setChannelRetention } from '../channels/retention';
 import type { ChannelDependencies } from './channels';
@@ -39,10 +39,11 @@ const updateChannelRetentionSetting = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   const { keepsAtLeast } = validated(SetChannelRetentionRequest, body);
-  return await atomicallyAs(
+  return await atomicallyIn(
     database,
     clock,
     sessionId,
+    context,
     async (transaction) => await setChannelRetention(transaction, clock, context, keepsAtLeast),
   );
 };

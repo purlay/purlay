@@ -32,9 +32,18 @@ const BASE = [
   ['platform/tenancy'],
   ['platform/transactions'],
   ['modules/audit/audit'],
+  // The workspace, held before anybody it names (D-139); how an account is erased stays the core's.
+  ['modules/auth/person-locks', ['holdWorkspace']],
   [
     'modules/auth/sessions',
-    ['atomicallyAs', 'atomicallyAsCaller', 'requireLiveSession', 'SessionAuth'],
+    [
+      'atomicallyAs',
+      'atomicallyAsCaller',
+      'atomicallyIn',
+      'atomicallyInAsCaller',
+      'requireLiveSession',
+      'SessionAuth',
+    ],
   ],
   ['modules/export/catalogue'],
   ['modules/export/personal-catalogue'],

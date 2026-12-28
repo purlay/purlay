@@ -12,7 +12,7 @@ import {
   type TrashedItem,
   type TrashPage,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { snapshotOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -68,7 +68,7 @@ const emptyAll = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await emptyTrash(
     async (batch) =>
-      await atomicallyAs(database, clock, sessionId, async (transaction) => {
+      await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
         return await batch(transaction);
       }),
     clock,
@@ -91,7 +91,7 @@ const writeTrash = async <Answer>(
     database,
     context,
     async () =>
-      await atomicallyAs(database, clock, sessionId, async (transaction) => {
+      await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
         return await write(transaction, context);
       }),
   );

@@ -283,9 +283,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-cap-of-projects-without-the-lock',
     why: 'two makes of the last project a workspace may hold both pass, and the overview it bounds holds one more than it may (design §6.3)',
     file: 'apps/api/src/features/projects/projects.ts',
-    find: "    .where('id', '=', context.workspaceId)\n    .forNoKeyUpdate()\n    .executeTakeFirst();\n  const held = await transaction\n    .selectFrom('projects')",
-    replace:
-      "    .where('id', '=', context.workspaceId)\n    .executeTakeFirst();\n  const held = await transaction\n    .selectFrom('projects')",
+    find: '  await lockWorkspace(transaction, context);\n  if (leadId !== null)',
+    replace: '  if (leadId !== null)',
     tests: ['apps/api/src/features/projects/http/cap.concurrency.integration.test.ts'],
   },
   {
@@ -446,7 +445,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-ignores-a-ended-session',
     why: 'a session that ended after it was read still deletes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: 'const { deletionId, subItems, told } = await atomicallyAs(\n    database,\n    clock,\n    sessionId,\n',
+    find: 'const { deletionId, subItems, told } = await atomicallyIn(\n    database,\n    clock,\n    sessionId,\n    context,\n',
     replace: 'const { deletionId, subItems, told } = await atomicallyOn(database)(\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
@@ -708,10 +707,18 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-github-claimed-before-the-workspace',
+    why: 'an issue asked for an item holds it and then waits for the workspace, while the erasure of its assignee holds that and waits for the item: one of the two is answered as a fault (D-139)',
+    file: 'apps/api/src/features/projects/work-item-github.ts',
+    find: '    await holdWorkspace(transaction, context.workspaceId);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
+  },
+  {
     id: 'projects-github-linked-before-the-session-is-held',
     why: 'an issue linked to an item beside the erasure of the account is answered as a fault (D-139)',
     file: 'apps/api/src/features/projects/work-item-github.ts',
-    find: '  return await atomicallyAsCaller(database, clock, async (transaction) => {\n    const held',
+    find: '  return await atomicallyInAsCaller(database, clock, context, async (transaction) => {\n    const held',
     replace: '  return await atomicallyOn(database)(async (transaction) => {\n    const held',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
@@ -828,8 +835,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-link-guest-writes',
     why: 'a guest’s link is refused only after its body is read, so a broken body answers 400 where the write rule says 403 (D-371)',
     file: 'apps/api/src/features/projects/http/links.ts',
-    find: '  requireWriter(context);\n  return await atomicallyAs(database, clock, sessionId, async (transaction) => {\n',
-    replace: '  return await atomicallyAs(database, clock, sessionId, async (transaction) => {\n',
+    find: '  requireWriter(context);\n  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {\n',
+    replace:
+      '  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {\n',
     tests: ['apps/api/src/features/projects/http/links.integration.test.ts'],
   },
   {
@@ -1007,7 +1015,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-many-ignores-a-ended-session',
     why: 'a session that ended after it was read still changes many items (D-511, D-85)',
     file: 'apps/api/src/features/projects/http/many.ts',
-    find: '      await atomicallyAs(\n        database,\n        clock,\n        sessionId,\n',
+    find: '      await atomicallyIn(\n        database,\n        clock,\n        sessionId,\n        context,\n',
     replace:
       "      await (await import('../../../platform/transactions')).atomicallyOn(database)(\n",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -1134,6 +1142,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/member-left.integration.test.ts'],
   },
   {
+    id: 'projects-member-left-takes-items-before-the-workspace',
+    why: 'the departure sweep holds the items of whoever left and then waits for the workspace, while the erasure of their account holds that and waits for the items: the erasure may answer 500 (D-139)',
+    file: 'apps/api/src/features/projects/facts.ts',
+    find: '    await holdWorkspace(transaction, workspaceId);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-member-left-takes-items-in-scan-order',
     why: 'the departure sweep takes its items in the order a scan finds them, so a project’s or a stage’s delete that holds a stage’s item meets a deadlock and answers 500 (D-355, lock-order.ts)',
     file: 'apps/api/src/features/projects/facts.ts',
@@ -1226,7 +1242,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-patch-ignores-a-ended-session',
     why: 'a session that ended after it was read still changes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: 'atomicallyAs(database, clock, sessionId, async (transaction) => {\n      // The project it is in, and the one it would move into.\n',
+    find: 'atomicallyIn(database, clock, sessionId, context, async (transaction) => {\n      // The project it is in, and the one it would move into.\n',
     replace:
       'atomicallyOn(database)(async (transaction) => {\n      // The project it is in, and the one it would move into.\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -1252,7 +1268,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-post-ignores-a-ended-session',
     why: 'a session that ended after it was read still makes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: "atomicallyAs(database, clock, sessionId, async (transaction) => {\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
+    find: "atomicallyIn(database, clock, sessionId, context, async (transaction) => {\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
     replace:
       "atomicallyOn(database)(async (transaction) => {\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -1686,6 +1702,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: 'TRASH_KEPT_DAYS * DAY_MS',
     replace: '0 * TRASH_KEPT_DAYS * DAY_MS',
     tests: ['apps/api/src/features/projects/http/trash-purge-job.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-purged-before-the-workspace',
+    why: 'the night’s purge holds the items it deletes and then waits for the workspace, while the erasure of an assignee holds that and waits for the items: the erasure may answer 500 (D-139)',
+    file: 'apps/api/src/features/projects/trash-purge.ts',
+    find: '          await holdWorkspace(transaction, workspaceId);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },
   {
     id: 'projects-trash-purged-by-any-member',

@@ -10,6 +10,7 @@ import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { holdWorkspace } from '../../modules/auth/person-locks';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordItemChange, type ItemWriter } from './item-changes';
 import { itemNotFound, requireWriter } from './item-row';
@@ -154,9 +155,10 @@ export const purgeTrashOfAll = async (
     try {
       let ended: number;
       do {
-        ended = await atomicallyOn(database)(
-          async (transaction) => await purgeTrash(transaction, clock, workspaceId),
-        );
+        ended = await atomicallyOn(database)(async (transaction) => {
+          await holdWorkspace(transaction, workspaceId);
+          return await purgeTrash(transaction, clock, workspaceId);
+        });
         deletions += ended;
       } while (ended > 0);
     } catch (error) {

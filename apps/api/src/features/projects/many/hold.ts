@@ -329,6 +329,8 @@ export const holdAll = async (
 ): Promise<Plan> => {
   const sets = changes.map(({ set }) => set);
   const given = sets.flatMap(({ fieldValues }) => (fieldValues === undefined ? [] : [fieldValues]));
+  const moving = changes.filter(({ set }) => set.parentId !== undefined);
+  if (moving.length > 0) await lockWorkspace(transaction, context);
   const people = await assignableAmong(
     transaction,
     context.workspaceId,
@@ -337,8 +339,6 @@ export const holdAll = async (
       ...(await peopleNamedIn(transaction, context, ...given)),
     ]),
   );
-  const moving = changes.filter(({ set }) => set.parentId !== undefined);
-  if (moving.length > 0) await lockWorkspace(transaction, context);
   const ids = changes.map(({ itemId }) => itemId);
   const seen = await look(transaction, context, ids);
   const setOf = new Map(changes.map(({ itemId, set }) => [itemId, set]));

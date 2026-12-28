@@ -18,7 +18,7 @@ import {
   type ProjectViews,
   type SavedView,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { snapshotOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -87,7 +87,7 @@ const writeViews = async <Answer>(
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireProjectInUse(transaction, context, projectId);
     return await write(transaction, context);
   });

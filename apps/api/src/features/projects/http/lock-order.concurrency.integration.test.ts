@@ -25,7 +25,7 @@ import {
   type ClonedDatabase,
   type Transaction,
 } from '@purlay/db';
-import { CORE_MEMBER_LEFT } from '@purlay/types';
+import { CORE_MEMBER_LEFT, TRASH_KEPT_DAYS } from '@purlay/types';
 import { composition } from '../../../composition';
 import { purgeWorkspaceContent } from '../../../modules/workspaces/deletion-purge';
 import { fixedClock } from '../../../platform/clock';
@@ -45,6 +45,7 @@ import { projectsModule } from '../module';
 import { createProject, deleteProject, replaceProjectTypes } from '../projects';
 import { renumberSiblings, type SiblingSet } from '../rank';
 import { deleteWorkItem } from '../trash';
+import { purgeTrashOfAll } from '../trash-purge';
 import { liveItems } from '../live-items';
 import { createWorkItem, updateWorkItem } from '../work-items';
 
@@ -837,6 +838,50 @@ describe('integration: items numbered under their project’s row (design §6.26
       expect(item).toEqual({ project_id: branch.projectId, number: 5, assignee_id: null });
     }
   });
+});
+
+/** The round's items put in the trash, in two deletions. */
+const trashed = async (people: People, round: Round): Promise<void> => {
+  for (const itemId of [round.looseId, round.stageId])
+    expect(await stageDeleteOf(people, itemId)).toBe('deleted');
+};
+
+/** The night's purge of the trash, once what is there has had its days. */
+const trashPurge: Writer = async () => {
+  const later = fixedClock(new Date(NOW.getTime() + (TRASH_KEPT_DAYS + 1) * 86_400_000));
+  return await purgeTrashOfAll(cloned.db, later).then(() => 'purged', String);
+};
+
+describe('integration: what is done with nobody signed in takes the workspace before anything of a person', () => {
+  test.each([
+    { name: 'the departure sweep', writer: memberLeftSweep, answer: 'swept' },
+    { name: 'the night’s purge of the trash', writer: trashPurge, answer: 'purged' },
+  ])(
+    '$name waits for whoever ends somebody in the workspace, and holds none of their items meanwhile',
+    async ({ writer, answer }) => {
+      const people = await somePeople();
+      const round = await aRound(people, false);
+      if (writer === trashPurge) await trashed(people, round);
+      const theirs = sql`
+        select id from work_items where assignee_id = ${people.leaverId} for update nowait`;
+      const running = await atomicallyOn(cloned.db)(async (transaction) => {
+        await transaction
+          .selectFrom('workspaces')
+          .select('id')
+          .where('id', '=', people.workspaceId)
+          .forUpdate()
+          .execute();
+        const waiting = writer(people, round);
+        expect(await comesToWait(1, waiting)).toBe(true);
+        // Refused at once were one of them held: an erasure would wait here for what waits for it.
+        const { rows } = await theirs.execute(transaction);
+        expect(rows).toHaveLength(3);
+        return { waiting };
+      });
+      expect(await running.waiting).toBe(answer);
+      expect((await theirs.execute(cloned.db)).rows).toEqual([]);
+    },
+  );
 });
 
 /**

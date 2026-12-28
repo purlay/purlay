@@ -11,7 +11,7 @@ import {
   type WorkItemCommentPage,
   type WorkItemFollow,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -52,11 +52,17 @@ export const postComment = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { comment, told } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
-    await requireItemInUse(transaction, context, itemId);
-    const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
-    return await createComment(transaction, clock, context, itemId, input.body, inbox);
-  });
+  const { comment, told } = await atomicallyIn(
+    database,
+    clock,
+    sessionId,
+    context,
+    async (transaction) => {
+      await requireItemInUse(transaction, context, itemId);
+      const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
+      return await createComment(transaction, clock, context, itemId, input.body, inbox);
+    },
+  );
   await inbox.announce(told);
   return comment;
 };
@@ -71,11 +77,17 @@ export const patchComment = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { comment, told } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
-    await requireCommentInUse(transaction, context, commentId);
-    const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
-    return await updateComment(transaction, clock, context, commentId, input.body, inbox);
-  });
+  const { comment, told } = await atomicallyIn(
+    database,
+    clock,
+    sessionId,
+    context,
+    async (transaction) => {
+      await requireCommentInUse(transaction, context, commentId);
+      const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
+      return await updateComment(transaction, clock, context, commentId, input.body, inbox);
+    },
+  );
   await inbox.announce(told);
   return comment;
 };
@@ -89,7 +101,7 @@ export const removeComment = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireCommentInUse(transaction, context, commentId);
     await deleteComment(transaction, clock, context, permissions, commentId);
   });
@@ -121,7 +133,7 @@ export const putFollow = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   // A guest follows what they read (design §6.7); nobody follows, or stops following, an item of an archived project (D-371).
-  await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireItemInUse(transaction, context, itemId);
     if (following) await followItem(transaction, context, itemId);
     else await unfollowItem(transaction, context, itemId);

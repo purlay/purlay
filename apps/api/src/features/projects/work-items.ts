@@ -231,7 +231,7 @@ const requireAssignable = async (
 };
 
 /**
- * A change's assignee and the people its person fields name (D-457), each checked once at level 0 (`lock-order.ts`), in the
+ * A change's assignee and the people its person fields name (D-457), each checked once at level 1 (`lock-order.ts`), in the
  * order of their ids, so two changes naming the same two people take their locks in one order. A refusal names the assignee
  * where it is one, else `fieldValues`. Answers the people checked.
  */
@@ -254,15 +254,14 @@ const requirePeople = async (
 };
 
 /**
- * Whether the workspace may hold `adding` more items, counted under its row locked so that two makes at the cap cannot both be
- * the last: one for a make, a template's ready-made items for a project made from one.
+ * Whether the workspace may hold `adding` more items, counted under its row, which the caller has locked (`lockWorkspace`), so
+ * that two makes at the cap cannot both be the last: one for a make, a template's ready-made items for a project made from one.
  */
 export const requireRoom = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   adding = 1,
 ): Promise<void> => {
-  await lockWorkspace(transaction, context);
   const { held, limit } = await workspaceItems(transaction, context);
   if (passes(limit, held, adding)) throw workspaceFull(limit);
 };
@@ -301,10 +300,10 @@ export interface ItemToMake {
 
 /**
  * Makes items in one project (or in none), in the order given, so a later one may name an earlier one as its parent: what a make
- * of one item does, with the lock order held across them (`lock-order.ts`). Every assignee is checked first (level 0), the
- * workspace's room for all of them is counted once under its row (level 1), each item is then placed, numbered, ranked and
- * written as a make of one is, and the project's log is written once, last of all (level 5), with the first item as its cause:
- * written after each item, it would be taken before the next item's status row.
+ * of one item does, with the lock order held across them (`lock-order.ts`). The workspace's row is locked first (level 0), every
+ * assignee is checked (level 1), the workspace's room for all of them is counted once under its row, each item is then placed,
+ * numbered, ranked and written as a make of one is, and the project's log is written once, last of all (level 5), with the
+ * first item as its cause: written after each item, it would be taken before the next item's status row.
  */
 export const createWorkItems = async (
   transaction: ProjectsTx,
@@ -315,6 +314,7 @@ export const createWorkItems = async (
   inbox: NotificationSink,
 ): Promise<readonly [WorkItemWrite, ...WorkItemWrite[]]> => {
   requireWriter(context);
+  await lockWorkspace(transaction, context);
   for (const { input } of items) {
     requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
     const assigneeId = input.assigneeId ?? null;
@@ -557,6 +557,13 @@ export const updateWorkItem = async (
     ...(input.startsOn === undefined ? {} : { starts_on: input.startsOn }),
     ...(input.estimateMinutes === undefined ? {} : { estimate_minutes: input.estimateMinutes }),
   };
+  // A move counts the destination under the workspace's row lock. Taken before the people the change names and before the item's
+  // row, as a make takes it, so a move and a make that both reach for the same rows take them in one order and never wait on
+  // each other in a circle. A new parent moves the item's branch (D-366): the workspace's row first, then the branch, deepest
+  // first (`lock-order.ts`), so a write of an item under it, which holds its own row and asks for its parent's, is before the
+  // move or after it.
+  if (input.projectId !== undefined || input.parentId !== undefined)
+    await lockWorkspace(transaction, context);
   // The assignee, and the people its person fields name, read by their fields' kinds without a lock (a kind never changes).
   const checkedPeople = await requirePeople(
     transaction,
@@ -575,12 +582,6 @@ export const updateWorkItem = async (
       : await whereaboutsOf(transaction, context, itemId);
   const found = input.after === undefined ? undefined : seen;
   const landing: SiblingSet | null = found === undefined ? null : targetSet(found, input);
-  // A move counts the destination under the workspace's row lock. Taken before the item's, as a make takes it before the parent's,
-  // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle. A new
-  // parent moves the item's branch (D-366): the workspace's row first, then the branch, deepest first (`lock-order.ts`), so a
-  // write of an item under it, which holds its own row and asks for its parent's, is before the move or after it.
-  if (input.projectId !== undefined || input.parentId !== undefined)
-    await lockWorkspace(transaction, context);
   // A project named is held for no key update before any item: a move into it numbers the item under its row (design §6.26).
   // Two reorders in one project take turns on it the same way; a renumber takes the same row first, so neither waits on the
   // other in a circle. The projects whose leads the change may ask are held for share in the same pass, by id.

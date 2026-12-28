@@ -258,16 +258,10 @@ const requireDatesInOrder = (startsOn: string | null, dueOn: string | null): voi
 };
 
 /**
- * Whether the workspace may hold one more, counted under the workspace's row locked so that two makes at the cap cannot
- * both be the last.
+ * Whether the workspace may hold one more, counted under the workspace's row, which the make has locked (`lockWorkspace`), so
+ * that two makes at the cap cannot both be the last.
  */
 const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
-  await transaction
-    .selectFrom('workspaces')
-    .select('id')
-    .where('id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
   const held = await transaction
     .selectFrom('projects')
     .select((builder) => builder.fn.countAll<string>().as('count'))
@@ -329,6 +323,7 @@ export const createProject = async (
   const dueOn = input.dueOn ?? null;
   requireDatesInOrder(startsOn, dueOn);
   const leadId = input.leadId ?? null;
+  await lockWorkspace(transaction, context);
   if (leadId !== null) await requireLeadable(transaction, context, leadId);
   await requireRoom(transaction, context);
   const name = input.name.trim();
@@ -345,7 +340,7 @@ export const createProject = async (
   );
   // Its ready-made items are the workspace's items from now on, counted as a make counts one (D-366).
   if (items.length > 0) await requireItemsRoom(transaction, context, items.length);
-  // Its links too, under the workspace's row `requireRoom` holds (plan G2).
+  // Its links too, under the workspace's row held since the start (plan G2).
   if (links.length > 0) await requireWorkspaceLinksRoom(transaction, context, links.length);
   const row = await transaction
     .insertInto('projects')
@@ -536,15 +531,14 @@ export const updateProject = async (
   input: UpdateProjectRequest,
 ): Promise<{ readonly project: ProjectDetail; readonly told: readonly WrittenNotice[] }> => {
   requireWriter(context);
-  // In the one order (`lock-order.ts`): whether the lead may lead, under the person's lock, as a make asks it of an assignee
-  // before the workspace's row; the workspace's row, under which keys are compared; then the project's row. The lead was asked
-  // for after the project's row, and a make that holds the person's lock and asks for the project's row to number its item
-  // would have waited on it in a circle.
+  // In the one order (`lock-order.ts`): the workspace's row, under which keys are compared; whether the lead may lead, under the
+  // person's lock, as a make asks it of an assignee; then the project's row. The lead was asked for after the project's row, and
+  // a make that holds the person's lock and asks for the project's row to number its item would have waited on it in a circle.
+  if (input.key !== undefined) await lockWorkspace(transaction, context);
   const leadable =
     input.leadId === undefined || input.leadId === null
       ? true
       : await isAssignable(transaction, context.workspaceId, input.leadId);
-  if (input.key !== undefined) await lockWorkspace(transaction, context);
   const before = await lockedProject(transaction, context, projectId);
   const leadChanges = input.leadId !== undefined && input.leadId !== before.lead_id;
   if (leadChanges) {

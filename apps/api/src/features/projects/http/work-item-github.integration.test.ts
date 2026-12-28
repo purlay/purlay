@@ -702,6 +702,54 @@ describe('integration: a decider opens the item’s issue', () => {
     expect(world.github.items).toHaveLength(1);
   });
 
+  test('an issue asked for while an erasure holds the workspace and who asked waits before it holds the item, and is then made', async () => {
+    const clone = await cloneIntegrationDatabase();
+    clones.push(clone);
+    const world = await aWorld(clone.db);
+    const item = firstOf((await aConverted(world)).items);
+    // Past everything that is asked before the claim, which is the first to hold anything.
+    const reached = Promise.withResolvers<undefined>();
+    const held = Promise.withResolvers<undefined>();
+    world.hold.before = async (call): Promise<void> => {
+      if (call !== REPOSITORIES) return;
+      reached.resolve(undefined);
+      await held.promise;
+    };
+    const opening = open(world, item.id, request());
+    await reached.promise;
+    await clone.db.transaction().execute(async (holding) => {
+      await holding
+        .selectFrom('workspaces')
+        .select('id')
+        .where('id', '=', world.workspaceId)
+        .forUpdate()
+        .execute();
+      // The claim names who asked: this is where it would wait, were the workspace not taken first.
+      await holding
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', world.oz.userId)
+        .forUpdate()
+        .execute();
+      held.resolve(undefined);
+      const waiting = async (): Promise<boolean> =>
+        (
+          await sql`select 1 from pg_stat_activity
+            where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(
+            clone.db,
+          )
+        ).rows.length > 0;
+      while (!(await waiting()));
+      // Refused at once were it held: an erasure would wait here for what waits for it.
+      const { rows } =
+        await sql`select id from work_items where id = ${item.id} for update nowait`.execute(
+          holding,
+        );
+      expect(rows).toEqual([{ id: item.id }]);
+    });
+    expect((await opening).status).toBe(201);
+  });
+
   test('a lost answer is found by its marker when asked again, and nothing is posted twice', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

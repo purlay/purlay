@@ -10,6 +10,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { useSession } from '../features/session/session';
 import { useWorkspace } from '../features/shell/workspace';
+import { forgetWithPerson } from '../lib/page-person';
 
 interface Layer {
   readonly owner: string;
@@ -31,6 +32,7 @@ export const openModuleLayer = (
 export const closeModuleLayer = (): void => {
   layer.setState({ open: null });
 };
+forgetWithPerson(closeModuleLayer);
 
 /** Where the shell draws it, once, inside a workspace. */
 export const ModuleLayer = (): React.ReactNode => {

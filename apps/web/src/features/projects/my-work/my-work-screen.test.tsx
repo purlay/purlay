@@ -1437,6 +1437,43 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
+  test('a session over on the way stops the change there: what was sent for nothing and never sent are both said and kept chosen', async () => {
+    const many = Array.from({ length: 12 }, (_, at) =>
+      record(20 + at, { title: `Görev ${String(20 + at)}` }),
+    );
+    const { view, sent } = await visit({
+      items: many,
+      placements: Object.fromEntries(many.map((each) => [each.id, null])),
+      over: {
+        updateWorkItem: (_workspace, itemId, request) => {
+          sent.updated.push({ itemId, request });
+          return sent.updated.length > 1
+            ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Sign in first.'))
+            : Promise.resolve({
+                ...must(many.find((each) => each.id === itemId)),
+                statusId: DONE,
+                state: 'done',
+                previousUpdatedBy: null,
+              } satisfies ChangedWorkItem);
+        },
+      },
+    });
+    await choose(view, ...many.map((each) => each.title));
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    const toast = await toastOf(view, /Marked 1 of 12 done, 11 could not be changed/);
+    expect(toast.textContent).toContain('and 8 more (Your session ended.');
+    expect(sent.updated).toHaveLength(10);
+    expect(within(bar(view)).getByRole('status').textContent).toBe('11 selected');
+    // Never sent, so drawn as it was again.
+    expect(rowOf(view, 'Görev 31')).toBeDefined();
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await settle();
+    const undone = await toastOf(view, /Nothing was put back/);
+    expect(undone.textContent).toContain('Your session ended. Sign in again to carry on.');
+    view.unmount();
+  });
+
   test('Due date sets the day on the chosen items, says first that it changes it for everyone, and refuses one that starts after it', async () => {
     const day = addDays(TODAY, 5);
     const { view, sent } = await visit({

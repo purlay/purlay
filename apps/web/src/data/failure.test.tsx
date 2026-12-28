@@ -7,6 +7,7 @@ import { ErrorCode } from '@purlay/types';
 import { en } from '../i18n/catalogue/en';
 import { tr } from '../i18n/catalogue/tr';
 import { installDom } from '../testing/dom';
+import { aSession } from '../testing/fixtures';
 import { renderApp } from '../testing/render';
 import { ApiError } from './errors';
 import { codeOf, failureKey, useDescribeFailure, type FailureCode } from './failure';
@@ -71,7 +72,7 @@ describe('what a screen says', () => {
       return null;
     };
     const view = await renderApp(<Probe />, { locale });
-    view.world.client.setQueryData(keys.me, { user: null });
+    view.world.client.setQueryData(keys.me, aSession());
     const text = describe(error);
     return {
       text,

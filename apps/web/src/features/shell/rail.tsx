@@ -43,12 +43,13 @@ import { isMacPlatform, keyLabels } from '../shortcuts/platform';
 import { useNav } from './nav';
 import { arrive, freeze, navMotion, shiftY } from './nav-motion';
 import { railOf, type RailDoor } from './rail-model';
+import { ofThePerson } from '../../lib/page-person';
 
 /**
- * Where each product was last left, by workspace and module, for this page's life: its door opens it there again, as chat's
+ * Where each product was last left, by workspace and module, while the page is the same person's: its door opens it there again, as chat's
  * opens the channel you were last in (G0 minor 17). A door whose route is the core's front door keeps the core's own memory.
  */
-const lastPlaces = new Map<string, string>();
+const lastPlaces = ofThePerson(new Map<string, string>());
 
 /**
  * A product's door (design §6.10): its glyph with its name under it, so the products read as a choice and not as places

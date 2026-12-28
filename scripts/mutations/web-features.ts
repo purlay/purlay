@@ -109,6 +109,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
+    id: 'bulk-run-goes-on-after-the-session',
+    why: 'a change of many items sends the rest for minutes after the session is over, each to be refused (#2668)',
+    file: 'apps/web/src/features/projects/views/bulk-changes.ts',
+    find: "    if (sessionOver(failure)) return t('failure.session');\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/bulk-bar.test.tsx'],
+  },
+  {
     id: 'catch-up-next-page-failure-hides-displayed-context',
     why: 'A failed next thread page is told as the whole list having failed, whose Retry asks for every page again, not only as the local retry it needs.',
     file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
@@ -2183,6 +2191,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  const quiet = useDeepWork().until !== null || quietHours;\n',
     replace: '  const quiet = useDeepWork().until !== null;\n',
     tests: ['apps/web/src/features/alerts/background-alerts.test.tsx'],
+  },
+  {
+    id: 'rail-door-leads-where-another-was',
+    why: 'the door of Projects takes an account to the place the one before it left (#694, #2668)',
+    file: 'apps/web/src/features/shell/rail.tsx',
+    find: 'ofThePerson(new Map<string, string>())',
+    replace: 'new Map<string, string>()',
+    tests: ['apps/web/src/features/shell/rail.test.tsx'],
   },
   {
     id: 'read-all-key-heard-as-escape',

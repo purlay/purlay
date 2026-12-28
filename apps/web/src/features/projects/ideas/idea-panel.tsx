@@ -48,6 +48,7 @@ import { useDecidesIdeas } from './ideas-api';
 import { decisionOf, traceOf, type ScoreAxis } from './ideas-model';
 import { listedIdea, useIdeaDetail } from './ideas-queries';
 import { useDescribeFailure } from '../../../data/failure';
+import { ofThePerson } from '../../../lib/page-person';
 
 interface Person {
   readonly name: string;
@@ -554,7 +555,7 @@ const IdeaNotesAndHistory = ({
  * Notes written and not yet added, by person and idea, for the page's life; never stored. Each keeps the id it was given, so
  * a try again after a lost answer is the same note, however often the notes are drawn again in between.
  */
-const noteDrafts = new Map<string, { readonly text: string; readonly id: string }>();
+const noteDrafts = ofThePerson(new Map<string, { readonly text: string; readonly id: string }>());
 
 const IdeaNotes = ({
   idea,

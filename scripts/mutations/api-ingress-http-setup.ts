@@ -113,6 +113,14 @@ export const API_INGRESS_HTTP_SETUP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/invitation-passport.integration.test.ts'],
   },
   {
+    id: 'refused-change-spends-the-signed-in-persons-limit',
+    why: 'changes left on a page of the person before use up what the person signed in now may write (#2668)',
+    file: 'apps/api/src/ingress/http/rate-limit.ts',
+    find: 'isAsPerson(owner, headers.get(PERSON_HEADER)) ? owner.userId : `${owner.userId}:refused`',
+    replace: 'owner.userId',
+    tests: ['apps/api/src/ingress/http/rate-limit.integration.test.ts'],
+  },
+  {
     id: 'release-route-uncharged',
     why: 'one person can make the server answer without limit, and ask GitHub on its behalf as often as the cache allows (D-248)',
     file: 'apps/api/src/ingress/http/rate-limit.ts',

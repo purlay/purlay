@@ -4,11 +4,17 @@
  */
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
+import { keys } from '../../../data/keys';
+import { settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
+import { aSession, aSignedInApi } from '../../../testing/fixtures';
+import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { ToastProvider, Toaster } from '../../../ui/toast';
 import { TooltipProvider } from '../../../ui/tooltip';
+import { SessionGate } from '../../session/session';
+import { ApiError } from '../../../data/errors';
 import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
 
 installDom();
@@ -466,5 +472,94 @@ describe('the Projects toast', () => {
       seen[1]?.dismiss(id);
     });
     expect(standing()).toBe(false);
+  });
+});
+
+describe('when the page’s person changes (#694, #2668)', () => {
+  interface Visit {
+    readonly view: Awaited<ReturnType<typeof renderApp>>;
+    /** The toast the first person's screens took. */
+    readonly toast: WorkToast;
+    /** The toast of whoever the page is now. */
+    readonly ofNow: () => WorkToast;
+    readonly becomesAnothers: () => Promise<void>;
+    readonly sessionEnds: () => Promise<void>;
+    readonly comesBack: () => Promise<void>;
+  }
+  const visit = async (): Promise<Visit> => {
+    const first = aSession();
+    const other = { ...first, user: { ...first.user, id: 'another-person', username: 'another' } };
+    let answer = (): Promise<typeof first> => Promise.resolve(first);
+    const taken: WorkToast[] = [];
+    const Grab = (): null => {
+      const toast = useWorkToast();
+      if (taken.at(-1) !== toast) taken.push(toast);
+      return null;
+    };
+    const view = await renderApp(
+      <SessionGate>
+        <Grab />
+        <WorkToaster />
+      </SessionGate>,
+      { api: aSignedInApi({ me: () => answer() }) },
+    );
+    await settle();
+    const [toast] = taken;
+    if (toast === undefined) throw new Error('nobody is signed in');
+    const readAgain = async (next: () => Promise<typeof first>): Promise<void> => {
+      answer = next;
+      await act(async () => {
+        await view.world.client.invalidateQueries({ queryKey: keys.me });
+      });
+      await settle();
+    };
+    return {
+      view,
+      toast,
+      ofNow: (): WorkToast => taken.at(-1) ?? toast,
+      becomesAnothers: (): Promise<void> => readAgain(() => Promise.resolve(other)),
+      sessionEnds: (): Promise<void> =>
+        readAgain(() => Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'ended'))),
+      comesBack: (): Promise<void> => readAgain(() => Promise.resolve(first)),
+    };
+  };
+
+  test('what was said to the first one goes with them, and what they did ends as it does with any toast gone', async () => {
+    const { view, toast, becomesAnothers } = await visit();
+    const gone = mock(() => undefined);
+    act(() => {
+      toast.whenGone(toast.show({ message: 'Remaining: PUR-7 and 12 more.' }), gone);
+    });
+    expect(view.getByText('Remaining: PUR-7 and 12 more.')).toBeDefined();
+    await becomesAnothers();
+    expect(view.queryByText('Remaining: PUR-7 and 12 more.')).toBeNull();
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
+
+  test('what the first one’s run says late is not shown, and the next one’s own is', async () => {
+    const { view, toast, ofNow, becomesAnothers } = await visit();
+    await becomesAnothers();
+    const gone = mock(() => undefined);
+    act(() => {
+      toast.whenGone(toast.show({ message: 'Remaining: PUR-7 and 12 more.' }), gone);
+      ofNow().show({ message: 'Priority set to Urgent' });
+    });
+    expect(view.queryByText('Remaining: PUR-7 and 12 more.')).toBeNull();
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(view.getByText('Priority set to Urgent')).toBeDefined();
+  });
+
+  test('a session that only ended keeps them for the same person', async () => {
+    const { view, toast, sessionEnds, comesBack } = await visit();
+    act(() => {
+      toast.show({ message: 'Remaining: PUR-7 and 12 more.' });
+    });
+    await sessionEnds();
+    act(() => {
+      toast.show({ message: 'Your session ended.' });
+    });
+    await comesBack();
+    expect(view.getByText('Remaining: PUR-7 and 12 more.')).toBeDefined();
+    expect(view.getByText('Your session ended.')).toBeDefined();
   });
 });

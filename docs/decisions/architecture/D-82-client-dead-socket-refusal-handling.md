@@ -119,13 +119,23 @@ theirs. Neither is a field of the body or a frame, which refuse what they do not
 would have every send refused. **What stays:** an older server takes no notice of either. The unsent message itself goes when its writer signs out or
 another person signs in there (#694); when the session merely ended and the same person returns, it is there with **Retry**.
 
-**Every change a page makes says it too (#2668)**, not only a message: a schedule, a file, a reaction, an edit, a setting.
-The page's one client puts the header on whatever is not a read, from the person in the tab's own session query, never from
-storage, which the tabs share; the server asks where a session is required (`requireSessionFromHeaders`) and where its
-administrator is (`requireServerAdmin`, whose answer stays its one `404`). A read names nobody: it changes nothing, and the
-session's own read must answer whoever is signed in. Signing out ends the session the cookie names, whatever page asked: a
-refusal would leave the browser signed in. The sign-in library's own routes (`/auth/change-password`, the second step) do not
-ask, and want the account's password or code. **Rejected — naming it at each endpoint:** a new one would be forgotten.
+**Every change a page makes for a signed-in person says it too (#2668)**, not only a message: a schedule, a file, a
+reaction, an edit, a setting. A client belongs to one person for life: it is made for the person in the tab's own session
+query, never storage's, which the tabs share, and puts their name on whatever is not a read. The next person on the page
+gets another client and every screen anew, so what began before them (a change of many items, a delete waiting for its
+Undo, a retry) goes on naming the one who began it, and is refused. A page that knows nobody yet names nobody, as the
+setup wizard does, whose server has no accounts. A run of many stops at the first `401` and says what was done and what
+was not; a delete still held for its Undo is given up, its view back. **What the page keeps of a person outside the query
+cache** (notices, words begun, where a module was left) goes by one rule, whichever way they leave, by signing out or because
+another account signed in: `lib/page-person.ts` forgets it all, and work of theirs that ends later shows nothing (#694). A
+session that only ended keeps it for the same person. The server asks where a session is required
+(`requireSessionFromHeaders`) and where its administrator is (`requireServerAdmin`, whose answer stays its one `404`). A
+read names nobody: it changes nothing, and the session's own read must answer whoever is signed in. Signing out ends the
+session the cookie names, whatever page asked: a refusal would leave the browser signed in. A refused change counts
+against a write limit of its own, not the signed-in person's. The sign-in library's own routes (`/auth/change-password`,
+the second step) do not ask, and want the account's password or code. **Rejected — naming it at each endpoint:** a new one
+would be forgotten. **Rejected — reading the name as each request leaves:** the rest of a run would be written under the
+next person's name.
 
 The heartbeat's own times stay, and so does the server: a repeated id is still told to the room again, which repairs a lost
 event (D-88), and readers keep one message for an id. **Rejected — a longer *Sending*:** the person would wait longer to

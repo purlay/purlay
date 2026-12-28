@@ -43,6 +43,7 @@ import {
   updateRequest,
   type CaptureDraft,
 } from './ideas-model';
+import { forgetWithPerson } from '../../../lib/page-person';
 
 /**
  * The draft a closed dialog leaves, with the id it will be sent under: kept for the page's life, as the design asks (a person
@@ -54,6 +55,9 @@ let kept: {
   readonly draft: CaptureDraft;
   readonly id: string;
 } | null = null;
+forgetWithPerson(() => {
+  kept = null;
+});
 
 const keptFor = (owner: string): { readonly draft: CaptureDraft; readonly id: string } | null =>
   kept?.owner === owner ? kept : null;

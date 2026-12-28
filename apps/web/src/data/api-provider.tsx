@@ -17,7 +17,7 @@ import { workspaceAccessRequired } from './access-change';
 import { useRoute } from '../router/router-provider';
 import { contentWorkspaceSlug } from '../router/routes';
 import { keys } from './keys';
-import { askWhoIsSignedIn, personOf } from './person';
+import { askWhoIsSignedIn, usePagePerson } from './person';
 import type { MeResponse } from '@purlay/types';
 
 /**
@@ -40,6 +40,8 @@ export const ApiProvider = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const client = useContext(QueryClientContext);
+  // A client is one person's for life; the next person on the page gets another (D-82).
+  const person = usePagePerson();
   const value = useMemo((): ApiSource => {
     if (api !== undefined) return { kind: 'given', api };
     const http = createHttp(
@@ -53,13 +55,13 @@ export const ApiProvider = ({
           error.workspaceId !== null
         )
           workspaceAccessRequired(client, error.workspaceId);
-        if (error.code === 'UNAUTHENTICATED') askWhoIsSignedIn(client);
+        if (error.code === 'UNAUTHENTICATED') askWhoIsSignedIn(client, person);
       },
       activeWorkspace,
-      () => personOf(client),
+      person,
     );
     return { kind: 'http', api: createApi(http), http };
-  }, [api, client, activeWorkspace]);
+  }, [api, client, activeWorkspace, person]);
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>;
 };
 
@@ -76,7 +78,7 @@ export const useApi = (): ShellApi => {
   return source.api;
 };
 
-/** Browser-only assembly seam. Navigation changes the reader, never the stable API/engine identity. */
+/** Browser-only assembly seam. Navigation changes the reader, never the API's or the engine's identity. */
 export const BrowserApiProvider = ({
   api,
   children,

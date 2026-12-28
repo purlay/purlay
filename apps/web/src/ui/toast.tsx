@@ -26,6 +26,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
+import { forgetWithPerson, useSaidWhileHere } from '../lib/page-person';
 import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
@@ -287,6 +288,7 @@ interface ToastProviderProps {
 
 export const ToastProvider = ({ schedule, children }: ToastProviderProps): React.JSX.Element => {
   const [store] = useState(() => createToastStore(schedule ?? browserSchedule));
+  useEffect(() => forgetWithPerson(store.getState().clear), [store]);
   return <ToastContext value={store}>{children}</ToastContext>;
 };
 
@@ -299,15 +301,13 @@ const useToastStore = (): StoreApi<ToastState> => {
 export interface UseToast {
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
-  readonly clear: () => void;
 }
 
 export const useToast = (): UseToast => {
   const store = useToastStore();
-  const show = useStore(store, (state) => state.show);
+  const show = useSaidWhileHere(useStore(store, (state) => state.show));
   const dismiss = useStore(store, (state) => state.dismiss);
-  const clear = useStore(store, (state) => state.clear);
-  return { show, dismiss, clear };
+  return { show, dismiss };
 };
 
 const toastClasses =

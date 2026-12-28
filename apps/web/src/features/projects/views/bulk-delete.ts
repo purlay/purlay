@@ -3,7 +3,7 @@
  * toast that says how many went and one Undo that brings them all back. A sub-item goes with its chosen parent, not on its own,
  * since sent alone too it would be gone already and said as a failure; the deletes, and the Undo's restores, go at the server's
  * pace (`bulk-changes.ts`). What was refused is named with the first reason, the rest done all the same; what every item would
- * meet (no connection, a trash that is full) stops the run. One chosen item is deleted as one is anywhere (`use-delete-item.ts`).
+ * meet (no connection, a session that is over, a trash that is full) stops the run. One chosen item is deleted as one is anywhere (`use-delete-item.ts`).
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { itemKeyOf, type RestoredWorkItem, type SnapshotItem } from '@purlay/types';
@@ -20,7 +20,7 @@ import { useReadItemsAgain } from '../trash-acts';
 import { restoreOutcomeOf, type Deletion } from '../trash-outcome';
 import { useDeleteItem } from '../use-delete-item';
 import { deleteOutcomeOf } from '../delete-outcome';
-import { neverReached, outermostChosen, useListed, usePacedRun } from './bulk-changes';
+import { outermostChosen, stopsARun, useListed, usePacedRun } from './bulk-changes';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** An item in the trash, with what puts it back. */
@@ -66,7 +66,7 @@ const useRestoreMany = (
         }
         if (outcome.state === 'unsure') unsure.push(each);
         reasons.push(describe(outcome.failure));
-        return outcome.state === 'unsure' || neverReached(outcome.failure) ? 'stop' : false;
+        return outcome.state === 'unsure' || stopsARun(outcome.failure) ? 'stop' : false;
       },
       { doing: 'restore', tag },
     );
@@ -160,9 +160,7 @@ export const useBulkDelete = (
         const { failure } = outcome;
         if (outcome.state === 'unsure') unsure.push(item);
         refusals.push({ failure, item });
-        return outcome.state === 'unsure' ||
-          neverReached(failure) ||
-          codeOf(failure) === 'TRASH_LIMIT'
+        return outcome.state === 'unsure' || stopsARun(failure) || codeOf(failure) === 'TRASH_LIMIT'
           ? 'stop'
           : false;
       },

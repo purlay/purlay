@@ -18,7 +18,7 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
-import { ALICE, BOB, IDS, ME, aChannel, someChannels } from '../../../testing/fixtures';
+import { ALICE, BOB, IDS, ME, aChannel, aSession, someChannels } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 
 installDom();
@@ -984,6 +984,26 @@ describe('a channel’s incident', () => {
         within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Runbook link' }).value,
       ).toBe('https://runbooks.example.test/typed');
       view.unmountAll();
+    });
+
+    test('a draft is its writer’s alone: another account on the same page finds what is saved (#694, #2668)', async () => {
+      const current = fresh({ postmortem: 'kept' });
+      const incident: Api['incident'] = () => Promise.resolve({ incident: current });
+      const first = await mount({ incident });
+      let panel = await openPanel(first);
+      await person().click(within(panel).getByRole('button', { name: 'Edit' }));
+      await person().type(within(panel).getByRole('textbox', { name: 'Postmortem' }), ' and mine');
+      first.unmountAll();
+
+      const session = aSession();
+      const next = await mount({
+        incident,
+        me: () => Promise.resolve({ ...session, user: { ...session.user, ...ALICE } }),
+      });
+      panel = await openPanel(next);
+      expect(within(panel).queryByRole('textbox', { name: 'Postmortem' })).toBeNull();
+      expect(within(panel).getByText('kept')).toBeDefined();
+      next.unmountAll();
     });
 
     test('a draft outlives the panel closing, and a visitor reads both and is offered neither', async () => {

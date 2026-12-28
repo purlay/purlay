@@ -2,11 +2,17 @@
  * Every change a page makes says whose it is (D-82): the browser's tabs share one cookie, so the server cannot tell a page
  * of the person before from one of the person signed in now.
  */
+import { useState } from 'react';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SessionGate, useSession } from '../features/session/session';
+import { RouterProvider } from '../router/router-provider';
+import { fakeHistory } from '../testing/fakes';
+import { ToastProvider } from '../ui/toast';
 import { useAdministrationClient } from '../features/administration/context';
 import { useServerClient } from '../features/settings/server-context';
+import { I18nProvider } from '../i18n/i18n-provider';
 import { installDom } from '../testing/dom';
 import { aSession, IDS, ME } from '../testing/fixtures';
 import type { ShellApi } from './api';
@@ -35,7 +41,13 @@ afterEach(() => {
 const page = (
   signedIn: boolean,
   status = 204,
-): { readonly clients: Clients; readonly asked: Asked[]; readonly client: QueryClient } => {
+): {
+  readonly clients: Clients;
+  /** What the page hands out now. */
+  readonly now: () => Clients;
+  readonly asked: Asked[];
+  readonly client: QueryClient;
+} => {
   const asked: Asked[] = [];
   const answer = Object.assign(
     (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Response> => {
@@ -73,8 +85,27 @@ const page = (
       </ApiProvider>
     </QueryClientProvider>,
   );
-  if (held.clients === null) throw new Error('nothing was drawn');
-  return { clients: held.clients, asked, client };
+  const now = (): Clients => {
+    if (held.clients === null) throw new Error('nothing was drawn');
+    return held.clients;
+  };
+  return { clients: now(), now, asked, client };
+};
+
+/** One change through each client a page has. */
+const everyChange = async (clients: Clients): Promise<void> => {
+  await ignoring(clients.api.deleteMessage(IDS.api));
+  await ignoring(clients.administration.role(IDS.api, true));
+  await ignoring(clients.server.disconnect('github', false));
+};
+
+/** The next person's session, in the same browser. */
+const ANOTHER = '00000000-0000-4000-8000-0000000000e9';
+const becomes = async (client: QueryClient): Promise<void> => {
+  await act(async () => {
+    client.setQueryData(keys.me, { ...aSession(), user: { ...aSession().user, id: ANOTHER } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 };
 
 /** What it answered is not the question here, only what was asked. */
@@ -82,6 +113,58 @@ const ignoring = async (request: Promise<unknown>): Promise<void> => {
   await act(async () => {
     await request.catch(() => undefined);
   });
+};
+
+/** A screen behind the real gate, telling at each drawing whose session it has, by which client, in which mount. */
+const gated = (): {
+  readonly client: QueryClient;
+  readonly asked: Asked[];
+  readonly drawn: { readonly session: string; readonly api: ShellApi; readonly mount: object }[];
+} => {
+  const asked: Asked[] = [];
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      (
+        input: Parameters<typeof fetch>[0],
+        init?: Parameters<typeof fetch>[1],
+      ): Promise<Response> => {
+        if (init?.method !== 'GET')
+          asked.push({
+            path: input as string,
+            person: new Headers(init?.headers).get('x-purlay-person'),
+          });
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  restore = (): void => {
+    transport.mockRestore();
+  };
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(keys.me, aSession());
+  const drawn: { session: string; api: ShellApi; mount: object }[] = [];
+  const Screen = (): null => {
+    const [mount] = useState(() => ({}));
+    drawn.push({ session: useSession().user.id, api: useApi(), mount });
+    return null;
+  };
+  render(
+    <I18nProvider>
+      <RouterProvider history={fakeHistory('/')}>
+        <QueryClientProvider client={client}>
+          <ApiProvider>
+            <ToastProvider>
+              <SessionGate>
+                <Screen />
+              </SessionGate>
+            </ToastProvider>
+          </ApiProvider>
+        </QueryClientProvider>
+      </RouterProvider>
+    </I18nProvider>,
+  );
+  return { client, asked, drawn };
 };
 
 describe('a change a page makes', () => {
@@ -122,5 +205,68 @@ describe('a change a page makes', () => {
     await waitFor(() => {
       expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
     });
+  });
+});
+
+describe('a client belongs to one person', () => {
+  test('one made for a person never names another; the next person gets another client', async () => {
+    const { clients, now, asked, client } = page(true);
+    await becomes(client);
+    await everyChange(clients);
+    expect(asked.map(({ person }) => person)).toEqual([ME.id, ME.id, ME.id]);
+    asked.length = 0;
+    expect(now().api === clients.api).toBe(false);
+    await everyChange(now());
+    expect(asked.map(({ person }) => person)).toEqual([ANOTHER, ANOTHER, ANOTHER]);
+  });
+
+  test('one made before anybody was known goes on naming nobody', async () => {
+    const { clients, now, asked, client } = page(false);
+    await becomes(client);
+    await everyChange(clients);
+    expect(asked.map(({ person }) => person)).toEqual([null, null, null]);
+    asked.length = 0;
+    await everyChange(now());
+    expect(asked.map(({ person }) => person)).toEqual([ANOTHER, ANOTHER, ANOTHER]);
+  });
+
+  test('the same person read again keeps the client', async () => {
+    const { clients, now, client } = page(true);
+    await act(async () => {
+      client.setQueryData(keys.me, {
+        ...aSession(),
+        user: { ...aSession().user, name: 'Another name' },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(now().api === clients.api).toBe(true);
+  });
+
+  test('a refusal of the person before does not ask again who the next one is', async () => {
+    const { clients, client } = page(true, 401);
+    await becomes(client);
+    await everyChange(clients);
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(false);
+  });
+
+  test('behind the session’s gate every screen is mounted for one person, with that person’s client', async () => {
+    const { client, drawn, asked } = gated();
+    await waitFor(() => {
+      expect(drawn.length).toBeGreaterThan(0);
+    });
+    await becomes(client);
+    await act(async () => {
+      for (const { api } of drawn) await api.deleteMessage(IDS.api).catch(() => undefined);
+    });
+    expect(new Set(drawn.map(({ session }) => session))).toEqual(new Set([ME.id, ANOTHER]));
+    expect(asked.map(({ person }) => person)).toEqual(drawn.map(({ session }) => session));
+    // Another person's screen is another screen: nothing the first one held is handed on.
+    expect(new Set(drawn.map(({ mount }) => mount)).size).toBe(2);
+    for (const each of drawn)
+      expect(
+        drawn
+          .filter(({ mount }) => mount === each.mount)
+          .every(({ session }) => session === each.session),
+      ).toBe(true);
   });
 });

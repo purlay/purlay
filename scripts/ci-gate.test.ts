@@ -407,6 +407,14 @@ describe('the command', () => {
   });
 });
 
+interface Step {
+  id?: string;
+  if?: string;
+  uses?: string;
+  with?: Record<string, unknown>;
+  'continue-on-error'?: boolean;
+}
+
 /**
  * The workflow half. The gate is only fail-closed if the job that runs it runs whatever happened
  * before it: a job whose dependency failed is skipped by default, and branch protection counts a
@@ -438,7 +446,18 @@ describe('the verify job in ci.yml', () => {
           workflow,
         )?.[1] ?? '';
       expect(block).not.toBe('');
-      expect(block).not.toContain('continue-on-error');
+      // But a checkout the next step makes once more: that one's failure is the job's (`merge-queue-workflows.test.ts`).
+      const { steps } = (Bun.YAML.parse(workflow) as { jobs: Record<string, { steps: Step[] }> })
+        .jobs[name]!;
+      const madeAgain = steps.filter(
+        (step, at) =>
+          step.uses?.startsWith('actions/checkout@') === true &&
+          step['continue-on-error'] === true &&
+          steps[at + 1]?.if === `steps.${String(step.id)}.outcome == 'failure'` &&
+          steps[at + 1]?.uses === step.uses &&
+          Bun.deepEquals(steps[at + 1]?.with, step.with),
+      );
+      expect(block.match(/continue-on-error/g) ?? [], name).toHaveLength(madeAgain.length);
     }
     expect(job.match(/^\s+if:/gm)).toHaveLength(1);
   });

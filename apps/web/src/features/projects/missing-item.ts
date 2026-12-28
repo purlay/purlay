@@ -4,7 +4,7 @@ import type { SnapshotItem } from '@purlay/types';
 import { commentInSearch, itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
-import { useItemMove } from './moves-under-way';
+import { isOnItsWay, useItemMove } from './moves-under-way';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
 import { useProjectsApi } from './projects-api';
@@ -65,12 +65,12 @@ const useWhereabouts = ({
   items,
 }: AskedItem): { readonly absent: boolean; readonly missing: boolean } => {
   const { search } = useRoute();
-  // An item on its way to another project is not absent, though the items were read again without it: its panel holds it.
+  // An item on its way out (moved, deleted) is not absent, though the items were read again without it: its panel holds it.
   const move = useItemMove(projectId, openId);
   const absent =
     openId !== null &&
     items !== undefined &&
-    move?.state !== 'moving' &&
+    !isOnItsWay(move) &&
     !items.some((each) => each.id === openId);
   // A notice's link to an item lands on the items in no project whatever the item (`itemPath`): one that is in a project
   // opens there, as one moved from here does; only one nowhere to be found is missing.

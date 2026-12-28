@@ -7,7 +7,7 @@ import { projectItemHref } from '../../router/project-addresses';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useLeaveItem } from './item-leaving';
-import { itemMoveOf, setItemMove } from './moves-under-way';
+import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from './moves-under-way';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
 import { linksOf, moveRefusalWords } from './project-work';
@@ -52,46 +52,52 @@ export const useMoveToProject = (
     } catch {
       // The move is made whether or not the project it went to can be read: said below with less.
     }
-    return t('projects.work.movedOut', {
+    return t('projects.work.movedToProject', {
       key: itemKeyOf(work.project.key, item.number) || item.title,
       place: to.name,
+    });
+  };
+
+  /** What the screen does with a move the server has made. */
+  const land = async (item: SnapshotItem, done: WorkItem, to: Destination): Promise<void> => {
+    const from = work.project.id;
+    // In one turn, so the screen never draws an address that names an item it no longer holds.
+    removeFromSnapshot(client, workspace.id, from, item.id);
+    leave(item);
+    settleItemMove(client, from, item.id, { state: 'moved' });
+    // A project seen before is held without the item, and would be taken for one that lacks it until it is read again.
+    const landed = snapshotItemOf(done);
+    if (landed !== null) patchSnapshot(client, workspace.id, to.projectId, landed);
+    const message = await wordsOf(item, done, to);
+    show({
+      glyph: 'check',
+      message,
+      actionLabel: t('projects.newProject.open'),
+      onAction: (): void => {
+        navigate(projectItemHref(workspace.slug, to.projectId, item.id));
+      },
+    });
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
+
+  const fail = (item: SnapshotItem, failure: unknown): void => {
+    settleItemMove(client, work.project.id, item.id, null);
+    show({
+      message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, item, linksOf(work))}`,
+      ...requestDetail(t, failure),
     });
   };
 
   return (to): void => {
     const from = work.project.id;
     // Asked once: the panel, opened again while the move is on its way, still offers it.
-    if (row === undefined || itemMoveOf(client, from, row.id)?.state === 'moving') return;
-    void (async (): Promise<void> => {
-      let done: WorkItem;
-      setItemMove(client, from, row.id, { state: 'moving', row });
-      try {
-        done = await api.updateWorkItem(workspace.id, row.id, { projectId: to.projectId });
-      } catch (failure) {
-        setItemMove(client, from, row.id, null);
-        show({
-          message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, row, linksOf(work))}`,
-          ...requestDetail(t, failure),
-        });
-        return;
-      }
-      // In one turn, so the screen never draws an address that names an item it no longer holds.
-      removeFromSnapshot(client, workspace.id, from, row.id);
-      leave(row);
-      setItemMove(client, from, row.id, { state: 'moved' });
-      // A project seen before is held without the item, and would be taken for one that lacks it until it is read again.
-      const landed = snapshotItemOf(done);
-      if (landed !== null) patchSnapshot(client, workspace.id, to.projectId, landed);
-      const message = await wordsOf(row, done, to);
-      show({
-        glyph: 'check',
-        message,
-        actionLabel: t('projects.newProject.open'),
-        onAction: (): void => {
-          navigate(projectItemHref(workspace.slug, to.projectId, row.id));
-        },
-      });
-      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-    })();
+    if (row === undefined || isOnItsWay(itemMoveOf(client, from, row.id))) return;
+    startItemMove(client, from, row.id, { state: 'moving', row });
+    void api.updateWorkItem(workspace.id, row.id, { projectId: to.projectId }).then(
+      (done) => land(row, done, to),
+      (failure: unknown) => {
+        fail(row, failure);
+      },
+    );
   };
 };

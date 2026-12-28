@@ -184,6 +184,9 @@ describe('the projects endpoints', () => {
     expect(remove.calls).toEqual([
       { method: 'DELETE', url: `/api/workspaces/${ID}/work-items/${ITEM}`, body: undefined },
     ]);
+    // A server that keeps what it deletes answers 200 with what it took: read as done all the same, or the screen would put
+    // back an item that is gone.
+    await harness({ deletionId: ID }, 200).api.deleteWorkItem(ID, ITEM);
   });
 
   test('the overview is read with the viewer’s own day, and the archived projects a page at a time', async () => {

@@ -3198,6 +3198,7 @@ export const tr = {
   'projects.place.noContainer': '{type} dışında',
   'projects.work.movedToStage': '{key}, “{stage}” altına taşındı',
   'projects.work.movedOut': '{key}, “{place}” bölümüne taşındı',
+  'projects.work.movedToProject': '{key}, “{place}” projesine taşındı',
   'projects.work.movedUnder': '{key}, {parent} altına taşındı',
   'projects.work.movedTop': '{key} projenin en üstüne taşındı',
   'projects.work.assignedToYou': '{key} size atandı',

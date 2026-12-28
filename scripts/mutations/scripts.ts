@@ -203,6 +203,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/board-nodes.test.ts', 'scripts/queue-apply.test.ts'],
   },
   {
+    id: 'browser-processes-tell-of-the-last-death-alone',
+    why: 'the page that died first, the one the failed test had, is not in the report (#2162)',
+    file: 'scripts/browser-processes.sh',
+    find: ' MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1',
+    replace: '',
+    tests: ['scripts/browser-processes.test.ts'],
+  },
+  {
     id: 'budget-api-runtime-loses-default-heap',
     why: 'The RSS process runs a different heap policy from production, so the budget no longer measures the deployed runtime (D-49).',
     file: 'scripts/budget-api.ts',

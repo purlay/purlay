@@ -256,6 +256,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/channel-names.integration.test.ts'],
   },
   {
+    id: 'channel-name-sent-back-refused',
+    why: 'an old twin stored with its marks apart cannot set its topic with its own name beside it (D-509)',
+    file: 'apps/api/src/features/chat/channels/settings.ts',
+    find: 'input.name === undefined || input.name === current.name',
+    replace: 'input.name === undefined',
+    tests: ['apps/api/src/ingress/http/channel-names.integration.test.ts'],
+  },
+  {
     id: 'channel-name-stored-as-typed',
     why: 'a name is stored with its marks apart when a keyboard sent it so, and the same name asked again is a rename (D-509)',
     file: 'apps/api/src/features/chat/channels/names.ts',

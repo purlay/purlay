@@ -24,6 +24,7 @@ const phoneOff = 'max-phone:hidden';
  * What a row's quick actions take back from the title cell's flow (D-458): the gap before them, their fade, and their buttons of
  * 28 set 2px apart — open, copy link and more, and the quick add where the row has one. In the flow after the title they stand
  * just past its words and take none of its room, so a title is never cut sooner for actions shown only under the pointer.
+ * A screen of nothing but touch has no pointer to show them: there the menu's button alone is always drawn, and takes its room.
  */
 const quickTakesNoRoom = (addsUnder: boolean): React.CSSProperties => ({
   marginInlineStart: 'calc(var(--space-2) * -1)',
@@ -222,6 +223,8 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
       // 4px from the cell's own). As tall as the buttons.
       className={cn(
         'pointer-events-none sticky -right-1 z-sticky flex shrink-0 items-center gap-0-5 pl-6 opacity-0 row-quick-fade transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus:opacity-100 group-focus:*:pointer-events-auto focus-within:opacity-100 focus-within:*:pointer-events-auto max-phone:hidden',
+        // Important, over the inline margins: what is drawn at rest takes its own room.
+        'touch-only:pointer-events-auto touch-only:ms-0! touch-only:me-0! touch-only:pl-0 touch-only:opacity-100',
         editing !== null && 'hidden',
       )}
       style={quickTakesNoRoom(addsUnder)}
@@ -229,6 +232,7 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
       {/* The quick add, as a stage's heading has one (owner, after v0.10.0): under the row where something can go
       under it, beside it at the deepest level. In the tree only: a grouped List has no place under a row; and
       never under a closed stage. */}
+      {/* With nothing but touch, these three are put away: a press on the row opens it and the menu holds the rest. */}
       {addsUnder ? (
         <WorkIconButton
           glyph="plus"
@@ -242,7 +246,7 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
             ctx.addUnder(item);
           }}
           // Its press 32 over its 28 (`.tmp/ui-rules.md`, Fitts), out to the gap beside it.
-          className="relative after:absolute after:-inset-0-5"
+          className="relative after:absolute after:-inset-0-5 touch-only:hidden"
         />
       ) : null}
       <WorkIconButton
@@ -255,6 +259,7 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
           event.stopPropagation();
           actions.open(item.id);
         }}
+        className="touch-only:hidden"
       />
       <WorkIconButton
         glyph="link"
@@ -265,6 +270,7 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
           event.stopPropagation();
           ctx.copyLink(item);
         }}
+        className="touch-only:hidden"
       />
       <ItemMenu
         work={work}
@@ -285,6 +291,8 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
             onClick={(event) => {
               event.stopPropagation();
             }}
+            // A finger's 44 across, and no taller than the row, so never onto a neighbour (D-444).
+            className="touch-only:relative touch-only:after:absolute touch-only:after:-inset-x-2 touch-only:after:-inset-y-0-5"
           />
         }
         onCopyLink={() => {

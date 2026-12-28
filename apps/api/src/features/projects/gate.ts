@@ -42,15 +42,18 @@ export const requireOpenParent = async (
     .forKeyShare()
     .executeTakeFirstOrThrow();
   if (parent.state !== 'done') return;
-  const container = await isContainerType(transaction, parent.type_id);
-  throw new AppError({
+  throw parentDone(await isContainerType(transaction, parent.type_id));
+};
+
+/** The refusal of an open item under a done one: a container, or an item with sub-items. */
+export const parentDone = (container: boolean): AppError =>
+  new AppError({
     code: 'CONTAINER_DONE',
     message: container
       ? 'The stage this item is in is done. Reopen the stage first.'
       : 'The item this sits under is done. Reopen it first.',
     details: { container },
   });
-};
 
 /** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
 export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
@@ -81,19 +84,39 @@ export const requireGatekeeper = (
   if (leadId !== context.userId) throw forbidden(refusal);
 };
 
-/** Whether items of this type hold others: whether an item of it is a container, and so a gate. */
+/** A container closed or reopened in a project: its gatekeeper's, whose lead is asked only of who does not hold the permission. */
+export const requireCloser = (
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  held: HeldProjects,
+  projectId: string,
+  refusal = CLOSE_REFUSAL,
+): void => {
+  if (permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)) return;
+  requireGatekeeper(context, permissions, leadIn(held, projectId), refusal);
+};
+
+/** Those of these types whose items hold others: an item of one is a container, and so a gate. */
+export const containerTypesAmong = async (
+  transaction: ProjectsTx,
+  typeIds: readonly (string | null)[],
+): Promise<ReadonlySet<string>> => {
+  const ids = [...new Set(typeIds)].filter((id): id is string => id !== null);
+  if (ids.length === 0) return new Set();
+  const types = await transaction
+    .selectFrom('project_types')
+    .select('id')
+    .where('id', 'in', ids)
+    .where('contains', '=', true)
+    .execute();
+  return new Set(types.map(({ id }) => id));
+};
+
+/** Whether items of this type hold others (`containerTypesAmong`). */
 export const isContainerType = async (
   transaction: ProjectsTx,
   typeId: string | null,
-): Promise<boolean> => {
-  if (typeId === null) return false;
-  const type = await transaction
-    .selectFrom('project_types')
-    .select('contains')
-    .where('id', '=', typeId)
-    .executeTakeFirstOrThrow();
-  return type.contains;
-};
+): Promise<boolean> => (await containerTypesAmong(transaction, [typeId])).size > 0;
 
 /**
  * How many items under this one are open, at both levels below it (D-366). Its children are the ones whose writes the gate
@@ -132,26 +155,26 @@ export const passContainerGate = async (
   before: ItemRow,
   after: Place,
 ): Promise<void> => {
-  const gatekeeper = (projectId: string, refusal: string): void => {
-    if (permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)) return;
-    requireGatekeeper(context, permissions, leadIn(held, projectId), refusal);
-  };
   if (
     after.project_id !== before.project_id &&
     (await isContainerType(transaction, before.type_id))
   ) {
     for (const projectId of [before.project_id, after.project_id]) {
-      if (projectId !== null) gatekeeper(projectId, MOVE_REFUSAL);
+      if (projectId !== null) requireCloser(context, permissions, held, projectId, MOVE_REFUSAL);
     }
   }
   if (after.state === before.state || after.project_id === null) return;
   const container = await isContainerType(transaction, after.type_id);
-  if (container) gatekeeper(after.project_id, CLOSE_REFUSAL);
+  if (container) requireCloser(context, permissions, held, after.project_id);
   if (after.state === 'open') return;
   const open = await openUnder(transaction, before.id);
   if (open === 0) return;
-  const notNeeded = await marksNotNeeded(transaction, after.project_id);
-  throw new AppError({
+  throw itemsOpenUnder(open, container, await marksNotNeeded(transaction, after.project_id));
+};
+
+/** The refusal of a finish over open items under it: how many, of a container or not, and whether they could be marked not needed. */
+export const itemsOpenUnder = (open: number, container: boolean, notNeeded: boolean): AppError =>
+  new AppError({
     code: 'STAGE_HAS_OPEN_ITEMS',
     message: !container
       ? 'Some of its sub-items are still open: finish them first.'
@@ -160,7 +183,6 @@ export const passContainerGate = async (
         : 'Some of its items are still open: finish them first.',
     details: { open, container, notNeeded },
   });
-};
 
 /**
  * Whether the project can mark an item not needed: a second done status beside the first (a template's "Not needed", "Won't

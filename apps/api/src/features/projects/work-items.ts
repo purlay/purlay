@@ -40,10 +40,14 @@ import {
   type WorkItemBodyFormat,
   type WorkItemPriority,
 } from '@purlay/types';
-import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
+import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import type { FactPublisher } from '../../platform/ports/fact-publisher';
-import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
+import type {
+  ModuleNotice,
+  NotificationSink,
+  WrittenNotice,
+} from '../../platform/ports/notification-sink';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitFor, passes } from '../../platform/quotas';
@@ -78,6 +82,7 @@ import {
   peopleNamedIn,
   putValuesOn,
   requireFieldValues,
+  takeEveryValueOff,
   takeValuesOff,
   valuesAfter,
 } from './item-fields';
@@ -88,6 +93,15 @@ import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type Sibling
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectWatch } from './events';
 import { recordItemChange, watchesOf } from './item-changes';
+import {
+  assignedEntry,
+  audit,
+  movedEntry,
+  priorityEntry,
+  statusChanged,
+  statusEntry,
+  statusFact,
+} from './item-trail';
 import { dropOthersPlacements } from './my-work';
 import type { ProjectsTx } from './schema';
 import { requireWipRoom } from './wip-limit';
@@ -112,6 +126,28 @@ export interface WorkItemChange extends WorkItemWrite {
 /** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
 const ASSIGNED = 'work_item_assigned';
 
+/** The notice of an assignment. */
+export const assignedNotice = (
+  item: Pick<ItemRow, 'id' | 'title'>,
+  recipientId: string,
+): ModuleNotice => ({
+  kind: ASSIGNED,
+  recipientId,
+  subject: { type: 'work_item', id: item.id },
+  params: { title: item.title },
+});
+
+/** The notice of an item finished or reopened: a client says which of the two it was, not both. */
+export const stateNotice = (
+  item: Pick<ItemRow, 'id' | 'title' | 'state'>,
+  recipientId: string,
+): ModuleNotice => ({
+  kind: 'work_item_status_changed',
+  recipientId,
+  subject: { type: 'work_item', id: item.id },
+  params: { title: item.title, state: item.state },
+});
+
 /** Tells the new assignee, in the caller's transaction; nobody when there is none, and nobody twice for one write. */
 const tellAssignee = async (
   transaction: ProjectsTx,
@@ -120,12 +156,7 @@ const tellAssignee = async (
   item: ItemRow,
 ): Promise<readonly WrittenNotice[]> => {
   if (item.assignee_id === null) return [];
-  const written = await inbox.notify(transaction, context, {
-    kind: ASSIGNED,
-    recipientId: item.assignee_id,
-    subject: { type: 'work_item', id: item.id },
-    params: { title: item.title },
-  });
+  const written = await inbox.notify(transaction, context, assignedNotice(item, item.assignee_id));
   return written === undefined ? [] : [written];
 };
 
@@ -138,35 +169,56 @@ const PROJECTS_MODULE = 'projects';
 /**
  * Whether the person may be given an item of the workspace now: a member whose account is not erased, or a guest whose access is
  * live and lets them into projects — whoever the guard would let open it (`membershipReachesModule`), so nobody is told of an item they
- * cannot see (D-300). Serialize the check with assignments and departure cleanup for the same person and workspace.
- * The membership row's share lock also prevents a removal from racing an assignment.
+ * cannot see (D-300).
  */
 export const isAssignable = async (
   transaction: ProjectsTx,
   workspaceId: string,
   userId: string,
-): Promise<boolean> => {
-  const key = `projects:assignee:${workspaceId}:${userId}`;
+): Promise<boolean> => (await assignableAmong(transaction, workspaceId, [userId])).has(userId);
+
+/**
+ * Those of these people who may be given an item (`isAssignable`), in the same two statements however many they are. Serialize the
+ * check with assignments and departure cleanup for the same person and workspace: each one's lock is taken in the order of their
+ * ids, which PostgreSQL sorts before it evaluates a volatile function. The membership rows' share lock also prevents a removal
+ * from racing an assignment.
+ */
+export const assignableAmong = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  if (userIds.length === 0) return new Set();
   await transaction
-    .selectNoFrom((builder) =>
+    .selectFrom('users')
+    .select((builder) =>
       builder
         .fn('pg_advisory_xact_lock', [
-          builder.fn('hashtextextended', [builder.val(key), builder.val(0)]),
+          builder.fn('hashtextextended', [
+            builder.fn('concat', [
+              builder.cast(builder.val(`projects:assignee:${workspaceId}:`), 'text'),
+              builder.ref('users.id'),
+            ]),
+            builder.lit(0),
+          ]),
         ])
         .as('lock'),
     )
+    .where('users.id', 'in', userIds)
+    .orderBy('users.id')
     .execute();
-  const member = await transaction
+  const members = await transaction
     .selectFrom('workspace_members')
     .innerJoin('users', 'users.id', 'workspace_members.user_id')
     .select('workspace_members.user_id')
     .where('workspace_members.workspace_id', '=', workspaceId)
-    .where('workspace_members.user_id', '=', userId)
+    .where('workspace_members.user_id', 'in', userIds)
     .where('users.deleted_at', 'is', null)
     .where(membershipReachesModule(PROJECTS_MODULE))
+    .orderBy('workspace_members.user_id')
     .forKeyShare()
-    .executeTakeFirst();
-  return member !== undefined;
+    .execute();
+  return new Set(members.map((member) => member.user_id));
 };
 
 const requireAssignable = async (
@@ -201,26 +253,6 @@ const requirePeople = async (
   return new Set(named);
 };
 
-/** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
-const audit = (
-  context: WorkspaceContext,
-  action:
-    | 'work_item.created'
-    | 'work_item.status_changed'
-    | 'work_item.assigned'
-    | 'work_item.moved'
-    | 'work_item.priority_changed',
-  itemId: string,
-  metadata: Readonly<Record<string, string>> = {},
-): AuditEntry => ({
-  workspaceId: context.workspaceId,
-  actorUserId: context.userId,
-  action,
-  targetType: 'work_item',
-  targetId: itemId,
-  metadata,
-});
-
 /**
  * Whether the workspace may hold `adding` more items, counted under its row locked so that two makes at the cap cannot both be
  * the last: one for a make, a template's ready-made items for a project made from one.
@@ -231,6 +263,15 @@ export const requireRoom = async (
   adding = 1,
 ): Promise<void> => {
   await lockWorkspace(transaction, context);
+  const { held, limit } = await workspaceItems(transaction, context);
+  if (passes(limit, held, adding)) throw workspaceFull(limit);
+};
+
+/** How many items in use the workspace holds, and how many it may. */
+export const workspaceItems = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+): Promise<{ readonly held: number; readonly limit: number | null }> => {
   const held = await transaction
     .selectFrom(liveItems())
     .select((builder) => builder.fn.countAll<string>().as('count'))
@@ -243,13 +284,14 @@ export const requireRoom = async (
     'projects:items',
     WORK_ITEMS_PER_WORKSPACE_MAX,
   );
-  if (passes(limit, Number(held.count), adding)) {
-    throw new AppError({
-      code: 'WORK_ITEMS_LIMIT',
-      message: `A workspace holds at most ${String(limit)} work items; delete some first.`,
-    });
-  }
+  return { held: Number(held.count), limit };
 };
+
+export const workspaceFull = (limit: number | null): AppError =>
+  new AppError({
+    code: 'WORK_ITEMS_LIMIT',
+    message: `A workspace holds at most ${String(limit)} work items; delete some first.`,
+  });
 
 /** One item of a make: what it is sent, and the id it is made under. */
 export interface ItemToMake {
@@ -394,14 +436,6 @@ const statusNameOf = async (
           .executeTakeFirstOrThrow()
       ).name;
 
-/**
- * Whether the item's status changed: its state, or its status within the project it stays in. A move that keeps the state only
- * maps the status to the destination's, which is no change anybody made (design §6.1).
- */
-const statusChanged = (before: Place, after: Place): boolean =>
-  after.state !== before.state ||
-  (after.project_id === before.project_id && after.status_id !== before.status_id);
-
 /** The trail and the build told of a change of status, in the change's transaction. */
 const recordStatusChange = async (
   transaction: ProjectsTx,
@@ -411,25 +445,16 @@ const recordStatusChange = async (
   before: ItemRow,
   row: ItemRow,
 ): Promise<void> => {
-  const inAProject = before.status_id !== null || row.status_id !== null;
-  await recordAudit(
+  await recordAudit(transaction, clock, statusEntry(context, before, row));
+  await publishFact(
     transaction,
-    clock,
-    audit(context, 'work_item.status_changed', row.id, {
-      from: before.state,
-      to: row.state,
-      ...(inAProject ? { fromStatus: before.status_id ?? '', toStatus: row.status_id ?? '' } : {}),
+    context,
+    PROJECTS_ITEM_STATUS_CHANGED,
+    statusFact(context, before, row, {
+      from: await statusNameOf(transaction, before.status_id),
+      to: await statusNameOf(transaction, row.status_id),
     }),
   );
-  await publishFact(transaction, context, PROJECTS_ITEM_STATUS_CHANGED, {
-    itemId: row.id,
-    projectId: row.project_id,
-    actorId: context.userId,
-    fromStatus: await statusNameOf(transaction, before.status_id),
-    toStatus: await statusNameOf(transaction, row.status_id),
-    fromState: before.state,
-    toState: row.state,
-  });
 };
 
 /** The words, the priority, the assignee and the due day a change gives, as the row stores them. */
@@ -448,7 +473,7 @@ interface Changes {
  * A start after the due day is refused here by the field the change gave, rather than by the table's check as a 500: the start
  * when it gave one, else the due day.
  */
-const requireStartNotAfterDue = (
+export const requireStartNotAfterDue = (
   startsOn: string | null,
   dueOn: string | null,
   startGiven: boolean,
@@ -487,10 +512,10 @@ const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolea
  * Whether a change may ask a project's lead: one that may change the item's state or project, by a caller who does not hold both
  * permissions that pass without one (a gate's, a block's).
  */
-const readsLeads = (
+export const readsLeads = (
   context: WorkspaceContext,
   permissions: PermissionTable,
-  input: UpdateWorkItemRequest,
+  input: Pick<UpdateWorkItemRequest, 'state' | 'status' | 'projectId'>,
 ): boolean =>
   (input.state !== undefined || input.status !== undefined || input.projectId !== undefined) &&
   !(
@@ -499,7 +524,7 @@ const readsLeads = (
   );
 
 /** Whether a change may reopen the item: it names a state of open, or a status, whose category is read only once it is locked. */
-const mayReopen = (input: UpdateWorkItemRequest): boolean =>
+export const mayReopen = (input: Pick<UpdateWorkItemRequest, 'state' | 'status'>): boolean =>
   input.state === 'open' || input.status !== undefined;
 
 export const updateWorkItem = async (
@@ -704,14 +729,9 @@ export const updateWorkItem = async (
         ? null
         : await nextItemNumber(transaction, place.project_id);
   // Off before the row leaves its project: a label of it names the item by the project it is in, and so does a value.
-  if (relabels) await takeLabelsOff(transaction, before.id);
-  if (leavesValues) await takeValuesOff(transaction, before.id);
-  else
-    await takeValuesOff(
-      transaction,
-      before.id,
-      valueChanges.map((write) => write.fieldId),
-    );
+  if (relabels) await takeLabelsOff(transaction, [before.id]);
+  if (leavesValues) await takeEveryValueOff(transaction, before.id);
+  else await takeValuesOff(transaction, [{ id: before.id, writes: valueChanges }]);
   const row = await transaction
     .updateTable('work_items')
     .set({
@@ -731,47 +751,27 @@ export const updateWorkItem = async (
     .returning(ITEM_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
-  if (relabels) await putLabelsOn(transaction, context, row, labelIds);
-  await putValuesOn(transaction, context, row, valueChanges);
+  if (relabels)
+    await putLabelsOn(transaction, context, [{ id: row.id, project_id: row.project_id, labelIds }]);
+  await putValuesOn(transaction, context, [
+    { id: row.id, project_id: row.project_id, writes: valueChanges },
+  ]);
   if (references !== undefined)
     await replaceReferences(transaction, source, references, context.userId, now);
   await moveBranchBelow(transaction, itemId, branch, row.depth - before.depth);
   if (row.project_id !== before.project_id || row.parent_id !== before.parent_id) {
-    await recordAudit(
-      transaction,
-      clock,
-      audit(context, 'work_item.moved', row.id, {
-        fromProject: before.project_id ?? '',
-        toProject: row.project_id ?? '',
-        fromParent: before.parent_id ?? '',
-        toParent: row.parent_id ?? '',
-      }),
-    );
+    await recordAudit(transaction, clock, movedEntry(context, before, row));
   }
   if (statusChanged(before, row)) {
     await recordStatusChange(transaction, clock, context, publishFact, before, row);
   }
   if (row.priority !== before.priority) {
-    await recordAudit(
-      transaction,
-      clock,
-      audit(context, 'work_item.priority_changed', row.id, {
-        from: before.priority,
-        to: row.priority,
-      }),
-    );
+    await recordAudit(transaction, clock, priorityEntry(context, before, row));
   }
   if (row.assignee_id !== before.assignee_id) {
     // Whoever it was given away from loses their plan for it (D-386).
-    await dropOthersPlacements(transaction, row.id, row.assignee_id);
-    await recordAudit(
-      transaction,
-      clock,
-      audit(context, 'work_item.assigned', row.id, {
-        from: before.assignee_id ?? '',
-        to: row.assignee_id ?? '',
-      }),
-    );
+    await dropOthersPlacements(transaction, [row.id]);
+    await recordAudit(transaction, clock, assignedEntry(context, before, row));
   }
   // The assignee is told when they change, and follows from then on.
   const assigned =
@@ -787,13 +787,9 @@ export const updateWorkItem = async (
       : await inbox.notifyMany(
           transaction,
           context,
-          (await followersToTell(transaction, context, row.id)).map((recipientId) => ({
-            kind: 'work_item_status_changed',
-            recipientId,
-            subject: { type: 'work_item', id: row.id },
-            // Which of the two it was: a client says "finished" or "reopened", not both.
-            params: { title: row.title, state: row.state },
-          })),
+          (await followersToTell(transaction, context, row.id)).map((recipientId) =>
+            stateNotice(row, recipientId),
+          ),
         );
   if (override !== null) await recordOverride(transaction, clock, context, row.id, override);
   // Finished, it may have been the last open blocker of the items it blocks (design §6.21).
@@ -803,7 +799,7 @@ export const updateWorkItem = async (
           transaction,
           inbox,
           context,
-          await openDependantsOf(transaction, row.id),
+          await openDependantsOf(transaction, [row.id]),
         )
       : [];
   await recordItemChange(transaction, clock, context, watches, {

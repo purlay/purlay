@@ -224,7 +224,7 @@ const pathOf = async (
 };
 
 /** Items named by key and title, in the order of `ids`. */
-const namedItems = async (
+export const namedItems = async (
   transaction: ProjectsTx,
   ids: readonly string[],
 ): Promise<readonly NamedItem[]> => {
@@ -272,12 +272,15 @@ export const requireNoCycle = async (
     transaction,
     (await pathOf(transaction, to, from)).slice(0, LINK_CYCLE_PATH_MAX),
   );
-  throw new AppError({
+  throw linkCycle(path);
+};
+
+export const linkCycle = (path: readonly NamedItem[]): AppError =>
+  new AppError({
     code: 'LINK_CYCLE',
     message: 'This link would close a circle of items waiting on each other.',
     details: { path: [...path] },
   });
-};
 
 /** How many links an item has, both directions and kinds. */
 const linksOfItem = async (transaction: ProjectsTx, itemId: string): Promise<number> => {

@@ -33,6 +33,14 @@
  * the project for share before them. What must reach a person's or a project's every item takes those in the trash in the same
  * pass (`everyItem`), so it and a purge take turns and never wait in a circle.
  *
+ * A request of many items (`many/`, D-511) holds what the items' own writes would, a level at a time, each level in one statement,
+ * and judges nothing before the last of them. A change of many: the people it names (level 0); the workspace's row if an item gets
+ * another parent; every project of the items and of the say, in one strength, the strongest a change of it asks; the items named,
+ * the branches of those that move, the parents they go under or reopen under, for update, deepest first; the links of those that
+ * finish or reopen; the labels, the fields and their options; the statuses with a hard limit, by id; the logs. A delete of many:
+ * the workspace's row if an item is in no project, the projects, every branch in one pass, the logs. A restore of many: the
+ * workspace's row, the ideas, the projects, the items of every deletion in one pass, the parents, the statuses, the logs.
+ *
  * A project's saved views and the defaults that name them (`saved-views.ts`, D-377) are written under the project's row held for
  * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
@@ -214,6 +222,40 @@ export const holdProjects = async (
       held.set(id, { leadId: project.lead_id, archived: project.archived_at !== null });
   }
   return held;
+};
+
+/**
+ * Holds projects for a write of many items (`many/`), in one statement by id and in one strength for all, the strongest any of its
+ * changes needs: a change that orders an item among its siblings asks no key update, one whose leads may be asked share, and any
+ * other key share, which keeps the project from being deleted, or its types and statuses from changing, under it.
+ */
+export const holdManyProjects = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  ids: Iterable<string | null>,
+  strength: 'no key update' | 'share' | 'key share',
+): Promise<HeldProjects> => {
+  const named = [...new Set(ids)].filter((id): id is string => id !== null);
+  if (named.length === 0) return new Map();
+  const found = transaction
+    .selectFrom('projects')
+    .select(['id', 'lead_id', 'archived_at'])
+    .where('id', 'in', named)
+    .where('workspace_id', '=', context.workspaceId)
+    .orderBy('id');
+  const projects = await (
+    strength === 'no key update'
+      ? found.forNoKeyUpdate()
+      : strength === 'share'
+        ? found.forShare()
+        : found.forKeyShare()
+  ).execute();
+  return new Map(
+    projects.map((project) => [
+      project.id,
+      { leadId: project.lead_id, archived: project.archived_at !== null },
+    ]),
+  );
 };
 
 /**

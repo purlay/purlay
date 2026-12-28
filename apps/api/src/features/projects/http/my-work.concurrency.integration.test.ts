@@ -114,7 +114,7 @@ const givingAway =
       .set({ assignee_id: to })
       .where('id', '=', itemId)
       .execute();
-    await dropOthersPlacements(transaction, itemId, to);
+    await dropOthersPlacements(transaction, [itemId]);
     return null;
   };
 

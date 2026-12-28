@@ -47,7 +47,7 @@ const CIRCLE_LOOKS_MAX = 5_000_000;
 const IDS_A_STATEMENT = 10_000;
 
 /** Every step of the workspace's wait graph that a circle can go through: its `blocks` links, and an item they lead to under its own. */
-const waitGraphOf = async (
+export const waitGraphOf = async (
   transaction: ProjectsTx,
   workspaceId: string,
 ): Promise<{ readonly links: readonly ReturningLink[]; readonly parents: readonly WaitEdge[] }> => {
@@ -91,18 +91,29 @@ export const dropClosingLinks = async (
   context: Pick<WorkspaceContext, 'workspaceId'>,
   ids: readonly string[],
 ): Promise<number> => {
-  const incoming = await transaction
+  const together = new Map(ids.map((id) => [id, 'together']));
+  return (await dropClosingLinksOf(transaction, context, together)).get('together') ?? 0;
+};
+
+/**
+ * The same for several deletions put back in one write: `deletionOf` says with which deletion each item comes back, and the answer
+ * how many of the links into each went. A link from one deletion into another was away as one from outside was, and may go.
+ */
+export const dropClosingLinksOf = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  deletionOf: ReadonlyMap<string, string>,
+): Promise<ReadonlyMap<string, number>> => {
+  const returns = ({ from, to }: WaitEdge): boolean =>
+    deletionOf.has(to) && deletionOf.get(from) !== deletionOf.get(to);
+  const into = await transaction
     .selectFrom('work_item_links')
-    .select('id')
+    .select(['source_id as from', 'target_id as to'])
     .where('kind', '=', 'blocks')
-    .where('target_id', 'in', ids)
-    .where('source_id', 'not in', ids)
-    .limit(1)
-    .executeTakeFirst();
-  if (incoming === undefined) return 0;
+    .where('target_id', 'in', [...deletionOf.keys()])
+    .execute();
+  if (!into.some(returns)) return new Map();
   const { links, parents } = await waitGraphOf(transaction, context.workspaceId);
-  const back = new Set(ids);
-  const returns = ({ from, to }: WaitEdge): boolean => back.has(to) && !back.has(from);
   const closing = closingLinks(
     [...links.filter((link) => !returns(link)), ...parents],
     links.filter(returns),
@@ -114,5 +125,12 @@ export const dropClosingLinks = async (
       .deleteFrom('work_item_links')
       .where('id', 'in', closing.drop.slice(at, at + IDS_A_STATEMENT))
       .execute();
-  return closing.drop.length;
+  const gone = new Set(closing.drop);
+  const dropped = new Map<string, number>();
+  for (const { id, to } of links) {
+    const deletion = deletionOf.get(to);
+    if (gone.has(id) && deletion !== undefined)
+      dropped.set(deletion, (dropped.get(deletion) ?? 0) + 1);
+  }
+  return dropped;
 };

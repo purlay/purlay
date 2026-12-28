@@ -145,7 +145,7 @@ const RENUMBER_ATTEMPTS = 2;
 
 /**
  * Runs a write; when its reorder found no key between its neighbours, or a make or a move found none after the last within the
- * bound (`RankRoomNeeded`, design §6.28), renumbers the sibling set in a transaction of its own shape and runs the write again. A
+ * bound (`RankRoomNeeded`, design §6.28), renumbers each sibling set in a transaction of its own shape and runs the write again. A
  * set that is still full after that, as other writes keep filling the same gap, is answered as a change made meanwhile: the
  * person reads the order again.
  */
@@ -164,10 +164,10 @@ export const withRoomToPlace = async <Write>(
           code: 'WORK_ITEM_CHANGED',
           message: 'Somebody changed this order since you read it: read it again.',
         });
-      const { siblings } = error;
-      await atomicallyOn(database)(async (transaction) => {
-        await renumberSiblings(transaction, context, siblings);
-      });
+      for (const siblings of error.sets)
+        await atomicallyOn(database)(async (transaction) => {
+          await renumberSiblings(transaction, context, siblings);
+        });
     }
   }
 };

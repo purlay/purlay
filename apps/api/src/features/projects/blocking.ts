@@ -34,7 +34,11 @@ import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
-import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
+import type {
+  ModuleNotice,
+  NotificationSink,
+  WrittenNotice,
+} from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
@@ -55,7 +59,7 @@ const MOVE_REFUSAL =
   'Only the lead of the project it is in, or an owner or an admin, can move this while something blocks it.';
 
 /** An open blocker, as a refusal names it. */
-interface OpenBlocker {
+export interface OpenBlocker {
   readonly id: string;
   readonly title: string;
   readonly number: number | null;
@@ -105,7 +109,7 @@ const holdBlockingLinks = async (transaction: ProjectsTx, itemId: string): Promi
  * `leadless` when one of them has no lead, or is no project, so that only the permission could pass. The leads are the write's,
  * read under its hold of the projects before it locked the item (`holdProjects`), and not read at all for the permission.
  */
-const sayOver = (
+export const sayOver = (
   context: WorkspaceContext,
   permissions: PermissionTable,
   held: HeldProjects,
@@ -121,14 +125,6 @@ const sayOver = (
     leadless: leads.includes(null),
   };
 };
-
-/** Whether the caller may finish an item of this project over its blockers: its lead, or whoever holds the permission. */
-const mayOverride = (
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  held: HeldProjects,
-  projectId: string | null,
-): boolean => sayOver(context, permissions, held, [projectId]).allowed;
 
 /**
  * The projects whose leads a change of an item may ask, read before anything is locked (`holdProjects`): where it is, and when it
@@ -152,14 +148,17 @@ export const projectsOfTheSay = async (
 };
 
 /**
- * The projects at either end of the `blocks` links from the items a delete takes (an item's branch, or a project's items, as
- * `which` says), read before anything is locked (`holdProjects`), whatever the ends' states: which of them hold open work back
+ * The projects at either end of the `blocks` links from the items a delete takes (an item's branch, these items, or a project's,
+ * as `which` says), read before anything is locked (`holdProjects`), whatever the ends' states: which of them hold open work back
  * is read once the items are locked (`passHeldBack`).
  */
 export const projectsHeldBackFrom = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  which: { readonly branchOf: string } | { readonly projectId: string },
+  which:
+    | { readonly branchOf: string }
+    | { readonly itemIds: readonly string[] }
+    | { readonly projectId: string },
 ): Promise<readonly (string | null)[]> => {
   const ends = await transaction
     .selectFrom('work_item_links')
@@ -168,22 +167,22 @@ export const projectsHeldBackFrom = async (
     .select(['blocker.project_id as from', 'blocked.project_id as to'])
     .where('work_item_links.workspace_id', '=', context.workspaceId)
     .where('work_item_links.kind', '=', 'blocks')
-    .where((where) =>
-      'projectId' in which
-        ? where('blocker.project_id', '=', which.projectId)
-        : where.or([
-            where('blocker.id', '=', which.branchOf),
-            where('blocker.parent_id', '=', which.branchOf),
-            where(
-              'blocker.parent_id',
-              'in',
-              where
-                .selectFrom(liveItems('child'))
-                .select('child.id')
-                .where('child.parent_id', '=', which.branchOf),
-            ),
-          ]),
-    )
+    .where((where) => {
+      if ('projectId' in which) return where('blocker.project_id', '=', which.projectId);
+      if ('itemIds' in which) return where('work_item_links.source_id', 'in', which.itemIds);
+      return where.or([
+        where('blocker.id', '=', which.branchOf),
+        where('blocker.parent_id', '=', which.branchOf),
+        where(
+          'blocker.parent_id',
+          'in',
+          where
+            .selectFrom(liveItems('child'))
+            .select('child.id')
+            .where('child.parent_id', '=', which.branchOf),
+        ),
+      ]);
+    })
     .execute();
   return ends.flatMap((end) => [end.from, end.to]);
 };
@@ -238,33 +237,36 @@ export const passBlockers = async (
   if (finishes) await holdBlockingLinks(transaction, itemId);
   const blockers = await openBlockersOf(transaction, itemId);
   if (blockers.length === 0) return null;
-  const allowed = mayOverride(context, permissions, held, before.project_id);
+  const { allowed } = sayOver(context, permissions, held, [before.project_id]);
   if (!finishes) {
     if (!allowed) throw new AppError({ code: 'FORBIDDEN', message: MOVE_REFUSAL });
     return null;
   }
-  if (override === undefined)
-    throw new AppError({
-      code: 'BLOCKED_BY_OPEN_ITEM',
-      message: 'Something this item waits on is still open: finish it first, or remove the link.',
-      details: {
-        blockers: blockers.slice(0, BLOCKERS_NAMED_MAX).map((blocker) => ({
-          id: blocker.id,
-          key:
-            blocker.key === null || blocker.number === null
-              ? null
-              : itemKeyOf(blocker.key, blocker.number),
-          title: blocker.title,
-          projectId: blocker.project_id,
-          archived: blocker.archived_at !== null,
-        })),
-        count: blockers.length,
-        mayOverride: allowed,
-      },
-    });
+  if (override === undefined) throw blockedBy(blockers, allowed);
   if (!allowed) throw new AppError({ code: 'FORBIDDEN', message: OVERRIDE_REFUSAL });
   return { blockerIds: blockers.map((blocker) => blocker.id), reason: override.reason.trim() };
 };
+
+/** The refusal of a finish over open blockers: the first of them named, and whether the caller could finish it all the same. */
+export const blockedBy = (blockers: readonly OpenBlocker[], mayOverride: boolean): AppError =>
+  new AppError({
+    code: 'BLOCKED_BY_OPEN_ITEM',
+    message: 'Something this item waits on is still open: finish it first, or remove the link.',
+    details: {
+      blockers: blockers.slice(0, BLOCKERS_NAMED_MAX).map((blocker) => ({
+        id: blocker.id,
+        key:
+          blocker.key === null || blocker.number === null
+            ? null
+            : itemKeyOf(blocker.key, blocker.number),
+        title: blocker.title,
+        projectId: blocker.project_id,
+        archived: blocker.archived_at !== null,
+      })),
+      count: blockers.length,
+      mayOverride,
+    },
+  });
 
 /**
  * The other side of the blocker check (D-378, 2026-12-05): a change of an item that others wait on, after its own check. A reopen
@@ -434,22 +436,30 @@ export const recordOverride = async (
   });
 };
 
-/** The open items `itemId` blocks, each with its title and assignee. */
+/** An open item others hold back, as its people are told of it. */
+interface Dependant {
+  readonly id: string;
+  readonly title: string;
+  readonly assignee_id: string | null;
+}
+
+/** The open items those of `itemIds` block, each once by id, with its title and assignee. */
 export const openDependantsOf = async (
   transaction: ProjectsTx,
-  itemId: string,
-): Promise<
-  readonly { readonly id: string; readonly title: string; readonly assignee_id: string | null }[]
-> =>
-  await transaction
-    .selectFrom('work_item_links')
-    .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
-    .select(['blocked.id', 'blocked.title', 'blocked.assignee_id'])
-    .where('work_item_links.source_id', '=', itemId)
-    .where('work_item_links.kind', '=', 'blocks')
-    .where('blocked.state', '=', 'open')
-    .orderBy('blocked.id')
-    .execute();
+  itemIds: readonly string[],
+): Promise<readonly Dependant[]> =>
+  itemIds.length === 0
+    ? []
+    : await transaction
+        .selectFrom('work_item_links')
+        .innerJoin(liveItems('blocked'), 'blocked.id', 'work_item_links.target_id')
+        .select(['blocked.id', 'blocked.title', 'blocked.assignee_id'])
+        .distinct()
+        .where('work_item_links.source_id', 'in', itemIds)
+        .where('work_item_links.kind', '=', 'blocks')
+        .where('blocked.state', '=', 'open')
+        .orderBy('blocked.id')
+        .execute();
 
 /**
  * Tells the people of each of `dependants` that is no longer blocked, read after the blocker finished or went: its assignee and
@@ -460,12 +470,18 @@ export const tellUnblocked = async (
   transaction: ProjectsTx,
   inbox: NotificationSink,
   context: WorkspaceContext,
-  dependants: readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly assignee_id: string | null;
-  }[],
+  dependants: readonly Dependant[],
 ): Promise<readonly WrittenNotice[]> => {
+  const notices = await unblockedNotices(transaction, context, dependants);
+  return notices.length === 0 ? [] : await inbox.notifyMany(transaction, context, notices);
+};
+
+/** What `tellUnblocked` tells, one notice for each person and item, not yet written. */
+export const unblockedNotices = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  dependants: readonly Dependant[],
+): Promise<readonly ModuleNotice[]> => {
   if (dependants.length === 0) return [];
   const stillBlocked = new Set(
     (
@@ -510,7 +526,7 @@ export const tellUnblocked = async (
   const reached = new Set(
     await whoReachTheItem(transaction, context.workspaceId, [...peopleOf.values()].flat()),
   );
-  const notices = unblocked.flatMap((dependant) =>
+  return unblocked.flatMap((dependant) =>
     [...new Set(peopleOf.get(dependant.id))]
       .filter((recipientId) => reached.has(recipientId))
       .map(
@@ -523,5 +539,4 @@ export const tellUnblocked = async (
           }) as const,
       ),
   );
-  return notices.length === 0 ? [] : await inbox.notifyMany(transaction, context, notices);
 };

@@ -12,15 +12,43 @@ import type { ProjectsTx } from './schema';
 export const labelIdsOf = async (
   transaction: ProjectsTx,
   itemId: string,
-): Promise<readonly string[]> =>
-  (
-    await transaction
-      .selectFrom('work_item_labels')
-      .select('label_id')
-      .where('work_item_id', '=', itemId)
-      .orderBy('position')
-      .execute()
-  ).map((row) => row.label_id);
+): Promise<readonly string[]> => (await labelsWornBy(transaction, [itemId])).get(itemId) ?? [];
+
+/** The labels each of these items wears, in its order; an item that wears none is not answered. */
+export const labelsWornBy = async (
+  transaction: ProjectsTx,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> => {
+  const worn = new Map<string, string[]>();
+  if (itemIds.length === 0) return worn;
+  const rows = await transaction
+    .selectFrom('work_item_labels')
+    .select(['work_item_id', 'label_id'])
+    .where('work_item_id', 'in', itemIds)
+    .orderBy('position')
+    .execute();
+  for (const row of rows)
+    worn.set(row.work_item_id, [...(worn.get(row.work_item_id) ?? []), row.label_id]);
+  return worn;
+};
+
+/** The project of each label named, of these projects, held for key share by id: a label of another project is not answered. */
+export const holdLabels = async (
+  transaction: ProjectsTx,
+  projectIds: readonly string[],
+  labelIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> => {
+  if (projectIds.length === 0 || labelIds.length === 0) return new Map();
+  const found = await transaction
+    .selectFrom('project_labels')
+    .select(['id', 'project_id'])
+    .where('project_id', 'in', projectIds)
+    .where('id', 'in', labelIds)
+    .orderBy('id')
+    .forKeyShare()
+    .execute();
+  return new Map(found.map((label) => [label.id, label.project_id]));
+};
 
 /**
  * Checks the labels a change gives against the project the item will be in, and holds them for key share (`lock-order.ts`,
@@ -32,17 +60,23 @@ export const requireLabelsOf = async (
   projectId: string | null,
   labelIds: readonly string[],
 ): Promise<void> => {
+  requireLabelsAmong(
+    projectId === null ? new Map() : await holdLabels(transaction, [projectId], labelIds),
+    projectId,
+    labelIds,
+  );
+};
+
+/** The rule of `requireLabelsOf`, on the labels as they were held (`holdLabels`). */
+export const requireLabelsAmong = (
+  held: ReadonlyMap<string, string>,
+  projectId: string | null,
+  labelIds: readonly string[],
+): void => {
   if (labelIds.length === 0) return;
   if (projectId === null)
     throw invalid('labelIds', 'An item in no project wears no labels: put it in a project first.');
-  const found = await transaction
-    .selectFrom('project_labels')
-    .select('id')
-    .where('project_id', '=', projectId)
-    .where('id', 'in', labelIds)
-    .forKeyShare()
-    .execute();
-  if (found.length !== labelIds.length)
+  if (labelIds.some((id) => held.get(id) !== projectId))
     throw invalid('labelIds', 'Choose labels of the item’s project.');
 };
 
@@ -50,30 +84,38 @@ export const requireLabelsOf = async (
 export const sameLabels = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((id, at) => id === b[at]);
 
-/** Takes every label off the item: before a move out of its project, whose labels its row may then no longer name. */
-export const takeLabelsOff = async (transaction: ProjectsTx, itemId: string): Promise<void> => {
-  await transaction.deleteFrom('work_item_labels').where('work_item_id', '=', itemId).execute();
+/** Takes every label off the items: before a move out of its project, whose labels an item's row may then no longer name. */
+export const takeLabelsOff = async (
+  transaction: ProjectsTx,
+  itemIds: readonly string[],
+): Promise<void> => {
+  if (itemIds.length === 0) return;
+  await transaction.deleteFrom('work_item_labels').where('work_item_id', 'in', itemIds).execute();
 };
 
-/** Puts the labels on the item, in their order, after `takeLabelsOff`: one statement, the places 0 to 9. */
+/** An item and the labels it is to wear, in their order. */
+interface Labelled {
+  readonly id: string;
+  readonly project_id: string | null;
+  readonly labelIds: readonly string[];
+}
+
+/** Puts the labels on the items, in their order, after `takeLabelsOff`: one statement, each item's places 0 to 9. */
 export const putLabelsOn = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  item: { readonly id: string; readonly project_id: string | null },
-  labelIds: readonly string[],
+  items: readonly Labelled[],
 ): Promise<void> => {
-  const projectId = item.project_id;
-  if (labelIds.length === 0 || projectId === null) return;
-  await transaction
-    .insertInto('work_item_labels')
-    .values(
-      labelIds.map((labelId, position) => ({
-        workspace_id: context.workspaceId,
-        project_id: projectId,
-        work_item_id: item.id,
-        label_id: labelId,
-        position,
-      })),
-    )
-    .execute();
+  const rows = items.flatMap(({ id, project_id: projectId, labelIds }) =>
+    projectId === null
+      ? []
+      : labelIds.map((labelId, position) => ({
+          workspace_id: context.workspaceId,
+          project_id: projectId,
+          work_item_id: id,
+          label_id: labelId,
+          position,
+        })),
+  );
+  if (rows.length > 0) await transaction.insertInto('work_item_labels').values(rows).execute();
 };

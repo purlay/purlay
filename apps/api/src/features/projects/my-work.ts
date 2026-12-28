@@ -371,15 +371,27 @@ export const placeMyWorkItems = async (
 };
 
 /**
- * An item given to somebody else, or to nobody, loses every placement but its new assignee's, in the transaction that gives
- * it away (level 4, after the item it holds): given back later, it is unplaced, not where it was.
+ * Items given to somebody else, or to nobody, lose every placement but their new assignee's, in the transaction that gives them
+ * away, once their rows say to whom (level 4, after the items it holds): given back later, one is unplaced, not where it was.
  */
 export const dropOthersPlacements = async (
   transaction: ProjectsTx,
-  itemId: string,
-  assigneeId: string | null,
+  itemIds: readonly string[],
 ): Promise<void> => {
-  let statement = transaction.deleteFrom('my_work_placements').where('work_item_id', '=', itemId);
-  if (assigneeId !== null) statement = statement.where('user_id', '!=', assigneeId);
-  await statement.execute();
+  if (itemIds.length === 0) return;
+  await transaction
+    .deleteFrom('my_work_placements')
+    .where('work_item_id', 'in', itemIds)
+    .where((where) =>
+      where.not(
+        where.exists(
+          where
+            .selectFrom(liveItems())
+            .select('work_items.id')
+            .whereRef('work_items.id', '=', 'my_work_placements.work_item_id')
+            .whereRef('work_items.assignee_id', '=', 'my_work_placements.user_id'),
+        ),
+      ),
+    )
+    .execute();
 };

@@ -77,6 +77,48 @@ export const followAutomatically = async (
     .execute();
 };
 
+/** An item and somebody the product makes follow it. */
+interface Following {
+  readonly itemId: string;
+  readonly userId: string;
+}
+
+/**
+ * Makes each item's new assignee follow it, one an item, by the rule of `followAutomatically`: one who follows already is left, and
+ * an item with no room is skipped. Two statements for all; the items' rows are the caller's.
+ */
+export const followTheirAssignees = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  assignees: readonly Following[],
+): Promise<void> => {
+  if (assignees.length === 0) return;
+  const counted = await transaction
+    .selectFrom('work_item_followers')
+    .select((builder) => ['item_id', builder.fn.countAll<string>().as('count')])
+    .where(
+      'item_id',
+      'in',
+      assignees.map(({ itemId }) => itemId),
+    )
+    .groupBy('item_id')
+    .execute();
+  const count = new Map(counted.map((row) => [row.item_id, Number(row.count)]));
+  const added = assignees.filter(({ itemId }) => (count.get(itemId) ?? 0) < FOLLOWERS_PER_ITEM_MAX);
+  if (added.length === 0) return;
+  await transaction
+    .insertInto('work_item_followers')
+    .values(
+      added.map(({ itemId, userId }) => ({
+        workspace_id: context.workspaceId,
+        item_id: itemId,
+        user_id: userId,
+      })),
+    )
+    .onConflict((conflict) => conflict.columns(['item_id', 'user_id']).doNothing())
+    .execute();
+};
+
 /** Whether the caller follows the item. */
 export const isFollowing = async (
   transaction: ProjectsTx,
@@ -163,17 +205,33 @@ export const followersToTell = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   itemId: string,
-): Promise<readonly string[]> => {
-  const followers = await transaction
+): Promise<readonly string[]> =>
+  (await followersOfMany(transaction, context, [itemId])).get(itemId) ?? [];
+
+/** Each of these items' followers but the actor, who may be told of it now: two statements for all. */
+export const followersOfMany = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> => {
+  const followers = new Map<string, string[]>();
+  if (itemIds.length === 0) return followers;
+  const rows = await transaction
     .selectFrom('work_item_followers')
-    .select('user_id')
-    .where('item_id', '=', itemId)
+    .select(['item_id', 'user_id'])
+    .where('item_id', 'in', itemIds)
     .where('user_id', '<>', context.userId)
     .orderBy('user_id')
     .execute();
-  return await whoReachTheItem(
-    transaction,
-    context.workspaceId,
-    followers.map((row) => row.user_id),
+  const reached = new Set(
+    await whoReachTheItem(
+      transaction,
+      context.workspaceId,
+      rows.map((row) => row.user_id),
+    ),
   );
+  for (const row of rows)
+    if (reached.has(row.user_id))
+      followers.set(row.item_id, [...(followers.get(row.item_id) ?? []), row.user_id]);
+  return followers;
 };

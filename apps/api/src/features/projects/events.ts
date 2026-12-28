@@ -16,224 +16,37 @@
  * (`lock-order.ts`, level 5): two writers of one project take turns reading its last recorded health, so the second sees the
  * first's line and neither repeats nor skips one. It takes no row, so it waits on nothing that waits on it.
  */
-import {
-  dayInZone,
-  messageId as newId,
-  projectHealth,
-  zoneOfDays,
-  type HealthReason,
-  type ProjectEventCause,
-  type ProjectEventHealth,
-  type ProjectEventKind,
-  type ProjectFacts,
-} from '@purlay/types';
+import { dayInZone, messageId as newId, zoneOfDays, type ProjectEventHealth } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
-import { projectFactsOf, workspaceFactsOf } from './overview';
+import {
+  dateLines,
+  healthLine,
+  judge,
+  saidBy,
+  type EventLine,
+  type ProjectTrigger,
+  type ProjectTriggers,
+} from './health-lines';
 import { liveItems } from './live-items';
+import { projectFactsOf, workspaceFactsOf } from './overview';
 import type { ProjectsTx } from './schema';
-
-/** What a write did to a project, which says why its health moved when it got better. */
-export type ProjectTrigger =
-  | {
-      readonly kind: 'item';
-      readonly itemId: string;
-      /**
-       * Its number in the project the line is written for: the one it had there for the project it left, which its row no longer
-       * holds once it has moved (`null` for an item in no project).
-       */
-      readonly number: number | null;
-      readonly container: boolean;
-      /** Its state before and after: `null` for an item made or deleted. */
-      readonly from: 'open' | 'done' | null;
-      readonly to: 'open' | 'done' | null;
-      /** Its due date moved: the two days, either `null` for a date set or cleared. */
-      readonly due?: { readonly from: string | null; readonly to: string | null };
-    }
-  | { readonly kind: 'project_due'; readonly from: string | null; readonly to: string | null }
-  | { readonly kind: 'archived' }
-  | { readonly kind: 'restored' }
-  | { readonly kind: 'date_check' };
-
-/** One line to write, before its id, moment and project. */
-export interface EventLine {
-  readonly kind: ProjectEventKind;
-  readonly fromHealth: ProjectEventHealth | null;
-  readonly toHealth: ProjectEventHealth | null;
-  readonly cause: ProjectEventCause | null;
-  readonly causeRef: string | null;
-  readonly fromDate: string | null;
-  readonly toDate: string | null;
-}
-
-/** A project's health as judged on one day, with what the line about it names. */
-export interface Judged {
-  readonly health: ProjectEventHealth;
-  readonly reason: HealthReason | null;
-  /** The stage the reason names, by id; the item of `items_overdue` is looked up only when it is written. */
-  readonly stageId: string | null;
-  readonly dueOn: string | null;
-}
-
-/** The project's health on `day`: the overview's, with no work yet told apart (`groupOf` on the web). */
-export const judge = (facts: ProjectFacts, day: string): Judged => {
-  const health = projectHealth(facts, day);
-  const empty = facts.tasks === 0 && health.health !== 'done' && health.reason === null;
-  const reason = health.reason;
-  const stageId =
-    reason?.code === 'stage_overdue'
-      ? (facts.openStages.find(
-          (stage) => stage.title === reason.stage && stage.dueOn === reason.date,
-        )?.id ?? null)
-      : reason?.code === 'stage_due_soon'
-        ? (health.currentStage?.id ?? null)
-        : null;
-  return { health: empty ? 'empty' : health.health, reason, stageId, dueOn: facts.dueOn };
-};
-
-const SEVERITY: Readonly<Record<ProjectEventHealth, number>> = {
-  late: 2,
-  at_risk: 1,
-  on_track: 0,
-  empty: 0,
-  done: 0,
-};
-
-/** The rule that set a worse health, as a cause. */
-const causeOfReason = (reason: HealthReason | null): ProjectEventCause | null => {
-  switch (reason?.code) {
-    case 'stage_overdue':
-      return 'stage_overdue';
-    case 'project_overdue':
-      return 'project_overdue';
-    case 'items_overdue':
-      return 'item_overdue';
-    case 'stage_due_soon':
-      return 'stage_window';
-    case 'project_due_soon':
-      return 'project_window';
-    // The log judges by dates alone (`projectFactsOf` reads no widened fact, D-382): neither rule is met there, and the log's
-    // causes name none of them.
-    case 'blocked_by_late':
-    case 'short_of_time':
-    case 'all_done':
-    case undefined:
-      return null;
-  }
-};
-
-/** The change that made a health better: its cause and the item or stage it names. */
-interface Clearing {
-  readonly cause: ProjectEventCause | null;
-  readonly ref: string | null;
-}
-
-const clearing = (cause: ProjectEventCause | null, ref: string | null = null): Clearing => ({
-  cause,
-  ref,
-});
-
-const causeOfTrigger = (trigger: ProjectTrigger, next: ProjectEventHealth): Clearing => {
-  if (next === 'empty') return clearing('no_items');
-  // A project's moved date has a line of its own with its two days (`dateLines`).
-  if (trigger.kind === 'project_due') return clearing('due_moved');
-  if (trigger.kind !== 'item') return clearing(null);
-  if (trigger.from === 'open' && trigger.to === 'done')
-    return clearing(trigger.container ? 'stage_closed' : 'items_done', trigger.itemId);
-  if (trigger.from === 'done' && trigger.to === 'open')
-    return clearing('item_reopened', trigger.itemId);
-  if (trigger.due === undefined) return clearing(null);
-  // A stage's or a task's moved date has a line of its own with its two days (`dateLines`): the health line names whose it was.
-  return clearing('due_moved', trigger.itemId);
-};
-
-/**
- * The line a change of health makes, or none when the health stayed: a finish when it became done, a reopen when it left done,
- * else a change; its cause is the rule behind a worse health, or the change that cleared a better one.
- */
-export const healthLine = (
-  previous: ProjectEventHealth,
-  next: Judged,
-  trigger: ProjectTrigger,
-): EventLine | null => {
-  if (previous === next.health) return null;
-  // Between no work yet and on track nothing is news: neither needs a decision.
-  const calm = (health: ProjectEventHealth): boolean => health === 'on_track' || health === 'empty';
-  if (calm(previous) && calm(next.health)) return null;
-  const kind: ProjectEventKind =
-    next.health === 'done' ? 'finished' : previous === 'done' ? 'reopened' : 'health_changed';
-  // A finish and a reopen are said by what did them; a health that got worse otherwise by the rule behind it.
-  const worse = kind === 'health_changed' && SEVERITY[next.health] > SEVERITY[previous];
-  const { cause, ref } = worse
-    ? clearing(causeOfReason(next.reason), next.stageId)
-    : causeOfTrigger(trigger, next.health);
-  return {
-    kind,
-    fromHealth: previous,
-    toHealth: next.health,
-    cause,
-    causeRef: ref,
-    // A moved date's days are on its own line (`dateLines`), never on the health it moved.
-    fromDate: null,
-    // A finish keeps the date it was due by, so its days late survive a later move of the date.
-    toDate: kind === 'finished' ? next.dueOn : null,
-  };
-};
-
-/**
- * Whether a date moved: it had one and now has another, or none. A first date is set, not moved, and is no news to the week:
- * planning a project sets every date once, and a "moved from none" line each would bury the real moves (r5 PM 1).
- */
-const movedFrom = (from: string | null, to: string | null): boolean => from !== null && from !== to;
-
-/** The lines a write's dates make, whatever the health did: a project's, a stage's or a task's due date moved. */
-export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
-  const moved = (
-    kind: 'due_moved' | 'stage_due_moved' | 'item_due_moved',
-    from: string | null,
-    to: string | null,
-    ref: string | null,
-  ): EventLine => ({
-    kind,
-    fromHealth: null,
-    toHealth: null,
-    cause: null,
-    causeRef: ref,
-    fromDate: from,
-    toDate: to,
-  });
-  if (trigger.kind === 'project_due' && movedFrom(trigger.from, trigger.to))
-    return [moved('due_moved', trigger.from, trigger.to, null)];
-  if (
-    trigger.kind === 'item' &&
-    trigger.due !== undefined &&
-    movedFrom(trigger.due.from, trigger.due.to)
-  )
-    return [
-      moved(
-        trigger.container ? 'stage_due_moved' : 'item_due_moved',
-        trigger.due.from,
-        trigger.due.to,
-        trigger.itemId,
-      ),
-    ];
-  return [];
-};
 
 /** The project as a recorder reads it: its due date, archive, and the zone its days are judged in. */
 interface Watched {
   readonly id: string;
-  readonly workspaceId: string;
   readonly dueOn: Date | null;
   readonly archived: boolean;
   readonly zone: string;
 }
 
-const watchedRow = async (
+/** The projects of the workspace among `projectIds`, by id. */
+const watchedRows = async (
   transaction: ProjectsTx,
   workspaceId: string,
-  projectId: string,
-): Promise<Watched | undefined> => {
-  const row = await transaction
+  projectIds: readonly string[],
+): Promise<ReadonlyMap<string, Watched>> => {
+  if (projectIds.length === 0) return new Map();
+  const rows = await transaction
     .selectFrom('projects')
     .innerJoin('workspaces', 'workspaces.id', 'projects.workspace_id')
     .select([
@@ -242,34 +55,49 @@ const watchedRow = async (
       'projects.archived_at',
       'workspaces.time_zone as workspaceZone',
     ])
-    .where('projects.id', '=', projectId)
+    .where('projects.id', 'in', projectIds)
     .where('projects.workspace_id', '=', workspaceId)
-    .executeTakeFirst();
-  return row === undefined
-    ? undefined
-    : {
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
         id: row.id,
-        workspaceId,
         dueOn: row.due_on,
         archived: row.archived_at !== null,
         zone: zoneOfDays(row.workspaceZone),
-      };
+      },
+    ]),
+  );
 };
 
+/** The last health recorded of each project, by its index and one row each; a project with none recorded is not answered. */
 const lastRecorded = async (
   transaction: ProjectsTx,
-  projectId: string,
-): Promise<ProjectEventHealth | null> => {
-  const row = await transaction
-    .selectFrom('project_events')
-    .select('to_health')
-    .where('project_id', '=', projectId)
-    .where('to_health', 'is not', null)
-    .orderBy('occurred_at', 'desc')
-    .orderBy('id', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-  return row?.to_health ?? null;
+  projectIds: readonly string[],
+): Promise<ReadonlyMap<string, ProjectEventHealth>> => {
+  if (projectIds.length === 0) return new Map();
+  const rows = await transaction
+    .selectFrom('projects')
+    .innerJoinLateral(
+      (event) =>
+        event
+          .selectFrom('project_events')
+          .select('project_events.to_health')
+          .whereRef('project_events.project_id', '=', 'projects.id')
+          .where('project_events.to_health', 'is not', null)
+          .orderBy('project_events.occurred_at', 'desc')
+          .orderBy('project_events.id', 'desc')
+          .limit(1)
+          .as('last'),
+      (join) => join.onTrue(),
+    )
+    .select(['projects.id', 'last.to_health'])
+    .where('projects.id', 'in', projectIds)
+    .execute();
+  return new Map(
+    rows.flatMap((row) => (row.to_health === null ? [] : [[row.id, row.to_health] as const])),
+  );
 };
 
 /** What a writer reads of a project before it changes it: its health then, only while nothing is recorded of it yet. */
@@ -281,63 +109,102 @@ export interface ProjectWatch {
 }
 
 /**
- * Read before a write that may move a project's health: whether anything is recorded of it, and if not, its health now, which
- * the first line is judged against. Nothing for an archived project, which has no health, or one of another workspace.
+ * Read before a write that may move projects' health: whether anything is recorded of each, and if not, its health now, which
+ * the first line is judged against. Nothing for an archived project, which has no health, or one of another workspace. The
+ * watches come in the order of the projects' ids, in the same few statements however many there are.
  */
+export const watchProjects = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  workspaceId: string,
+  projectIds: readonly string[],
+): Promise<readonly ProjectWatch[]> => {
+  const rows = await watchedRows(transaction, workspaceId, projectIds);
+  const watched = [...rows.values()]
+    .filter((project) => !project.archived)
+    .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+  const recorded = await lastRecorded(
+    transaction,
+    watched.map(({ id }) => id),
+  );
+  const unrecorded = watched.filter(({ id }) => !recorded.has(id));
+  const facts = await projectFactsOf(
+    transaction,
+    workspaceId,
+    unrecorded.map(({ id, dueOn }) => ({ id, due_on: dueOn })),
+  );
+  return watched.map(({ id, zone }) => {
+    const now = facts.get(id);
+    return {
+      projectId: id,
+      baseline: now === undefined ? null : judge(now, dayInZone(zone, clock.now())).health,
+      zone,
+    };
+  });
+};
+
+/** The watch of one project (`watchProjects`). */
 export const watchProject = async (
   transaction: ProjectsTx,
   clock: Clock,
   workspaceId: string,
   projectId: string,
-): Promise<ProjectWatch | null> => {
-  const project = await watchedRow(transaction, workspaceId, projectId);
-  if (project === undefined || project.archived) return null;
-  if ((await lastRecorded(transaction, projectId)) !== null)
-    return { projectId, baseline: null, zone: project.zone };
-  const facts = await projectFactsOf(transaction, workspaceId, {
-    id: projectId,
-    due_on: project.dueOn,
-  });
-  return {
-    projectId,
-    baseline: judge(facts, dayInZone(project.zone, clock.now())).health,
-    zone: project.zone,
-  };
-};
+): Promise<ProjectWatch | null> =>
+  (await watchProjects(transaction, clock, workspaceId, [projectId]))[0] ?? null;
 
-/** The project's turn at its log: last of every lock the transaction takes (`lock-order.ts`, level 5). */
-const lockLog = async (transaction: ProjectsTx, projectId: string): Promise<void> => {
+/**
+ * The projects' turns at their logs, by id: last of every lock the transaction takes (`lock-order.ts`, level 5). In one statement,
+ * whose locks are asked for in the order it sorts its rows in: PostgreSQL evaluates a volatile function after the sort.
+ */
+const lockLogs = async (transaction: ProjectsTx, projectIds: readonly string[]): Promise<void> => {
   await transaction
-    .selectNoFrom((eb) =>
+    .selectFrom('projects')
+    .select((eb) =>
       eb
         .fn('pg_advisory_xact_lock', [
-          eb.fn('hashtextextended', [eb.val(`project_events:${projectId}`), eb.lit(0)]),
+          eb.fn('hashtextextended', [
+            eb.fn('concat', [eb.cast(eb.val('project_events:'), 'text'), eb.ref('projects.id')]),
+            eb.lit(0),
+          ]),
         ])
         .as('locked'),
     )
+    .where('projects.id', 'in', projectIds)
+    .orderBy('projects.id')
     .execute();
 };
 
-/** The open task overdue first, whose key and title the line of an overdue project names (design §6.26). */
-const firstOverdueItem = async (
+/** The open task overdue first in each project, whose key and title the line of an overdue project names (design §6.26). */
+const firstOverdueItems = async (
   transaction: ProjectsTx,
-  projectId: string,
+  projectIds: readonly string[],
   day: string,
-): Promise<string | null> => {
-  const row = await transaction
+): Promise<ReadonlyMap<string, string>> => {
+  if (projectIds.length === 0) return new Map();
+  const rows = await transaction
     .selectFrom(liveItems())
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select('work_items.id')
-    .where('work_items.project_id', '=', projectId)
+    .distinctOn('work_items.project_id')
+    .select(['work_items.project_id', 'work_items.id'])
+    .where('work_items.project_id', 'in', projectIds)
     .where('work_items.state', '=', 'open')
     .where((eb) => eb('work_items.due_on', '<', eb.cast<Date>(eb.val(day), 'date')))
     .where('project_types.contains', '=', false)
+    .orderBy('work_items.project_id')
     .orderBy('work_items.due_on')
     .orderBy('work_items.id')
-    .limit(1)
-    .executeTakeFirst();
-  return row?.id ?? null;
+    .execute();
+  return new Map(
+    rows.flatMap((row) => (row.project_id === null ? [] : [[row.project_id, row.id] as const])),
+  );
 };
+
+/** What is written of one project: its lines in order, and the numbers its writer knows of the items they name. */
+interface ProjectLines {
+  readonly project: Watched;
+  readonly lines: readonly EventLine[];
+  readonly known?: ReadonlyMap<string, number | null>;
+}
 
 /**
  * The number each item the lines name has in the line's project: kept on the line (0020), so with its project's key the line
@@ -348,88 +215,183 @@ const firstOverdueItem = async (
  */
 const subjectsOf = async (
   transaction: ProjectsTx,
-  project: Watched,
-  lines: readonly EventLine[],
-  known: ReadonlyMap<string, number | null>,
-): Promise<ReadonlyMap<string, number | null>> => {
+  workspaceId: string,
+  groups: readonly ProjectLines[],
+): Promise<(group: ProjectLines, ref: string) => number | null> => {
   const refs = [
     ...new Set(
-      lines.flatMap((line) =>
-        line.causeRef === null || known.has(line.causeRef) ? [] : [line.causeRef],
+      groups.flatMap(({ lines, known }) =>
+        lines.flatMap(({ causeRef }) =>
+          causeRef === null || known?.has(causeRef) === true ? [] : [causeRef],
+        ),
       ),
     ),
   ];
-  if (refs.length === 0) return known;
-  const items = await transaction
-    .selectFrom(liveItems())
-    .select(['id', 'number'])
-    .where('workspace_id', '=', project.workspaceId)
-    .where('project_id', '=', project.id)
-    .where('id', 'in', refs)
-    .execute();
-  return new Map([...known, ...items.map((item) => [item.id, item.number] as const)]);
+  const items =
+    refs.length === 0
+      ? []
+      : await transaction
+          .selectFrom(liveItems())
+          .select(['id', 'number', 'project_id'])
+          .where('workspace_id', '=', workspaceId)
+          .where('id', 'in', refs)
+          .execute();
+  const read = new Map(items.map((item) => [`${item.project_id ?? ''} ${item.id}`, item.number]));
+  return ({ project, known }, ref) =>
+    known?.has(ref) === true
+      ? (known.get(ref) ?? null)
+      : (read.get(`${project.id} ${ref}`) ?? null);
 };
+
+/** How many lines one statement writes at most: fourteen values a row, far under the database's limit on parameters. */
+const LINES_PER_STATEMENT = 1000;
 
 const insertLines = async (
   transaction: ProjectsTx,
   clock: Clock,
-  project: Watched,
-  lines: readonly EventLine[],
+  workspaceId: string,
+  groups: readonly ProjectLines[],
   actorId: string | null,
-  dedupe: (line: EventLine) => string | null,
-  known: ReadonlyMap<string, number | null> = new Map(),
+  dedupe: (projectId: string) => string | null = () => null,
 ): Promise<number> => {
-  if (lines.length === 0) return 0;
   const now = clock.now();
-  const subjects = await subjectsOf(transaction, project, lines, known);
-  const inserted = await transaction
-    .insertInto('project_events')
-    .values(
-      lines.map((line, index) => ({
-        // Each line a millisecond after the last in its id alone, so a page in id order reads them as written: the moved
-        // date before the health it moved.
-        id: newId(new Date(now.getTime() + index)),
-        workspace_id: project.workspaceId,
-        project_id: project.id,
-        occurred_at: now,
-        kind: line.kind,
-        from_health: line.fromHealth,
-        to_health: line.toHealth,
-        cause: line.cause,
-        cause_ref: line.causeRef,
-        subject_number: line.causeRef === null ? null : (subjects.get(line.causeRef) ?? null),
-        from_date: line.fromDate,
-        to_date: line.toDate,
-        actor_id: actorId,
-        dedupe_key: dedupe(line),
-      })),
-    )
-    .onConflict((conflict) => conflict.column('dedupe_key').doNothing())
-    .executeTakeFirst();
-  return Number(inserted.numInsertedOrUpdatedRows ?? 0);
+  const written = groups.filter(({ lines }) => lines.length > 0);
+  if (written.length === 0) return 0;
+  const numberOf = await subjectsOf(transaction, workspaceId, written);
+  const rows = written.flatMap((group) => {
+    // Each kind of line a millisecond after the one before it, in its id alone, so a page in id order reads them as written: the
+    // moved dates before the health they moved.
+    const kinds = [...new Set(group.lines.map(({ kind }) => kind))];
+    return group.lines.map((line) => ({
+      id: newId(new Date(now.getTime() + kinds.indexOf(line.kind))),
+      workspace_id: workspaceId,
+      project_id: group.project.id,
+      occurred_at: now,
+      kind: line.kind,
+      from_health: line.fromHealth,
+      to_health: line.toHealth,
+      cause: line.cause,
+      cause_ref: line.causeRef,
+      subject_number: line.causeRef === null ? null : numberOf(group, line.causeRef),
+      from_date: line.fromDate,
+      to_date: line.toDate,
+      actor_id: actorId,
+      dedupe_key: dedupe(group.project.id),
+    }));
+  });
+  let inserted = 0;
+  for (let from = 0; from < rows.length; from += LINES_PER_STATEMENT) {
+    const result = await transaction
+      .insertInto('project_events')
+      .values(rows.slice(from, from + LINES_PER_STATEMENT))
+      .onConflict((conflict) => conflict.column('dedupe_key').doNothing())
+      .executeTakeFirst();
+    inserted += Number(result.numInsertedOrUpdatedRows ?? 0);
+  }
+  return inserted;
 };
 
-/** The health line a project's current facts make against what was recorded, with its overdue item looked up. */
-const judgedLine = async (
+/** A project to judge again: its health as last recorded, and what the write did to it, in the order it was done. */
+interface ToJudge {
+  readonly project: Watched;
+  readonly previous: ProjectEventHealth;
+  readonly triggers: ProjectTriggers;
+}
+
+/** The health line each project's current facts make against what was recorded, with its overdue item looked up; by project. */
+const judgedLines = async (
   transaction: ProjectsTx,
-  project: Watched,
-  previous: ProjectEventHealth,
+  workspaceId: string,
   day: string,
-  trigger: ProjectTrigger,
-): Promise<EventLine | null> => {
-  const facts = await projectFactsOf(transaction, project.workspaceId, {
-    id: project.id,
-    due_on: project.dueOn,
-  });
-  const line = healthLine(previous, judge(facts, day), trigger);
-  if (line?.cause !== 'item_overdue') return line;
-  return { ...line, causeRef: await firstOverdueItem(transaction, project.id, day) };
+  judging: readonly ToJudge[],
+): Promise<ReadonlyMap<string, EventLine>> => {
+  const facts = await projectFactsOf(
+    transaction,
+    workspaceId,
+    judging.map(({ project }) => ({ id: project.id, due_on: project.dueOn })),
+  );
+  const lines = new Map<string, EventLine>();
+  for (const each of judging) {
+    const read = facts.get(each.project.id);
+    if (read === undefined) continue;
+    const next = judge(read, day);
+    const line = healthLine(each.previous, next, saidBy(each.previous, next.health, each.triggers));
+    if (line !== null) lines.set(each.project.id, line);
+  }
+  const overdue = [...lines].filter(([, line]) => line.cause === 'item_overdue');
+  const items = await firstOverdueItems(
+    transaction,
+    overdue.map(([projectId]) => projectId),
+    day,
+  );
+  for (const [projectId, line] of overdue)
+    lines.set(projectId, { ...line, causeRef: items.get(projectId) ?? null });
+  return lines;
 };
+
+/** What a write did to a project it watched: everything it did there, in the order it was done. */
+export interface ProjectChange {
+  readonly watch: ProjectWatch;
+  readonly triggers: ProjectTriggers;
+}
 
 /**
- * Records what a write did to a project, at the end of the write's transaction: a moved date, and a change of health against
- * the last one recorded (or the `watch`'s, while nothing is). `actorId` is who made the change, nobody for a loop.
+ * Records what a write did to projects, at the end of the write's transaction: every moved date, and one change of health a
+ * project against the last one recorded (or its watch's, while nothing is). `actorId` is who made the change, nobody for a loop.
+ * The same few statements however many projects and changes there are.
  */
+export const recordProjectChanges = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  actorId: string | null,
+  workspaceId: string,
+  changes: readonly ProjectChange[],
+): Promise<void> => {
+  const rows = await watchedRows(
+    transaction,
+    workspaceId,
+    changes.map(({ watch }) => watch.projectId),
+  );
+  const recording = changes.flatMap((change) => {
+    const project = rows.get(change.watch.projectId);
+    return project === undefined || project.archived ? [] : [{ ...change, project }];
+  });
+  const [first] = recording;
+  if (first === undefined) return;
+  const ids = recording.map(({ project }) => project.id);
+  await lockLogs(transaction, ids);
+  const recorded = await lastRecorded(transaction, ids);
+  // One day for all: the zone is the workspace's.
+  const health = await judgedLines(
+    transaction,
+    workspaceId,
+    dayInZone(first.watch.zone, clock.now()),
+    recording.flatMap(({ project, watch, triggers }) => {
+      const previous = recorded.get(project.id) ?? watch.baseline;
+      return previous === null ? [] : [{ project, previous, triggers }];
+    }),
+  );
+  await insertLines(
+    transaction,
+    clock,
+    workspaceId,
+    recording.map(({ project, triggers }) => {
+      const line = health.get(project.id);
+      return {
+        project,
+        lines: [...triggers.flatMap(dateLines), ...(line === undefined ? [] : [line])],
+        known: new Map(
+          triggers.flatMap((trigger) =>
+            trigger.kind === 'item' ? [[trigger.itemId, trigger.number] as const] : [],
+          ),
+        ),
+      };
+    }),
+    actorId,
+  );
+};
+
+/** What a write did to one project (`recordProjectChanges`). */
 export const recordProjectChange = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -439,22 +401,9 @@ export const recordProjectChange = async (
   trigger: ProjectTrigger,
 ): Promise<void> => {
   if (watch === null) return;
-  const project = await watchedRow(transaction, workspaceId, watch.projectId);
-  if (project === undefined || project.archived) return;
-  await lockLog(transaction, project.id);
-  const previous = (await lastRecorded(transaction, project.id)) ?? watch.baseline;
-  const day = dayInZone(watch.zone, clock.now());
-  const health =
-    previous === null ? null : await judgedLine(transaction, project, previous, day, trigger);
-  await insertLines(
-    transaction,
-    clock,
-    project,
-    [...dateLines(trigger), ...(health === null ? [] : [health])],
-    actorId,
-    () => null,
-    trigger.kind === 'item' ? new Map([[trigger.itemId, trigger.number]]) : new Map(),
-  );
+  await recordProjectChanges(transaction, clock, actorId, workspaceId, [
+    { watch, triggers: [trigger] },
+  ]);
 };
 
 /**
@@ -472,9 +421,9 @@ export const recordArchive = async (
   kind: 'archived' | 'restored',
   due: { readonly from: string | null; readonly to: string | null },
 ): Promise<void> => {
-  const project = await watchedRow(transaction, workspaceId, projectId);
+  const project = (await watchedRows(transaction, workspaceId, [projectId])).get(projectId);
   if (project === undefined) return;
-  await lockLog(transaction, project.id);
+  await lockLogs(transaction, [projectId]);
   const archive: EventLine = {
     kind,
     fromHealth: null,
@@ -486,24 +435,21 @@ export const recordArchive = async (
   };
   const moved = dateLines({ kind: 'project_due', ...due });
   if (kind === 'archived') {
-    await insertLines(transaction, clock, project, [...moved, archive], actorId, () => null);
+    const lines = [...moved, archive];
+    await insertLines(transaction, clock, workspaceId, [{ project, lines }], actorId);
     return;
   }
-  const previous = await lastRecorded(transaction, project.id);
+  const previous = (await lastRecorded(transaction, [projectId])).get(projectId);
   const health =
-    previous === null
-      ? null
-      : await judgedLine(transaction, project, previous, dayInZone(project.zone, clock.now()), {
-          kind: 'restored',
-        });
-  await insertLines(
-    transaction,
-    clock,
-    project,
-    [archive, ...moved, ...(health === null ? [] : [health])],
-    actorId,
-    () => null,
-  );
+    previous === undefined
+      ? undefined
+      : (
+          await judgedLines(transaction, workspaceId, dayInZone(project.zone, clock.now()), [
+            { project, previous, triggers: [{ kind: 'restored' }] },
+          ])
+        ).get(projectId);
+  const lines = [archive, ...moved, ...(health === undefined ? [] : [health])];
+  await insertLines(transaction, clock, workspaceId, [{ project, lines }], actorId);
 };
 
 /**
@@ -529,19 +475,9 @@ export const checkDates = async (
     .where('projects.archived_at', 'is', null)
     .orderBy('projects.id')
     .execute();
-  const recorded = new Map(
-    (
-      await transaction
-        .selectFrom('project_events')
-        .distinctOn('project_id')
-        .select(['project_id', 'to_health'])
-        .where('workspace_id', '=', workspaceId)
-        .where('to_health', 'is not', null)
-        .orderBy('project_id')
-        .orderBy('occurred_at', 'desc')
-        .orderBy('id', 'desc')
-        .execute()
-    ).map((row) => [row.project_id, row.to_health]),
+  const recorded = await lastRecorded(
+    transaction,
+    projects.map(({ id }) => id),
   );
   const facts = await workspaceFactsOf(transaction, workspaceId, projects);
   let written = 0;
@@ -558,22 +494,25 @@ export const checkDates = async (
     if (previous === today) continue;
     const project: Watched = {
       id: row.id,
-      workspaceId,
       dueOn: row.due_on,
       archived: false,
       zone,
     };
-    await lockLog(transaction, row.id);
-    const confirmed = (await lastRecorded(transaction, row.id)) ?? previous;
-    const line = await judgedLine(transaction, project, confirmed, day, { kind: 'date_check' });
-    if (line === null) continue;
+    await lockLogs(transaction, [row.id]);
+    const confirmed = (await lastRecorded(transaction, [row.id])).get(row.id) ?? previous;
+    const line = (
+      await judgedLines(transaction, workspaceId, day, [
+        { project, previous: confirmed, triggers: [{ kind: 'date_check' }] },
+      ])
+    ).get(row.id);
+    if (line === undefined) continue;
     written += await insertLines(
       transaction,
       clock,
-      project,
-      [line],
+      workspaceId,
+      [{ project, lines: [line] }],
       null,
-      () => `${row.id}:date_check:${day}`,
+      (projectId) => `${projectId}:date_check:${day}`,
     );
   }
   return written;

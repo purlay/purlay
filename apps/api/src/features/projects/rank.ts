@@ -25,14 +25,21 @@ export interface SiblingSet {
   readonly parentId: string | null;
 }
 
-/** A reorder found no key between its neighbours within the bound: its set is renumbered, and the change run again. */
+/** A reorder found no key between its neighbours within the bound: its sets are renumbered, and the change run again. */
 export class RankRoomNeeded extends Error {
-  readonly siblings: SiblingSet;
-  constructor(siblings: SiblingSet) {
+  readonly sets: readonly SiblingSet[];
+  constructor(...sets: readonly SiblingSet[]) {
     super('The sibling set has no room for a key between these neighbours: renumber it first.');
-    this.siblings = siblings;
+    this.sets = sets;
   }
 }
+
+/** Why an item takes no place after another: it is in no project, the other is itself, or no sibling of its. */
+export const AFTER_REFUSALS = {
+  noProject: 'Only an item in a project has a place among others.',
+  itself: 'An item does not go after itself.',
+  noSibling: 'Choose an item under the same parent, in the same project.',
+} as const;
 
 /**
  * Where an item is, and whether it is done, read without a lock: what a reorder's head is found by, and the projects a change
@@ -121,10 +128,14 @@ export const rankLast = async (
 /** Keys and ids in the order the database compares them: byte by byte (`COLLATE "C"`, a UUID's bytes). */
 const byBytes = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-interface Ranked {
+export interface Ranked {
   readonly id: string;
   readonly rank: string | null;
 }
+
+/** Siblings in their order: by key, then by id. */
+export const inOrder = <Row extends Ranked>(rows: readonly Row[]): Row[] =>
+  rows.toSorted((a, b) => byBytes(a.rank ?? '', b.rank ?? '') || byBytes(a.id, b.id));
 
 /** The sibling that comes right after `after` (`null`: the first), the item itself left out. */
 const nextAfter = async (
@@ -172,8 +183,7 @@ export const rankFor = async (
   after: string | null | undefined,
 ): Promise<string | null> => {
   if (place.project_id === null) {
-    if (after !== undefined)
-      throw invalid('after', 'Only an item in a project has a place among others.');
+    if (after !== undefined) throw invalid('after', AFTER_REFUSALS.noProject);
     return null;
   }
   const siblings: SiblingSet = { projectId: place.project_id, parentId: place.parent_id };
@@ -182,7 +192,7 @@ export const rankFor = async (
     return staysInSet && before.rank !== null
       ? before.rank
       : await rankLast(transaction, siblings, before.id);
-  if (after === before.id) throw invalid('after', 'An item does not go after itself.');
+  if (after === before.id) throw invalid('after', AFTER_REFUSALS.itself);
   let previous: Ranked | null = null;
   if (after !== null) {
     const found = await transaction
@@ -191,8 +201,7 @@ export const rankFor = async (
       .select(['id', 'rank'])
       .where('id', '=', after)
       .executeTakeFirst();
-    if (found === undefined)
-      throw invalid('after', 'Choose an item under the same parent, in the same project.');
+    if (found === undefined) throw invalid('after', AFTER_REFUSALS.noSibling);
     previous = found;
   }
   if (staysInSet && before.rank !== null) {
@@ -233,9 +242,7 @@ export const renumberSiblings = async (
     .where('project_id', '=', siblings.projectId)
     .where('workspace_id', '=', context.workspaceId);
   const held = await set.select(['id', 'rank']).orderBy('id').forNoKeyUpdate().execute();
-  const ordered = held.toSorted(
-    (a, b) => byBytes(a.rank ?? '', b.rank ?? '') || byBytes(a.id, b.id),
-  );
+  const ordered = inOrder(held);
   const keys = rankSpread(ordered.length);
   const changed = ordered
     .map((row, at) => ({ id: row.id, was: row.rank, rank: keys[at] ?? '' }))

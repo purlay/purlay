@@ -10,7 +10,13 @@ import { channelTopic, type Topic } from '../platform/events';
 import { fixedClock } from '../platform/clock';
 import { createLogger } from '../platform/logging';
 import { redisNames } from '../platform/redis-names';
-import { bunRedisClient, connectRedis, type RedisLink } from '../platform/redis';
+import {
+  bunRedisClient,
+  connectRedis,
+  KEEPALIVE_MS,
+  type RedisLink,
+  type RedisTimers,
+} from '../platform/redis';
 import { aDroppableProxy, aRealLink, redisUrlForTests, refusedWith } from '../testing/redis';
 import { inMemoryPresenceRegistry } from './presence';
 import { inProcessRateLimiter } from './rate-limiter';
@@ -23,8 +29,8 @@ const names = redisNames(namespace);
 
 const silent = createLogger({ level: 'silent' });
 const links: RedisLink[] = [];
-const node = async (url?: string, keepaliveMs?: number): Promise<RedisLink> => {
-  const link = await aRealLink(url, keepaliveMs, namespace);
+const node = async (url?: string, timers?: RedisTimers): Promise<RedisLink> => {
+  const link = await aRealLink(url, timers, namespace);
   links.push(link);
   return link;
 };
@@ -75,14 +81,24 @@ describe('integration: the rate limiter across nodes', () => {
   });
 
   test('refills continuously at the rate, as the in-process bucket does', async () => {
-    const limiter = limiterOn(await node(), unique('refill'), { perSecond: 20, burst: 2 });
+    const link = await node();
+    const name = unique('refill');
+    // A token in a hundred seconds: however slowly the calls come, they bring none of their own.
+    const limiter = limiterOn(link, name, { perSecond: 0.01, burst: 2 });
+    /** The bucket was last looked at that much longer ago: what time passing is to it, on Redis's own clock. */
+    const pass = async (ms: number): Promise<void> => {
+      await link.send('HINCRBY', [`${names.bucketPrefix}${name}:k`, 'at', String(-ms)]);
+    };
     expect([
       await limiter.consume('k'),
       await limiter.consume('k'),
       await limiter.consume('k'),
     ]).toEqual([true, true, false]);
-    await Bun.sleep(130);
-    expect(await limiter.consume('k')).toBe(true);
+    await pass(50_000);
+    expect(await limiter.consume('k')).toBe(false);
+    // The half that had come is kept, and the other half makes it one.
+    await pass(50_000);
+    expect([await limiter.consume('k'), await limiter.consume('k')]).toEqual([true, false]);
   });
 
   test('a cost larger than the burst is never granted, and a cost is spent whole', async () => {
@@ -421,10 +437,26 @@ describe('integration: who is idle across nodes (D-257)', () => {
 describe('integration: a connection that is alive stays alive', () => {
   test('a link idle past its keepalive, subscribed, is still connected and still hears', async () => {
     const topic = channelTopic(aUuid());
-    // Pinged every 200 ms, for a second and a half: seven or eight pings in a subscribed connection.
-    const idle = await busNode(topic, undefined, 200);
+    // The keepalives waiting to be sent, one for each of the link's two connections: the test says when they are, and
+    // no other time passes for the link. A connection waits for its next one only once Redis has answered the last.
+    const waiting = new Set<() => void>();
+    const idle = await busNode(topic, undefined, {
+      set: (callback, ms) => {
+        if (ms === KEEPALIVE_MS) waiting.add(callback);
+        return callback;
+      },
+      clear: (callback) => {
+        waiting.delete(callback as () => void);
+      },
+    });
     const other = await busNode(topic);
-    await Bun.sleep(1_500);
+    for (let round = 0; round < 7; round += 1) {
+      expect(waiting.size).toBe(2);
+      const due = [...waiting];
+      waiting.clear();
+      for (const ping of due) ping();
+      await until(() => waiting.size === 2, 'both connections to answer their ping');
+    }
     expect(idle.link.connected()).toBe(true);
     expect(idle.gaps()).toBe(0);
     await other.publish(frame(1));
@@ -434,11 +466,8 @@ describe('integration: a connection that is alive stays alive', () => {
 
 describe('integration: one typing window across nodes', () => {
   test('the room is told once per half window however many nodes the person types through', async () => {
-    const a = redisPresenceRegistry(
-      await node(),
-      silent,
-      inMemoryPresenceRegistry(fixedClock(new Date())),
-    );
+    const link = await node();
+    const a = redisPresenceRegistry(link, silent, inMemoryPresenceRegistry(fixedClock(new Date())));
     const b = redisPresenceRegistry(
       await node(),
       silent,
@@ -446,15 +475,18 @@ describe('integration: one typing window across nodes', () => {
     );
     const channel = unique('channel');
     const user = unique('user');
-    expect(await a.startTyping(channel, user, 400)).toBe(true);
-    expect(await b.startTyping(channel, user, 400)).toBe(false);
-    expect(await a.startTyping(channel, user, 400)).toBe(false);
+    // A window no run of this test is half as long as.
+    const windowMs = 120_000;
+    expect(await a.startTyping(channel, user, windowMs)).toBe(true);
+    expect(await b.startTyping(channel, user, windowMs)).toBe(false);
+    expect(await a.startTyping(channel, user, windowMs)).toBe(false);
     // Another person, another channel: their own windows.
-    expect(await b.startTyping(channel, unique('user'), 400)).toBe(true);
-    expect(await b.startTyping(unique('channel'), user, 400)).toBe(true);
-    await Bun.sleep(220);
-    // Half spent: the listeners' window is renewed.
-    expect(await b.startTyping(channel, user, 400)).toBe(true);
+    expect(await b.startTyping(channel, unique('user'), windowMs)).toBe(true);
+    expect(await b.startTyping(unique('channel'), user, windowMs)).toBe(true);
+    // Half spent, on Redis's own clock: the room was last told that much longer ago. The listeners' window is renewed.
+    await link.send('DECRBY', [`${names.typingPrefix}${channel}:${user}`, String(windowMs / 2)]);
+    expect(await b.startTyping(channel, user, windowMs)).toBe(true);
+    expect(await a.startTyping(channel, user, windowMs)).toBe(false);
   });
 
   test('a message arriving ends the window on every node', async () => {
@@ -481,7 +513,7 @@ describe('integration: one typing window across nodes', () => {
 const busNode = async (
   topic: Topic,
   url?: string,
-  keepaliveMs?: number,
+  timers?: RedisTimers,
 ): Promise<{
   readonly heard: ServerFrame[];
   readonly publish: (frame: ServerFrame) => Promise<void>;
@@ -489,7 +521,7 @@ const busNode = async (
   readonly gaps: () => number;
   readonly link: RedisLink;
 }> => {
-  const link = await node(url, keepaliveMs);
+  const link = await node(url, timers);
   const heard: ServerFrame[] = [];
   let gaps = 0;
   const bus = redisBackplane(link, silent).node(

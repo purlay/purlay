@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { fixedClock } from '../../platform/clock';
 import type { EventBus } from '../../platform/events';
 import { currentRequest } from '../../platform/logging';
@@ -96,6 +96,10 @@ const harness = (
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
 };
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('a worker’s ports', () => {
   test('are its module’s, bound to the database it runs on, and none where the process has no composition', async () => {
@@ -307,6 +311,7 @@ describe('a worker’s iterations', () => {
   });
 
   test('that run past the deadline are cancelled, logged and counted, and the next one runs', async () => {
+    jest.useFakeTimers();
     let calls = 0;
     let cancelledWith: unknown;
     const run = harness([
@@ -325,8 +330,13 @@ describe('a worker’s iterations', () => {
         { deadlineMs: 20 },
       ),
     ]);
-    await Bun.sleep(60);
+    await settle();
     expect(calls).toBe(1);
+    jest.advanceTimersByTime(19);
+    await settle();
+    expect(cancelledWith).toBeUndefined();
+    jest.advanceTimersByTime(1);
+    await settle();
     expect(cancelledWith).toBeInstanceOf(Error);
     expect(run.failures).toEqual([{ module: 'chat', worker: 'deliver:scheduled' }]);
     expect(String((run.lines[0] as { err?: { message?: string } }).err?.message)).toContain(
@@ -341,19 +351,29 @@ describe('a worker’s iterations', () => {
   });
 
   test('of a module that declared no deadline are not cut off', async () => {
+    jest.useFakeTimers();
     let signal: AbortSignal | undefined = new AbortController().signal;
+    const work = Promise.withResolvers<undefined>();
     const run = harness([
       aWorker(
         async () => {
           signal = currentRequest()?.signal;
-          await Bun.sleep(30);
+          await work.promise;
         },
         { deadlineMs: undefined },
       ),
     ]);
-    await Bun.sleep(50);
+    await settle();
     expect(signal).toBeUndefined();
+    // Far past the deadline every other worker has, it is still the one iteration, and no failure.
+    jest.advanceTimersByTime(2 * DEFAULT_WORKER_DEADLINE_MS);
+    await settle();
     expect(run.failures).toEqual([]);
+    expect(run.timer.pending()).toBe(0);
+    work.resolve(undefined);
+    await settle();
+    expect(run.failures).toEqual([]);
+    expect(run.timer.pending()).toBe(1);
     await run.stop();
   });
 

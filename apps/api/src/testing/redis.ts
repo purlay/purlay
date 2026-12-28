@@ -1,7 +1,7 @@
 /**
  * Stand-ins for the Redis link, and the way an integration test reaches a real one (D-201).
  */
-import { connectRedis, bunRedisClient, type RedisLink } from '../platform/redis';
+import { connectRedis, bunRedisClient, type RedisLink, type RedisTimers } from '../platform/redis';
 import { createLogger } from '../platform/logging';
 import { redisNames } from '../platform/redis-names';
 
@@ -87,14 +87,14 @@ export const redisUrlForTests = (): string => {
 /** A real link to that Redis, waited for until it is connected. */
 export const aRealLink = async (
   url: string = redisUrlForTests(),
-  keepaliveMs?: number,
+  timers?: RedisTimers,
   namespace?: string,
 ): Promise<RedisLink> => {
   const link = connectRedis({
     create: () => bunRedisClient(url),
     log: createLogger({ level: 'silent' }),
     namespace,
-    ...(keepaliveMs === undefined ? {} : { keepaliveMs }),
+    ...(timers === undefined ? {} : { timers }),
   });
   const started = performance.now();
   while (!link.connected()) {

@@ -202,40 +202,50 @@ describe('integration: a module’s scheduled job', () => {
   test(
     'that is slow holds its module’s share, so the module’s next job is refused as busy, while another module’s job and the core’s read are answered',
     async () => {
-      const slow = run('other:job', async (database) => await sleeping(1.2, database));
-      await Bun.sleep(100);
-      const started = performance.now();
-      let refused: unknown;
-      const again = await run('other:again', async (database) => {
-        try {
-          await sql`select 1`.execute(database);
-        } catch (error) {
-          refused = error;
-          throw error;
-        }
+      // It has its connection, and keeps it until everything below was answered: whoever waited for it would never be.
+      const holding = Promise.withResolvers<undefined>();
+      const answered = Promise.withResolvers<undefined>();
+      const slow = run('other:job', async (database) => {
+        await database.transaction().execute(async (transaction) => {
+          await sql`select 1`.execute(transaction);
+          holding.resolve(undefined);
+          await answered.promise;
+        });
         return {};
       });
-      expect(again).toBe(false);
-      expect(refused).toBeInstanceOf(AppError);
-      expect((refused as AppError).message).toContain(
-        "other module's share of the database is in use",
-      );
-      // Another module's job takes its own share at once, and so does the core's own connection.
-      const otherStarted = performance.now();
-      expect(
-        await run('patient:job', async (database) => {
-          await sql`select 1`.execute(database);
+      await holding.promise;
+      try {
+        let refused: unknown;
+        const again = await run('other:again', async (database) => {
+          try {
+            await sql`select 1`.execute(database);
+          } catch (error) {
+            refused = error;
+            throw error;
+          }
           return {};
-        }),
-      ).toBe(true);
-      expect(performance.now() - otherStarted).toBeLessThan(250);
-      expect(
-        await run('core:job', async (database) => {
-          await sql`select 1`.execute(database);
-          return {};
-        }),
-      ).toBe(true);
-      expect(performance.now() - started).toBeLessThan(1_100);
+        });
+        expect(again).toBe(false);
+        expect(refused).toBeInstanceOf(AppError);
+        expect((refused as AppError).message).toContain(
+          "other module's share of the database is in use",
+        );
+        // Another module's job takes its own share at once, and so does the core's own connection.
+        expect(
+          await run('patient:job', async (database) => {
+            await sql`select 1`.execute(database);
+            return {};
+          }),
+        ).toBe(true);
+        expect(
+          await run('core:job', async (database) => {
+            await sql`select 1`.execute(database);
+            return {};
+          }),
+        ).toBe(true);
+      } finally {
+        answered.resolve(undefined);
+      }
       expect(await slow).toBe(true);
     },
     TEST_MS,

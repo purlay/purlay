@@ -87,8 +87,6 @@ export interface RedisOptions {
   readonly timers?: RedisTimers;
   /** 0..1, for the wait before a retry; a test passes a constant. */
   readonly jitter?: () => number;
-  /** How often a connection is asked it is alive; `KEEPALIVE_MS`, unless a test wants it quicker. */
-  readonly keepaliveMs?: number;
 }
 
 interface Slot {
@@ -113,7 +111,6 @@ export const connectRedis = ({
   namespace,
   timers = systemTimers,
   jitter = Math.random,
-  keepaliveMs = KEEPALIVE_MS,
 }: RedisOptions): RedisLink => {
   const names = redisNames(namespace);
   let closed = false;
@@ -189,7 +186,7 @@ export const connectRedis = ({
             lose(error);
           },
         );
-      }, keepaliveMs);
+      }, KEEPALIVE_MS);
     };
     const opening = async (): Promise<void> => {
       await client.connect();

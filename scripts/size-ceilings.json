@@ -340,8 +340,8 @@
       "bounds": [1]
     },
     "apps/api/src/modules/jobs/module-shares.integration.test.ts": {
-      "waits": [3],
-      "bounds": [4]
+      "waits": [2],
+      "bounds": [2]
     },
     "apps/api/src/modules/push/apns.ts": {
       "complexity": [21]
@@ -377,9 +377,6 @@
     },
     "apps/api/src/modules/workers/module-workers.integration.test.ts": {
       "bounds": [1]
-    },
-    "apps/api/src/modules/workers/module-workers.test.ts": {
-      "waits": [2]
     },
     "apps/api/src/modules/workspaces/directory/native-auth.ts": {
       "functions": [390],
@@ -461,7 +458,7 @@
       "complexity": [24]
     },
     "apps/api/src/platform/redis.ts": {
-      "functions": [180],
+      "functions": [175],
       "depth": [4]
     },
     "apps/api/src/platform/request-deadline.test.ts": {
@@ -484,16 +481,10 @@
     "apps/api/src/platform/workspace-policy-preview.ts": {
       "functions": [190, 185]
     },
-    "apps/api/src/realtime/entitlement-peers.redis.integration.test.ts": {
-      "waits": [1]
-    },
     "apps/api/src/realtime/hub.ts": {
       "lines": [850],
       "functions": [700],
       "complexity": [26]
-    },
-    "apps/api/src/realtime/liveness.integration.test.ts": {
-      "waits": [2]
     },
     "apps/api/src/realtime/modules-off-presence.integration.test.ts": {
       "waits": [1]
@@ -517,7 +508,7 @@
       "waits": [7]
     },
     "apps/api/src/realtime/shared.redis.integration.test.ts": {
-      "waits": [9]
+      "waits": [6]
     },
     "apps/api/src/realtime/shutdown.integration.test.ts": {
       "waits": [3]

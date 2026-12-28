@@ -60,13 +60,33 @@ const subscribe = (reader: () => void): (() => void) => {
 };
 const leftSoFar = (): number => left;
 
+/**
+ * Whether the person here now is still here whenever it is asked: for what writes as it goes. It is taken as that begins, not
+ * as it is asked, or it would answer for the next one.
+ */
+export const whilePersonHere = (): (() => boolean) => {
+  const taken = left;
+  return (): boolean => taken === left;
+};
+
 /** The id of a toast that was not shown: none has it. */
 const NOT_SHOWN = 0;
 
-/** `show` for as long as the person it was taken for is here; what they began and ends later shows nothing. */
+/** `say` for as long as the person it was taken for is here; what they began and ends later says nothing: `unsaid` is its answer. */
+const useWhileHere = <Said extends readonly unknown[], Answer>(
+  say: (...said: Said) => Answer,
+  unsaid: Answer,
+): ((...said: Said) => Answer) => {
+  const taken = useSyncExternalStore(subscribe, leftSoFar, leftSoFar);
+  return useCallback((...said) => (taken === left ? say(...said) : unsaid), [say, unsaid, taken]);
+};
+
+/** A toaster's `show`, for as long as the person it was taken for is here. */
 export const useSaidWhileHere = <Input>(
   show: (input: Input) => number,
-): ((input: Input) => number) => {
-  const taken = useSyncExternalStore(subscribe, leftSoFar, leftSoFar);
-  return useCallback((input) => (taken === left ? show(input) : NOT_SHOWN), [show, taken]);
-};
+): ((input: Input) => number) => useWhileHere(show, NOT_SHOWN);
+
+/** Words for the live regions, for as long as the person they were taken for is here. */
+export const useReadOutWhileHere = <Said extends readonly unknown[]>(
+  say: (...said: Said) => void,
+): ((...said: Said) => void) => useWhileHere(say, undefined);

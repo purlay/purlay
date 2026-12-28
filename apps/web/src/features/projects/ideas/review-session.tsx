@@ -20,7 +20,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
-import { announce } from '../../../ui/announcer';
+import { useAnnounce } from '../../../ui/announcer';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
@@ -287,6 +287,7 @@ const ReviewCard = ({
   readonly onEnd: () => void;
 }): React.JSX.Element | null => {
   const { t, format } = useI18n();
+  const announce = useAnnounce();
   const ideaId = session.queue[session.at] ?? '';
   const detail = useIdeaDetail(ideaId);
   // The idea as it is now (a decision made here a moment ago, another person's score), else as the queue read it.
@@ -321,7 +322,7 @@ const ReviewCard = ({
     markSeen.current(ideaId);
     focusOnArrival(heading.current, { preventScroll: true });
     announce('polite', said.current);
-  }, [ideaId, shown]);
+  }, [ideaId, shown, announce]);
 
   const skip = useCallback((): void => {
     onSession((was) => (was === null ? was : skipOne(was)));

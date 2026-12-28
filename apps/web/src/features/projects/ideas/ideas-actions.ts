@@ -16,14 +16,14 @@ import {
   type UpdateIdeaRequest,
 } from '@purlay/types';
 import { useCallback, useMemo } from 'react';
-import { captureAccess } from '../../../data/access-revision';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { ideaPath } from '../../../router/project-addresses';
 import { useLocationNow, useRoute } from '../../../router/router-provider';
-import { announce } from '../../../ui/announcer';
+import { whilePersonHere } from '../../../lib/page-person';
+import { useAnnounce } from '../../../ui/announcer';
 import { useToast } from '../../../ui/toast';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -88,11 +88,7 @@ export const useIdeaActions = (): IdeaActions => {
     [endedSession],
   );
 
-  /**
-   * Whether an answer asked for now still has anybody to be said to: a sign-out forgets who the page holds, and the sign-in
-   * screen hears nothing of the last person's decision (#2367).
-   */
-  const askedByThisPerson = useCallback(() => captureAccess(client, keys.me), [client]);
+  const announce = useAnnounce();
 
   /**
    * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one of this workspace is
@@ -160,7 +156,7 @@ export const useIdeaActions = (): IdeaActions => {
 
   const undo = useCallback(
     async (idea: Idea, eventId: string, onUndone?: (idea: Idea) => void): Promise<void> => {
-      const stillHere = askedByThisPerson();
+      const stillHere = whilePersonHere();
       try {
         const back = await api.undoIdea(workspaceId, idea.id, eventId);
         if (!stillHere()) return;
@@ -174,7 +170,7 @@ export const useIdeaActions = (): IdeaActions => {
         void readAgain();
       }
     },
-    [api, client, workspaceId, readAgain, t, sayOfDecision, askedByThisPerson, endedSession],
+    [api, client, workspaceId, readAgain, t, sayOfDecision, endedSession, announce],
   );
 
   return useMemo<IdeaActions>(
@@ -191,7 +187,7 @@ export const useIdeaActions = (): IdeaActions => {
         return updated;
       },
       decide: async (idea, request, onUndone): Promise<boolean> => {
-        const stillHere = askedByThisPerson();
+        const stillHere = whilePersonHere();
         try {
           const change = await api.decideIdea(workspaceId, idea.id, request);
           if (!stillHere()) return true;
@@ -340,10 +336,10 @@ export const useIdeaActions = (): IdeaActions => {
       failed,
       undo,
       sayOfDecision,
-      askedByThisPerson,
       userId,
       endedSession,
       refused,
+      announce,
     ],
   );
 };

@@ -832,6 +832,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/conversations/new-conversation.test.tsx'],
   },
   {
+    id: 'new-item-draft-put-back-after-its-person',
+    why: 'the New item dialog that closes as its person leaves puts back the draft that was just forgotten (#2681)',
+    file: 'apps/web/src/features/projects/new-item-dialog.tsx',
+    find: '    if (!opensFor()) return;\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
+  },
+  {
     id: 'notification-browser-failed-notice-retained',
     why: 'a browser refusal leaves a failed notice retained by its tag',
     file: 'apps/web/src/features/push/notifier.ts',

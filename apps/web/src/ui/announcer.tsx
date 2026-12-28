@@ -7,6 +7,7 @@
  * A sentence is cleared and then set on the next frame, so the same one twice is read twice; a later one in the same frame
  * replaces it. What a field's own description already says is not said here as well.
  */
+import { forgetWithPerson, useReadOutWhileHere } from '../lib/page-person';
 import { VisuallyHidden } from './visually-hidden';
 
 type Tone = 'polite' | 'assertive';
@@ -31,6 +32,15 @@ export const announce = (tone: Tone, words: string): void => {
     region.textContent = words;
   });
 };
+
+// What was read out to one person is not there for the next one to find.
+forgetWithPerson(() => {
+  announce('polite', '');
+  announce('assertive', '');
+});
+
+/** `announce` for a signed-in person's screens: an answer that comes after they have left is not read out to the next one. */
+export const useAnnounce = (): typeof announce => useReadOutWhileHere(announce);
 
 /** Takes `words` out of the region once they are heard, unless something else has been said since. */
 export const withdraw = (tone: Tone, words: string): void => {

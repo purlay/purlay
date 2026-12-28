@@ -20,15 +20,22 @@ import { deletedItemOf, mayPurge } from './trash';
 import { projectArchived } from './write-rule';
 
 /** The items one turn of the clock's purge looks at: what they are part of goes whole, in one transaction. */
-const PURGE_BATCH_ITEMS = 500;
+export const PURGE_BATCH_ITEMS = 500;
 
-/** Ends the deletions' rows, each recorded once; answers how many there still were once they were locked. */
-const endDeletions = async (
+/** What one turn ended: the deletions that were still there once they were locked, and their items. */
+interface Ended {
+  readonly deletions: number;
+  readonly items: number;
+}
+
+/** Ends the deletions' rows. Each is recorded on its own, unless the act that ends them is recorded as one (`emptyTrash`). */
+export const endDeletions = async (
   transaction: ProjectsTx,
   clock: Clock,
   writer: ItemWriter,
   deletionIds: readonly [string, ...string[]],
-): Promise<number> => {
+  recorded: 'each' | 'as-one' = 'each',
+): Promise<Ended> => {
   // Every item of them at once, in the one order: a departure may be taking items of two of them (`lock-order.ts`).
   await lockItems(transaction, 'update', { workspaceId: writer.workspaceId, deletionIds });
   // Read once they are locked: what a restore put back at the same moment is part of no deletion any more.
@@ -39,7 +46,7 @@ const endDeletions = async (
     .where('deletion_id', 'in', deletionIds)
     .execute();
   const deleted = items.filter((item) => item.depth === 1);
-  if (deleted.length === 0) return 0;
+  if (deleted.length === 0) return { deletions: 0, items: 0 };
   await transaction
     .deleteFrom('work_items')
     .where('workspace_id', '=', writer.workspaceId)
@@ -47,14 +54,15 @@ const endDeletions = async (
     .execute();
   for (const item of deleted) {
     const under = items.filter((each) => each.deletion_id === item.deletion_id).length - 1;
-    await recordAudit(transaction, clock, {
-      workspaceId: writer.workspaceId,
-      actorUserId: writer.userId,
-      action: 'work_item.purged',
-      targetType: 'work_item',
-      targetId: item.id,
-      metadata: under === 0 ? {} : { children: String(under) },
-    });
+    if (recorded === 'each')
+      await recordAudit(transaction, clock, {
+        workspaceId: writer.workspaceId,
+        actorUserId: writer.userId,
+        action: 'work_item.purged',
+        targetType: 'work_item',
+        targetId: item.id,
+        metadata: under === 0 ? {} : { children: String(under) },
+      });
     // Its project lost it when it was deleted: no health moves now.
     await recordItemChange(transaction, clock, writer, [], {
       id: item.id,
@@ -63,7 +71,7 @@ const endDeletions = async (
       after: null,
     });
   }
-  return deleted.length;
+  return { deletions: deleted.length, items: items.length };
 };
 
 /** The moment before which what was deleted has had its days. */
@@ -90,7 +98,8 @@ export const purgeDeletion = async (
       message: 'Only the project’s lead, or an owner or an admin, can delete it for good.',
     });
   if (project?.archived === true) throw projectArchived();
-  if ((await endDeletions(transaction, clock, context, [deletionId])) === 0) throw itemNotFound();
+  if ((await endDeletions(transaction, clock, context, [deletionId])).deletions === 0)
+    throw itemNotFound();
 };
 
 /**
@@ -116,7 +125,8 @@ export const purgeTrash = async (
     .execute();
   const [first, ...rest] = new Set(oldest.map((item) => item.deletion_id));
   if (first === undefined) return 0;
-  return await endDeletions(transaction, clock, { workspaceId, userId: null }, [first, ...rest]);
+  const nobody = { workspaceId, userId: null };
+  return (await endDeletions(transaction, clock, nobody, [first, ...rest])).deletions;
 };
 
 /**

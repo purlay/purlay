@@ -190,14 +190,19 @@ describe('the projects endpoints', () => {
     expect(await harness(deleted, 200).api.deleteWorkItem(ID, ITEM)).toEqual(deleted);
   });
 
-  test('a trash is read a page at a time, a project’s and that of the items in none', async () => {
+  test('a trash is read a page at a time and emptied up to what was seen, a project’s and that of the items in none', async () => {
     const page = { data: [], nextCursor: null, items: 0 };
     const read = harness(page);
     expect(await read.api.trash(ID, ITEM, undefined)).toEqual(page);
     await read.api.trash(ID, null, ITEM);
-    expect(read.calls.map(({ method, url }) => [method, url])).toEqual([
+    const emptied = harness({ items: 3 });
+    expect(await emptied.api.emptyTrash(ID, ITEM, ID)).toEqual({ items: 3 });
+    await emptied.api.emptyTrash(ID, null, ID);
+    expect([...read.calls, ...emptied.calls].map(({ method, url }) => [method, url])).toEqual([
       ['GET', `/api/workspaces/${ID}/projects/${ITEM}/trash`],
       ['GET', `/api/workspaces/${ID}/trash?before=${ITEM}`],
+      ['DELETE', `/api/workspaces/${ID}/projects/${ITEM}/trash?through=${ID}`],
+      ['DELETE', `/api/workspaces/${ID}/trash?through=${ID}`],
     ]);
   });
 

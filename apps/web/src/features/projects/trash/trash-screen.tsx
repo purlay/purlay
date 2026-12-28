@@ -1,6 +1,6 @@
 /**
  * The trash of a project, or of the items in no project (D-508): what was deleted, the last first, each put back or deleted for good
- * by whoever may. Every member reads it; a guest has none. It is reached from the project's menu,
+ * by whoever may, and all of it emptied at once. Every member reads it; a guest has none. It is reached from the project's menu,
  * or from the head of the items with no project, and its trail leads back there.
  */
 import { TRASH_KEPT_DAYS, type ProjectDetail } from '@purlay/types';
@@ -18,6 +18,7 @@ import { SkeletonBar, WorkError, WorkState } from '../parts/work-states';
 import { GoneProject } from '../project-states';
 import { useProject } from '../project-work';
 import { useCanEditProjects } from '../projects-api';
+import { EmptyTrashButton } from './empty-trash';
 import { TrashList, TrashWaiting } from './trash-list';
 import { useTrash } from './trash-queries';
 
@@ -118,10 +119,23 @@ const TrashPlace = ({ projectId }: { readonly projectId: string | null }): React
   return (
     <WorkPage title={t('projects.trash.title')}>
       <TrashCrumbs projectId={projectId} name={name} />
-      <PageHead title={t('projects.trash.title')} titleRef={title}>
+      <PageHead
+        title={t('projects.trash.title')}
+        titleRef={title}
+        actions={
+          first !== undefined && newest?.mayPurge === true ? (
+            <EmptyTrashButton
+              projectId={projectId}
+              items={first.items}
+              through={newest.deletionId}
+              title={title}
+            />
+          ) : null
+        }
+      >
         <TrashCount items={first?.items} waiting={first === undefined && !trash.isError} />
       </PageHead>
-      {/* A phone's line has the count; how long the items stay has the next to itself. */}
+      {/* A phone's line has the count and the button; how long the items stay has the next to itself. */}
       <p className="mt-2 mb-0 text-control font-normal text-ink-tertiary phone:hidden">
         {t('projects.trash.kept', { days: TRASH_KEPT_DAYS })}
       </p>

@@ -160,6 +160,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   trashedItem: unexpected('trashedItem'),
   restoreFromTrash: unexpected('restoreFromTrash'),
   purgeFromTrash: unexpected('purgeFromTrash'),
+  emptyTrash: unexpected('emptyTrash'),
   myWork: unexpected('myWork'),
   placeMyWorkItem: unexpected('placeMyWorkItem'),
   placeMyWorkItems: unexpected('placeMyWorkItems'),

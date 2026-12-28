@@ -1482,6 +1482,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/wait-cycles.test.ts'],
   },
   {
+    id: 'projects-trash-emptied-by-any-member',
+    why: 'any member empties a project’s trash for good (D-508)',
+    file: 'apps/api/src/features/projects/trash-empty.ts',
+    find: 'if (!mayPurge(permissions, context, project?.leadId ?? null))',
+    replace: 'if (false as boolean)',
+    tests: ['apps/api/src/features/projects/http/trash-empty.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-emptied-past-what-was-seen',
+    why: 'emptying deletes for good what somebody put in the trash after the person was asked (D-508)',
+    file: 'apps/api/src/features/projects/trash-empty.ts',
+    find: "    .where('deletion_id', '<=', through);",
+    replace: ';',
+    tests: ['apps/api/src/features/projects/http/trash-empty.integration.test.ts'],
+  },
+  {
     id: 'projects-trash-holds-a-neighbour-late',
     why: 'a project is late for an item in another’s trash (D-508)',
     file: 'apps/api/src/features/projects/overview-why.ts',

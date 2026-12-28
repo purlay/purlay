@@ -59,7 +59,7 @@ interface Opened {
   readonly view: Awaited<ReturnType<typeof renderApp>>;
   readonly restored: string[];
   readonly purged: string[];
-
+  readonly emptied: (readonly [string | null, string])[];
   /** What the server holds from here on, as if somebody else had changed it, and the window taken up again. */
   readonly elsewhere: (entries: readonly TrashEntry[]) => Promise<void>;
 }
@@ -82,7 +82,7 @@ const open = async ({
   let held = entries;
   const restored: string[] = [];
   const purged: string[] = [];
-
+  const emptied: (readonly [string | null, string])[] = [];
   const take = (deletionId: string): TrashEntry => {
     const found = held.find((each) => each.deletionId === deletionId);
     if (found === undefined) throw new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Not in the trash.');
@@ -117,6 +117,12 @@ const open = async ({
         await Promise.resolve(take(deletionId));
         purged.push(deletionId);
       },
+      emptyTrash: (_workspace, projectId, through) => {
+        emptied.push([projectId, through]);
+        const items = held.reduce((sum, each) => sum + 1 + each.subItems, 0);
+        held = [];
+        return Promise.resolve({ items });
+      },
       ...over,
     }),
   });
@@ -125,6 +131,7 @@ const open = async ({
     view,
     restored,
     purged,
+    emptied,
     elsewhere: async (now): Promise<void> => {
       held = now;
       window.dispatchEvent(new Event('focus'));
@@ -179,6 +186,7 @@ describe('what the page says of each deletion', () => {
     expect(restoreOf(view, 'Işık planı')).toBeDefined();
     expect(within(rowOf(view, 'Çatı onarımı')).queryByRole('button')).toBeNull();
     expect(view.queryByRole('button', { name: /for good/ })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Empty the trash' })).toBeNull();
     expect(view.getByText(/restored by the project’s lead or an admin/)).toBeDefined();
     await leave({ view });
   });
@@ -307,6 +315,7 @@ describe('the states of the page', () => {
     expect(view.getByRole('link', { name: 'Back to the project' }).getAttribute('href')).toBe(
       `/w/acme/projects/p/${PROJECT_ID}`,
     );
+    expect(view.queryByRole('button', { name: 'Empty the trash' })).toBeNull();
     await leave({ view });
   });
 
@@ -378,6 +387,43 @@ describe('the states of the page', () => {
     expect(within(trail).getByRole('link', { name: 'No project' }).getAttribute('href')).toBe(
       '/w/acme/projects/none',
     );
+    await leave({ view });
+  });
+});
+
+describe('Empty the trash', () => {
+  const ask = async (view: Opened['view']): Promise<HTMLElement> => {
+    await person().click(view.getByRole('button', { name: 'Empty the trash' }));
+    return view.getByRole('dialog', { name: 'Empty the trash?' });
+  };
+
+  test('asks with the number of items that go, and takes only what was seen', async () => {
+    const { view, emptied } = await open();
+    const question = await ask(view);
+    expect(question.textContent).toContain(
+      '5 items are deleted for good, for everyone. This cannot be undone.',
+    );
+    await person().click(within(question).getByRole('button', { name: 'Empty the trash' }));
+    await settle();
+    expect(emptied).toEqual([[PROJECT_ID, deletion(1)]]);
+    expect(
+      await view.findByText('The trash is empty: 5 items were deleted for good'),
+    ).toBeDefined();
+    await waitFor(() => {
+      expectFocusOn(titleOf(view));
+    });
+    await leave({ view });
+  });
+
+  test('broken off half way, says so and leaves what is left to be emptied again', async () => {
+    const { view } = await open({
+      over: { emptyTrash: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+    });
+    const question = await ask(view);
+    await person().click(within(question).getByRole('button', { name: 'Empty the trash' }));
+    await settle();
+    expect(await view.findByText(/^The trash was not emptied to the end\./)).toBeDefined();
+    expect(view.getByRole('button', { name: 'Empty the trash' })).toBeDefined();
     await leave({ view });
   });
 });

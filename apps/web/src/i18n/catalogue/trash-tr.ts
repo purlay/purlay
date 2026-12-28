@@ -36,6 +36,16 @@ export const trashTr: Words = {
   },
   'projects.trash.purged': 'Kalıcı olarak silindi',
   'projects.trash.purgeFailed': 'Silinmedi.',
+  'projects.trash.empty': 'Çöp kutusunu boşalt',
+  'projects.trash.emptyTitle': 'Çöp kutusu boşaltılsın mı?',
+  'projects.trash.emptyBody': {
+    other: '{count} iş herkes için kalıcı olarak silinir. Bu geri alınamaz.',
+  },
+  'projects.trash.emptying': 'Çöp kutusu boşaltılıyor…',
+  'projects.trash.emptied': {
+    other: 'Çöp kutusu boşaltıldı: {count} iş kalıcı olarak silindi',
+  },
+  'projects.trash.emptyFailed': 'Çöp kutusu sonuna kadar boşaltılamadı.',
   'projects.trash.none.title': 'Çöp kutusu boş',
   'projects.trash.none.body': 'Bu projeden silinen işler burada görünür ve geri getirilebilir.',
   'projects.trash.none.bodyNoProject':
@@ -76,4 +86,11 @@ export const trashTr: Words = {
   'projects.trash.restoreFailed': 'Geri getirilemedi.',
   'projects.trash.notThere':
     'Artık çöp kutusunda değil: geri getirilmiş ya da kalıcı olarak silinmiş.',
+  'audit.action.project.trash_emptied': {
+    other: '{actor} bir projenin çöp kutusunu boşalttı: {count} iş kalıcı olarak silindi',
+  },
+  'audit.action.project.trash_emptiedNone': {
+    other: '{actor} projesiz işlerin çöp kutusunu boşalttı: {count} iş kalıcı olarak silindi',
+  },
+  'audit.kind.project.trash_emptied': 'Çöp kutusu boşaltıldı',
 };

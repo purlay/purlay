@@ -149,6 +149,8 @@ import {
 } from './projects-dashboard';
 import {
   DeletedWorkItem,
+  EmptiedTrash,
+  EmptyTrashQuery,
   RestoredWorkItem,
   TrashedItem,
   TrashPage,
@@ -1255,6 +1257,22 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items/:itemId/trash',
     auth: 'session',
     responses: { 200: TrashedItem },
+  }),
+  read({
+    id: 'emptyProjectTrash',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/trash',
+    auth: 'session',
+    query: EmptyTrashQuery,
+    responses: { 200: EmptiedTrash },
+  }),
+  read({
+    id: 'emptyTrash',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/trash',
+    auth: 'session',
+    query: EmptyTrashQuery,
+    responses: { 200: EmptiedTrash },
   }),
   read({
     id: 'restoreFromTrash',

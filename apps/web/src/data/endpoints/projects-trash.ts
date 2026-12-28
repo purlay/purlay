@@ -1,5 +1,11 @@
 // The trash of the projects module (D-508): an item put there, what is in it, and what brings it back or ends it.
-import { DeletedWorkItem, RestoredWorkItem, TrashedItem, TrashPage } from '@purlay/types';
+import {
+  DeletedWorkItem,
+  EmptiedTrash,
+  RestoredWorkItem,
+  TrashedItem,
+  TrashPage,
+} from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
 
@@ -20,8 +26,13 @@ export interface TrashApi {
     signal?: AbortSignal,
   ) => Promise<TrashedItem>;
   readonly restoreFromTrash: (workspaceId: string, deletionId: string) => Promise<RestoredWorkItem>;
-  /** Deletes for good. */
+  /** Deletes for good; so does `emptyTrash`, all that was there up to the deletion `through`. */
   readonly purgeFromTrash: (workspaceId: string, deletionId: string) => Promise<void>;
+  readonly emptyTrash: (
+    workspaceId: string,
+    projectId: string | null,
+    through: string,
+  ) => Promise<EmptiedTrash>;
 }
 
 /** A project's trash, or that of the items in none, which is where a deletion of either is named too. */
@@ -61,4 +72,11 @@ export const createTrashApi = (http: Http): TrashApi => ({
     ),
   purgeFromTrash: (workspaceId, deletionId) =>
     http.send('DELETE', `${trashAt(workspaceId, null)}/${at(deletionId)}`, options()),
+  emptyTrash: (workspaceId, projectId, through) =>
+    http.request(
+      'DELETE',
+      trashAt(workspaceId, projectId),
+      EmptiedTrash,
+      options({ query: { through } }),
+    ),
 });

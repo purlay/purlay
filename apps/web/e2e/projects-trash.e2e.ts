@@ -109,6 +109,32 @@ test.describe('the trash of a project', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
+  test('emptied after a question that names the number of items, those under a deleted one with it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { made } = await deletedProject(api, tenant);
+    await signIn();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTrash(page, made);
+    const empty = page.getByRole('button', { name: 'Empty the trash' });
+    // Drawn 40 tall as every button on a phone, pressed over a finger's 44.
+    const pressed = await empty.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      const hit = (y: number): boolean => button.contains(document.elementFromPoint(middle, y));
+      return hit(box.top - 1.5) && hit(box.bottom + 1.5);
+    });
+    expect(pressed).toBe(true);
+    await empty.click();
+    const question = page.getByRole('dialog');
+    await expect(question).toContainText('3 items');
+    await question.getByRole('button', { name: 'Empty the trash' }).click();
+    await expect(page.getByRole('heading', { name: 'The trash is empty' })).toBeVisible();
+  });
+
   test('the page, its question, the way to it from an item’s link, an archived project’s and the empty page @look', async ({
     page,
     signIn,

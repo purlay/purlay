@@ -37,6 +37,7 @@ import {
 } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useEngine, usePending } from '../../../realtime/realtime-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { IconButton } from '../../../ui/icon-button';
 import { Kbd } from '../../../ui/kbd';
@@ -169,7 +170,7 @@ const ThreadPanelView = ({
     if (row === null || row === undefined) return;
     landedOnce.current = true;
     row.scrollIntoView({ block: 'center' });
-    row.focus({ preventScroll: true });
+    focusOnArrival(row, { preventScroll: true });
     setLanded(landing);
   });
   useEffect(() => {
@@ -186,13 +187,12 @@ const ThreadPanelView = ({
   const ready = root !== undefined;
   useEffect(() => {
     if (focusRequest === null) return;
-    if (focusRequest === 'reply') {
-      if (!ready) return;
-      if (root.replyAllowed === false) heading.current?.focus();
-      else panel.current?.querySelector<HTMLElement>('[data-composer]')?.focus();
-    } else {
-      heading.current?.focus();
-    }
+    if (focusRequest === 'reply' && !ready) return;
+    const wanted =
+      focusRequest === 'reply' && root?.replyAllowed !== false
+        ? panel.current?.querySelector<HTMLElement>('[data-composer]')
+        : heading.current;
+    focusOnArrival(wanted);
     clearFocusRequest();
   }, [focusRequest, ready, rootId, root?.replyAllowed, clearFocusRequest]);
 

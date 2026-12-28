@@ -5,6 +5,7 @@
  */
 import { useContext, useEffect, useId, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { LoadingStatus } from '../../../ui/skeleton';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
@@ -132,7 +133,7 @@ export const PanelWaiting = ({
   const phone = usePhone(useContext(NarrowPortContext));
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (phone) frame.current?.focus();
+    if (phone) focusOnArrival(frame.current);
   }, [phone]);
   return (
     <div

@@ -11,6 +11,7 @@
 import type { Incident } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { renderContent } from '../../content/render-content';
 import { cn } from '../../../ui/cn';
@@ -170,7 +171,7 @@ const Postmortem = ({
   useEffect(() => {
     if (draft !== undefined || !returning.current) return;
     returning.current = false;
-    box.current?.querySelector<HTMLElement>('[data-postmortem-edit]')?.focus();
+    focusOnArrival(box.current?.querySelector<HTMLElement>('[data-postmortem-edit]'));
   }, [draft]);
   // Refused as changed: the read again lands, and what it says is what the person is shown.
   const landed = incident.postmortemVersion;

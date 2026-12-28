@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Icon } from '../../components/icon';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 
 const OpenedProject = (): React.JSX.Element => {
@@ -12,7 +13,7 @@ const OpenedProject = (): React.JSX.Element => {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.scrollIntoView({ block: 'nearest' });
-    heading.current?.focus();
+    focusOnArrival(heading.current);
   }, []);
   return (
     <section

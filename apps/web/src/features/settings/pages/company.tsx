@@ -12,6 +12,7 @@ import { keys } from '../../../data/keys';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { useToast } from '../../../ui/toast';
@@ -84,7 +85,7 @@ const CompanyManagement = ({
   const opener = useRef<HTMLButtonElement | null>(null);
   const wasEditing = useRef(false);
   useEffect(() => {
-    if (wasEditing.current && editing === null) opener.current?.focus();
+    if (wasEditing.current && editing === null) focusOnArrival(opener.current);
     wasEditing.current = editing !== null;
   }, [editing]);
   const [removing, setRemoving] = useState<

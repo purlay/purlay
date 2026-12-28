@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import { ApiError } from '../../../data/errors';
 import type { FeedPages } from '../../../data/queries';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { LANDED_MS } from '../messages/message-link';
 import { useThreads } from '../threads/thread-context';
 import type { FeedPorts } from './feed-ports';
@@ -85,7 +86,7 @@ export const useFeedReveal = ({
       threads.open(target.parentId, 'none');
       return;
     }
-    row.focus({ preventScroll: true });
+    focusOnArrival(row, { preventScroll: true });
     setLanded(target.id);
   });
   useEffect(() => {

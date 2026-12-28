@@ -22,6 +22,7 @@ import type { Translate } from '../../i18n/types';
 import { PROJECT_PARAM } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
@@ -1014,7 +1015,7 @@ const OverviewTable = ({
     if (openedId === null || !focusOpened) return;
     const row = table.current?.querySelector<HTMLElement>('[aria-current="true"]');
     row?.scrollIntoView({ block: 'nearest' });
-    row?.focus();
+    focusOnArrival(row);
   }, [openedId, focusOpened]);
 
   const go = (params: URLSearchParams): void => {

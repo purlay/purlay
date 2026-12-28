@@ -15,6 +15,7 @@ import { useProjectsApi } from './projects-api';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { Button } from '../../ui/button';
 import { ListSkeleton } from '../../ui/list-column';
 import { useWorkspace } from '../shell/workspace';
@@ -36,7 +37,7 @@ const FocusRow = ({
   useEffect(() => {
     const row = within.current?.querySelector<HTMLElement>('[data-item-row]');
     row?.scrollIntoView({ block: 'nearest' });
-    row?.focus();
+    focusOnArrival(row);
   }, [within, itemId]);
   return null;
 };
@@ -94,7 +95,7 @@ const OpenedItem = ({
   const goneNote = useRef<HTMLDivElement>(null);
   const gone = item.isError && failureKey(codeOf(item.error)) === 'failure.gone';
   useEffect(() => {
-    if (gone) goneNote.current?.focus();
+    if (gone) focusOnArrival(goneNote.current);
   }, [gone]);
   const projectId = item.data?.projectId ?? null;
   const told = useRef(onInProject);

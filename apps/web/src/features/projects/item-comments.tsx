@@ -24,6 +24,7 @@ import {
 import { keys } from '../../data/keys';
 import { useRoute } from '../../router/router-provider';
 import { commentInSearch, withoutComment } from '../../router/project-addresses';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { ItemReference } from '../content/references/item-reference';
 import { useClientStorage } from '../../data/storage-provider';
@@ -288,7 +289,7 @@ const Composer = ({
         setText('');
         setPicked([]);
       }
-      field.current?.focus();
+      focusOnArrival(field.current);
     });
   };
 

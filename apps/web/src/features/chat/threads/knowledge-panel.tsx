@@ -9,6 +9,7 @@ import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { messageHref } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { Checkbox } from '../../../ui/checkbox';
 import { Select } from '../../../ui/select';
@@ -38,7 +39,7 @@ export const KnowledgePanel = ({
   const wasEditing = useRef(false);
   useEffect(() => {
     if (draft === null && wasEditing.current) {
-      editButton.current?.focus();
+      focusOnArrival(editButton.current);
       wasEditing.current = false;
     }
   }, [draft]);

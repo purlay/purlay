@@ -49,15 +49,22 @@ export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
       return null;
     };
     const hold = (): void => {
-      if (held?.line.isConnected === true) {
-        const moved = placeOf(held.line) - held.at;
+      const before = held?.line.isConnected === true ? held : null;
+      let left = 0;
+      if (before !== null) {
+        const from = box.scrollTop;
+        const moved = placeOf(before.line) - before.at;
         if (Math.abs(moved) >= 0.5) box.scrollTop += moved;
+        left = moved - (box.scrollTop - from);
       }
       const focused = focusInView(cards, box);
       // Never both at once, or a card that grows would move the page twice.
       box.style.overflowAnchor = focused === null ? '' : 'none';
       const line = focused ?? firstInView();
-      held = line === null ? null : { line, at: placeOf(line) };
+      // A browser scrolls by whole pixels: what is left of one is kept for the next card, or they add up. More than that is an
+      // end of the page, which is no debt.
+      const owed = line === before?.line && Math.abs(left) < 1 ? left : 0;
+      held = line === null ? null : { line, at: placeOf(line) - owed };
     };
     const observer = new ResizeObserver(hold);
     observer.observe(cards);

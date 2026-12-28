@@ -1,6 +1,6 @@
 /**
  * The Projects toast (approved design, 2026-11-30): bottom centre and apart from chat's, its glyph or face, its words, a
- * quieter line and one action; an error said at once; at most three, the oldest sinking away when a fourth comes.
+ * quieter line and one action; an error said at once; at most three, the oldest not being read sinking away when a fourth comes.
  */
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
@@ -561,5 +561,87 @@ describe('when the page’s person changes (#694, #2668)', () => {
     await comesBack();
     expect(view.getByText('Remaining: PUR-7 and 12 more.')).toBeDefined();
     expect(view.getByText('Your session ended.')).toBeDefined();
+  });
+});
+
+describe('the one being read when a fourth comes (#2499)', () => {
+  // One store for every test here: what an earlier one left is evicted as these are shown, and sinks away.
+  const live = (container: HTMLElement): Element[] =>
+    stack(container).filter((each) => !each.className.includes('-out'));
+  const words = (container: HTMLElement): (string | null)[] =>
+    live(container).map((each) => each.textContent);
+  const buttonOf = (container: HTMLElement, at: number): HTMLElement => {
+    const button = live(container)[at]?.querySelector('button');
+    if (button == null) throw new Error('no button');
+    return button;
+  };
+  const three = (toast: () => WorkToast, undo: () => void): void => {
+    act(() => {
+      for (const message of ['One', 'Two', 'Three'])
+        toast().show({ message, actionLabel: 'Undo', onAction: undo });
+    });
+  };
+  const fourth = (toast: () => WorkToast): void => {
+    act(() => {
+      toast().show({ message: 'Four' });
+    });
+  };
+
+  test('the focus on the oldest keeps it, the next oldest goes, and its Undo still works', () => {
+    const { container, toast } = mount();
+    const undo = mock(() => undefined);
+    three(toast, undo);
+    const read = buttonOf(container, 0);
+    act(() => {
+      read.focus();
+    });
+    fourth(toast);
+    expect(words(container)).toEqual(['OneUndo', 'ThreeUndo', 'Four']);
+    expectFocusOn(read);
+    act(() => {
+      fireEvent.click(read);
+    });
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  test('a pointer on the oldest keeps it too', () => {
+    const { container, toast } = mount();
+    three(toast, () => undefined);
+    fireEvent.pointerEnter(live(container)[0] ?? container);
+    fourth(toast);
+    expect(words(container)).toEqual(['OneUndo', 'ThreeUndo', 'Four']);
+  });
+
+  test('the focus and the pointer on two keep both, and the third goes', () => {
+    const { container, toast } = mount();
+    three(toast, () => undefined);
+    act(() => {
+      buttonOf(container, 0).focus();
+    });
+    fireEvent.pointerEnter(live(container)[1] ?? container);
+    fourth(toast);
+    expect(words(container)).toEqual(['OneUndo', 'TwoUndo', 'Four']);
+  });
+
+  test('one with the focus that is taken away once its act is done gives the focus back, never to the page', () => {
+    const { container, toast } = mount();
+    const from = document.body.appendChild(document.createElement('button'));
+    try {
+      let id = 0;
+      act(() => {
+        id = toast().show({ message: 'One', actionLabel: 'Undo', onAction: () => undefined });
+      });
+      from.focus();
+      // By its id: what earlier tests left is drawn over it.
+      act(() => {
+        container.querySelector<HTMLElement>(`[data-toast="${String(id)}"] button`)?.focus();
+      });
+      act(() => {
+        toast().dismiss(id);
+      });
+      expectFocusOn(from);
+    } finally {
+      from.remove();
+    }
   });
 });

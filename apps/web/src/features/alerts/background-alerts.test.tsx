@@ -15,11 +15,13 @@ import { keys } from '../../data/keys';
 import { channelAdded, channelStateChanged } from '../../data/cache';
 import { settle } from '../../testing/channel-harness';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import {
   ALICE,
   IDS,
   ME,
   aMessage,
+  aChannel,
   aSession,
   aSignedInApi,
   someChannels,
@@ -520,5 +522,39 @@ test('an inbox request that fails still offers the conversation without claiming
     fake.shown[0]?.onOpen();
   });
   expect(view.world.history.stack.at(-1)).toBe(`/w/acme/c/${IDS.deploys}`);
+  view.unmount();
+});
+
+test('a card being read stays when a fourth comes, and the next oldest goes (#2499)', async () => {
+  focused = true;
+  const names = ['one', 'two', 'three', 'four'];
+  const talks = names.map((name, at) =>
+    aChannel(`0190a000-0000-7000-8000-00000000c00${String(at)}`, name),
+  );
+  const all = (count: number): Channel[] => [
+    ...someChannels(),
+    ...talks.map((talk, at) => (at < count ? { ...talk, state: waiting(1) } : talk)),
+  ];
+  const view = await open({
+    owner: null,
+    inbox: [],
+    channels: () => Promise.resolve(all(0)),
+  });
+  const raise = async (count: number): Promise<void> => {
+    act(() => {
+      view.world.client.setQueryData(keys.channels(IDS.workspace), all(count));
+    });
+    await settle();
+  };
+  for (const count of [1, 2, 3]) await raise(count);
+  const cards = (): Element[] => [...view.container.ownerDocument.querySelectorAll('[data-toast]')];
+  const read = cards()[0]?.querySelector('button');
+  act(() => {
+    read?.focus();
+  });
+  await raise(4);
+  expect(cards().map((card) => card.getAttribute('data-toast'))).toHaveLength(3);
+  expect(read?.isConnected).toBe(true);
+  expectFocusOn(read ?? null);
   view.unmount();
 });

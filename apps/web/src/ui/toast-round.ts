@@ -8,6 +8,9 @@
  * concerns a toast is stopped at the body, after the page's own handlers and before those: said here once for every dialog.
  */
 import { useCallback, useRef } from 'react';
+import type { StoreApi } from 'zustand/vanilla';
+import { MAIN_ID } from './main';
+import type { ToastState } from './toast';
 
 /** What Tab stops on: enabled controls, a text being written, and whatever joined the order by its own `tabindex`. */
 const TAB_STOPS =
@@ -80,7 +83,7 @@ const closeDialogOnTop = (): void => {
 interface ToastStack {
   /** The `ref` of the stack, drawn for as long as its page is. */
   readonly ref: (stack: HTMLElement | null) => (() => void) | undefined;
-  /** Puts a toast away; the focus, if it was in it, goes back to where it came from, never to the page (#2367). */
+  /** Puts a toast away. */
   readonly leave: (id: number) => void;
   /**
    * Runs a toast's action and puts the toast away. One that goes somewhere (Open) takes the dialog over it away too, or the
@@ -89,18 +92,20 @@ interface ToastStack {
   readonly act: (id: number, action: () => void) => void;
 }
 
-/** What makes a stack of toasts usable beside what covers the page. `dismiss` is the stack's store's, the same on every render. */
-export const useToastStack = (dismiss: (id: number) => void): ToastStack => {
+/**
+ * What makes a stack of toasts usable beside what covers the page. **A toast that goes with the focus in it sends the focus
+ * back where it came from**, never to the page's body (#2367, #2499), whatever takes it away: Escape, its Close, its action,
+ * whoever said it. With that place gone too, to what covers the page, or else the page's own area. `store` is the stack's, the
+ * same on every render.
+ */
+export const useToastStack = (store: StoreApi<ToastState>): ToastStack => {
   const cameFrom = useRef<HTMLElement | null>(null);
 
   const leave = useCallback(
     (id: number): void => {
-      const from = cameFrom.current;
-      const focusedIn = document.activeElement?.closest(`[data-toast="${String(id)}"]`);
-      if (focusedIn != null && from?.isConnected === true) from.focus();
-      dismiss(id);
+      store.getState().dismiss(id);
     },
-    [dismiss],
+    [store],
   );
 
   const act = (id: number, action: () => void): void => {
@@ -147,6 +152,18 @@ export const useToastStack = (dismiss: (id: number) => void): ToastStack => {
         const onButton = event.target instanceof Element && event.target.closest('button') !== null;
         if (onButton || covering() !== null) event.preventDefault();
       };
+      // Told as the store changes, before the stack is drawn without the toast: once its button is gone the focus is lost.
+      const unsubscribe = store.subscribe(({ toasts }) => {
+        const focused = document.activeElement?.closest('[data-toast]');
+        if (focused == null || !stack.contains(focused)) return;
+        if (toasts.some((toast) => String(toast.id) === focused.getAttribute('data-toast'))) return;
+        const from = cameFrom.current;
+        if (from?.isConnected === true) from.focus();
+        // It did not take it: gone, hidden, or never known.
+        if (!focused.contains(document.activeElement)) return;
+        const home = covering() ?? document.getElementById(MAIN_ID);
+        if (home instanceof HTMLElement) home.focus();
+      });
       const { body } = document;
       window.addEventListener('keydown', onKey, { capture: true });
       body.addEventListener('focusin', onFocusIn);
@@ -154,6 +171,7 @@ export const useToastStack = (dismiss: (id: number) => void): ToastStack => {
       body.addEventListener('pointerdown', onPress);
       stack.addEventListener('mousedown', onMouseDown);
       return (): void => {
+        unsubscribe();
         window.removeEventListener('keydown', onKey, { capture: true });
         body.removeEventListener('focusin', onFocusIn);
         body.removeEventListener('focusout', onFocusOut);
@@ -161,7 +179,7 @@ export const useToastStack = (dismiss: (id: number) => void): ToastStack => {
         stack.removeEventListener('mousedown', onMouseDown);
       };
     },
-    [leave],
+    [leave, store],
   );
 
   return { ref, leave, act };

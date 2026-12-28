@@ -15,7 +15,7 @@
  *
  * **One that is drawn stays until its time is up or it is put away; one there is no room for waits its turn** (D-494): not drawn,
  * so not said, its time not begun. An error waits for nothing; where room is counted, no more than `TOASTS_MAX` are drawn for
- * all that, the oldest going. One that waits for the person (`closeLabel`) stands beside them all: it is not counted, never goes
+ * all that, the oldest that is not being read going, as at a desk (`crowdOut`, #2499). One that waits for the person (`closeLabel`) stands beside them all: it is not counted, never goes
  * for another, and only another of its kind waits for it (#2490).
  *
  * No library: this is a list in a store, a timer per entry and a region. The timer
@@ -148,6 +148,12 @@ export interface ToastState {
   readonly fit: (room: number) => void;
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
+  /**
+   * Of those `counted` names, takes the oldest away while there are more than the maximum: never one being read, nor `newest`,
+   * the one just said. Answers with those of them still drawn. What a desk's stack does as a fourth comes (#2499); where room
+   * is counted the store makes way by itself, for an error alone.
+   */
+  readonly crowdOut: (counted: (toast: Toast) => boolean, newest: number) => readonly number[];
   /** Takes every toast away: what was said to a person who has left is not said to whoever comes next (#2367). */
   readonly clear: () => void;
   /** Stops the clock on a toast being read; `resume` starts it again from the full duration. */
@@ -198,18 +204,21 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
         start(first.id);
       }
     };
-    /**
-     * An error is drawn at once, so where room is counted the oldest that may go make way for it: never one being read, and none
-     * while the stack is covered.
-     */
-    const makeWay = (mayGo: (toast: Toast) => boolean): void => {
-      if (room === Infinity || allHeld) return;
+    /** While more than the maximum of those `counted` are drawn, the oldest that may go and nobody is reading goes. */
+    const thin = (counted: (toast: Toast) => boolean, mayGo: (toast: Toast) => boolean): void => {
       for (;;) {
-        const passing = get().toasts.filter(passes);
-        const oldest = passing.find((toast) => mayGo(toast) && !paused.has(toast.id));
-        if (passing.length <= TOASTS_MAX || oldest === undefined) return;
+        const there = get().toasts.filter(counted);
+        const oldest = there.find((toast) => mayGo(toast) && !paused.has(toast.id));
+        if (there.length <= TOASTS_MAX || oldest === undefined) return;
         get().dismiss(oldest.id);
       }
+    };
+    /**
+     * An error is drawn at once, so where room is counted the oldest that may go make way for it: none while the stack is
+     * covered.
+     */
+    const makeWay = (mayGo: (toast: Toast) => boolean): void => {
+      if (room !== Infinity && !allHeld) thin(passes, mayGo);
     };
     return {
       toasts: [],
@@ -251,6 +260,12 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
           list.filter((toast) => toast.id !== id);
         set((state) => ({ toasts: without(state.toasts), waiting: without(state.waiting) }));
         fillRoom();
+      },
+      crowdOut: (counted, newest): readonly number[] => {
+        thin(counted, (toast) => toast.id !== newest);
+        return get()
+          .toasts.filter(counted)
+          .map((toast) => toast.id);
       },
       clear: (): void => {
         set({ waiting: [] });
@@ -301,13 +316,15 @@ const useToastStore = (): StoreApi<ToastState> => {
 export interface UseToast {
   readonly show: (input: ToastInput) => number;
   readonly dismiss: (id: number) => void;
+  readonly crowdOut: ToastState['crowdOut'];
 }
 
 export const useToast = (): UseToast => {
   const store = useToastStore();
   const show = useSaidWhileHere(useStore(store, (state) => state.show));
   const dismiss = useStore(store, (state) => state.dismiss);
-  return { show, dismiss };
+  const crowdOut = useStore(store, (state) => state.crowdOut);
+  return { show, dismiss, crowdOut };
 };
 
 const toastClasses =
@@ -385,9 +402,9 @@ interface ToasterProps {
 export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const store = useToastStore();
   const toasts = useStore(store, (state) => state.toasts);
-  const { dismiss, pause, resume, hold, fit } = store.getState();
+  const { pause, resume, hold, fit } = store.getState();
   useHeldWhileCovered(hold);
-  const { ref: stack, leave, act } = useToastStack(dismiss);
+  const { ref: stack, leave, act } = useToastStack(store);
   // On a narrow window, with no sidebar for the corner to be over, these stand above what is at its foot (#2433, #2474).
   const { foot, fits } = useToastsPlace(['bar', 'composer', 'sheet'], 'var(--space-4)');
   useEffect(() => {

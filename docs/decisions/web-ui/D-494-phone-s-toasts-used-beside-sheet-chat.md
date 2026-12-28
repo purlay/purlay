@@ -14,7 +14,10 @@ long name.
    (96 of height for each, one at least and three at most in a stack) waits its turn in the store, neither said nor timed, and has its whole time from when it
    is drawn. An error waits for nothing and is drawn over what is there, but never more than three in a stack: the oldest that is not being read goes, as at a desk, or fourteen refusals offline cover the page. An error with no action said again in the same words renews the one there, at any width, its words drawn anew so that a screen reader hears it again. My work's errors have a `tag` each and are not joined, only held to three. Of words without an action and of messages the three
    newest wait; an Undo is never dropped unseen, and a view's delete held for it is still sent as the page is left. At a desk
-   all are drawn and a fourth takes the oldest away, as before.
+   all are drawn and a fourth takes away the oldest that is not being read (amended 2026-12-28, #2499): the one with the focus,
+   or under a pointer while it holds, stays and the next oldest goes, by the one rule of the store both stacks ask (`crowdOut`);
+   the new one shows at once. Should all the older ones be read, four stand until the next comes. A toast that goes with the
+   focus in it, whatever takes it away, gives the focus back where it came from, never to the page.
    **One that waits for the person** (`closeLabel`: Use mine, whose text is nowhere else, D-384) stands beside all these. It has
    no time, is not counted, and neither a fourth toast nor an error takes it away; an Undo after it does not wait for it. Only
    another of its kind does, where there is little room. It is drawn at the foot, under the others, so it does not move as they come
@@ -42,8 +45,7 @@ sheet's fields. The name dropped in a channel: "Mentioned you" under a channel's
 left a held toast without its time, and said it a second time as it came back.
 
 **Known limits.** Another form left by a press on the toast (Edit project) loses what was typed, as it did when that press closed it
-(#2483). At a desk the fourth takes the focused oldest away too. An error over a full low window lies over what is at the foot while it
-is there.
+(#2483). An error over a full low window lies over what is at the foot while it is there.
 
 **Cost of reversing.** `useToastStack` in the two stacks, `opens` and `brief` on a toast, a `ref` at the composer and its two
 stand-ins, and four phrases in each language.

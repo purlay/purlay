@@ -33,7 +33,11 @@ const Cards = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Elem
 
 const pageOf = (
   lines: readonly string[],
-  { anchors = false, under = Cards }: { anchors?: boolean; under?: typeof Cards } = {},
+  {
+    anchors = false,
+    under = Cards,
+    tall = LINE,
+  }: { anchors?: boolean; under?: typeof Cards; tall?: number } = {},
 ): {
   readonly box: HTMLElement;
   readonly draw: (next: readonly string[]) => void;
@@ -69,7 +73,7 @@ const pageOf = (
   const lay = (): void => {
     [...box.querySelectorAll('li')].forEach((line, index) => {
       line.getBoundingClientRect = (): DOMRect =>
-        new DOMRect(0, index * LINE - box.scrollTop, 300, LINE);
+        new DOMRect(0, index * tall - box.scrollTop, 300, tall);
     });
   };
   lay();
@@ -181,6 +185,27 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
     page.laidOut();
     expect(line.getBoundingClientRect().top).toBe(before);
     expect(page.box.scrollTop).toBe(450);
+  });
+
+  test('does not drift by the parts of a pixel a browser does not scroll by', () => {
+    const page = pageOf(['a', 'b', 'c'], { anchors, tall: 100.3 });
+    let at = 0;
+    Object.defineProperty(page.box, 'scrollTop', {
+      get: () => at,
+      set: (to: number) => {
+        at = Math.floor(to);
+      },
+    });
+    page.scroll(120);
+    const line = focus(page, 'c');
+    const before = line.getBoundingClientRect().top;
+    const above = ['a'];
+    for (let n = 1; n <= 12; n += 1) {
+      above.push(`new ${String(n)}`);
+      page.draw([...above, 'b', 'c']);
+      page.laidOut();
+    }
+    expect(Math.abs(line.getBoundingClientRect().top - before)).toBeLessThan(1);
   });
 
   test('is held at the very top too', () => {

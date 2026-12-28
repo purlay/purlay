@@ -129,7 +129,7 @@
   "devDependencies": {
     "@eslint/compat": "2.1.1",
     "@types/bun": "1.4.4",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "eslint": "10.17.0",
     "eslint-plugin-compat": "7.0.2",
     "knip": "6.57.0",

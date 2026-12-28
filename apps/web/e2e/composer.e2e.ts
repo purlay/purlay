@@ -6,7 +6,7 @@
  *
  * Every test has a room of its own (`support.ts`); what "sent" means is read from the server.
  */
-import type { Locator, Page, WebSocketRoute } from '@playwright/test';
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test';
 import { Value } from '@sinclair/typebox/value';
 import { MeResponse } from '@purlay/types';
 import { expect, test } from './fixtures';
@@ -446,14 +446,35 @@ test.describe('what is refused before it leaves', () => {
 
 test.describe('without a connection', () => {
   /**
-   * A socket the test can wreck: `up` passes frames both ways, `blackhole` swallows them while the
-   * page still believes it is connected (a dead NAT mapping, a sleeping laptop), `down` refuses.
+   * A connection the test can wreck: `up` passes everything, `deaf` swallows the socket's frames
+   * while the page still believes it is connected (a dead NAT mapping), `blackhole` lets a send over
+   * HTTP hang as well (a sleeping laptop), `down` refuses both.
    */
+  type Mode = 'up' | 'deaf' | 'blackhole' | 'down';
   const wreckable = async (
     page: Page,
-  ): Promise<{ set: (mode: 'up' | 'blackhole' | 'down') => void }> => {
-    let mode: 'up' | 'blackhole' | 'down' = 'up';
+  ): Promise<{
+    readonly set: (mode: Mode) => Promise<void>;
+    /** How many sends over HTTP hang and are still wanted by the page. */
+    readonly hanging: () => number;
+  }> => {
+    let mode: Mode = 'up';
     const open = new Set<WebSocketRoute>();
+    const hanging = new Set<Route>();
+    page.on('requestfailed', (request) => {
+      for (const route of hanging) if (route.request() === request) hanging.delete(route);
+    });
+    const pass = async (route: Route): Promise<void> => {
+      await (mode === 'down' ? route.abort('connectionrefused') : route.continue());
+    };
+    await page.route(
+      (url) => /\/api\/channels\/[^/]+\/messages$/.test(url.pathname),
+      async (route) => {
+        if (route.request().method() !== 'POST') await route.fallback();
+        else if (mode === 'blackhole') hanging.add(route);
+        else await pass(route);
+      },
+    );
     await page.routeWebSocket(/\/ws$/, (route) => {
       if (mode === 'down') {
         void route.close();
@@ -472,14 +493,19 @@ test.describe('without a connection', () => {
       });
     });
     return {
-      set: (next): void => {
+      set: async (next): Promise<void> => {
         mode = next;
         if (next === 'down') for (const route of open) void route.close();
+        if (next === 'blackhole') return;
+        const held = [...hanging];
+        hanging.clear();
+        for (const route of held) await pass(route);
       },
+      hanging: () => hanging.size,
     };
   };
 
-  test('a send that gets no answer is painted as sending, fails after three seconds with Retry and Delete, the bar says why, the composer never stops, and Retry delivers it once', async ({
+  test('a send that gets no answer is painted as sending, fails after three seconds with Retry and Delete, the bar says why, the composer never stops, and it is delivered once when the connection is back', async ({
     page,
     signIn,
     room,
@@ -500,7 +526,7 @@ test.describe('without a connection', () => {
     await expect(first).toBeVisible();
     await expect(first.getByRole('img', { name: 'Sending' })).toHaveCount(0);
 
-    link.set('blackhole');
+    await link.set('blackhole');
     await box.fill('written in the dark');
     await box.press('Enter');
     const row = rowWith(page, 'written in the dark');
@@ -518,7 +544,7 @@ test.describe('without a connection', () => {
     await expect(box).toHaveValue('and one more thought');
 
     // The socket is found dead: one quiet bar, and the composer still not disabled.
-    link.set('down');
+    await link.set('down');
     await expect(
       page.getByText('Reconnecting… messages will send when you are back'),
     ).toBeVisible();
@@ -529,12 +555,11 @@ test.describe('without a connection', () => {
       ),
     ).toHaveLength(0);
 
-    link.set('up');
+    await link.set('up');
     await expect(page.getByText('Reconnecting… messages will send when you are back')).toHaveCount(
       0,
       { timeout: 40_000 },
     );
-    await row.getByRole('button', { name: 'Retry' }).click();
     await expect(row.getByText('Failed to send')).toHaveCount(0);
     await expect
       .poll(
@@ -554,6 +579,32 @@ test.describe('without a connection', () => {
     await expect(rowWith(page, 'written in the dark')).toHaveCount(1);
   });
 
+  test('a send the socket never answers says so after three seconds, and is then delivered by itself, once, with the socket still silent', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    const link = await wreckable(page);
+    await signIn();
+    await page.goto(made.path);
+    const box = boxOf(page, made.name);
+    await expect(box).toBeEnabled();
+    await link.set('blackhole');
+    await box.fill('lost on the way');
+    await box.press('Enter');
+    const row = rowWith(page, 'lost on the way');
+    await expect(row.getByText('Failed to send')).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+    await link.set('deaf');
+    await expect(row.getByText('Failed to send')).toHaveCount(0);
+    await expect(row.getByRole('img', { name: 'Sending' })).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual(['lost on the way']);
+  });
+
   test('a failed send can be deleted, and then is nowhere — not on the screen, not on the server', async ({
     page,
     signIn,
@@ -566,14 +617,17 @@ test.describe('without a connection', () => {
     await page.goto(made.path);
     const box = boxOf(page, made.name);
     await expect(box).toBeEnabled();
-    link.set('blackhole');
+    await link.set('blackhole');
     await box.fill('only to be thrown away');
     await box.press('Enter');
     const row = rowWith(page, 'only to be thrown away');
     await expect(row.getByText('Failed to send')).toBeVisible();
+    await expect.poll(link.hanging).toBe(1);
     await row.getByRole('button', { name: 'Delete' }).click();
     await expect(row).toHaveCount(0);
-    link.set('up');
+    // The page gave its request up: nothing of the message is left to arrive when the network is back.
+    await expect.poll(link.hanging).toBe(0);
+    await link.set('up');
     await page.waitForTimeout(1_000);
     expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
   });

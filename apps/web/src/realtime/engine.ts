@@ -11,9 +11,9 @@
  *    that must fit one frame never waits on a network.
  * 3. The frame goes out over the socket; if the socket is not open, over HTTP, which
  *    is the same service (`API.md` §5).
- * 4. No ACK within three seconds is `failed`, with the reason, and the person's
- *    Retry sends the *same id* again — idempotent by construction (D-8). A row is
- *    never dropped without telling anybody.
+ * 4. No ACK within three seconds is `failed`, with the reason, and goes once more over HTTP
+ *    behind that (`unanswered-sends.ts`); the person's Retry sends the *same id* again —
+ *    idempotent by construction (D-8). A row is never dropped without telling anybody.
  * 5. The server's `MESSAGE_CREATED` echo teaches the cache the real row and retires
  *    the pending one. A reconnect re-sends what was still `sending`.
  * 6. What is in flight is kept in the browser, per person, and comes back after a reload
@@ -79,6 +79,7 @@ import {
 import { type Schedule } from '../lib/schedule';
 import { loadStored, saveStored, type StoredMessage } from './pending-store';
 import { createServerClock } from './server-clock';
+import { createSecondRequests, createSendDeadlines } from './unanswered-sends';
 
 /** Refused for a reason waiting will not change: the channel is gone, or the person lost it. */
 const PERMANENT: ReadonlySet<string> = new Set(['CHANNEL_NOT_FOUND', 'FORBIDDEN']);
@@ -259,7 +260,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     lost: null,
   }));
   const serverClock = createServerClock(options.clock);
-  const timers = new Map<string, () => void>();
+  const deadlines = createSendDeadlines(schedule);
+  const secondRequests = createSecondRequests();
   const watched = new Set<string>();
   // The newest version of each whole state a frame has taught the cache, by kind and thing.
   // Frames are published after their commits and from different requests, so a late one can
@@ -288,7 +290,8 @@ export const createEngine = (options: EngineOptions): Engine => {
   const cancelReplays = (): void => {
     for (const replay of [...continuing.values()]) replay.cancel();
   };
-  // Subscribe frames the connection has already reported as refused, so the ERROR that follows is not reported twice.
+  // Frames whose ERROR says nothing new: a subscription the connection already reported as refused, and a
+  // send that HTTP answered first.
   const reported = new Set<string>();
 
   const persist = (pending: readonly PendingMessage[]): void => {
@@ -382,8 +385,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const find = (id: string): PendingMessage | undefined =>
     store.getState().pending.find((p) => p.id === id);
   const forget = (id: string): void => {
-    timers.get(id)?.();
-    timers.delete(id);
+    deadlines.cancel(id);
     change((all) => all.filter((p) => p.id !== id));
   };
   /**
@@ -393,10 +395,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const drop = (doomed: readonly PendingMessage[]): void => {
     if (doomed.length === 0) return;
     const ids = new Set(doomed.map((p) => p.id));
-    for (const id of ids) {
-      timers.get(id)?.();
-      timers.delete(id);
-    }
+    for (const id of ids) deadlines.cancel(id);
     if (!change((all) => all.filter((p) => !ids.has(p.id)))) return;
     const seq = (store.getState().lost?.seq ?? 0) + 1;
     store.setState({ lost: { count: ids.size, seq } });
@@ -411,8 +410,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       drop([failing]);
       return;
     }
-    timers.get(id)?.();
-    timers.delete(id);
+    deadlines.cancel(id);
     if (find(id) !== undefined)
       update(id, {
         delivery: 'failed',
@@ -438,8 +436,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     if (isPlausibleMessageId(oldId, serverClock.now())) return false;
     const id = messageId(serverClock.now());
     reminted.add(id);
-    timers.get(oldId)?.();
-    timers.delete(oldId);
+    deadlines.cancel(oldId);
     const fresh: PendingMessage = {
       ...pending,
       id,
@@ -470,7 +467,11 @@ export const createEngine = (options: EngineOptions): Engine => {
   };
 
   /** HTTP is the door when the socket is not: the same service, the same id. */
-  const overHttp = async (pending: PendingMessage, foreground: boolean): Promise<void> => {
+  const overHttp = async (
+    pending: PendingMessage,
+    foreground: boolean,
+    signal?: AbortSignal,
+  ): Promise<void> => {
     if (!ownsAccount()) return;
     const mine = epoch;
     const current = (): boolean => mine === epoch && ownsAccount();
@@ -485,14 +486,18 @@ export const createEngine = (options: EngineOptions): Engine => {
           ...carried(pending),
         },
         foreground,
+        signal,
       );
       if (!current()) return;
       if (currentAccess()) messageCreated(client, message);
       forget(pending.id);
     } catch (error) {
       if (!current()) return;
+      const row = find(pending.id);
+      // Answered over the socket meanwhile, or deleted: this answer has nothing left to say.
+      if (row === undefined || row.delivery === 'sent') return;
       const code = codeOf(error);
-      if (!UNREACHED.has(code)) {
+      if (!UNREACHED.has(code) || row.delivery === 'failed') {
         fail(pending.id, code, (isApiError(error) ? error.forbiddenWord : null) ?? undefined);
         return;
       }
@@ -500,18 +505,29 @@ export const createEngine = (options: EngineOptions): Engine => {
       // out, as it would over the socket (UX §3.1), and a reconnect inside them sends it — `transmit`
       // cancels this deadline for its own (#655). After them it is failed, and still resent then.
       const age = options.clock.now().getTime() - Date.parse(pending.createdAt);
-      timers.get(pending.id)?.();
-      timers.set(
-        pending.id,
-        schedule(
-          () => {
-            timers.delete(pending.id);
-            fail(pending.id, code);
-          },
-          Math.max(0, ACK_DEADLINE_MS - age),
-        ),
-      );
+      deadlines.set(pending.id, Math.max(0, ACK_DEADLINE_MS - age), () => {
+        fail(pending.id, code);
+      });
     }
+  };
+
+  /**
+   * Three seconds without an answer over the socket: the row says so, and the send goes once more over
+   * HTTP behind it (#2628). An open socket is no proof — it may be dead with nobody told, or the frame or
+   * its answer lost — and the server keeps one message whichever of the two it takes (D-33).
+   */
+  const awaitAnswer = (pending: PendingMessage, foreground: boolean): void => {
+    const { id } = pending;
+    deadlines.set(id, ACK_DEADLINE_MS, () => {
+      fail(id, 'TIMEOUT');
+      void secondRequests.ask(
+        id,
+        (signal) => overHttp(pending, foreground, signal),
+        () => {
+          if (find(id) === undefined) reported.add(id);
+        },
+      );
+    });
   };
 
   const transmit = (pending: PendingMessage, foreground = false): void => {
@@ -529,20 +545,14 @@ export const createEngine = (options: EngineOptions): Engine => {
       void overHttp(pending, foreground);
       return;
     }
-    timers.get(pending.id)?.();
-    timers.set(
-      pending.id,
-      schedule(() => {
-        timers.delete(pending.id);
-        fail(pending.id, 'TIMEOUT');
-      }, ACK_DEADLINE_MS),
-    );
+    awaitAnswer(pending, foreground);
   };
 
   /**
    * What a reconnect owes: the sends that never got an answer — those still on their way, and those
    * the server never had, which the bar promised would send when it was back — and a fresh look at
-   * what was missed. A timeout or a refusal stays failed, for the person.
+   * what was missed. A refusal stays failed, for the person; so does a send with no answer yet, which
+   * was already asked again over HTTP.
    */
   const resync = (): void => {
     // A server back from a gap may have forgotten who is in front of a page: the next word goes at once.
@@ -702,8 +712,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       case 'ACK': {
         if (isSendAck(frame)) {
           const id = frame.data.id;
-          timers.get(id)?.();
-          timers.delete(id);
+          deadlines.cancel(id);
           if (find(id) !== undefined) update(id, { delivery: 'sent', reason: null });
         } else if ('channels' in frame.data) {
           for (const { channelId, nextCursor } of frame.data.channels) {
@@ -761,7 +770,7 @@ export const createEngine = (options: EngineOptions): Engine => {
             frame.data.code === 'FORBIDDEN_WORD' ? frame.data.details.word : undefined,
           );
         } else if (refId !== undefined && reported.delete(refId)) {
-          // A refused subscription the connection already told us about.
+          // Already told, or settled another way.
         } else if (
           frame.data.code === 'RATE_LIMITED' ||
           frame.data.code === 'DATABASE_UNAVAILABLE'
@@ -1010,8 +1019,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     networkLost: (): void => {
       // The socket is known gone, so no ACK can come: a send waiting for one is not failed on its
       // deadline but stays `sending`, and the reconnect sends it again with the same id (D-33).
-      for (const cancel of timers.values()) cancel();
-      timers.clear();
+      deadlines.cancelAll();
       connection?.networkLost();
     },
     networkBack: (): void => {
@@ -1031,8 +1039,9 @@ export const createEngine = (options: EngineOptions): Engine => {
       rereadPresence = null;
       forgetPresence?.();
       forgetPresence = null;
-      for (const cancel of timers.values()) cancel();
-      timers.clear();
+      deadlines.cancelAll();
+      // Their answers are not heard after this: a Retry has nothing to wait for.
+      secondRequests.forgetAll();
       // Who was typing is not known while nothing is heard; the next announcement says again.
       announced.clear();
       for (const cancel of typingEnds.values()) cancel();
@@ -1082,10 +1091,15 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (pending?.delivery !== 'failed') return;
       const next: PendingMessage = { ...pending, delivery: 'sending', reason: null };
       update(id, { delivery: 'sending', reason: null });
-      transmit(next, true);
+      // Already on its way over HTTP: its answer is waited for, not a second one asked for.
+      if (secondRequests.isOut(id)) awaitAnswer(next, true);
+      else transmit(next, true);
     },
     discard: (id): void => {
-      if (find(id)?.delivery === 'failed') forget(id);
+      if (find(id)?.delivery !== 'failed') return;
+      forget(id);
+      // What has not left yet must not: they took it back.
+      secondRequests.giveUp(id);
     },
     applyPresence,
     forgetPresence: (userIds): void => {

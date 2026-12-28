@@ -17,7 +17,15 @@ import {
   saveViews,
   type MadeProject,
 } from './projects-world';
-import { isNarrow, openNav, shellReady, uniqueName, type ApiClient, type Tenant } from './support';
+import {
+  isNarrow,
+  leaveSendsUnanswered,
+  openNav,
+  shellReady,
+  uniqueName,
+  type ApiClient,
+  type Tenant,
+} from './support';
 
 const RICH = [
   'Plain words with a **bold** claim and a link to https://example.com/a/very/long/path?with=query.',
@@ -83,10 +91,7 @@ test.describe('a populated channel', () => {
   }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await signIn();
-    await page.routeWebSocket(/\/ws$/, (route) => {
-      route.connectToServer();
-      route.onMessage(() => undefined);
-    });
+    await leaveSendsUnanswered(page);
     await page.goto(made.path);
     await ready(page);
     const box = page.getByRole('textbox', { name: /^Message/ });

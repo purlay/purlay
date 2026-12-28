@@ -16,6 +16,7 @@ import {
   cloneIntegrationDatabase,
   type ClonedDatabase,
   type Executor,
+  sql,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
@@ -191,6 +192,169 @@ const sendFrame = (
 };
 
 const events = (client: Client): string[] => client.frames.map((f) => f.event);
+
+/**
+ * A send the socket did not answer in time goes once more over HTTP with the same id (#2628), so the two
+ * may reach the server one after the other or at once. Everything a message can carry is in it: a reply,
+ * with a file, marked important, naming somebody.
+ */
+describe('integration: one message by both doors', () => {
+  /** The room, a root of Alice's, a file of Bob's not sent yet, and his reply ready to go by either door. */
+  interface Reply {
+    room: Awaited<ReturnType<typeof aRoom>>;
+    alice: Client;
+    bob: Client;
+    id: string;
+    root: string;
+    fileId: string;
+    overSocket: () => void;
+    overHttp: () => Promise<Response>;
+  }
+  const aReply = async (): Promise<Reply> => {
+    const room = await aRoom();
+    const alice = await connect(room.alice.cookie);
+    const bob = await connect(room.bob.cookie);
+    await subscribe(alice, room.channelId);
+    await subscribe(bob, room.channelId);
+    const root = sendFrame(alice, room.channelId, 'q');
+    await bob.until((frames) => frames.some((f) => f.event === 'MESSAGE_CREATED'), 'the root');
+    const fileId = messageId(NOW);
+    await db
+      .insertInto('attachments')
+      .values({
+        id: fileId,
+        workspace_id: room.workspaceId,
+        uploader_id: room.bob.id,
+        storage_key: `w/${room.workspaceId}/${fileId}`,
+        file_name: 'log.txt',
+        mime_type: 'text/plain',
+        size_bytes: '3',
+      })
+      .execute();
+    const { username } = await db
+      .selectFrom('users')
+      .select('username')
+      .where('id', '=', room.alice.id)
+      .executeTakeFirstOrThrow();
+    const id = messageId(NOW);
+    const body = {
+      content: `@${username} the log`,
+      parentId: root,
+      attachmentIds: [fileId],
+      priority: 'important',
+    };
+    return {
+      room,
+      alice,
+      bob,
+      id,
+      root,
+      fileId,
+      overSocket: (): void => {
+        bob.send({ id, op: 'MESSAGE_SEND', payload: { channelId: room.channelId, ...body } });
+      },
+      overHttp: async (): Promise<Response> =>
+        await fetch(`${server}/api/channels/${room.channelId}/messages`, {
+          method: 'POST',
+          headers: { cookie: room.bob.cookie, origin, 'content-type': 'application/json' },
+          body: JSON.stringify({ id, ...body }),
+        }),
+    };
+  };
+  const answered = async ({ bob, id }: Reply): Promise<void> => {
+    await bob.until(
+      (frames) => frames.some((f) => (f.event === 'ACK' || f.event === 'ERROR') && f.refId === id),
+      'the answer to the frame',
+    );
+  };
+
+  /** Both doors said yes, and the channel holds one message, its file, and one of everything counted. */
+  const storedOnce = async (reply: Reply, response: Response): Promise<void> => {
+    expect({ ok: response.ok, body: await response.json() }).toMatchObject({
+      ok: true,
+      body: { id: reply.id, priority: 'important', attachments: [{ id: reply.fileId }] },
+    });
+    expect(reply.bob.frames.filter((f) => f.event === 'ERROR')).toEqual([]);
+    const { rows } = await sql<Record<string, number>>`
+      select
+        (select count(*)::int from messages where parent_id = ${reply.root}) as replies,
+        (select thread_reply_count from messages where id = ${reply.root}) as counted,
+        (select count(*)::int from message_attachments where attachment_id = ${reply.fileId}) as files,
+        (select count(*)::int from notifications where message_id = ${reply.id}) as notifications,
+        (select unread_count from channel_members
+          where channel_id = ${reply.room.channelId} and user_id = ${reply.room.alice.id}) as unread
+    `.execute(db);
+    expect(rows).toEqual([{ replies: 1, counted: 1, files: 1, notifications: 1, unread: 1 }]);
+    await reply.alice.close();
+    await reply.bob.close();
+  };
+
+  test('one after the other: the second is answered with the message as it is stored', async () => {
+    const socketFirst = await aReply();
+    socketFirst.overSocket();
+    await answered(socketFirst);
+    await storedOnce(socketFirst, await socketFirst.overHttp());
+
+    const httpFirst = await aReply();
+    const response = await httpFirst.overHttp();
+    httpFirst.overSocket();
+    await answered(httpFirst);
+    await storedOnce(httpFirst, response);
+  });
+
+  /** Resolves once this many sessions of this database wait for a lock. */
+  const waiting = async (count: number): Promise<void> => {
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const { rows } = await sql<{ waiting: number }>`
+        select count(*)::int as waiting from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'
+      `.execute(db);
+      if (rows[0]?.waiting === count) return;
+      if (Date.now() > deadline)
+        throw new Error(`${String(rows[0]?.waiting)} sessions wait, not ${String(count)}`);
+      await Bun.sleep(10);
+    }
+  };
+
+  // The first has written its row and stands still before its commit, held by a lock on its file: the
+  // second arrives in the middle of it, for certain and not by luck.
+  for (const first of ['socket', 'HTTP'] as const)
+    test(`at once, the ${first} first and not committed yet`, async () => {
+      const reply = await aReply();
+      const held = Promise.withResolvers<undefined>();
+      const release = Promise.withResolvers<undefined>();
+      const holder = cloned.db.transaction().execute(async (transaction) => {
+        await transaction
+          .selectFrom('attachments')
+          .select('id')
+          .where('id', '=', reply.fileId)
+          .forUpdate()
+          .execute();
+        held.resolve(undefined);
+        await release.promise;
+      });
+      let response: Promise<Response>;
+      try {
+        await held.promise;
+        if (first === 'socket') {
+          reply.overSocket();
+          await waiting(1);
+          response = reply.overHttp();
+        } else {
+          response = reply.overHttp();
+          await waiting(1);
+          reply.overSocket();
+        }
+        await waiting(2);
+      } finally {
+        release.resolve(undefined);
+        await holder;
+      }
+      await answered(reply);
+      await storedOnce(reply, await response);
+    });
+});
 
 describe('integration: a reply on real sockets', () => {
   test('the room hears the message and the thread, the root’s author hears their own numbers last', async () => {

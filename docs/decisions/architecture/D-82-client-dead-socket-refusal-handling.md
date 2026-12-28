@@ -75,3 +75,18 @@ contract:** a client written against today's number is wrong the day it changes.
 retrying `RATE_LIMITED`:** pacing alone cannot honour a budget that refills with time, and the
 fix for the close is to not cause it. Sustained pacing faster than the budget is still answered
 `RATE_LIMITED`; the retry is what makes that safe.
+
+**Amended 2026-12-28 (#2628): a send without an answer in three seconds goes once more over HTTP.** The heartbeat
+finds a silent socket after 25 to 40 s and reconnects, but a send that had already timed out was left to the
+person's Retry: a dead socket, a lost frame or a lost answer showed *Failed to send* for good, the last one over a
+message that was stored. **Decided:** when `ACK_DEADLINE_MS` is out the row says it failed, as before, and the
+same id is sent once by HTTP behind it. The server keeps one message whichever arrives first, also when both are
+in its transactions at once (D-8, D-33); the answer of either door settles the row, and a refusal over HTTP never
+undoes an ACK. If HTTP finds no server either, the send is one the server never had, and the reconnect sends it
+(`ARCHITECTURE.md` §5.3). Known to be offline, nothing is asked. **Retry** while that request is out waits for its
+answer and sends nothing, for at most the 30 s a write may take (#604). **Delete** gives the request up; one that
+the server has already read is stored and shows in the channel, as a frame already sent did before. The heartbeat's
+own times stay. **Rejected — a longer *Sending*:** the person would wait longer to learn the same. **Rejected —
+closing the socket on an unanswered send:** a server that is only slow would be met with every client reconnecting.
+**Rejected — asking until answered:** a server that stands still would get more to do the longer it stands; this is
+one request a send.

@@ -152,11 +152,35 @@ describe.each(['image.yml', 'restore-rehearsal.yml'])('%s deciding whether to ru
     });
   };
 
-  test('checks a queue entry out with its history, and everything else one commit deep', () => {
-    const checkout = job.steps!.find((candidate) => candidate.uses?.startsWith('actions/checkout'));
-    expect(checkout?.with?.['fetch-depth']).toBe(
-      "${{ github.event_name != 'merge_group' && 1 || 0 }}",
-    );
+  test('reads a queue entry’s files in a clone one commit deep, once the step before has fetched its base', () => {
+    const { root, base, head } = aGroup('docs/OVERVIEW.md');
+    const clone = mkdtempSync(join(tmpdir(), 'queue-clone-'));
+    directories.push(clone);
+    const run = (...command: string[]): void => {
+      const done = Bun.spawnSync(command, {
+        cwd: clone,
+        env: { ...process.env, ...IDENTITY, GROUP_BASE: base },
+      });
+      if (done.exitCode !== 0) throw new Error(done.stderr.toString());
+    };
+    run('git', '-C', root, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    run('git', 'init', '--quiet');
+    run('git', 'remote', 'add', 'origin', `file://${root}`);
+    run('git', 'fetch', '--quiet', '--depth=1', 'origin', head);
+    run('git', 'checkout', '--quiet', 'FETCH_HEAD');
+    const entry = { EVENT: 'merge_group', GROUP_BASE: base, GROUP_HEAD: head };
+    // Without the base the entry counts as touching everything.
+    expect(decide({ root: clone }, entry)).toMatchObject({ status: 0, output: 'relevant=true' });
+
+    const before = job.steps![job.steps!.indexOf(step) - 1]!;
+    expect(before).toMatchObject({
+      if: "github.event_name == 'merge_group'",
+      'timeout-minutes': 3,
+      'continue-on-error': true,
+      env: { GROUP_BASE: '${{ github.event.merge_group.base_sha }}' },
+    });
+    run('bash', '-e', '-c', before.run!);
+    expect(decide({ root: clone }, entry)).toMatchObject({ status: 0, output: 'relevant=false' });
   });
 
   test('skips a queue entry that touches only a document', () => {

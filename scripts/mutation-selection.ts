@@ -7,6 +7,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { builtOn } from './decisions';
 import type { Mutation } from './mutate';
 
 /**
@@ -48,8 +49,8 @@ export const parseShard = (text: string): { index: number; count: number } => {
   return { index, count };
 };
 
-const git = (args: readonly string[]): string => {
-  const done = Bun.spawnSync(['git', ...args], { stderr: 'pipe' });
+const git = (args: readonly string[], directory = '.'): string => {
+  const done = Bun.spawnSync(['git', ...args], { cwd: directory, stderr: 'pipe' });
   if (done.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${done.stderr.toString()}`);
   return done.stdout.toString().trim();
 };
@@ -84,4 +85,45 @@ export const mutationsAt = async (ref: string): Promise<readonly Mutation[]> => 
 };
 
 /** The merge-base of `HEAD` and `base`: what the pull request is measured against, not the base's moving tip. */
-export const mergeBase = (base: string): string => git(['merge-base', 'HEAD', base]);
+export const mergeBase = (base: string, directory?: string): string =>
+  git(['merge-base', 'HEAD', base], directory);
+
+const COMMIT = /^[0-9a-f]{40}$/;
+
+/** How long one fetch may stand still, as long as the checkout may (`merge-queue-workflows.test.ts`). */
+const FETCH_LIMIT_MS = 180_000;
+
+const FETCH_ATTEMPTS = 2;
+
+/** Fetches one commit without its history. Nothing is piped: a helper git leaves behind would hold the pipe open. */
+const fetchOnce = (commit: string, directory: string): boolean =>
+  Bun.spawnSync(['git', 'fetch', '--quiet', '--depth=1', '--no-tags', 'origin', commit], {
+    cwd: directory,
+    stdout: 'ignore',
+    stderr: 'inherit',
+    timeout: FETCH_LIMIT_MS,
+  }).exitCode === 0;
+
+const fetchCommit = (commit: string, directory: string): boolean =>
+  Array.from({ length: FETCH_ATTEMPTS }).some(() => fetchOnce(commit, directory));
+
+/**
+ * The commit `--changed=<ref>` compares with: the merge-base, in a clone that has the history. CI's is one commit deep and
+ * has no merge-base to find, so there the commit itself is named, or `HEAD^` for the one HEAD was built on, and is fetched
+ * alone. What cannot be read is refused, and so is HEAD: compared with itself nothing is changed, and the job would pass
+ * having proved nothing.
+ */
+export const comparedWith = (ref: string, directory = '.'): string => {
+  const inClone = (args: readonly string[]): string => git(args, directory);
+  if (inClone(['rev-parse', '--is-shallow-repository']) !== 'true')
+    return mergeBase(ref, directory);
+  const commit = ref === 'HEAD^' ? builtOn(inClone) : ref;
+  if (!COMMIT.test(commit)) {
+    throw new Error(
+      `a clone without its history compares with a commit or \`HEAD^\`, not \`${ref}\``,
+    );
+  }
+  if (commit === inClone(['rev-parse', 'HEAD'])) throw new Error(`${ref} is HEAD itself`);
+  if (!fetchCommit(commit, directory)) throw new Error(`cannot fetch ${commit}`);
+  return commit;
+};

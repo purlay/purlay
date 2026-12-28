@@ -4,6 +4,7 @@
  *
  * - ids: only those entries.
  * - `--changed=<ref>`: the entries this tree adds or changes since the merge-base with `<ref>`; none is a pass.
+ *   In a clone without its history `<ref>` is the commit itself, or `HEAD^`.
  *   What every pull request that touches the list runs (`ci.yml`'s `mutations-changed`).
  * - `--shard=2/6`: the second of six divisions of the list by area file (the weekly run, `mutations.yml`).
  *   With `--changed`, divides only the changed entries evenly; every entry runs in exactly one shard.
@@ -13,7 +14,7 @@
 import { join } from 'node:path';
 import { acceptable, report, runMutations } from './mutate';
 import { MUTATIONS, MUTATIONS_BY_AREA } from './mutations';
-import { changedIds, mergeBase, mutationsAt, parseShard, shardOf } from './mutation-selection';
+import { changedIds, comparedWith, mutationsAt, parseShard, shardOf } from './mutation-selection';
 
 const flag = (name: string): string | undefined =>
   process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -36,7 +37,7 @@ const limit = timeoutMs();
 
 const select = async (): Promise<readonly (typeof MUTATIONS)[number][]> => {
   if (changedSince !== undefined) {
-    const ids = changedIds(await mutationsAt(mergeBase(changedSince)), MUTATIONS);
+    const ids = changedIds(await mutationsAt(comparedWith(changedSince)), MUTATIONS);
     console.log(
       `added or changed since ${changedSince}: ${ids.length === 0 ? 'none' : ids.join(', ')}`,
     );

@@ -1,7 +1,17 @@
 /** Which mutations a pull request proves, and how the weekly run divides the list (`mutation-selection.ts`). */
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Mutation } from './mutate';
-import { changedIds, mergeBase, mutationsAt, parseShard, shardOf } from './mutation-selection';
+import {
+  changedIds,
+  comparedWith,
+  mergeBase,
+  mutationsAt,
+  parseShard,
+  shardOf,
+} from './mutation-selection';
 import { MUTATIONS, MUTATIONS_BY_AREA } from './mutations';
 
 const entry = (id: string, over: Partial<Mutation> = {}): Mutation => ({
@@ -70,6 +80,89 @@ describe('reading the list at a commit', () => {
       (error: unknown) => error,
     );
     expect(String(failure)).toContain('cannot read the list');
+  });
+});
+
+describe('the commit a change is compared with', () => {
+  const root = mkdtempSync(join(tmpdir(), 'purlay-compared-with-'));
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const git = (directory: string, ...args: string[]): string => {
+    const done = Bun.spawnSync(['git', '-C', directory, ...args], {
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'Fixture',
+        GIT_AUTHOR_EMAIL: 'fixture@example.test',
+        GIT_COMMITTER_NAME: 'Fixture',
+        GIT_COMMITTER_EMAIL: 'fixture@example.test',
+      },
+      stderr: 'pipe',
+    });
+    if (done.exitCode !== 0) throw new Error(done.stderr.toString());
+    return done.stdout.toString().trim();
+  };
+  const commit = (message: string): string => {
+    git(origin, 'commit', '--quiet', '--allow-empty', '-m', message);
+    return git(origin, 'rev-parse', 'HEAD');
+  };
+  const origin = join(root, 'origin');
+  git(root, 'init', '--quiet', '-b', 'main', origin);
+  git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const [first, second, third] = [commit('first'), commit('second'), commit('third')];
+
+  /** What `actions/checkout` makes: one commit of the origin, and nothing before it. */
+  const cloneOf = (wanted: string): string => {
+    const clone = mkdtempSync(join(root, 'clone-'));
+    git(clone, 'init', '--quiet');
+    git(clone, 'remote', 'add', 'origin', `file://${origin}`);
+    git(clone, 'fetch', '--quiet', '--depth=1', 'origin', wanted);
+    git(clone, 'checkout', '--quiet', 'FETCH_HEAD');
+    return clone;
+  };
+
+  test('is the merge-base where the clone has its history', () => {
+    git(origin, 'checkout', '--quiet', '-b', 'change', second);
+    commit('a change');
+    expect(comparedWith('main', origin)).toBe(second);
+    git(origin, 'checkout', '--quiet', 'main');
+  });
+
+  test('is the commit named, or the one HEAD was built on, fetched into a clone that has none', () => {
+    const clone = cloneOf(third);
+    expect(comparedWith('HEAD^', clone)).toBe(second);
+    expect(comparedWith(first, clone)).toBe(first);
+    expect(git(clone, 'cat-file', '-t', first)).toBe('commit');
+    // Neither fetch brought the history.
+    expect(git(clone, 'rev-parse', '--is-shallow-repository')).toBe('true');
+  });
+
+  test.each([
+    ['a branch', 'origin/main', 'compares with a commit or `HEAD^`'],
+    ['nothing', '', 'compares with a commit or `HEAD^`'],
+    ['HEAD itself', third, 'is HEAD itself'],
+    ['what a push that makes its branch says came before', '0'.repeat(40), 'cannot fetch'],
+  ])('is refused when it is %s', (_what, ref, why) => {
+    const clone = cloneOf(third);
+    expect(() => comparedWith(ref, clone)).toThrow(why);
+  });
+
+  test('is refused when HEAD is the first commit there is', () => {
+    const clone = cloneOf(first);
+    expect(() => comparedWith('HEAD^', clone)).toThrow('compares with a commit or `HEAD^`');
+  });
+
+  test('is refused when no fetch reaches the origin', () => {
+    const clone = cloneOf(third);
+    const away = `${origin}-away`;
+    renameSync(origin, away);
+    try {
+      expect(() => comparedWith(second, clone)).toThrow(`cannot fetch ${second}`);
+    } finally {
+      renameSync(away, origin);
+    }
   });
 });
 

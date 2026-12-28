@@ -735,7 +735,7 @@ describe('a toast taken away with the focus in it, by whoever said it (#2499)', 
       <Button
         onClick={() => {
           const id = show({ message: 'Read elsewhere', actionLabel: 'Open', onAction: mock() });
-          take = () => {
+          take = (): void => {
             dismiss(id);
           };
         }}

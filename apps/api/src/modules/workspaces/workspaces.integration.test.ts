@@ -100,6 +100,54 @@ describe('integration: tombstones are not listed', () => {
     });
   });
 
+  test('people who joined at the same moment keep one order, by their id', async () => {
+    await withRollback(async (db) => {
+      const owner = await aUserRow(db, 'owner');
+      const workspace = await aWorkspaceOf(db, owner.userId, 'Members');
+      const ids: string[] = [];
+      for (const name of ['a', 'b', 'c', 'd', 'e']) ids.push((await aUserRow(db, name)).userId);
+      // Stored from the last id to the first, so the order the rows lie in is not the one asked for.
+      for (const id of [...ids].sort().reverse()) {
+        await db
+          .insertInto('workspace_members')
+          .values({ workspace_id: workspace.id, user_id: id, role: 'member', joined_at: DELETED })
+          .execute();
+      }
+      const context = await requireWorkspaceMembership(db, owner.userId, workspace.id);
+
+      expect((await membersIn(db, context, NOW)).map((m) => m.user.id)).toEqual([
+        ...[...ids].sort(),
+        // The owner joined later.
+        owner.userId,
+      ]);
+    });
+  });
+
+  test('workspaces joined at the same moment keep one order, by their id', async () => {
+    await withRollback(async (db) => {
+      const user = await aUserRow(db, 'member');
+      const ids: string[] = [];
+      for (const name of ['a', 'b', 'c', 'd', 'e']) {
+        const made = await db
+          .insertInto('workspaces')
+          .values({ name, slug: aUniqueSlug('ws') })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        ids.push(made.id);
+      }
+      for (const id of [...ids].sort().reverse()) {
+        await db
+          .insertInto('workspace_members')
+          .values({ workspace_id: id, user_id: user.userId, role: 'member', joined_at: DELETED })
+          .execute();
+      }
+
+      expect((await membershipsOf(db, clock, user.userId)).map((m) => m.workspace.id)).toEqual(
+        [...ids].sort(),
+      );
+    });
+  });
+
   test('a deleted user has no /me', async () => {
     await withRollback(async (db) => {
       const user = await aUserRow(db, 'leaving');

@@ -14,6 +14,7 @@ import { useApi } from '../../../data/api-provider';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
@@ -40,7 +41,7 @@ const Version = ({
       asked.current = true;
       box.current?.querySelector<HTMLElement>('[data-answer="cancel"]')?.focus();
     } else if (asked.current) {
-      box.current?.querySelector<HTMLElement>('[data-ask="remove"]')?.focus();
+      focusOnArrival(box.current?.querySelector<HTMLElement>('[data-ask="remove"]'));
       asked.current = false;
     }
   }, [asking]);
@@ -143,7 +144,7 @@ const History = ({
     }
     await reread();
     // The row the person was on is gone: their place is the history's top, never the page.
-    now.current?.focus();
+    focusOnArrival(now.current);
     return true;
   };
 

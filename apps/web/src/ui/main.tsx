@@ -14,6 +14,7 @@
  * mounts afterwards claims focus itself.
  */
 import { createContext, useContext, useEffect, useRef } from 'react';
+import { askForFocus } from './ask-for-focus';
 import { cn } from './cn';
 
 /** The id the skip link and the router address. */
@@ -72,12 +73,14 @@ export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void =
   pageKeepsFocusAt = keepsField || fieldAsked ? null : window.location.pathname;
   if (main === null) return;
   if (kept !== null && kept === window.location.pathname) return;
-  const current = document.activeElement;
-  if (current !== null && current !== main && main.contains(current)) {
-    // A heading the new page put focus on says what was opened, and opens no keyboard: it keeps it in any window (#2367).
-    if (keepsField || fieldAsked || current.hasAttribute(KEEPS_FOCUS)) return;
-  }
-  main.focus();
+  askForFocus(main, () => {
+    const current = document.activeElement;
+    if (current !== null && current !== main && main.contains(current)) {
+      // A heading the new page put focus on says what was opened, and opens no keyboard: it keeps it in any window (#2367).
+      if (keepsField || fieldAsked || current.hasAttribute(KEEPS_FOCUS)) return;
+    }
+    main.focus();
+  });
 };
 
 export const Main = ({

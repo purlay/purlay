@@ -9,6 +9,7 @@ import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Icon } from '../../../components/icon';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
@@ -362,7 +363,7 @@ const ChannelOutgoingWebhooks = ({
   const [fields, setFields] = useState<Readonly<Record<string, string>>>({});
   const secretHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (created !== null) secretHeading.current?.focus();
+    if (created !== null) focusOnArrival(secretHeading.current);
   }, [created]);
   const query = useQuery({
     queryKey: ['outgoing-webhooks', channelId],

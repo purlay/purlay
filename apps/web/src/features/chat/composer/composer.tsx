@@ -58,6 +58,7 @@ import { isApiError } from '../../../data/errors';
 import { useRunsIfAny, useSession } from '../../session/session';
 import { lastOwnMessage, useEditing } from '../messages/editing';
 import { cn } from '../../../ui/cn';
+import { askForFocus } from '../../../ui/ask-for-focus';
 import { lateFocus } from '../../../ui/focus-home';
 import { pageKeepsFocus } from '../../../ui/main';
 import { IconButton } from '../../../ui/icon-button';
@@ -299,7 +300,10 @@ const Inner = ({
   // The whole box may be late as well: the channel's list was still loading when the navigation gave the page the focus.
   const [cameLate] = useState(pageKeepsFocus);
   useEffect(() => {
-    if (autoFocus && !cameLate) field.current?.focus();
+    if (autoFocus && !cameLate)
+      askForFocus(card.current, () => {
+        field.current?.focus();
+      });
   }, [autoFocus, cameLate]);
 
   useEffect(() => {
@@ -1169,7 +1173,10 @@ const Inner = ({
                       setRichReady(true);
                       const queued = pendingLink.current;
                       const editor = richField.current;
-                      if (autoFocus && !sourceMode && mayFocusLate()) editor?.focus();
+                      if (autoFocus && !sourceMode && mayFocusLate())
+                        askForFocus(card.current, () => {
+                          editor?.focus();
+                        });
                       const formats = pendingFormats.current;
                       pendingFormats.current = [];
                       if (editor !== null && !sourceMode)

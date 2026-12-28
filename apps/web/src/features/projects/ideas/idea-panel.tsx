@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { KEEPS_FOCUS } from '../../../ui/main';
 import { useReducedMotion } from '../../../ui/reduced-motion';
@@ -138,7 +139,7 @@ export const IdeaPanel = ({
   // The title takes the focus once it is drawn: at once from the list, after its read when the address opened it.
   const shown = idea !== undefined;
   useEffect(() => {
-    if (shown) heading.current?.focus({ preventScroll: true });
+    if (shown) focusOnArrival(heading.current, { preventScroll: true });
   }, [ideaId, shown]);
 
   // Y, S or H pressed on the screen: the bar opens on that choice (and puts the focus in its reason).

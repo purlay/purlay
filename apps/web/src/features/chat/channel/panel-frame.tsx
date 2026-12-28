@@ -10,6 +10,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { Icon, type GlyphName } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { IconButton } from '../../../ui/icon-button';
 import { GlyphEmptyState } from '../../../ui/states';
 import { useSidePanel } from './side-panel';
@@ -34,7 +35,7 @@ export const usePanelFocus = (fetching: boolean, landed: number): PanelFocus => 
   const waiting = useRef(false);
 
   useEffect(() => {
-    headingRef.current?.focus();
+    focusOnArrival(headingRef.current);
   }, []);
 
   useEffect(() => {

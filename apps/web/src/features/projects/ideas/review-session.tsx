@@ -21,6 +21,7 @@ import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { announce } from '../../../ui/announcer';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { useReducedMotion } from '../../../ui/reduced-motion';
@@ -318,7 +319,7 @@ const ReviewCard = ({
   useEffect(() => {
     if (!shown) return;
     markSeen.current(ideaId);
-    heading.current?.focus({ preventScroll: true });
+    focusOnArrival(heading.current, { preventScroll: true });
     announce('polite', said.current);
   }, [ideaId, shown]);
 

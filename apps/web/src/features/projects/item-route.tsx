@@ -21,6 +21,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { PanelWaiting } from './parts/panel-waiting';
 import { workButtonClasses } from './parts/work-button';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { PageTitle } from '../../ui/page-head';
 import { WorkPage } from './parts/work-page';
 import { WorkError } from './parts/work-states';
@@ -54,7 +55,7 @@ const ItemRoute = ({
   // A failure takes the focus the waiting panel held on a phone, so the keyboard starts on the page that says it (WCAG 2.4.3).
   const failedTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (item.isError) failedTitle.current?.focus();
+    if (item.isError) focusOnArrival(failedTitle.current);
   }, [item.isError]);
   const leave = useCallback((): void => {
     navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });

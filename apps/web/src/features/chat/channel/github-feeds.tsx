@@ -22,6 +22,7 @@ import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
@@ -52,7 +53,7 @@ const Setup = ({
   const heading = useRef<HTMLHeadingElement>(null);
   // The person's attention goes where the secret is, the one time it can be read.
   useEffect(() => {
-    heading.current?.focus();
+    focusOnArrival(heading.current);
   }, []);
   const copy = (text: string): void => {
     copyText(text);
@@ -124,7 +125,7 @@ const Feed = ({
       asked.current = asking;
       box.current?.querySelector<HTMLElement>('[data-answer="cancel"]')?.focus();
     } else if (asked.current !== null) {
-      box.current?.querySelector<HTMLElement>(`[data-ask="${asked.current}"]`)?.focus();
+      focusOnArrival(box.current?.querySelector<HTMLElement>(`[data-ask="${asked.current}"]`));
       asked.current = null;
     }
   }, [asking]);

@@ -19,6 +19,7 @@ import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { askForFocus, focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
@@ -92,7 +93,7 @@ const Declare = ({
             // Declared, the form goes: the heading. Refused, the button was disabled while busy and
             // lost focus: back to it, to try again.
             if (declared) onDeclared();
-            else button.focus();
+            else focusOnArrival(button);
           });
         }}
       >
@@ -354,7 +355,9 @@ const IncidentPanelView = ({
         ? 'none'
         : 'open';
   useEffect(() => {
-    if (document.activeElement === document.body) focus.headingRef.current?.focus();
+    askForFocus(focus.headingRef.current, () => {
+      if (document.activeElement === document.body) focus.headingRef.current?.focus();
+    });
   }, [kind, focus.headingRef]);
 
   let body: React.JSX.Element;
@@ -399,7 +402,12 @@ const IncidentPanelView = ({
           </p>
         )}
         {member && (
-          <Declare actions={actions} onDeclared={() => focus.headingRef.current?.focus()} />
+          <Declare
+            actions={actions}
+            onDeclared={() => {
+              focusOnArrival(focus.headingRef.current);
+            }}
+          />
         )}
         {current !== null && (
           <>
@@ -422,7 +430,9 @@ const IncidentPanelView = ({
           <Controls
             incident={current}
             actions={actions}
-            onResolved={() => focus.headingRef.current?.focus()}
+            onResolved={() => {
+              focusOnArrival(focus.headingRef.current);
+            }}
           />
         )}
         <Responders channelId={channel.id} incident={current} actions={actions} member={member} />

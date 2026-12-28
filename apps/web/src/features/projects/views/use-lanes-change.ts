@@ -12,6 +12,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { SAVED_VIEW_HIDDEN_LANES_MAX } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { groupingLaneKeys, type BoardGrouping, type BoardLane } from './board-lanes';
 import type { ProjectWork, WorkActions } from './project-views';
@@ -118,7 +119,7 @@ export const useLanesChange = ({
       control.current ??
       focusTarget(columnElements.current.values().next().value) ??
       noLanes.current;
-    target?.focus({ preventScroll: true });
+    focusOnArrival(target, { preventScroll: true });
     target?.scrollIntoView({
       block: 'nearest',
       inline: 'nearest',

@@ -34,6 +34,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { isModuleMatch } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { IconButton } from '../../ui/icon-button';
+import { forgetWaiting, giveToWaiting } from '../../ui/ask-for-focus';
 import { MAIN_ID, takeFocus } from '../../ui/main';
 import { NarrowPortContext, useNarrow } from './narrow';
 
@@ -166,9 +167,12 @@ export const NavProvider = ({
 export const returnFocus = (nav: Nav): void => {
   if (nav.arrived.current) {
     nav.arrived.current = false;
+    // The page came while the overlay was still open over it: a field of its own has asked, and goes first.
+    giveToWaiting();
     takeFocus(document.getElementById(MAIN_ID), false);
     return;
   }
+  forgetWaiting();
   nav.toggle.current?.focus();
 };
 

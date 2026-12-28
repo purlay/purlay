@@ -6,10 +6,14 @@
  * an editor that arrives takes it only if the person is where they were when it was asked for (`lateFocus`), and so does a field
  * whose value was refused (`focusStays`).
  */
+import { forgetWaiting, giveToWaiting } from './ask-for-focus';
 import { MAIN_ID, pageKeepsFocus } from './main';
 
 /** Where each open dialog sends the focus as it closes, for the dialog it hands on to. */
 const homes = new WeakMap<Element, () => boolean>();
+
+/** Still drawn, and gone in a moment with whatever had the focus in it. */
+const CLOSING_LAYER = ':is([role="menu"], [role="dialog"])[data-state="closed"]';
 
 /** Nothing on the page has the focus: what had it has gone or was disabled (a busy button), or nothing had. */
 export const isNowhere = (active: Element | null = document.activeElement): boolean =>
@@ -40,23 +44,32 @@ export const openerOf = (active: Element | null): HTMLElement | null => {
  * Gives the focus back once what opened over `active` closes; made as it is drawn, called as it closes. To `active` itself if it
  * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener; to neither where the focus
  * has gone on by itself. Opened from a dialog that is closing, it goes where that dialog would have sent it: what was pressed
- * there goes with it. Says whether the focus is somewhere.
+ * there goes with it. With nobody to give it to (nothing had it, or the page itself), it goes to what came meanwhile and asked
+ * for it (`askForFocus`). Says whether the focus is somewhere.
  */
 export const focusHome = (active: Element | null): (() => boolean) => {
   const closing = active?.closest('[role="dialog"][data-state="closed"]') ?? null;
   const handedOn = closing === null ? undefined : homes.get(closing);
   if (handedOn !== undefined) return handedOn;
   const opener = openerOf(active);
-  return () => {
-    if (!isNowhere()) return true;
-    if (opener === null || !(active instanceof HTMLElement)) return false;
-    return [active, opener].some((home) => {
-      // A menu on its way out is still drawn while it fades.
-      if (home.closest('[role="menu"][data-state="closed"]') !== null) return false;
+  const places = opener === null || !(active instanceof HTMLElement) ? [] : [active, opener];
+  const giveBack = (): boolean =>
+    places.some((home) => {
+      // A menu or a sidebar on its way out is still drawn while it fades.
+      if (home.closest(CLOSING_LAYER) !== null) return false;
       // One that has gone, is hidden or inert ignores the call.
       home.focus();
       return home.contains(document.activeElement);
     });
+  return () => {
+    if (!isNowhere()) return true;
+    // The page itself is nobody's place: what has come into it goes first.
+    if (opener?.id !== MAIN_ID && giveBack()) {
+      forgetWaiting();
+      return true;
+    }
+    giveToWaiting();
+    return !isNowhere() || giveBack();
   };
 };
 

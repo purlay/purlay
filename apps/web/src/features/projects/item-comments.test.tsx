@@ -17,11 +17,13 @@ import { createActions } from '../../data/actions';
 import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { anApi } from '../../testing/fake-api';
 import { memoryStorage } from '../../testing/fakes';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
+import { giveToWaiting } from '../../ui/ask-for-focus';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
 import { forgetUnsavedCommentDrafts } from './comment-drafts';
@@ -114,6 +116,49 @@ describe('the comment composer', () => {
     await fast.keyboard('{Enter}');
     await settle();
     expect(sent).toEqual([`Merhaba <@${CAGLA.id}> şuna bakar mısınız?`]);
+    await clearToasts();
+  });
+
+  test('the answer to a comment takes no focus from a window opened while it was on its way', async () => {
+    const answer = Promise.withResolvers<never>();
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+          <ItemComments
+            itemId={ITEM}
+            members={MEMBERS}
+            people={[]}
+            created={null}
+            archived={false}
+          />
+          <WorkToaster />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+          createComment: async () => await answer.promise,
+        }),
+      },
+    );
+    await settle();
+    const user = person();
+    const box = view.getByRole('combobox', { name: 'Comment' });
+    await user.type(box, 'Hello');
+    await user.keyboard('{Enter}');
+    const over = document.body.appendChild(document.createElement('div'));
+    over.setAttribute('role', 'dialog');
+    over.dataset['state'] = 'open';
+    const field = over.appendChild(document.createElement('input'));
+    field.focus();
+    await act(async () => {
+      answer.reject(new Error('stop here'));
+      await settle();
+    });
+    expectFocusOn(field);
+    over.remove();
+    act(giveToWaiting);
+    expectFocusOn(box);
     await clearToasts();
   });
 });

@@ -22,6 +22,7 @@ import { itemKeyOf } from '@purlay/types';
 import { codeOf, failureKey } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
+import { askForFocus } from '../../ui/ask-for-focus';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { Skeleton } from '../../ui/skeleton';
@@ -136,7 +137,9 @@ const ItemPanel = ({
     // A List field holds it when the panel's code came after the person went on to type there: a cell's field a double-click's
     // second press opened (#2014), or the add line opened right after the click (#2039). Taken, the field would save the words
     // typed so far and the rest would fall to the panel's keys.
-    if (!typingInList()) heading.current?.focus({ preventScroll: true });
+    askForFocus(heading.current, () => {
+      if (!typingInList()) heading.current?.focus({ preventScroll: true });
+    });
     edits.forgetConflict();
     refusal.unsay();
   }, [itemId]);

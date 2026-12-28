@@ -10,6 +10,7 @@ import {
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { systemClock } from '../../system-clock';
+import { focusOnArrival } from '../../ui/ask-for-focus';
 import { Avatar } from '../../ui/avatar';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
@@ -306,7 +307,7 @@ const GuestRow = ({
     const button = restore.current;
     restore.current = null;
     if (button.disabled) recoverFocus();
-    else button.focus();
+    else focusOnArrival(button);
   }, [editing, recoverFocus]);
   const run = async (input: UpdateGuestAccessRequest | null | 'convert'): Promise<void> => {
     if (pending.current || blocked) return;
@@ -513,7 +514,7 @@ export const GuestAdministration = (): React.JSX.Element => {
   const search = useRef<HTMLInputElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const directory = useGuestDirectory(() => {
-    search.current?.focus();
+    focusOnArrival(search.current);
   });
   const { list } = directory;
   const [query, setQuery] = useState('');
@@ -590,7 +591,7 @@ export const GuestAdministration = (): React.JSX.Element => {
                 blocked={list.isError || list.isFetching}
                 directory={directory}
                 recoverFocus={() => {
-                  (retry.current ?? search.current)?.focus();
+                  focusOnArrival(retry.current ?? search.current);
                 }}
               />
             ))}

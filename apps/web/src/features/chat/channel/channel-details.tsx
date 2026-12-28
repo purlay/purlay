@@ -30,6 +30,7 @@ import { useChannelMembers, useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
@@ -307,7 +308,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
       asked.current = asking;
       list.current?.querySelector<HTMLElement>('[data-answer="cancel"]')?.focus();
     } else if (asked.current !== null) {
-      list.current?.querySelector<HTMLElement>(`[data-remove="${asked.current}"]`)?.focus();
+      focusOnArrival(list.current?.querySelector<HTMLElement>(`[data-remove="${asked.current}"]`));
       asked.current = null;
     }
   }, [asking]);
@@ -532,7 +533,7 @@ const Farewell = ({ channel }: { readonly channel: Channel }): React.JSX.Element
       asked.current = asking;
       box.current?.querySelector<HTMLElement>('[data-answer="cancel"]')?.focus();
     } else if (asked.current !== null) {
-      box.current?.querySelector<HTMLElement>(`[data-ask="${asked.current}"]`)?.focus();
+      focusOnArrival(box.current?.querySelector<HTMLElement>(`[data-ask="${asked.current}"]`));
       asked.current = null;
     }
   }, [asking]);

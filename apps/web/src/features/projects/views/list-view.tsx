@@ -22,6 +22,7 @@ import {
 import { Icon } from '../../../components/icon';
 import { useProjectsApi } from '../projects-api';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
 import { IconButton } from '../../../ui/icon-button';
@@ -109,8 +110,8 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
       setBusy(false);
       if (saved) onDone();
       // Save was disabled while it asked, so focus is put back where the reason is.
-      else if (named[0] === 'body') bodyField.current?.focus();
-      else titleField.current?.focus();
+      else if (named[0] === 'body') focusOnArrival(bodyField.current);
+      else focusOnArrival(titleField.current);
     });
   };
 
@@ -301,7 +302,7 @@ const Row = ({
     }
     if (!giveFocusBack.current) return;
     giveFocusBack.current = false;
-    row.current?.focus();
+    focusOnArrival(row.current);
   }, [editing]);
   const member =
     item.assigneeId === null

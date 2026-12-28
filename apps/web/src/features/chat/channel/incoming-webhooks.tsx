@@ -17,6 +17,7 @@ import { isApiError, isUnconfirmedMutation } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
@@ -45,7 +46,7 @@ const Setup = ({
   const heading = useRef<HTMLHeadingElement>(null);
   // The person's attention goes where the secret is, the one time it can be read.
   useEffect(() => {
-    heading.current?.focus();
+    focusOnArrival(heading.current);
   }, []);
   const address = addressOf(created);
   const copy = (text: string): void => {
@@ -154,7 +155,7 @@ const Hook = ({
       asked.current = true;
       box.current?.querySelector<HTMLElement>('[data-answer="cancel"]')?.focus();
     } else if (asked.current) {
-      box.current?.querySelector<HTMLElement>('[data-ask="revoke"]')?.focus();
+      focusOnArrival(box.current?.querySelector<HTMLElement>('[data-ask="revoke"]'));
       asked.current = false;
     }
   }, [asking]);

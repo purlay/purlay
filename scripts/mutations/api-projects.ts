@@ -1498,6 +1498,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/trash-empty.integration.test.ts'],
   },
   {
+    id: 'projects-trash-emptied-short-of-its-end',
+    why: 'a trash is said to be emptied with items left in it, when somebody else took a whole batch at that moment (D-508)',
+    file: 'apps/api/src/features/projects/trash-empty.ts',
+    find: 'if (ended === null) return { items };',
+    replace: 'if (ended === null || ended === 0) return { items };',
+    tests: ['apps/api/src/features/projects/http/trash.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-trash-holds-a-neighbour-late',
     why: 'a project is late for an item in another’s trash (D-508)',
     file: 'apps/api/src/features/projects/overview-why.ts',

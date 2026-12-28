@@ -46,7 +46,8 @@ import {
 import { projectsModule } from '../module';
 import { deleteProject } from '../projects';
 import { deleteWorkItem } from '../trash';
-import { purgeDeletion, purgeTrash } from '../trash-purge';
+import { emptyTrash } from '../trash-empty';
+import { purgeDeletion, PURGE_BATCH_ITEMS, purgeTrash } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
 import { createWorkItem, updateWorkItem } from '../work-items';
 
@@ -168,6 +169,26 @@ const theClock = (world: World): Writer =>
       `${String(await purgeTrash(transaction, PAST_ITS_DAYS, world.workspaceId))} purged`,
   );
 
+/** The owner empties the project's trash, a transaction a batch. */
+const emptying =
+  (world: World): Writer =>
+  async () => {
+    const inTransaction = atomicallyOn(cloned.db);
+    const context = await inTransaction(
+      async (transaction) =>
+        await requireWorkspaceMembership(
+          transaction,
+          person(world, 'oz').userId,
+          world.workspaceId,
+        ),
+    );
+    const { items } = await emptyTrash(inTransaction, nextClock(), context, permissions, {
+      projectId: world.project.id,
+      through: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    });
+    return `${String(items)} emptied`;
+  };
+
 const deleting = (world: World, itemId: string): Writer =>
   writer(world, async (transaction, context) => {
     await deleteWorkItem(transaction, nextClock(), context, permissions, itemId, noInbox);
@@ -262,6 +283,19 @@ describe('integration: two at once over one deletion', () => {
       second: GONE,
     });
     expect(await standing(world)).toEqual([1, 1]);
+  });
+});
+
+describe('integration: a trash emptied while somebody else takes a whole batch of it', () => {
+  test('goes on to what is left', async () => {
+    const world = await aWorld(cloned.db);
+    await fillTheTrash(world, PURGE_BATCH_ITEMS + 7, world.project.id);
+    expect(await inTurn(theClock(world), emptying(world))).toEqual({
+      queued: true,
+      first: `${String(PURGE_BATCH_ITEMS)} purged`,
+      second: '7 emptied',
+    });
+    expect(await standing(world)).toEqual([0, 0]);
   });
 });
 

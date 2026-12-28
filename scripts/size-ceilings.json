@@ -579,9 +579,6 @@
     "apps/api/src/testing/push-crash-child.ts": {
       "waits": [1]
     },
-    "apps/web/e2e/about.e2e.ts": {
-      "bounds": [2]
-    },
     "apps/web/e2e/background-alerts.e2e.ts": {
       "waits": [2]
     },

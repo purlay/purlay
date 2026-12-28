@@ -9,6 +9,68 @@ import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { openSettings, RELEASE_NOTES_SEEN_KEY, RUNNING_VERSION } from './support';
 
+/** A confetti run as the page saw it: a runner that looks late cannot time it, nor read it once it is gone (#2542). */
+interface ConfettiRun {
+  /** The layer each time it went up, as it was then. */
+  readonly up: {
+    readonly pieces: number;
+    /** When the last piece lands, by the animations' own times, from the throw (ms). */
+    readonly lastLandsMs: number;
+    readonly hidden: string | null;
+    readonly pointer: string;
+    readonly layer: number;
+    /** The window's own layer; none where no window was up. */
+    readonly window: number | null;
+  }[];
+  /** How many pieces had landed when it was removed, each time. */
+  readonly gone: number[];
+}
+
+declare global {
+  interface Window {
+    confettiRun?: ConfettiRun;
+  }
+}
+
+/** Run in the page before its own scripts: notes the confetti's layer coming and going, and its pieces landing. */
+const watchConfetti = (): void => {
+  const run: ConfettiRun = { up: [], gone: [] };
+  window.confettiRun = run;
+  let shown = false;
+  let landed = 0;
+  // Heard on the way down, so before the product's own listener takes the layer away on the last one.
+  document.addEventListener(
+    'animationend',
+    (event) => {
+      const piece = event.target as Element;
+      if (piece.parentElement?.getAttribute('data-testid') === 'confetti') landed += 1;
+    },
+    true,
+  );
+  new MutationObserver(() => {
+    const show = document.querySelector('[data-testid="confetti"]');
+    if ((show !== null) === shown) return;
+    shown = show !== null;
+    if (show === null) {
+      run.gone.push(landed);
+      return;
+    }
+    const dialog = document.querySelector('[role="dialog"]');
+    const style = getComputedStyle(show);
+    const ends = show
+      .getAnimations({ subtree: true })
+      .map((each) => Number(each.effect?.getComputedTiming().endTime));
+    run.up.push({
+      pieces: show.childElementCount,
+      lastLandsMs: Math.max(...ends),
+      hidden: show.getAttribute('aria-hidden'),
+      pointer: style.pointerEvents,
+      layer: Number(style.zIndex),
+      window: dialog === null ? null : Number(getComputedStyle(dialog).zIndex),
+    });
+  }).observe(document, { childList: true, subtree: true });
+};
+
 test.describe('About', () => {
   test('names the version the server runs and the newest release, and says one is newer @look', async ({
     page,
@@ -113,35 +175,34 @@ test.describe('the release notes with motion allowed (D-261)', () => {
         window.localStorage.removeItem(key);
       }
     }, RELEASE_NOTES_SEEN_KEY);
+    await page.addInitScript(watchConfetti);
     await signIn();
     await page.goto(`/w/${tenant.slug}`);
     const dialog = page.getByRole('dialog', { name: `What’s new in Purlay ${RUNNING_VERSION}` });
     await expect(dialog).toBeVisible();
-    const show = page.getByTestId('confetti');
-    await expect(show).toBeAttached();
-    // Measured in the page, as the suite's other timings are: its own clock, not the test runner's.
-    const shown = await page.evaluate(() => performance.now());
-    // Hidden from a screen reader and out of the pointer's way: a flourish, never information, never in the way.
-    await expect(show).toHaveAttribute('aria-hidden', 'true');
-    expect(await show.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe('none');
-    // Over the window, not behind it: its layer is above the dialog's.
-    const layers = await page.evaluate(() => {
-      const z = (selector: string): number => {
-        const element = document.querySelector(selector);
-        if (element === null) throw new Error(`nothing matches ${selector}`);
-        return Number(getComputedStyle(element).zIndex);
-      };
-      return { show: z('[data-testid="confetti"]'), dialog: z('[role="dialog"]') };
-    });
-    expect(layers.show).toBeGreaterThan(Number.isNaN(layers.dialog) ? 0 : layers.dialog);
     // axe reads what is painted: a piece over text is a contrast it measures, and it moves. The show is
     // hidden from assistive technology, so the contract is that the page is clean once it is over — the run ends
     // by itself, and the layer removes itself — with the window still open under it.
-    await expect(show).toHaveCount(0, { timeout: 10_000 });
+    await expect
+      .poll(() => page.evaluate(() => window.confettiRun?.gone.length), { timeout: 10_000 })
+      .toBe(1);
+    await expect(page.getByTestId('confetti')).toHaveCount(0);
+    const run = await page.evaluate(() => window.confettiRun);
     // One run of a few seconds, then gone — not a chain, not a loop.
-    const lasted = (await page.evaluate(() => performance.now())) - shown;
-    expect(lasted).toBeGreaterThan(2_500);
-    expect(lasted).toBeLessThan(7_000);
+    expect(run?.up).toHaveLength(1);
+    const [up, gone] = [run?.up[0], run?.gone[0]];
+    if (up === undefined || gone === undefined) throw new Error('the confetti was not seen');
+    expect(up.lastLandsMs).toBeGreaterThan(2_500);
+    expect(up.lastLandsMs).toBeLessThan(7_000);
+    // It stays until the last piece has landed.
+    expect(up.pieces).toBeGreaterThan(0);
+    expect(gone).toBe(up.pieces);
+    // Hidden from a screen reader and out of the pointer's way: a flourish, never information, never in the way.
+    expect(up.hidden).toBe('true');
+    expect(up.pointer).toBe('none');
+    // Over the window, not behind it: its layer is above the dialog's.
+    if (up.window === null) throw new Error('the confetti went up with no window under it');
+    expect(up.layer).toBeGreaterThan(Number.isNaN(up.window) ? 0 : up.window);
     await expect(dialog).toBeVisible();
     // The window and what greets it are the subject here; the feed behind a modal is audited by its own tests.
     await expectNoAxe(dialog);

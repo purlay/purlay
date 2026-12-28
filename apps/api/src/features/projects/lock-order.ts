@@ -3,8 +3,13 @@
  * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500). Restated
  * for three levels (D-366, design §6.11):
  *
- * 0. a person's assignment lock (`isAssignable`), for whoever a write gives an item or a project to;
- * 1. the workspace's row (a make, a move, a project's delete, a parent change, a project's new key: `lockWorkspace`);
+ * 0. the workspace's row, before anybody a write names and anything it writes (`modules/auth/person-locks.ts` 4): every write
+ *    holds it for key share from its first statement (`atomicallyIn`), and what is done with no session takes it the same way
+ *    (`holdWorkspace`: the departure sweep, the purge of the trash, an item's GitHub issue); a make, a move, a project's delete,
+ *    a parent change and a project's new key then lock it for no key update (`lockWorkspace`), which waits for no key share. An
+ *    erasure, a member's removal and the workspace's deletion hold it for update, so each is before such a write or after it,
+ *    and never meets it over the person, an item of theirs or a project they lead;
+ * 1. a person's assignment lock and their row (`isAssignable`), for whoever a write gives an item or a project to;
  * 2. projects, by id (a project's delete and change take their own; a make and a move into a project take it to number the
  *    item, design §6.26; the departure sweep and the erasure hook take those the person led);
  * 3. work items, deepest first: those at level 3, then 2, then 1, each level by id (the items of a project's delete, a branch on
@@ -15,7 +20,8 @@
  * 5. a project's recorded week (`events.ts`, D-375): a transaction-level advisory lock on the project, taken last of all, after
  *    every row the write holds, by a write that records what it did to the project's health or dates, and by the daily date
  *    check, which holds no row. After it a writer asks only for the key share its line's keys take of the project, the
- *    workspace and the person (an insert's foreign keys), which only a delete of one of them conflicts with; a project's delete
+ *    workspace and the person (an insert's foreign keys): only a delete of the project and an erasure of the person conflict
+ *    with it, and the writer already holds the project or its items, and the workspace the erasure waits for; a project's delete
  *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
  *    id, as the date check takes them.
  *
@@ -34,8 +40,8 @@
  * pass (`everyItem`), so it and a purge take turns and never wait in a circle.
  *
  * A request of many items (`many/`, D-511) holds what the items' own writes would, a level at a time, each level in one statement,
- * and judges nothing before the last of them. A change of many: the people it names (level 0); the workspace's row if an item gets
- * another parent; every project of the items and of the say, in one strength, the strongest a change of it asks; the items named,
+ * and judges nothing before the last of them. A change of many: the workspace's row, locked if an item gets
+ * another parent (level 0); the people it names (level 1); every project of the items and of the say, in one strength, the strongest a change of it asks; the items named,
  * the branches of those that move, the parents they go under or reopen under, for update, deepest first; the links of those that
  * finish or reopen; the labels, the fields and their options; the statuses with a hard limit, by id; the logs. A delete of many:
  * the workspace's row if an item is in no project, the projects, every branch in one pass, the logs. A restore of many: the
@@ -55,7 +61,7 @@
  * A project's own fields and their options (`fields.ts`, D-457) are written as its labels are: the project's row held for no key
  * update, at level 2, then the field's row, then an option's; a delete takes the values off every item by the database's keys,
  * after it, without locking the items. An item's values (`item-fields.ts`) are changed with the item: a person a value names is
- * checked at level 0 with the assignee, every person by id, from a lockless read of the named fields' kinds; after the item, the
+ * checked at level 1 with the assignee, every person by id, from a lockless read of the named fields' kinds; after the item, the
  * fields and the options named are held for key share (level 4), then the item's value rows, taken off before the item's own row
  * moves to another project and put on after it.
  *
@@ -68,7 +74,7 @@
  * items, and the person's lock keeps any other placement write out; so the spread waits on no item and nothing that holds an
  * item waits on it in a circle.
  *
- * A link between two items (`links.ts`, plan G2, design §6.12, §6.29) is written, or removed, under the workspace's row (level 1),
+ * A link between two items (`links.ts`, plan G2, design §6.12, §6.29) is written, or removed, under the workspace's row (level 0),
  * which serialises every walk of the wait graph and every count of the links' limits; then the one or two projects of its items
  * by id, held for share (level 2), so neither is archived or deleted under it; then its two items for key share, deepest first and
  * then by id (level 3); the link's row last, by the statement that writes it (level 4). A parent change runs the same walk under
@@ -286,7 +292,7 @@ export const lockProjectsLedBy = async (
 
 /**
  * The workspace's row, locked for no key update: the first level of the order above. A make, a move and a project's delete take
- * it first, so two makes at a cap count one after the other, and a count and not bytes is what they compare
+ * it before anybody they name, so two makes at a cap count one after the other, and a count and not bytes is what they compare
  * (`WORK_ITEMS_PER_WORKSPACE_MAX`).
  */
 export const lockWorkspace = async (

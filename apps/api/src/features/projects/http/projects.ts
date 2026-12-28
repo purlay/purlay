@@ -11,7 +11,7 @@ import {
   type ProjectDetail,
   type ProjectPage,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -75,7 +75,7 @@ export const postProject = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const input = validated(CreateProjectRequest, body, IN_CHARACTERS);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     return await createProject(transaction, clock, context, input);
   });
 };
@@ -98,11 +98,17 @@ export const patchProject = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { project, told } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
-    if (!marksArchive(body)) await requireProjectInUse(transaction, context, projectId);
-    const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
-    return await updateProject(transaction, clock, context, permissions, inbox, projectId, input);
-  });
+  const { project, told } = await atomicallyIn(
+    database,
+    clock,
+    sessionId,
+    context,
+    async (transaction) => {
+      if (!marksArchive(body)) await requireProjectInUse(transaction, context, projectId);
+      const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
+      return await updateProject(transaction, clock, context, permissions, inbox, projectId, input);
+    },
+  );
   await inbox.announce(told);
   return project;
 };
@@ -117,7 +123,7 @@ export const removeProject = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await deleteProject(transaction, clock, context, permissions, projectId);
   });
 };
@@ -133,7 +139,7 @@ export const putProjectTypes = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireProjectInUse(transaction, context, projectId);
     const input = validated(PutProjectTypesRequest, body, IN_CHARACTERS);
     return await replaceProjectTypes(transaction, clock, context, projectId, input);
@@ -151,7 +157,7 @@ export const putProjectStatuses = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     await requireProjectInUse(transaction, context, projectId);
     const input = validated(PutProjectStatusesRequest, body, IN_CHARACTERS);
     return await replaceProjectStatuses(transaction, clock, context, projectId, input);

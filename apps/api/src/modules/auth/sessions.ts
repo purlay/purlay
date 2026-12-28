@@ -32,7 +32,7 @@ import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platfo
 import { liveCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
-import { endSessionsOf } from './person-locks';
+import { endSessionsOf, holdWorkspace } from './person-locks';
 import { ACTIVITY_STALE_AFTER_MS, fixedEnd } from './session-lifetime';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 
@@ -303,11 +303,16 @@ export const requireSessionFromHeaders = async (
  * for the transaction that holds the lock — the write commits before the sign-out does — and a
  * sign-out that committed first leaves no row to find. One primary-key read, compatible with every
  * other sender's share lock on the same session. (D-85)
+ *
+ * With a workspace, its row is held for key share by the same statement, after the session, as `person-locks.ts` orders
+ * the two: PostgreSQL locks a found row's tables in the order the statement names them. The row of a workspace that was
+ * found once is always there, whatever became of the workspace.
  */
 export const requireLiveSession = async (
   transaction: Executor,
   clock: Clock,
   sessionId: string,
+  workspaceId?: string,
 ): Promise<Pick<SessionOwner, 'userId' | 'sessionId' | 'companyWorkspaceId'>> => {
   const live = await transaction
     .selectFrom('sessions')
@@ -317,6 +322,11 @@ export const requireLiveSession = async (
     .where('sessions.expires_at', '>', clock.now())
     .where(accountMaySignIn())
     .forShare(['sessions'])
+    .$if(workspaceId !== undefined, (session) =>
+      session
+        .innerJoin('workspaces', (join) => join.on('workspaces.id', '=', workspaceId ?? ''))
+        .forKeyShare(['workspaces']),
+    )
     .executeTakeFirst();
   if (live === undefined) {
     throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
@@ -356,6 +366,25 @@ export const atomicallyAs = async <T>(
     return await body(transaction);
   });
 
+/**
+ * `atomicallyAs` for what is done in a workspace, whose row is held against the end of it and of anybody in it until the
+ * transaction ends. Whatever the body then takes of another person or of what is theirs, it takes after the workspace, as an
+ * erasure and a removal do (`person-locks.ts`), so one of the two waits for the other to be done.
+ *
+ * Not for a body that takes the workspace's row `for update`: two of them would each hold what the other waits for.
+ */
+export const atomicallyIn = async <T>(
+  database: Executor,
+  clock: Clock,
+  sessionId: string,
+  { workspaceId }: { readonly workspaceId: string },
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> =>
+  await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId, workspaceId);
+    return await body(transaction);
+  });
+
 /** `atomicallyAs` for a service that is not handed the session: the one the trail will name. A job has none, and holds none. */
 export const atomicallyAsCaller = async <T>(
   database: Executor,
@@ -366,6 +395,22 @@ export const atomicallyAsCaller = async <T>(
   return sessionId === undefined
     ? await atomicallyOn(database)(body)
     : await atomicallyAs(database, clock, sessionId, body);
+};
+
+/** `atomicallyIn` for such a service. A job names no session and holds the workspace all the same. */
+export const atomicallyInAsCaller = async <T>(
+  database: Executor,
+  clock: Clock,
+  workspace: { readonly workspaceId: string },
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> => {
+  const sessionId = currentRequest()?.sessionId;
+  return sessionId === undefined
+    ? await atomicallyOn(database)(async (transaction) => {
+        await holdWorkspace(transaction, workspace.workspaceId);
+        return await body(transaction);
+      })
+    : await atomicallyIn(database, clock, sessionId, workspace, body);
 };
 
 /**

@@ -16,12 +16,33 @@
  * takes its session first, by opening its transaction with `atomicallyAs`. A test that finds a row of the trail written
  * otherwise fails, whichever test it is (`packages/db/src/testing/session-order.ts`).
  *
+ * What is done in a workspace takes the workspace at 4 before anybody named in it at 5, and before any row of theirs or any
+ * row that says them: an item given to them, a channel they are added to, a notice they are told by. It is held for key
+ * share, which every such write of the workspace may hold at once, and which an erasure, a removal and the workspace's
+ * deletion wait for and are waited for by. `atomicallyIn` takes it with the session, in one statement; what has no session,
+ * or learns which workspace it is about on the way, takes it with `holdWorkspace`. Who needs the row for more (a count
+ * under it, a change of it) asks for that before anybody named, too.
+ *
  * The hourly sweep (`sweepEmailSignIns`) takes rows of every kind in no order at all, so it steps over a held one and never
  * waits. The library's own sweep of `verifications` in the middle of a request is off for the same reason.
  *
- * `ingress/http/erasure-order.integration.test.ts` drives every writer beside an erasure and a password reset.
+ * `ingress/http/erasure-order.integration.test.ts` drives every writer beside an erasure and a password reset, and what
+ * names or reaches somebody else beside the end of their account, of their membership and of the workspace.
  */
 import type { Executor, Transaction } from '@purlay/db';
+
+/** Holds the workspace against its deletion and against the end of anybody in it, until the transaction ends. */
+export const holdWorkspace = async (
+  transaction: Transaction,
+  workspaceId: string,
+): Promise<void> => {
+  await transaction
+    .selectFrom('workspaces')
+    .select('id')
+    .where('id', '=', workspaceId)
+    .forKeyShare()
+    .execute();
+};
 
 /** Holds every session of the person until the transaction ends. */
 export const holdSessionsOf = async (transaction: Transaction, userId: string): Promise<void> => {

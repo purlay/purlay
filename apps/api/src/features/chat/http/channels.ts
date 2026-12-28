@@ -18,7 +18,6 @@ import {
   MarkUnreadRequest,
   SetNotificationLevelRequest,
   UpdateChannelRequest,
-  type ArchivedChannel,
   type Channel,
   type ChannelMemberList,
   type ReadAllChannelsResponse,
@@ -33,14 +32,13 @@ import {
   publishAccessRevoked,
   publishChannelAdded,
   publishChannelsUpdated,
-  publishChannelRevoked,
   publishChannelState,
   publishChannelUpdated,
   type EventBus,
 } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyAs, type SessionAuth } from '../../../modules/auth/sessions';
+import { atomicallyAs, atomicallyIn, type SessionAuth } from '../../../modules/auth/sessions';
 import { atomicallyOn } from '../../../platform/transactions';
 import { channelIn, channelsVisibleIn, createChannel, joinChannel } from '../channels/channels';
 import { openConversation, openDirectMessage } from '../channels/direct-messages';
@@ -48,12 +46,9 @@ import { addMember } from '../channels/members';
 import { markAllRead, markRead, markUnread } from '../channels/read-state';
 import { setNotificationLevel } from '../channels/notification-level';
 import {
-  archiveChannel,
-  archivedChannels,
   channelMembers,
   leaveChannel,
   removeChannelMember,
-  restoreChannel,
   updateChannel,
 } from '../channels/settings';
 import { requireSession } from '../../../ingress/http/session';
@@ -98,10 +93,11 @@ export const createWorkspaceChannel = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const input = validated(CreateChannelRequest, body);
-  const made = await atomicallyAs(
+  const made = await atomicallyIn(
     database,
     clock,
     sessionId,
+    context,
     async (transaction) => await createChannel(transaction, clock, context, input),
   );
   await publishAfterCommit(log, [
@@ -303,10 +299,11 @@ export const addChannelMember = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   const input = validated(AddChannelMemberRequest, body);
-  const added = await atomicallyAs(
+  const added = await atomicallyIn(
     database,
     clock,
     sessionId,
+    context,
     async (transaction) => await addMember(transaction, clock, context, input.userId),
   );
   const forMember = added.forMember;
@@ -363,10 +360,11 @@ const changeChannel = async (
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   const input = validated(UpdateChannelRequest, body);
-  const { channel, update } = await atomicallyAs(
+  const { channel, update } = await atomicallyIn(
     database,
     clock,
     sessionId,
+    context,
     async (transaction) => await updateChannel(transaction, clock, context, input),
   );
   if (update !== null) {
@@ -379,67 +377,6 @@ const changeChannel = async (
     ]);
   }
   return channel;
-};
-
-/**
- * `DELETE /api/channels/:channelId` — an owner or an admin archives it (D-123). Everyone watching
- * it stops receiving it, on the channel's topic, and is told it was archived.
- */
-const archive = async (
-  dependencies: ChannelWriteDependencies,
-  request: Request,
-  channelId: string,
-): Promise<void> => {
-  const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId, sessionId } = await requireSession(dependencies.auth, request);
-  const context = await requireChannelById(database, userId, channelId);
-  await atomicallyAs(database, clock, sessionId, async (transaction) => {
-    await archiveChannel(transaction, clock, context);
-  });
-  await publishAfterCommit(log, [
-    [publication('ACCESS_REVOKED', () => publishChannelRevoked(bus, clock, channelId))],
-  ]);
-};
-
-/**
- * `GET /api/workspaces/:workspaceId/archived-channels` — the archived channels this owner or admin may
- * bring back, the most recently archived first (D-232).
- */
-const listArchived = async (
-  dependencies: ChannelDependencies,
-  request: Request,
-  workspaceId: string,
-): Promise<readonly ArchivedChannel[]> => {
-  const { database } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  return await archivedChannels(database, context);
-};
-
-/**
- * `POST /api/channels/:channelId/restore` — an owner or an admin brings an archived channel back
- * (D-232). Each of its members reads their channels again, so it returns to their sidebars at once.
- */
-const restore = async (
-  dependencies: ChannelWriteDependencies,
-  request: Request,
-  channelId: string,
-): Promise<void> => {
-  const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId, sessionId } = await requireSession(dependencies.auth, request);
-  const restored = await atomicallyAs(
-    database,
-    clock,
-    sessionId,
-    async (transaction) => await restoreChannel(transaction, clock, userId, channelId),
-  );
-  await publishAfterCommit(log, [
-    restored.memberIds.map((memberId) =>
-      publication('CHANNELS_UPDATED', () =>
-        publishChannelsUpdated(bus, clock, memberId, restored.workspaceId),
-      ),
-    ),
-  ]);
 };
 
 /**
@@ -518,10 +455,6 @@ export const channelRoutes = (context: ChatRouteDependencies): AnyElysia =>
       '/api/workspaces/:workspaceId/channels',
       async ({ request, params }) => await listChannels(context, request, params.workspaceId),
     )
-    .get(
-      '/api/workspaces/:workspaceId/archived-channels',
-      async ({ request, params }) => await listArchived(context, request, params.workspaceId),
-    )
     .put(
       '/api/workspaces/:workspaceId/read',
       async ({ request, params }) => await readAllChannels(context, request, params.workspaceId),
@@ -562,16 +495,6 @@ export const channelRoutes = (context: ChatRouteDependencies): AnyElysia =>
       async ({ request, params, body }) =>
         await changeChannel(context, request, params.channelId, body),
     )
-    .delete('/api/channels/:channelId', async ({ request, params, set }) => {
-      await archive(context, request, params.channelId);
-      set.status = 204;
-      return null;
-    })
-    .post('/api/channels/:channelId/restore', async ({ request, params, set }) => {
-      await restore(context, request, params.channelId);
-      set.status = 204;
-      return null;
-    })
     .post('/api/channels/:channelId/leave', async ({ request, params, set }) => {
       await leave(context, request, params.channelId);
       set.status = 204;

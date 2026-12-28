@@ -1235,6 +1235,348 @@ describe('integration: beside an erasure and a password reset', () => {
       });
 });
 
+/** Somebody in the workspace and its channel whom an owner's act names or reaches, and that owner. */
+interface Named {
+  readonly workspace: OwnedWorkspace;
+  readonly owner: Person;
+  readonly person: Person;
+}
+
+const aNamedPerson = async (): Promise<Named> => {
+  const owner = await aPerson();
+  const workspace = await anOwnedWorkspace(owner);
+  const person = await aPerson();
+  await db
+    .insertInto('workspace_members')
+    .values({ workspace_id: workspace.id, user_id: person.userId, role: 'member' })
+    .execute();
+  await db
+    .insertInto('channel_members')
+    .values({
+      channel_id: workspace.channelId,
+      user_id: person.userId,
+      joined_at: systemClock.now(),
+    })
+    .execute();
+  return { workspace, owner, person };
+};
+
+/** Done by the owner before the act that is tried; answers what the request answered. */
+const madeBy = async (
+  { owner }: Named,
+  method: string,
+  path: string,
+  body: unknown,
+): Promise<{ readonly id: string }> => {
+  const answer = await send(method, path, body, owner.other.cookie);
+  expect(answer.ok).toBe(true);
+  return (await answer.json()) as { id: string };
+};
+
+const aProjectOf = async (named: Named, given: object = {}): Promise<string> =>
+  (
+    await madeBy(named, 'POST', `${named.workspace.path}/projects`, {
+      templateId: 'simple-list',
+      name: 'Launch',
+      ...given,
+    })
+  ).id;
+
+const anItemOf = async (named: Named, given: object = {}): Promise<string> =>
+  (
+    await madeBy(named, 'POST', `${named.workspace.path}/work-items`, {
+      projectId: await aProjectOf(named),
+      title: 'Shelves',
+      ...given,
+    })
+  ).id;
+
+const aMessageOf = async (named: Named, by: Person): Promise<string> => {
+  const id = messageId(systemClock.now());
+  const answer = await post(
+    `/api/channels/${named.workspace.channelId}/messages`,
+    { id, content: 'When do we launch?' },
+    by.other.cookie,
+  );
+  expect(answer.ok).toBe(true);
+  return id;
+};
+
+/** A third member of the workspace, who does nothing. */
+const anotherMember = async ({ workspace }: Named): Promise<string> => {
+  const { userId } = await aUserRow(db, 'joan');
+  await db
+    .insertInto('workspace_members')
+    .values({ workspace_id: workspace.id, user_id: userId, role: 'member' })
+    .execute();
+  return userId;
+};
+
+type Naming = (named: Named) => Sent | Promise<Sent>;
+
+/** What an owner does in projects that names somebody, or reaches what is theirs. */
+const PROJECTS_NAMING: Readonly<Record<string, Naming>> = {
+  'an item made for them': async (named) => [
+    'POST',
+    `${named.workspace.path}/work-items`,
+    {
+      projectId: await aProjectOf(named),
+      title: 'Shelves',
+      assigneeId: named.person.userId,
+    },
+  ],
+  'an item given to them': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/work-items/${await anItemOf(named)}`,
+    { assigneeId: named.person.userId },
+  ],
+  'an item given to them as it moves': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/work-items/${await anItemOf(named)}`,
+    { assigneeId: named.person.userId, projectId: await aProjectOf(named, { name: 'Next' }) },
+  ],
+  'many items given to them': async (named) => [
+    'POST',
+    `${named.workspace.path}/work-items/changes`,
+    {
+      changes: [
+        { itemId: await anItemOf(named), set: { assigneeId: named.person.userId } },
+        { itemId: await anItemOf(named), set: { assigneeId: named.person.userId } },
+      ],
+    },
+  ],
+  'a field of an item that says them': async (named) => {
+    const projectId = await aProjectOf(named);
+    const fieldId = messageId(systemClock.now());
+    await madeBy(named, 'POST', `${named.workspace.path}/projects/${projectId}/fields`, {
+      id: fieldId,
+      name: 'Asked by',
+      kind: 'person',
+    });
+    return [
+      'PATCH',
+      `${named.workspace.path}/work-items/${await anItemOf(named, { projectId })}`,
+      { fieldValues: { [fieldId]: named.person.userId } },
+    ];
+  },
+  'a project made with them as its lead': ({ workspace, person }) => [
+    'POST',
+    `${workspace.path}/projects`,
+    { templateId: 'blank', name: 'Launch', key: 'LCH', leadId: person.userId },
+  ],
+  'a project given to them': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/projects/${await aProjectOf(named)}`,
+    { leadId: named.person.userId },
+  ],
+  'an item of theirs changed': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/work-items/${await anItemOf(named, { assigneeId: named.person.userId })}`,
+    { title: 'Shelves and hooks' },
+  ],
+  'an item of theirs finished': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/work-items/${await anItemOf(named, { assigneeId: named.person.userId })}`,
+    { state: 'done' },
+  ],
+  'an item of theirs deleted': async (named) => [
+    'DELETE',
+    `${named.workspace.path}/work-items/${await anItemOf(named, { assigneeId: named.person.userId })}`,
+    {},
+  ],
+  'a comment on an item of theirs': async (named) => [
+    'POST',
+    `${named.workspace.path}/work-items/${await anItemOf(named, { assigneeId: named.person.userId })}/comments`,
+    { body: 'Ready on Monday?' },
+  ],
+  'a project they lead renamed': async (named) => [
+    'PATCH',
+    `${named.workspace.path}/projects/${await aProjectOf(named, { leadId: named.person.userId })}`,
+    { name: 'Launch in spring' },
+  ],
+};
+
+/** What an owner does in chat that names somebody, or reaches what is theirs. */
+const CHAT_NAMING: Readonly<Record<string, Naming>> = {
+  'a message that names them': ({ workspace, person }) => [
+    'POST',
+    `/api/channels/${workspace.channelId}/messages`,
+    { id: messageId(systemClock.now()), content: `@${person.username} are you there?` },
+  ],
+  'a question given to them': async (named) => [
+    'PUT',
+    `/api/messages/${await aMessageOf(named, named.owner)}/knowledge`,
+    {
+      version: 0,
+      isQuestion: true,
+      assigneeId: named.person.userId,
+      acceptedAnswerId: null,
+      decisionNote: '',
+      decisionUrl: null,
+    },
+  ],
+  'a direct message with them': ({ workspace, person }) => [
+    'POST',
+    `${workspace.path}/dms`,
+    { userId: person.userId },
+  ],
+  'a conversation with them': async (named) => [
+    'POST',
+    `${named.workspace.path}/conversations`,
+    { userIds: [named.person.userId, await anotherMember(named)] },
+  ],
+  'them added to a channel': async (named) => {
+    const channel = await madeBy(named, 'POST', `${named.workspace.path}/channels`, {
+      name: 'launch',
+    });
+    return ['POST', `/api/channels/${channel.id}/members`, { userId: named.person.userId }];
+  },
+  'them taken out of a channel': ({ workspace, person }) => [
+    'DELETE',
+    `/api/channels/${workspace.channelId}/members/${person.userId}`,
+    {},
+  ],
+  'them called to an incident': async (named) => {
+    const id = messageId(systemClock.now());
+    const path = `/api/channels/${named.workspace.channelId}/incident`;
+    await madeBy(named, 'POST', path, { id, severity: 2 });
+    return ['PUT', `${path}/${id}/responders/${named.person.userId}`, {}];
+  },
+  'them reported': ({ workspace, person }) => [
+    'POST',
+    `${workspace.path}/members/${person.userId}/report`,
+    { reason: 'spam' },
+  ],
+  'a report of theirs decided': async (named) => {
+    const reported = await post(
+      `${named.workspace.path}/members/${await anotherMember(named)}/report`,
+      { reason: 'spam' },
+      named.person.other.cookie,
+    );
+    const { id } = (await reported.json()) as { id: string };
+    return ['PUT', `/api/reports/${id}/decision`, { outcome: 'dismissed' }];
+  },
+  'a message of theirs deleted': async (named) => [
+    'DELETE',
+    `/api/messages/${await aMessageOf(named, named.person)}`,
+    {},
+  ],
+  'a message of theirs answered': async (named) => [
+    'POST',
+    `/api/channels/${named.workspace.channelId}/messages`,
+    {
+      id: messageId(systemClock.now()),
+      parentId: await aMessageOf(named, named.person),
+      content: 'On Monday.',
+    },
+  ],
+};
+
+/** What an owner does to a member of the workspace. */
+const CORE_NAMING: Readonly<Record<string, Naming>> = {
+  'their role changed': ({ workspace, person }) => [
+    'PATCH',
+    `${workspace.path}/members/${person.userId}`,
+    { role: 'admin' },
+  ],
+};
+
+const NAMING: readonly { readonly name: string; readonly needs?: string; readonly act: Naming }[] =
+  [
+    ...Object.entries(PROJECTS_NAMING).map(([name, act]) => ({ name, needs: 'projects', act })),
+    ...Object.entries(CHAT_NAMING).map(([name, act]) => ({ name, needs: 'chat', act })),
+    ...Object.entries(CORE_NAMING).map(([name, act]) => ({ name, act })),
+  ];
+
+const ERASURE = 'the erasure of their account';
+
+/** What ends somebody's place among the others, and what it answers. */
+const ENDINGS: Readonly<
+  Record<string, { readonly ending: (named: Named) => Act; readonly answers: number }>
+> = {
+  [ERASURE]: { ending: ({ person }) => erasing(person), answers: 204 },
+  'their removal': {
+    ending:
+      ({ workspace, owner, person }) =>
+      () =>
+        answered(
+          send('DELETE', `${workspace.path}/members/${person.userId}`, {}, owner.ending.cookie),
+        ),
+    answers: 204,
+  },
+  'the deletion of the workspace': {
+    ending:
+      ({ workspace, owner }) =>
+      () =>
+        answered(
+          post(`${workspace.path}/deletion`, { confirm: workspace.name }, owner.ending.cookie),
+        ),
+    answers: 200,
+  },
+};
+
+const NAMED_BARRIERS: Readonly<
+  Record<string, (holding: Executor, named: Named) => Promise<unknown>>
+> = {
+  'the workspace': async (holding, { workspace }) =>
+    await holding
+      .selectFrom('workspaces')
+      .select('id')
+      .where('id', '=', workspace.id)
+      .forUpdate()
+      .execute(),
+  'the person': async (holding, { person }) => await BARRIERS['the person'](holding, person),
+};
+
+const namedOrders = Object.entries(ENDINGS).flatMap(([ending, { ending: end, answers }]) =>
+  Object.entries(NAMED_BARRIERS)
+    // Only the erasure locks the person: the other two would not be stopped there.
+    .filter(([barrier]) => ending === ERASURE || barrier !== 'the person')
+    .flatMap(([barrier, hold]) =>
+      [true, false].map((actFirst) => ({ ending, end, answers, barrier, hold, actFirst })),
+    ),
+);
+
+/** What in projects still names them. */
+const workNaming = async ({ userId }: TestUser): Promise<unknown> => {
+  const { rows } = await sql`
+    select 'item' as kind from work_items where assignee_id = ${userId}
+    union all select 'project' from projects where lead_id = ${userId}`.execute(db);
+  return rows;
+};
+
+describe('integration: what names or reaches somebody, beside the end of their place', () => {
+  for (const { name, needs, act } of NAMING) {
+    const suite = needs === undefined ? describe : describeNeeding(needs);
+    suite(name, () => {
+      test('done, with nothing beside it', async () => {
+        const named = await aNamedPerson();
+        const [method, path, body] = await act(named);
+        expect((await send(method, path, body, named.owner.other.cookie)).ok).toBe(true);
+      });
+
+      test.each(namedOrders)(
+        'beside $ending, held at $barrier, first: $actFirst',
+        async ({ ending, end, answers, hold, actFirst }) => {
+          const named = await aNamedPerson();
+          const [method, path, body] = await act(named);
+          const write: Act = () => answered(send(method, path, body, named.owner.other.cookie));
+          const both = await inOrder(
+            async (holding) => await hold(holding, named),
+            actFirst ? [write, end(named)] : [end(named), write],
+          );
+          const [ended, written] = actFirst ? both.toReversed() : both;
+          expect(written).toBeLessThan(500);
+          expect(ended).toBe(answers);
+          // A removal's work is taken off them later, by the worker that is told of it.
+          if (needs === 'projects' && ending === ERASURE)
+            expect(await workNaming(named.person)).toEqual([]);
+        },
+      );
+    });
+  }
+});
+
 /** Each function under these modules that writes a session, a one-time row or a person, by a statement or the library's call. */
 const writersInTheSource = (): readonly string[] => {
   const modules = join(import.meta.dir, '..', '..', 'modules');

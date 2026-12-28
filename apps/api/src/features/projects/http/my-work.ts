@@ -14,7 +14,7 @@ import {
   type PlacedMyWork,
   type PlacedMyWorkBulk,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
@@ -53,7 +53,7 @@ const writePlacements = async <Answer>(
 ): Promise<Answer> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
     return await write(transaction, context);
   });
 };

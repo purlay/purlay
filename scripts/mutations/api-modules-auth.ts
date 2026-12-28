@@ -1755,6 +1755,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
+    id: 'workspace-not-held-by-what-is-done-in-it',
+    why: 'an item given to somebody whose account is being erased holds the person and then waits for the workspace the erasure holds: one of the two is answered as a fault (D-139)',
+    file: SESSIONS,
+    find: "        .forKeyShare(['workspaces']),\n",
+    replace: ',\n',
+    tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
+  },
+  {
     id: 'workspace-totp-clock-before-epoch',
     why: 'a negative verification time accepts the first epoch code instead of failing closed',
     file: 'apps/api/src/modules/auth/workspace-totp.ts',

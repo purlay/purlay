@@ -5,8 +5,8 @@
  *
  * - **Where they live.** A text, a URL, an e-mail, a number, a day, a person or a tick is one row of `work_item_field_values`; a
  *   select's or a multi-select's options are rows of `work_item_field_choices`, in order. No row is no value (`projects/0031`).
- * - **Locks** (`lock-order.ts`). A person a value names is checked as an assignee is (`isAssignable`), at level 0 before anything
- *   else, from a lockless read of the named fields' kinds (a kind never changes). After the item, the fields and the options
+ * - **Locks** (`lock-order.ts`). A person a value names is checked as an assignee is (`isAssignable`), at level 1 before anything
+ *   but the workspace, from a lockless read of the named fields' kinds (a kind never changes). After the item, the fields and the options
  *   named are held for key share (level 4), so a field or an option deleted meanwhile waits for the change, or is gone before it
  *   reads and the change is refused.
  * - **A move** to another project, or out of every one, takes the item's values off before the row moves: they name the item by
@@ -60,8 +60,8 @@ const notOfKind = (kind: FieldKind): never => {
 const asKind = (kind: string): FieldKind => kind as FieldKind;
 
 /**
- * The persons a change names in person fields, from a lockless read of the named fields' kinds: what is checked at level 0, as
- * an assignee is, before any row is held. A field not found here is left to `requireFieldValues`, which refuses it, or reads it as
+ * The persons a change names in person fields, from a lockless read of the named fields' kinds: what is checked at level 1, as
+ * an assignee is, before any row but the workspace's is held. A field not found here is left to `requireFieldValues`, which refuses it, or reads it as
  * a field made since and refuses a person in it as unchecked.
  */
 export const peopleNamedIn = async (
@@ -186,7 +186,7 @@ const keptValue = (kind: FieldKind, value: FieldValueInput): FieldValue | null =
 /**
  * Checks the values a change gives against the project the item will be in, and holds the fields and options they name for key
  * share (`lock-order.ts`, level 4) so none is deleted before the change commits. Each a field of that project, each value one its
- * kind takes, each option one of its field, each person one checked at level 0; else `400` on `fieldValues`. An item in no project
+ * kind takes, each option one of its field, each person one checked at level 1; else `400` on `fieldValues`. An item in no project
  * holds none. Answers the writes, the values kept as they will be stored.
  */
 export const requireFieldValues = async (
@@ -203,7 +203,7 @@ export const requireFieldValues = async (
     given,
   );
 
-/** The fields and the options changes name, as they were held, and the people checked at level 0. */
+/** The fields and the options changes name, as they were held, and the people checked at level 1. */
 export interface FieldsHeld {
   readonly fields: ReadonlyMap<string, { readonly projectId: string; readonly kind: FieldKind }>;
   /** The field of each option. */

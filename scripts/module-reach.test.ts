@@ -51,11 +51,19 @@ describe('what a module may import of the core', () => {
     const sessions = '../../modules/auth/sessions';
     expect(refusals(from('requireLiveSession', sessions), 'notes', false)).toBe(0);
     expect(refusals(from('atomicallyAs, atomicallyAsCaller', sessions), 'notes', false)).toBe(0);
+    expect(refusals(from('atomicallyIn, atomicallyInAsCaller', sessions), 'notes', false)).toBe(0);
     expect(refusals(from('SessionAuth', sessions), 'notes', false)).toBe(0);
     expect(refusals(from('issueSession', sessions), 'notes', false)).toBe(1);
     expect(refusals(from('revokeAllSessions, requireLiveSession', sessions), 'notes', false)).toBe(
       1,
     );
+  });
+
+  test('is open for holding the workspace, and for nothing else of the order an account is erased in', () => {
+    const locks = '../../modules/auth/person-locks';
+    expect(refusals(from('holdWorkspace', locks), 'notes', false)).toBe(0);
+    expect(refusals(from('endSessionsOf', locks), 'notes', false)).toBe(1);
+    expect(refusals(from('holdSessionsOf, holdWorkspace', locks), 'notes', false)).toBe(1);
   });
 
   test('opens the door’s helpers to the http folder only', () => {

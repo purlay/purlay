@@ -14,7 +14,7 @@ import {
   type RestoredWorkItems,
   writeCostOfItems,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import type { WrittenNotice } from '../../../platform/ports/notification-sink';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 
@@ -66,10 +66,11 @@ const writeMany = async <Input, Answer>(
     database,
     context,
     async () =>
-      await atomicallyAs(
+      await atomicallyIn(
         database,
         clock,
         sessionId,
+        context,
         async (transaction) => await write(transaction, context, input),
       ),
   );

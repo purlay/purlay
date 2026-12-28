@@ -12,7 +12,7 @@ import {
   type WorkItem,
   type WorkItemPage,
 } from '@purlay/types';
-import { atomicallyAs } from '../../../modules/auth/sessions';
+import { atomicallyIn } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
@@ -93,7 +93,7 @@ export const postWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const make = async (): Promise<WorkItemWrite> =>
-    await atomicallyAs(database, clock, sessionId, async (transaction) => {
+    await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
       await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
       const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
       return await createWorkItem(transaction, clock, context, permissions, input, inbox);
@@ -115,7 +115,7 @@ export const patchWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const change = async (): Promise<WorkItemChange> =>
-    await atomicallyAs(database, clock, sessionId, async (transaction) => {
+    await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
       // The project it is in, and the one it would move into.
       await requireItemInUse(transaction, context, itemId);
       await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
@@ -185,10 +185,11 @@ export const removeWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { deletionId, subItems, told } = await atomicallyAs(
+  const { deletionId, subItems, told } = await atomicallyIn(
     database,
     clock,
     sessionId,
+    context,
     async (transaction) => {
       await requireItemInUse(transaction, context, itemId);
       return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);

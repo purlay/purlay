@@ -70,11 +70,11 @@ interface GitHubAppBehaviour {
   /** The next `times` API calls are refused as a limit, with `Retry-After: retryAfter`. */
   limit?: { times: number; retryAfter: number };
   /**
-   * What `POST /repos/…/issues` does: makes it and answers (`creates`), or only after a moment (`slow`); makes it
-   * and never answers, so the caller's deadline is all it hears (`creates-silently`); never answers and makes
-   * nothing (`hangs`); or `502`.
+   * What `POST /repos/…/issues` does: makes it and answers (`creates`); makes it and never answers, so the caller's
+   * deadline is all it hears (`creates-silently`); never answers and makes nothing (`hangs`); or `502`. A test that
+   * needs it to wait holds it (`github-hold.ts`).
    */
-  create?: 'creates' | 'creates-silently' | 'hangs' | 'fails' | 'slow' | 'limits';
+  create?: 'creates' | 'creates-silently' | 'hangs' | 'fails' | 'limits';
   /** The App's own token is refused, as GitHub refuses one whose key is revoked: a `401` to every call made as the App. */
   appTokenRefused?: boolean;
   /** Every call fails to connect. */
@@ -458,8 +458,6 @@ export const aGitHubAppStub = (
       items.push(item);
       return item;
     };
-    // Answered, but only after a moment: the time in which a second click can arrive.
-    if (mode === 'slow') await new Promise((resolve) => setTimeout(resolve, 150));
     if (mode === 'creates-silently') make();
     if (mode === 'creates-silently' || mode === 'hangs') {
       // Never answered: the caller's deadline is the only end it has.

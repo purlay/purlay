@@ -16,6 +16,7 @@ import { fixedClock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
 import { testDependencies } from './doubles';
 import { aGitHubAppStub, GITHUB_APP_STUB, type GitHubAppStub } from './github-app-stub';
+import type { GitHubHold } from './github-hold';
 import { aGitHubStub } from './github-stub';
 import { aRoom } from './rooms';
 import { aSession } from './signed-in';
@@ -24,6 +25,9 @@ export const NOW = new Date('2026-11-01T12:00:00.000Z');
 export const PERSON = { id: 501, login: 'ayse-dev' };
 export const API = { id: 77, fullName: 'acme/api', private: true };
 export const WEB = { id: 78, fullName: 'acme/web', private: false };
+/** The calls of making an issue, as a hold names them: what the person may reach, and the issue itself. */
+export const REPOSITORIES = 'GET /user/installations/31/repositories';
+export const CREATE = `POST /repos/${API.fullName}/issues`;
 const cipher = credentialCipher(DEVELOPMENT_ENCRYPTION_KEY);
 
 export interface World {
@@ -31,6 +35,7 @@ export interface World {
   readonly app: HttpApplication;
   readonly call: (method: string, path: string, who: Person, body?: unknown) => Promise<Response>;
   readonly github: GitHubAppStub;
+  readonly hold: GitHubHold;
   readonly time: { now: Date };
   readonly db: Executor;
   readonly workspaceId: string;
@@ -70,11 +75,18 @@ export const aWorld = async (
   const stub = aGitHubStub({ ...PERSON, name: null, email: 'ayse@example.test' }, {}, undefined, {
     app: github,
   });
-  const appFetch: typeof stub.appFetch = async (url, init) =>
-    await stub.appFetch(url, {
+  const hold: GitHubHold = {};
+  const appFetch: typeof stub.appFetch = async (url, init) => {
+    const name = `${init.method} ${new URL(url).pathname}`;
+    // Held before its deadline begins: a held call is one GitHub has not been asked yet.
+    await hold.before?.(name);
+    const response = await stub.appFetch(url, {
       ...init,
       signal: AbortSignal.timeout(options.deadlineMs ?? 5_000),
     });
+    await hold.after?.(name);
+    return response;
+  };
   const app = createApp(
     testDependencies({
       database: db,
@@ -140,6 +152,7 @@ export const aWorld = async (
     app,
     call,
     github,
+    hold,
     time,
     db,
     workspaceId: room.workspaceId,

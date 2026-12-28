@@ -10,20 +10,22 @@ import { Value } from '@sinclair/typebox/value';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
-  sql,
   withRollback,
   DROP_HOOK_MS,
   type ClonedDatabase,
 } from '@purlay/db';
 import { GitHubRepositoryList, githubIssueMarker, messageId } from '@purlay/types';
+import { meetingAt } from '../../../testing/github-hold';
 import {
   aWorld,
   API,
   codeOf,
   create,
+  CREATE,
   NOW,
   outcomeOf,
   PERSON,
+  REPOSITORIES,
   request,
   rootOf,
   WEB,
@@ -198,20 +200,20 @@ describe('integration: making an issue (D-246 §2)', () => {
     // Two connections that see each other, so the two requests are really at the database at once.
     const clone = await cloneIntegrationDatabase();
     clones.push(clone);
-    // The window between looking for the operation and claiming it, held open: both clicks are in it.
-    await sql`
-      create function hold_the_claim() returns trigger language plpgsql as
-      $$ begin perform pg_sleep(0.3); return new; end $$
-    `.execute(clone.db);
-    await sql`
-      create trigger hold_the_claim before insert on github_operations
-      for each row execute function hold_the_claim()
-    `.execute(clone.db);
     const world = await aWorld(clone.db);
-    // GitHub is slow to answer, so the second click arrives while the first is still being heard.
-    world.github.behaviour.create = 'slow';
+    // Both clicks are past the look for the operation before either claims it; the issue is made only once one is answered.
+    const answered = Promise.withResolvers<undefined>();
+    const meet = meetingAt(REPOSITORIES, 2);
+    world.hold.before = async (call): Promise<void> => {
+      await meet(call);
+      if (call === CREATE) await answered.promise;
+    };
     const body = request();
-    const [one, two] = await Promise.all([create(world, body), create(world, body)]);
+    const clicks = [create(world, body), create(world, body)];
+    await Promise.race(clicks);
+    answered.resolve(undefined);
+    const [one, two] = await Promise.all(clicks);
+    if (one === undefined || two === undefined) throw new Error('two clicks');
     expect(world.github.items).toHaveLength(1);
     expect([one.status, two.status].sort()).toEqual([201, 202]);
     expect([outcomeOf(one.json).status, outcomeOf(two.json).status].sort()).toEqual([

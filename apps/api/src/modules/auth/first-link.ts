@@ -322,16 +322,18 @@ export const challenged = async (ctx: GenericEndpointContext): Promise<void> => 
   const identifier = `2fa-${generateRandomString(20)}`;
   const expiresAt = new Date(SESSION_CLOCK.now().getTime() + maxAge * 1000);
   await runWithTransaction(adapter, async () => {
-    await internalAdapter.createVerificationValue({
+    const challenge = await internalAdapter.createVerificationValue({
       value: crypto.randomUUID(),
       identifier,
       expiresAt,
     });
-    await internalAdapter.createVerificationValue({
+    const attempts = await internalAdapter.createVerificationValue({
       value: '0',
       identifier: `2fa-attempts-${identifier}`,
       expiresAt,
     });
+    // The library may answer that it wrote nothing: a code is never asked for against a challenge that is not there.
+    if (challenge === null || attempts === null) throw challengeOver();
   });
   // The browser may be signed in as somebody else: the code is for this person.
   deleteSessionCookie(ctx, true);

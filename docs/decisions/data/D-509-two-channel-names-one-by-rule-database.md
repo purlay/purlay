@@ -21,13 +21,18 @@ help either. In v0.21 the client keeps Turkish letters in a name (#2352), and th
 
    Everything else makes two names: `calisma` and `çalışma`, `strasse` and `straße`, 🚀 and 🚀🚀.
 3. **The same on every deployment.** The rule names its collation (`und-x-icu`, through `purlay_fold`) and never the
-   database's, as D-40 asks.
+   database's, as D-40 asks. That holds for letters Unicode has assigned: one a later version adds may fold there and not
+   here. **The index is built again** (`REINDEX INDEX CONCURRENTLY idx_channels_unique_name`) when ICU or PostgreSQL is
+   upgraded to a version whose folding or normalization differs, and when `purlay_fold` or this function is replaced: an
+   expression index keeps the keys it was built with. A pair that the new rule makes stops the rebuild, and is renamed first.
 4. **A pair that is there already stays.** The migration renames nobody and cannot fail on one. The oldest of the pair is held
    by the rule; each other one has its name written in `channels.kept_name`, and while it is called exactly that the index
    lets it stand beside the first. Both are read, written to and set up as before. No other channel can take the name in any
    spelling, as long as one of them has it. Renamed, or archived and restored, such a channel is held by the rule like any
-   other. An archived channel is not part of a pair: it comes back only to a free name, as before (D-232).
-5. **The release before runs on the new schema.** It knows nothing of the column, and the index keeps its name, by which that
+   other. Its own name sent back as it stands is no change, one stored with its marks apart too. An archived channel is not part of a pair: it comes back only to a free name, as before (D-232).
+5. **The limit is of the composed name.** A few letters have no composed form and NFC writes them longer (U+0958 becomes
+   two characters), so a name of 64 may grow past the column's 64, and is refused.
+6. **The release before runs on the new schema.** It knows nothing of the column, and the index keeps its name, by which that
    release turns a refusal into `409 CHANNEL_NAME_TAKEN`.
 
 **Measured** (PostgreSQL 18.7, Apple silicon, durability off): on 100 000 channels with 1 000 pairs the migration takes 344 ms

@@ -171,6 +171,29 @@ describe('integration: a channel’s name is one name however it is written', ()
     });
   });
 
+  test('an old twin stored with its marks apart may send its own name back, and is no change', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const { second } = await anOldPair(world);
+      const apart = 'özet'.normalize('NFD');
+      await db
+        .updateTable('channels')
+        .set({ name: apart, kept_name: apart })
+        .where('id', '=', second)
+        .execute();
+      expect((await world.rename(second, apart)).status).toBe(200);
+      const withTopic = await world.call('PATCH', `/api/channels/${second}`, {
+        name: apart,
+        topic: 'Günün özeti',
+      });
+      expect(withTopic.status).toBe(200);
+      expect(await world.names()).toContain(apart);
+      expect(await keptName(db, second)).toBe(apart);
+      // Composed, it is another spelling, and that one is the first channel's.
+      await refused(await world.rename(second, 'özet'));
+    });
+  });
+
   test('restoring refuses it, and the channel stays archived', async () => {
     await withRollback(async (db) => {
       for (const [first, second] of ONE_NAME) {

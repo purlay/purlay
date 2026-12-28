@@ -114,7 +114,11 @@ export const updateChannel = async (
   requireFullMembership(context, 'Only a full member can change channel settings.');
   const current = await lockNamed(executor, context);
   await requireChannelMember(executor, context, 'Join the channel to change it.');
-  const name = input.name === undefined ? current.name : keptChannelName(input.name);
+  // Its own name as it stands is no change, even one stored before names were composed: a twin of an old pair may send it back.
+  const name =
+    input.name === undefined || input.name === current.name
+      ? current.name
+      : keptChannelName(input.name);
   const topic = input.topic === undefined ? current.topic : input.topic;
   const onlyAdminsPost = input.onlyAdminsPost ?? current.onlyAdminsPost;
   if (

@@ -91,6 +91,7 @@ case "$1" in
     fi
     exit 0 ;;
   inspect)
+    case "$*" in *Mounts*) echo "__D__{RUNNING_VOLUME-purlay-production_postgres-data}"; exit 0 ;; esac
     built="$(cat __ROOT__/built-revision 2>/dev/null || echo none)"
     image="$(cat __ROOT__/last-up-image 2>/dev/null || echo none)"
     case "$image" in
@@ -129,6 +130,16 @@ case "$1" in
         if [ -n "__D__{!variable:-}" ]; then exit 0; fi
         echo "container-$service"; exit 0 ;;
       stop) exit "__D__{STOP_EXIT:-0}" ;;
+      exec) echo "postgres (PostgreSQL) __D__{RUNNING_POSTGRES-18.7}" ;;
+      config)
+        if [ "__D__{2:-}" != --images ]; then
+          printf 'name: purlay-production\nservices:\n  api:\n    volumes:\n      - type: volume\n        source: other\n        target: /var/lib/postgresql\n'
+          printf '  postgres:\n    volumes:\n      - type: volume\n        source: wal-archive\n        target: /wal-archive\n'
+          printf '      - type: %s\n        source: %s\n        target: /var/lib/postgresql\n' "__D__{RELEASE_MOUNT:-volume}" "__D__{RELEASE_SOURCE:-postgres-data}"
+          printf 'volumes:\n  other:\n    name: other\n  postgres-19-data:\n    name: purlay-production_postgres-19-data\n    external: true\n  postgres-data:\n    name: purlay-production_postgres-data\n'
+          exit 0
+        fi
+        printf 'purlay-api:x\n%b\ncaddy:2\n' "__D__{RELEASE_POSTGRES-postgres:18-alpine@sha256:abc}" ;;
     esac
     exit 0 ;;
 esac
@@ -603,6 +614,59 @@ describe('a failure after the switch goes back the way the runbook says', () => 
     expect(stderr).toContain('rolled back');
     expect(callsOf(place).some((call) => call.includes('restore.sh'))).toBe(true);
     unchanged(place);
+  });
+});
+
+describe('a release on another major version of PostgreSQL than the one that runs (D-510)', () => {
+  test.each([
+    // Moved to 19, and deployed without the two lines that say so: 18 would start on the data of that day.
+    [{ RUNNING_POSTGRES: '19.0' }, 'runs PostgreSQL 19 and this deploy would start 18'],
+    [{ RELEASE_POSTGRES: 'postgres:19-alpine@sha256:abc' }, 'runs PostgreSQL 18 and this'],
+    [{ RELEASE_POSTGRES: 'registry.test/acme/postgres:19' }, 'this deploy would start 19'],
+    [{ RELEASE_POSTGRES: '' }, 'would start one of an unknown version'],
+    [{ RUNNING_POSTGRES: '' }, 'runs PostgreSQL of an unknown version'],
+    [{ RELEASE_POSTGRES: 'postgres:18\\npostgres:19' }, 'would start 18 19'],
+  ])('%p is refused before the backup, with nothing changed', (env, says) => {
+    const place = sandbox();
+    const outcome = deploy(place, env);
+    expect(outcome.code).toBe(1);
+    expect(outcome.stderr).toContain(says);
+    expect(outcome.stderr).toContain('nothing was changed');
+    expect(called(outcome, 'backup.sh')).toBe(false);
+    unchanged(place);
+  });
+
+  const MOVED = {
+    RUNNING_POSTGRES: '19.0',
+    RELEASE_POSTGRES: 'postgres:19-alpine@sha256:abc',
+    RUNNING_VOLUME: 'purlay-production_postgres-19-data',
+  };
+
+  test.each([
+    // The line that names the volume was lost: 19 would start on the empty volume of 18, with the setup screen open.
+    [MOVED, 'would start it on purlay-production_postgres-data'],
+    [{ ...MOVED, RELEASE_SOURCE: 'elsewhere' }, 'would start it on elsewhere'],
+    [{ RUNNING_VOLUME: '' }, 'is on an unknown volume'],
+  ])('the same major on another volume is refused as well: %p', (env, says) => {
+    const place = sandbox();
+    const outcome = deploy(place, env);
+    expect(outcome.code).toBe(1);
+    expect(outcome.stderr).toContain(says);
+    expect(called(outcome, 'backup.sh')).toBe(false);
+    unchanged(place);
+  });
+
+  test.each([
+    ['a moved server', { ...MOVED, RELEASE_SOURCE: 'postgres-19-data' }],
+    ['a second service of the same image', { RELEASE_POSTGRES: 'postgres:18\\npostgres:18' }],
+    [
+      'a data directory of the host',
+      { RUNNING_VOLUME: '/srv/pg', RELEASE_MOUNT: 'bind', RELEASE_SOURCE: '/srv/pg' },
+    ],
+  ])('%s is deployed', (_name, env) => {
+    const outcome = deploy(sandbox(), env);
+    expect(outcome.stderr).toBe('');
+    expect(outcome.code).toBe(0);
   });
 });
 

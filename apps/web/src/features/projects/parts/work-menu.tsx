@@ -58,8 +58,8 @@ const ROOM = 'max-h-menu-room max-w-tip overflow-y-auto overscroll-contain';
 /** An item's box, its words and its states, without its height or its tint when reached (each has two kinds). */
 const ITEM =
   'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint';
-/** One line: 32 tall, 44 on a phone. */
-const ONE_LINE = 'h-control max-narrow:h-touch';
+/** One line: 32 tall, 44 in a narrow window and wherever the pointer is a finger (#2535). */
+const ONE_LINE = 'h-control max-narrow:h-touch coarse:h-touch';
 /** Two lines, the words and a second line under them: as tall as they are, 44 with their 4 above and below. */
 const TWO_LINES = 'py-1';
 // The well's grey, not the table's hover: on dark the table's hover is a step below the card and drew no change at all
@@ -72,6 +72,10 @@ const REACHED_DANGER = 'data-[highlighted]:bg-pill-red-bg';
  * 2px inside it (`index.css`, focus v5.1), since the hover tint alone barely shows on the card; after a pointer it draws none.
  */
 export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED);
+
+/** The field that searches at the top of a picker: as high as a row, a finger's where the pointer is one. */
+export const workMenuSearchClasses =
+  'mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary coarse:h-touch';
 
 /** A key at the end of an item, as the design draws its kbd, on the kbd's 20px (`size-kbd`, D-387 step 5): a well, 11px words. */
 // Out of the item's name: an item named by its content (one with a second line) is its words, not its key too.
@@ -662,7 +666,7 @@ export const WorkMenuIconItem = ({
       onSelect();
     }}
     className={cn(
-      'inline-grid size-control shrink-0 cursor-pointer place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:text-ink data-[highlighted]:text-ink max-narrow:size-touch',
+      'inline-grid size-control shrink-0 cursor-pointer place-items-center rounded-md text-ink-tertiary transition-colors duration-hover ease-standard hover:text-ink data-[highlighted]:text-ink max-narrow:size-touch coarse:size-touch',
       REACHED,
     )}
   >

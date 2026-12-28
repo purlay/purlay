@@ -20,7 +20,7 @@ import type { EditEnd } from '../views/cell-edit';
 import { useActiveOption } from './active-option';
 import { Face } from './face';
 import { WorkGlyph } from './work-glyph';
-import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
+import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 
 /** The people an item may be given to: current members who are not guests, the person themself first, then by name. */
 export const assignableMembers = (
@@ -221,7 +221,7 @@ export const PersonPicker = ({
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
+            className={workMenuSearchClasses}
           />
           <div className="mx-2 mb-1 h-hair bg-table-divider" />
           <ul

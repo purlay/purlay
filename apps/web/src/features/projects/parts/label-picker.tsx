@@ -33,7 +33,7 @@ import { LabelDot } from './label-chip';
 import { hueOfTone } from './pill';
 import { WorkButton } from './work-button';
 import { WorkGlyph } from './work-glyph';
-import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
+import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 
 /** One row of the list: a label of the project's, or the typed name to make one of. */
 type Choice =
@@ -285,7 +285,7 @@ export const LabelPicker = ({
               if (making === null) setSaid(null);
             }}
             onKeyDown={onKeyDown}
-            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
+            className={workMenuSearchClasses}
           />
           <div className="mx-2 mb-1 h-hair bg-table-divider" />
           <ul

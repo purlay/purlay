@@ -16,7 +16,7 @@ import { cn } from '../../../ui/cn';
 import type { Place } from '../project-work';
 import { useActiveOption } from './active-option';
 import { WorkGlyph } from './work-glyph';
-import { useWorkMenuContentClasses, workMenuItemClasses } from './work-menu';
+import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 
 /** How far a place is set in, by its level: a top place's 10, then 24 and 36. */
 const INDENT: Readonly<Record<Place['level'], string>> = { 1: '', 2: 'pl-6', 3: 'pl-9' };
@@ -151,7 +151,7 @@ export const PlacePicker = ({
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            className="mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary"
+            className={workMenuSearchClasses}
           />
           <div className="mx-2 mb-1 h-hair bg-table-divider" />
           <ul

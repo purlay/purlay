@@ -820,7 +820,7 @@ const AddLink = ({
               setRefusal(null);
             }}
             onKeyDown={onKeyDown}
-            className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface max-phone:h-touch"
+            className="h-control w-full rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 text-control text-ink outline-none placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface max-phone:h-touch coarse:h-touch"
           />
           {refusal === null ? null : <RefusalNote refusal={refusal} />}
           <div
@@ -856,7 +856,7 @@ const AddLink = ({
                       pick(each);
                     }}
                     className={cn(
-                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-3 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch',
+                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-3 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch coarse:h-touch',
                       each.why !== null && 'cursor-not-allowed text-ink-faint',
                     )}
                   >

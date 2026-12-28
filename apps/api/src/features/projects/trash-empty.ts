@@ -50,7 +50,7 @@ const requireMayEmpty = async (
   if (project?.archived === true) throw projectArchived();
 };
 
-/** One batch; how many items it ended, none once nothing is left. */
+/** One batch: how many items it ended, 0 when somebody else took them all first; `null` once nothing is left. */
 const emptyBatch = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -58,7 +58,7 @@ const emptyBatch = async (
   permissions: PermissionTable,
   { projectId, through }: Emptying,
   first: boolean,
-): Promise<number> => {
+): Promise<number | null> => {
   await requireMayEmpty(transaction, context, permissions, projectId);
   const inIt = transaction
     .selectFrom(everyItem())
@@ -73,7 +73,7 @@ const emptyBatch = async (
     .$narrowType<{ deletion_id: string }>()
     .execute();
   const [next, ...rest] = new Set(oldest.map((item) => item.deletion_id));
-  if (next === undefined) return 0;
+  if (next === undefined) return null;
   const { count } = await inIt
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .executeTakeFirstOrThrow();
@@ -103,7 +103,7 @@ export const emptyTrash = async (
       async (transaction) =>
         await emptyBatch(transaction, clock, context, permissions, emptying, items === 0),
     );
-    if (ended === 0) return { items };
+    if (ended === null) return { items };
     items += ended;
   }
 };

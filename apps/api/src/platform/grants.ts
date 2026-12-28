@@ -3,7 +3,7 @@
  * statement that already finds the workspace, so the grants are of the snapshot the membership is and no node holds them stale.
  * The two statements that need them (the membership guard and the person's list of workspaces) share it.
  */
-import { sql, type Executor } from '@purlay/db';
+import { sql, type AliasedRawBuilder, type Executor } from '@purlay/db';
 import type { EntitlementRow } from './module-kit/entitlement';
 
 interface RawGrant {
@@ -16,14 +16,17 @@ interface RawGrant {
  * The columns that read the grants of the workspace a statement has joined as `workspaces`, and the database's clock they are
  * judged by, so that every node judges the end of a grant by the same one.
  */
-export const grantColumns = [
+export const grantColumns: readonly [
+  AliasedRawBuilder<readonly RawGrant[], 'grants'>,
+  AliasedRawBuilder<Date, 'read_at'>,
+] = [
   sql<
     readonly RawGrant[]
   >`(select coalesce(json_agg(g), '[]'::json) from (select m.module, m.state, m.valid_until from workspace_modules m where m.workspace_id = workspaces.id) g)`.as(
     'grants',
   ),
   sql<Date>`now()`.as('read_at'),
-] as const;
+];
 
 /** The grants of some workspaces, by workspace: a workspace with none has no entry, which the server's mode reads as its default. */
 export const readGrants = async (

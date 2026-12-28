@@ -254,7 +254,7 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   // Archived: everyone watching it stops receiving it, on the channel's topic (D-123).
   'apps/api/src/features/chat/channels/settings.ts#archiveChannel': {
     publishes: 'publishChannelRevoked',
-    calledFrom: 'apps/api/src/features/chat/http/channels.ts',
+    calledFrom: 'apps/api/src/features/chat/http/channel-archive.ts',
   },
   // Brought back (D-232): it gives access back and takes none away. Its members are told on their own
   // topics to read their channels again (`CHANNELS_UPDATED`), which no revocation rule covers.

@@ -19,7 +19,7 @@ import { fixedClock } from '../../platform/clock';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../platform/tenancy';
 import { atomicallyOn } from '../../platform/transactions';
-import { testConfig, testDependencies } from '../../testing/doubles';
+import { aRecordingLogger, testConfig, testDependencies } from '../../testing/doubles';
 import { aRoom } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
 import { createApp } from './app';
@@ -57,6 +57,23 @@ const publishing = (
     return { published: true };
   });
 
+/** A route that publishes two facts in one write. */
+const publishingTwo = (context: ModuleRouteDependencies<Executor>): AnyElysia =>
+  new Elysia().post(`${ITEMS_PATH}/told-twice`, async ({ request, params }) => {
+    const { userId } = await requireSession(context.auth, request);
+    const tenancy = await requireWorkspaceMembership(context.database, userId, params.workspaceId);
+    await atomicallyOn(context.database)(async (transaction) => {
+      await context.publishFact(
+        transaction,
+        tenancy,
+        PROJECTS_TOLD,
+        { note: 'hello' },
+        { note: 'again' },
+      );
+    });
+    return { published: true };
+  });
+
 /** A route that publishes with a copy of its context aimed at another workspace: the spread type-checks. */
 const forging = (context: ModuleRouteDependencies<Executor>): AnyElysia =>
   new Elysia().post(`${ITEMS_PATH}/forged`, async ({ request, params }) => {
@@ -76,6 +93,7 @@ const publisher: BundledModule = {
     new Elysia()
       .use(projectsRoutes(context))
       .use(publishing(context, 'told', PROJECTS_TOLD))
+      .use(publishingTwo(context))
       .use(publishing(context, 'stolen', CHAT_TOLD))
       .use(forging(context)),
 };
@@ -89,7 +107,12 @@ const fixture = async (
   db: Executor,
   pendingMax?: number,
   deliveriesPerMinute?: number,
-): Promise<{ post: (path: string) => Promise<Response>; workspaceId: string }> => {
+): Promise<{
+  post: (path: string) => Promise<Response>;
+  workspaceId: string;
+  lines: readonly Record<string, unknown>[];
+}> => {
+  const { log, lines } = aRecordingLogger();
   const room = await aRoom(db, ['member']);
   const member = room.members['member'];
   if (member === undefined) throw new Error('Missing fixture person');
@@ -98,6 +121,7 @@ const fixture = async (
     testDependencies({
       database: db,
       clock,
+      log,
       ...(pendingMax === undefined && deliveriesPerMinute === undefined
         ? {}
         : {
@@ -118,6 +142,7 @@ const fixture = async (
     }),
   );
   return {
+    lines,
     workspaceId: room.workspaceId,
     post: async (path) =>
       await app.handle(
@@ -176,6 +201,32 @@ describe('integration: a route whose fact finds the consumer’s backlog full', 
       expect(body).toContain('FACT_BACKLOG_FULL');
       expect(body).not.toContain(workspaceId);
       expect(await rowsOf(db, workspaceId)).toEqual(['projects>chat projects.told']);
+    });
+  });
+});
+
+describe('integration: a route that publishes more facts at once than the workspace may ever queue', () => {
+  test('is answered 413 with no Retry-After, naming nothing of the workspace, and the operator’s log says how many', async () => {
+    await withRollback(async (db) => {
+      const { post, workspaceId, lines } = await fixture(db, undefined, 1);
+      const refused = await post('told-twice');
+      expect(refused.status).toBe(413);
+      expect(refused.headers.get('retry-after')).toBeNull();
+      const body = JSON.stringify(await refused.json());
+      expect(body).toContain('PAYLOAD_TOO_LARGE');
+      expect(body).not.toContain(workspaceId);
+      expect(await rowsOf(db, workspaceId)).toEqual([]);
+      expect(lines.filter(({ level }) => level === 'warn')).toMatchObject([
+        {
+          msg: 'many facts were refused: more at once than the workspace may ever queue',
+          path: `/api/workspaces/${workspaceId}/work-items/told-twice`,
+          fact: 'projects.told',
+          workspaceId,
+          facts: 2,
+          limit: 1,
+          module: 'projects',
+        },
+      ]);
     });
   });
 });

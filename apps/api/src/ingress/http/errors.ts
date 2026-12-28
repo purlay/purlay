@@ -24,7 +24,7 @@ import type { AppErrorBody, ErrorResponse, HttpStatus } from '@purlay/types';
 import { statusFor } from '@purlay/types';
 import { DatabaseUnavailableError } from '@purlay/db';
 import { AppError } from '../../platform/errors';
-import { FactBacklogFull, FactRateExceeded } from '../../platform/outbox';
+import { FactBacklogFull, FactRateExceeded, FactsNeverFit } from '../../platform/outbox';
 
 /** What a validation failure looks like coming out of the framework. */
 interface FrameworkIssue {
@@ -193,6 +193,14 @@ export const refusalFor = (
     return respond({
       code: 'RATE_LIMITED',
       message: 'This workspace is doing that too fast. Try again shortly.',
+    });
+  }
+
+  // Of many records at once, more than the workspace may ever queue: waiting would not help, so it is not told to wait.
+  if (error instanceof FactsNeverFit) {
+    return respond({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'This workspace does not take that many at once. Send fewer in one request.',
     });
   }
 

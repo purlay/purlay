@@ -1561,6 +1561,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/outbox-rate.integration.test.ts'],
   },
   {
+    id: 'outbox-rate-many-told-to-wait-for-ever',
+    why: 'a write of more facts than the workspace’s whole limit is told to come back in a minute, which never helps (D-511)',
+    file: 'apps/api/src/platform/outbox.ts',
+    find: '  if (facts > 1 && written.length * facts > limit)\n',
+    replace: '  if (facts > 1e9 && written.length * facts > limit)\n',
+    tests: ['apps/api/src/platform/outbox-rate.integration.test.ts'],
+  },
+  {
     id: 'outbox-rate-never-refuses',
     why: 'a workspace queues deliveries as fast as it likes, and only the backlog, which is a different bound, ever stops it (#1306)',
     file: 'apps/api/src/platform/outbox.ts',
@@ -1889,6 +1897,22 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/outbox.ts',
     find: '  if (requestModule !== undefined && requestModule !== producer)',
     replace: '  if (false as boolean)',
+    tests: ['apps/api/src/platform/outbox.integration.test.ts'],
+  },
+  {
+    id: 'publish-many-take-the-last-places',
+    why: 'large writes fill a workspace’s whole backlog, and somebody who finishes one item is refused (D-511)',
+    file: 'apps/api/src/platform/outbox.ts',
+    find: 'facts > 1 ? Math.floor(input.pendingMax * OUTBOX_MANY_SHARE) : input.pendingMax;',
+    replace: 'facts > 1e9 ? OUTBOX_MANY_SHARE : input.pendingMax;',
+    tests: ['apps/api/src/platform/outbox.integration.test.ts'],
+  },
+  {
+    id: 'publish-many-that-never-fit-told-to-wait',
+    why: 'a write of more facts than many may ever have waiting is told to come back later, which never helps (D-511)',
+    file: 'apps/api/src/platform/outbox.ts',
+    find: '  if (facts > 1 && facts > pendingMax)\n',
+    replace: '  if (facts > 1e9 && facts > pendingMax)\n',
     tests: ['apps/api/src/platform/outbox.integration.test.ts'],
   },
   {

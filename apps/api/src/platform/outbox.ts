@@ -150,6 +150,40 @@ export class FactBacklogFull extends Error {
   }
 }
 
+/**
+ * What one write said of many records, refused because it is more at once than the workspace may ever queue: past its whole limit for
+ * a minute, or past the share of a consumer's backlog that many at once may fill. Waiting makes neither right, so it is not
+ * answered as the two above are: the client is told to send fewer. Never of a single fact.
+ */
+export class FactsNeverFit extends Error {
+  readonly type: string;
+  readonly workspaceId: string;
+  readonly facts: number;
+  readonly limit: number;
+
+  constructor(input: {
+    readonly type: string;
+    readonly workspaceId: string;
+    readonly facts: number;
+    readonly limit: number;
+  }) {
+    super(
+      `${String(input.facts)} facts "${input.type}" were not published: workspace ${input.workspaceId} may queue ${String(input.limit)} deliveries at once at the most.`,
+    );
+    this.name = 'FactsNeverFit';
+    this.type = input.type;
+    this.workspaceId = input.workspaceId;
+    this.facts = input.facts;
+    this.limit = input.limit;
+  }
+}
+
+/**
+ * How much of a consumer's backlog many facts at once may fill. The rest is for single ones, so that no run of large writes takes the
+ * last place from somebody who changes one thing.
+ */
+export const OUTBOX_MANY_SHARE = 0.8;
+
 const invalidReason = (fact: FactDeclaration, payload: unknown): string | undefined => {
   if (!Value.Check(fact.schema, payload)) {
     // The path and the rule, never the value: a payload is not for a log.
@@ -177,7 +211,11 @@ const refuseWhenBacklogFull = async (
     readonly refused: Counter<'module' | 'fact'>;
   },
 ): Promise<void> => {
-  const { workspaceId, type, facts, written, pendingMax, refused } = input;
+  const { workspaceId, type, facts, written, refused } = input;
+  const pendingMax =
+    facts > 1 ? Math.floor(input.pendingMax * OUTBOX_MANY_SHARE) : input.pendingMax;
+  if (facts > 1 && facts > pendingMax)
+    throw new FactsNeverFit({ type, workspaceId, facts, limit: pendingMax });
   const full: string[] = [];
   for (const consumer of written) {
     const { count } = await transaction
@@ -221,6 +259,8 @@ const refuseWhenRateExceeded = async (
   const { workspaceId, type, facts, written, now, fallback, refused } = input;
   const limit = await limitFor(transaction, workspaceId, 'deliveries_per_minute', fallback);
   if (limit === null) return;
+  if (facts > 1 && written.length * facts > limit)
+    throw new FactsNeverFit({ type, workspaceId, facts, limit });
   const { count } = await transaction
     .selectFrom(
       transaction
@@ -284,7 +324,8 @@ const requirePublisher = (
  * nobody consumes writes nothing.
  *
  * What one write made true of many records is as many facts of one type (`more`), written together: all of them, or none when the
- * workspace's rate or a consumer's backlog has no room for every one.
+ * workspace's rate or a consumer's backlog has no room for every one. They leave the last places of a backlog to single facts
+ * (`OUTBOX_MANY_SHARE`), and more than could ever be queued at once is refused as that (`FactsNeverFit`), not as "later".
  */
 export const publishFact = async <Fact extends FactDeclaration>(
   transaction: Transaction,

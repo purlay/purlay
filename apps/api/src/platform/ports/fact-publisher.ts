@@ -17,6 +17,8 @@ export type FactPublisher = <Fact extends FactDeclaration>(
   context: WorkspaceContext,
   fact: Fact,
   payload: Static<Fact['schema']>,
+  /** What the same write made true of other records, written with the first: all of them or none. */
+  ...more: readonly Static<Fact['schema']>[]
 ) => Promise<void>;
 
 /** What the application knows once, and every module's publisher shares: everything of a publish but the workspace and the publisher. */
@@ -24,12 +26,13 @@ export type SharedFactContext = Omit<FactPublishContext, 'workspaceId' | 'produc
 
 export const factPublisherOf =
   (producer: string, shared: SharedFactContext): FactPublisher =>
-  async (transaction, context, fact, payload) => {
+  async (transaction, context, fact, payload, ...more) => {
     assertMinted(context);
     await publishFact(
       transaction,
       { ...shared, workspaceId: context.workspaceId, producer },
       fact,
       payload,
+      ...more,
     );
   };

@@ -28,6 +28,9 @@ export const OUTBOX_PAYLOAD_BYTES_MAX = 8192;
 /** How long a row of a fact that is dropped when its consumer is off waits for a consumer that is on: a notice that late is wrong. */
 const DROPPING_FACT_PENDING_DAYS = 1;
 
+/** How many rows one statement writes at most: fourteen values a row, far under the database's limit on parameters. */
+const OUTBOX_ROWS_PER_STATEMENT = 1000;
+
 /** The table's own limit: a request id may come from a header. */
 const CORRELATION_ID_MAX = 64;
 
@@ -161,19 +164,20 @@ const invalidReason = (fact: FactDeclaration, payload: unknown): string | undefi
 
 /**
  * Counts, up to the ceiling and no further, what the workspace has pending for each consumer about to get a row, and refuses the
- * whole fact if any is at it. A soft ceiling: two publishes in flight at once may both pass, by the number in flight and no more.
+ * whole publish if any has no room for its facts. A soft ceiling: two publishes in flight at once may both pass, by the number in flight and no more.
  */
 const refuseWhenBacklogFull = async (
   transaction: Transaction,
   input: {
     readonly workspaceId: string;
     readonly type: string;
+    readonly facts: number;
     readonly written: readonly string[];
     readonly pendingMax: number;
     readonly refused: Counter<'module' | 'fact'>;
   },
 ): Promise<void> => {
-  const { workspaceId, type, written, pendingMax, refused } = input;
+  const { workspaceId, type, facts, written, pendingMax, refused } = input;
   const full: string[] = [];
   for (const consumer of written) {
     const { count } = await transaction
@@ -189,11 +193,11 @@ const refuseWhenBacklogFull = async (
       )
       .select((eb) => eb.fn.countAll<string>().as('count'))
       .executeTakeFirstOrThrow();
-    if (Number(count) >= pendingMax) full.push(consumer);
+    if (passes(pendingMax, Number(count), facts)) full.push(consumer);
   }
   const [first] = full;
   if (first === undefined) return;
-  for (const consumer of full) refused.inc({ module: consumer, fact: type });
+  for (const consumer of full) refused.inc({ module: consumer, fact: type }, facts);
   throw new FactBacklogFull({ type, workspaceId, consumer: first, ceiling: pendingMax });
 };
 
@@ -207,13 +211,14 @@ const refuseWhenRateExceeded = async (
   input: {
     readonly workspaceId: string;
     readonly type: string;
+    readonly facts: number;
     readonly written: readonly string[];
     readonly now: Date;
     readonly fallback: number | null;
     readonly refused: Counter<'module' | 'fact'>;
   },
 ): Promise<void> => {
-  const { workspaceId, type, written, now, fallback, refused } = input;
+  const { workspaceId, type, facts, written, now, fallback, refused } = input;
   const limit = await limitFor(transaction, workspaceId, 'deliveries_per_minute', fallback);
   if (limit === null) return;
   const { count } = await transaction
@@ -228,8 +233,8 @@ const refuseWhenRateExceeded = async (
     )
     .select((eb) => eb.fn.countAll<string>().as('count'))
     .executeTakeFirstOrThrow();
-  if (!passes(limit, Number(count), written.length)) return;
-  for (const consumer of written) refused.inc({ module: consumer, fact: type });
+  if (!passes(limit, Number(count), written.length * facts)) return;
+  for (const consumer of written) refused.inc({ module: consumer, fact: type }, facts);
   throw new FactRateExceeded({ type, workspaceId, limit });
 };
 
@@ -255,6 +260,21 @@ const chainDepth = async (transaction: Transaction, causedBy: string): Promise<n
   return rows[0]?.depth ?? 0;
 };
 
+/** Refuses a fact written by a module that is not its publisher, or in a request of another module. */
+const requirePublisher = (
+  { type, owner }: FactDeclaration,
+  { producer, routing }: FactPublishContext,
+  requestModule: string | undefined,
+): void => {
+  if (owner !== producer || !routing.mayPublish(producer, type))
+    throw new FactPublishError(type, `"${producer}" is not its publisher`);
+  if (requestModule !== undefined && requestModule !== producer)
+    throw new FactPublishError(
+      type,
+      `it is published as "${producer}" in a request of "${requestModule}"`,
+    );
+};
+
 /**
  * Writes the fact for each module that consumes it, in the caller's transaction, which a pool is not: `Transaction` is the type
  * of one, so a publish with nothing to roll back with does not compile.
@@ -262,12 +282,16 @@ const chainDepth = async (transaction: Transaction, causedBy: string): Promise<n
  * A consumer the workspace is not granted gets no row. One that is granted and not run by this process is a row all the same when
  * the fact says `holdDays`, for any node that runs it to deliver, and no row when it says `drop`, with a count that says so. A fact
  * nobody consumes writes nothing.
+ *
+ * What one write made true of many records is as many facts of one type (`more`), written together: all of them, or none when the
+ * workspace's rate or a consumer's backlog has no room for every one.
  */
 export const publishFact = async <Fact extends FactDeclaration>(
   transaction: Transaction,
   context: FactPublishContext,
   fact: Fact,
   payload: Static<Fact['schema']>,
+  ...more: readonly Static<Fact['schema']>[]
 ): Promise<void> => {
   const {
     workspaceId,
@@ -284,18 +308,12 @@ export const publishFact = async <Fact extends FactDeclaration>(
   if (!isTransaction(transaction))
     throw new FactPublishError(fact.type, 'it is not in a transaction');
   const requestScope = currentRequest();
-  const requestModule = requestScope?.module;
-  if (fact.owner !== producer || !routing.mayPublish(producer, fact.type)) {
-    throw new FactPublishError(fact.type, `"${producer}" is not its publisher`);
+  requirePublisher(fact, context, requestScope?.module);
+  const payloads = [payload, ...more];
+  for (const each of payloads) {
+    const invalid = invalidReason(fact, each);
+    if (invalid !== undefined) throw new FactPublishError(fact.type, invalid);
   }
-  if (requestModule !== undefined && requestModule !== producer) {
-    throw new FactPublishError(
-      fact.type,
-      `it is published as "${producer}" in a request of "${requestModule}"`,
-    );
-  }
-  const invalid = invalidReason(fact, payload);
-  if (invalid !== undefined) throw new FactPublishError(fact.type, invalid);
   if (causedBy !== undefined && (await chainDepth(transaction, causedBy)) >= FACT_CHAIN_DEPTH_MAX) {
     throw new FactPublishError(
       fact.type,
@@ -304,7 +322,6 @@ export const publishFact = async <Fact extends FactDeclaration>(
   }
 
   const now = clock.now();
-  const factId = messageId(now);
   const holdDays = typeof fact.absent === 'object' ? fact.absent.holdDays : undefined;
   const expiresAt = new Date(now.getTime() + (holdDays ?? DROPPING_FACT_PENDING_DAYS) * DAY_MS);
   const granted =
@@ -318,7 +335,7 @@ export const publishFact = async <Fact extends FactDeclaration>(
     .filter((consumer) => granted === undefined || granted.has(consumer));
   const written = consumers.filter((consumer) => routing.runs(consumer) || holdDays !== undefined);
   for (const consumer of consumers.filter((one) => !written.includes(one))) {
-    dropped.inc({ module: consumer, fact: fact.type });
+    dropped.inc({ module: consumer, fact: fact.type }, payloads.length);
   }
   if (written.length === 0) return;
   // The rate bounds what a client makes the workspace publish, in a request: what the system publishes in answer (a delivery's, a
@@ -328,6 +345,7 @@ export const publishFact = async <Fact extends FactDeclaration>(
     await refuseWhenRateExceeded(transaction, {
       workspaceId,
       type: fact.type,
+      facts: payloads.length,
       written,
       now,
       fallback: context.deliveriesPerMinuteMax ?? null,
@@ -337,33 +355,37 @@ export const publishFact = async <Fact extends FactDeclaration>(
   await refuseWhenBacklogFull(transaction, {
     workspaceId,
     type: fact.type,
+    facts: payloads.length,
     written,
     pendingMax,
     refused,
   });
-  await transaction
-    .insertInto('outbox')
-    .values(
-      written.map((consumer) => ({
-        id: messageId(now),
-        fact_id: factId,
-        workspace_id: workspaceId,
-        type: fact.type,
-        producer,
-        consumer,
-        payload: JSON.stringify(payload),
-        next_attempt_at: now,
-        created_at: now,
-        expires_at: expiresAt,
-        shape: fact.shape ?? FACT_SHAPE_FIRST,
-        correlation_id: requestScope?.requestId.slice(0, CORRELATION_ID_MAX) ?? null,
-        caused_by: causedBy ?? null,
-        // The trace of the request this is written in, where it is recorded: its delivery is a span of the same trace (D-336).
-        traceparent:
-          requestScope?.span === undefined ? null : formatTraceparent(requestScope.span.context),
-      })),
-    )
-    .execute();
+  const rows = payloads.flatMap((each) => {
+    const factId = messageId(now);
+    return written.map((consumer) => ({
+      id: messageId(now),
+      fact_id: factId,
+      workspace_id: workspaceId,
+      type: fact.type,
+      producer,
+      consumer,
+      payload: JSON.stringify(each),
+      next_attempt_at: now,
+      created_at: now,
+      expires_at: expiresAt,
+      shape: fact.shape ?? FACT_SHAPE_FIRST,
+      correlation_id: requestScope?.requestId.slice(0, CORRELATION_ID_MAX) ?? null,
+      caused_by: causedBy ?? null,
+      // The trace of the request this is written in, where it is recorded: its delivery is a span of the same trace (D-336).
+      traceparent:
+        requestScope?.span === undefined ? null : formatTraceparent(requestScope.span.context),
+    }));
+  });
+  for (let from = 0; from < rows.length; from += OUTBOX_ROWS_PER_STATEMENT)
+    await transaction
+      .insertInto('outbox')
+      .values(rows.slice(from, from + OUTBOX_ROWS_PER_STATEMENT))
+      .execute();
 };
 
 /**

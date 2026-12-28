@@ -109,6 +109,29 @@ describe('integration: the deliveries a workspace may queue in a minute', () => 
     }, cloned.db);
   });
 
+  test('counts every fact of one write, all or nothing: two of them need room for both', async () => {
+    await withRollback(async (tx) => {
+      const clock = aMovableClock(NOW);
+      const workspaceId = await aWorkspaceRow(tx);
+      const { context } = aPublishWorld(workspaceId, clock);
+      const two = async (limit: number): Promise<void> => {
+        await inARequest(async () => {
+          await publishFact(
+            tx,
+            { ...context, deliveriesPerMinuteMax: limit },
+            NOTE_PINNED,
+            { noteId: 'a' },
+            { noteId: 'b' },
+          );
+        });
+      };
+      expect(await refusalOf(two(1))).toBeInstanceOf(FactRateExceeded);
+      expect(await countOf(tx, workspaceId)).toBe(0);
+      await two(2);
+      expect(await countOf(tx, workspaceId)).toBe(2);
+    }, cloned.db);
+  });
+
   test('is one for each workspace: a workspace at its limit does not stop its neighbour', async () => {
     await withRollback(async (tx) => {
       const clock = aMovableClock(NOW);

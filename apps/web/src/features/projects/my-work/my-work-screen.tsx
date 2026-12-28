@@ -960,9 +960,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                 }
                 if (line.kind === 'head') {
                   const dropping =
-                    target !== null &&
-                    target.section === line.section &&
-                    drag.state?.from !== line.section;
+                    target?.section === line.section && drag.state?.from !== line.section;
                   const whole = dropping && target.whole;
                   const toggle = (): void => {
                     setCollapsed((was) => {
@@ -1072,7 +1070,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
                   );
                 }
                 if (line.kind === 'empty') {
-                  const whole = target !== null && target.section === line.section && target.whole;
+                  const whole = target?.section === line.section && target.whole;
                   return (
                     <div
                       {...attributes}

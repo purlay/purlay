@@ -47,7 +47,7 @@ export const useReleaseNotes = (
       }
       const notes = text === null ? null : readReleaseNotes(text);
       // A file under another version's name is not this version's notes.
-      return notes !== null && notes.version === version ? notes : null;
+      return notes?.version === version ? notes : null;
     },
     enabled: enabled && version !== undefined,
     retry: false,

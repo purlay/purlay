@@ -425,7 +425,7 @@ const PolicyEditor = ({
           }}
         />
       )}
-      {mayEnforce && preview !== null && tested !== null && tested.status.state === 'allowed' && (
+      {mayEnforce && preview !== null && tested?.status.state === 'allowed' && (
         <PolicySave
           tested={tested}
           allowed={draft.mode !== 'enforced' || preview.ownerRecoveryReady}

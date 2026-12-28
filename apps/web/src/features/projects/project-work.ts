@@ -242,10 +242,9 @@ export const overdueCountOf = (
 ): OverdueCount => {
   const weight = (item: SnapshotItem | undefined): number =>
     item !== undefined && isOverdue(item, today) && isWork(project, item) ? 1 : 0;
-  if (was !== null && was.items === items && was.project === project && was.today === today)
-    return was;
+  if (was?.items === items && was.project === project && was.today === today) return was;
   let count = 0;
-  const alike = was !== null && was.project === project && was.today === today;
+  const alike = was?.project === project && was.today === today;
   if (alike && told !== undefined) {
     count = was.count;
     for (const change of told) count += weight(change.now) - weight(change.was);

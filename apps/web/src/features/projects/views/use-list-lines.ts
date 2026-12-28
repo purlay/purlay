@@ -113,7 +113,7 @@ const useItemTree = (
   return useMemo(() => {
     const was = built.current;
     const next =
-      was !== null && was.sort === view.sort && was.context === sortContext
+      was?.sort === view.sort && was.context === sortContext
         ? updateTree(
             was,
             work.items,
@@ -220,8 +220,7 @@ const useTreeLines = ({
     ];
     const was = drawn.current;
     const sameShape =
-      was !== null &&
-      was.expanded === expanded &&
+      was?.expanded === expanded &&
       was.shape.length === shape.length &&
       was.shape.every((each, at) => each === shape[at]);
     if (sameShape && was.tree === tree && was.notes === work.notes) return was;

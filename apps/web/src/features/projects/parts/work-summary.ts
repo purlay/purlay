@@ -124,7 +124,7 @@ export const useWorkSummary = (
   return useMemo(() => {
     const was = kept.current;
     const told =
-      was !== null && was.project === project && was.today === today
+      was?.project === project && was.today === today
         ? rowChangesBetween(was.items, items)
         : undefined;
     let summary: WorkSummary;

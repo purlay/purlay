@@ -105,7 +105,7 @@ export const useListCarry = ({
   // While a row is carried the List draws its place among the rows, its block taken out (`carriedLines`); once the List's own
   // lines change (a drop shown, a read of the items) they are drawn again, the rows measured first so they move from where
   // they were drawn, and a dropped row from its copy.
-  const carrying = drag.state !== null && drag.state.lines === lines ? drag.state : null;
+  const carrying = drag.state?.lines === lines ? drag.state : null;
   const shown = useMemo(
     () => (carrying === null ? lines : carriedLines(lines, carrying.block, carrying.gap)),
     [lines, carrying],

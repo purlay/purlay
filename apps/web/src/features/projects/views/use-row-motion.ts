@@ -108,7 +108,7 @@ export const useNewRowTint = (
     const known = knownIds.current;
     if (known?.from === everyItem) return;
     // As many items as before (a status change, a move): none is new, and five thousand ids are not walked for it.
-    if (known !== null && known.ids.size === everyItem.length) {
+    if (known?.ids.size === everyItem.length) {
       knownIds.current = { ...known, from: everyItem };
       return;
     }

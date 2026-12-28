@@ -228,7 +228,7 @@ export const useItemEdits = ({
     },
     change,
     changedBy: (field) =>
-      conflict !== null && conflict.itemId === itemId && conflict.fields.includes(field) ? (
+      conflict?.itemId === itemId && conflict.fields.includes(field) ? (
         <ChangedChip name={conflict.by.name} username={conflict.by.username} />
       ) : null,
     forgetConflict: (): void => {

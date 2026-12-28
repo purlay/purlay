@@ -159,7 +159,7 @@ describe('every module’s palette places', () => {
   test('are the module’s own routes, so the module’s gate is the one that offers them', () => {
     for (const module of MODULES) {
       for (const place of module.palette) {
-        expect(moduleOf(place.route as RouteName)).toBe(module.id);
+        expect(moduleOf(place.route)).toBe(module.id);
       }
     }
   });

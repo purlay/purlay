@@ -118,8 +118,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
   };
 
   const save = async (): Promise<void> => {
-    if (busy || draft === undefined || invalidTime || (shown !== null && shown.days.length === 0))
-      return;
+    if (busy || draft === undefined || invalidTime || shown?.days.length === 0) return;
     setBusy(true);
     setOutcome(null);
     try {
@@ -145,9 +144,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
           <Button
             variant="primary"
             busy={busy}
-            disabled={
-              draft === undefined || invalidTime || (shown !== null && shown.days.length === 0)
-            }
+            disabled={draft === undefined || invalidTime || shown?.days.length === 0}
             onClick={() => {
               void save();
             }}

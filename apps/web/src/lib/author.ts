@@ -47,4 +47,4 @@ export const isMine = (message: Pick<Message, 'sender'>, userId: string | undefi
 
 /** Whether two messages are by the same person, for grouping: events stand alone. */
 export const sameAuthor = (a: Pick<Message, 'sender'>, b: Pick<Message, 'sender'>): boolean =>
-  a.sender !== null && b.sender !== null && a.sender.id === b.sender.id;
+  a.sender !== null && a.sender.id === b.sender?.id;

@@ -547,11 +547,7 @@ interface CardInputs {
  * The props are what the drawing reads: the card is drawn by the board's latest `draw`, so whatever else it reads is current.
  */
 const CardSlot = memo(
-  ({
-    card,
-    fixed,
-    draw,
-  }: {
+  (props: {
     readonly card: SnapshotItem;
     readonly fixed: boolean;
     /** The board's drawing of a card, as its latest render has it. */
@@ -565,7 +561,7 @@ const CardSlot = memo(
     readonly menuFor: boolean;
     readonly renaming: boolean;
     readonly settles: boolean;
-  }): React.ReactNode => draw.current(card, fixed),
+  }): React.ReactNode => props.draw.current(props.card, props.fixed),
 );
 
 interface ColumnProps {
@@ -639,7 +635,7 @@ const Column = ({
           ),
     [lane, all, work.project],
   );
-  const over = drag !== null && drag.over === lane.id && drag.from !== lane.id;
+  const over = drag?.over === lane.id && drag.from !== lane.id;
   // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
   const adds = work.rights.edit && laneMakesCards(lane);
   const hue = laneHue(work, lane);

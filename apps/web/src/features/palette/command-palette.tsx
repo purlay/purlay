@@ -632,8 +632,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
                       onPointerMove={(event) => {
                         const last = pointer.current;
                         pointer.current = { x: event.clientX, y: event.clientY };
-                        if (last !== null && last.x === event.clientX && last.y === event.clientY)
-                          return;
+                        if (last?.x === event.clientX && last.y === event.clientY) return;
                         if (mine !== selected && reachable(entry)) setSelectedId(entry.item.id);
                       }}
                     />

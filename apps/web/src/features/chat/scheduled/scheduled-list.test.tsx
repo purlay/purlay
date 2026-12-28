@@ -11,6 +11,7 @@ import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
+import { landLate } from '../../../testing/land-late';
 import { IDS, WHEN, aMessage, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { settle } from '../../../testing/channel-harness';
@@ -20,6 +21,13 @@ import { ComposerPortsContext } from '../composer/composer-ports';
 import { draftKey } from '../composer/drafts';
 
 installDom();
+
+/**
+ * The tab's list is a chunk of its own, loaded when the tab is first drawn. It lands late here on purpose, as it does on a
+ * busy machine: the order is not left to the runner.
+ */
+const LIST = require.resolve('./scheduled-list');
+await landLate(LIST);
 
 const ME = aSession().user.id;
 const ROOT = '0199155c-6200-7b7f-8c11-2a4d3f9e1b01';
@@ -83,6 +91,8 @@ const visit = async (
     cancelled: { channelId: string; id: string }[];
     scheduled: { channelId: string; id: string; body: unknown }[];
   };
+  // In before the screen draws it: `answered` waits for what the server is asked, and a chunk is not that.
+  await import(LIST);
   const view = await renderApp(
     <ComposerPortsContext.Provider
       value={{ storage, schedule: () => (): void => undefined, touchOnly: () => false }}

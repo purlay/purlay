@@ -12,6 +12,7 @@ import { expectFocusOn } from '../testing/focus';
 import { renderApp } from '../testing/render';
 import { person } from '../testing/user';
 import { Button } from './button';
+import { Main } from './main';
 import { TooltipProvider } from './tooltip';
 import { TOAST_DURATION_MS, Toaster, ToastProvider, createToastStore, useToast } from './toast';
 
@@ -723,5 +724,65 @@ describe('the hooks', () => {
     );
     await person().click(getByRole('button', { name: 'paste' }));
     expect(getByRole('status').textContent).toContain('Pasted');
+  });
+});
+
+describe('a toast taken away with the focus in it, by whoever said it (#2499)', () => {
+  let take: () => void = () => undefined;
+  const Owner = (): React.JSX.Element => {
+    const { show, dismiss } = useToast();
+    return (
+      <Button
+        onClick={() => {
+          const id = show({ message: 'Read elsewhere', actionLabel: 'Open', onAction: mock() });
+          take = () => {
+            dismiss(id);
+          };
+        }}
+      >
+        say
+      </Button>
+    );
+  };
+  const screen = (withOpener: boolean): React.JSX.Element => (
+    <TooltipProvider>
+      <ToastProvider>
+        <Main>{withOpener ? <Owner /> : null}</Main>
+        <Toaster dismissLabel="Dismiss" />
+      </ToastProvider>
+    </TooltipProvider>
+  );
+
+  test('gives the focus back where it came from', () => {
+    const { getByRole } = render(screen(true));
+    const say = getByRole('button', { name: 'say' });
+    fireEvent.click(say);
+    act(() => {
+      say.focus();
+    });
+    act(() => {
+      getByRole('button', { name: 'Open' }).focus();
+    });
+    act(() => {
+      take();
+    });
+    expectFocusOn(say);
+  });
+
+  test('with that place gone too, gives it to the page’s own area, never to the body', () => {
+    const { getByRole, rerender } = render(screen(true));
+    const say = getByRole('button', { name: 'say' });
+    fireEvent.click(say);
+    act(() => {
+      say.focus();
+    });
+    act(() => {
+      getByRole('button', { name: 'Open' }).focus();
+    });
+    rerender(screen(false));
+    act(() => {
+      take();
+    });
+    expectFocusOn(getByRole('main'));
   });
 });

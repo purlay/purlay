@@ -1309,7 +1309,7 @@ in a toast puts that toast away and gives the focus back, and a screen reader he
 name the title says is not said again. On a phone its Close and a toast's action take 44 by 44. **A toast never lies over what stands at the foot** (D-490): it stands 8 over a bar for chosen items
 or an idea panel's foot, and on a narrow window over a phone's sheet and Chat's composer too, Chat's toasts as Projects'; where both
 show at once there, Projects' stand over Chat's, and in a low window what is drawn stays and the
-next wait their turn, but for an error, of which a stack shows three at most; the same error with no action said again is the one toast, its time begun again (D-494). A sheet that leaves less than 240 over it has them over its row of buttons, and slides so that
+next wait their turn, but for an error, of which a stack shows three at most; the same error with no action said again is the one toast, its time begun again (D-494). Wherever a toast makes way for a newer one, the one with the focus or under a held pointer stays and the next oldest goes; one that goes for any reason with the focus in it gives the focus back where it came from, never to the page. A sheet that leaves less than 240 over it has them over its row of buttons, and slides so that
 the field with the focus is never under one.
 
 **What comes late takes the focus only from where it was left** (`ui/focus-home.ts`): a closing dialog (`ui/dialog.tsx`, and Projects'

@@ -18,7 +18,6 @@ import {
   isNarrow,
   keepFocusClearSoon,
   useAboveFoot,
-  TOASTS_MAX,
   useToastsPlace,
 } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -99,14 +98,12 @@ const workStore = createToastStore(browserSchedule);
 forgetWithPerson(workStore.getState().clear);
 
 /**
- * At most three at once at a desk, beside those that wait for the person: the oldest goes when a fourth comes. On a narrow
- * window what is drawn stays, and more wait.
+ * At most three at once at a desk, beside those that wait for the person: the oldest that is not being read goes when a fourth
+ * comes. On a narrow window what is drawn stays, and more wait.
  */
 const say = (input: Parameters<ToastState['show']>[0]): number => {
   const id = workStore.getState().show(input);
-  const { toasts, dismiss } = workStore.getState();
-  const passing = toasts.filter((toast) => !waitsForPerson(toast));
-  if (!isNarrow()) for (const old of passing.slice(0, -TOASTS_MAX)) dismiss(old.id);
+  if (!isNarrow()) workStore.getState().crowdOut((toast) => !waitsForPerson(toast), id);
   return id;
 };
 
@@ -121,7 +118,7 @@ export const requestDetail = (t: Translate, failure: unknown): { readonly detail
 
 const workToast: WorkToast = {
   dismiss: (id): void => {
-    putAway(id);
+    workStore.getState().dismiss(id);
   },
   whenGone,
   show: ({ face, glyph, tone, ...input }): number => {
@@ -150,18 +147,6 @@ const workToast: WorkToast = {
 export const useWorkToast = (): WorkToast => {
   const show = useSaidWhileHere(workToast.show);
   return useMemo(() => ({ ...workToast, show }), [show]);
-};
-
-/** Puts a toast away. The stack drawn does it, so that the focus in one that is taken away goes back to where it came from. */
-let putAway: (id: number) => void = workStore.getState().dismiss;
-
-const usePutAwayBy = (leave: (id: number) => void): void => {
-  useEffect(() => {
-    putAway = leave;
-    return (): void => {
-      putAway = workStore.getState().dismiss;
-    };
-  }, [leave]);
 };
 
 /** The stacks drawn now: none while no Projects screen is open. */
@@ -291,7 +276,7 @@ export const WorkToaster = ({
     ['bar', 'composer', 'sheet', 'toasts'],
     'var(--space-6)',
   );
-  const { dismiss, pause, resume, release, hold, fit } = workStore.getState();
+  const { pause, resume, release, hold, fit } = workStore.getState();
   useEffect(() => {
     drawnStacks += 1;
     return (): void => {
@@ -300,8 +285,7 @@ export const WorkToaster = ({
     };
   }, [release]);
   useHeldWhileCovered(hold);
-  const { ref: stack, leave, act } = useToastStack(dismiss);
-  usePutAwayBy(leave);
+  const { ref: stack, leave, act } = useToastStack(workStore);
   // Per toast, what ends the hold of a pointer resting on it.
   const holds = useRef(new Map<number, () => void>());
   const endHold = (id: number): void => {

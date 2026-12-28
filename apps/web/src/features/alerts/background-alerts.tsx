@@ -20,8 +20,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { useRoute } from '../../router/router-provider';
 import { useNotices } from '../push/push';
 import type { Notice } from '../push/notifier';
-import { useToast } from '../../ui/toast';
-import { isNarrow, TOASTS_MAX } from '../../ui/window-foot';
+import { useToast, type UseToast } from '../../ui/toast';
+import { isNarrow } from '../../ui/window-foot';
 import { useClientStorage } from '../../data/storage-provider';
 import { useAlertPreferences } from './preferences-context';
 import { claimAlert, holdFocus } from './coordination';
@@ -43,19 +43,25 @@ import {
   type Waiting,
 } from './decide';
 
-/** At a desk the oldest card goes as a fourth comes; on a narrow window what is drawn stays, and more wait (D-494). */
-const makeRoom = (cards: Map<string, number>, dismiss: (id: number) => void): void => {
+/**
+ * At a desk the oldest card that is not being read goes as a fourth comes; on a narrow window what is drawn stays, and more
+ * wait (D-494). A card no longer drawn is forgotten.
+ */
+const makeRoom = (
+  cards: Map<string, number>,
+  crowdOut: UseToast['crowdOut'],
+  newest: number,
+): void => {
   if (isNarrow()) return;
-  for (const [tag, id] of [...cards].slice(0, -TOASTS_MAX)) {
-    dismiss(id);
-    cards.delete(tag);
-  }
+  const counted = new Set(cards.values());
+  const drawn = new Set(crowdOut((toast) => counted.has(toast.id), newest));
+  for (const [tag, id] of cards) if (!drawn.has(id)) cards.delete(tag);
 };
 
 export const BackgroundAlerts = (): null => {
   const notices = useNotices();
   const { preferences, play } = useAlertPreferences();
-  const { show, dismiss } = useToast();
+  const { show, dismiss, crowdOut } = useToast();
   const storage = useClientStorage();
   const locks = useLocks();
   const cards = useRef(new Map<string, number>());
@@ -215,7 +221,7 @@ export const BackgroundAlerts = (): null => {
                     onAction: notice.onOpen,
                   });
                   cards.current.set(notice.tag, id);
-                  makeRoom(cards.current, dismiss);
+                  makeRoom(cards.current, crowdOut, id);
                   told = true;
                 }
                 return play() || told;

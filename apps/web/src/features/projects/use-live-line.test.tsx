@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
-import { useLiveLine } from './use-live-line';
+import { useLiveLine, type LiveLine } from './use-live-line';
 
 installDom();
 
@@ -23,8 +23,8 @@ const heard = (): {
   });
   return {
     lines,
-    latest: () => result.current.say,
-    say: (...sentences) => {
+    latest: (): LiveLine['say'] => result.current.say,
+    say: (...sentences): void => {
       act(() => {
         for (const sentence of sentences) result.current.say(sentence);
       });

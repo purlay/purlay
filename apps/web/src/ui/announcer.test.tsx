@@ -1,6 +1,6 @@
 /** The live regions of the frame belong to whoever the page is for: the next person finds nothing read out before (#694). */
 import { describe, expect, test } from 'bun:test';
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { personLeft } from '../lib/page-person';
 import { installDom } from '../testing/dom';
 import { Announcer, announce, useAnnounce } from './announcer';
@@ -50,7 +50,10 @@ test('an answer that comes after they have left is not read out; the next one’
   const { said, taken } = mount();
   const [first] = taken;
   act(personLeft);
-  await nextFrame();
+  // The screens are drawn for the next person in a batch of the cache's own, which may come after a frame.
+  await waitFor(() => {
+    expect(taken.at(-1)).not.toBe(first);
+  });
   first?.('polite', 'PUR-7 scored 12');
   await nextFrame();
   expect(said()).toBe('');
@@ -63,7 +66,8 @@ describe.each(['polite', 'assertive'] as const)('what the %s region gets', (tone
   /** Every text the region had, in order, as a screen reader is told of it. */
   const watch = (): (() => readonly string[]) => {
     const { container } = render(<Announcer />);
-    const region = container.querySelector(`[aria-live="${tone}"]`)!;
+    const region = container.querySelector(`[aria-live="${tone}"]`);
+    if (region === null) throw new Error('no region');
     const got: string[] = [];
     const keep = (records: readonly MutationRecord[]): void => {
       for (const { addedNodes } of records)

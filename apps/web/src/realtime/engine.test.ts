@@ -887,6 +887,21 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
     w.open();
     return { w, asked };
   };
+  /** The deadline passes, and what it sets going over HTTP has left. */
+  const untilFailed = async (w: World): Promise<void> => {
+    w.timers.advance(ACK_DEADLINE_MS);
+    await settled();
+  };
+  /** The connection finds its socket dead and opens another. */
+  const newSocket = (w: World): void => {
+    const before = w.sockets.length;
+    w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
+    for (let waited = 0; w.sockets.length === before && waited < 60_000; waited += 100) {
+      w.timers.advance(100);
+    }
+    w.open();
+  };
+  const sentIds = (w: World): string[] => w.sentOps('MESSAGE_SEND').map((sent) => sent.id);
   const row = (w: World): Pick<PendingMessage, 'delivery' | 'reason'> | undefined => {
     const [pending] = w.pending();
     return pending === undefined
@@ -912,6 +927,7 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
     expect(asked).toHaveLength(0);
     w.timers.advance(1);
     expect(row(w)).toEqual(FAILED);
+    await settled();
     expect(asked.map(({ channelId, input }) => ({ channelId, input }))).toEqual([
       {
         channelId: CH,
@@ -935,89 +951,174 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
     expect(feed?.pages.flatMap((page) => page.data.map((message) => message.id))).toEqual([id]);
   });
 
-  test('an answer that was only late settles the row, and what HTTP says after it changes nothing', async () => {
+  test('an ACK that was only late settles the row and lets go of the request, whose answer changes nothing', async () => {
     const { w, asked } = silentSocket();
     const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
+    await untilFailed(w);
     w.deliver(ack(id));
-    expect(row(w)).toEqual({ delivery: 'sent', reason: null });
+    expect(asked[0]?.signal?.aborted).toBe(true);
     await asked[0]?.refuse(new ApiError(429, 'RATE_LIMITED', 'Slow down.'));
     w.timers.advance(ACK_DEADLINE_MS);
     expect(row(w)).toEqual({ delivery: 'sent', reason: null });
   });
 
-  test('a refusal is told as any refusal is', async () => {
-    for (const [status, code] of [
-      [403, 'FORBIDDEN'],
-      [429, 'RATE_LIMITED'],
-      [400, 'VALIDATION_FAILED'],
-    ] as const) {
+  test.each([
+    [401, 'UNAUTHENTICATED'],
+    [403, 'NOT_A_CHANNEL_MEMBER'],
+    [409, 'MESSAGE_ID_CONFLICT'],
+    [413, 'PAYLOAD_TOO_LARGE'],
+    [429, 'RATE_LIMITED'],
+    [400, 'VALIDATION_FAILED'],
+  ] as const)(
+    'a refusal (%i %s) is told, and no new socket sends it again',
+    async (status, code) => {
       const { w, asked } = silentSocket();
-      w.engine.send({ channelId: CH, content: 'hello' });
-      w.timers.advance(ACK_DEADLINE_MS);
+      const id = w.engine.send({ channelId: CH, content: 'hello' });
+      await untilFailed(w);
       await asked[0]?.refuse(new ApiError(status, code, 'no'));
       expect(row(w)).toEqual({ delivery: 'failed', reason: code });
-    }
+      newSocket(w);
+      expect(sentIds(w)).toEqual([id]);
+      expect(row(w)).toEqual({ delivery: 'failed', reason: code });
+    },
+  );
+
+  test('a channel gone meanwhile takes the row with it, and says so', async () => {
+    const { w, asked } = silentSocket();
+    w.engine.send({ channelId: CH, content: 'hello' });
+    await untilFailed(w);
+    await asked[0]?.refuse(new ApiError(404, 'CHANNEL_NOT_FOUND', 'gone'));
+    expect(w.pending()).toEqual([]);
+    expect(w.engine.store.getState().lost?.count).toBe(1);
   });
 
-  test('Retry while it is out waits for its answer instead of sending again; after a refusal it sends', async () => {
+  test('a new socket while the request hangs takes the send over: it goes, and the request is let go', async () => {
     const { w, asked } = silentSocket();
     const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
-    w.engine.retry(id);
+    await untilFailed(w);
+    newSocket(w);
+    expect(sentIds(w)).toEqual([id, id]);
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    await settled();
     expect(row(w)).toEqual({ delivery: 'sending', reason: null });
-    w.timers.advance(ACK_DEADLINE_MS);
-    expect(row(w)).toEqual(FAILED);
-    expect(asked).toHaveLength(1);
-    expect(w.sentOps('MESSAGE_SEND')).toHaveLength(1);
+    w.deliver(ack(id));
+    expect(row(w)).toEqual({ delivery: 'sent', reason: null });
+  });
 
-    await asked[0]?.refuse(new ApiError(429, 'RATE_LIMITED', 'Slow down.'));
+  test('the first socket to open takes over a send that began over HTTP', () => {
+    const asked: (AbortSignal | undefined)[] = [];
+    const w = world({
+      send: (_channelId, _input, _foreground, signal) => {
+        asked.push(signal);
+        return new Promise(() => undefined);
+      },
+    });
+    w.engine.start();
+    const id = w.engine.send({ channelId: CH, content: 'early' });
+    expect(asked).toHaveLength(1);
+    w.open();
+    expect(asked[0]?.aborted).toBe(true);
+    expect(sentIds(w)).toEqual([id]);
+  });
+
+  test('Retry while the request hangs sends at once over the socket, and lets go of the request', async () => {
+    const { w, asked } = silentSocket();
+    const id = w.engine.send({ channelId: CH, content: 'hello' });
+    await untilFailed(w);
     w.engine.retry(id);
-    expect(w.sentOps('MESSAGE_SEND')).toHaveLength(2);
-    w.timers.advance(ACK_DEADLINE_MS);
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    expect(sentIds(w)).toEqual([id, id]);
+    await settled();
+    expect(row(w)).toEqual({ delivery: 'sending', reason: null });
+    // Still silent: the same again, one carrier at a time.
+    await untilFailed(w);
+    expect(row(w)).toEqual(FAILED);
     expect(asked).toHaveLength(2);
     await asked[1]?.answer(echo(id));
     expect(w.pending()).toEqual([]);
   });
 
-  test('Delete while it is out gives the request up, and leaves nothing behind', async () => {
+  test('Delete while the request hangs gives it up: no answer and no new socket brings the message back', async () => {
     const { w, asked } = silentSocket();
     const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
+    await untilFailed(w);
     w.engine.discard(id);
     expect(asked[0]?.signal?.aborted).toBe(true);
     await settled();
-    w.timers.advance(ACK_DEADLINE_MS);
+    newSocket(w);
     expect(w.pending()).toEqual([]);
+    expect(sentIds(w)).toEqual([id]);
+    // The first socket's late refusal is about nothing anybody waits for.
+    w.deliver(
+      frame({ event: 'ERROR', data: { code: 'INTERNAL', message: 'no' }, refId: id, ts: T0 }),
+    );
+    expect(w.engine.store.getState().degraded).toEqual({});
   });
 
-  test('no server for it either: failed for want of one, and the reconnect sends it', async () => {
+  test('no server over HTTP either: it says it goes on its own only when the socket is gone, and the next one sends it', async () => {
+    const down = new ApiError(0, 'NETWORK', 'down');
+    const open = silentSocket();
+    const first = open.w.engine.send({ channelId: CH, content: 'hello' });
+    await untilFailed(open.w);
+    await open.asked[0]?.refuse(down);
+    open.w.timers.advance(0);
+    expect(row(open.w)).toEqual(FAILED);
+    newSocket(open.w);
+    expect(sentIds(open.w)).toEqual([first, first]);
+
+    const closed = silentSocket();
+    const second = closed.w.engine.send({ channelId: CH, content: 'hello' });
+    await untilFailed(closed.w);
+    closed.w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
+    await closed.asked[0]?.refuse(down);
+    closed.w.timers.advance(0);
+    expect(row(closed.w)).toEqual({ delivery: 'failed', reason: 'NETWORK' });
+    newSocket(closed.w);
+    expect(sentIds(closed.w)).toEqual([second, second]);
+  });
+
+  test('the network known gone: nothing is asked in vain, a request that is out is let go, and the way back sends', async () => {
     const { w, asked } = silentSocket();
-    const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
-    await asked[0]?.refuse(new ApiError(0, 'NETWORK', 'down'));
-    expect(row(w)).toEqual({ delivery: 'failed', reason: 'NETWORK' });
-    w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
-    for (let waited = 0; w.sockets.length < 2 && waited < 60_000; waited += 100) {
+    const shown = w.engine.send({ channelId: CH, content: 'already failed' });
+    await untilFailed(w);
+    const waiting = w.engine.send({ channelId: CH, content: 'on its way' });
+    w.engine.networkLost();
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    w.timers.advance(ACK_DEADLINE_MS * 2);
+    await settled();
+    expect(asked).toHaveLength(1);
+    expect(w.pending().map((p) => [p.id, p.delivery, p.reason])).toEqual([
+      [shown, 'failed', 'NETWORK'],
+      [waiting, 'sending', null],
+    ]);
+    const before = w.sockets.length;
+    w.engine.networkBack();
+    for (let waited = 0; w.sockets.length === before && waited < 10_000; waited += 100) {
       w.timers.advance(100);
     }
     w.open();
-    expect(w.sentOps('MESSAGE_SEND').map((sent) => sent.id)).toEqual([id, id]);
+    expect(sentIds(w)).toEqual([shown, waiting, shown, waiting]);
   });
 
-  test('the network known gone: nothing is asked in vain', () => {
+  test('many at once are asked for one at a time, in order, and one answered before its turn not at all', async () => {
     const { w, asked } = silentSocket();
-    w.engine.send({ channelId: CH, content: 'hello' });
-    w.engine.networkLost();
-    w.timers.advance(ACK_DEADLINE_MS * 2);
-    expect(asked).toHaveLength(0);
-    expect(row(w)).toEqual({ delivery: 'sending', reason: null });
+    const ids = ['a', 'b', 'c', 'd'].map((content) => w.engine.send({ channelId: CH, content }));
+    await untilFailed(w);
+    const askedIds = (): string[] => asked.map(({ input }) => input.id);
+    expect(askedIds()).toEqual(ids.slice(0, 1));
+    w.deliver(ack(ids[1] ?? ''));
+    await asked[0]?.answer(echo(ids[0] ?? ''));
+    expect(askedIds()).toEqual([ids[0], ids[2]] as string[]);
+    // A refusal, or a request let go of, does not hold up the next.
+    w.engine.discard(ids[2] ?? '');
+    await settled();
+    expect(askedIds()).toEqual([ids[0], ids[2], ids[3]] as string[]);
   });
 
   test('a refusal over the socket that comes after HTTP took it is not a fault of anything else', async () => {
     const { w, asked } = silentSocket();
     const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
+    await untilFailed(w);
     await asked[0]?.answer(echo(id));
     w.deliver(
       frame({ event: 'ERROR', data: { code: 'INTERNAL', message: 'no' }, refId: id, ts: T0 }),
@@ -1025,17 +1126,51 @@ describe('a send the socket did not answer in its three seconds (#2628)', () => 
     expect(w.engine.store.getState().degraded).toEqual({});
   });
 
-  test('stopped while it is out, its answer belongs to nobody, and a Retry after a new start sends', async () => {
+  test('stopped while the request is out, its answer belongs to nobody, and the next start sends it', async () => {
     const { w, asked } = silentSocket();
     const id = w.engine.send({ channelId: CH, content: 'hello' });
-    w.timers.advance(ACK_DEADLINE_MS);
+    await untilFailed(w);
     w.engine.stop();
-    await asked[0]?.refuse(new ApiError(429, 'RATE_LIMITED', 'Slow down.'));
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    await settled();
     expect(row(w)).toEqual(FAILED);
     w.engine.start();
     w.open();
-    w.engine.retry(id);
-    expect(w.sentOps('MESSAGE_SEND')).toHaveLength(2);
+    expect(sentIds(w)).toEqual([id, id]);
+  });
+
+  test('a request let go of that was stored after all is shown as the message it is, once, also after Delete', async () => {
+    for (const letGo of ['discard', 'retry'] as const) {
+      const { w, asked } = silentSocket();
+      w.client.setQueryData<Pages>(keys.messages(CH), {
+        pageParams: [undefined],
+        pages: [{ data: [], nextCursor: null }],
+      });
+      const id = w.engine.send({ channelId: CH, content: 'hello' });
+      await untilFailed(w);
+      w.engine[letGo](id);
+      expect(asked[0]?.signal?.aborted).toBe(true);
+      w.deliver(frame({ event: 'MESSAGE_CREATED', data: echo(id), ts: T0 }));
+      expect(w.pending()).toEqual([]);
+      const shown = w.client.getQueryData<Pages>(keys.messages(CH))?.pages[0]?.data;
+      expect(shown?.map((message) => message.id)).toEqual([id]);
+    }
+  });
+
+  test('a reload meanwhile brings it back as failed, for the person: no socket sends it by itself', () => {
+    const storage = memoryStorage();
+    const first = world({}, { storage });
+    first.engine.start();
+    first.open();
+    const id = first.engine.send({ channelId: CH, content: 'hello' });
+    first.timers.advance(ACK_DEADLINE_MS);
+    const second = world({}, { storage });
+    second.engine.start();
+    second.open();
+    expect(row(second)).toEqual({ delivery: 'failed', reason: null });
+    expect(sentIds(second)).toEqual([]);
+    second.engine.retry(id);
+    expect(sentIds(second)).toEqual([id]);
   });
 });
 
@@ -1102,7 +1237,7 @@ describe('a send that failed because the server could not be reached', () => {
     expect(w.pending()[0]).toMatchObject({ id, delivery: 'sent' });
   });
 
-  test('a send that timed out stays failed for the person on the next connection (§5.3)', () => {
+  test('a send that got no answer in time goes again on the next connection (§5.3)', () => {
     const w = world();
     w.engine.start();
     w.open();
@@ -1114,8 +1249,8 @@ describe('a send that failed because the server could not be reached', () => {
       w.timers.advance(100);
     }
     w.open();
-    expect(w.sentOps('MESSAGE_SEND').filter((s) => s.id === id)).toHaveLength(1);
-    expect(w.pending()[0]).toMatchObject({ delivery: 'failed', reason: 'TIMEOUT' });
+    expect(w.sentOps('MESSAGE_SEND').filter((s) => s.id === id)).toHaveLength(2);
+    expect(w.pending()[0]).toMatchObject({ delivery: 'sending', reason: null });
   });
 });
 
@@ -3832,6 +3967,62 @@ describe('a send whose id the server finds too old (D-33, D-8)', () => {
     expect(w.pending().map((p) => [p.id, p.delivery, p.reason])).toEqual([
       [id, 'failed', 'INVALID_MESSAGE_ID'],
     ]);
+  });
+
+  // The server looks at the id's age as it begins on a copy: one that waits for a lock may be stored after the
+  // id is refused, and a fresh id beside it would be the message twice.
+  test('waits while a copy sent in time may still be stored, asks under the same id, and only then a fresh one', () => {
+    const t = movable();
+    const w = world({}, { clock: t.clock });
+    w.engine.start();
+    w.open();
+    const id = w.engine.send({ channelId: CH, content: 'stuck' });
+    w.deliver(refusedOnce(id));
+    t.advance(70_000);
+    w.engine.retry(id);
+    w.deliver(tooOld(id));
+    expect(SENT(w, 'stuck').map((sent) => sent.id)).toEqual([id, id]);
+    expect(w.pending().map((p) => [p.id, p.delivery, p.reason])).toEqual([
+      [id, 'failed', 'TIMEOUT'],
+    ]);
+
+    t.advance(20_000);
+    w.timers.advance(19_999);
+    expect(SENT(w, 'stuck')).toHaveLength(2);
+    w.timers.advance(1);
+    expect(SENT(w, 'stuck').map((sent) => sent.id)).toEqual([id, id, id]);
+    // Stored meanwhile, it is answered as sent; if not, no copy is left that could be.
+    w.deliver(tooOld(id));
+    expect(SENT(w, 'stuck')).toHaveLength(4);
+    expect(SENT(w, 'stuck').at(-1)?.id).not.toBe(id);
+    expect(w.pending()).toHaveLength(1);
+  });
+
+  test('refused as too old over HTTP, whose turn came late, it goes under a fresh id as well', async () => {
+    const t = movable();
+    const refusals: (() => void)[] = [];
+    const w = world(
+      {
+        send: () =>
+          new Promise((_resolve, reject) => {
+            refusals.push(() => {
+              reject(new ApiError(400, 'INVALID_MESSAGE_ID', 'old'));
+            });
+          }),
+      },
+      { clock: t.clock },
+    );
+    w.engine.start();
+    w.open();
+    const id = w.engine.send({ channelId: CH, content: 'queued' });
+    w.timers.advance(3000);
+    await Promise.resolve();
+    t.advance(90_000);
+    refusals[0]?.();
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    expect(SENT(w, 'queued')).toHaveLength(2);
+    expect(SENT(w, 'queued').at(-1)?.id).not.toBe(id);
+    expect(w.pending().map((p) => p.delivery)).toEqual(['sending']);
   });
 
   test('another refusal of an old id is the same refusal as ever, and is not re-minted', () => {

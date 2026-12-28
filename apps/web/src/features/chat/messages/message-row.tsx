@@ -25,7 +25,7 @@ import { memo, useId, useMemo, useRef } from 'react';
 import type { Message } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { Avatar } from '../../../ui/avatar';
-import { failureKey, UNREACHED, type FailureCode } from '../../../data/failure';
+import type { FailureCode } from '../../../data/failure';
 import { useCodeRepository } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Delivery } from '../../../realtime/engine';
@@ -40,6 +40,7 @@ import { ImageLinks } from '../../content/image-links';
 import { Attachments } from './attachments';
 import { authorOf, isMine } from '../../../lib/author';
 import { EditedMark } from './edit-history';
+import { FailedSend } from './failed-send';
 import { ReactionBar } from './reactions';
 import { MessageEditor, useIsEditing } from './editing';
 import { BlockedMessageNote } from '../profile/block-person';
@@ -310,39 +311,16 @@ const MessageRowView = ({
         )}
         {!wordless && <ReactionBar message={message} meId={meId} members={members} />}
         {failed && (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-label text-danger-text">
-            <Icon name="failed" size="sm" />
-            <span>{t('delivery.failed')}</span>
-            {failure !== null && (
-              <span className="text-caption text-ink-muted">
-                {UNREACHED.has(failure)
-                  ? t('delivery.unreached')
-                  : forbiddenWord === undefined
-                    ? t(failureKey(failure))
-                    : t('failure.forbiddenWordNamed', { word: forbiddenWord })}
-              </span>
-            )}
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                onRetry?.(message.id);
-              }}
-              className="underline"
-            >
-              {t('delivery.retry')}
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                onDiscard?.(message.id);
-              }}
-              className="underline"
-            >
-              {t('delivery.delete')}
-            </button>
-          </div>
+          <FailedSend
+            reason={failure}
+            forbiddenWord={forbiddenWord}
+            onRetry={() => {
+              onRetry?.(message.id);
+            }}
+            onDiscard={() => {
+              onDiscard?.(message.id);
+            }}
+          />
         )}
         {children !== undefined && <div className="self-stretch">{children}</div>}
       </div>

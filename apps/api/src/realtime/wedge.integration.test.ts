@@ -21,10 +21,12 @@ import {
   DROP_HOOK_MS,
 } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
-import { messageId, ServerFrame } from '@purlay/types';
+import { MESSAGE_SEND_LIFE_MS, messageId, ServerFrame } from '@purlay/types';
+import { chatModule } from '../features/chat/module';
 import { createApp, type HttpApplication } from '../ingress/http/app';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
+import { deadlinesOf } from '../platform/request-deadline';
 import { aSignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
 
@@ -354,6 +356,60 @@ describe('integration: one message by both doors', () => {
       await answered(reply);
       await storedOnce(reply, await response);
     });
+
+  // The id's age is looked at as a copy is begun on. So "too old" does not say that no copy is stored a moment later:
+  // the client waits that out under the same id before it takes a new one (D-82), and is then answered with the message.
+  test('a send is cancelled before the client takes no copy of it to be on its way any more', () => {
+    expect(deadlinesOf([chatModule.manifest])('chat')).toBeLessThan(MESSAGE_SEND_LIFE_MS);
+  });
+
+  test('an id refused as too old while an earlier copy is not committed yet is the message once it is', async () => {
+    const reply = await aReply();
+    const seventySecondsOn = createApp(
+      testDependencies({
+        database: db,
+        clock: fixedClock(new Date(NOW.getTime() + 70_000)),
+        config: testConfig({ APP_URL: origin }),
+      }),
+    );
+    const again = async (): Promise<Response> =>
+      await seventySecondsOn.handle(
+        new Request(`${origin}/api/channels/${reply.room.channelId}/messages`, {
+          method: 'POST',
+          headers: { cookie: reply.room.bob.cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ id: reply.id, content: 'the log', parentId: reply.root }),
+        }),
+      );
+    const held = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<undefined>();
+    const holder = cloned.db.transaction().execute(async (transaction) => {
+      await transaction
+        .selectFrom('attachments')
+        .select('id')
+        .where('id', '=', reply.fileId)
+        .forUpdate()
+        .execute();
+      held.resolve(undefined);
+      await release.promise;
+    });
+    let first: Promise<Response>;
+    try {
+      await held.promise;
+      first = reply.overHttp();
+      await waiting(1);
+      const refused = await again();
+      expect([
+        refused.status,
+        ((await refused.json()) as { error: { code: string } }).error.code,
+      ]).toEqual([400, 'INVALID_MESSAGE_ID']);
+    } finally {
+      release.resolve(undefined);
+      await holder;
+    }
+    const response = await first;
+    expect(((await (await again()).json()) as { id: string }).id).toBe(reply.id);
+    await storedOnce(reply, response);
+  });
 });
 
 describe('integration: a reply on real sockets', () => {

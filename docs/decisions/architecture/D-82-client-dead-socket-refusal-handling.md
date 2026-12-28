@@ -81,12 +81,36 @@ finds a silent socket after 25 to 40 s and reconnects, but a send that had alrea
 person's Retry: a dead socket, a lost frame or a lost answer showed *Failed to send* for good, the last one over a
 message that was stored. **Decided:** when `ACK_DEADLINE_MS` is out the row says it failed, as before, and the
 same id is sent once by HTTP behind it. The server keeps one message whichever arrives first, also when both are
-in its transactions at once (D-8, D-33); the answer of either door settles the row, and a refusal over HTTP never
-undoes an ACK. If HTTP finds no server either, the send is one the server never had, and the reconnect sends it
-(`ARCHITECTURE.md` §5.3). Known to be offline, nothing is asked. **Retry** while that request is out waits for its
-answer and sends nothing, for at most the 30 s a write may take (#604). **Delete** gives the request up; one that
-the server has already read is stored and shows in the channel, as a frame already sent did before. The heartbeat's
-own times stay. **Rejected — a longer *Sending*:** the person would wait longer to learn the same. **Rejected —
-closing the socket on an unanswered send:** a server that is only slow would be met with every client reconnecting.
-**Rejected — asking until answered:** a server that stands still would get more to do the longer it stands; this is
-one request a send.
+in its transactions at once (D-8, D-33); the answer of either door settles the row.
+
+**One rule says who has a send: it has one carrier, and the newest takes it over.** The carrier is the socket for its
+three seconds, then a request over HTTP. To take over is to let go of the one before (its request is aborted), and to
+settle the row lets go of the last. A request may hang for the 30 s of a write (#604) on a network that is dead, so
+nothing waits for it:
+
+| What happens while the send has no answer | Who has it then |
+|---|---|
+| Three seconds without an answer on the socket | HTTP, when its turn comes |
+| The answer of either door, a refusal too | nobody; the row says it |
+| A new socket opens, the request hanging, waiting or ended without a server | the new socket |
+| **Retry**, the same | the socket if it is open, at once; else HTTP |
+| **Delete** | nobody. What the server had already read is stored and shows, as a sent frame did before |
+| HTTP finds no server | nobody until a socket opens. The row promises that only when none is open |
+| Known to be offline | nobody until a socket opens; nothing is asked |
+| A reload | nobody; Retry, as before (D-8) |
+
+**One at a time.** The requests of a client leave in order, each after the last has ended, as the socket's frames are
+handled; one whose send was answered before its turn is not made. All at once, 25 sends to a workspace that stood still
+took the connections of everybody else's reads.
+
+**Too old is not yet "not stored".** The server looks at an id's age as it begins on a copy, so one begun in time may be
+stored after the id is refused as `INVALID_MESSAGE_ID`, and a fresh id beside it would be the message twice. The fresh id
+is taken only `MESSAGE_SEND_LIFE_MS` (30 s) after the id aged out: a send is cancelled as a whole at chat's deadline of
+20 s (D-270), on either door. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
+90 s may so arrive up to 30 s later.
+
+The heartbeat's own times stay, and so does the server: a repeated id is still told to the room again, which repairs a lost
+event (D-88), and readers keep one message for an id. **Rejected — a longer *Sending*:** the person would wait longer to
+learn the same. **Rejected — closing the socket on an unanswered send:** a server that is only slow would be met with every
+client reconnecting. **Rejected — asking until answered:** a server that stands still would get more to do the longer it
+stands. **Rejected — Retry joining the request that is out:** on a dead network it showed *Sending* and sent nothing.

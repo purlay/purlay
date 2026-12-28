@@ -505,7 +505,7 @@ describe('delivery', () => {
   });
 
   // The engine sends these again on the reconnect, unasked: the row says so rather than asking the
-  // person to (#685). A timeout is theirs to retry, and keeps its sentence.
+  // person to (#685). A timeout may be answered any moment and may be retried, and keeps its sentence.
   test('failed for want of a server says it goes on its own when the connection is back', async () => {
     const unreached = await mount(props({ delivery: 'failed', failure: 'NETWORK' }));
     expect(unreached.getByText('Failed to send')).toBeDefined();
@@ -517,6 +517,47 @@ describe('delivery', () => {
     const timedOut = await mount(props({ delivery: 'failed', failure: 'TIMEOUT' }));
     expect(timedOut.getByText('Check your connection and try again.')).toBeDefined();
   });
+
+  // Its buttons go when the row mends by itself, and when Retry is pressed: the focus on one of them must not
+  // fall to the page, or the next arrow key moves nothing.
+  test.each(['sent', 'sending'] as const)(
+    'the focus on Retry or Delete goes to the row when the send is %s, and focus elsewhere is left alone',
+    async (next) => {
+      let become: (delivery: 'failed' | 'sent' | 'sending') => void = () => undefined;
+      const Changing = (): React.JSX.Element => {
+        const [delivery, setDelivery] = useState<'failed' | 'sent' | 'sending'>('failed');
+        become = setDelivery;
+        return (
+          <>
+            <input aria-label="words" />
+            <MessageRow {...props({ delivery, failure: 'TIMEOUT', tabIndex: 0 })} />
+          </>
+        );
+      };
+      const view = await renderApp(<Changing />);
+      const focusOn = [
+        [view.getByRole('button', { name: 'Retry' }), view.getByRole('article')],
+        [view.getByRole('button', { name: 'Delete' }), view.getByRole('article')],
+        [
+          view.getByRole('textbox', { name: 'words' }),
+          view.getByRole('textbox', { name: 'words' }),
+        ],
+      ] as const;
+      for (const [{ textContent }, lands] of focusOn) {
+        act(() => {
+          become('failed');
+        });
+        const from = textContent === '' ? lands : view.getByRole('button', { name: textContent });
+        act(() => {
+          from.focus();
+        });
+        act(() => {
+          become(next);
+        });
+        expectFocusOn(lands);
+      }
+    },
+  );
 
   test('failed with no reason says only what it knows', async () => {
     const view = await mount(props({ delivery: 'failed' }));

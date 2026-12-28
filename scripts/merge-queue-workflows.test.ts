@@ -15,6 +15,7 @@ interface Step {
   name?: string;
   'working-directory'?: string;
   'continue-on-error'?: boolean;
+  'timeout-minutes'?: number;
   uses?: string;
   if?: string;
   env?: Record<string, string>;
@@ -89,6 +90,43 @@ describe('every workflow with a required check runs on the merge queue', () => {
       expect(JSON.stringify(jobs)).not.toContain('GIT_HTTP_LOW_SPEED');
     },
   );
+
+  /**
+   * git's own bound counts only while it waits on the network, and a checkout of the whole history has stood still past it
+   * for thirty minutes (#2648). The step's limit ends one whatever it stands in, and a second step makes it once more.
+   */
+  test('a checkout of the whole history is ended by a limit of its own, and made once more', () => {
+    const found: string[] = [];
+    for (const file of workflows) {
+      for (const [name, { steps }] of Object.entries(load(file).jobs)) {
+        for (const [at, first] of steps.entries()) {
+          const again = steps[at + 1];
+          const whole = /(^|\|\| )0\b/.test(String(first.with?.['fetch-depth']));
+          if (first.uses?.startsWith('actions/checkout@') !== true || !whole) continue;
+          if (first.if === "steps.checkout.outcome == 'failure'") continue;
+          found.push(`${file} ${name}`);
+          expect(first, name).toMatchObject({
+            id: 'checkout',
+            'timeout-minutes': 3,
+            'continue-on-error': true,
+          });
+          // The same checkout, and the last: its failure is the job's.
+          expect(again, name).toEqual({
+            name: 'check out again, the first having failed',
+            if: "steps.checkout.outcome == 'failure'",
+            uses: first.uses,
+            'timeout-minutes': 3,
+            with: first.with ?? {},
+          });
+        }
+      }
+    }
+    expect(found).toEqual([
+      'ci.yml mutations-changed',
+      'image.yml build',
+      'restore-rehearsal.yml rehearse',
+    ]);
+  });
 
   test.each(workflows)('%s never cancels a queue entry for a newer one', (file) => {
     const { concurrency } = load(file);

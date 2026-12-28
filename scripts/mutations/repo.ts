@@ -603,8 +603,16 @@ export const REPO: readonly Mutation[] = [
     id: 'workflow-checks-a-queue-entry-out-one-commit-deep',
     why: 'the depth is written `x && 0 || 1`, which is always 1: the diff finds no base and the image is built on every queue entry',
     file: '.github/workflows/image.yml',
-    find: "fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}",
-    replace: "fetch-depth: ${{ github.event_name == 'merge_group' && 0 || 1 }}",
+    find: "fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}\n          # No job",
+    replace: "fetch-depth: ${{ github.event_name == 'merge_group' && 0 || 1 }}\n          # No job",
     tests: ['scripts/workflow-expressions.test.ts'],
+  },
+  {
+    id: 'workflow-whole-checkout-is-not-made-again',
+    why: 'a checkout that stands still is ended, and the job goes on without the code instead of fetching it again',
+    file: '.github/workflows/restore-rehearsal.yml',
+    find: "        if: steps.checkout.outcome == 'failure'\n",
+    replace: '        if: false\n',
+    tests: ['scripts/merge-queue-workflows.test.ts'],
   },
 ];

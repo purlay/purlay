@@ -54,7 +54,9 @@ request's run and the weekly run are its signal. A workflow that is not listed (
   `api-measurements` compares with the base commit on the same runner, as a pull request does.
 - A checkout that stands still is ended after a minute and tried again, twice at most (#2648): git waits for ever by default, and the
   job was cancelled at its limit. Every workflow with a required check sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`,
-  held together by `scripts/merge-queue-workflows.test.ts`.
+  held together by `scripts/merge-queue-workflows.test.ts`. git counts that minute only while it waits on the network, and a checkout
+  of the whole history has stood still past it, so those three (`mutations-changed`, `image`, `restore-rehearsal`) also have a limit
+  of three minutes on the step, and a second step that makes the checkout again when the first failed.
 - A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
   each has a ref of its own, and `cancel-in-progress` is for pull requests only.
 - `deploy` reacts only to a `push` run on `main`; a queue run is not one. `release-image` is started by `deploy` when it published a release.

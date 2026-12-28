@@ -60,6 +60,22 @@ describe('the development environment', () => {
   });
 
   /**
+   * A tag can be pushed again. A store or a database developed against one image and installed as another is found by
+   * whoever installs it, so what the installations run is what is developed against, digest and all (#2299).
+   */
+  test('the database and the store are the images the installations run', () => {
+    for (const file of ['docker-compose.production.yml', 'docker-compose.dockhand.yml']) {
+      const installed = readFileSync(file, 'utf8');
+      for (const repository of ['postgres', 'dxflrs/garage']) {
+        const here = images.find((image) => image.startsWith(`${repository}:`));
+        const there = new RegExp(`^\\s+image:\\s*(${repository}:\\S+)$`, 'm').exec(installed)?.[1];
+        expect(here, `${file}: ${repository}`).toBe(there ?? '');
+        expect(here, repository).toMatch(/@sha256:[0-9a-f]{64}$/);
+      }
+    }
+  });
+
+  /**
    * There used to be a test here binding the compose image to a major number
    * written in `ARCHITECTURE.md` §2. The document no longer carries one (D-56):
    * the image tag *is* the fact, so there is nothing left to bind it to. What

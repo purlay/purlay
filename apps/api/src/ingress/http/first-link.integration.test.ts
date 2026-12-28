@@ -935,15 +935,21 @@ describe('integration: the link and its session are one (D-506)', () => {
     expect(world.server.mail.posted).toEqual([]);
   });
 
-  test('eight at once on a pool of four are all answered', async () => {
-    const database = createDatabase({ connectionString: cloned.connectionString, poolSize: 4 });
+  // One connection for all of them: a request that held it and asked for another would wait for itself. The accounts are
+  // made on the shared pool, one after another: their passwords' hashes are no part of what is asked here, and on a busy
+  // machine they outlasted the time a query waits for a connection.
+  test('eight at once on a single connection are all answered', async () => {
+    const database = createDatabase({
+      connectionString: cloned.connectionString,
+      poolSize: 1,
+      connectionTimeoutMs: 20_000,
+    });
     try {
-      const worlds = await Promise.all(
-        Array.from(
-          { length: 8 },
-          async (_, n) => await aWorld(`fl-pool-${String(n)}`, { database }),
-        ),
-      );
+      const worlds: World[] = [];
+      for (let n = 0; n < 8; n += 1) {
+        const world = await aWorld(`fl-pool-${String(n)}`);
+        worlds.push({ ...world, server: aServer(world.providers, { database }) });
+      }
       const challenges = await Promise.all(
         worlds.map(async (world, n) => await asked(world, PROVIDERS[n % 3] ?? 'github')),
       );

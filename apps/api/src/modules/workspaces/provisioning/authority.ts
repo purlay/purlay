@@ -6,6 +6,7 @@ import type { EventBus } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { companySessionAllowsWorkspace } from '../../../platform/company-session';
 import { AppError } from '../../../platform/errors';
+import { accountMaySignIn } from '../../../platform/may-sign-in';
 import { evaluateWorkspaceAccess } from '../../../platform/workspace-access';
 import { readWorkspaceAccessFacts } from '../../../platform/workspace-access-facts';
 import { workspaceAccessRequired } from '../../../platform/workspace-content-access';
@@ -186,9 +187,7 @@ export const lockWorkspaceProvisioningActor = async (
     .selectFrom('users')
     .select('id')
     .where('id', '=', actor.context.userId)
-    .where('deleted_at', 'is', null)
-    .where('suspended_at', 'is', null)
-    .where('admission_state', '=', 'approved')
+    .where(accountMaySignIn())
     .forShare()
     .executeTakeFirst();
   if (person === undefined)

@@ -1913,6 +1913,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/provisioning/projection.integration.test.ts'],
   },
   {
+    id: 'workspace-provisioning-by-an-account-that-may-not-sign-in',
+    why: 'whoever changes who has access is asked less than whoever signs in: an account that must verify its address first is let further',
+    file: 'apps/api/src/modules/workspaces/provisioning/authority.ts',
+    find: '    .where(accountMaySignIn())\n',
+    replace: "    .where('deleted_at', 'is', null)\n    .where('suspended_at', 'is', null)\n",
+    tests: ['apps/api/src/modules/workspaces/provisioning/source-offboarding.integration.test.ts'],
+  },
+  {
     id: 'workspace-purge-directories-before-connections',
     why: 'A configured directory backreference blocks the final workspace purge forever when its directory is deleted before the native identity connection.',
     file: 'apps/api/src/modules/workspaces/deletion-purge.ts',

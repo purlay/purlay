@@ -200,6 +200,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/read-scopes.integration.test.ts'],
   },
   {
+    id: 'channel-capability-of-an-account-that-may-not-sign-in',
+    why: 'a delegated action outlives the account’s own standing: a suspended person still manages the channel',
+    file: 'apps/api/src/features/chat/channels/access-capabilities.ts',
+    find: "    .where('channels.type', '!=', 'direct_message')\n    .where(accountMaySignIn());",
+    replace: "    .where('channels.type', '!=', 'direct_message');",
+    tests: ['apps/api/src/features/chat/channels/access-capabilities.integration.test.ts'],
+  },
+  {
     id: 'channel-capability-request-filter-ignored',
     why: 'A delegated member’s settings capability also grants member management because the requested exact action is not filtered (#1429).',
     file: 'apps/api/src/features/chat/channels/access-capabilities.ts',

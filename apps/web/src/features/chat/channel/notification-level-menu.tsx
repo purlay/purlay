@@ -12,7 +12,7 @@ import type { Channel, NotificationLevel } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon, type GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
-import { channelLevelChanged } from '../../../data/cache';
+import { sendChannelLevel } from '../../../data/channel-level';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { untilText } from '../../../lib/status-line';
@@ -56,9 +56,7 @@ export const useChooseLevel = (
     if (channel === undefined || current === null) return;
     // The level already in force for good is nothing to send; the same level chosen for good ends a mute for a while.
     if (level === current && until === undefined && currentUntil === null) return;
-    channelLevelChanged(client, channel.id, level, until ?? null);
-    api.setNotificationLevel(channel.id, level, until).catch((failure: unknown) => {
-      channelLevelChanged(client, channel.id, current, currentUntil);
+    sendChannelLevel(client, api, channel, level, until).catch((failure: unknown) => {
       show({ message: `${t('level.failed')} ${describe(failure)}` });
     });
   };

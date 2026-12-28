@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon, type GlyphName } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
-import { channelLevelChanged } from '../../../data/cache';
+import { sendChannelLevel } from '../../../data/channel-level';
 import { useDescribeFailure } from '../../../data/failure';
 import { useChannels } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -197,11 +197,8 @@ const ChannelLevels = (): React.JSX.Element => {
   const choose = (channel: Channel, current: NotificationLevel, level: NotificationLevel): void => {
     if (level === current || changing.has(channel.id)) return;
     setChanging((now) => new Set([...now, channel.id]));
-    channelLevelChanged(client, channel.id, level);
-    api
-      .setNotificationLevel(channel.id, level)
+    sendChannelLevel(client, api, channel, level)
       .catch((failure: unknown) => {
-        channelLevelChanged(client, channel.id, current);
         show({ message: `${t('level.failed')} ${describe(failure)}` });
       })
       .finally(() => {

@@ -263,22 +263,6 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/integrations.test.tsx'],
   },
   {
-    id: 'level-not-painted-first',
-    why: 'the bell keeps the old level until the server answers, and on a slow network the choice looks ignored',
-    file: 'apps/web/src/features/chat/channel/notification-level-menu.tsx',
-    find: '    channelLevelChanged(client, channel.id, level, until ?? null);\n',
-    replace: '',
-    tests: ['apps/web/src/features/chat/channel/notification-level-menu.test.tsx'],
-  },
-  {
-    id: 'level-refusal-not-put-back',
-    why: 'a refused change stays on screen, and the bell says a level the server never took',
-    file: 'apps/web/src/features/chat/channel/notification-level-menu.tsx',
-    find: '      channelLevelChanged(client, channel.id, current, currentUntil);\n',
-    replace: '',
-    tests: ['apps/web/src/features/chat/channel/notification-level-menu.test.tsx'],
-  },
-  {
     id: 'linked-message-composer-takes-focus',
     why: 'The composer takes initial focus away from the message a permalink is opening, including when its editor loads late.',
     file: 'apps/web/src/features/chat/channel/channel-screen.tsx',

@@ -1032,6 +1032,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/sidebar-writes.test.ts'],
   },
   {
+    id: 'playwright-every-engine-without-opener-policy',
+    why: 'Chromium and Firefox are tested without the header the product sends, and nothing tells that it broke a page (D-513)',
+    file: 'apps/web/playwright.config.ts',
+    find: "const withoutOpenerPolicy = (name: string): boolean => name === 'webkit';",
+    replace: 'const withoutOpenerPolicy = (_name: string): boolean => true;',
+    tests: ['scripts/webkit-opener-policy.test.ts'],
+  },
+  {
     id: 'playwright-retries-the-failure',
     why: 'CI runs a failing end-to-end test again and calls the second run a pass, so five flaky tests were green and nobody saw the first failure (CONTRIBUTING §5)',
     file: 'apps/web/playwright.config.ts',

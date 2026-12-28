@@ -126,6 +126,11 @@ is unchanged.
 
 ### Diagnosing a document navigation that stalls
 
+The known cause is the engine's: with `Cross-Origin-Opener-Policy: same-origin` on the document, WebKit sometimes cancels a
+page's first load. WebKit's tests are therefore served without that header (D-513), and the job prints every load the engine
+cancelled or failed by itself when it stops the browser server ("loads WebKit cancelled or failed by itself", with the time of
+each). Look there first. What follows is for a navigation that stalls with no such line at its time.
+
 The WebKit job retains `webkit-navigation.jsonl` with its failure report (#1368). Compare the pathname
 from a failed document request in the browser trace with the matching `pathHash` in that file. Hash
 the URL pathname as UTF-8 with SHA-256. The log excludes the raw pathname, query, cookies and headers.
@@ -139,7 +144,7 @@ the matching time window, the request did not reach the front's HTTP handler.
 
 In the six failures of 16 to 23 December 2026 whose reports were read, the front had received the request and passed a whole
 200 answer to its server within 3 ms, on a connection new to that page, and the trace shows no answer. So on Linux the first
-document followed by nothing for ten seconds also leaves one `unanswered` receipt a run: `bodyBytes`, the size of the page
+document followed by nothing on its connection for ten seconds also leaves one `unanswered` receipt a run: `bodyBytes`, the size of the page
 without headers or TLS, and both ends of its connection as `ss` counts them. Read it so:
 
 - `front.counters.bytes_sent` below `bodyBytes`: the answer never left the front, so the fault is in its server (Bun).

@@ -982,6 +982,8 @@ jobs:
         if: steps.proof.outputs.reused != 'true'
         timeout-minutes: 10
         uses: ./.github/actions/browsers
+        with:
+          webkit-loads: 'true'
 
       - name: the browser tests on WebKit
         if: steps.proof.outputs.reused != 'true'

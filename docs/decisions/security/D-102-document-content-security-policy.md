@@ -1,5 +1,7 @@
 # D-102. The document carries its own security policy, with two measured exceptions — closes #112's baseline
 
+*Amended by D-513: WebKit's browser tests are served without `Cross-Origin-Opener-Policy`; the product sends it as before.*
+
 D-39 item 5 fixed the baseline — `default-src 'self'`, no inline script, images from `'self'` and the
 proxy — and D-61 put the built client on the API's origin. Until the API served that client (#224) the
 question had no response to answer it on: every response carried the API's own policy,

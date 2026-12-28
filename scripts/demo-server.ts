@@ -229,21 +229,20 @@ const traceDocumentBody = (
 
 interface AnsweredDocument {
   readonly receipt: DocumentReceipt;
-  readonly cookie: string;
   bodyBytes: number;
 }
 
 /**
  * Watches the documents the front has answered for one whose browser is not heard from again. A later request counts for it when
- * it comes on the same connection or with the same session, so another person's page in the same test does not hide a silent one.
- * A connection that is gone is a page that was closed, and says nothing.
+ * it comes on the same connection, and only then: a second page of the same session hid a silent one (#1368). A connection that
+ * is gone is a page that was closed, and says nothing.
  */
 const watchSilence = (
   documentLog: (event: DocumentEvent) => void,
   readEnds: (browserPort: number) => Promise<ConnectionEnds | null>,
   silentMs: number,
 ): {
-  readonly heard: (port: number | null, cookie: string) => void;
+  readonly heard: (port: number | null) => void;
   readonly answered: (document: AnsweredDocument) => void;
 } => {
   const waiting = new Map<AnsweredDocument, ReturnType<typeof setTimeout>>();
@@ -259,9 +258,9 @@ const watchSilence = (
     else documentLog({ ...receipt, stage: 'unanswered', at: Date.now(), bodyBytes, ends });
   };
   return {
-    heard: (port, cookie): void => {
+    heard: (port): void => {
       for (const [document, timer] of waiting) {
-        if (document.receipt.port !== port && document.cookie !== cookie) continue;
+        if (document.receipt.port !== port) continue;
         clearTimeout(timer);
         waiting.delete(document);
       }
@@ -333,15 +332,14 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
     ...(options.tls === undefined ? {} : { tls: options.tls }),
     fetch: async (request, server) => {
       const url = new URL(request.url);
-      const cookie = request.headers.get('cookie') ?? '';
-      silence?.heard(server.requestIP(request)?.port ?? null, cookie);
+      silence?.heard(server.requestIP(request)?.port ?? null);
       switch (routeOf(url.pathname)) {
         case 'socket': {
           const notASocket = (): Response =>
             new Response('Expected a WebSocket upgrade.', { status: 426 });
           if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return notASocket();
           const data = await socketAt(`${wsApi}/ws${url.search}`, {
-            cookie,
+            cookie: request.headers.get('cookie') ?? '',
             origin: request.headers.get('origin') ?? '',
           });
           if (data === null) return new Response('The API refused the socket.', { status: 502 });
@@ -378,7 +376,7 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
               at: Date.now(),
               status: response.status,
             });
-            const document: AnsweredDocument = { receipt, cookie, bodyBytes: 0 };
+            const document: AnsweredDocument = { receipt, bodyBytes: 0 };
             silence?.answered(document);
             return traceDocumentBody(
               response,

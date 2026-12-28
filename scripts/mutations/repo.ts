@@ -164,6 +164,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/browser-ci.test.ts'],
   },
   {
+    id: 'browser-container-says-nothing-of-cancelled-loads',
+    why: 'a load WebKit cancelled by itself leaves no line, and the page that stood still has no cause again (#1368)',
+    file: '.github/actions/browsers/action.yml',
+    find: `if [[ "\${WEBKIT_LOADS:-}" == true ]]; then`,
+    replace: 'if false; then',
+    tests: ['scripts/browser-ci.test.ts'],
+  },
+  {
     id: 'browser-container-skips-cleanup-after-failure',
     why: 'a composite step inherits the failed job status and never removes its browser container',
     file: '.github/actions/browsers/action.yml',
@@ -191,8 +199,8 @@ export const REPO: readonly Mutation[] = [
     id: 'browser-container-starts-the-maker-image-whatever-was-pulled',
     why: 'the container starts the maker’s reference, so the mirror’s pull is a second download and the stalled registry is still the one the start waits for (D-411)',
     file: '.github/actions/browsers/action.yml',
-    find: '"$image" node apps/web',
-    replace: '"$CI_BROWSER_IMAGE" node apps/web',
+    find: '"$image" "${node[@]}" apps/web',
+    replace: '"$CI_BROWSER_IMAGE" "${node[@]}" apps/web',
     tests: ['scripts/browser-ci.test.ts'],
   },
   {

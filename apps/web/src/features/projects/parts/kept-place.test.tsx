@@ -345,9 +345,9 @@ describe('the bar’s menu whose chosen rows someone else deletes', () => {
     const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
     await person().click(within(bar).getByRole('button', { name: 'Status' }));
     const status = await world.view.findByRole('menu', { name: 'Status' });
-    await world.elsewhere((items) =>
-      items.map((each) => (each.id === id(6) ? { ...each, title: 'Raf montajı (yeni)' } : each)),
-    );
+    // Another row goes: the rows drawn change, as a new title alone would not have them (`drawnOrderOf`).
+    await world.elsewhere(without(id(6)));
+    expect(drawnRow(world, RAF)).toBe(false);
     expect(status.isConnected).toBe(true);
     expect(status.contains(document.activeElement)).toBe(true);
     expect(spoken()).not.toContain(REMOVED);

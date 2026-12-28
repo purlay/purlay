@@ -6,6 +6,7 @@
  */
 import { REVISIT_INS, type RevisitIn } from '@purlay/types';
 import { PERSON_KEY, noteStorageFailure, type ClientStorage } from '../../../data/browser-storage';
+import { ofThePerson } from '../../../lib/page-person';
 
 export interface DecisionDraft {
   readonly reason: string;
@@ -15,7 +16,7 @@ export interface DecisionDraft {
 }
 
 /** The page's own copy, for a browser whose storage is missing or refused the last write. */
-const unsaved = new Map<string, DecisionDraft>();
+const unsaved = ofThePerson(new Map<string, DecisionDraft>());
 
 /** What storage holds, if it is a draft: anything else (another version, a hand edit) is no draft. */
 const draftOf = (stored: string): DecisionDraft | undefined => {

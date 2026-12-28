@@ -20,6 +20,7 @@ import {
   type SnapshotItem,
   type WorkItemPriority,
 } from '@purlay/types';
+import { useCallback } from 'react';
 import { isApiError } from '../../../data/errors';
 import { codeOf, failureKey } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -217,12 +218,18 @@ const PROGRESS = {
 /** The items a toast names, by key: the first few, the rest counted. */
 export const useListed = (): ((keys: readonly string[]) => string) => {
   const { t, locale } = useI18n();
-  return (keys) =>
-    new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-      keys.length > NAMED_MAX
-        ? [...keys.slice(0, NAMED_MAX), t('projects.bulk.more', { count: keys.length - NAMED_MAX })]
-        : keys,
-    );
+  return useCallback(
+    (keys) =>
+      new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+        keys.length > NAMED_MAX
+          ? [
+              ...keys.slice(0, NAMED_MAX),
+              t('projects.bulk.more', { count: keys.length - NAMED_MAX }),
+            ]
+          : keys,
+      ),
+    [t, locale],
+  );
 };
 
 /** A run's own toast tag: its progress, then what it did, in one place. */
@@ -296,9 +303,16 @@ interface SentEnd {
   readonly stopped: string | null;
 }
 
+/** A change refused because the session is over, or somebody else's by now: so is every one after it, and each is only asked for nothing. */
+export const sessionOver = (failure: unknown): boolean => codeOf(failure) === 'UNAUTHENTICATED';
+
 /** A change the server never answered: the connection's failure, which the next item's would meet too. */
-export const neverReached = (failure: unknown): boolean =>
+const neverReached = (failure: unknown): boolean =>
   failureKey(codeOf(failure)) === 'failure.network';
+
+/** A failure every item after it would meet too, whatever it is: a run stops there. */
+export const stopsARun = (failure: unknown): boolean =>
+  neverReached(failure) || sessionOver(failure);
 
 /** A move refused for the place it names: gone, or not one the item can go to. */
 const placeRefused = (failure: unknown): boolean =>
@@ -306,7 +320,7 @@ const placeRefused = (failure: unknown): boolean =>
 
 /** The refusals a run's own toast says, so no item is given an alert of its own for them. */
 const saidByRun = {
-  refusal: (failure: unknown): boolean => neverReached(failure) || placeRefused(failure),
+  refusal: (failure: unknown): boolean => stopsARun(failure) || placeRefused(failure),
 };
 
 /**
@@ -345,8 +359,8 @@ const useSendAll = (
       );
     });
   /**
-   * Why a refusal stops the run, in words, or null where the next item may fare better: the server is out of reach, or the
-   * place they all go to (`onePlace`) is gone. The server says the same of a place one item alone cannot take, so the items are
+   * Why a refusal stops the run, in words, or null where the next item may fare better: the server is out of reach, the
+   * session is over, or the place they all go to (`onePlace`) is gone. The server says the same of a place one item alone cannot take, so the items are
    * read again to tell.
    */
   const stopWords = async (
@@ -355,6 +369,7 @@ const useSendAll = (
     onePlace: boolean,
   ): Promise<string | null> => {
     if (neverReached(failure)) return t('failure.network');
+    if (sessionOver(failure)) return t('failure.session');
     if (!placeRefused(failure)) return null;
     await held.readAgain('always');
     const gone = !held.now().some((each) => each.id === parentId);

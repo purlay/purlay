@@ -9,6 +9,7 @@
  * life only, as they were before a reload could keep them.
  */
 import { PERSON_KEY, noteStorageFailure, type ClientStorage } from '../../data/browser-storage';
+import { ofThePerson } from '../../lib/page-person';
 
 /** A person picked after `@`: who, and the name the text shows for them. */
 export interface PickedPerson {
@@ -27,7 +28,7 @@ type DraftStorage = Pick<ClientStorage, 'getItem' | 'setItem' | 'removeItem'>;
 const draftKey = (userId: string, itemId: string): string => `purlay.comment.${userId}.${itemId}`;
 
 /** The page's own copy, for a browser whose storage is missing or refused the last write. */
-const unsaved = new Map<string, CommentDraft>();
+const unsaved = ofThePerson(new Map<string, CommentDraft>());
 
 /** Test seam: forget the page's own copies, as a reload does. */
 export const forgetUnsavedCommentDrafts = (): void => {

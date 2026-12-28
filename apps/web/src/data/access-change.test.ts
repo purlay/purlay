@@ -9,6 +9,7 @@ import {
   reconcileAccountOnCommit,
   workspaceAccessChanged,
 } from './access-change';
+import { holdWrite } from './held-writes';
 import { keys } from './keys';
 
 describe('cached access ownership', () => {
@@ -123,6 +124,27 @@ describe('cached access ownership', () => {
     client.setQueryData(keys.message(original.id), original);
     accountAccessChanged(client, before, after);
     expect(client.getQueryData(keys.message(original.id))).toEqual(original);
+    client.clear();
+  });
+
+  test('a write held for an Undo is given up as the page becomes another person’s, and kept for the same one', () => {
+    const client = new QueryClient();
+    const done: string[] = [];
+    holdWrite(client, {
+      send: () => {
+        done.push('sent');
+        return Promise.resolve();
+      },
+      drop: () => done.push('dropped'),
+    });
+    const before = aSession();
+    accountAccessChanged(client, before, aSession());
+    expect(done).toEqual([]);
+    accountAccessChanged(client, before, {
+      ...aSession(),
+      user: { ...aSession().user, id: 'another-person' },
+    });
+    expect(done).toEqual(['dropped']);
     client.clear();
   });
 });

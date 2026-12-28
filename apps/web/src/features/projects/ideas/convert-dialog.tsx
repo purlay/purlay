@@ -72,6 +72,7 @@ import {
   type ConvertRefusal,
   type ConvertShape,
 } from './convert-model';
+import { ofThePerson } from '../../../lib/page-person';
 
 /** The steps the bar names: GitHub joins them once the workspace's app can open issues (plan PR 10). */
 const STEPS = ['shape', 'preview'] as const;
@@ -84,7 +85,7 @@ const FOOT_BUTTONS = 'flex items-center gap-2';
  * The project the person last turned an idea into work in, by person and workspace, for the page's life: the next convert opens
  * there, as ideas of one product mostly go to one project. Never stored.
  */
-const lastProject = new Map<string, string>();
+const lastProject = ofThePerson(new Map<string, string>());
 
 interface ConvertDialogProps {
   readonly ideaId: string;

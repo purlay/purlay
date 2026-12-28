@@ -24,12 +24,9 @@ import { useWorkspace } from '../../shell/workspace';
 import { shortDay } from '../health-words';
 import { useProjectsApi } from '../projects-api';
 import { useWorkToast } from '../parts/work-toast';
-import { usePacedRun } from '../views/bulk-changes';
+import { sessionOver, useListed, usePacedRun } from '../views/bulk-changes';
 import { SECTION_KEYS, sectionOf, sectionsOf, type SectionKey } from './model';
 import type { MyWorkMoves, MyWorkRead, RowProject } from './my-work-data';
-
-/** How many refused items the toast names before it counts the rest (as the List's bar does). */
-const NAMED_MAX = 3;
 
 export interface MyWorkBulk {
   /** Each resolves with the ids that could not be changed: what the bar keeps chosen for Retry. */
@@ -49,6 +46,19 @@ interface Refused {
   readonly item: WorkItem;
   readonly reason: string;
 }
+
+/** Why the server did not take a change, in words; `over` where the session is, so the rest would fare no better. */
+interface Refusal {
+  readonly reason: string;
+  readonly over: boolean;
+}
+
+/** A refusal as the run takes it: one for a session that is over stops it, its words kept in `stops`. */
+const endOf = ({ reason, over }: Refusal, stops: string[]): false | 'stop' => {
+  if (!over) return false;
+  stops.push(reason);
+  return 'stop';
+};
 
 /** An item changed by the run: what it was, and the server's answer, which its Undo is guarded by. */
 interface Kept {
@@ -77,18 +87,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   latest.current = naming;
   const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
 
-  const listed = useCallback(
-    (names: readonly string[]): string =>
-      new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-        names.length > NAMED_MAX
-          ? [
-              ...names.slice(0, NAMED_MAX),
-              t('projects.bulk.more', { count: names.length - NAMED_MAX }),
-            ]
-          : names,
-      ),
-    [locale, t],
-  );
+  const listed = useListed();
 
   /** An item drawn as `patch` makes it, or taken off the list (`null`); the read at the run's end settles it. */
   const patchItem = useCallback(
@@ -111,10 +110,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
 
   /** One change of one item, as it was read: the server's item, or why it was refused, in words. */
   const send = useCallback(
-    (
-      item: WorkItem,
-      request: UpdateWorkItemRequest,
-    ): Promise<WorkItem | { readonly reason: string }> =>
+    (item: WorkItem, request: UpdateWorkItemRequest): Promise<WorkItem | Refusal> =>
       api
         .updateWorkItem(
           workspace.id,
@@ -123,7 +119,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         )
         .then(
           (answer): WorkItem => answer,
-          (failure: unknown) => ({ reason: describe(failure) }),
+          (failure: unknown) => ({ reason: describe(failure), over: sessionOver(failure) }),
         ),
     [api, workspace.id, describe],
   );
@@ -137,21 +133,26 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   /** Puts back what a run kept, each guarded by the server's answer; what could not be put back is named. */
   const undoChanges = useCallback(
     async (kept: readonly Kept[], tag: string): Promise<void> => {
+      const stops: string[] = [];
       const taken = await paced(kept, (each) =>
-        send(each.answer, each.back).then((answer) => !('reason' in answer)),
+        send(each.answer, each.back).then((answer) =>
+          'reason' in answer ? endOf(answer, stops) : true,
+        ),
       );
       reread();
       const notBack = kept.filter((_, at) => taken[at] !== true);
       if (notBack.length === 0) return;
       const back = kept.length - notBack.length;
+      const items = listed(notBack.map((each) => latest.current.name(each.item)));
       show({
         tag,
         tone: 'error',
         message:
           back === 0 ? t('projects.bulk.noneUndone') : t('projects.bulk.undone', { count: back }),
-        detail: t('projects.bulk.notUndone', {
-          items: listed(notBack.map((each) => latest.current.name(each.item))),
-        }),
+        detail:
+          stops[0] === undefined
+            ? t('projects.bulk.notUndone', { items })
+            : t('projects.bulk.left', { items, reason: stops[0] }),
       });
     },
     [paced, send, reread, show, t, listed],
@@ -239,17 +240,24 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       for (const each of planned) patchItem(each.item.id, each.shown);
       const kept: Kept[] = [];
       const failed: Refused[] = [];
+      const stops: string[] = [];
       await paced(planned, async (each) => {
         const answer = await send(each.item, each.request);
         if ('reason' in answer) {
           patchItem(each.item.id, () => each.item);
           failed.push({ item: each.item, reason: answer.reason });
-          return false;
+          return endOf(answer, stops);
         }
         patchItem(each.item.id, () => each.landed(answer));
         kept.push({ item: each.item, answer, back: each.back });
         return true;
       });
+      // Those a stopped run never sent are drawn as they were, and said as not changed.
+      for (const reason of stops.slice(0, 1))
+        for (const { item } of planned.slice(kept.length + failed.length)) {
+          patchItem(item.id, () => item);
+          failed.push({ item, reason });
+        }
       reread();
       return { kept, failed };
     },

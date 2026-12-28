@@ -11,7 +11,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { SIGN_IN_CALLBACK, messageId } from '@purlay/types';
+import { PERSON_HEADER, SIGN_IN_CALLBACK, messageId } from '@purlay/types';
 import { createApp } from './app';
 import { NOW, testConfig, testDependencies } from '../../testing/doubles';
 import { aSignedInUser } from '../../testing/signed-in';
@@ -47,11 +47,12 @@ const post = async (
   cookie: string,
   path: string,
   body: unknown,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<Response> =>
   await app.handle(
     new Request(`${ORIGIN}${path}`, {
       method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
+      headers: { cookie, 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     }),
   );
@@ -84,6 +85,35 @@ describe('integration: the per-user write limit', () => {
       });
 
       expect((await create(quiet.cookie)).status).toBe(201);
+    });
+  });
+
+  test('changes left on a page of the person before are counted, but not against the person signed in now', async () => {
+    await withRollback(async (db) => {
+      const writes = { perSecond: 0.001, burst: 2 };
+      const app = createApp(
+        testDependencies({
+          database: db,
+          clock,
+          rateBudgets: { auth: AUTH_BUDGET, writes, costlyReads: COSTLY_READ_BUDGET },
+        }),
+      );
+      const before = await aSignedInUser(db, clock, 'rl-before');
+      const now = await aSignedInUser(db, clock, 'rl-now');
+      const create = async (headers: Readonly<Record<string, string>> = {}): Promise<number> => {
+        const slug = aUniqueSlug('rl-page');
+        const answer = await post(
+          app,
+          now.cookie,
+          '/api/workspaces',
+          { name: slug, slug },
+          headers,
+        );
+        return answer.status;
+      };
+      const left = { [PERSON_HEADER]: before.userId };
+      expect([await create(left), await create(left), await create(left)]).toEqual([401, 401, 429]);
+      expect([await create(), await create(), await create()]).toEqual([201, 201, 429]);
     });
   });
 

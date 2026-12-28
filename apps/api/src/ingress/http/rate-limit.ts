@@ -10,9 +10,10 @@
  * **The numbers are provisional (O-4).** Nothing has been measured yet, and
  * they say so here and in `CONFIG.md` rather than looking decided.
  */
+import { PERSON_HEADER } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { Auth } from '../../modules/auth/better-auth';
-import { sessionFromHeaders } from '../../modules/auth/sessions';
+import { isAsPerson, sessionFromHeaders, type SessionOwner } from '../../modules/auth/sessions';
 import {
   inProcessLimiters,
   type LimiterFactory,
@@ -190,6 +191,13 @@ const routeOf = (pathname: string): string => {
   return collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed;
 };
 
+/**
+ * Whom a change is counted against. One left on a page of the person before is refused (D-82): it is counted, or a wrong name
+ * would be a way past the limit, but apart from what the person signed in now writes.
+ */
+const chargedFor = (owner: SessionOwner, headers: Headers): string =>
+  isAsPerson(owner, headers.get(PERSON_HEADER)) ? owner.userId : `${owner.userId}:refused`;
+
 /** Seconds until one more request would be admitted, for `Retry-After`. At least one. */
 export const retryAfterSeconds = (budget: RateBudget): number =>
   Math.max(1, Math.ceil(1 / budget.perSecond));
@@ -353,7 +361,9 @@ export const httpLimits = (dependencies: HttpLimitDependencies): AdmitHttp => {
       const [bucket, budget] = costly
         ? [costlyReads, budgets.costlyReads]
         : [writes, budgets.writes];
-      return (await bucket.consume(owner.userId)) ? undefined : retryAfterSeconds(budget);
+      return (await bucket.consume(chargedFor(owner, request.headers)))
+        ? undefined
+        : retryAfterSeconds(budget);
     }
 
     // The caller's own reads that fan out: charged to the session's person, before the membership is looked

@@ -32,7 +32,7 @@ export interface RequestOptions {
   readonly signal?: AbortSignal;
   /** Sent to outlive the page: a write made as the page goes (`pagehide`), which the browser would otherwise cancel. */
   readonly keepalive?: boolean;
-  /** Whom it is written as, where the caller knows better than the page: a change names the page's person by itself. */
+  /** Whom it is written as, where the caller knows better than the client: a change names the client's person by itself. */
   readonly person?: string;
 }
 
@@ -257,14 +257,14 @@ const activityHeaders = (
     : { 'x-purlay-active-workspace': workspace };
 };
 
-/** A change names whom it is for: whoever the caller says, else the page's person. A read names nobody. */
+/** A change names whom it is for: whoever the caller says, else the client's own person. A read names nobody. */
 const personHeaders = (
   method: Method,
-  pagePerson: (() => string | null) | undefined,
+  own: string | null,
   named?: string,
 ): Readonly<Record<string, string>> => {
-  const person = named ?? (method === 'GET' ? null : pagePerson?.());
-  return person === null || person === undefined ? {} : { [PERSON_HEADER]: person };
+  const person = named ?? (method === 'GET' ? null : own);
+  return person === null ? {} : { [PERSON_HEADER]: person };
 };
 
 export const createHttp = (
@@ -275,8 +275,8 @@ export const createHttp = (
   schedule: Schedule = browserSchedule,
   onFailure?: (error: ApiError) => void,
   activeWorkspace?: () => string | null,
-  // Whom the page is for: named on every change, which is refused when the browser's session is somebody else's by now (D-82).
-  pagePerson?: () => string | null,
+  // Whose client it is, for life: named on every change, which is refused once the browser's session is somebody else's (D-82).
+  person: string | null = null,
 ): Http => {
   const failure = (
     status: number,
@@ -341,7 +341,7 @@ export const createHttp = (
         headers: {
           accept: 'application/json',
           ...activityHeaders(activeWorkspace, options.activity),
-          ...personHeaders(method, pagePerson, options.person),
+          ...personHeaders(method, person, options.person),
           ...(sent === null ? {} : { 'content-type': sent.type }),
         },
         ...(sent === null ? {} : { body: sent.body }),
@@ -446,7 +446,7 @@ export const createHttp = (
         request.setRequestHeader('content-type', 'application/octet-stream');
         for (const [name, value] of Object.entries({
           ...activityHeaders(activeWorkspace, activity),
-          ...personHeaders('POST', pagePerson),
+          ...personHeaders('POST', person),
         }))
           request.setRequestHeader(name, value);
       }),

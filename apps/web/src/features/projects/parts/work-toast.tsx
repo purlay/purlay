@@ -5,9 +5,10 @@
  * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
  * so the shell carries none of it.
  */
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
+import { forgetWithPerson, useSaidWhileHere } from '../../../lib/page-person';
 import { browserSchedule } from '../../../lib/schedule';
 import { useHeldWhileCovered } from '../../../ui/over-toasts';
 import { createToastStore, waitsForPerson, type Toast, type ToastState } from '../../../ui/toast';
@@ -95,6 +96,7 @@ export const ACTION_TOAST_MS = 12_000;
 
 /** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
 const workStore = createToastStore(browserSchedule);
+forgetWithPerson(workStore.getState().clear);
 
 /**
  * At most three at once at a desk, beside those that wait for the person: the oldest goes when a fourth comes. On a narrow
@@ -117,11 +119,6 @@ export const requestDetail = (t: Translate, failure: unknown): { readonly detail
   return id === null ? {} : { detail: t('projects.requestId', { id: shortRequestId(id) }) };
 };
 
-/**
- * The one toast every Projects screen says things through. The same object on every render: a callback or a memo that names
- * it is not made again when its screen draws again, so the views' bar and the List's rows stay as drawn for an item's change
- * (D-369, D-448). It reads the store when it is called.
- */
 const workToast: WorkToast = {
   dismiss: (id): void => {
     putAway(id);
@@ -145,7 +142,15 @@ const workToast: WorkToast = {
   },
 };
 
-export const useWorkToast = (): WorkToast => workToast;
+/**
+ * The one toast every Projects screen says things through, for as long as the person it says them to is here (#694). The same
+ * object on every render: a callback or a memo that names it is not made again when its screen draws again, so the views' bar
+ * and the List's rows stay as drawn for an item's change (D-369, D-448). It reads the store when it is called.
+ */
+export const useWorkToast = (): WorkToast => {
+  const show = useSaidWhileHere(workToast.show);
+  return useMemo(() => ({ ...workToast, show }), [show]);
+};
 
 /** Puts a toast away. The stack drawn does it, so that the focus in one that is taken away goes back to where it came from. */
 let putAway: (id: number) => void = workStore.getState().dismiss;
@@ -172,19 +177,20 @@ export const workToastDrawn = (): boolean => drawnStacks > 0;
  */
 export const useWorkCopier = (): ((text: string, copied: string) => void) => {
   const { copy } = useContentPorts();
+  const { show } = useWorkToast();
   const { t } = useI18n();
   return useCallback(
     (text: string, copied: string): void => {
       copy(text).then(
         () => {
-          say({ message: copied, lead: <WorkGlyph name="link" /> });
+          show({ message: copied, glyph: 'link' });
         },
         () => {
-          say({ message: t('failure.copy'), tone: 'error', lead: <WorkGlyph name="alert" /> });
+          show({ message: t('failure.copy'), tone: 'error' });
         },
       );
     },
-    [copy, t],
+    [copy, show, t],
   );
 };
 

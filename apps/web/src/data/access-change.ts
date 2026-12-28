@@ -4,6 +4,8 @@ import type { Channel, Message, MeResponse, WorkspaceAccess } from '@purlay/type
 import type { FeedPages } from './queries';
 import { families, keys } from './keys';
 import { advanceAccessRevision, invalidateAccess } from './access-revision';
+import { dropHeldWrites } from './held-writes';
+import { pageIsFor } from '../lib/page-person';
 
 const WORKSPACE_CONTENT = new Set<string>([
   families.saved[0],
@@ -172,6 +174,7 @@ export const accountAccessChanged = (
   if (before.user.id !== after.user.id) {
     invalidateAccess(client.getQueryCache().findAll({ queryKey: keys.me, exact: true }));
     advanceAccessRevision(client);
+    dropHeldWrites(client);
     return;
   }
   const current = new Map(
@@ -221,6 +224,7 @@ export const reconcileAccountOnCommit = (
           entry.queryKey.length !== keys.me.length || entry.queryKey[0] !== keys.me[0],
       });
     accountAccessChanged(client, before, after);
+    pageIsFor(after.user.id);
   });
   signal.addEventListener('abort', stop, { once: true });
 };

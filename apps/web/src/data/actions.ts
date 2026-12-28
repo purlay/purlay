@@ -44,6 +44,7 @@ import { advanceAccessRevision } from './access-revision';
 import { settleHeldWrites } from './held-writes';
 import type { Clock } from '../lib/clock';
 import { systemClock } from '../system-clock';
+import { personLeft } from '../lib/page-person';
 
 export interface Actions {
   readonly react: (message: Message, emoji: string) => Promise<void>;
@@ -115,6 +116,7 @@ export const createActions = (
     client.clear();
     advanceAccessRevision(client);
     forgetPersonalData(storage);
+    personLeft();
     return answer;
   };
   const settled = (updated: Message): void => {

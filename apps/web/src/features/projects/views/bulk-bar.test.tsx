@@ -39,6 +39,9 @@ const box = (world: World, title: string): HTMLElement =>
 const bar = (world: World): HTMLElement =>
   world.view.getByRole('toolbar', { name: 'Selected items' });
 
+/** The refusal of a change whose session is over, or is another person's by now. */
+const SESSION_OVER = new ApiError(401, 'UNAUTHENTICATED', 'Sign in first.');
+
 const chosenCount = (world: World): string | null =>
   world.view.queryByRole('toolbar', { name: 'Selected items' })?.querySelector('span')
     ?.textContent ?? null;
@@ -319,7 +322,7 @@ describe('the bar, round 3', () => {
 
   /** Twenty-five tasks under one stage, chosen all by Ctrl A. */
   const twentyFive = async (
-    over: Pick<NonNullable<Parameters<typeof open>[0]>, 'refuse'> = {},
+    over: Pick<NonNullable<Parameters<typeof open>[0]>, 'refuse' | 'over'> = {},
   ): Promise<World> => {
     const world = await open({
       ...over,
@@ -429,6 +432,65 @@ describe('the bar, round 3', () => {
     ).toBeDefined();
     expect(world.updated).toHaveLength(10);
     expect(world.view.queryAllByRole('alert')).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('a session over on the way stops a long change there: said once, what was changed and what was not, and so for its Undo', async () => {
+    const taken = new Set([id(10), id(11)]);
+    const world = await twentyFive({
+      refuse: (itemId) => !taken.has(itemId) && SESSION_OVER,
+    });
+    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
+    await settle();
+    expect(world.view.getByText('Moved 2 items to In progress')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-12, IZM-13, IZM-14, and 20 more. Your session ended. Sign in again to carry on.',
+      ),
+    ).toBeDefined();
+    expect(world.updated).toHaveLength(10);
+    expect(world.view.queryAllByRole('alert')).toHaveLength(0);
+    taken.clear();
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.view.getByText('Nothing was put back')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Remaining: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
+      ),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('a session over on the way stops a long delete there, and its Undo: each says what went, or came back, and what is left', async () => {
+    const asked: string[] = [];
+    const world = await twentyFive({
+      over: {
+        deleteWorkItem: (_workspace, itemId) =>
+          asked.push(itemId) > 2
+            ? Promise.reject(SESSION_OVER)
+            : Promise.resolve({ deletionId: itemId, subItems: 0 }),
+        restoreFromTrash: () => Promise.reject(SESSION_OVER),
+      },
+    });
+    await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(asked).toHaveLength(10);
+    expect(world.view.getByText('2 items moved to the trash')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Not deleted: IZM-12, IZM-13, IZM-14, and 20 more. Your session ended. Sign in again to carry on.',
+      ),
+    ).toBeDefined();
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.view.getByText('Nothing was restored')).toBeDefined();
+    expect(
+      world.view.getByText(
+        'Not restored: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
+      ),
+    ).toBeDefined();
     await leave(world);
   });
 

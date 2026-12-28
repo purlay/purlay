@@ -70,6 +70,7 @@ import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { useToday } from './today';
 import { shortDay } from './health-words';
+import { ofThePerson } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
@@ -106,7 +107,7 @@ const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
  * Drafts by person and workspace, for the page's life: no free text is written to the browser's storage, and whoever signs in
  * next in this tab finds none of another's.
  */
-const drafts = new Map<string, Draft>();
+const drafts = ofThePerson(new Map<string, Draft>());
 
 const NewItemDialog = ({
   onClose,

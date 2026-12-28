@@ -288,7 +288,7 @@ describe('an upload', () => {
       undefined,
       undefined,
       undefined,
-      () => 'p1',
+      'p1',
     );
     void personal.upload('/api/w/uploads', Thing, file, {});
     expect(current().headers['x-purlay-person']).toBe('p1');

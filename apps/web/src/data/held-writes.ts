@@ -1,7 +1,8 @@
 /**
  * Writes a screen holds back while their Undo is offered (G9.6 V2: a saved view's delete), per query client. The session is the
- * browser's cookie, so a held write sent after the person signs out would go under whoever signs in next on this page: each is
- * sent before the person changes, and waited on for a bounded time; what is left is no longer waited on, and nothing sends it later. A
+ * browser's cookie, so a held write sent after the person signs out would be refused (D-82): each is sent before the person
+ * changes, and waited on for a bounded time; what is left is no longer waited on, and nothing sends it later. Where the page
+ * learns that another person has signed in already, nothing held is sent: a write of the new person's would wait on it. A
  * failure here is said to nobody, as when the page is left: the next person at the screen is not the one it belongs to.
  */
 import type { QueryClient } from '@tanstack/react-query';
@@ -29,6 +30,14 @@ export const holdWrite = (client: QueryClient, write: HeldWrite): (() => void) =
   };
 };
 
+/** Gives up every held write: the page is another person's by now, so the server would refuse what is sent for the one before. */
+export const dropHeldWrites = (client: QueryClient): void => {
+  const held = heldByClient.get(client);
+  if (held === undefined) return;
+  for (const write of [...held]) write.drop();
+  held.clear();
+};
+
 /** Sends every held write and waits on them, at most `waitMs`; then drops whatever is still held, sent or not. */
 export const settleHeldWrites = async (
   client: QueryClient,
@@ -45,6 +54,5 @@ export const settleHeldWrites = async (
       resolve();
     });
   });
-  for (const write of [...held]) write.drop();
-  held.clear();
+  dropHeldWrites(client);
 };

@@ -372,6 +372,26 @@ describe('the rail', () => {
       expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none?view=board');
     });
 
+    test('where one account left Projects is not where the next one’s door leads (#694, #2668)', async () => {
+      const api = serving(['chat', 'projects']);
+      const first = await api.me();
+      let who = first;
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none?view=board',
+        api: { ...api, me: () => Promise.resolve(who) },
+      });
+      await person().click(within(await railOf(view)).getByRole('link', { name: 'Chat' }));
+      await settle();
+      who = { ...first, user: { ...first.user, id: 'another-person' } };
+      await act(async () => {
+        await view.world.client.invalidateQueries({ queryKey: keys.me });
+      });
+      await settle();
+      const door = within(await railOf(view)).getByRole('link', { name: 'Projects' });
+      expect(door.getAttribute('href')).not.toContain('/projects/none');
+      view.unmount();
+    });
+
     test('a door pressed with a modifier or another button is left to the browser: the page does not move', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects/none?view=board',

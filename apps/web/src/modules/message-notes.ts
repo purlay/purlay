@@ -10,6 +10,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { GlyphName } from '../components/icon';
 import type { Translate } from '../i18n/types';
+import { forgetWithPerson } from '../lib/page-person';
 
 export interface MessageNote {
   readonly glyph: GlyphName;
@@ -20,6 +21,9 @@ export interface MessageNote {
 }
 
 const notes = createStore<Readonly<Record<string, MessageNote>>>(() => ({}));
+forgetWithPerson(() => {
+  notes.setState({}, true);
+});
 
 const keyOf = (userId: string, messageId: string): string => `${userId}/${messageId}`;
 

@@ -67,13 +67,14 @@ const asKind = (kind: string): FieldKind => kind as FieldKind;
 export const peopleNamedIn = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  given: GivenFieldValues | undefined,
+  ...changes: readonly (GivenFieldValues | undefined)[]
 ): Promise<readonly string[]> => {
+  const all = changes.filter((given) => given !== undefined);
   // Too many values are refused before any field is read or any person checked (each check takes an advisory lock).
-  if (Object.keys(given ?? {}).length > FIELDS_PER_PROJECT_MAX)
+  if (all.some((given) => Object.keys(given).length > FIELDS_PER_PROJECT_MAX))
     throw invalid('fieldValues', `Give at most ${String(FIELDS_PER_PROJECT_MAX)} values at once.`);
-  const ids = Object.keys(given ?? {}).filter((id) => Value.Check(Uuid, id));
-  if (given === undefined || ids.length === 0) return [];
+  const ids = [...new Set(all.flatMap(Object.keys))].filter((id) => Value.Check(Uuid, id));
+  if (ids.length === 0) return [];
   const persons = await transaction
     .selectFrom('project_fields')
     .select('id')
@@ -82,42 +83,65 @@ export const peopleNamedIn = async (
     .where('kind', '=', 'person')
     .execute();
   // Only an id is asked after: anything else is no person, and is refused as one when the values are checked.
-  return persons.flatMap((field) => {
-    const value = given[field.id];
-    return typeof value === 'string' && Value.Check(Uuid, value) ? [value] : [];
-  });
+  return persons.flatMap((field) =>
+    all.flatMap((given) => {
+      const value = given[field.id];
+      return typeof value === 'string' && Value.Check(Uuid, value) ? [value] : [];
+    }),
+  );
 };
 
 /** The values an item holds, by field id, each as the contract answers it: two statements by the item's key. */
 export const fieldValuesOf = async (
   transaction: ProjectsTx,
   itemId: string,
-): Promise<ItemFieldValues> => {
+): Promise<ItemFieldValues> => (await valuesHeldBy(transaction, [itemId])).get(itemId) ?? {};
+
+/** The values each of these items holds, as `fieldValuesOf` answers one's: two statements for all; one that holds none is not answered. */
+export const valuesHeldBy = async (
+  transaction: ProjectsTx,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, ItemFieldValues>> => {
+  if (itemIds.length === 0) return new Map();
   const values = await transaction
     .selectFrom('work_item_field_values')
-    .select(['field_id', 'kind', 'text_value', 'number_value', 'date_value', 'user_id'])
-    .where('work_item_id', '=', itemId)
+    .select([
+      'work_item_id',
+      'field_id',
+      'kind',
+      'text_value',
+      'number_value',
+      'date_value',
+      'user_id',
+    ])
+    .where('work_item_id', 'in', itemIds)
     .execute();
   const choices = await transaction
     .selectFrom('work_item_field_choices')
-    .select(['field_id', 'kind', 'option_id'])
-    .where('work_item_id', '=', itemId)
+    .select(['work_item_id', 'field_id', 'kind', 'option_id'])
+    .where('work_item_id', 'in', itemIds)
     .orderBy('field_id')
     .orderBy('position')
     .execute();
-  const held: Record<string, FieldValue> = {};
+  const all = new Map<string, Record<string, FieldValue>>();
+  const heldBy = (itemId: string): Record<string, FieldValue> => {
+    const held = all.get(itemId) ?? {};
+    all.set(itemId, held);
+    return held;
+  };
   for (const row of values) {
     const value = storedValue(row);
-    if (value !== null) held[row.field_id] = value;
+    if (value !== null) heldBy(row.work_item_id)[row.field_id] = value;
   }
   for (const row of choices) {
+    const held = heldBy(row.work_item_id);
     const before = held[row.field_id];
     held[row.field_id] =
       row.kind === 'select'
         ? row.option_id
         : [...(Array.isArray(before) ? before : []), row.option_id];
   }
-  return held;
+  return all;
 };
 
 /**
@@ -170,7 +194,77 @@ export const requireFieldValues = async (
   projectId: string | null,
   given: GivenFieldValues,
   checkedPeople: ReadonlySet<string>,
-): Promise<readonly FieldWrite[]> => {
+): Promise<readonly FieldWrite[]> =>
+  fieldWritesOf(
+    projectId === null
+      ? NO_FIELDS_HELD
+      : await holdFields(transaction, [projectId], [given], checkedPeople),
+    projectId,
+    given,
+  );
+
+/** The fields and the options changes name, as they were held, and the people checked at level 0. */
+export interface FieldsHeld {
+  readonly fields: ReadonlyMap<string, { readonly projectId: string; readonly kind: FieldKind }>;
+  /** The field of each option. */
+  readonly options: ReadonlyMap<string, string>;
+  readonly people: ReadonlySet<string>;
+}
+
+const NO_FIELDS_HELD: FieldsHeld = {
+  fields: new Map(),
+  options: new Map(),
+  people: new Set(),
+};
+
+/**
+ * Holds what changes of items of these projects name, for key share by id: the fields of those projects, then the options of those
+ * fields. An id of another project or workspace is not answered, and never locked.
+ */
+export const holdFields = async (
+  transaction: ProjectsTx,
+  projectIds: readonly string[],
+  changes: readonly GivenFieldValues[],
+  people: ReadonlySet<string>,
+): Promise<FieldsHeld> => {
+  const ids = [...new Set(changes.flatMap(Object.keys))].filter((id) => Value.Check(Uuid, id));
+  if (projectIds.length === 0 || ids.length === 0) return { ...NO_FIELDS_HELD, people };
+  const found = await transaction
+    .selectFrom('project_fields')
+    .select(['id', 'project_id', 'kind'])
+    .where('project_id', 'in', projectIds)
+    .where('id', 'in', ids)
+    .orderBy('id')
+    .forKeyShare()
+    .execute();
+  const fields = new Map(
+    found.map((row) => [row.id, { projectId: row.project_id, kind: asKind(row.kind) }] as const),
+  );
+  const named = changes.flatMap((given) =>
+    Object.entries(given).flatMap(([id, value]) => {
+      const kind = fields.get(id)?.kind;
+      return kind !== undefined && isOptionFieldKind(kind) ? [value].flat() : [];
+    }),
+  );
+  const optionIds = [...new Set(named)].filter((id): id is string => Value.Check(Uuid, id));
+  if (optionIds.length === 0) return { fields, options: new Map(), people };
+  const options = await transaction
+    .selectFrom('project_field_options')
+    .select(['id', 'field_id'])
+    .where('id', 'in', optionIds)
+    .where('field_id', 'in', [...fields.keys()])
+    .orderBy('id')
+    .forKeyShare()
+    .execute();
+  return { fields, options: new Map(options.map((row) => [row.id, row.field_id])), people };
+};
+
+/** The rule of `requireFieldValues`, on what was held. */
+export const fieldWritesOf = (
+  held: FieldsHeld,
+  projectId: string | null,
+  given: GivenFieldValues,
+): readonly FieldWrite[] => {
   const ids = Object.keys(given);
   if (ids.length === 0) return [];
   if (ids.length > FIELDS_PER_PROJECT_MAX)
@@ -180,23 +274,20 @@ export const requireFieldValues = async (
       'fieldValues',
       'An item in no project holds no values: put it in a project first.',
     );
-  const fields = await transaction
-    .selectFrom('project_fields')
-    .select(['id', 'kind'])
-    .where('project_id', '=', projectId)
-    .where('id', 'in', ids)
-    .forKeyShare()
-    .execute();
-  if (fields.length !== ids.length)
+  if (ids.some((id) => held.fields.get(id)?.projectId !== projectId))
     throw invalid('fieldValues', 'Choose fields of the item’s project.');
-  const writes = fields.map((field): FieldWrite => {
-    const kind = asKind(field.kind);
-    const value = keptValue(kind, given[field.id] ?? null);
-    if (kind === 'person' && typeof value === 'string' && !checkedPeople.has(value))
+  const writes = [...held.fields].flatMap(([fieldId, { kind }]): FieldWrite[] => {
+    if (!Object.hasOwn(given, fieldId)) return [];
+    const value = keptValue(kind, given[fieldId] ?? null);
+    if (kind === 'person' && typeof value === 'string' && !held.people.has(value))
       throw invalid('fieldValues', 'Choose a current member of this workspace.');
-    return { fieldId: field.id, kind, value };
+    return [{ fieldId, kind, value }];
   });
-  await requireOptionsOf(transaction, writes);
+  // Every option named is one of its field's: an option of another field, or a deleted one, is refused.
+  if (
+    writes.some((write) => optionIdsOf(write).some((id) => held.options.get(id) !== write.fieldId))
+  )
+    throw invalid('fieldValues', 'Choose options of the field.');
   return writes;
 };
 
@@ -205,36 +296,6 @@ const optionIdsOf = (write: FieldWrite): readonly string[] => {
   if (!isOptionFieldKind(write.kind) || write.value === null) return [];
   if (Array.isArray(write.value)) return write.value;
   return typeof write.value === 'string' ? [write.value] : [];
-};
-
-/** Every option named is one of its field's, held for key share: an option of another field, or a deleted one, is refused. */
-const requireOptionsOf = async (
-  transaction: ProjectsTx,
-  writes: readonly FieldWrite[],
-): Promise<void> => {
-  const named = writes.flatMap((write) =>
-    optionIdsOf(write).map((optionId) => ({ optionId, fieldId: write.fieldId })),
-  );
-  if (named.length === 0) return;
-  const found = await transaction
-    .selectFrom('project_field_options')
-    .select(['id', 'field_id'])
-    .where(
-      'id',
-      'in',
-      named.map((each) => each.optionId),
-    )
-    // Only the written fields' options are held: an id of another field, project or workspace is refused below, never locked.
-    .where(
-      'field_id',
-      'in',
-      writes.map((write) => write.fieldId),
-    )
-    .forKeyShare()
-    .execute();
-  const fieldOfOption = new Map(found.map((row) => [row.id, row.field_id] as const));
-  if (named.some((each) => fieldOfOption.get(each.optionId) !== each.fieldId))
-    throw invalid('fieldValues', 'Choose options of the field.');
 };
 
 /** Whether a value written is the value held: numbers compared as numbers, options in their order. */
@@ -269,26 +330,51 @@ export const valuesAfter = (
   return Object.fromEntries(after);
 };
 
-/**
- * Takes the item's values off: every one before a move out of its project (`fieldIds` absent), whose fields its rows may then no
- * longer name; else those of the fields named, before their new values are put on.
- */
+/** Takes every value off the item: before a move out of its project, whose fields its rows may then no longer name. */
+export const takeEveryValueOff = async (transaction: ProjectsTx, itemId: string): Promise<void> => {
+  await transaction
+    .deleteFrom('work_item_field_values')
+    .where('work_item_id', '=', itemId)
+    .execute();
+  await transaction
+    .deleteFrom('work_item_field_choices')
+    .where('work_item_id', '=', itemId)
+    .execute();
+};
+
+/** An item and the values a change writes of it. */
+interface Valued {
+  readonly id: string;
+  readonly writes: readonly FieldWrite[];
+}
+
+/** Takes off the items the values of the fields written, before their new values are put on: two statements for all. */
 export const takeValuesOff = async (
   transaction: ProjectsTx,
-  itemId: string,
-  fieldIds?: readonly string[],
+  items: readonly Valued[],
 ): Promise<void> => {
-  if (fieldIds?.length === 0) return;
-  let values = transaction.deleteFrom('work_item_field_values').where('work_item_id', '=', itemId);
-  let choices = transaction
+  const written = items.flatMap(({ id, writes }) => writes.map(({ fieldId }) => [id, fieldId]));
+  if (written.length === 0) return;
+  await transaction
+    .deleteFrom('work_item_field_values')
+    .where((where) =>
+      where(
+        where.refTuple('work_item_id', 'field_id'),
+        'in',
+        written.map(([id = '', fieldId = '']) => where.tuple(id, fieldId)),
+      ),
+    )
+    .execute();
+  await transaction
     .deleteFrom('work_item_field_choices')
-    .where('work_item_id', '=', itemId);
-  if (fieldIds !== undefined) {
-    values = values.where('field_id', 'in', fieldIds);
-    choices = choices.where('field_id', 'in', fieldIds);
-  }
-  await values.execute();
-  await choices.execute();
+    .where((where) =>
+      where(
+        where.refTuple('work_item_id', 'field_id'),
+        'in',
+        written.map(([id = '', fieldId = '']) => where.tuple(id, fieldId)),
+      ),
+    )
+    .execute();
 };
 
 /** The column a value of each single-value kind fills; the others stay empty (the table's check, `projects/0031`). */
@@ -314,39 +400,43 @@ const valueColumns = (
   };
 };
 
-/** Puts the values on the item, after `takeValuesOff`: one statement for the single values and one for the options, at most. */
+/** How many options one statement writes at most: seven values a row, under the database's limit on parameters. */
+const CHOICES_PER_STATEMENT = 5_000;
+
+/** Puts the values on the items, after `takeValuesOff`: one statement for the single values and one for the options (`CHOICES_PER_STATEMENT`). */
 export const putValuesOn = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  item: { readonly id: string; readonly project_id: string | null },
-  writes: readonly FieldWrite[],
+  items: readonly (Valued & { readonly project_id: string | null })[],
 ): Promise<void> => {
-  const projectId = item.project_id;
-  const kept = writes.filter((write) => write.value !== null);
-  if (kept.length === 0 || projectId === null) return;
-  const owner = { workspace_id: context.workspaceId, project_id: projectId, work_item_id: item.id };
-  const single = kept.filter((write) => !isOptionFieldKind(write.kind));
+  const kept = items.flatMap(({ id, project_id: projectId, writes }) =>
+    projectId === null
+      ? []
+      : writes
+          .filter((write) => write.value !== null)
+          .map((write) => ({
+            write,
+            row: {
+              workspace_id: context.workspaceId,
+              project_id: projectId,
+              work_item_id: id,
+              field_id: write.fieldId,
+              kind: write.kind,
+            },
+          })),
+  );
+  const single = kept.filter(({ write }) => !isOptionFieldKind(write.kind));
   if (single.length > 0)
     await transaction
       .insertInto('work_item_field_values')
-      .values(
-        single.map((write) => ({
-          ...owner,
-          field_id: write.fieldId,
-          kind: write.kind,
-          ...valueColumns(write),
-        })),
-      )
+      .values(single.map(({ write, row }) => ({ ...row, ...valueColumns(write) })))
       .execute();
-  const choices = kept.flatMap((write) =>
-    optionIdsOf(write).map((optionId, position) => ({
-      ...owner,
-      field_id: write.fieldId,
-      kind: write.kind,
-      option_id: optionId,
-      position,
-    })),
+  const choices = kept.flatMap(({ write, row }) =>
+    optionIdsOf(write).map((optionId, position) => ({ ...row, option_id: optionId, position })),
   );
-  if (choices.length > 0)
-    await transaction.insertInto('work_item_field_choices').values(choices).execute();
+  for (let from = 0; from < choices.length; from += CHOICES_PER_STATEMENT)
+    await transaction
+      .insertInto('work_item_field_choices')
+      .values(choices.slice(from, from + CHOICES_PER_STATEMENT))
+      .execute();
 };

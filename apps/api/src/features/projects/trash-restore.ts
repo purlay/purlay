@@ -12,7 +12,7 @@
 import { type RestoredWorkItem } from '@purlay/types';
 import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
-import { AppError } from '../../platform/errors';
+
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { recordItemChange, watchesOf } from './item-changes';
@@ -28,17 +28,17 @@ import { holdProjects, lockItems, lockWorkspace, type LockedItem } from './lock-
 import { depthUnder, moveBranchBelow, requireProjectRoom } from './place';
 import { rankLast } from './rank';
 import type { ProjectsTx } from './schema';
-import { deletedItemOf, mayRestore, type DeletedItem } from './trash';
+import { deletedItemOf, mayRestore, restoreForbidden, type DeletedItem } from './trash';
 import { dropClosingLinks } from './trash-links';
 import { requireStatusRoom } from './wip-limit';
 import { requireRoom } from './work-items';
 import { projectArchived } from './write-rule';
 
-/** Holds for share the ideas the deletion's items were made from, by id, so that none is decided or converted under the restore. */
-const holdIdeasOf = async (
+/** Holds for share the ideas the deletions' items were made from, by id, so that none is decided or converted under the restore. */
+export const holdIdeasOf = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  deletionId: string,
+  deletionIds: readonly string[],
 ): Promise<void> => {
   await transaction
     .selectFrom('ideas')
@@ -50,7 +50,7 @@ const holdIdeasOf = async (
         .innerJoin(everyItem(), 'work_items.id', 'idea_work_items.work_item_id')
         .select('idea_work_items.idea_id')
         .where('work_items.workspace_id', '=', context.workspaceId)
-        .where('work_items.deletion_id', '=', deletionId),
+        .where('work_items.deletion_id', 'in', deletionIds),
     )
     .orderBy('id')
     .forShare()
@@ -144,7 +144,7 @@ export const restoreDeletion = async (
   // Read before anything is locked: which project to hold. An item in the trash changes no project.
   const seen = await deletedItemOf(transaction, context, deletionId);
   await lockWorkspace(transaction, context);
-  await holdIdeasOf(transaction, context, deletionId);
+  await holdIdeasOf(transaction, context, [deletionId]);
   const held = await holdProjects(transaction, context, [], seen.project_id);
   const project = seen.project_id === null ? undefined : held.get(seen.project_id);
   // Its project gone since the look took the deletion with it.
@@ -156,11 +156,7 @@ export const restoreDeletion = async (
   // Read once it is locked: of two restores, or of a restore and a purge, the second finds the deletion gone.
   const item = await deletedItemOf(transaction, context, deletionId);
   if (!mayRestore(permissions, context, project?.leadId ?? null, item.deleted_by))
-    throw new AppError({
-      code: 'FORBIDDEN',
-      message:
-        'Only the one who deleted it, the project’s lead, or an owner or an admin can put it back.',
-    });
+    throw restoreForbidden();
   if (project?.archived === true) throw projectArchived();
   const ids = branch.map((row) => row.id);
   await requireRoom(transaction, context, ids.length);

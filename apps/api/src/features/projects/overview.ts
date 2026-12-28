@@ -96,7 +96,7 @@ const emptyTally = (): Tally => ({
 const tallies = async (
   executor: ProjectsDb,
   workspaceId: string,
-  projectId?: string,
+  projectIds?: readonly string[],
 ): Promise<ReadonlyMap<string, Tally>> => {
   const counted = await executor
     .selectFrom(liveItems())
@@ -111,8 +111,8 @@ const tallies = async (
       builder.fn.max('work_items.completed_at').as('lastCompletedAt'),
     ])
     .where('work_items.workspace_id', '=', workspaceId)
-    .$if(projectId !== undefined, (query) =>
-      query.where('work_items.project_id', '=', projectId ?? ''),
+    .$if(projectIds !== undefined, (query) =>
+      query.where('work_items.project_id', 'in', projectIds ?? []),
     )
     .where('projects.archived_at', 'is', null)
     .groupBy([
@@ -136,7 +136,9 @@ const tallies = async (
       'stage.created_at',
     ])
     .where('stage.workspace_id', '=', workspaceId)
-    .$if(projectId !== undefined, (query) => query.where('stage.project_id', '=', projectId ?? ''))
+    .$if(projectIds !== undefined, (query) =>
+      query.where('stage.project_id', 'in', projectIds ?? []),
+    )
     .where('stage.state', '=', 'open')
     .where('project_types.contains', '=', true)
     .where('projects.archived_at', 'is', null)
@@ -152,7 +154,9 @@ const tallies = async (
       builder.fn.countAll<string>().as('count'),
     ])
     .where('item.workspace_id', '=', workspaceId)
-    .$if(projectId !== undefined, (query) => query.where('item.project_id', '=', projectId ?? ''))
+    .$if(projectIds !== undefined, (query) =>
+      query.where('item.project_id', 'in', projectIds ?? []),
+    )
     .where('item.state', '=', 'open')
     .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
     .execute();
@@ -164,8 +168,8 @@ const tallies = async (
     .distinctOn('work_items.project_id')
     .select(['work_items.project_id as projectId', 'work_items.title', 'work_items.due_on'])
     .where('work_items.workspace_id', '=', workspaceId)
-    .$if(projectId !== undefined, (query) =>
-      query.where('work_items.project_id', '=', projectId ?? ''),
+    .$if(projectIds !== undefined, (query) =>
+      query.where('work_items.project_id', 'in', projectIds ?? []),
     )
     .where('work_items.state', '=', 'open')
     .where('work_items.due_on', 'is not', null)
@@ -219,32 +223,17 @@ const tallies = async (
   return byProject;
 };
 
-/**
- * What `projectHealth` reads of one project in use, by the same statements as the overview's, narrowed to it: the dates and
- * counts a recorded change is judged by (`events.ts`). The week records by dates alone (D-382): the widened facts are the
- * overview's.
- */
-export const projectFactsOf = async (
-  executor: ProjectsDb,
-  workspaceId: string,
-  project: { readonly id: string; readonly due_on: Date | null },
-): Promise<ProjectFacts> => ({
-  dueOn: dayOf(project.due_on),
-  ...DATES_ONLY,
-  ...((await tallies(executor, workspaceId, project.id)).get(project.id) ?? emptyTally()),
-});
+/** A project as its facts are read of it. */
+interface FactsOf {
+  readonly id: string;
+  readonly due_on: Date | null;
+}
 
-/**
- * Every active project's facts in a workspace, by the overview's statements, for the daily date check (`events.ts`): the dates
- * alone, as `projectFactsOf`; the overview adds the widened facts to them.
- */
-export const workspaceFactsOf = async (
-  executor: ProjectsDb,
-  workspaceId: string,
-  projects: readonly { readonly id: string; readonly due_on: Date | null }[],
-): Promise<ReadonlyMap<string, ProjectFacts>> => {
-  const byProject = await tallies(executor, workspaceId);
-  return new Map(
+const factsBy = (
+  projects: readonly FactsOf[],
+  byProject: ReadonlyMap<string, Tally>,
+): ReadonlyMap<string, ProjectFacts> =>
+  new Map(
     projects.map((project) => [
       project.id,
       {
@@ -254,7 +243,38 @@ export const workspaceFactsOf = async (
       },
     ]),
   );
-};
+
+/**
+ * What `projectHealth` reads of the projects in use given, by the same statements as the overview's, narrowed to them: the dates
+ * and counts a recorded change is judged by (`events.ts`), by project. The week records by dates alone (D-382): the widened
+ * facts are the overview's.
+ */
+export const projectFactsOf = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  projects: readonly FactsOf[],
+): Promise<ReadonlyMap<string, ProjectFacts>> =>
+  projects.length === 0
+    ? new Map()
+    : factsBy(
+        projects,
+        await tallies(
+          executor,
+          workspaceId,
+          projects.map(({ id }) => id),
+        ),
+      );
+
+/**
+ * Every active project's facts in a workspace, by the overview's statements, for the daily date check (`events.ts`): the dates
+ * alone, as `projectFactsOf`; the overview adds the widened facts to them.
+ */
+export const workspaceFactsOf = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  projects: readonly FactsOf[],
+): Promise<ReadonlyMap<string, ProjectFacts>> =>
+  factsBy(projects, await tallies(executor, workspaceId));
 
 /**
  * The sidebar's two counts: every item in no project, and the caller's open work outside archived projects; a container given

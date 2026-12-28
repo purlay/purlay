@@ -9,7 +9,7 @@ import type { Place } from './item-row';
 import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
 
-const wipLimitReached = (
+export const wipLimitReached = (
   statusId: string,
   limit: number,
   count: number,

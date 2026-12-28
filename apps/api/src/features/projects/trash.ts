@@ -46,11 +46,17 @@ import type { ProjectsTx } from './schema';
 export const PROJECTS_DELETE_ANY = 'projects.delete-any';
 
 /** Whether the caller may delete an item: the one who made it, or whoever holds the permission to delete any. */
-const mayDelete = (
+export const mayDelete = (
   permissions: PermissionTable,
   context: WorkspaceContext,
   createdBy: string | null,
 ): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
+
+export const deleteForbidden = (): AppError =>
+  new AppError({
+    code: 'FORBIDDEN',
+    message: 'Only the one who made an item, or an owner or an admin, can delete it.',
+  });
 
 /** The item, of this workspace and not in the trash, or not found. */
 const itemInUse = async (
@@ -122,7 +128,12 @@ const requireTrashRoom = async (
     .where('deletion_id', 'is not', null)
     .where('project_id', projectId === null ? 'is' : '=', projectId)
     .executeTakeFirstOrThrow();
-  if (Number(held.count) + adding > TRASH_ITEMS_MAX)
+  requireTrashTakes(Number(held.count), adding);
+};
+
+/** The rule of `requireTrashRoom`, on the trash as it was counted. */
+export const requireTrashTakes = (held: number, adding: number): void => {
+  if (held + adding > TRASH_ITEMS_MAX)
     throw new AppError({
       code: 'TRASH_LIMIT',
       message: `The trash holds at most ${String(TRASH_ITEMS_MAX)} items; delete something in it for good first.`,
@@ -166,12 +177,7 @@ export const deleteWorkItem = async (
   const branch = await lockWholeBranch(transaction, context.workspaceId, itemId);
   // Read once it is locked: of two deletes of one item the second finds it in the trash, which is not here.
   const item = await itemInUse(transaction, context, itemId);
-  if (!mayDelete(permissions, context, item.created_by)) {
-    throw new AppError({
-      code: 'FORBIDDEN',
-      message: 'Only the one who made an item, or an owner or an admin, can delete it.',
-    });
-  }
+  if (!mayDelete(permissions, context, item.created_by)) throw deleteForbidden();
   // Moved to another project since the look: the row held is not the one its trash is counted under.
   if (item.project_id !== seen.project_id) throw changedMeanwhile();
   await requireTrashRoom(transaction, context.workspaceId, item.project_id, branch.length);
@@ -185,7 +191,7 @@ export const deleteWorkItem = async (
   // The links its branch held go with it; the trail counts them. An item that holds no others, deleted on its own, may have
   // been the last open blocker of the items it blocks; a branch's delete tells nobody (design §6.21).
   const links = await linksOfItems(transaction, ids);
-  const dependants = held === 0 ? await openDependantsOf(transaction, itemId) : [];
+  const dependants = held === 0 ? await openDependantsOf(transaction, [itemId]) : [];
   const now = clock.now();
   const deletionId = newId(now);
   await transaction
@@ -267,3 +273,10 @@ export const mayRestore = (
   leadId: string | null,
   deletedBy: string | null,
 ): boolean => deletedBy === context.userId || mayPurge(permissions, context, leadId);
+
+export const restoreForbidden = (): AppError =>
+  new AppError({
+    code: 'FORBIDDEN',
+    message:
+      'Only the one who deleted it, the project’s lead, or an owner or an admin can put it back.',
+  });

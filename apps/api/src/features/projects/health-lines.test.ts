@@ -3,8 +3,8 @@
  * the day an instant falls on in a zone, and a project's health judged on a day.
  */
 import { describe, expect, test } from 'bun:test';
-import { NO_WORK_LEFT, type ProjectFacts } from '@purlay/types';
-import { dateLines, healthLine, judge, type EventLine, type Judged } from './events';
+import { NO_WORK_LEFT, type HealthReason, type ProjectFacts } from '@purlay/types';
+import { dateLines, healthLine, judge, type EventLine, type Judged } from './health-lines';
 
 const ITEM = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
 const STAGE = '0199155c-a002-7b7f-8c11-2a4d3f9e1b70';
@@ -69,6 +69,21 @@ describe('a change of health', () => {
       fromDate: null,
       toDate: null,
     });
+  });
+
+  test('every rule behind a worse health has its cause, and one the week does not judge by has none', () => {
+    const causes: readonly (readonly [HealthReason, EventLine['cause']])[] = [
+      [{ code: 'stage_overdue', stage: 'Kurulum', date: '2026-11-01', open: 1 }, 'stage_overdue'],
+      [{ code: 'project_overdue', date: '2026-11-01' }, 'project_overdue'],
+      [{ code: 'items_overdue', count: 1, date: '2026-11-01', title: null }, 'item_overdue'],
+      [{ code: 'stage_due_soon', stage: 'Kurulum', days: 3, open: 1 }, 'stage_window'],
+      [{ code: 'project_due_soon', days: 3, open: 1 }, 'project_window'],
+      [{ code: 'all_done' }, null],
+    ];
+    for (const [reason, cause] of causes)
+      expect(
+        healthLine('on_track', judged({ health: 'late', reason }), { kind: 'date_check' }),
+      ).toMatchObject({ kind: 'health_changed', cause });
   });
 
   test('a better health names what cleared it: a stage closed, an item finished, a date moved', () => {

@@ -41,16 +41,17 @@ export const requireProjectRoom = async (
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
-  if (Number(held.count) + adding > WORK_ITEMS_PER_PROJECT_MAX) {
-    throw new AppError({
-      code: 'PROJECT_ITEMS_LIMIT',
-      message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
-    });
-  }
+  if (Number(held.count) + adding > WORK_ITEMS_PER_PROJECT_MAX) throw projectFull();
 };
 
+export const projectFull = (): AppError =>
+  new AppError({
+    code: 'PROJECT_ITEMS_LIMIT',
+    message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
+  });
+
 /** A project's types and statuses, each in its order, as an item is placed by them, and whether it is archived. */
-interface Shape extends Destination {
+export interface Shape extends Destination {
   readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
   readonly archived: boolean;
   /** Its lead: held for a make, which locks the row for no key update, and so what a make's gate reads (`requireGatekeeper`). */
@@ -113,7 +114,10 @@ const requireNotArchived = (shape: Shape): void => {
 };
 
 /** The project's first status of a category: what a state given in a project means. */
-const firstStatusOf = (shape: Shape, state: WorkItemState): Shape['statuses'][number] => {
+export const firstStatusOf = <Status extends Shape['statuses'][number]>(
+  shape: { readonly statuses: readonly Status[] },
+  state: WorkItemState,
+): Status => {
   const status = shape.statuses.find((row) => row.category === state);
   // A project keeps at least one status of each category (`shape.ts`), so there is always one.
   if (status === undefined) throw invalid('state', `This project has no ${state} status.`);
@@ -121,17 +125,17 @@ const firstStatusOf = (shape: Shape, state: WorkItemState): Shape['statuses'][nu
 };
 
 /** A status of the project, named on a make as `statusId` and on a change as `status`. */
-const statusOf = (
-  shape: Shape,
+export const statusOf = <Status extends Shape['statuses'][number]>(
+  shape: { readonly statuses: readonly Status[] },
   statusId: string,
   field: 'statusId' | 'status',
-): Shape['statuses'][number] => {
+): Status => {
   const status = shape.statuses.find((row) => row.id === statusId);
   if (status === undefined) throw invalid(field, 'Choose a status of this project.');
   return status;
 };
 
-const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
+export const holdsOthers = (shape: Pick<Shape, 'types'>, typeId: string | null): boolean =>
   shape.types.find((row) => row.id === typeId)?.contains === true;
 
 /**
@@ -148,19 +152,32 @@ const requireParent = async (
   parentId: string,
   childHoldsOthers: boolean,
   height = 1,
-): Promise<number> => {
+): Promise<number> =>
+  depthBelow(
+    childHoldsOthers
+      ? undefined
+      : await transaction
+          .selectFrom(liveItems())
+          .select('depth')
+          .where('id', '=', parentId)
+          .where('project_id', '=', projectId)
+          .forKeyShare()
+          .executeTakeFirst(),
+    childHoldsOthers,
+    height,
+  );
+
+/** The rule of `requireParent`, on the parent as it was read: `undefined` for none of the item's project. */
+export const depthBelow = (
+  parent: { readonly depth: number } | undefined,
+  childHoldsOthers: boolean,
+  height: number,
+): number => {
   if (childHoldsOthers)
     throw invalid(
       'parentId',
       'An item that holds others sits at the top of its project, not inside another.',
     );
-  const parent = await transaction
-    .selectFrom(liveItems())
-    .select('depth')
-    .where('id', '=', parentId)
-    .where('project_id', '=', projectId)
-    .forKeyShare()
-    .executeTakeFirst();
   if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
   const depth = parent.depth + 1;
   if (depth + height - 1 > WORK_ITEM_DEPTH_MAX) {
@@ -331,6 +348,19 @@ const moved = async (
   };
 };
 
+export const underItself = (): AppError =>
+  invalid('parentId', 'An item cannot go under itself, or under an item it holds.');
+
+/** An item in no project has neither a status nor a parent. */
+export const requireNothingOfAProject = (
+  input: Pick<UpdateWorkItemRequest, 'status' | 'parentId'>,
+): void => {
+  if (input.status !== undefined)
+    throw invalid('status', 'An item in no project has no status: give it a state.');
+  if (input.parentId !== undefined && input.parentId !== null)
+    throw invalid('parentId', 'Only an item in a project sits inside another.');
+};
+
 /**
  * Where a change puts the item. A project other than its own moves it first (design §6.1), and a status or a parent given with
  * the move is then the destination's; a state in a project is its first status of that category. A new parent within the project
@@ -349,10 +379,7 @@ export const placeAfter = async (
   const projectId = input.projectId === undefined ? before.project_id : input.projectId;
   const moves = projectId !== before.project_id;
   if (projectId === null) {
-    if (input.status !== undefined)
-      throw invalid('status', 'An item in no project has no status: give it a state.');
-    if (input.parentId !== undefined && input.parentId !== null)
-      throw invalid('parentId', 'Only an item in a project sits inside another.');
+    requireNothingOfAProject(input);
     return moves ? await moved(transaction, before, state, null) : { ...NO_PROJECT, state };
   }
   const shape = await requireShape(transaction, context, projectId);
@@ -372,8 +399,7 @@ export const placeAfter = async (
     place = { ...place, status_id: status.id, state: status.category };
   }
   if (input.parentId !== undefined) {
-    if (input.parentId !== null && isInBranch(input.parentId, branch))
-      throw invalid('parentId', 'An item cannot go under itself, or under an item it holds.');
+    if (input.parentId !== null && isInBranch(input.parentId, branch)) throw underItself();
     const depth =
       input.parentId === null
         ? 1

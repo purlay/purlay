@@ -4,9 +4,7 @@
  * restore against the delete of the parent it goes back under, against its project's delete and against a new item at the project's
  * limit; and the purge against an erasure that takes the same person off the items it deletes.
  *
- * No race is left to chance or to a clock: the first writer does all it does and keeps its transaction open until PostgreSQL itself
- * says that the second waits for a lock. A round where the second did not have to wait proved nothing, so `queued` is asserted. On a
- * cloned database, because commit order is the behaviour under test and one rolled-back transaction has none (D-46).
+ * The two are met over a lock by `testing/in-turn.ts`, which leaves nothing to chance or to a clock.
  *
  * @needs-modules projects
  */
@@ -17,7 +15,6 @@ import {
   DROP_HOOK_MS,
   sql,
   type ClonedDatabase,
-  type Transaction,
 } from '@purlay/db';
 import {
   TRASH_ITEMS_MAX,
@@ -26,12 +23,16 @@ import {
   type WorkItem,
 } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
-import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
-import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
+import {
+  inTurn as metOn,
+  noInbox,
+  racingWriter,
+  type RacingWriter as Writer,
+} from '../../../testing/in-turn';
 import {
   aWorld,
   anItem,
@@ -50,22 +51,12 @@ import { emptyTrash } from '../trash-empty';
 import { purgeDeletion, PURGE_BATCH_ITEMS, purgeTrash } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
 import { createWorkItem, updateWorkItem } from '../work-items';
-import { withoutRequest } from '../../../platform/logging';
 
 /** Each test makes a world for every order; and a writer that never comes to wait is named before this ends it. */
 setDefaultTimeout(60_000);
 
 const permissions = permissionTable(projectsModule.manifest.permissions);
 const PAST_ITS_DAYS = fixedClock(new Date(NOW.getTime() + (TRASH_KEPT_DAYS + 1) * 86_400_000));
-
-/** Nobody is assigned and nothing is finished here, so nobody is told. */
-const noInbox: NotificationSink = {
-  notify: () => Promise.reject(new Error('nobody is assigned here')),
-  notifyIn: () => Promise.resolve(undefined),
-  notifyMany: () => Promise.reject(new Error('nobody is told here')),
-  notifyManyIn: () => Promise.resolve([]),
-  announce: () => Promise.resolve(),
-};
 
 let cloned: ClonedDatabase;
 
@@ -77,77 +68,11 @@ afterAll(async () => {
   await cloned.drop();
 }, DROP_HOOK_MS);
 
-/** Called by a writer once it has written: comes back when the other one waits for what it holds. */
-type Hold = () => Promise<void>;
-type Writer = (hold?: Hold) => Promise<string>;
+const writer = (world: World, write: Parameters<typeof racingWriter>[2]): Writer =>
+  racingWriter(cloned, world, write);
 
-/** One transaction of the owner's: what `write` answers, or the code it was refused with, or the error it failed with. */
-const writer =
-  (
-    world: World,
-    write: (transaction: Transaction, context: WorkspaceContext) => Promise<string>,
-  ): Writer =>
-  async (hold) =>
-    await atomicallyOn(cloned.db)(async (transaction) => {
-      const { userId } = person(world, 'oz');
-      const context = await requireWorkspaceMembership(transaction, userId, world.workspaceId);
-      const answer = await write(transaction, context);
-      await hold?.();
-      return answer;
-    }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
-
-/** Only a test that is broken gets here: a writer that neither waits nor ends. */
-const GIVE_UP_AFTER_MS = 10_000;
-
-/** True once a writer waits for a lock; false when `second` ended without having had to. Asked on a connection of its own. */
-const comesToWait = async (second: Promise<string>): Promise<boolean> =>
-  await cloned.withFreshPool(async (watcher) => {
-    const ending = { ended: false };
-    const ends = second.then(() => {
-      ending.ended = true;
-    });
-    const deadline = performance.now() + GIVE_UP_AFTER_MS;
-    while (performance.now() < deadline) {
-      const { rows } = await sql<{ waiting: boolean }>`
-        select exists (select from pg_stat_activity
-                        where datname = current_database() and wait_event_type = 'Lock') as waiting`.execute(
-        watcher,
-      );
-      if (rows[0]?.waiting === true) return true;
-      if (ending.ended) {
-        await ends;
-        return false;
-      }
-    }
-    throw new Error('the second writer neither waits for a lock nor ends');
-  });
-
-interface Met {
-  /** The second writer had to wait: the two did meet. */
-  readonly queued: boolean;
-  readonly first: string;
-  readonly second: string;
-}
-
-/** `first` up to its commit; then `second` started and waiting; then both to their ends. */
-const inTurn = async (first: Writer, second: Writer): Promise<Met> =>
-  // The writers are the services themselves: no request of the setting up is behind them.
-  await withoutRequest(async () => await met(first, second));
-
-const met = async (first: Writer, second: Writer): Promise<Met> => {
-  const holding = Promise.withResolvers<undefined>();
-  const arriving = holding.promise.then(async () => await second());
-  let queued = false;
-  const running = first(async () => {
-    holding.resolve(undefined);
-    queued = await comesToWait(arriving);
-  }).finally(() => {
-    // A first that was refused before it held anything lets the second go too.
-    holding.resolve(undefined);
-  });
-  const [one, two] = await Promise.all([running, arriving]);
-  return { queued, first: one, second: two };
-};
+const inTurn = async (first: Writer, second: Writer): ReturnType<typeof metOn> =>
+  await metOn(cloned, first, second);
 
 const restoring = (world: World, deletionId: string): Writer =>
   writer(world, async (transaction, context) => {

@@ -30,6 +30,7 @@ import { aSession } from '../../testing/signed-in';
 import { createApp } from './app';
 import { purgeRetention, purgeWorkspace } from '../../features/chat/messages/retention-purge';
 import { linkFile } from '../../testing/sent-files';
+import { withoutRequest } from '../../platform/logging';
 
 let cloned: ClonedDatabase;
 
@@ -162,9 +163,12 @@ describe('integration: the purge against what happens at the same moment', () =>
     });
 
   const purge = async (room: Room): ReturnType<typeof purgeWorkspace> =>
-    await purgeWorkspace(
-      { database: cloned.db, clock, log: aRecordingLogger().log, storage: aMemoryStore() },
-      { id: room.workspaceId, retentionDays: DAYS },
+    await withoutRequest(
+      async () =>
+        await purgeWorkspace(
+          { database: cloned.db, clock, log: aRecordingLogger().log, storage: aMemoryStore() },
+          { id: room.workspaceId, retentionDays: DAYS },
+        ),
     );
 
   const retained = async (room: Room): Promise<void> => {

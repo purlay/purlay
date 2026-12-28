@@ -8,7 +8,7 @@ import type { ChatRouteDependencies } from './dependencies';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import {
   githubIntegrationOf,
   mayConfigure,
@@ -45,7 +45,7 @@ const changeGitHubToken = async (
   body: unknown,
 ): Promise<GitHubIntegration> => {
   const { database, clock, cipher } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   mayConfigure(context);
   const replacement = request.method === 'DELETE' ? null : validated(SetGitHubTokenRequest, body);
@@ -57,7 +57,7 @@ const changeGitHubToken = async (
           token: replacement.token,
           ...(await verifiedToken(dependencies.githubApi, dependencies.log, replacement.token)),
         };
-  return await atomicallyOn(database)(async (transaction) => {
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     // Member changes and workspace deletion take this same lock. Re-read the caller only
     // after acquiring it: the initial role may have been revoked during the remote check.
     await transaction

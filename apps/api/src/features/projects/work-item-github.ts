@@ -65,6 +65,7 @@ import {
 import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { atomicallyAsCaller } from '../../modules/auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { invalid, itemNotFound, requireItemId } from './item-row';
@@ -437,7 +438,7 @@ const finish = async (
   issue: IssueOnGitHub,
 ): Promise<Created> => {
   const { database, clock } = dependencies;
-  const done = await atomicallyOn(database)(async (transaction) => {
+  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
     const item = await transaction
       .selectFrom(liveItems())
       .select('id')

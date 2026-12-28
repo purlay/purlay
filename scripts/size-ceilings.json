@@ -77,9 +77,6 @@
       "functions": [600, 155],
       "complexity": [26]
     },
-    "apps/api/src/features/chat/http/channels.ts": {
-      "lines": [525]
-    },
     "apps/api/src/features/chat/http/outgoing-webhooks.ts": {
       "functions": [160]
     },

@@ -10,12 +10,11 @@ import {
 import { listWorkspaceGuests } from '../../modules/workspaces/guests';
 import { convertGuest } from '../../modules/workspaces/guest-conversion';
 import { updateGuestAccess } from '../../modules/workspaces/guest-access';
-import { requireLiveSession } from '../../modules/auth/sessions';
+import { atomicallyAs } from '../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { requireSession } from './session';
 import { queryOf, validated } from './validate';
 import type { MemberWriteDependencies, WorkspaceDependencies } from './workspaces';
-import { atomicallyOn } from '../../platform/transactions';
 import {
   NO_LOG,
   publication,
@@ -55,8 +54,7 @@ export const editWorkspaceGuest = async (
   const caller = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, caller.userId, workspaceId);
   const edit = validated(UpdateGuestAccessRequest, body);
-  const changed = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, caller.sessionId);
+  const changed = await atomicallyAs(database, clock, caller.sessionId, async (transaction) => {
     return await updateGuestAccess(
       transaction,
       clock,
@@ -100,8 +98,7 @@ export const convertWorkspaceGuest = async (
   const caller = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, caller.userId, workspaceId);
   const input = validated(ConvertGuestRequest, body);
-  const result = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, caller.sessionId);
+  const result = await atomicallyAs(database, clock, caller.sessionId, async (transaction) => {
     return await convertGuest(
       transaction,
       clock,

@@ -47,9 +47,10 @@ describe('what a module may import of the core', () => {
     }
   });
 
-  test('is open for two names of the session file, and for no other', () => {
+  test('is open for what holds a session, and for nothing of its file that issues or ends one', () => {
     const sessions = '../../modules/auth/sessions';
     expect(refusals(from('requireLiveSession', sessions), 'notes', false)).toBe(0);
+    expect(refusals(from('atomicallyAs, atomicallyAsCaller', sessions), 'notes', false)).toBe(0);
     expect(refusals(from('SessionAuth', sessions), 'notes', false)).toBe(0);
     expect(refusals(from('issueSession', sessions), 'notes', false)).toBe(1);
     expect(refusals(from('revokeAllSessions, requireLiveSession', sessions), 'notes', false)).toBe(

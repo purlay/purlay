@@ -34,7 +34,7 @@ import {
   publishUserDeleted,
   channelTopic,
 } from '../platform/events';
-import { createLogger } from '../platform/logging';
+import { createLogger, withoutRequest } from '../platform/logging';
 import { aUniqueSlug } from '../testing/users';
 import { theDefaultChannelOf } from '../testing/channels';
 import { inProcessBackplane, type Backplane, type InspectableEventBus } from './bus';
@@ -510,28 +510,30 @@ describe('integration: restricted guest history on real sockets', () => {
           if (!Value.Check(Workspace, workspace))
             throw new Error('Invalid guest workspace fixture');
           const channelId = await theDefaultChannelOf(cloned.db, workspace.id);
-          await cloned.db.transaction().execute(async (tx) => {
-            const actor = await requireWorkspaceMembership(tx, owner.userId, workspace.id);
-            const invitation = await createGuestInvitation(
-              tx,
-              systemClock,
-              actor,
-              {
-                email: account.email,
-                channelIds: [channelId],
-                accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-              },
-              chatWorkspaceChannels,
-            );
-            await acceptInvitation(
-              tx,
-              systemClock,
-              guest.userId,
-              invitation.token,
-              undefined,
-              chatWorkspaceChannels,
-              true,
-            );
+          await withoutRequest(async () => {
+            await cloned.db.transaction().execute(async (tx) => {
+              const actor = await requireWorkspaceMembership(tx, owner.userId, workspace.id);
+              const invitation = await createGuestInvitation(
+                tx,
+                systemClock,
+                actor,
+                {
+                  email: account.email,
+                  channelIds: [channelId],
+                  accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                },
+                chatWorkspaceChannels,
+              );
+              await acceptInvitation(
+                tx,
+                systemClock,
+                guest.userId,
+                invitation.token,
+                undefined,
+                chatWorkspaceChannels,
+                true,
+              );
+            });
           });
           if (change === 'full-readmitted-guest') {
             expect(
@@ -611,28 +613,30 @@ describe('integration: restricted guest history on real sockets', () => {
               )
             ).status,
           ).toBe(204);
-          await cloned.db.transaction().execute(async (tx) => {
-            const actor = await requireWorkspaceMembership(tx, owner.userId, target.workspaceId);
-            const invitation = await createGuestInvitation(
-              tx,
-              systemClock,
-              actor,
-              {
-                email: account.email,
-                channelIds: [target.channelId],
-                accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-              },
-              chatWorkspaceChannels,
-            );
-            await acceptInvitation(
-              tx,
-              systemClock,
-              guest.userId,
-              invitation.token,
-              undefined,
-              chatWorkspaceChannels,
-              true,
-            );
+          await withoutRequest(async () => {
+            await cloned.db.transaction().execute(async (tx) => {
+              const actor = await requireWorkspaceMembership(tx, owner.userId, target.workspaceId);
+              const invitation = await createGuestInvitation(
+                tx,
+                systemClock,
+                actor,
+                {
+                  email: account.email,
+                  channelIds: [target.channelId],
+                  accessExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                },
+                chatWorkspaceChannels,
+              );
+              await acceptInvitation(
+                tx,
+                systemClock,
+                guest.userId,
+                invitation.token,
+                undefined,
+                chatWorkspaceChannels,
+                true,
+              );
+            });
           });
         } else if (change === 'shortened-expiry') {
           const end = new Date(Date.now() + 1500);

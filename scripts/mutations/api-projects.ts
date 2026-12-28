@@ -446,9 +446,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-ignores-a-ended-session',
     why: 'a session that ended after it was read still deletes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    await requireItemInUse(transaction, context, itemId);\n    return await deleteWorkItem(',
-    replace:
-      '    await requireItemInUse(transaction, context, itemId);\n    return await deleteWorkItem(',
+    find: 'const { deletionId, subItems, told } = await atomicallyAs(\n    database,\n    clock,\n    sessionId,\n',
+    replace: 'const { deletionId, subItems, told } = await atomicallyOn(database)(\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -821,8 +820,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-link-guest-writes',
     why: 'a guest’s link is refused only after its body is read, so a broken body answers 400 where the write rule says 403 (D-371)',
     file: 'apps/api/src/features/projects/http/links.ts',
-    find: '  requireWriter(context);\n  return await atomicallyOn(database)(async (transaction) => {\n',
-    replace: '  return await atomicallyOn(database)(async (transaction) => {\n',
+    find: '  requireWriter(context);\n  return await atomicallyAs(database, clock, sessionId, async (transaction) => {\n',
+    replace: '  return await atomicallyAs(database, clock, sessionId, async (transaction) => {\n',
     tests: ['apps/api/src/features/projects/http/links.integration.test.ts'],
   },
   {
@@ -1071,8 +1070,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-patch-ignores-a-ended-session',
     why: 'a session that ended after it was read still changes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '      await requireLiveSession(transaction, clock, sessionId);\n      // The project it is in, and the one it would move into.\n',
-    replace: '      // The project it is in, and the one it would move into.\n',
+    find: 'atomicallyAs(database, clock, sessionId, async (transaction) => {\n      // The project it is in, and the one it would move into.\n',
+    replace:
+      'atomicallyOn(database)(async (transaction) => {\n      // The project it is in, and the one it would move into.\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -1096,9 +1096,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-post-ignores-a-ended-session',
     why: 'a session that ended after it was read still makes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: "      await requireLiveSession(transaction, clock, sessionId);\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
+    find: "atomicallyAs(database, clock, sessionId, async (transaction) => {\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
     replace:
-      "      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
+      "atomicallyOn(database)(async (transaction) => {\n      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n      const input = validated(CreateWorkItemRequest",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

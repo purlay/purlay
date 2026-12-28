@@ -11,7 +11,7 @@ import {
 } from '@purlay/types';
 import { requireChannelById } from '../channels/guard';
 import type { CredentialCipher } from '../../../platform/crypto';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { channelFeeds, createFeed, regenerateSecret, removeFeed } from '../integrations/feeds';
 import type { ChannelDependencies } from './channels';
 import { requireSession } from '../../../ingress/http/session';
@@ -37,9 +37,9 @@ const connectFeed = async (
   channelId: string,
   body: unknown,
 ): Promise<CreatedGitHubFeed> => {
-  const { userId } = await requireSession(auth, request);
+  const { userId, sessionId } = await requireSession(auth, request);
   const asked = validated(CreateGitHubFeedRequest, body);
-  return await atomicallyOn(database)(async (transaction) => {
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const context = await requireChannelById(transaction, userId, channelId);
     return await createFeed(transaction, clock, cipher, context, asked);
   });
@@ -52,8 +52,8 @@ const regenerateFeedSecret = async (
   channelId: string,
   feedId: string,
 ): Promise<CreatedGitHubFeed> => {
-  const { userId } = await requireSession(auth, request);
-  return await atomicallyOn(database)(async (transaction) => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const context = await requireChannelById(transaction, userId, channelId);
     return await regenerateSecret(transaction, clock, cipher, context, feedId);
   });
@@ -66,8 +66,8 @@ const disconnectFeed = async (
   channelId: string,
   feedId: string,
 ): Promise<void> => {
-  const { userId } = await requireSession(auth, request);
-  await atomicallyOn(database)(async (transaction) => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  await atomicallyAs(database, clock, sessionId, async (transaction) => {
     const context = await requireChannelById(transaction, userId, channelId);
     await removeFeed(transaction, clock, context, feedId);
   });

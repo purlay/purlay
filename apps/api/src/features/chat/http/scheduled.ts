@@ -6,11 +6,10 @@ import {
   type ScheduledMessage,
   type ScheduledMessageList,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { cancelScheduledMessage, scheduleMessage, scheduledMessages } from '../scheduled/scheduled';
 import { sendScheduledNow } from '../scheduled/delivery';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ChannelDependencies } from './channels';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
@@ -24,10 +23,14 @@ const putScheduled = async (
 ): Promise<ScheduledMessage> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const input = validated(ScheduleMessageRequest, body);
-  return await atomicallyOn(dependencies.database)(async (transaction) => {
-    await requireLiveSession(transaction, dependencies.clock, sessionId);
-    return await scheduleMessage(transaction, dependencies.clock, userId, channelId, id, input);
-  });
+  return await atomicallyAs(
+    dependencies.database,
+    dependencies.clock,
+    sessionId,
+    async (transaction) => {
+      return await scheduleMessage(transaction, dependencies.clock, userId, channelId, id, input);
+    },
+  );
 };
 
 const deleteScheduled = async (
@@ -37,8 +40,7 @@ const deleteScheduled = async (
   id: string,
 ): Promise<void> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
-  await atomicallyOn(dependencies.database)(async (transaction) => {
-    await requireLiveSession(transaction, dependencies.clock, sessionId);
+  await atomicallyAs(dependencies.database, dependencies.clock, sessionId, async (transaction) => {
     await cancelScheduledMessage(transaction, userId, channelId, id);
   });
 };

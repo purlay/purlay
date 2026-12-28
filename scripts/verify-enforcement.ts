@@ -271,7 +271,7 @@ const VIOLATIONS: readonly Violation[] = [
       "import { sql } from '../../../../../../packages/db/src/index';\n\nexport const use = (): unknown => sql`1`;\n",
   },
   {
-    rule: 'a feature does not issue a session: only `requireLiveSession` of the session file is open (D-250 rule 10)',
+    rule: 'a feature does not issue a session: of the session file only what holds one is open (D-250 rule 10)',
     ruleId: 'no-restricted-imports',
     path: 'apps/api/src/features/enforce-a/__enforcement__.ts',
     source:

@@ -23,9 +23,11 @@ import { PERSON_HEADER } from '@purlay/types';
 import { admissionStateOf } from '../administration/admission';
 import { makeSignature } from 'better-auth/crypto';
 import { isAPIError } from 'better-auth/api';
-import { sessionTokenDigest, type Executor } from '@purlay/db';
+import { sessionTokenDigest, type Executor, type Transaction } from '@purlay/db';
 import { systemClock, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
+import { currentRequest } from '../../platform/logging';
+import { atomicallyOn } from '../../platform/transactions';
 import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platform/cookies';
 import { liveCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
@@ -336,6 +338,34 @@ export const requireLiveSession = async (
       ? {}
       : { companyWorkspaceId: live.company_workspace_id }),
   };
+};
+
+/**
+ * The transaction of what a person does, as `atomicallyOn` with their session taken first: what the audit trail records
+ * names that session, which locks it, and a session locked after a workspace or an account crosses with an erasure
+ * (`person-locks.ts`). A test that writes the trail in another transaction fails (`packages/db/src/testing/session-order.ts`).
+ */
+export const atomicallyAs = async <T>(
+  database: Executor,
+  clock: Clock,
+  sessionId: string,
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> =>
+  await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await body(transaction);
+  });
+
+/** `atomicallyAs` for a service that is not handed the session: the one the trail will name. A job has none, and holds none. */
+export const atomicallyAsCaller = async <T>(
+  database: Executor,
+  clock: Clock,
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> => {
+  const sessionId = currentRequest()?.sessionId;
+  return sessionId === undefined
+    ? await atomicallyOn(database)(body)
+    : await atomicallyAs(database, clock, sessionId, body);
 };
 
 /**

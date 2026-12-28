@@ -5,7 +5,7 @@ import {
   type MessageReminder,
   type MessageReminderList,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { cancelReminder, reminderList, setReminder } from '../reminders/reminders';
 import { requireMessageById } from '../channels/guard';
 import {
@@ -15,7 +15,6 @@ import {
   publishRemindersUpdated,
 } from '../../../platform/events';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ChannelDependencies, ChannelWriteDependencies } from './channels';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
@@ -41,12 +40,16 @@ const putReminder = async (
 ): Promise<MessageReminder> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const input = validated(SetMessageReminderRequest, body);
-  const result = await atomicallyOn(dependencies.database)(async (tx) => {
-    await requireLiveSession(tx, dependencies.clock, sessionId);
-    const { context } = await requireMessageById(tx, userId, messageId);
-    const reminder = await setReminder(tx, dependencies.clock, userId, messageId, input.remindAt);
-    return { reminder, workspace: context.workspaceId };
-  });
+  const result = await atomicallyAs(
+    dependencies.database,
+    dependencies.clock,
+    sessionId,
+    async (tx) => {
+      const { context } = await requireMessageById(tx, userId, messageId);
+      const reminder = await setReminder(tx, dependencies.clock, userId, messageId, input.remindAt);
+      return { reminder, workspace: context.workspaceId };
+    },
+  );
   await told(dependencies, userId, result.workspace);
   return result.reminder;
 };
@@ -56,10 +59,14 @@ const deleteReminder = async (
   messageId: string,
 ): Promise<void> => {
   const { userId, sessionId } = await requireSession(dependencies.auth, request);
-  const workspace = await atomicallyOn(dependencies.database)(async (tx) => {
-    await requireLiveSession(tx, dependencies.clock, sessionId);
-    return await cancelReminder(tx, userId, messageId);
-  });
+  const workspace = await atomicallyAs(
+    dependencies.database,
+    dependencies.clock,
+    sessionId,
+    async (tx) => {
+      return await cancelReminder(tx, userId, messageId);
+    },
+  );
   await told(dependencies, userId, workspace);
 };
 const listReminders = async (

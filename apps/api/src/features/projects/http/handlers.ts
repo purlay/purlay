@@ -12,7 +12,7 @@ import {
   type WorkItem,
   type WorkItemPage,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
@@ -93,8 +93,7 @@ export const postWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const make = async (): Promise<WorkItemWrite> =>
-    await atomicallyOn(database)(async (transaction) => {
-      await requireLiveSession(transaction, clock, sessionId);
+    await atomicallyAs(database, clock, sessionId, async (transaction) => {
       await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
       const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
       return await createWorkItem(transaction, clock, context, permissions, input, inbox);
@@ -116,8 +115,7 @@ export const patchWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const change = async (): Promise<WorkItemChange> =>
-    await atomicallyOn(database)(async (transaction) => {
-      await requireLiveSession(transaction, clock, sessionId);
+    await atomicallyAs(database, clock, sessionId, async (transaction) => {
       // The project it is in, and the one it would move into.
       await requireItemInUse(transaction, context, itemId);
       await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
@@ -187,11 +185,15 @@ export const removeWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { deletionId, subItems, told } = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
-    await requireItemInUse(transaction, context, itemId);
-    return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
-  });
+  const { deletionId, subItems, told } = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
+    async (transaction) => {
+      await requireItemInUse(transaction, context, itemId);
+      return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
+    },
+  );
   await inbox.announce(told);
   return { deletionId, subItems };
 };

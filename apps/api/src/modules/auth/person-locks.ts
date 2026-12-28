@@ -13,7 +13,8 @@
  *    code), the setup's link for the administrator's address, then everything else that is theirs.
  *
  * A request that writes the trail names its session there, which locks it: one that takes a workspace or the person's row
- * takes its session first, with `requireLiveSession`.
+ * takes its session first, by opening its transaction with `atomicallyAs`. A test that finds a row of the trail written
+ * otherwise fails, whichever test it is (`packages/db/src/testing/session-order.ts`).
  *
  * The hourly sweep (`sweepEmailSignIns`) takes rows of every kind in no order at all, so it steps over a held one and never
  * waits. The library's own sweep of `verifications` in the middle of a request is off for the same reason.

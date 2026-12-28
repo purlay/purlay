@@ -27,7 +27,7 @@ import {
   type IdeaSimilarAnswer,
   type IdeaSummary,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import type { WrittenNotice } from '../../../platform/ports/notification-sink';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
@@ -81,8 +81,7 @@ const writeIdeas = async <Answer>(
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireIdeasMember(context);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await write(transaction, context);
   });
 };
@@ -246,8 +245,7 @@ const decideOnIdeas = async <Answer>(
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireIdeasMember(context);
   requireIdeaDecider(context);
-  const { answer, told } = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const { answer, told } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await write(transaction, context);
   });
   await inbox.announce(told);
@@ -351,8 +349,7 @@ export const postIdeaConvert = async (
   requireIdeasMember(context);
   requireIdeaDecider(context);
   const convert = async (): Promise<ConvertAnswer> =>
-    await atomicallyOn(database)(async (transaction) => {
-      await requireLiveSession(transaction, clock, sessionId);
+    await atomicallyAs(database, clock, sessionId, async (transaction) => {
       await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
       // A body that names its shape is checked against that shape alone, so a refusal names the field that broke it.
       const shape = fieldOf(body, 'shape');

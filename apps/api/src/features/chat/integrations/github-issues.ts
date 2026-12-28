@@ -39,7 +39,7 @@ import {
 import { requireChannelMember, requireMessageById, type VisibleMessage } from '../channels/guard';
 import { AppError } from '../../../platform/errors';
 import type { EventBus } from '../../../platform/events';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyAsCaller } from '../../../modules/auth/sessions';
 import { recordAudit } from '../../../modules/audit/audit';
 import { requireApp, type GitHubAppDependencies } from '../../../modules/github/app';
 import {
@@ -121,7 +121,7 @@ export const finishOperation = async (
   issue: IssueOnGitHub,
 ): Promise<Created> => {
   const { database, clock } = dependencies;
-  const done = await atomicallyOn(database)(async (transaction) => {
+  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
     const now = clock.now();
     await transaction
       .updateTable('github_operations')
@@ -362,7 +362,7 @@ export const linkWork = async (
   });
   if (found === undefined) throw unreachable;
   const { repository, work } = found;
-  const made = await atomicallyOn(database)(async (transaction) => {
+  const made = await atomicallyAsCaller(database, clock, async (transaction) => {
     const existing = await transaction
       .selectFrom('github_links')
       .select(['id', 'repository_full_name', 'kind', 'number', 'title', 'state', 'origin'])

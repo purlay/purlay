@@ -5,14 +5,14 @@
  */
 import { InboxQuery, MarkInboxReadRequest, type InboxPage } from '@purlay/types';
 import type { Executor } from '@purlay/db';
-import { requireLiveSession } from '../../modules/auth/sessions';
+import { atomicallyAs } from '../../modules/auth/sessions';
 import type { Auth } from '../../modules/auth/better-auth';
 import { inboxPage, markInboxRead } from '../../modules/inbox/inbox';
 import type { Clock } from '../../platform/clock';
 import { inboxUpdatedPublications, publishAfterCommit, type EventBus } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
 import { entitledTo, requireWorkspaceMembership } from '../../platform/tenancy';
-import { atomicallyOn, snapshotOn } from '../../platform/transactions';
+import { snapshotOn } from '../../platform/transactions';
 import { requireSession } from './session';
 import { queryOf, validated } from './validate';
 
@@ -56,8 +56,7 @@ export const readInbox = async (
   const input = validated(MarkInboxReadRequest, body);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const visible = running.filter((module) => entitledTo(context, module));
-  const read = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  const read = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await markInboxRead(transaction, clock, context, visible, input);
   });
   if (read === 0) return;

@@ -24,6 +24,7 @@ import {
   onDatabase,
   scratchDatabaseName,
 } from './scratch-databases';
+import { testsOwnTransaction } from './testing/session-order';
 
 class Rollback extends Error {
   constructor() {
@@ -86,12 +87,16 @@ export const withRollback = async (
   db: Kysely<DB> = integrationDatabase(),
 ): Promise<void> => {
   try {
-    await db.transaction().execute(async (trx) => {
-      await body(trx);
-      // Kysely commits when the callback resolves. The only way to keep the
-      // transaction from committing is to leave it by throwing.
-      throw new Rollback();
-    });
+    await testsOwnTransaction.run(
+      true,
+      async () =>
+        await db.transaction().execute(async (trx) => {
+          await body(trx);
+          // Kysely commits when the callback resolves. The only way to keep the
+          // transaction from committing is to leave it by throwing.
+          throw new Rollback();
+        }),
+    );
   } catch (error) {
     if (!(error instanceof Rollback)) throw error;
   }

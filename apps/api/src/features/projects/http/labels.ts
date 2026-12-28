@@ -11,9 +11,8 @@ import {
   type ProjectLabel,
   type ProjectLabels,
 } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
+import { atomicallyAs } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, validated } from '../../../ingress/http/validate';
@@ -38,8 +37,7 @@ const writeLabels = async <Answer>(
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
+  return await atomicallyAs(database, clock, sessionId, async (transaction) => {
     await requireProjectInUse(transaction, context, projectId);
     return await write(transaction, context);
   });

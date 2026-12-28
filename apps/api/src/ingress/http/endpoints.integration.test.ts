@@ -21,6 +21,7 @@ import {
   cloneIntegrationDatabase,
   type ClonedDatabase,
   type Executor,
+  type Transaction,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
@@ -37,6 +38,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
 import { createGuestInvitation } from '../../modules/workspaces/guest-invitations';
 import { acceptInvitation } from '../../modules/workspaces/invitations';
+import { withoutRequest } from '../../platform/logging';
 
 const origin = 'https://purlay.test';
 const NOW = new Date('2026-10-26T12:00:00.000Z');
@@ -1135,7 +1137,7 @@ const world = async (): Promise<Context> => {
     .where('id', '=', guest.userId)
     .returning('email')
     .executeTakeFirstOrThrow();
-  await atomicallyOn(db)(async (transaction) => {
+  const admitTheGuest = async (transaction: Transaction): Promise<void> => {
     const owner = await requireWorkspaceMembership(transaction, alice.userId, workspaceId);
     const invitation = await createGuestInvitation(
       transaction,
@@ -1153,6 +1155,9 @@ const world = async (): Promise<Context> => {
       chatWorkspaceChannels,
       true,
     );
+  };
+  await withoutRequest(async () => {
+    await atomicallyOn(db)(admitTheGuest);
   });
   return {
     alice,

@@ -9,7 +9,6 @@
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import type { ChatRouteDependencies } from './dependencies';
-import type { SessionAuth } from '../../../modules/auth/sessions';
 import {
   AddChannelMemberRequest,
   CreateChannelRequest,
@@ -17,12 +16,10 @@ import {
   CreateDirectMessageRequest,
   ReadChannelRequest,
   MarkUnreadRequest,
-  SetChannelRetentionRequest,
   SetNotificationLevelRequest,
   UpdateChannelRequest,
   type ArchivedChannel,
   type Channel,
-  type ChannelRetention,
   type ChannelMemberList,
   type ReadAllChannelsResponse,
   type ReadChannelResponse,
@@ -43,13 +40,13 @@ import {
 } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { atomicallyAs, type SessionAuth } from '../../../modules/auth/sessions';
 import { atomicallyOn } from '../../../platform/transactions';
 import { channelIn, channelsVisibleIn, createChannel, joinChannel } from '../channels/channels';
 import { openConversation, openDirectMessage } from '../channels/direct-messages';
 import { addMember } from '../channels/members';
 import { markAllRead, markRead, markUnread } from '../channels/read-state';
 import { setNotificationLevel } from '../channels/notification-level';
-import { readChannelRetention, setChannelRetention } from '../channels/retention';
 import {
   archiveChannel,
   archivedChannels,
@@ -98,10 +95,13 @@ export const createWorkspaceChannel = async (
   body: unknown,
 ): Promise<Channel> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const input = validated(CreateChannelRequest, body);
-  const made = await atomicallyOn(database)(
+  const made = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
     async (transaction) => await createChannel(transaction, clock, context, input),
   );
   await publishAfterCommit(log, [
@@ -300,10 +300,13 @@ export const addChannelMember = async (
   body: unknown,
 ): Promise<void> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   const input = validated(AddChannelMemberRequest, body);
-  const added = await atomicallyOn(database)(
+  const added = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
     async (transaction) => await addMember(transaction, clock, context, input.userId),
   );
   const forMember = added.forMember;
@@ -357,10 +360,13 @@ const changeChannel = async (
   body: unknown,
 ): Promise<Channel> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   const input = validated(UpdateChannelRequest, body);
-  const { channel, update } = await atomicallyOn(database)(
+  const { channel, update } = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
     async (transaction) => await updateChannel(transaction, clock, context, input),
   );
   if (update !== null) {
@@ -385,9 +391,9 @@ const archive = async (
   channelId: string,
 ): Promise<void> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
-  await atomicallyOn(database)(async (transaction) => {
+  await atomicallyAs(database, clock, sessionId, async (transaction) => {
     await archiveChannel(transaction, clock, context);
   });
   await publishAfterCommit(log, [
@@ -420,8 +426,11 @@ const restore = async (
   channelId: string,
 ): Promise<void> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const restored = await atomicallyOn(database)(
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
+  const restored = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
     async (transaction) => await restoreChannel(transaction, clock, userId, channelId),
   );
   await publishAfterCommit(log, [
@@ -471,9 +480,12 @@ const removeFromChannel = async (
   memberId: string,
 ): Promise<void> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
-  const removal = await atomicallyOn(database)(
+  const removal = await atomicallyAs(
+    database,
+    clock,
+    sessionId,
     async (transaction) => await removeChannelMember(transaction, clock, context, memberId),
   );
   if (removal !== null) {
@@ -497,41 +509,6 @@ const listChannelMembers = async (
   const { userId } = await requireSession(dependencies.auth, request);
   const context = await requireChannelById(database, userId, channelId);
   return [...(await channelMembers(database, context))];
-};
-
-/**
- * `GET /api/channels/:channelId/retention` — how long the channel keeps its history beside its
- * workspace's window, and what is kept: an owner's (D-225).
- */
-const readChannelRetentionSetting = async (
-  dependencies: ChannelDependencies,
-  request: Request,
-  channelId: string,
-): Promise<ChannelRetention> => {
-  const { database } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireChannelById(database, userId, channelId);
-  return await readChannelRetention(database, context);
-};
-
-/**
- * `PUT /api/channels/:channelId/retention` — an owner lets the channel keep its history longer than
- * the workspace does, or follow it again (D-225). Nothing is told to any socket: only an owner reads it,
- * as the workspace's window (D-139 §4).
- */
-const updateChannelRetentionSetting = async (
-  dependencies: ChannelDependencies,
-  request: Request,
-  channelId: string,
-  body: unknown,
-): Promise<ChannelRetention> => {
-  const { database, clock } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireChannelById(database, userId, channelId);
-  const { keepsAtLeast } = validated(SetChannelRetentionRequest, body);
-  return await atomicallyOn(database)(
-    async (transaction) => await setChannelRetention(transaction, clock, context, keepsAtLeast),
-  );
 };
 
 /** The routes of this file, as the plugin chat's slot supplies (D-280). */
@@ -584,16 +561,6 @@ export const channelRoutes = (context: ChatRouteDependencies): AnyElysia =>
       '/api/channels/:channelId',
       async ({ request, params, body }) =>
         await changeChannel(context, request, params.channelId, body),
-    )
-    .get(
-      '/api/channels/:channelId/retention',
-      async ({ request, params }) =>
-        await readChannelRetentionSetting(context, request, params.channelId),
-    )
-    .put(
-      '/api/channels/:channelId/retention',
-      async ({ request, params, body }) =>
-        await updateChannelRetentionSetting(context, request, params.channelId, body),
     )
     .delete('/api/channels/:channelId', async ({ request, params, set }) => {
       await archive(context, request, params.channelId);

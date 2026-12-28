@@ -23,6 +23,7 @@ import {
   type ServerWorkspacePage,
 } from '@purlay/types';
 import { DAY_MS, fixedClock, systemClock } from '../../platform/clock';
+import { PUSH_PERSON_LOCK } from '../../platform/push-policy';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { chatWorkspacePurge } from '../../features/chat/messages/workspace-purge';
 import { purgeWorkspaces } from '../../modules/workspaces/deletion-purge';
@@ -384,6 +385,126 @@ describe('integration: the owner of a workspace whose deletion was asked for', (
       '409 LAST_OWNER',
     ]);
     expect(await marks(world)).toEqual({ deleted: false, purged: false });
+  });
+});
+
+describe('integration: an owner is made, the one before goes, and the new one goes, all at once', () => {
+  test.each(goings)('$act: the new owner is one by then, and is refused', async ({ going }) => {
+    const world = await aWorkspace();
+    const { workspaceId, ada, bob } = world;
+    await db
+      .updateTable('workspace_members')
+      .set({ role: 'member' })
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', bob.userId)
+      .execute();
+    const cookie = await cookieOf(ada.userId);
+    const path = `/api/workspaces/${workspaceId}`;
+    expect(
+      await inOrder(theWorkspace(world), [
+        (): Promise<Response> =>
+          send(cookie, 'PATCH', `${path}/members/${bob.userId}`, { role: 'owner' }),
+        (): Promise<Response> => send(cookie, 'DELETE', `${path}/membership`),
+        await going(world, bob),
+      ]),
+    ).toEqual(['done', 'done', '409 LAST_OWNER']);
+  });
+});
+
+describe('integration: an account is made an owner of another workspace while its erasure waits', () => {
+  test('the other owner there leaves: the erasure is done, and the leaving is refused', async () => {
+    const [held, joined] = [await aWorkspace(), await aWorkspace()];
+    const { bob } = held;
+    const erase = await GOING['erasing the account']?.(held, bob);
+    const leave = await GOING['leaving']?.(joined, joined.ada);
+    if (erase === undefined || leave === undefined) throw new Error('no such act');
+    await db
+      .updateTable('workspace_members')
+      .set({ role: 'member' })
+      .where('workspace_id', '=', joined.workspaceId)
+      .where('user_id', '=', joined.bob.userId)
+      .execute();
+    const sent: Promise<string>[] = [];
+    // Held to the end: the erasure takes it once it holds the workspaces and the person.
+    await db.transaction().execute(async (lastStep) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${bob.userId}, ${PUSH_PERSON_LOCK}))`.execute(
+        lastStep,
+      );
+      await db.transaction().execute(async (holding) => {
+        await theWorkspace(held)(holding);
+        sent.push(erase().then(outcomeOf));
+        await heldUp(() => 1);
+        await db
+          .insertInto('workspace_members')
+          .values({ workspace_id: joined.workspaceId, user_id: bob.userId, role: 'owner' })
+          .execute();
+      });
+      await heldUp(() => 1);
+      sent.push(leave().then(outcomeOf));
+      await heldUp(() => 2);
+    });
+    expect(await Promise.all(sent)).toEqual(['done', '409 LAST_OWNER']);
+  });
+
+  test('put into one more every time the locks are taken: it is refused, nothing is changed, and it is done when asked again', async () => {
+    const world = await aWorkspace();
+    const { bob } = world;
+    let joined = 0;
+    const locking = new WeakSet<object>();
+    const database = pool.withPlugin({
+      transformQuery: ({ node, queryId }) => {
+        if (
+          node.kind === 'SelectQueryNode' &&
+          node.endModifiers?.some(
+            ({ modifier, of }) => modifier === 'ForUpdate' && of !== undefined,
+          )
+        )
+          locking.add(queryId);
+        return node;
+      },
+      transformResult: async ({ queryId, result }) => {
+        if (locking.has(queryId)) {
+          joined += 1;
+          const { id } = await db
+            .insertInto('workspaces')
+            .values({
+              name: 'Joined',
+              slug: `joined-${crypto.randomUUID()}`,
+              created_by: world.ada.userId,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await db
+            .insertInto('workspace_members')
+            .values({ workspace_id: id, user_id: bob.userId, role: 'member' })
+            .execute();
+        }
+        return result;
+      },
+    });
+    const busy = createApp(
+      testDependencies({ database, config: testConfig({ APP_URL: ORIGIN }), clock: systemClock }),
+    );
+    const cookie = await cookieOf(bob.userId);
+    const refused = await busy.handle(
+      new Request(`${ORIGIN}/api/me/erase`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ confirm: bob.username }),
+      }),
+    );
+    expect(await outcomeOf(refused)).toBe('503 DATABASE_UNAVAILABLE');
+    expect(joined).toBe(5);
+    const account = await db
+      .selectFrom('users')
+      .select(['username', 'email', 'deleted_at'])
+      .where('id', '=', bob.userId)
+      .executeTakeFirstOrThrow();
+    expect(account).toEqual({ username: bob.username, email: bob.email, deleted_at: null });
+    // The session it was asked with stands, and nobody else puts them anywhere now.
+    expect(
+      await outcomeOf(await send(cookie, 'POST', '/api/me/erase', { confirm: bob.username })),
+    ).toBe('done');
   });
 });
 

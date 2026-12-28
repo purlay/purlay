@@ -1807,6 +1807,8 @@ export const tr = {
   'erase.title': 'Hesabınızı sil',
   'erase.body':
     'Adınız, adresiniz, profiliniz ve oturumlarınız silinir; kaydettikleriniz ve size gelen bildirimler de. Yazdıklarınız ekibiniz için kalır ve “silinmiş kullanıcı” olarak görünür. Bu geri alınamaz.',
+  'erase.scheduledDeletions':
+    'Hesabınız silinince {workspaces} için süren silme işlemini artık durduramazsınız. Başka bir sahip varsa bunu yalnızca o yapabilir.',
   'erase.confirm': 'Onaylamak için kullanıcı adınızı, {username}, yazın',
   'erase.mismatch': 'Bu sizin kullanıcı adınız değil.',
   'erase.submit': 'Hesabımı sil',

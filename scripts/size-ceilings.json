@@ -383,7 +383,7 @@
       "waits": [1]
     },
     "apps/api/src/modules/users/erasure.ts": {
-      "functions": [230]
+      "functions": [195]
     },
     "apps/api/src/modules/workers/module-workers.integration.test.ts": {
       "bounds": [1]

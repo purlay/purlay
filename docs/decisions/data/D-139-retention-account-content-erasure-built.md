@@ -61,7 +61,9 @@ critique of the first plan found four of its answers wrong; what follows is what
    join a workspace nobody could ever own again. *Amended 2026-12-28 (#2527): an owner who cannot sign in does
    not count beside one who can* (D-111), so whoever shares a workspace only with a suspended owner hands it over first. *Amended 2026-12-28 (#2646):
    a workspace whose deletion was asked for does not count*: it is closed to everybody and its clean-up needs no owner,
-   and an owner who has erased their account does not take the deletion back.
+   and an owner who has erased their account does not take the deletion back, which the dialog says beforehand. The roles are
+   read after the workspaces are locked, in a statement of their own, so an account made an owner at that moment counts as one.
+   A workspace the person came into while the locks were waited for is locked with the others, all of them again in id order.
 7. **Content erasure is an operator's command, per workspace** (`bun run erase:content <user>
    --workspace <slug>`; `--all` for a self-hoster who is the controller of every workspace, D-28): every
    message the person wrote there becomes a tombstone through the same set-based rule as a delete, and

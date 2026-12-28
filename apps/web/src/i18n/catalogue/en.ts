@@ -1791,6 +1791,8 @@ export const en = {
   'erase.title': 'Delete your account',
   'erase.body':
     'Your name, address, profile and sessions are erased, with what you saved and what you were told. What you wrote stays for your team, shown as “deleted user”. This cannot be undone.',
+  'erase.scheduledDeletions':
+    'Once your account is deleted, you can no longer stop the deletion of {workspaces}. Only another owner, if there is one, still can.',
   'erase.confirm': 'Type your username, {username}, to confirm',
   'erase.mismatch': 'That is not your username.',
   'erase.submit': 'Delete my account',

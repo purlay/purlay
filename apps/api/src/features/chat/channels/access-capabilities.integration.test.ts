@@ -216,6 +216,7 @@ describe('integration: scoped channel management capabilities', () => {
       ).toBe(false);
     });
   });
+  // A guard: it held before the condition was asked in one place, with no test to say so.
   test('an account that may not sign in holds no custom action, and holds it again once it may', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['owner', 'delegate']);

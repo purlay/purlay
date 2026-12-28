@@ -306,7 +306,7 @@ export const DescriptionEditor = ({
   });
   // Written back to what it was, the description is as stored: nothing to save.
   const emit = (written: DescriptionText): void => {
-    onChange(surface !== null && written.text === surface.clean ? null : written);
+    onChange(written.text === surface?.clean ? null : written);
   };
 
   const textField = (format: WorkItemBodyFormat): React.JSX.Element => (

@@ -34,7 +34,10 @@ describe('backup evidence', () => {
   test('reports age and keeps database-only restoration distinct from full recovery', async () => {
     const path = await folder();
     await writeFile(join(path, 'backup.json'), JSON.stringify(backup));
-    expect((await readBackupEvidence(path, now)).state).toBe('current');
+    expect(await readBackupEvidence(path, now)).toMatchObject({
+      state: 'current',
+      restoreMatchesLatest: false,
+    });
     expect((await readBackupEvidence(path, new Date(now.getTime() + 3_600_001))).state).toBe(
       'stale',
     );
@@ -60,6 +63,17 @@ describe('backup evidence', () => {
       }),
     );
     expect((await readBackupEvidence(path, now)).restoreMatchesLatest).toBe(true);
+    await writeFile(
+      join(path, 'restore.json'),
+      JSON.stringify({
+        version: 1,
+        source: 'restore-script',
+        checkedAt: now.toISOString(),
+        scope: 'database-and-attachments',
+        databaseSha256: 'b'.repeat(64),
+      }),
+    );
+    expect((await readBackupEvidence(path, now)).restoreMatchesLatest).toBe(false);
   });
   test('malformed, oversized, future-dated and secret-bearing reports fail closed without disclosing values', async () => {
     const path = await folder();

@@ -166,13 +166,9 @@ export const listTotalsOf = (
   work: Pick<ProjectWork, 'project' | 'items' | 'today'>,
 ): CountedTotals => {
   const { project, items, today } = work;
-  if (was !== null && was.items === items && was.project === project && was.today === today)
-    return was;
+  if (was?.items === items && was.project === project && was.today === today) return was;
   const alike =
-    was !== null &&
-    was.project === project &&
-    was.today === today &&
-    was.items.length === items.length;
+    was?.project === project && was.today === today && was.items.length === items.length;
   const tally = alike
     ? {
         items: was.totals.items,

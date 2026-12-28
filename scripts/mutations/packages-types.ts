@@ -406,7 +406,7 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     id: 'projects-health-names-no-overdue-item',
     why: "the words of a project at risk by overdue items cannot name the item due first, which the overview's Why shows (design §6.26)",
     file: 'packages/types/src/projects-health.ts',
-    find: '      title: first !== null && first.dueOn === date ? first.title : null,',
+    find: '      title: first?.dueOn === date ? first.title : null,',
     replace: '      title: null,',
     tests: ['packages/types/src/projects-health.test.ts'],
   },

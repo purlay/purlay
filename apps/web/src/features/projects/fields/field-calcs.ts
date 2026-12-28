@@ -183,8 +183,7 @@ const summariesOf = (
 ): FieldSummaries => {
   const next = new Map(tallies.map((tally) => [tally.key, summaryOf(tally, work)] as const));
   if (
-    was !== null &&
-    was.size === next.size &&
+    was?.size === next.size &&
     [...next].every(([key, summary]) => {
       const before = was.get(key);
       return before?.calc === summary.calc && before.value === summary.value;
@@ -209,8 +208,7 @@ export const fieldSummariesOf = (
 ): CountedSummaries => {
   const { project, fields, items } = work;
   if (
-    was !== null &&
-    was.items === items &&
+    was?.items === items &&
     was.project === project &&
     was.fields === fields &&
     was.calcs === calcs
@@ -218,8 +216,7 @@ export const fieldSummariesOf = (
     return was;
   const wanted = talliesOf(fields, calcs);
   const alike =
-    was !== null &&
-    was.project === project &&
+    was?.project === project &&
     was.fields === fields &&
     was.items.length === items.length &&
     sameCalcs(was.tallies, wanted);

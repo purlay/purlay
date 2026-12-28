@@ -2244,7 +2244,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'release-notes-of-another-version',
     why: 'a file under another version’s name is shown as what this version changed (D-248)',
     file: 'apps/web/src/features/about/release-notes-source.ts',
-    find: 'notes !== null && notes.version === version ? notes : null',
+    find: 'notes?.version === version ? notes : null',
     replace: 'notes',
     tests: ['apps/web/src/features/about/release-notes-once.test.tsx'],
   },

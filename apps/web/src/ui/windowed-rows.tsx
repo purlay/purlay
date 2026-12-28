@@ -119,8 +119,8 @@ export const layoutOf = <Row,>(
   rows: readonly Row[],
   heightOf: (row: Row) => number,
 ): Layout<Row> => {
-  if (was !== null && was.rows === rows) return was;
-  if (was !== null && was.rows.length === rows.length) {
+  if (was?.rows === rows) return was;
+  if (was?.rows.length === rows.length) {
     let same = true;
     for (let at = 0; at < rows.length && same; at++) {
       const before = was.rows[at];

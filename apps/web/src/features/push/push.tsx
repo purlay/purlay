@@ -253,7 +253,7 @@ export const PushProvider = ({
       // Made with a key the operator replaced, or lost: the browser makes a new one, without asking
       // again — unless the permission was taken back, and then nothing is made.
       const current =
-        held !== null && held.serverKey === pushing.serverKey
+        held?.serverKey === pushing.serverKey
           ? held
           : asks.permission() === 'granted'
             ? await pushing.device.subscribe(pushing.serverKey)

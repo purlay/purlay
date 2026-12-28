@@ -60,8 +60,7 @@ export const readBackupEvidence = async (
       restore: verified,
       restoreMatchesLatest:
         latest !== null &&
-        verified !== null &&
-        latest.databaseSha256 === verified.databaseSha256 &&
+        latest.databaseSha256 === verified?.databaseSha256 &&
         (latest.scope === 'database' || verified.scope === 'database-and-attachments'),
     };
   } catch {

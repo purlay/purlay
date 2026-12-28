@@ -194,7 +194,7 @@ export const usePaletteItems = (): readonly PaletteItem[] => {
       });
     }
     // Deep Work as the account menu offers it (D-124): the whiles to start it for, or its end.
-    if (deepWork !== null && deepWork.until === null) {
+    if (deepWork?.until === null) {
       for (const choice of DEEP_WORK_CHOICES) {
         items.push({
           id: `deep-work:${choice}`,

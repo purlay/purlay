@@ -452,7 +452,7 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
       code: 'items_overdue',
       count: overdueItems,
       date,
-      title: first !== null && first.dueOn === date ? first.title : null,
+      title: first?.dueOn === date ? first.title : null,
     };
     return withDate('at_risk', reason, settledDate);
   }

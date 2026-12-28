@@ -204,9 +204,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const heading = useRef<HTMLHeadingElement>(null);
   // The project of the item opened here, once the item is read: its row is marked, beside the item.
   const [itemProject, setItemProject] = useState<{ item: string; project: string } | null>(null);
-  const markedProject =
-    opened ??
-    (itemProject !== null && itemProject.item === openedItem ? itemProject.project : null);
+  const markedProject = opened ?? (itemProject?.item === openedItem ? itemProject.project : null);
   const overview = useProjectOverview('cause');
   // The overview's rows are what the dashboard's tiles and the table count: read again on every return to the window, as
   // the dashboard's counts are, so the two never disagree and neither shows the morning's numbers all day.

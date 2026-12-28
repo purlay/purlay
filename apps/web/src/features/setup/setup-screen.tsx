@@ -177,7 +177,7 @@ export const SetupScreen = ({ client }: { readonly client?: SetupClient }): Reac
 
   // Walking back over screens already passed: valid only while the server has not moved on.
   const [view, setView] = useState<{ readonly index: number; readonly from: number } | null>(null);
-  const current = view !== null && view.from === resume ? view.index : resume;
+  const current = view?.from === resume ? view.index : resume;
 
   // Which way the last change went, and which mark just turned done.
   const [shown, setShown] = useState({

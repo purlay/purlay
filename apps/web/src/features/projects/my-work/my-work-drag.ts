@@ -118,8 +118,7 @@ export const targetAt = (
 const sameTarget = (one: DropTarget | null, two: DropTarget | null): boolean =>
   one === two ||
   (one !== null &&
-    two !== null &&
-    one.section === two.section &&
+    one.section === two?.section &&
     one.index === two.index &&
     one.whole === two.whole &&
     one.lineTop === two.lineTop);

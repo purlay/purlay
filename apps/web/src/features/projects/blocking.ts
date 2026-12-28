@@ -77,12 +77,7 @@ export const blockingOf = (
   projectKey: string,
   told?: readonly RowChange[],
 ): Blocking => {
-  if (
-    was !== null &&
-    was.links === links &&
-    was.linkedItems === linkedItems &&
-    was.projectKey === projectKey
-  ) {
+  if (was?.links === links && was.linkedItems === linkedItems && was.projectKey === projectKey) {
     if (was.items === items) return was;
     if (told !== undefined) {
       const ends = new Set(links.flatMap((link) => [link.sourceId, link.targetId]));

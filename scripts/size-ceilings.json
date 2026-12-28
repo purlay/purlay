@@ -1155,7 +1155,7 @@
       "complexity": [37]
     },
     "apps/web/src/features/projects/views/tree-lines.ts": {
-      "lines": [725],
+      "lines": [700],
       "complexity": [28, 22, 21]
     },
     "apps/web/src/features/projects/views/tree-view.tsx": {

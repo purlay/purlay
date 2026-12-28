@@ -348,3 +348,24 @@ export type Transaction = KyselyTransaction<DB>;
 /** Narrows an executor to a transaction, by what it is rather than by a flag. */
 export const isTransaction = (executor: Executor): executor is Transaction =>
   executor instanceof KyselyTransaction;
+
+/** Runs what joins a transaction. */
+export type Joining = <T>(body: () => Promise<T>) => Promise<T>;
+
+const joinings = new WeakMap<Transaction, Joining>();
+
+/** Whoever opened the transaction runs what joins it: a test's own, in which one act after another would each have had theirs. */
+export const joinedThrough = (transaction: Transaction, joining: Joining): void => {
+  joinings.set(transaction, joining);
+};
+
+/** Runs the body in the caller's transaction. */
+export const joinTransaction = async <T>(
+  transaction: Transaction,
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> => {
+  const joining = joinings.get(transaction);
+  return joining === undefined
+    ? await body(transaction)
+    : await joining(async () => await body(transaction));
+};

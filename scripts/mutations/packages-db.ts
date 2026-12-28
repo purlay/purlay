@@ -928,6 +928,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: [HASHING_TESTS],
   },
   {
+    id: 'session-order-credits-an-act-with-the-one-before',
+    why: 'in a rolled-back test an act that never takes its session passes on the one before it (D-139)',
+    file: 'packages/db/src/testing/session-order.ts',
+    find: '  transaction.testsOwn ? (act.getStore() ?? transaction) : transaction;',
+    replace: '  transaction;',
+    tests: ['packages/db/src/testing/watch-session-order.test.ts'],
+  },
+  {
     id: 'set-adds-a-column-to-a-core-table',
     why: 'a module’s set adds a column to a table of the core, which then differs between a database where the module is on and one where it is off (D-250)',
     file: 'packages/db/migrations/projects/0001_projects.sql',

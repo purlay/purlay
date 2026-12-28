@@ -32,6 +32,7 @@ import { eraseAccount } from '../../../modules/users/erasure';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { checkDates } from '../events';
+import { withoutRequest } from '../../../platform/logging';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -799,19 +800,21 @@ const exportText = async (db: Transaction, workspaceId: string): Promise<string>
     .where('id', '=', workspaceId)
     .executeTakeFirstOrThrow();
   const target = join(await mkdtemp(join(tmpdir(), 'purlay-events-export-')), workspace.slug);
-  await exportWorkspace(
-    {
-      catalogue: composition.exportCatalogue,
-      database: db,
-      clock: aMovableClock(NOW),
-      log: aRecordingLogger().log,
-      storage: aMemoryStore(),
-    },
-    workspace,
-    // Every module's own preparation, as the operator's export makes it, so this file names no other feature.
-    await composition.exportCatalogue.scopeOf(db, { kind: 'all', workspaceId }),
-    target,
-  );
+  await withoutRequest(async () => {
+    await exportWorkspace(
+      {
+        catalogue: composition.exportCatalogue,
+        database: db,
+        clock: aMovableClock(NOW),
+        log: aRecordingLogger().log,
+        storage: aMemoryStore(),
+      },
+      workspace,
+      // Every module's own preparation, as the operator's export makes it, so this file names no other feature.
+      await composition.exportCatalogue.scopeOf(db, { kind: 'all', workspaceId }),
+      target,
+    );
+  });
   const files = await readdir(target, { recursive: true, withFileTypes: true });
   const texts = await Promise.all(
     files

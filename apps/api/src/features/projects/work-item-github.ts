@@ -714,7 +714,7 @@ export const linkWorkItemGitHub = async (
       'GitHub has no such issue or pull request that you and the App can both reach.',
     );
   const { repository, work } = found;
-  return await atomicallyOn(database)(async (transaction) => {
+  return await atomicallyAsCaller(database, clock, async (transaction) => {
     const held = await holdForGitHub(transaction, context, itemId);
     if (held.link !== undefined) {
       if (isSameWork(held.link, repository.id, work.number))

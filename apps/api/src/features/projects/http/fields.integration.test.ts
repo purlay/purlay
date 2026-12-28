@@ -40,6 +40,7 @@ import { aUniqueSlug } from '../../../testing/users';
 import { createProject } from '../projects';
 import { shippedTemplate, type ShippedTemplate } from '../shipped-templates';
 import { projectSnapshot } from '../snapshot';
+import { withoutRequest } from '../../../platform/logging';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -1746,14 +1747,17 @@ describe('integration: a project made from a template with fields (D-457 point 1
         templateId: string,
         name: string,
       ): Promise<ProjectDetail> =>
-        await atomicallyOn(executor)(
-          async (transaction) =>
-            await createProject(
-              transaction,
-              nextClock(),
-              context,
-              { templateId, name, leadId: world.lea.userId, locale: 'tr' },
-              templateOf,
+        await withoutRequest(
+          async () =>
+            await atomicallyOn(executor)(
+              async (transaction) =>
+                await createProject(
+                  transaction,
+                  nextClock(),
+                  context,
+                  { templateId, name, leadId: world.lea.userId, locale: 'tr' },
+                  templateOf,
+                ),
             ),
         );
       const project = await make(db, WITH_FIELDS.id, 'Şablondan');

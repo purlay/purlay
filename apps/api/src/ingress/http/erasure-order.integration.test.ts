@@ -22,10 +22,14 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
+import { messageId } from '@purlay/types';
 import { DAY_MS, systemClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
 import { AppError } from '../../platform/errors';
+import { DEVELOPMENT_ENCRYPTION_KEY } from '../../platform/config';
 import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
+import { credentialCipher } from '../../platform/crypto';
+import { keepAuthorization } from '../../modules/github/app';
 import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
 import { TOKEN_PREFIX } from '../../modules/auth/password-reset';
 import { sweepEmailSignIns } from '../../modules/jobs/jobs';
@@ -45,7 +49,9 @@ import {
   startGitHubSignIn,
   type GitHubStub,
 } from '../../testing/github-sign-in';
-import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
+import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
+import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
+import { describeNeeding, testNeeding } from '../../testing/needs';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { codeAt, keyOf } from '../../testing/totp';
@@ -65,6 +71,17 @@ const mail = aRecordingOutbox();
 const { log, lines } = aRecordingLogger();
 let github: GitHubStub;
 
+/** The GitHub App as GitHub answers for it: one person, whose installations are made as a test needs them. */
+const APP_PERSON = { id: 501, login: 'ada-dev' };
+const REPOSITORY = { id: 77, fullName: 'acme/api', private: true };
+const githubApp = aGitHubAppStub(APP_PERSON, { now: () => systemClock.now().getTime() });
+const { appFetch } = aGitHubStub(
+  { ...APP_PERSON, name: null, email: 'ada-dev@example.test' },
+  {},
+  undefined,
+  { app: githubApp },
+);
+
 beforeAll(async () => {
   cloned = await cloneIntegrationDatabase();
   db = cloned.db;
@@ -83,7 +100,17 @@ beforeAll(async () => {
     fetch: async (...call) => await github.fetch(...call),
   });
   const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
-  app = createApp(testDependencies({ database: pool, auth, config, log, clock: systemClock }));
+  app = createApp(
+    testDependencies({
+      database: pool,
+      auth,
+      config,
+      log,
+      clock: systemClock,
+      githubApp: () => GITHUB_APP_STUB,
+      githubAppFetch: appFetch,
+    }),
+  );
 }, CLONE_HOOK_MS);
 
 afterAll(async () => {
@@ -241,6 +268,8 @@ type Act = () => Promise<number>;
 
 interface Writer {
   readonly name: string;
+  /** The module whose act it is: a build without it has no such act. */
+  readonly needs?: string;
   /** Its statements that write a session, a one-time row or a person: `file#function` under `modules`. */
   readonly writes?: readonly string[];
   /** Of an account not admitted yet, which cannot erase itself. */
@@ -385,10 +414,56 @@ const anOwnedWorkspace = async ({ userId }: Person): Promise<OwnedWorkspace> => 
 
 type Sent = readonly [method: string, path: string, body: unknown];
 
-/** What an owner does in a module of their workspace, once its rows are there. */
-const MODULES_CHANGES: Readonly<
-  Record<string, (workspace: OwnedWorkspace) => Sent | Promise<Sent>>
-> = {
+/** Work that may reach GitHub, an idea's decided and converted, in a workspace the App is installed in; answers its path. */
+const workOnGitHub = async ({ id, path }: OwnedWorkspace, person: Person): Promise<string> => {
+  const installation = 1_000_000 + clients;
+  githubApp.install(installation, 'acme', [REPOSITORY]);
+  await db
+    .insertInto('github_app_installations')
+    .values({
+      id: crypto.randomUUID(),
+      workspace_id: id,
+      installation_id: String(installation),
+      account_login: 'acme',
+      account_type: 'Organization',
+      connected_at: systemClock.now(),
+    })
+    .execute();
+  const cipher = credentialCipher(DEVELOPMENT_ENCRYPTION_KEY);
+  await keepAuthorization(
+    db,
+    { clock: systemClock, cipher },
+    person.userId,
+    APP_PERSON,
+    githubApp.grantUser(),
+  );
+  const made = async (route: string, body: unknown): Promise<unknown> => {
+    const answer = await post(`${path}${route}`, body, person.other.cookie);
+    expect(answer.ok).toBe(true);
+    return await answer.json();
+  };
+  const project = (await made('/projects', { templateId: 'simple-list', name: 'Launch' })) as {
+    id: string;
+  };
+  const idea = (await made('/ideas', {
+    id: messageId(systemClock.now()),
+    title: 'Dark mode',
+    detail: { kind: 'idea' },
+    source: 'web',
+  })) as { id: string };
+  await made(`/ideas/${idea.id}/decision`, { value: 'do', basedOn: null });
+  const { items } = (await made(`/ideas/${idea.id}/convert`, {
+    id: messageId(systemClock.now()),
+    projectId: project.id,
+    shape: 'single',
+  })) as { items: readonly { id: string }[] };
+  return `${path}/work-items/${items[0]?.id ?? ''}/github`;
+};
+
+type Change = (workspace: OwnedWorkspace, person: Person) => Sent | Promise<Sent>;
+
+/** What an owner does in chat, once its rows are there. */
+const CHAT_CHANGES: Readonly<Record<string, Change>> = {
   'a channel made': ({ path }) => ['POST', `${path}/channels`, { name: 'made' }],
   'a channel renamed': ({ channelId }) => [
     'PATCH',
@@ -445,6 +520,35 @@ const MODULES_CHANGES: Readonly<
       .execute();
     return ['DELETE', `${path}/github-app/installation`, {}];
   },
+};
+
+/** What an owner does in projects. */
+const PROJECTS_CHANGES: Readonly<Record<string, Change>> = {
+  'an issue made on GitHub from a work item': async (workspace, person) => [
+    'POST',
+    await workOnGitHub(workspace, person),
+    { clientRequestId: crypto.randomUUID(), repositoryId: REPOSITORY.id },
+  ],
+  'an issue on GitHub linked to a work item': async (workspace, person) => {
+    const path = await workOnGitHub(workspace, person);
+    const number = githubApp.items.length + 1;
+    const at = systemClock.now().toISOString();
+    githubApp.items.push({
+      id: 9_500 + number,
+      number,
+      kind: 'issue',
+      repositoryId: REPOSITORY.id,
+      title: 'Found',
+      body: '',
+      state: 'open',
+      merged: false,
+      creator: APP_PERSON.login,
+      createdAt: at,
+      updatedAt: at,
+    });
+    const url = `https://github.com/${REPOSITORY.fullName}/issues/${String(number)}`;
+    return ['POST', `${path}/link`, { url }];
+  },
   'a project made': ({ path }) => [
     'POST',
     `${path}/projects`,
@@ -478,11 +582,21 @@ const OWNERS_CHANGES: Readonly<
   ],
 };
 
-const WRITERS: readonly Writer[] = [
-  ...Object.entries(MODULES_CHANGES).map(([name, change]): Writer => ({
+const MODULES_CHANGES = [
+  ...Object.entries(CHAT_CHANGES).map(([name, change]) => ({ name, needs: 'chat', change })),
+  ...Object.entries(PROJECTS_CHANGES).map(([name, change]) => ({
     name,
+    needs: 'projects',
+    change,
+  })),
+];
+
+const WRITERS: readonly Writer[] = [
+  ...MODULES_CHANGES.map(({ name, needs, change }): Writer => ({
+    name,
+    needs,
     ready: async (person) => {
-      const [method, path, body] = await change(await anOwnedWorkspace(person));
+      const [method, path, body] = await change(await anOwnedWorkspace(person), person);
       return () => answered(send(method, path, body, person.other.cookie));
     },
   })),
@@ -1037,82 +1151,88 @@ const orders = barriers.flatMap(([barrier, hold]) =>
 );
 
 describe('integration: what an owner does in a module', () => {
-  test.each(Object.entries(MODULES_CHANGES))(
-    '%s: done, with nothing beside it',
-    async (_name, change) => {
+  for (const { name, needs, change } of MODULES_CHANGES)
+    testNeeding(needs)(`${name}: done, with nothing beside it`, async () => {
       const person = await aPerson();
-      const [method, path, body] = await change(await anOwnedWorkspace(person));
+      const [method, path, body] = await change(await anOwnedWorkspace(person), person);
       expect((await send(method, path, body, person.other.cookie)).ok).toBe(true);
-    },
-  );
+    });
 });
 
+/** One writer beside each act that ends it all, in both orders. */
+const beside = ({ account, asksForLink, notAdmitted, signsIn, ready }: Writer): void => {
+  if (notAdmitted !== true)
+    test.each(orders)(
+      'beside an erasure, held at $barrier, first: $writerFirst',
+      async ({ barrier, hold, writerFirst }) => {
+        const person = await aPerson(account);
+        const write = await ready(person);
+        const erase = erasing(person);
+        const before = await workspacesOf(person);
+        const answers = await inOrder(
+          async (holding) => await hold(holding, person),
+          writerFirst ? [write, erase] : [erase, write],
+        );
+        const [erased, written] = writerFirst ? answers.toReversed() : answers;
+        expect(written).toBeLessThan(500);
+        // A writer may end the session that erases while the erasure still waits for it.
+        expect([204, 401]).toContain(erased ?? 0);
+        // Nor does an account that is gone come into a workspace.
+        if (!writerFirst && erased === 204) expect(await workspacesOf(person)).toEqual(before);
+        if (!writerFirst && barrier !== 'their middle session') expect(erased).toBe(204);
+        const linkIsNew =
+          asksForLink === true && !writerFirst && barrier !== 'their middle session';
+        const left = await leftOf(person);
+        if (erased === 204) expect(left?.erased).toBe(true);
+        if (left?.erased === true)
+          expect(left).toEqual({
+            erased: true,
+            sessions: 0,
+            oneTime: linkIsNew ? 1 : 0,
+            setupLinks: 0,
+          });
+      },
+    );
+
+  if (account?.password !== false)
+    test.each(orders)(
+      'beside a password reset, held at $barrier, first: $writerFirst',
+      async ({ hold, writerFirst }) => {
+        const person = await aPerson(account);
+        const reset = await resetting(person);
+        const write = await ready(person);
+        const answers = await inOrder(
+          async (holding) => await hold(holding, person),
+          writerFirst ? [write, reset] : [reset, write],
+        );
+        expect(Math.max(...answers)).toBeLessThan(500);
+      },
+    );
+
+  if (signsIn === true)
+    test.each(orders)(
+      'beside a suspension, held at $barrier, first: $writerFirst',
+      async ({ hold, writerFirst }) => {
+        const person = await aPerson(account);
+        const suspend = await suspending(person);
+        const write = await ready(person);
+        const answers = await inOrder(
+          async (holding) => await hold(holding, person),
+          writerFirst ? [write, suspend] : [suspend, write],
+        );
+        expect(Math.max(...answers)).toBeLessThan(500);
+        expect(await leftOf(person)).toMatchObject({ erased: false, sessions: 0 });
+      },
+    );
+};
+
 describe('integration: beside an erasure and a password reset', () => {
-  describe.each(WRITERS)('$name', ({ account, asksForLink, notAdmitted, signsIn, ready }) => {
-    if (notAdmitted !== true)
-      test.each(orders)(
-        'beside an erasure, held at $barrier, first: $writerFirst',
-        async ({ barrier, hold, writerFirst }) => {
-          const person = await aPerson(account);
-          const write = await ready(person);
-          const erase = erasing(person);
-          const before = await workspacesOf(person);
-          const answers = await inOrder(
-            async (holding) => await hold(holding, person),
-            writerFirst ? [write, erase] : [erase, write],
-          );
-          const [erased, written] = writerFirst ? answers.toReversed() : answers;
-          expect(written).toBeLessThan(500);
-          // A writer may end the session that erases while the erasure still waits for it.
-          expect([204, 401]).toContain(erased ?? 0);
-          // Nor does an account that is gone come into a workspace.
-          if (!writerFirst && erased === 204) expect(await workspacesOf(person)).toEqual(before);
-          if (!writerFirst && barrier !== 'their middle session') expect(erased).toBe(204);
-          const linkIsNew =
-            asksForLink === true && !writerFirst && barrier !== 'their middle session';
-          const left = await leftOf(person);
-          if (erased === 204) expect(left?.erased).toBe(true);
-          if (left?.erased === true)
-            expect(left).toEqual({
-              erased: true,
-              sessions: 0,
-              oneTime: linkIsNew ? 1 : 0,
-              setupLinks: 0,
-            });
-        },
-      );
-
-    if (account?.password !== false)
-      test.each(orders)(
-        'beside a password reset, held at $barrier, first: $writerFirst',
-        async ({ hold, writerFirst }) => {
-          const person = await aPerson(account);
-          const reset = await resetting(person);
-          const write = await ready(person);
-          const answers = await inOrder(
-            async (holding) => await hold(holding, person),
-            writerFirst ? [write, reset] : [reset, write],
-          );
-          expect(Math.max(...answers)).toBeLessThan(500);
-        },
-      );
-
-    if (signsIn === true)
-      test.each(orders)(
-        'beside a suspension, held at $barrier, first: $writerFirst',
-        async ({ hold, writerFirst }) => {
-          const person = await aPerson(account);
-          const suspend = await suspending(person);
-          const write = await ready(person);
-          const answers = await inOrder(
-            async (holding) => await hold(holding, person),
-            writerFirst ? [write, suspend] : [suspend, write],
-          );
-          expect(Math.max(...answers)).toBeLessThan(500);
-          expect(await leftOf(person)).toMatchObject({ erased: false, sessions: 0 });
-        },
-      );
-  });
+  describe.each(WRITERS.filter(({ needs }) => needs === undefined))('$name', beside);
+  for (const writer of WRITERS)
+    if (writer.needs !== undefined)
+      describeNeeding(writer.needs)(writer.name, () => {
+        beside(writer);
+      });
 });
 
 /** Each function under these modules that writes a session, a one-time row or a person, by a statement or the library's call. */

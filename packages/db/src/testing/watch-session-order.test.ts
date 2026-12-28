@@ -1,7 +1,7 @@
 /** The watch between the tests and the driver, which the preload puts there: a client that never connects is enough. */
 import { describe, expect, test } from 'bun:test';
 import pg from 'pg';
-import { testsOwnTransaction } from './session-order';
+import { asAnActOfItsOwn, testsOwnTransaction } from './session-order';
 
 const TRAIL = 'insert into "audit_log" ("actor_user_id", "session_id") values ($1, $2)';
 const NAMED = ['ada', 's1'];
@@ -18,6 +18,12 @@ const aClient = (): { readonly send: (...query: readonly unknown[]) => void } =>
     },
   };
 };
+
+const refusalOf = async (act: () => Promise<void>): Promise<string> =>
+  await asAnActOfItsOwn(act).then(
+    () => 'nothing',
+    (error: unknown) => String(error),
+  );
 
 describe('the watch over the driver', () => {
   test('refuses the trail of a transaction that has not taken the session, and says what to use', () => {
@@ -56,6 +62,32 @@ describe('the watch over the driver', () => {
     };
     expect(tried).toThrow('after another lock');
     testsOwnTransaction.run(true, tried);
+  });
+
+  test('judges each act of a test’s own transaction by itself: what the one before held does not count', async () => {
+    await testsOwnTransaction.run(true, async () => {
+      const { send } = aClient();
+      send('begin');
+      const proper = async (): Promise<void> => {
+        send(HOLD, ['s1']);
+        // What joins inside of an act is part of it.
+        await asAnActOfItsOwn(async () => {
+          await Promise.resolve();
+          send(TRAIL, NAMED);
+        });
+      };
+      const breach = async (): Promise<void> => {
+        await Promise.resolve();
+        send(TRAIL, NAMED);
+      };
+      const late = async (): Promise<void> => {
+        send(WRITE, ['x']);
+        await proper();
+      };
+      await asAnActOfItsOwn(proper);
+      expect(await refusalOf(breach)).toContain('does not hold');
+      expect(await refusalOf(late)).toContain('after another lock');
+    });
   });
 
   test('leaves alone what has no statement of its own', () => {

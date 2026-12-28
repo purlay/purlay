@@ -50,13 +50,12 @@ export const losesItsLastOwner = async (
   return counted.length > 0 && counted.every((person) => gone.has(person.id));
 };
 
-/** The refusal of a change that `losesItsLastOwner`; `workspaceIds` where one act touches several. */
-export const lastOwner = (workspaceIds?: readonly string[]): AppError =>
+/** The refusal of a change that `losesItsLastOwner`. */
+const lastOwner = (): AppError =>
   new AppError({
     code: 'LAST_OWNER',
     message:
       'A workspace keeps at least one owner who can sign in: make somebody else an owner first.',
-    ...(workspaceIds === undefined ? {} : { details: { workspaceIds: [...workspaceIds] } }),
   });
 
 /** Refuses a change that takes away the last owner who counts. */

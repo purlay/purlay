@@ -1798,7 +1798,7 @@ export const en = {
     'For this, sign in again first: it needs a sign-in from the last minutes.',
   'erase.signOut': 'Sign out to sign in again',
   'erase.lastOwner':
-    'No other owner of these workspaces can sign in. Make somebody else an owner first: {workspaces}.',
+    'No other owner can sign in to: {workspaces}. For each, first make somebody else an owner, remove the other members, or delete the workspace.',
   'erase.failed': 'Your account was not deleted.',
   'deleteWorkspace.title': 'Delete {workspace}',
   'deleteWorkspace.entry': 'Delete workspace…',
@@ -4873,7 +4873,7 @@ export const en = {
     'You lose access to everything in it. An invitation link lets you back in.',
   'settings.account.leaveConfirm': 'Leave {workspace}',
   'settings.account.leaveLastOwner':
-    'You are its last owner who can sign in: make somebody else an owner on Members first.',
+    'You are its last owner who can sign in: make somebody else an owner on Members first, or delete the workspace.',
   'settings.account.leaveFailed': 'You did not leave.',
   'settings.account.eraseHint':
     'Your account and your name on what you wrote are removed for good. This cannot be undone.',

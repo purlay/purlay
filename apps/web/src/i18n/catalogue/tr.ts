@@ -1814,7 +1814,7 @@ export const tr = {
     'Bunun için önce yeniden oturum açın: son birkaç dakika içinde oturum açmış olmanız gerekir.',
   'erase.signOut': 'Yeniden oturum açmak için oturumu kapat',
   'erase.lastOwner':
-    'Bu çalışma alanlarının oturum açabilen başka sahibi yok. Önce başka birini sahip yapın: {workspaces}.',
+    'Oturum açabilen başka sahibi olmayan alanlar: {workspaces}. Her biri için önce başka birini sahip yapın, diğer üyeleri çıkarın ya da alanı silin.',
   'erase.failed': 'Hesabınız silinmedi.',
   'deleteWorkspace.title': '{workspace} çalışma alanını sil',
   'deleteWorkspace.entry': 'Çalışma alanını sil…',
@@ -4776,7 +4776,7 @@ export const tr = {
     'İçindeki her şeye erişiminizi kaybedersiniz. Bir davet bağlantısıyla geri dönebilirsiniz.',
   'settings.account.leaveConfirm': '{workspace} alanından ayrıl',
   'settings.account.leaveLastOwner':
-    'Oturum açabilen son sahibi sizsiniz: önce Üyeler sayfasında başka birini sahip yapın.',
+    'Oturum açabilen son sahibi sizsiniz: önce Üyeler sayfasında başka birini sahip yapın ya da alanı silin.',
   'settings.account.leaveFailed': 'Ayrılamadınız.',
   'settings.account.eraseHint':
     'Hesabınız ve yazdıklarınızdaki adınız kalıcı olarak silinir. Geri alınamaz.',

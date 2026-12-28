@@ -6,6 +6,7 @@
  * On a cloned database with real connections; whoever comes second is held by a row lock of the test's own, never by the
  * clock.
  */
+import { AsyncResource } from 'node:async_hooks';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
@@ -16,16 +17,26 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import type { ServerUserDetail, ServerWorkspacePage } from '@purlay/types';
-import { systemClock } from '../../platform/clock';
+import {
+  WORKSPACE_DELETION_GRACE_DAYS,
+  type ServerUserDetail,
+  type ServerWorkspacePage,
+} from '@purlay/types';
+import { DAY_MS, fixedClock, systemClock } from '../../platform/clock';
 import { SESSION_COOKIE } from '../../platform/cookies';
-import { testConfig, testDependencies } from '../../testing/doubles';
+import { chatWorkspacePurge } from '../../features/chat/messages/workspace-purge';
+import { purgeWorkspaces } from '../../modules/workspaces/deletion-purge';
+import { aRecordingLogger, testConfig, testDependencies } from '../../testing/doubles';
 import { aRoom } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
+import { aMemoryStore } from '../../testing/storage';
 import { aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
+
+/** The job as a scheduler runs it: outside the request a test sent before it, whose session its trail would name. */
+const cleanUp = AsyncResource.bind(purgeWorkspaces);
 
 let cloned: ClonedDatabase;
 let db: Executor;
@@ -290,6 +301,103 @@ describe('integration: an owner goes at the moment the other one does', () => {
         ),
       ).toEqual(['done', '409 LAST_OWNER']);
     });
+  });
+});
+
+/** Holds the workspace's row, which every act below waits on, so the first sent is the first done. */
+const theWorkspace =
+  ({ workspaceId }: World) =>
+  (holding: Executor): Promise<unknown> =>
+    holding
+      .selectFrom('workspaces')
+      .select('id')
+      .where('id', '=', workspaceId)
+      .forUpdate()
+      .execute();
+
+describe('integration: the owner of a workspace whose deletion was asked for', () => {
+  /** Ada its one owner, bob and cy still in it, and its deletion asked for by ada. */
+  const aDoomedWorkspace = async (): Promise<{
+    world: World;
+    takeBack: () => Promise<Response>;
+  }> => {
+    const world = await aWorkspace();
+    const { workspaceId, ada, bob } = world;
+    const cookie = await cookieOf(ada.userId);
+    const members = `/api/workspaces/${workspaceId}/members`;
+    expect((await send(cookie, 'PATCH', `${members}/${bob.userId}`, { role: 'member' })).ok).toBe(
+      true,
+    );
+    const { name } = await db
+      .selectFrom('workspaces')
+      .select('name')
+      .where('id', '=', workspaceId)
+      .executeTakeFirstOrThrow();
+    const deletion = `/api/workspaces/${workspaceId}/deletion`;
+    expect((await send(cookie, 'POST', deletion, { confirm: name })).ok).toBe(true);
+    const again = await cookieOf(ada.userId);
+    return { world, takeBack: () => send(again, 'DELETE', deletion) };
+  };
+  const marks = async ({ workspaceId }: World): Promise<unknown> => {
+    const row = await db
+      .selectFrom('workspaces')
+      .select(['deleted_at', 'purged_at'])
+      .where('id', '=', workspaceId)
+      .executeTakeFirstOrThrow();
+    return { deleted: row.deleted_at !== null, purged: row.purged_at !== null };
+  };
+  const erasing = GOING['erasing the account'];
+  if (erasing === undefined) throw new Error('no such act');
+
+  test('erases their account, and the clean-up still empties the workspace when it is due', async () => {
+    const { world } = await aDoomedWorkspace();
+    expect(await outcomeOf(await (await erasing(world, world.ada))())).toBe('done');
+    expect(await marks(world)).toEqual({ deleted: true, purged: false });
+    const due = Date.now() + (WORKSPACE_DELETION_GRACE_DAYS + 1) * DAY_MS;
+    await cleanUp(
+      {
+        database: pool,
+        clock: fixedClock(new Date(due)),
+        log: aRecordingLogger().log,
+        storage: aMemoryStore(),
+      },
+      chatWorkspacePurge,
+    );
+    expect(await marks(world)).toEqual({ deleted: true, purged: true });
+  });
+
+  test('erased first: the deletion is not taken back, to a workspace nobody owns', async () => {
+    const { world, takeBack } = await aDoomedWorkspace();
+    const erase = await erasing(world, world.ada);
+    expect(await inOrder(theWorkspace(world), [erase, takeBack])).toEqual([
+      'done',
+      '401 UNAUTHENTICATED',
+    ]);
+    expect(await marks(world)).toEqual({ deleted: true, purged: false });
+  });
+
+  test('taken back first: the erasure finds a workspace with people in it, and is refused', async () => {
+    const { world, takeBack } = await aDoomedWorkspace();
+    const erase = await erasing(world, world.ada);
+    expect(await inOrder(theWorkspace(world), [takeBack, erase])).toEqual([
+      'done',
+      '409 LAST_OWNER',
+    ]);
+    expect(await marks(world)).toEqual({ deleted: false, purged: false });
+  });
+});
+
+describe('integration: somebody leaves while they are being removed', () => {
+  test('they are out already, and are told so', async () => {
+    const world = await aWorkspace();
+    const [owner, own] = [await cookieOf(world.ada.userId), await cookieOf(world.cy.userId)];
+    const path = `/api/workspaces/${world.workspaceId}`;
+    expect(
+      await inOrder(theWorkspace(world), [
+        (): Promise<Response> => send(owner, 'DELETE', `${path}/members/${world.cy.userId}`),
+        (): Promise<Response> => send(own, 'DELETE', `${path}/membership`),
+      ]),
+    ).toEqual(['done', '404 WORKSPACE_NOT_FOUND']);
   });
 });
 

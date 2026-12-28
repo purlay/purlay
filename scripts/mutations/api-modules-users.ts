@@ -12,6 +12,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/connections.integration.test.ts'],
   },
   {
+    id: 'erasure-held-up-by-a-workspace-being-deleted',
+    why: 'nobody can erase their account for the thirty days after they asked for their workspace to be deleted (D-139 §6)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: "membership.role !== 'owner' || membership.deleted_at !== null",
+    replace: "membership.role !== 'owner'",
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'erasure-hooks-not-run',
     why: 'what the modules keep of an erased person — saved items, inbox, missed-mail letters — outlives them (D-139 §5, D-250)',
     file: 'apps/api/src/modules/users/erasure.ts',

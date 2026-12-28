@@ -31,7 +31,7 @@ import { recordAudit } from '../audit/audit';
 import { availableUsername } from '../auth/identity';
 import { endPersonalExports } from '../export/personal-requests';
 import { inviterMailKey } from '../workspaces/invitation-mail';
-import { lastOwner, losesItsLastOwner } from '../workspaces/owners';
+import { losesItsLastOwner } from '../workspaces/owners';
 import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
@@ -207,7 +207,7 @@ export const eraseAccount = async (
   const memberships = await executor
     .selectFrom('workspace_members')
     .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select(['workspaces.id', 'workspace_members.role'])
+    .select(['workspaces.id', 'workspaces.deleted_at', 'workspace_members.role'])
     .where('workspace_members.user_id', '=', caller.userId)
     .orderBy('workspaces.id')
     .forUpdate(['workspaces'])
@@ -231,7 +231,8 @@ export const eraseAccount = async (
   const blocking: string[] = [];
   const unowned: string[] = [];
   for (const membership of memberships) {
-    if (membership.role !== 'owner') continue;
+    // One whose deletion was asked for needs no owner: it is closed to everybody, and its clean-up asks nobody.
+    if (membership.role !== 'owner' || membership.deleted_at !== null) continue;
     if (!(await losesItsLastOwner(executor, membership.id, { leaving: [caller.userId] }))) continue;
     const others = await executor
       .selectFrom('workspace_members')
@@ -245,7 +246,12 @@ export const eraseAccount = async (
     else unowned.push(membership.id);
   }
   if (blocking.length > 0) {
-    throw lastOwner(blocking);
+    throw new AppError({
+      code: 'LAST_OWNER',
+      message:
+        'You are the last owner who can sign in of a workspace with other people in it: make somebody else an owner, remove the others, or delete the workspace.',
+      details: { workspaceIds: blocking },
+    });
   }
   // A workspace left with nobody live in it: its open links stop opening, or anyone holding one would
   // join a workspace nobody can ever own again (I-2).

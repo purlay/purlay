@@ -10,6 +10,7 @@ import {
 import { listWorkspaceGuests } from '../../modules/workspaces/guests';
 import { convertGuest } from '../../modules/workspaces/guest-conversion';
 import { updateGuestAccess } from '../../modules/workspaces/guest-access';
+import { requireLiveSession } from '../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { requireSession } from './session';
 import { queryOf, validated } from './validate';
@@ -54,18 +55,18 @@ export const editWorkspaceGuest = async (
   const caller = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, caller.userId, workspaceId);
   const edit = validated(UpdateGuestAccessRequest, body);
-  const changed = await atomicallyOn(database)(
-    async (transaction) =>
-      await updateGuestAccess(
-        transaction,
-        clock,
-        context,
-        userId,
-        edit,
-        dependencies.workspaceChannels,
-        dependencies.guestAccessReady ?? false,
-      ),
-  );
+  const changed = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, caller.sessionId);
+    return await updateGuestAccess(
+      transaction,
+      clock,
+      context,
+      userId,
+      edit,
+      dependencies.workspaceChannels,
+      dependencies.guestAccessReady ?? false,
+    );
+  });
   if (changed.changed)
     await publishAfterCommit(log, [
       [
@@ -99,17 +100,17 @@ export const convertWorkspaceGuest = async (
   const caller = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, caller.userId, workspaceId);
   const input = validated(ConvertGuestRequest, body);
-  const result = await atomicallyOn(database)(
-    async (transaction) =>
-      await convertGuest(
-        transaction,
-        clock,
-        context,
-        userId,
-        input,
-        dependencies.workspaceChannels,
-      ),
-  );
+  const result = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, caller.sessionId);
+    return await convertGuest(
+      transaction,
+      clock,
+      context,
+      userId,
+      input,
+      dependencies.workspaceChannels,
+    );
+  });
   if (result.changed)
     await publishAfterCommit(log, [
       [

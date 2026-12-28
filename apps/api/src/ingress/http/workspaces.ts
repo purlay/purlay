@@ -178,9 +178,10 @@ export const createMyWorkspace = async (
   body: unknown,
 ): Promise<Workspace> => {
   const { database, clock } = dependencies;
-  const { userId } = await requireIndependentSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireIndependentSession(dependencies.auth, request);
   const input = validated(CreateWorkspaceRequest, body);
   return await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
     await requireMayCreateWorkspace(
       transaction,
       await dependencies.workspaceCreators(transaction),
@@ -263,12 +264,13 @@ export const updateWorkspace = async (
   body: unknown,
 ): Promise<Workspace> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { name } = validated(UpdateWorkspaceRequest, body);
-  const { workspace, memberIds } = await atomicallyOn(database)(
-    async (transaction) => await renameWorkspace(transaction, clock, context, name),
-  );
+  const { workspace, memberIds } = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await renameWorkspace(transaction, clock, context, name);
+  });
   await publishAfterCommit(log, [
     [
       publication('WORKSPACE_UPDATED', () =>
@@ -502,13 +504,13 @@ export const requestWorkspaceDeletion = async (
   body: unknown,
 ): Promise<WorkspaceDeletion> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireDeletionMembership(database, userId, workspaceId);
   const { confirm } = validated(DeleteWorkspaceRequest, body);
-  const asked = await atomicallyOn(database)(
-    async (transaction) =>
-      await askToDelete(transaction, clock, context, confirm, dependencies.workspaceChannels),
-  );
+  const asked = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await askToDelete(transaction, clock, context, confirm, dependencies.workspaceChannels);
+  });
   await publishAfterCommit(log, [
     [
       publication('ACCESS_REVOKED', () => publishWorkspaceClosed(bus, clock, asked.channelIds)),
@@ -634,17 +636,17 @@ export const updateRetentionSetting = async (
   body: unknown,
 ): Promise<RetentionSetting> => {
   const { database, clock } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { retentionDays } = validated(SetRetentionRequest, body);
-  return await atomicallyOn(database)(
-    async (transaction) =>
-      await setRetention(
-        transaction,
-        clock,
-        context,
-        retentionDays,
-        dependencies.workspaceChannels,
-      ),
-  );
+  return await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await setRetention(
+      transaction,
+      clock,
+      context,
+      retentionDays,
+      dependencies.workspaceChannels,
+    );
+  });
 };

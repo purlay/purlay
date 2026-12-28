@@ -22,6 +22,7 @@ import {
   type ServerUserDetail,
   type ServerWorkspacePage,
 } from '@purlay/types';
+import type { WorkspaceMemberAccess } from '@purlay/types/workspace-provisioning';
 import { DAY_MS, fixedClock, systemClock } from '../../platform/clock';
 import { PUSH_PERSON_LOCK } from '../../platform/push-policy';
 import { SESSION_COOKIE } from '../../platform/cookies';
@@ -51,7 +52,7 @@ beforeAll(async () => {
   app = createApp(
     testDependencies({
       database: pool,
-      config: testConfig({ APP_URL: ORIGIN }),
+      config: testConfig({ APP_URL: ORIGIN, WORKSPACE_PROVISIONING_READY: true }),
       clock: systemClock,
     }),
   );
@@ -505,6 +506,47 @@ describe('integration: an account is made an owner of another workspace while it
     expect(
       await outcomeOf(await send(cookie, 'POST', '/api/me/erase', { confirm: bob.username })),
     ).toBe('done');
+  });
+});
+
+describe('integration: somebody whose access was ended is let back in while their account is erased', () => {
+  test.each([true, false])('let in first: %p', async (letInFirst) => {
+    const world = await aWorkspace();
+    const { workspaceId, ada, bob } = world;
+    const cookie = await cookieOf(ada.userId);
+    const access = `/api/workspaces/${workspaceId}/access/people/${bob.userId}`;
+    const revisionOf = async (answer: Response): Promise<string> => {
+      expect(answer.status).toBe(200);
+      return ((await answer.json()) as WorkspaceMemberAccess).revision;
+    };
+    const ended = await send(cookie, 'POST', `${access}/offboarding`, {
+      revision: await revisionOf(await send(cookie, 'GET', access)),
+      confirm: true,
+    });
+    const revision = await revisionOf(ended);
+    const letIn = (): Promise<Response> =>
+      send(cookie, 'POST', `${access}/readmission`, { revision, confirm: true });
+    const erase = await GOING['erasing the account']?.(world, bob);
+    if (erase === undefined) throw new Error('no such act');
+    const answers = await inOrder(
+      async (holding) =>
+        await holding
+          .selectFrom('users')
+          .select('id')
+          .where('id', '=', bob.userId)
+          .forUpdate()
+          .execute(),
+      letInFirst ? [letIn, erase] : [erase, letIn],
+    );
+    expect(answers).toEqual(letInFirst ? ['done', 'done'] : ['done', '404 USER_NOT_FOUND']);
+    // Somebody who comes second finds nobody to let in.
+    const memberships = await db
+      .selectFrom('workspace_members')
+      .select('id')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', bob.userId)
+      .execute();
+    expect(memberships).toHaveLength(letInFirst ? 1 : 0);
   });
 });
 

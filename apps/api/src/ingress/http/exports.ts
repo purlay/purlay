@@ -5,6 +5,7 @@
  * for, listed and downloaded the same way, under `/api/me`.
  */
 import type { Auth } from '../../modules/auth/better-auth';
+import { requireLiveSession } from '../../modules/auth/sessions';
 import type { Executor } from '@purlay/db';
 import type { WorkspaceExport } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
@@ -49,11 +50,12 @@ export const askForExport = async (
   workspaceId: string,
 ): Promise<WorkspaceExport> => {
   const { database, clock } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  const asked = await atomicallyOn(database)(
-    async (transaction) => await requestExport(transaction, clock, context),
-  );
+  const asked = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await requestExport(transaction, clock, context);
+  });
   // Not awaited: the answer does not wait for the export, which says how it went on its own row.
   dependencies.exportRunner(asked.id);
   return asked;
@@ -111,10 +113,11 @@ export const askForMyExport = async (
   request: Request,
 ): Promise<WorkspaceExport> => {
   const { database, clock } = dependencies;
-  const { userId } = await requireIndependentSession(dependencies.auth, request);
-  const asked = await atomicallyOn(database)(
-    async (transaction) => await requestPersonalExport(transaction, clock, userId),
-  );
+  const { userId, sessionId } = await requireIndependentSession(dependencies.auth, request);
+  const asked = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await requestPersonalExport(transaction, clock, userId);
+  });
   dependencies.personalExportRunner(asked.id);
   return asked;
 };

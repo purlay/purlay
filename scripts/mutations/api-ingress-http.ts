@@ -608,6 +608,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/module-seams.test.ts'],
   },
   {
+    id: 'invitation-accepted-before-the-session-is-held',
+    why: 'an invitation accepted beside the erasure of the account is answered as a fault (D-139 §5)',
+    file: 'apps/api/src/ingress/http/invitations.ts',
+    find: '    await requireLiveSession(transaction, clock, sessionId);\n    return await acceptInvitation(',
+    replace: '    return await acceptInvitation(',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
     id: 'invite-mail-letters-posted-inside-the-answer',
     why: 'the letters are handed to the mail server before the answer is made: a throw there is a 500 and the link is lost',
     file: 'apps/api/src/ingress/http/invitations.ts',
@@ -1096,6 +1104,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     find: '    undefined,\n    dependencies.effectiveModules,\n    dependencies.workspaceChannels,\n  );',
     replace: '    undefined,\n    undefined,\n    dependencies.workspaceChannels,\n  );',
     tests: ['apps/api/src/ingress/http/entitlement.integration.test.ts'],
+  },
+  {
+    id: 'workspace-made-before-the-session-is-held',
+    why: 'a workspace made beside the erasure of the account is answered as a fault (D-139 §5)',
+    file: 'apps/api/src/ingress/http/workspaces.ts',
+    find: '    await requireLiveSession(transaction, clock, sessionId);\n    await requireMayCreateWorkspace(',
+    replace: '    await requireMayCreateWorkspace(',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'workspace-member-leave-publishes-former-workspace',

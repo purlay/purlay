@@ -22,7 +22,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { systemClock } from '../../platform/clock';
+import { DAY_MS, systemClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
 import { AppError } from '../../platform/errors';
 import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
@@ -46,9 +46,10 @@ import {
   type GitHubStub,
 } from '../../testing/github-sign-in';
 import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
+import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { codeAt, keyOf } from '../../testing/totp';
-import { aUserRow, type TestUser } from '../../testing/users';
+import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
@@ -336,7 +337,99 @@ const byNativeCode = async (...from: Parameters<typeof nativeCode>): Promise<Act
     );
 };
 
+/** A workspace the person owns with somebody else, and a guest in it. */
+const anOwnedWorkspace = async ({
+  userId,
+}: Person): Promise<{ readonly path: string; readonly name: string; readonly guest: string }> => {
+  const { workspaceId } = await aRoom(db, ['grace']);
+  const guest = await aUserRow(db, 'guest');
+  await db
+    .insertInto('workspace_members')
+    .values([
+      { workspace_id: workspaceId, user_id: userId, role: 'owner' },
+      {
+        workspace_id: workspaceId,
+        user_id: guest.userId,
+        role: 'member',
+        access_kind: 'guest',
+        guest_since: systemClock.now(),
+        guest_modules: ['chat'],
+      },
+    ])
+    .execute();
+  await db
+    .updateTable('workspace_members')
+    .set({ role: 'owner' })
+    .where('workspace_id', '=', workspaceId)
+    .where('access_kind', '=', 'member')
+    .execute();
+  const { name } = await db
+    .selectFrom('workspaces')
+    .select('name')
+    .where('id', '=', workspaceId)
+    .executeTakeFirstOrThrow();
+  return { path: `/api/workspaces/${workspaceId}`, name, guest: guest.userId };
+};
+
+/** What an owner changes of their workspace: the method, the path under the workspace's, and the body. */
+const OWNERS_CHANGES: Readonly<
+  Record<
+    string,
+    (workspace: {
+      readonly name: string;
+      readonly guest: string;
+    }) => readonly [method: string, path: string, body: unknown]
+  >
+> = {
+  'the workspace renamed': () => ['PATCH', '', { name: 'Another name' }],
+  'the workspace’s deletion asked for': ({ name }) => ['POST', '/deletion', { confirm: name }],
+  'how long messages are kept, changed': () => ['PUT', '/retention', { retentionDays: 90 }],
+  'an export of the workspace asked for': () => ['POST', '/exports', {}],
+  'a guest’s access changed': ({ guest }) => [
+    'PATCH',
+    `/guests/${guest}`,
+    { accessExpiresAt: new Date(systemClock.now().getTime() + DAY_MS).toISOString() },
+  ],
+  'a guest made a member': ({ guest }) => [
+    'POST',
+    `/guests/${guest}/conversion`,
+    { confirmFullAccess: true },
+  ],
+};
+
 const WRITERS: readonly Writer[] = [
+  ...Object.entries(OWNERS_CHANGES).map(([name, change]): Writer => ({
+    name,
+    ready: async (person) => {
+      const workspace = await anOwnedWorkspace(person);
+      const [method, path, body] = change(workspace);
+      return () => answered(send(method, `${workspace.path}${path}`, body, person.other.cookie));
+    },
+  })),
+  {
+    name: 'a workspace made',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/api/workspaces', { name: 'New', slug: aUniqueSlug('made') }, other.cookie)),
+  },
+  {
+    name: 'an export of their own data asked for',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/api/me/exports', {}, other.cookie)),
+  },
+  {
+    name: 'an invitation accepted',
+    ready: async ({ other }) => {
+      const owner = await aPerson();
+      const { path } = await anOwnedWorkspace(owner);
+      const made = await post(`${path}/invitations`, {}, owner.other.cookie);
+      const { token } = (await made.json()) as { token: string };
+      return () => answered(post('/api/invitations/accept', { token }, other.cookie));
+    },
+  },
   {
     name: 'a sign-in with the password',
     signsIn: true,
@@ -840,6 +933,16 @@ const leftOf = async ({ userId, email }: TestUser): Promise<Left | undefined> =>
   return rows[0];
 };
 
+const workspacesOf = async ({ userId }: TestUser): Promise<readonly string[]> =>
+  (
+    await db
+      .selectFrom('workspace_members')
+      .select('workspace_id')
+      .where('user_id', '=', userId)
+      .orderBy('workspace_id')
+      .execute()
+  ).map((membership) => membership.workspace_id);
+
 const barriers = Object.entries(BARRIERS);
 const orders = barriers.flatMap(([barrier, hold]) =>
   [true, false].map((writerFirst) => ({ barrier, hold, writerFirst })),
@@ -854,6 +957,7 @@ describe('integration: beside an erasure and a password reset', () => {
           const person = await aPerson(account);
           const write = await ready(person);
           const erase = erasing(person);
+          const before = await workspacesOf(person);
           const answers = await inOrder(
             async (holding) => await hold(holding, person),
             writerFirst ? [write, erase] : [erase, write],
@@ -862,6 +966,8 @@ describe('integration: beside an erasure and a password reset', () => {
           expect(written).toBeLessThan(500);
           // A writer may end the session that erases while the erasure still waits for it.
           expect([204, 401]).toContain(erased ?? 0);
+          // Nor does an account that is gone come into a workspace.
+          if (!writerFirst && erased === 204) expect(await workspacesOf(person)).toEqual(before);
           if (!writerFirst && barrier !== 'their middle session') expect(erased).toBe(204);
           const linkIsNew =
             asksForLink === true && !writerFirst && barrier !== 'their middle session';

@@ -585,6 +585,12 @@ own container down, which `restart` brings back, rather than the host (`docs/spi
 Raise one on a larger server. No CPU limit is set: a throttled API answers late, which is worse
 than one that shares.
 
+**The database's version.** `POSTGRES_IMAGE` and `POSTGRES_VOLUME` are for a server whose database was moved to the next
+major version, by [its runbook](runbooks/postgres-19.md) (D-510): `scripts/move-postgres.sh` prints both values, and they stay in
+the environment. Never set one alone, or either on a server that was not moved: the database then does not start.
+Unset, the stack runs the version its file names. (`COMPOSE_PROJECT_NAME`, in the volume's name, is Compose's own: do not
+set it for this.)
+
 **Ports.** The proxy publishes 80 and 443 (and 443/udp for HTTP/3). `HTTP_PORT` and `HTTPS_PORT`
 (optional, defaults 80 and 443) move them on the host. The caveats are real: the HTTPS port is the same
 inside and outside the container, because Caddy listens on the port in its site address, which is

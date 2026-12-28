@@ -31,10 +31,9 @@ services:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       # PostgreSQL 18+ wants a single mount at /var/lib/postgresql rather than at
-      # .../data: the data directory then sits inside the volume, so a later
-      # `pg_upgrade --link` does not have to cross a mount boundary. Getting this
-      # wrong is invisible until the first major upgrade — which, for a
-      # self-hosted product, is an operator's problem we would have created.
+      # .../data: the image then keeps its data in a directory named after the
+      # major version, and refuses to start on another major's instead of
+      # initialising an empty database beside it.
       - postgres-data:/var/lib/postgresql
     healthcheck:
       # `docker compose up` is only deterministic if readiness is defined. Without

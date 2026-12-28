@@ -258,7 +258,9 @@ for f, s in docs.items():
 # fact and its home is the manifest that installs it, so §2 names choices and
 # never numbers (D-56). DECISIONS.md keeps the exemption because it records dated
 # history — "the documents said PostgreSQL 16" has to stay sayable.
-VERSION_OWNERS = {"docs/DECISIONS.md"}
+# The runbook that takes a server from one major version to the next is about those two
+# numbers, and cannot be followed without them (D-510).
+VERSION_OWNERS = {"docs/DECISIONS.md", "docs/runbooks/postgres-19.md"}
 # A spike record exists to say which versions were actually resolved on a
 # given day. Naming them is its entire job, so the whole directory is an
 # owner — the same reasoning as the changelog. (D-57)

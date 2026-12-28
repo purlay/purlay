@@ -234,7 +234,9 @@ services:
       start_period: 10m
 
   postgres:
-    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    # POSTGRES_IMAGE and POSTGRES_VOLUME, always both, belong to a server whose database scripts/move-postgres.sh has
+    # moved to the next major version (docs/runbooks/postgres-19.md, D-510). Unset, which is every other server, 18.
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71}
     restart: unless-stopped
     logging: *logging
     # Measured bounds, not a guess (docs/spikes/resources.md, #639): a runaway takes this
@@ -247,7 +249,9 @@ services:
       POSTGRES_DB: purlay
       # Identifier columns declare COLLATE "C" (D-40) and readiness refuses a
       # database that disagrees; initialise it the way development does.
-      POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
+      # On a volume a move should have filled, an option initdb does not know: a server that finds no database there
+      # stops, instead of making an empty one and opening the setup screen to whoever comes first.
+      POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8${POSTGRES_VOLUME:+ --this-volume-holds-no-moved-database}
       # Point-in-time recovery, opt-in (D-202, docs/CONFIG.md): `on` archives every WAL segment to
       # /wal-archive, so a restore can stop at any moment the archive covers. Off adds nothing: the
       # server runs with the settings it always had. Changing it restarts the database.
@@ -259,9 +263,10 @@ services:
     entrypoint: ['sh', '/usr/local/bin/purlay-postgres-start.sh']
     command: ['postgres']
     volumes:
-      # /var/lib/postgresql, not .../data: PostgreSQL 18 and the later
-      # `pg_upgrade --link` (ARCHITECTURE.md §11).
-      - postgres-data:/var/lib/postgresql
+      # /var/lib/postgresql, not .../data: where the image keeps its data from 18 on. The next major
+      # version gets a volume of its own (docs/runbooks/postgres-19.md, D-510).
+      # POSTGRES_IMAGE without a POSTGRES_VOLUME line is refused: 19 would start on this volume, empty once 18 is deleted.
+      - ${POSTGRES_VOLUME:-${POSTGRES_IMAGE:+${POSTGRES_VOLUME?POSTGRES_IMAGE is set without it (docs/runbooks/postgres-19.md)}}postgres-data}:/var/lib/postgresql
       # Where archived WAL goes. A named volume by default; a host path (WAL_ARCHIVE_PATH=/srv/purlay-wal,
       # ideally another disk or a network mount) when it must not share the database's fate. An
       # archive on the database's own disk dies with it (docs/CONFIG.md). Unused while WAL_ARCHIVE=off.
@@ -334,6 +339,11 @@ services:
 volumes:
   postgres-data:
   wal-archive:
+  # Made by scripts/move-postgres.sh and mounted only when POSTGRES_VOLUME names it; Compose refuses to start when it
+  # is asked for and not there (D-510).
+  postgres-19-data:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}_postgres-19-data
   garage-data:
   proxy-data:
   proxy-config:

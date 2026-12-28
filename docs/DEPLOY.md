@@ -130,6 +130,10 @@ automatic recovery restores the backup it took immediately before its failed swi
 loses database writes made after that backup. A failure of the restore itself exits with code 2,
 reports the backup directory and leaves `.switching` for an operator to investigate.
 
+**The next major version of the database** is not an image update: its data moves to a volume of its own, by
+[its runbook](runbooks/postgres-19.md), for this installation and for Dockhand (D-510). `scripts/deploy.sh` refuses a
+release that would start another major version than the one that runs.
+
 ## On a server managed with Dockhand
 
 For a server where [Dockhand](https://dockhand.pro) runs the containers and Nginx Proxy Manager — on that

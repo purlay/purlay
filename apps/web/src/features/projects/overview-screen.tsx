@@ -573,7 +573,7 @@ export const OverviewScreen = (): React.JSX.Element => {
             <>
               <span data-d="slot" ref={setHeadActions} />
               {/* Export's place while the dashboard is not drawn yet; the dashboard's own takes it (`index.css`). */}
-              <span data-d="icon-phone x-wait">
+              <span data-d="icon-phone x-wait export">
                 <WorkButton
                   glyph="export"
                   press="grown"

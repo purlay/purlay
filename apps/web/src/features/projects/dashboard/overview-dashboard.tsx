@@ -61,6 +61,7 @@ import { PortfolioHero } from './hero';
 import { noMatchOf, type NoMatchFilter } from './no-match';
 import { NoMatchCard } from './no-match-card';
 import { healthWord, typeName as typeNameOf } from './export';
+import { HeadExport } from './head-export';
 import { NeedsAttention, StageProgress } from './portfolio';
 import { BlockedWidget } from './blocked-widget';
 import { useProjectDashboard, type Drill } from './queries';
@@ -920,19 +921,12 @@ const OverviewDashboard = ({
       {headActions === null || state.review
         ? null
         : createPortal(
-            <span data-d="icon-phone">
-              <WorkButton
-                glyph="export"
-                press="grown"
-                aria-label={t('projects.dashboard.export.button')}
-                disabled={query.data === undefined}
-                onClick={() => {
-                  setExporting('csv');
-                }}
-              >
-                <span>{t('projects.dashboard.export.button')}</span>
-              </WorkButton>
-            </span>,
+            <HeadExport
+              disabled={query.data === undefined}
+              onClick={() => {
+                setExporting('csv');
+              }}
+            />,
             headActions,
           )}
     </DashboardProvider>

@@ -1644,33 +1644,37 @@
 /*
  * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 24 on 32 (D-404; the design drew 28) with one row of actions beside it —
  * Weekly review, Dashboard | Table, Export, New project — and under both the line that names the filters and the week. The
- * actions keep the title's row at every desk width, so nothing in the head moves between the views, and it holds still while
- * they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the
+ * actions keep the title's row wherever both fit on it whole, the same in both views, so nothing in the head moves between
+ * them, and it holds still while they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the
  * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
  */
 @utility work-dash-head {
   --dash-head-icon: var(--size-dash-head-icon);
   container: dash-head / inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'title actions'
-    'sentence sentence';
+  /*
+   * The title and the actions share a row while both fit on it whole, and the actions take the next one where they do not
+   * (#2416): by their own widths, so a longer language or larger text needs no width of its own. The line comes after both.
+   */
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-4);
+  row-gap: var(--space-2);
   view-transition-name: vt-head;
-  /* The title and the line are the grid's own cells; their wrapper only groups them for the reader. */
+  /* The title and the line are the head's own items; their wrapper only groups them for the reader. */
   & [data-d~='head-text'] {
     display: contents;
   }
   & h1 {
-    grid-area: title;
+    flex: 1 1 auto;
     min-width: 0;
   }
   & [data-d~='sub'] {
-    grid-area: sentence;
+    order: 1;
+    flex-basis: 100%;
     min-height: var(--space-5);
-    margin-top: var(--space-1);
+    /* 4px under the row above, the row gap included. */
+    margin-top: calc(var(--space-1) - var(--space-2));
     font-size: var(--text-control-size);
     line-height: var(--space-4-5);
     color: var(--ink-tertiary);
@@ -1683,12 +1687,14 @@
   & [data-d~='short'] {
     display: none;
   }
+  /* At the row's right end; in a row of their own they wrap among themselves only where even that is too narrow. */
   & [data-d~='head-actions'] {
-    grid-area: actions;
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: var(--space-2);
+    margin-left: auto;
   }
   @container dash-head (max-width: 860px) {
     & [data-d~='switch'] [data-d~='long'] {
@@ -1711,11 +1717,18 @@
       display: none;
     }
   }
+  /* In a narrow head Export is its glyph alone, so New project does not take a row by itself (#2416). */
+  @container dash-head (max-width: 560px) {
+    & [data-d~='export'] > * {
+      width: var(--size-control);
+      padding: 0;
+      justify-content: center;
+    }
+    & [data-d~='export'] > * > span {
+      display: none;
+    }
+  }
   @media (max-width: 720px) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'actions'
-      'sentence';
     row-gap: var(--space-3);
     & [data-d~='sub'] {
       margin-top: 0;
@@ -1729,7 +1742,6 @@
     /* At the row's right end, as the approved prototype stands them (v1.7, 390). */
     & [data-d~='head-actions'] {
       gap: var(--space-2);
-      justify-content: flex-end;
     }
     /* One row on a phone (spec v1.7 decision 2): the tabs are their glyphs, 40 wide, their names read to a screen reader. */
     & [role='tablist'] [role='tab'] {

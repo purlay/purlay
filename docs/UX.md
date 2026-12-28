@@ -2267,7 +2267,8 @@ first blocker.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
 switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the
-same row. The dashboard reads from the top: Portfolio health (a ring and a legend whose rows filter the page), the work
+same row; where the title and these do not fit on one row whole, as between a phone's width and a wide desk's, they take the
+row under the title, and in a narrow head Export is its glyph, named in a tooltip. The dashboard reads from the top: Portfolio health (a ring and a legend whose rows filter the page), the work
 numbers (overdue, due in the next 7 days, finished in the last 7 days, each opening the list of exactly what it counts),
 **Needs attention** (late and at-risk projects, worst first), the blocked items, and the recorded week, **What changed**: a
 project's changes of health, finishes and moved dates, each written when it happened and never rebuilt. A week that begins

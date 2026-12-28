@@ -905,7 +905,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # Tests are dealt by count, not by time, and Projects' screens, the slowest, stand together: of four shards the third
+        # took 17.8 to 26.9 of its 30 minutes over 28 runs (2026-12-28, #2464).
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-26.04
     permissions:
       contents: read

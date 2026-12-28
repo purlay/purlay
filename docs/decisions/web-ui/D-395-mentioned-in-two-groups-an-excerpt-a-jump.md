@@ -31,6 +31,8 @@ of what was written. The owner answered it with a small additive change: an `exc
   item's title and nothing the reader may not read: the text of a description or comment is what any reader of the workspace's
   projects may read already. Chat's rows carry the message as stored and the client reads it into a line as it reads every list
   of messages (`excerptOf`, then the same cut, `excerptAround` in `@purlay/markdown`).
+  *Amended 2026-12-28 (#2352):* `excerptOf` sets " · " between a list's items, those of a list inside an item too, wherever a
+  message is one line: Search, Saved, Pins, a notification, a mail, an idea's title.
 - **Audit follow-ups of D-393 in the same change.** Labels lose zero-width characters; a `400` on a message's words is shown as a
   refusal of references only when an item is left out of the resolve, otherwise it is the feed's own failure with Retry; a mouse
   click on a row of an out-of-date list is held like Enter; the copy test asserts the copied HTML holds no title; the picker's

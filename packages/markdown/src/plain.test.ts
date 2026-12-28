@@ -27,7 +27,28 @@ describe('plainText', () => {
   test('blocks are one line: paragraphs, a list, a quote and a fence, in reading order', () => {
     expect(
       plain('First.\n\n- one\n- two\n\n> quoted\n\n```ts\nconst a = 1;\nconst b = 2;\n```'),
-    ).toBe('First. one two quoted const a = 1; const b = 2;');
+    ).toBe('First. one · two · quoted const a = 1; const b = 2;');
+  });
+
+  test('a list keeps its items apart, numbered and ticked ones too, and those of a list inside it', () => {
+    expect(plain('1. ilk\n2. ikinci\n3. üçüncü')).toBe('ilk · ikinci · üçüncü');
+    expect(plain('- [ ] do\n- [x] done')).toBe('do · done');
+    expect(plain('- a\n  - b\n  - c\n- d')).toBe('a · b · c · d');
+    expect(plain('> - a\n> - b')).toBe('a · b');
+  });
+
+  test('what follows a list stands apart from its last item, another list too', () => {
+    expect(plain('- c\n- d\n\nson')).toBe('c · d · son');
+    expect(plain('- a\n- b\n\n1. c\n2. d')).toBe('a · b · c · d');
+    expect(plain('> - a\n\nson')).toBe('a · son');
+    expect(plain('- a\n  - b\n\n  more\n- c')).toBe('a · b · more · c');
+    expect(plain('intro\n\n- a\n\n---\n\nson')).toBe('intro a · son');
+  });
+
+  test('one item stands alone, an empty one leaves no dot, and an item’s own paragraphs are one', () => {
+    expect(plain('- only')).toBe('only');
+    expect(plain('- a\n-\n- b')).toBe('a · b');
+    expect(plain('- a\n\n  more\n- b')).toBe('a more · b');
   });
 
   test('a mention stays as written', () => {

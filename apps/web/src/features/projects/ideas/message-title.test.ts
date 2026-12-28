@@ -32,7 +32,7 @@ describe('the title an idea takes from a message', () => {
       ideaTitleOfMessage('**Bold** `code` and [the doc](https://example.com)\nsecond line'),
     ).toBe('Bold code and the doc second line');
     expect(ideaTitleOfMessage('> quoted idea. rest')).toBe('quoted idea.');
-    expect(ideaTitleOfMessage('- one\n- two')).toBe('one two');
+    expect(ideaTitleOfMessage('- one\n- two')).toBe('one · two');
   });
 
   test('keeps a mention and Turkish and emoji as typed', () => {

@@ -520,29 +520,6 @@ export const refusalWords = (
   return more === null ? words : `${words} ${more}`;
 };
 
-/**
- * Why a move of `item` to another project was refused. An item that holds nothing is refused a move by a member only when it is
- * open and something open blocks it (D-378: the say stays where it is), so a `403` on one says who may there: its project's
- * lead, an owner or an admin, and with no lead (in no project too) the latter alone; a container's is its gates', and every
- * other refusal is described as any is.
- */
-export const moveRefusalWords = (
-  t: Translate,
-  describe: (failure: unknown) => string,
-  failure: unknown,
-  project: ProjectDetail,
-  item: SnapshotItem,
-  context?: LinksContext,
-): string =>
-  (context === undefined ? null : blockingLeadWords(t, failure, project, item, context)) ??
-  (isApiError(failure) && failure.code === 'FORBIDDEN' && !isContainer(project, item)
-    ? t(
-        project.leadId === null
-          ? 'projects.work.refused.blockedMoveNoLead'
-          : 'projects.work.refused.blockedMove',
-      )
-    : describe(failure));
-
 /** Why a delete of `item` was refused: a block's say in its own words (G2 design §3.5), else as any refusal is. */
 export const deleteRefusalWords = (
   t: Translate,

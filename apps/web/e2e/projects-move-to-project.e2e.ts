@@ -234,3 +234,74 @@ test.describe('an item deleted from its panel', () => {
     await expectGone();
   });
 });
+
+test.describe('a delete from the panel that the server does not answer as asked', () => {
+  const toasts = (page: Page): Locator => page.locator('[data-work-toasts] > div');
+
+  /** The panel open on the item, from the project's List or from My work. */
+  const openOn = async (
+    page: Page,
+    tenant: Tenant,
+    moving: Moving,
+    from: 'List' | 'My work',
+  ): Promise<void> => {
+    if (from === 'List') {
+      await page.goto(moving.made.path);
+      await projectReady(page, moving.name);
+      await itemRow(page, moving.title).getByText(moving.title).click();
+    } else {
+      await page.goto(`/w/${tenant.slug}/projects/mine`);
+      await shellReady(page);
+      await page.getByRole('main').getByText(moving.title, { exact: true }).last().click();
+    }
+    await expect(panelOf(page)).toBeVisible();
+  };
+
+  for (const from of ['List', 'My work'] as const)
+    test(`whose answer is lost says nothing of it failing once the item is gone, from the ${from}`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      const moving = await twoProjects(api, tenant);
+      await signIn();
+      await openOn(page, tenant, moving, from);
+      // The server deletes it; its answer never arrives.
+      await page.route('**/work-items/*', async (route) => {
+        if (route.request().method() !== 'DELETE') {
+          await route.fallback();
+          return;
+        }
+        await route.fetch();
+        await route.abort('failed');
+      });
+      await deleteOpen(page);
+      await expect(panelOf(page)).toHaveCount(0);
+      await expect(page.getByRole('main').getByText(moving.title, { exact: true })).toHaveCount(0);
+      await expect(toasts(page)).toHaveCount(0);
+    });
+
+  test('of an item somebody else has deleted meanwhile is said in one sentence', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const moving = await twoProjects(api, tenant);
+    await signIn();
+    await openOn(page, tenant, moving, 'List');
+    await page.route('**/work-items/*', async (route) => {
+      if (route.request().method() !== 'DELETE') {
+        await route.fallback();
+        return;
+      }
+      const item = new URL(route.request().url()).pathname;
+      await api('dogancan').del(item);
+      await route.continue();
+    });
+    await deleteOpen(page);
+    await expect(panelOf(page)).toHaveCount(0);
+    await expect(toasts(page)).toHaveText([/already gone/]);
+  });
+});

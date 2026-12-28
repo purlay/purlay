@@ -3410,6 +3410,11 @@ export const en = {
   'projects.panel.moveToProject.hasChildren':
     'An item that holds others moves to another project once they are out of it.',
   'projects.panel.moved': 'Moved to {project}, as {type} in {status}.',
+  'projects.panel.alreadyGone': 'That item was already gone, so there was nothing to delete.',
+  'projects.panel.deleteUnknown':
+    'No answer came, so it is not known whether the item was deleted. Check your connection and look in the project.',
+  'projects.panel.moveUnknown':
+    'No answer came, so it is not known whether the item moved to {project}. Check your connection and look there.',
   'projects.panel.children': 'Sub-items',
   'projects.panel.addChild': 'Add sub-item',
   'projects.panel.addChild.placeholder': 'Title of the sub-item',

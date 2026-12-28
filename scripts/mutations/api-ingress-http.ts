@@ -334,6 +334,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/deadline.integration.test.ts'],
   },
   {
+    id: 'deletion-taken-back-by-an-erased-owner',
+    why: 'a deletion is taken back as its owner erases their account, and the workspace returns to nobody (D-139 §6)',
+    file: 'apps/api/src/ingress/http/workspaces.ts',
+    find: '    // (D-139 §6), which ends the session: the workspace then never comes back to nobody.\n    await requireLiveSession(transaction, clock, sessionId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'directory-scim-media-exception-lost',
     why: 'Real SCIM JSON mutations must reach the same bounded native protocol handler.',
     file: 'apps/api/src/ingress/http/edge.ts',

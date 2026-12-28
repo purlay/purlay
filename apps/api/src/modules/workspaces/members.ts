@@ -24,7 +24,7 @@ import { keepAnOwner } from './owners';
 import type { Clock } from '../../platform/clock';
 import { recordAudit } from '../audit/audit';
 import { AppError } from '../../platform/errors';
-import type { WorkspaceContext } from '../../platform/tenancy';
+import { workspaceNotFound, type WorkspaceContext } from '../../platform/tenancy';
 import { asProfile, PROFILE_COLUMNS } from '../users/profile';
 import { guestAccessRecipients } from './guest-audience';
 import { requireWorkspaceCapabilityNow } from './provisioning/authority';
@@ -230,7 +230,9 @@ export const leaveWorkspace = async (
     .select(['role', 'access_kind'])
     .where('workspace_id', '=', context.workspaceId)
     .where('user_id', '=', context.userId)
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  // Removed at that moment, by somebody whose change came first: they are out, as they asked to be.
+  if (row === undefined) throw workspaceNotFound();
   if (row.role === 'owner')
     await keepAnOwner(executor, context.workspaceId, { leaving: [context.userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(

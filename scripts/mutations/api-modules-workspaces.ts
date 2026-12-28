@@ -1221,6 +1221,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/provisioning/source-offboarding.integration.test.ts'],
   },
   {
+    id: 'leaving-while-being-removed-fails',
+    why: 'somebody leaves as they are removed and is answered with a failure of the server',
+    file: 'apps/api/src/modules/workspaces/members.ts',
+    find: '    .executeTakeFirst();\n  // Removed at that moment',
+    replace: '    .executeTakeFirstOrThrow();\n  // Removed at that moment',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'me-answers-for-a-deleted-user',
     why: 'a deleted account still gets its profile and email from /api/me',
     file: WORKSPACES,

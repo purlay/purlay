@@ -530,12 +530,14 @@ export const cancelWorkspaceDeletion = async (
   workspaceId: string,
 ): Promise<void> => {
   const { database, clock, bus, log = NO_LOG } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
   const context = await requireDeletionMembership(database, userId, workspaceId);
-  const { memberIds } = await atomicallyOn(database)(
-    async (transaction) =>
-      await takeBackDeletion(transaction, clock, context, dependencies.workspaceChannels),
-  );
+  const { memberIds } = await atomicallyOn(database)(async (transaction) => {
+    // Held first, as `auth/person-locks.ts` orders it. The owner may erase their account while the deletion stands
+    // (D-139 §6), which ends the session: the workspace then never comes back to nobody.
+    await requireLiveSession(transaction, clock, sessionId);
+    return await takeBackDeletion(transaction, clock, context, dependencies.workspaceChannels);
+  });
   await publishAfterCommit(log, [
     [
       publication('WORKSPACE_UPDATED', () =>

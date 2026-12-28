@@ -264,7 +264,7 @@ describe('erasing the account (D-139 §5)', () => {
     await settle();
     const name = aSession().memberships[0]?.workspace.name ?? '';
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      `No other owner of these workspaces can sign in. Make somebody else an owner first: ${name}.`,
+      `No other owner can sign in to: ${name}. For each, first make somebody else an owner, remove the other members, or delete the workspace.`,
     );
   });
 

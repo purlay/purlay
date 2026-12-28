@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { installDom } from '../../testing/dom';
-import { expectFocusOn } from '../../testing/focus';
 import { focusAfterClosing } from './panel-focus';
 
 installDom();
@@ -74,7 +73,10 @@ test('a candidate that is not on screen is passed over for the one after it', as
 });
 
 /** Closes a panel whose item has no row on a page slow to draw, running `meanwhile` between two of its frames (#2131). */
-const closeSlowly = async (meanwhile: () => void): Promise<void> => {
+const closeSlowly = async (
+  meanwhile: () => void,
+  focusItem: (id: string) => void = () => undefined,
+): Promise<void> => {
   const waiting: FrameRequestCallback[] = [];
   globalThis.requestAnimationFrame = (callback): number => waiting.push(callback);
   const draw = async (): Promise<void> => {
@@ -87,7 +89,7 @@ const closeSlowly = async (meanwhile: () => void): Promise<void> => {
       <button id="elsewhere" type="button" />
     </div>,
   );
-  const closed = focusAfterClosing({ current: () => undefined }, ['gone']);
+  const closed = focusAfterClosing({ current: focusItem }, ['gone', 'parent']);
   await draw();
   await draw();
   meanwhile();
@@ -100,19 +102,43 @@ test('with no row to take it, the focus ends on the view’s tab stop', async ()
   expect(document.activeElement?.id).toBe('tab-stop');
 });
 
-test('steers no more once the address has changed: the person is on another view', async () => {
+/** The candidates asked for: none is on screen. */
+const askedAfter = async (meanwhile: () => void): Promise<readonly string[]> => {
+  const asked: string[] = [];
+  await closeSlowly(meanwhile, (id) => asked.push(id));
+  return asked;
+};
+
+const press = (event: Event): void => {
+  document.getElementById('elsewhere')?.dispatchEvent(event);
+};
+
+test('asks for no more rows once the address has changed, and leaves the focus off the body', async () => {
   const from = window.location.href;
-  await closeSlowly(() => {
+  const asked = await askedAfter(() => {
     window.history.pushState({}, '', '?view=board');
   });
-  expectFocusOn(document.body);
+  expect(asked).toEqual(['gone']);
+  expect(document.activeElement?.id).toBe('tab-stop');
   window.history.pushState({}, '', from);
 });
 
-for (const event of ['keydown', 'pointerdown'])
-  test(`steers no more once the person has gone on by a ${event}`, async () => {
-    await closeSlowly(() => {
-      document.getElementById('elsewhere')?.dispatchEvent(new Event(event, { bubbles: true }));
+for (const [what, event] of [
+  ['a key that acts', (): Event => new KeyboardEvent('keydown', { bubbles: true, key: 'j' })],
+  ['the pointer', (): Event => new Event('pointerdown', { bubbles: true })],
+] as const)
+  test(`asks for no more rows once the person has gone on by ${what}, and leaves the focus off the body`, async () => {
+    const asked = await askedAfter(() => {
+      press(event());
     });
-    expectFocusOn(document.body);
+    expect(asked).toEqual(['gone']);
+    expect(document.activeElement?.id).toBe('tab-stop');
+  });
+
+for (const key of ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'])
+  test(`a ${key} alone is not going on: the next row is still asked for`, async () => {
+    const asked = await askedAfter(() => {
+      press(new KeyboardEvent('keydown', { bubbles: true, key }));
+    });
+    expect(asked).toEqual(['gone', 'parent']);
   });

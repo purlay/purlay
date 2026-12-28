@@ -7,10 +7,12 @@
  * whose value was refused (`focusStays`).
  *
  * **A window that closes never leaves the focus on the page's body.** What opened it may have gone with what it was part of (a
- * picker the command palette took the focus from, a context menu): then it is what had the focus before that (#2543).
+ * picker the command palette took the focus from, a context menu): then it is what had the focus in the layer under it, or
+ * what holds that, and with all of it gone the page itself (#2543).
  */
 import { forgetWaiting, giveToWaiting } from './ask-for-focus';
 import { MAIN_ID, pageKeepsFocus } from './main';
+import { TOAST_STACK } from './toast-round';
 
 /** What a window knows as it closes, over where it was opened from. */
 interface Instead {
@@ -29,19 +31,44 @@ const homes = new WeakMap<Element, GoHome>();
 /** Still drawn, and gone in a moment with whatever had the focus in it. */
 const CLOSING_LAYER = ':is([role="menu"], [role="dialog"])[data-state="closed"]';
 
-/** More than the layers that are ever open over one another: a row, its menu's item, a picker's field, the field of the next. */
-const TRAIL_LENGTH = 8;
+/** What is a layer of its own over the page: a picker, a menu, a window, a panel, a stack of toasts. */
+const LAYER = `[data-radix-popper-content-wrapper], [role="menu"], [role="dialog"], [aria-modal="true"], [data-item-panel], [data-idea-panel], ${TOAST_STACK}`;
 
-/** What has had the focus, the latest last: where a window goes home when its opener has gone with what it was part of. */
-let trail: readonly HTMLElement[] = [];
+/** Where the focus last was in one layer: that element, then those round it that take the focus, up to the layer's own. */
+interface Place {
+  readonly layer: Element;
+  readonly homes: readonly HTMLElement[];
+}
+
+const placeOf = (target: HTMLElement): Place => {
+  const layer = target.closest(LAYER) ?? document.body;
+  const homes: HTMLElement[] = [];
+  let at: HTMLElement | null = target;
+  while (at !== null && at !== document.body && layer.contains(at)) {
+    homes.push(at);
+    at = at.parentElement?.closest<HTMLElement>('[tabindex]') ?? null;
+  }
+  return { layer, homes };
+};
+
+/**
+ * One place for each layer that has had the focus, the latest last: where a window goes home when its opener has gone with what
+ * it was part of. Moving about in a layer (arrows in a picker, Tab along a toolbar) takes that layer's place and no other's, so
+ * however far a person walks, what is under is still there.
+ */
+let trail: readonly Place[] = [];
 
 // Before anything asks: the trail is of what had the focus, and it cannot be read once that has gone. Not while prerendering.
 if (typeof document !== 'undefined')
   document.addEventListener(
     'focusin',
     ({ target }) => {
-      if (target instanceof HTMLElement)
-        trail = [...trail.filter((each) => each !== target), target].slice(-TRAIL_LENGTH);
+      if (!(target instanceof HTMLElement)) return;
+      const place = placeOf(target);
+      trail = [
+        ...trail.filter((each) => each.layer !== place.layer && each.layer.isConnected),
+        place,
+      ];
     },
     true,
   );
@@ -84,7 +111,7 @@ const takes = (home: HTMLElement): boolean => {
  * Gives the focus back once what opened over `active` closes; made as it is drawn, called as it closes. To `active` itself if it
  * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener. With nobody to give it to
  * (nothing had it, or the page itself), it goes to what came meanwhile and asked for it (`askForFocus`); where both have gone,
- * to what had the focus before them, on the same page. To none where the focus has gone on by itself. Opened from a dialog that
+ * to what had the focus in the layers under, on the same page, or the page itself. To none where the focus has gone on by itself. Opened from a dialog that
  * is closing, it goes where that dialog would have sent it: what was pressed there goes with it.
  */
 export const focusHome = (active: Element | null): GoHome => {
@@ -96,8 +123,8 @@ export const focusHome = (active: Element | null): GoHome => {
   const opener = openerOf(active);
   const places = opener === null || !(active instanceof HTMLElement) ? [] : [active, opener];
   // Where nothing had the focus because the person put it down, what had it before is not where they were.
-  const hadOne = opener !== null || trail.at(-1)?.isConnected === false;
-  const before = hadOne ? trail.toReversed() : [];
+  const hadOne = opener !== null || trail.at(-1)?.homes[0]?.isConnected === false;
+  const before = hadOne ? trail.toReversed().flatMap((place) => place.homes) : [];
   const address = window.location.pathname;
   const giveBack = (): boolean => places.some(takes);
   return ({ first, otherwise } = {}) => {
@@ -115,11 +142,12 @@ export const focusHome = (active: Element | null): GoHome => {
     }
     giveToWaiting();
     if (!isNowhere() || giveBack()) return true;
-    if (otherwise !== undefined) {
-      otherwise();
-      return true;
-    }
-    return window.location.pathname === address && before.some(takes);
+    // What it was told may find nothing to take it: then the layers under, on the same page.
+    otherwise?.();
+    if (!isNowhere() || (window.location.pathname === address && before.some(takes))) return true;
+    // All of it gone, or another page: the page itself rather than its body.
+    const main = hadOne ? document.getElementById(MAIN_ID) : null;
+    return main !== null && takes(main);
   };
 };
 
@@ -141,13 +169,24 @@ export const lateFocus = (): (() => boolean) => {
   };
 };
 
+/** Keys that do nothing by themselves: held for what is pressed with them, or a lock. */
+const MODIFIERS: ReadonlySet<string> = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Meta',
+  'CapsLock',
+]);
+
 /**
  * Asked as something that will move the focus in a moment is begun (a closed panel's row); answers whether the person has gone
- * on since: pressed a key or the pointer.
+ * on since: pressed the pointer, or a key that moves or acts.
  */
 export const personGoneOn = (): (() => boolean) => {
   let gone = false;
-  const go = (): void => {
+  const go = (event: Event): void => {
+    if (event instanceof KeyboardEvent && MODIFIERS.has(event.key)) return;
     gone = true;
     window.removeEventListener('keydown', go, true);
     window.removeEventListener('pointerdown', go, true);

@@ -7,6 +7,7 @@ import {
   DROP_HOOK_MS,
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
+  sql,
   type ClonedDatabase,
   type Executor,
 } from '@purlay/db';
@@ -22,6 +23,7 @@ import {
 } from '../../../testing/company-native-auth';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
 import { sessionFromHeaders } from '../../auth/sessions';
+import { eraseAccount } from '../../users/erasure';
 import { authorizeNative, exchangeNativeCode } from '../../auth/native-handoff';
 import { companySessionCookies } from '../../auth/company-sessions';
 import { lockWorkspaceProjectionScope } from '../provisioning/scope';
@@ -31,6 +33,7 @@ import {
   requireWorkspaceMembership,
   requireWorkspaceSecurityMembership,
 } from '../../../platform/tenancy';
+import { hookList } from '../../../platform/hooks';
 import { withinRequest } from '../../../platform/logging';
 import {
   readWorkspaceContentPermits,
@@ -43,6 +46,7 @@ import { unlinkCompanyIdentity } from '../identity/bindings';
 import { listCompanyConnections, createCompanyConnection } from '../identity/connections';
 import { OIDC_STUB_CREDENTIALS } from '../../../testing/oidc-stub';
 import { AppError } from '../../../platform/errors';
+import { aUserRow } from '../../../testing/users';
 import { blockWorkspaceAdmission } from '../provisioning/source-offboarding';
 import { tokenDigest } from '../../../platform/tokens';
 import { SCIM_CROSS_TENANT } from '../../../testing/cross-tenant';
@@ -151,6 +155,101 @@ const resourceId = async (response: Response): Promise<string> => {
     throw new Error(`Missing actual SCIM resource ${String(response.status)}`);
   return value.id;
 };
+
+/** Waits until so many wait for a lock; given up on before the test is, so its locks go. */
+const heldUp = async (waiting: number): Promise<void> => {
+  const deadline = performance.now() + 3_000;
+  for (;;) {
+    const { rows } = await sql<{ waiting: number }>`
+      select count(*)::int as waiting from pg_stat_activity
+       where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(
+      clone.db,
+    );
+    if ((rows[0]?.waiting ?? 0) >= waiting) return;
+    if (performance.now() > deadline) throw new Error('nobody waits');
+  }
+};
+
+describe('integration: a directory names somebody again while their account is erased', () => {
+  type World = Awaited<ReturnType<typeof setup>>;
+  interface Again {
+    readonly method: string;
+    readonly path: string;
+    /** What the directory is told once the account it knew is gone. */
+    readonly status: number;
+  }
+  /** Each leaves the account outside the workspace, known to the directory by the external id. */
+  const KNOWN: Readonly<Record<string, (f: World, external: string) => Promise<Again>>> = {
+    'turned off there before': async (f, external) => {
+      const id = await resourceId(await call(f, 'POST', 'Users', user(external)));
+      const inactive = { ...(user(external) as object), active: false };
+      expect((await call(f, 'PUT', `Users/${id}`, inactive)).status).toBe(200);
+      return { method: 'PUT', path: `Users/${id}`, status: 404 };
+    },
+    'linked to it and never admitted': async (f, external) => {
+      const { userId } = await aUserRow(clone.db, 'linked');
+      await clone.db
+        .insertInto('workspace_directory_identity_links')
+        .values({
+          workspace_id: f.configured.fixture.actor.context.workspaceId,
+          directory_id: f.directory.id,
+          user_id: userId,
+          external_id: external,
+          origin: 'company_link',
+          binding_reference: crypto.randomUUID(),
+          created_at: systemClock.now(),
+        })
+        .execute();
+      // Nobody is known by that name any more: an account of its own is made for it.
+      return { method: 'POST', path: 'Users', status: 201 };
+    },
+  };
+
+  test.each(Object.entries(KNOWN))('%s: the erased account is not let in', async (_how, known) => {
+    const f = await setup();
+    const external = crypto.randomUUID();
+    const again = await known(f, external);
+    const { user_id: userId } = await clone.db
+      .selectFrom('workspace_directory_identity_links')
+      .select('user_id')
+      .where('directory_id', '=', f.directory.id)
+      .where('external_id', '=', external)
+      .executeTakeFirstOrThrow();
+    const { username } = await clone.db
+      .selectFrom('users')
+      .select('username')
+      .where('id', '=', userId)
+      .executeTakeFirstOrThrow();
+    const { sessionId } = await aSession(clone.db, systemClock, userId);
+    const sent: Promise<unknown>[] = [];
+    await clone.db.transaction().execute(async (holding) => {
+      await holding.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
+      sent.push(
+        clone.db
+          .transaction()
+          .execute(
+            async (transaction) =>
+              await eraseAccount(
+                transaction,
+                systemClock,
+                { userId, sessionId },
+                username,
+                hookList(),
+              ),
+          ),
+      );
+      await heldUp(1);
+      sent.push(call(f, again.method, again.path, user(external)).then(({ status }) => status));
+      await heldUp(2);
+    });
+    const [, status] = await Promise.all(sent);
+    expect(status).toBe(again.status);
+    for (const table of ['workspace_members', 'workspace_access_sources'] as const)
+      expect(
+        await clone.db.selectFrom(table).select('id').where('user_id', '=', userId).execute(),
+      ).toEqual([]);
+  });
+});
 
 describe('integration: native directory provisioning', () => {
   test('a SCIM delete, and a directory turned off, each end a membership and tell the modules once, as provisioning (D-355)', async () => {

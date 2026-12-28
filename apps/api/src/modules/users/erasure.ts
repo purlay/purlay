@@ -19,7 +19,7 @@
  * that must not hold the transaction open, and whose failure must not undo the erasure (`AfterErasure`).
  */
 import { serializeServerAdministrators } from '../administration/changes';
-import { sql, type Transaction } from '@purlay/db';
+import { sql, type Database, type SelectQueryBuilder, type Transaction } from '@purlay/db';
 import { ERASED_USERNAME_PREFIX, ERASURE_SIGN_IN_MINUTES, type UserRole } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { CredentialCipher } from '../../platform/crypto';
@@ -120,9 +120,40 @@ interface Membership {
 const HOLDING_ATTEMPTS_MAX = 5;
 
 /**
- * Locks the person's workspaces by id and then their account, as `auth/person-locks.ts` orders them, and answers their
- * memberships as they are under the locks: read in a statement of their own, since the one that waited for a lock read them
- * as they were before it waited. With the account's row held nobody can put them into another workspace. One they came into
+ * The workspaces that know the person: those they are in, and those they were in or a company's directory named them to,
+ * which can let them in again and whose rows of theirs an erasure ends as well.
+ */
+const workspacesThatKnow = (
+  executor: Transaction,
+  userId: string,
+): SelectQueryBuilder<Database, 'workspaces', { id: string }> =>
+  executor
+    .selectFrom('workspaces')
+    .select('workspaces.id')
+    .where('workspaces.id', 'in', (query) =>
+      query
+        .selectFrom('workspace_members')
+        .select('workspace_id')
+        .where('user_id', '=', userId)
+        .union(
+          query
+            .selectFrom('workspace_admission_controls')
+            .select('workspace_id')
+            .where('user_id', '=', userId),
+        )
+        .union(
+          query
+            .selectFrom('workspace_directory_identity_links')
+            .select('workspace_id')
+            .where('user_id', '=', userId),
+        ),
+    )
+    .orderBy('workspaces.id');
+
+/**
+ * Locks the workspaces that know the person by id and then their account, as `auth/person-locks.ts` orders them, and answers
+ * their memberships as they are under the locks: read in a statement of their own, since the one that waited for a lock read
+ * them as they were before it waited. With the account's row held no other workspace can come to know them. One that did
  * while the locks were waited for is not held: the locks are let go and taken again with it, never one more out of order.
  * Nothing for an account that is erased already.
  */
@@ -132,14 +163,7 @@ const holdWorkspacesAndPerson = async (
 ): Promise<readonly Membership[] | undefined> => {
   await sql`savepoint before_the_workspaces`.execute(executor);
   for (let attempt = 0; attempt < HOLDING_ATTEMPTS_MAX; attempt += 1) {
-    const held = await executor
-      .selectFrom('workspace_members')
-      .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-      .select('workspaces.id')
-      .where('workspace_members.user_id', '=', userId)
-      .orderBy('workspaces.id')
-      .forUpdate(['workspaces'])
-      .execute();
+    const held = await workspacesThatKnow(executor, userId).forUpdate(['workspaces']).execute();
     const person = await executor
       .selectFrom('users')
       .select('id')
@@ -148,15 +172,16 @@ const holdWorkspacesAndPerson = async (
       .forUpdate()
       .executeTakeFirst();
     if (person === undefined) return undefined;
-    const memberships = await executor
-      .selectFrom('workspace_members')
-      .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-      .select(['workspaces.id', 'workspaces.deleted_at', 'workspace_members.role'])
-      .where('workspace_members.user_id', '=', userId)
-      .orderBy('workspaces.id')
-      .execute();
+    const known = await workspacesThatKnow(executor, userId).execute();
     const heldIds = new Set(held.map((workspace) => workspace.id));
-    if (memberships.every((membership) => heldIds.has(membership.id))) return memberships;
+    if (known.every((workspace) => heldIds.has(workspace.id)))
+      return await executor
+        .selectFrom('workspace_members')
+        .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
+        .select(['workspaces.id', 'workspaces.deleted_at', 'workspace_members.role'])
+        .where('workspace_members.user_id', '=', userId)
+        .orderBy('workspaces.id')
+        .execute();
     await sql`rollback to savepoint before_the_workspaces`.execute(executor);
   }
   // Nothing is changed, and it may be asked again.

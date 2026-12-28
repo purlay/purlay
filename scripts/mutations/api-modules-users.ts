@@ -12,10 +12,28 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/connections.integration.test.ts'],
   },
   {
+    id: 'erasure-does-not-hold-a-directory-s-workspaces',
+    why: 'a company’s directory puts an account into its workspace after the account is erased (D-139 §5)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: ".selectFrom('workspace_directory_identity_links')\n            .select('workspace_id')\n            .where('user_id', '=', userId)",
+    replace:
+      ".selectFrom('workspace_directory_identity_links')\n            .select('workspace_id')\n            .where('user_id', 'is', null)",
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
+    id: 'erasure-does-not-hold-the-workspaces-once-left',
+    why: 'letting somebody back in beside the erasure of their account is answered as a fault (D-139 §5)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: ".selectFrom('workspace_admission_controls')\n            .select('workspace_id')\n            .where('user_id', '=', userId)",
+    replace:
+      ".selectFrom('workspace_admission_controls')\n            .select('workspace_id')\n            .where('user_id', 'is', null)",
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'erasure-does-not-wait-for-the-workspaces',
     why: 'an account made an owner at that moment is erased by the role it had before, and the workspace is left without one (D-139 §6)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: "      .forUpdate(['workspaces'])\n",
+    find: ".forUpdate(['workspaces'])",
     replace: '',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
@@ -31,8 +49,8 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-holds-no-workspace-joined-meanwhile',
     why: 'an account put into another workspace while its erasure waits is erased without that workspace held, and an owner leaving there is answered as a fault',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: 'if (memberships.every((membership) => heldIds.has(membership.id))) return memberships;',
-    replace: 'if (heldIds.size >= 0) return memberships;',
+    find: 'if (known.every((workspace) => heldIds.has(workspace.id)))',
+    replace: 'if (heldIds.size >= 0)',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {

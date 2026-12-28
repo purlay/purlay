@@ -51,6 +51,7 @@ import { inviteCookie } from '../../platform/cookies';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
 import type { Outbox } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
+import { requireLiveSession } from '../../modules/auth/sessions';
 import { requireSession, requireIndependentSession } from './session';
 import { queryOf, validated } from './validate';
 import type { WorkspaceDependencies, MemberWriteDependencies } from './workspaces';
@@ -230,20 +231,20 @@ export const joinByInvitation = async (
   request: Request,
   body: unknown,
 ): Promise<Membership> => {
-  const { userId } = await requireIndependentSession(auth, request);
+  const { userId, sessionId } = await requireIndependentSession(auth, request);
   const { token } = validated(InvitationTokenRequest, body);
-  const { membership, memberIds } = await atomicallyOn(database)(
-    async (transaction) =>
-      await acceptInvitation(
-        transaction,
-        clock,
-        userId,
-        token,
-        effectiveModules,
-        workspaceChannels,
-        guestAccessReady,
-      ),
-  );
+  const { membership, memberIds } = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await acceptInvitation(
+      transaction,
+      clock,
+      userId,
+      token,
+      effectiveModules,
+      workspaceChannels,
+      guestAccessReady,
+    );
+  });
   await publishAfterCommit(log, [
     [
       publication('WORKSPACE_UPDATED', () =>

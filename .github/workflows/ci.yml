@@ -985,6 +985,11 @@ jobs:
         with:
           webkit-loads: 'true'
 
+      # A page of this engine has stood still and died with no reason given (#2162). Printed and kept only when the leg fails.
+      - name: the browser's processes are watched
+        if: steps.proof.outputs.reused != 'true'
+        run: bun run ci:browser-processes watch apps/web/coverage/webkit-processes.txt
+
       - name: the browser tests on WebKit
         if: steps.proof.outputs.reused != 'true'
         # Give each WebKit worker its own browser server and seeded database.
@@ -1007,6 +1012,12 @@ jobs:
         if: failure() && steps.proof.outputs.reused != 'true'
         run: bun run db:slow
 
+      - name: what ended the browser's processes
+        if: failure() && steps.proof.outputs.reused != 'true'
+        # Should it hang, the report after it is still kept.
+        timeout-minutes: 2
+        run: bun run ci:browser-processes report
+
       - name: keep the report
         if: failure() && steps.proof.outputs.reused != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1016,6 +1027,7 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
             apps/web/coverage/webkit-navigation.jsonl
+            apps/web/coverage/webkit-processes.txt
           retention-days: 7
 
       - name: stop the browser server

@@ -27,6 +27,7 @@
     "build:web": "bun run --cwd apps/web build",
     "build:web:mapped": "PURLAY_SOURCEMAP=1 bun run build:web",
     "check:branch": "./scripts/check-branch.sh",
+    "ci:browser-processes": "./scripts/browser-processes.sh",
     "ci:changes": "bun run scripts/ci-changes.ts",
     "ci:cost": "bun run scripts/ci-cost.ts",
     "ci:latency-reference": "bun run scripts/ci-latency-reference.ts",

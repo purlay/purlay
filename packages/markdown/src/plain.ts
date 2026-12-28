@@ -3,7 +3,7 @@
  * pins and the open questions draw an excerpt, and an excerpt is what a reader sees — a code span by
  * its contents, a link by its label, emphasis without its marks — never the backticks and asterisks
  * that were typed. It is read from the same tree the feed draws, so the two cannot disagree on what a
- * message says.
+ * message says. A list's items are set apart by a dot, which is the excerpt's own: the feed says it with a line.
  */
 import { parseMarkdown } from './parse';
 import type { Block, Inline, MessageTree } from './tree';
@@ -29,30 +29,65 @@ const spell = (nodes: readonly Inline[]): string =>
     })
     .join('');
 
-const words = (blocks: readonly Block[]): string[] =>
-  blocks.flatMap((block): string[] => {
-    switch (block.type) {
-      case 'paragraph':
-      case 'heading':
-        return [spell(block.children)];
-      case 'code':
-        return [block.value];
-      case 'blockquote':
-        return words(block.children);
-      case 'list':
-        return block.children.flatMap((item) => words(item.children));
-      case 'table':
-        return block.children.flatMap((row) => row.children.map((cell) => spell(cell.children)));
-      case 'thematicBreak':
-        return [];
-    }
-  });
+/** Between two items of a list, and after its last: on one line nothing else says where one ends (#2352). */
+const AFTER_AN_ITEM = ' · ';
+
+type Item = Extract<Block, { type: 'list' }>['children'][number];
+
+const textOf = (block: Block): string => {
+  switch (block.type) {
+    case 'paragraph':
+    case 'heading':
+      return spell(block.children);
+    case 'code':
+      return block.value;
+    case 'blockquote':
+      return lineOf(block.children);
+    case 'list':
+      return block.children
+        .map(itemText)
+        .filter((text) => text.trim() !== '')
+        .join(AFTER_AN_ITEM);
+    case 'table':
+      return block.children
+        .flatMap((row) => row.children.map((cell) => spell(cell.children)))
+        .join(' ');
+    case 'thematicBreak':
+      return '';
+  }
+};
+
+const endsWithAnItem = (block: Block): boolean => {
+  if (block.type === 'list') return true;
+  const last = block.type === 'blockquote' ? block.children.at(-1) : undefined;
+  return last !== undefined && endsWithAnItem(last);
+};
+
+/** The blocks that have words, in reading order: a dot after a list, a space after anything else. */
+const lineOf = (
+  blocks: readonly Block[],
+  beforeAList: typeof AFTER_AN_ITEM | ' ' = ' ',
+): string => {
+  let line = '';
+  let afterAnItem = false;
+  for (const block of blocks) {
+    const text = textOf(block);
+    if (text.trim() === '') continue;
+    const between = afterAnItem ? AFTER_AN_ITEM : block.type === 'list' ? beforeAList : ' ';
+    line += line === '' ? text : between + text;
+    afterAnItem = endsWithAnItem(block);
+  }
+  return line;
+};
+
+/** An item's own words and those of a list inside it, whose items are each their own. */
+const itemText = (item: Item): string => lineOf(item.children, AFTER_AN_ITEM);
 
 /** One line: every run of white space, line breaks included, is one space. */
 const oneLine = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
 /** The tree's text, in reading order, on one line. */
-export const plainText = (tree: MessageTree): string => oneLine(words(tree.children).join(' '));
+export const plainText = (tree: MessageTree): string => oneLine(lineOf(tree.children));
 
 /**
  * A message's content as an excerpt. Past the parser's bounds the feed shows a message as typed, and

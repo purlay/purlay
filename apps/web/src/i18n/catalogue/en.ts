@@ -3441,6 +3441,10 @@ export const en = {
   'projects.panel.description.notSavedKept':
     'The description wasn’t saved. Your text is kept here; save it again.',
   'projects.panel.description.otherKept': 'Your other text for the description is kept here.',
+  'projects.panel.description.changedElsewhere':
+    'The description changed while you were editing. Showing the latest.',
+  'projects.panel.description.elsewhereKept': 'The description from before yours is kept here.',
+  'projects.panel.description.useElsewhere': 'Use this one',
   'projects.panel.description.refusedKept':
     'You can’t change this description any more. Your text is kept here.',
   'projects.panel.description.offerWords': '“{words}”',

@@ -132,6 +132,19 @@ export const useDescriptionToasts = ({
       ? t('projects.panel.description.offerEmpty')
       : t('projects.panel.description.offerWords', { words });
   };
+  /** What a text gave way to; an item the person changed last themselves does not say whose its description is (#2589). */
+  const offerMessage = (text: UnsavedText, by: User | undefined): string => {
+    if (text.theirs === null) return t('projects.panel.description.otherKept');
+    if (holdsTheOneBefore(text)) return t('projects.panel.description.elsewhereKept');
+    if (text.theirs.updatedBy === userId) return t('projects.panel.description.changedElsewhere');
+    return t('projects.panel.conflict', {
+      name: by?.displayName ?? t('projects.comments.former'),
+      fields: t('projects.work.field.description'),
+    });
+  };
+  /** The person's own is in the field by then, and what is held is the text from before it. */
+  const holdsTheOneBefore = ({ theirs, aside }: UnsavedText): boolean =>
+    aside && theirs?.updatedBy === userId;
   const kept = ({ id, written }: UnsavedText, message: string, failure?: unknown): void => {
     showTheirs({
       tone: 'error',
@@ -164,23 +177,22 @@ export const useDescriptionToasts = ({
     },
     offer: (text, use, close): void => {
       const { id, theirs } = text;
-      const by = people.find((person) => person.id === theirs?.updatedBy);
+      const by =
+        theirs?.updatedBy === userId
+          ? undefined
+          : people.find((person) => person.id === theirs?.updatedBy);
       offer(
         id,
         {
           title: itemName,
-          message:
-            theirs === null
-              ? t('projects.panel.description.otherKept')
-              : t('projects.panel.conflict', {
-                  name: by?.displayName ?? t('projects.comments.former'),
-                  fields: t('projects.work.field.description'),
-                }),
+          message: offerMessage(text, by),
           detail: beginning(text),
           ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
           // The only place the text is now, so no time takes it away.
           closeLabel: t('common.close'),
-          actionLabel: t('projects.panel.useMine'),
+          actionLabel: holdsTheOneBefore(text)
+            ? t('projects.panel.description.useElsewhere')
+            : t('projects.panel.useMine'),
         },
         use,
         close,

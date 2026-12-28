@@ -58,6 +58,15 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    forgets it. A session that ends by itself does not: while nobody is signed in nothing on the page shows or offers it, and
    the same person signing in again on that page finds it, in the field or in its toast.
 
+   **A save whose answer was lost** (#2589) may have landed or not. The record remembers its text until the item, read later than
+   the one it was sent against, tells. If the item holds it, it is the person's own save: what they write or choose next goes
+   after it, nobody is asked, and Use mine offers it as any text of theirs that was saved. If the item holds something else, it
+   is not there, and stays in the field or in its offer.
+
+   **Whose a description is, the server does not say**: an item names who changed it last. When that is somebody else, the offer
+   names them. When it is the person themselves, the description is one they saved in another tab, or somebody else's from
+   before their change of another field; so nobody is named, and Use mine leaves it offered, under Use this one: the person's own is in the field by then.
+
    **When a kept text goes** (#2554). Leaving the field or closing its panel saves the field's text and takes nothing away.
 
    | Kept text | Save pressed, once it lands | Use mine on another | Use mine on it | Close | The server has its words |

@@ -3370,6 +3370,10 @@ export const tr = {
   'projects.panel.description.notSavedKept':
     'Açıklama kaydedilmedi. Yazdığınız metin burada tutuluyor; yeniden kaydedin.',
   'projects.panel.description.otherKept': 'Açıklama için yazdığınız öteki metin burada tutuluyor.',
+  'projects.panel.description.changedElsewhere':
+    'Siz düzenlerken açıklama değişti. Güncel hâli gösteriliyor.',
+  'projects.panel.description.elsewhereKept': 'Sizinkinden önceki açıklama burada tutuluyor.',
+  'projects.panel.description.useElsewhere': 'Bunu kullan',
   'projects.panel.description.refusedKept':
     'Bu açıklamayı artık değiştiremezsiniz. Yazdığınız metin burada tutuluyor.',
   'projects.panel.description.offerWords': '“{words}”',

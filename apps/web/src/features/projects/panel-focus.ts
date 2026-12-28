@@ -50,8 +50,9 @@ let lastClose = 0;
 /**
  * Makes sure focus is somewhere once the panel is closed: the screen gives it to the item's row; when that row is not on
  * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
- * stop. Called as the panel closes, while it is still drawn: one opened since (Back) keeps the focus it took, and when that one
- * closes too before this has ended, on a page slow to draw a frame, the focus is that close's to place and this one stops.
+ * stop. One who has gone on is not steered to another row. Called as the panel closes, while it is still drawn: one opened
+ * since (Back) keeps the focus it took, and when that one closes too before this has ended, on a page slow to draw a frame, the
+ * focus is that close's to place and this one stops.
  */
 export const focusAfterClosing = async (
   focusItem: WorkActions['focusItem'],
@@ -69,7 +70,8 @@ export const focusAfterClosing = async (
   const address = window.location.href;
   const wasLeft = (): boolean => goneOn() || window.location.href !== address;
   for (const candidate of candidates) {
-    if (!focusLost() || wasLeft()) return;
+    if (!focusLost()) return;
+    if (wasLeft()) break;
     // Drawn now, not when React next draws: were the two frames to pass before that, this candidate would look absent, the next
     // would be asked too, and the last one asked would keep the focus.
     flushSync(() => {
@@ -77,5 +79,6 @@ export const focusAfterClosing = async (
     });
     await frame();
   }
-  if (focusLost() && !wasLeft()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
+  // Gone on or not, the focus is not left on the page's body: with nothing else holding it, the view takes it.
+  if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
 };

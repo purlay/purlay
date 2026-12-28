@@ -142,6 +142,22 @@ test.describe('the palette over an open picker (#2543)', () => {
       await overAndBack(page, control);
     });
 
+  test('over the due date after a walk through its days by the arrows: the focus is still back on its control', async ({
+    newcomer,
+  }) => {
+    const { page } = await aProject(newcomer, DESK);
+    await itemRow(page, 'Raf sistemi').focus();
+    await page.keyboard.press('Enter');
+    const control = panelOf(page).getByRole('button', { name: /^Due:/, includeHidden: true });
+    await control.focus();
+    await page.keyboard.press('Enter');
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+    await expect(control).not.toBeFocused();
+    // More stops than any number kept of them: it is the layers that are kept, not the steps.
+    for (let day = 0; day < 9; day += 1) await page.keyboard.press('ArrowRight');
+    await overAndBack(page, control);
+  });
+
   for (const { opened, through, size } of [
     { opened: 'Assignee', through: 'its button', size: DESK },
     { opened: 'Due date', through: 'its button', size: DESK },
@@ -174,6 +190,15 @@ test.describe('the palette over an open picker (#2543)', () => {
 });
 
 test.describe('a window opened from a menu that leaves no button (#2543)', () => {
+  /** Presses `key` until `target` has the focus: the way there is the keyboard's own, as a person's is. */
+  const walkTo = async (page: Page, key: 'Tab' | 'ArrowDown', target: Locator): Promise<void> => {
+    for (let step = 0; step < 20; step += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press(key);
+    }
+    await expect(target).toBeFocused();
+  };
+
   for (const by of ['press', 'keyboard'] as const)
     test(`Forward from a message’s menu, by the ${by}: Escape does not leave the focus on the page’s body`, async ({
       newcomer,
@@ -197,9 +222,10 @@ test.describe('a window opened from a menu that leaves no button (#2543)', () =>
         await more.click();
         await forward.click();
       } else {
-        await more.focus();
+        await message.focus();
+        await walkTo(page, 'Tab', more);
         await page.keyboard.press('Enter');
-        await forward.focus();
+        await walkTo(page, 'ArrowDown', forward);
         await page.keyboard.press('Enter');
       }
       const dialog = page.getByRole('dialog');

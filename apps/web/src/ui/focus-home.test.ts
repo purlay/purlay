@@ -104,7 +104,7 @@ describe('focusHome', () => {
 });
 
 describe('a home that has gone by the time a window closes (#2543)', () => {
-  const page = `<main id="${MAIN_ID}" tabindex="-1"></main><button id="control"></button><div id="picker"><input id="field" /></div>`;
+  const page = `<main id="${MAIN_ID}" tabindex="-1"></main><button id="control"></button><div id="picker" role="dialog" data-state="open"><input id="field" /><input id="day" /><input id="next-day" /></div>`;
 
   test('gives way to what had the focus before it: the picker’s button, the row a menu was asked on', () => {
     document.body.innerHTML = page;
@@ -126,6 +126,40 @@ describe('a home that has gone by the time a window closes (#2543)', () => {
     expectFocusOn(byId('control'));
   });
 
+  test('is still there however far the person walked in the layer over it', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    for (let turn = 0; turn < 20; turn += 1)
+      for (const id of ['field', 'day', 'next-day']) byId(id).focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('control'));
+  });
+
+  test('is what holds the control where that has gone too: the row of a message’s own button', () => {
+    document.body.innerHTML = `<main id="" tabindex="-1"><article id="row" tabindex="0"><button id="more"></button></article></main>
+      <div role="menu"><div role="menuitem" tabindex="-1" id="forward"></div></div>`;
+    byId('row').focus();
+    byId('more').focus();
+    byId('forward').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('forward').closest('[role="menu"]')?.remove();
+    byId('more').remove();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('row'));
+  });
+
+  test('is looked for after what the window was told to do, where that found nothing', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    expect(goHome({ otherwise: () => undefined })).toBe(true);
+    expectFocusOn(byId('control'));
+  });
+
   test('is not looked for where the person had put the focus down, nor on another page', () => {
     document.body.innerHTML = page;
     byId('control').focus();
@@ -137,7 +171,9 @@ describe('a home that has gone by the time a window closes (#2543)', () => {
     byId('picker').remove();
     const from = window.location.pathname;
     window.history.pushState({}, '', '/elsewhere');
-    expect(goHome()).toBe(false);
+    // The page's own area there, never its body.
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId(MAIN_ID));
     window.history.pushState({}, '', from);
   });
 

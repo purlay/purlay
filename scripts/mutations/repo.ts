@@ -341,6 +341,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/ci-images.test.ts'],
   },
   {
+    id: 'development-store-is-a-tag-alone',
+    why: 'the store developed against is whatever its tag names that day, and no longer the image the installations run (#2299)',
+    file: 'docker-compose.yml',
+    find: 'dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013',
+    replace: 'dxflrs/garage:v2.6.0',
+    tests: ['scripts/environment.test.ts'],
+  },
+  {
     id: 'docs-backup-cron-line-names-the-flat-layout',
     why: 'the documented nightly line looks for scripts/backup.sh in the deployment root, which a deploy replaced with releases/<commit>, and it fails only in a log nobody reads',
     file: 'docs/CONFIG.md',

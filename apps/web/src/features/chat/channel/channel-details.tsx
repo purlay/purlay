@@ -14,7 +14,6 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  CHANNEL_NAME_MAX,
   type Channel,
   type ChannelMember,
   type UpdateChannelRequest,
@@ -48,7 +47,7 @@ import { OutgoingWebhooks } from './outgoing-webhooks';
 import { IncomingWebhooks } from './incoming-webhooks';
 import { ChannelRetentionSection } from './channel-retention';
 import { CHANNEL_NAME, finishedChannelName } from './channel-name';
-import { typeChannelName } from './name-field';
+import { useChannelNameTyping } from './name-field';
 import { useLeaveRefusal } from './leave';
 import { useMayAddPeople } from './may-add-people';
 import { LEVELS, useChooseLevel } from './notification-level-menu';
@@ -77,6 +76,10 @@ const NameAndTopic = ({ channel }: { readonly channel: Channel }): React.JSX.Ele
   } | null>(null);
   const [state, setState] = useState<'idle' | 'busy' | 'saved'>('idle');
   const name = editedName ?? channel.name ?? '';
+  const nameTyping = useChannelNameTyping(name, (typed) => {
+    setName(typed);
+    setState('idle');
+  });
   const topic = editedTopic ?? channel.topic ?? '';
   const wanted: UpdateChannelRequest = {
     ...(editedName === null ? {} : { name: finishedChannelName(editedName) }),
@@ -137,14 +140,10 @@ const NameAndTopic = ({ channel }: { readonly channel: Channel }): React.JSX.Ele
         label={t('details.name')}
         hint={t('newChannel.nameHint')}
         value={name}
-        maxLength={CHANNEL_NAME_MAX}
         autoComplete="off"
         spellCheck={false}
         {...(problem?.field === 'name' ? { error: problem.message } : {})}
-        onChange={(event) => {
-          typeChannelName(event.target, setName);
-          setState('idle');
-        }}
+        {...nameTyping}
       />
       <TextField
         label={t('details.topic')}

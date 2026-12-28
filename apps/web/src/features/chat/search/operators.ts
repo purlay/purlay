@@ -24,6 +24,7 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { dayAfter } from '../../../lib/time';
+import { toChannelName } from '../channel/channel-name';
 import { fold } from '../composer/mention-suggest';
 
 const OPERATOR_KEYS = ['in', 'from', 'has', 'is', 'repo', 'before', 'after', 'on'] as const;
@@ -120,9 +121,12 @@ const channelNamed = (value: string, channels: readonly Channel[]): Channel | un
     );
   }
   const name = value.startsWith('#') ? value.slice(1) : value;
-  return channels.find(
+  const alike = channels.filter(
     (channel) => channel.type !== 'direct_message' && named(name, channel.name ?? ''),
   );
+  // `calisma` and `çalışma` are two channels (#2352): the one spelled as asked, or the first that either spelling finds.
+  const spelled = toChannelName(name);
+  return alike.find((channel) => toChannelName(channel.name ?? '') === spelled) ?? alike[0];
 };
 
 const personNamed = (value: string, directory: Directory): string | undefined => {

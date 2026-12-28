@@ -3,10 +3,10 @@
  * header without a reload, leaving takes the channel off every tab of the person who left, and
  * somebody looking at a channel an admin archives is told so.
  */
-import { expect, test } from './fixtures';
-import { navLink, openNav, wallClock } from './support';
+import { expect, test, workspaceFor } from './fixtures';
+import { navLink, openNav, shellReady, skipReleaseNotes, wallClock } from './support';
 import type { ChannelList } from '@purlay/types';
-import type { Request } from '@playwright/test';
+import type { Locator, Request } from '@playwright/test';
 
 test('a rename shows in another person’s sidebar and header; leaving takes it off both of the leaver’s tabs @look', async ({
   page,
@@ -62,6 +62,75 @@ test('a rename shows in another person’s sidebar and header; leaving takes it 
   ).toHaveCount(0);
   // Alice is still in it.
   await expect(await navLink(alice, renamed)).toBeVisible();
+});
+
+test('a channel is made, found by either spelling, renamed and opened by its link under its Turkish name', async ({
+  newcomer,
+}) => {
+  const owner = await newcomer('turkish-owner');
+  const colleague = await newcomer('turkish-colleague');
+  const workspace = await workspaceFor(owner, colleague);
+  const page = await owner.page();
+  await skipReleaseNotes(page.context());
+  await page.goto(`/w/${workspace.slug}`);
+
+  await (await openNav(page)).getByRole('button', { name: 'New channel' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New channel' });
+  const name = dialog.getByLabel('Name', { exact: true });
+  await name.pressSequentially('Çalışma İzleri');
+  await expect(name).toHaveValue('çalışma-izleri');
+  await dialog.getByRole('button', { name: 'Create channel' }).click();
+  const heading = (channel: string): Locator =>
+    page.getByRole('heading', { level: 1, name: channel, exact: true });
+  await expect(heading('çalışma-izleri')).toBeVisible();
+  const link = page.url();
+
+  for (const spelling of ['calisma', 'ÇALIŞMA']) {
+    await page.goto(`/w/${workspace.slug}/inbox`);
+    await shellReady(page);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.getByRole('combobox').fill(spelling);
+    await palette
+      .getByRole('option', { name: /çalışma-izleri/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(link);
+  }
+
+  // Search narrowed to it by its name, in either spelling.
+  const channel = new URL(link).pathname.split('/').at(-1) ?? '';
+  await owner.api.say(channel, 'Yayın planı hazır');
+  for (const spelling of ['çalışma-izleri', 'calisma-izleri']) {
+    await page.goto(`/w/${workspace.slug}/search`);
+    const words = page.getByRole('searchbox', { name: 'Search messages' });
+    await words.fill(`in:#${spelling} planı`);
+    await words.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`in=${channel}`));
+    await expect(page.getByRole('main').getByText('Yayın planı hazır')).toBeVisible();
+  }
+
+  // The same name in capitals is the same name, letter by letter, and the server refuses it.
+  await page.goto(link);
+  await (await openNav(page)).getByRole('button', { name: 'New channel' }).click();
+  await name.pressSequentially('ÇALIŞMA İZLERİ');
+  await expect(name).toHaveValue('çalışma-izleri');
+  await dialog.getByRole('button', { name: 'Create channel' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('already exists');
+  await page.goto(link);
+
+  await heading('çalışma-izleri').getByRole('button', { name: 'çalışma-izleri' }).click();
+  const details = page.getByRole('dialog');
+  await details.getByLabel('Name', { exact: true }).fill('Ürün Görüşleri');
+  await details.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(details.getByText('Saved.')).toBeVisible();
+
+  const theirs = await colleague.page();
+  await skipReleaseNotes(theirs.context());
+  await theirs.goto(link);
+  await expect(
+    theirs.getByRole('heading', { level: 1, name: 'ürün-görüşleri', exact: true }),
+  ).toBeVisible();
 });
 
 test('somebody looking at a channel an admin archives is told it was archived', async ({

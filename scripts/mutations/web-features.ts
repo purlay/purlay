@@ -2218,6 +2218,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/search/search-screen.test.tsx'],
   },
   {
+    id: 'search-channel-of-the-other-spelling',
+    why: 'in:#calisma searches #çalışma where both are, whichever the list holds first',
+    file: 'apps/web/src/features/chat/search/operators.ts',
+    find: "  return alike.find((channel) => toChannelName(channel.name ?? '') === spelled) ?? alike[0];",
+    replace: '  return alike[0];',
+    tests: ['apps/web/src/features/chat/search/operators.test.ts'],
+  },
+  {
     id: 'search-field-not-reset-by-the-address',
     why: 'Back to an earlier search shows its results under the later words still in the field',
     file: 'apps/web/src/features/chat/search/search-screen.tsx',

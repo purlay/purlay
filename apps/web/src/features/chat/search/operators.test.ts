@@ -147,6 +147,19 @@ describe('what a line sets', () => {
     expect(lift('in:@alice').channelId).toBeNull();
   });
 
+  test('of two channels that differ only in their Turkish letters, the one spelled as asked; either spelling finds one alone', () => {
+    const plain = aChannel('00000000-0000-4000-8000-0000000000f4', 'calisma');
+    const turkish = aChannel('00000000-0000-4000-8000-0000000000f5', 'çalışma');
+    const found = (text: string, ...channels: Channel[]): string | null =>
+      liftOperators(text, NOTHING, { ...directory(), channels }).channelId;
+    expect(found('in:#çalışma', plain, turkish)).toBe(turkish.id);
+    expect(found('in:#Çalışma', plain, turkish)).toBe(turkish.id);
+    expect(found('in:#ÇALIŞMA', plain, turkish)).toBe(turkish.id);
+    expect(found('in:#calisma', turkish, plain)).toBe(plain.id);
+    expect(found('in:#calisma', turkish)).toBe(turkish.id);
+    expect(found('in:#çalışma', plain)).toBe(plain.id);
+  });
+
   test('a person by username, with or without @, any case and marks; me is whoever is signed in', () => {
     expect(lift('from:BOB').authorId).toBe(IDS.bob);
     expect(lift('from:@gul').authorId).toBe(GÜL.id);

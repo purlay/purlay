@@ -22,9 +22,8 @@ import { focusStays } from '../../../ui/focus-home';
 import { fieldFocusFor } from '../../../ui/main';
 import { TextField } from '../../../ui/text-field';
 import { useWorkspace } from '../../shell/workspace';
-import { CHANNEL_NAME_MAX } from '@purlay/types';
 import { CHANNEL_NAME, finishedChannelName } from '../channel/channel-name';
-import { typeChannelName } from '../channel/name-field';
+import { useChannelNameTyping } from '../channel/name-field';
 import { Checkbox } from '../../../ui/checkbox';
 
 interface Problem {
@@ -46,6 +45,7 @@ export const NewChannelDialog = ({
   const { navigate } = useRoute();
   const formId = useId();
   const [name, setName] = useState('');
+  const nameTyping = useChannelNameTyping(name, setName);
   const [topic, setTopic] = useState('');
   const [secret, setSecret] = useState(false);
   const privateHint = useId();
@@ -136,14 +136,11 @@ export const NewChannelDialog = ({
           label={t('newChannel.name')}
           hint={t('newChannel.nameHint')}
           value={name}
-          maxLength={CHANNEL_NAME_MAX}
           required
           autoComplete="off"
           spellCheck={false}
           {...(problem?.field === 'name' ? { error: problem.message } : {})}
-          onChange={(event) => {
-            typeChannelName(event.target, setName);
-          }}
+          {...nameTyping}
         />
         <TextField
           label={t('newChannel.topic')}

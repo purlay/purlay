@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-import { act, waitFor, within } from '@testing-library/react';
-import type { ServerUser } from '@purlay/types';
+import { describe, expect, spyOn, test } from 'bun:test';
+import { act, waitFor, within, type BoundFunctions, type queries } from '@testing-library/react';
+import type { ServerUser, ServerUserDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { aSession } from '../../testing/fixtures';
@@ -328,6 +328,103 @@ describe('server account operations', () => {
       view.unmount();
     },
   );
+  test('suspending says first which workspaces it leaves without an owner, and waits for that', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const view = await renderAdministration('users', (call) => {
+      if (call.method !== 'GET') return undefined;
+      if (call.path.startsWith('/api/server/users?'))
+        return adminJson({ data: [account], nextCursor: null });
+      if (call.path.startsWith(`/api/server/users/${account.id}`))
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      return undefined;
+    });
+    const detail = (soleOwnerships: ServerUserDetail['soleOwnerships']): Response =>
+      adminJson({
+        user: account,
+        memberships: [],
+        nextCursor: null,
+        activeSessions: 1,
+        soleOwnerships,
+      } satisfies ServerUserDetail);
+    const ask = async (): Promise<BoundFunctions<typeof queries>> => {
+      await person().click(await view.findByRole('button', { name: 'Suspend' }));
+      return within(view.getByRole('dialog'));
+    };
+    const confirm = (dialog: BoundFunctions<typeof queries>): HTMLElement =>
+      dialog.getByRole('button', { name: 'Confirm change' });
+
+    let dialog = await ask();
+    expect(
+      dialog.getByText('Checking which workspaces this leaves without an owner…'),
+    ).toBeDefined();
+    expect(confirm(dialog).hasAttribute('disabled')).toBe(true);
+    answer(detail({ count: 1, workspaceNames: ['Research'] }));
+    expect(
+      await dialog.findByText(
+        'No owner who can sign in will be left in Research. Until the suspension is lifted, nobody can make another owner there or delete the workspace.',
+      ),
+    ).toBeDefined();
+    expect(confirm(dialog).hasAttribute('disabled')).toBe(false);
+    await person().click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    // Asked again, it is read again: another owner may have gone meanwhile.
+    dialog = await ask();
+    expect(confirm(dialog).hasAttribute('disabled')).toBe(true);
+    answer(detail({ count: 7, workspaceNames: ['A', 'B', 'C', 'D', 'E'] }));
+    expect(
+      await dialog.findByText(
+        /^No owner who can sign in will be left in A, B, C, D, E,? and 2 others\./,
+      ),
+    ).toBeDefined();
+    await person().click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    // One that takes nothing from anybody says nothing more.
+    dialog = await ask();
+    answer(detail({ count: 0, workspaceNames: [] }));
+    await waitFor(() => {
+      expect(confirm(dialog).hasAttribute('disabled')).toBe(false);
+    });
+    expect(dialog.queryByText(/No owner/)).toBeNull();
+    await person().click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    // Unknown is said, and does not keep an administrator from suspending somebody.
+    dialog = await ask();
+    answer(adminError());
+    expect((await dialog.findByRole('alert')).textContent).toStartWith('Could not check');
+    await person().click(confirm(dialog));
+    expect(await view.findByText('Change saved')).toBeDefined();
+    view.unmount();
+  });
+  test('a server that does not say what a suspension leaves behind does not hold it up', async () => {
+    const limit = new AbortController();
+    const timeout = spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    try {
+      const view = await renderAdministration('users', (call) => {
+        if (call.method !== 'GET') return undefined;
+        if (call.path.startsWith('/api/server/users?'))
+          return adminJson({ data: [account], nextCursor: null });
+        if (call.path.startsWith(`/api/server/users/${account.id}?`))
+          return new Promise<Response>((_, reject) => {
+            call.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Too slow', 'TimeoutError'));
+            });
+          });
+        return undefined;
+      });
+      await person().click(await view.findByRole('button', { name: 'Suspend' }));
+      const dialog = within(view.getByRole('dialog'));
+      const confirm = dialog.getByRole('button', { name: 'Confirm change' });
+      expect(confirm.hasAttribute('disabled')).toBe(true);
+      limit.abort();
+      expect((await dialog.findByRole('alert')).textContent).toStartWith('Could not check');
+      expect(confirm.hasAttribute('disabled')).toBe(false);
+      view.unmount();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
   test('one’s own sessions: the dialog says this browser is signed out too, and the page goes to sign-in', async () => {
     let refuse = true;
     let ended = false;
@@ -382,6 +479,14 @@ describe('server account operations', () => {
           data: [{ ...account, suspendedAt: suspended ? ADMIN_STAMP : null, emailVerified: false }],
           nextCursor: null,
         });
+      if (call.path.startsWith(`/api/server/users/${account.id}?`))
+        return adminJson({
+          user: account,
+          memberships: [],
+          nextCursor: null,
+          activeSessions: 0,
+          soleOwnerships: { count: 0, workspaceNames: [] },
+        } satisfies ServerUserDetail);
       if (call.path.endsWith('/suspension')) {
         if (call.method === 'DELETE') {
           suspended = false;
@@ -435,6 +540,7 @@ describe('server account operations', () => {
               ],
           nextCursor: call.path.includes('after=') ? null : ADMIN_WORKSPACE.id,
           activeSessions: 2,
+          soleOwnerships: { count: 0, workspaceNames: [] },
         });
       return undefined;
     });
@@ -459,7 +565,13 @@ describe('server account operations', () => {
       if (call.path.startsWith(`/api/server/users/${account.id}`))
         return fail
           ? adminError()
-          : adminJson({ user: account, memberships: [], nextCursor: null, activeSessions: 0 });
+          : adminJson({
+              user: account,
+              memberships: [],
+              nextCursor: null,
+              activeSessions: 0,
+              soleOwnerships: { count: 0, workspaceNames: [] },
+            });
       return undefined;
     });
     await person().click(await view.findByRole('button', { name: 'Account details' }));

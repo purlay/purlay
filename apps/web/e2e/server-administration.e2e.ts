@@ -373,6 +373,41 @@ test('administration is independent, responsive, keyboard accessible and backed 
     await expect(
       page.getByRole('region', { name: 'Console team' }).locator('[title="1024 B"]'),
     ).toBeVisible();
+    // A workspace whose one owner is suspended (#2527): named before it is done, and marked after.
+    await send('/api/server/creators', { workspaceCreators: { kind: 'anyone' } });
+    const made = await applicant.request.post('/api/workspaces', {
+      data: { name: 'Research', slug: 'research' },
+      headers: { origin },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    await page.goto('/server/users');
+    const account = page.getByRole('listitem').filter({ hasText: 'applicant@example.test' });
+    await account.getByRole('button', { name: 'Suspend', exact: true }).click();
+    const suspension = page.getByRole('dialog');
+    await expect(
+      suspension.getByText(/^No owner who can sign in will be left in Research\./),
+    ).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.setAttribute('data-theme', value);
+      }, theme);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+    }
+    await suspension.getByRole('button', { name: 'Confirm change' }).click();
+    await expect(account.getByRole('button', { name: 'Lift suspension' })).toBeVisible();
+    await page.goto('/server/workspaces');
+    const ownerless = page.getByRole('region', { name: 'Research' });
+    await expect(ownerless.getByText(/^No owner can sign in/)).toBeVisible();
+    await expect(ownerless.getByText(/ \(suspended\)$/)).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Console team' }).getByText('No owner can sign in'),
+    ).toHaveCount(0);
     // Resize and retheme each loaded section without spending another metadata read for each layout.
     for (const section of [
       'overview',

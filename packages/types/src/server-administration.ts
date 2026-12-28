@@ -176,6 +176,8 @@ export const ServerUser = Type.Object({
 export type ServerUser = Static<typeof ServerUser>;
 export const ServerUserPage = Page(ServerUser);
 export type ServerUserPage = Static<typeof ServerUserPage>;
+/** How many workspaces the console names before it says how many more. */
+export const SERVER_SOLE_OWNERSHIPS_MAX = 5;
 export const ServerUserDetail = Type.Object({
   user: ServerUser,
   memberships: Type.Array(
@@ -188,6 +190,14 @@ export const ServerUserDetail = Type.Object({
   ),
   nextCursor: Type.Union([Uuid, Type.Null()]),
   activeSessions: Type.Integer({ minimum: 0 }),
+  /**
+   * The workspaces nobody else who can sign in owns: what suspending the account leaves without an owner. The first
+   * `SERVER_SOLE_OWNERSHIPS_MAX` by name, and how many there are.
+   */
+  soleOwnerships: Type.Object({
+    count: Type.Integer({ minimum: 0 }),
+    workspaceNames: Type.Array(Type.String(), { maxItems: SERVER_SOLE_OWNERSHIPS_MAX }),
+  }),
 });
 export type ServerUserDetail = Static<typeof ServerUserDetail>;
 /** What the operator has said of one module for one workspace, and what that comes to now (D-289). */
@@ -212,7 +222,11 @@ export const ServerWorkspace = Type.Object({
   purgedAt: Type.Union([Timestamp, Type.Null()]),
   memberCount: Type.Integer({ minimum: 0 }),
   ownerCount: Type.Integer({ minimum: 0 }),
-  owners: Type.Array(Type.Object({ id: Uuid, displayName: Type.String() })),
+  owners: Type.Array(
+    Type.Object({ id: Uuid, displayName: Type.String(), suspended: Type.Boolean() }),
+  ),
+  /** Whether an owner can sign in; without one nobody can invite, change a role or delete the workspace. */
+  hasUsableOwner: Type.Boolean(),
   usedBytes: Type.String({ pattern: '^[0-9]+$' }),
   quotaBytes: Type.String({ pattern: '^[0-9]+$' }),
   retentionDays: Type.Union([Type.Integer(), Type.Null()]),

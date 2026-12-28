@@ -1,5 +1,7 @@
 # D-152. Anybody may leave a workspace
 
+*Amended 2026-12-28 (#2527): the last owner is the last who can sign in* (D-111).
+
 **Context.** A member could be removed by an owner or an admin, but could not leave: no endpoint, no
 door. Somebody invited into the wrong workspace, or done with a team, had to ask an admin to take them
 out — and the last owner, who must not leave a workspace with nobody to run it (I-2), had no rule

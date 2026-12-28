@@ -11,9 +11,9 @@ import type {
   WorkspaceOffboardingPreview,
 } from '@purlay/types/workspace-provisioning';
 import type { Clock } from '../../../platform/clock';
-import { AppError } from '../../../platform/errors';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { recordAudit } from '../../audit/audit';
+import { keepAnOwner, losesItsLastOwner } from '../owners';
 import { administerWorkspaceAccess } from './administration';
 import {
   managedMembership,
@@ -79,35 +79,6 @@ const targetRole = async (
 const protectTarget = (context: WorkspaceContext, role: UserRole, next?: UserRole): void => {
   if (context.role !== 'owner' && (role === 'owner' || next === 'owner'))
     throw provisioningForbidden();
-};
-
-const lastOwner = async (
-  transaction: Transaction,
-  scope: WorkspaceProjectionScope,
-  userId: string,
-): Promise<boolean> => {
-  const other = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
-    .where('workspace_members.workspace_id', '=', scope.workspaceId)
-    .where('workspace_members.role', '=', 'owner')
-    .where('workspace_members.user_id', '!=', userId)
-    .where('users.deleted_at', 'is', null)
-    .executeTakeFirst();
-  return other === undefined;
-};
-
-const requireAnotherOwner = async (
-  transaction: Transaction,
-  scope: WorkspaceProjectionScope,
-  userId: string,
-): Promise<void> => {
-  if (await lastOwner(transaction, scope, userId))
-    throw new AppError({
-      code: 'LAST_OWNER',
-      message: 'A workspace keeps at least one owner: make somebody else an owner first.',
-    });
 };
 
 /** Revokes only this workspace's legacy manual company proof, without touching native session rows. */
@@ -194,7 +165,7 @@ export const addManualWorkspaceAccess = async (
       const role = native?.role ?? control.last_builtin_role;
       protectTarget(context, role, input.role);
       if (role === 'owner' && input.role !== 'owner')
-        await requireAnotherOwner(transaction, scope, userId);
+        await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
       const source = await transaction
         .selectFrom('workspace_access_sources')
         .selectAll()
@@ -293,7 +264,8 @@ export const revokeWorkspaceAccessSource = async (
           .where('state', '=', 'active')
           .where('builtin_role', '=', 'owner')
           .executeTakeFirst();
-        if (ownerSource === undefined) await requireAnotherOwner(transaction, scope, userId);
+        if (ownerSource === undefined)
+          await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
       }
       await transaction
         .updateTable('workspace_access_sources')
@@ -344,7 +316,8 @@ export const previewWorkspaceOffboarding = async (
       const reason =
         context.role !== 'owner' && role === 'owner'
           ? 'protected_role'
-          : role === 'owner' && (await lastOwner(transaction, scope, userId))
+          : role === 'owner' &&
+              (await losesItsLastOwner(transaction, scope.workspaceId, { leaving: [userId] }))
             ? 'last_owner'
             : null;
       const sessions = await transaction
@@ -393,7 +366,8 @@ export const offboardWorkspaceMember = async (
       protectTarget(context, role);
       if (control.blocked_at !== null)
         return await accessFor(transaction, dependencies.clock, scope, userId);
-      if (role === 'owner') await requireAnotherOwner(transaction, scope, userId);
+      if (role === 'owner')
+        await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
       await blockWorkspaceAdmission(transaction, dependencies.clock, scope, userId);
       await revokeManualCompanyProofs(transaction, dependencies.clock, scope, userId);
       await projectWorkspaceAccess(transaction, dependencies, scope, [userId]);

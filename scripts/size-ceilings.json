@@ -383,7 +383,7 @@
       "waits": [1]
     },
     "apps/api/src/modules/users/erasure.ts": {
-      "functions": [240]
+      "functions": [230]
     },
     "apps/api/src/modules/workers/module-workers.integration.test.ts": {
       "bounds": [1]
@@ -426,8 +426,7 @@
       "complexity": [23]
     },
     "apps/api/src/modules/workspaces/provisioning/projection.ts": {
-      "functions": [180],
-      "complexity": [22]
+      "functions": [170]
     },
     "apps/api/src/modules/workspaces/provisioning/read-access.ts": {
       "complexity": [23]

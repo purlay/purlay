@@ -10,9 +10,9 @@
  *   incident roles and the trail. Erasure never cascades (D-9); content erasure is another act.
  * - **Asked for on purpose.** Their username, typed, and a session signed in within the last minutes:
  *   the one thing a forgotten session could do that cannot be undone.
- * - **A workspace keeps a live owner** (I-2). Each workspace they are in is locked in id order first, so
- *   two owners erasing at once cannot each count the other; the last live owner of a workspace with
- *   another live member is refused until they hand it over.
+ * - **A workspace keeps an owner who can sign in** (I-2). Each workspace they are in is locked in id order first, so
+ *   two owners erasing at once cannot each count the other; the last owner who can sign in of a workspace
+ *   with another live member is refused until they hand it over (`workspaces/owners.ts`).
  *
  * After the commit the caller ends their sockets and tells each workspace (the ingress), as signing out
  * everywhere does (D-11), and runs what the hooks asked to be done once the rows are gone: a call to a provider
@@ -31,6 +31,7 @@ import { recordAudit } from '../audit/audit';
 import { availableUsername } from '../auth/identity';
 import { endPersonalExports } from '../export/personal-requests';
 import { inviterMailKey } from '../workspaces/invitation-mail';
+import { lastOwner, losesItsLastOwner } from '../workspaces/owners';
 import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
@@ -231,27 +232,20 @@ export const eraseAccount = async (
   const unowned: string[] = [];
   for (const membership of memberships) {
     if (membership.role !== 'owner') continue;
+    if (!(await losesItsLastOwner(executor, membership.id, { leaving: [caller.userId] }))) continue;
     const others = await executor
       .selectFrom('workspace_members')
       .innerJoin('users', 'users.id', 'workspace_members.user_id')
-      .select([
-        sql<string>`count(*) filter (where workspace_members.role = 'owner')`.as('owners'),
-        sql<string>`count(*)`.as('members'),
-      ])
+      .select(sql<string>`count(*)`.as('members'))
       .where('workspace_members.workspace_id', '=', membership.id)
       .where('workspace_members.user_id', '<>', caller.userId)
       .where('users.deleted_at', 'is', null)
       .executeTakeFirstOrThrow();
-    if (Number(others.owners) > 0) continue;
     if (Number(others.members) > 0) blocking.push(membership.id);
     else unowned.push(membership.id);
   }
   if (blocking.length > 0) {
-    throw new AppError({
-      code: 'LAST_OWNER',
-      message: 'You are the last owner of a workspace with other people in it: hand it over first.',
-      details: { workspaceIds: blocking },
-    });
+    throw lastOwner(blocking);
   }
   // A workspace left with nobody live in it: its open links stop opening, or anyone holding one would
   // join a workspace nobody can ever own again (I-2).

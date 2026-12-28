@@ -123,14 +123,30 @@ const WorkspaceList = ({
                 items={[
                   [
                     t('admin.status'),
-                    t(workspace.deletedAt === null ? 'admin.active' : 'admin.deleted'),
+                    workspace.deletedAt !== null ? (
+                      t('admin.deleted')
+                    ) : workspace.hasUsableOwner || dataOnly ? (
+                      t('admin.active')
+                    ) : (
+                      <>
+                        {t('admin.ownerless')}
+                        <span className="block text-caption text-ink-muted">
+                          {t('admin.ownerless.body')}
+                        </span>
+                      </>
+                    ),
                   ],
                   ...(!dataOnly
                     ? ([
                         [
                           t('admin.owners'),
-                          workspace.owners.map((owner) => owner.displayName).join(', ') ||
-                            t('admin.none'),
+                          workspace.owners
+                            .map((owner) =>
+                              owner.suspended
+                                ? t('admin.ownerSuspended', { name: owner.displayName })
+                                : owner.displayName,
+                            )
+                            .join(', ') || t('admin.none'),
                         ],
                         [t('admin.ownerCount'), workspace.ownerCount],
                         [t('admin.members'), workspace.memberCount],

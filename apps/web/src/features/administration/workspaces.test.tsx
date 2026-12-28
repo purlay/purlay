@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
+import type { ServerWorkspace } from '@purlay/types';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
@@ -50,6 +51,38 @@ describe('global workspace inventory', () => {
       expect(view.calls.some((call) => call.path.includes('status=full'))).toBe(true);
       view.unmount();
     }
+  });
+  test('a suspended owner is marked, and a workspace no owner can sign in to; the storage view leaves both out', async () => {
+    const [ada, bob] = [
+      { id: ADMIN_WORKSPACE.id, displayName: 'Ada Lovelace', suspended: true },
+      { id: ADMIN_WORKSPACE.id, displayName: 'Bob', suspended: false },
+    ];
+    const open = async (
+      section: string,
+      workspace: Partial<ServerWorkspace>,
+    ): ReturnType<typeof renderAdministration> =>
+      await renderAdministration(section, (call) =>
+        call.path.startsWith('/api/server/workspaces')
+          ? adminJson({ data: [{ ...ADMIN_WORKSPACE, ...workspace }], nextCursor: null })
+          : undefined,
+      );
+    const owned = await open('workspaces', { owners: [ada, bob], hasUsableOwner: true });
+    expect(await owned.findByText('Ada Lovelace (suspended), Bob')).toBeDefined();
+    expect(owned.queryByText('No owner can sign in')).toBeNull();
+    owned.unmount();
+    const ownerless = await open('workspaces', { owners: [ada], hasUsableOwner: false });
+    expect(await ownerless.findByText('No owner can sign in')).toBeDefined();
+    expect(ownerless.getByText(/until one of its owners can sign in again/)).toBeDefined();
+    ownerless.unmount();
+    // One on its way out needs no owner, and the storage view says nothing of owners at all.
+    const deleted = await open('workspaces', { hasUsableOwner: false, deletedAt: ADMIN_STAMP });
+    expect(await deleted.findByText('Ada Lovelace')).toBeDefined();
+    expect(deleted.queryByText('No owner can sign in')).toBeNull();
+    deleted.unmount();
+    const data = await open('data', { hasUsableOwner: false });
+    expect(await data.findByText('Research team')).toBeDefined();
+    expect(data.queryByText('No owner can sign in')).toBeNull();
+    data.unmount();
   });
   test('empty results, quota failure, dismissal and retry are explicit', async () => {
     const empty = await renderAdministration('workspaces');

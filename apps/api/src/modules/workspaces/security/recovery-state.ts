@@ -4,6 +4,7 @@ import type { Database, Executor, Selectable, Transaction } from '@purlay/db';
 import { madeByGitHub, madeByGoogle } from '../../auth/magic-link';
 import { GOOGLE_PROVIDER_ID } from '../../auth/google';
 import { OIDC_PROVIDER_ID } from '../../auth/oidc';
+import { accountMaySignIn } from '../../users/may-sign-in';
 import { tokenDigest } from '../../../platform/tokens';
 import { securityNotReady, type LockedWorkspaceSecurityActor } from './authority';
 import type { WorkspacePolicyDependencies } from './policy-authority';
@@ -115,15 +116,7 @@ export const workspaceRecoveryReadiness = async (
       .where('member.role', '=', 'owner')
       .where('member.workspace_id', '=', workspaceId)
       .where('member.access_kind', '=', 'member')
-      .where('person.deleted_at', 'is', null)
-      .where('person.suspended_at', 'is', null)
-      .where('person.admission_state', '=', 'approved')
-      .where((expression) =>
-        expression.or([
-          expression('person.admission_requires_verified_email', '=', false),
-          expression('person.email_verified', '=', true),
-        ]),
-      )
+      .where(accountMaySignIn('person'))
       .orderBy('person.id')
       .orderBy('code.revision')
       .limit(100);

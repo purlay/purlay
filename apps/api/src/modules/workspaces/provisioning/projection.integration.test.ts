@@ -494,6 +494,63 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
       });
     });
 
+    test('a projection keeps the last owner who can sign in, and of owners who cannot, the last who is not erased', async () => {
+      await withRollback(async (db) => {
+        const f = await fixture(db);
+        const dependencies = { clock, channels: noWorkspaceChannels, departures: noDepartures };
+        const [suspended, erased] = [crypto.randomUUID(), crypto.randomUUID()];
+        await db
+          .insertInto('users')
+          .values(
+            [suspended, erased].map((id) => ({
+              id,
+              email: `${id}@projection.test`,
+              username: id,
+              display_name: 'Another owner',
+              suspended_at: now,
+              deleted_at: id === erased ? now : null,
+            })),
+          )
+          .execute();
+        await db
+          .insertInto('workspace_members')
+          .values(
+            [suspended, erased].map((user_id) => ({
+              workspace_id: f.workspaceId,
+              user_id,
+              role: 'owner' as const,
+              joined_at: now,
+            })),
+          )
+          .execute();
+        const withdraw = async (userId: string): Promise<unknown> => {
+          await sql`savepoint withdrawing`.execute(db);
+          await disable(db, (await requireManualWorkspaceSource(db, clock, f.scope, userId)).id);
+          const outcome = await projectWorkspaceAccess(db, dependencies, f.scope, [userId]).then(
+            () => 'taken',
+            (error: unknown) => error,
+          );
+          await sql`rollback to savepoint withdrawing`.execute(db);
+          return outcome;
+        };
+        // The one who can sign in stays; the suspended one may go while they do.
+        expect(await withdraw(f.ownerId)).toMatchObject({ body: { code: 'LAST_OWNER' } });
+        expect(await withdraw(suspended)).toBe('taken');
+        // Both suspended: nobody runs it now, so either may go, and never both.
+        await db
+          .updateTable('users')
+          .set({ suspended_at: now })
+          .where('id', '=', f.ownerId)
+          .execute();
+        expect(await withdraw(f.ownerId)).toBe('taken');
+        for (const userId of [f.ownerId, suspended])
+          await disable(db, (await requireManualWorkspaceSource(db, clock, f.scope, userId)).id);
+        expect(
+          await rejected(projectWorkspaceAccess(db, dependencies, f.scope, [f.ownerId, suspended])),
+        ).toMatchObject({ body: { code: 'LAST_OWNER' } });
+      });
+    });
+
     test('a projection cannot remove the last live owner, and an aborted source change rolls back', async () => {
       await withRollback(async (db) => {
         const f = await fixture(db);

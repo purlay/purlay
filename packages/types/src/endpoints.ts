@@ -335,7 +335,7 @@ export const ENDPOINTS = [
     responses: { 200: Profile },
   }),
   // The person's own erasure (D-139 §5): from a session signed in within `ERASURE_SIGN_IN_MINUTES`, the cookie
-  // cleared on success. The last owner of a workspace with others in it is `LAST_OWNER`, naming each to hand over.
+  // cleared on success. The last owner who can sign in of a workspace with others in it is `LAST_OWNER`, naming each to hand over.
   read({
     id: 'eraseMyAccount',
     method: 'POST',

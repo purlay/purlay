@@ -34,7 +34,7 @@
  */
 import { join } from 'node:path';
 import { dig, readJson, testOf } from './budget-browser-files';
-import { jumpedOnOneMachine, machineOf, type Machine } from './budget-browser-machine';
+import { type Clock, jumpedOnOneMachine, machineOf, type Machine } from './budget-browser-machine';
 import { benchOf, takeTrials, type Bench } from './budget-browser-trials';
 import { optionOf } from './budget-latency';
 import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
@@ -371,9 +371,21 @@ const whyBeyond = (judged: Judged | undefined): string => {
     : '; every number is slower than a machine makes them';
 };
 
-/** Whether a number moves with the machine: the frames of a movement are the display's as well. */
-const framesOf = (measure: { readonly at: readonly string[] }): boolean =>
-  measure.at.includes('frames');
+/** Where the browser tests write a time that ends at a frame. */
+const ENDS_AT_A_FRAME: ReadonlySet<string> = new Set([
+  'toFrame',
+  'toNextFrame',
+  'toPainted',
+  'cachedToFrame',
+  'firstToFrame',
+  'monthSwitch',
+]);
+
+/** What a number is the time of: how much of it moves with the machine, and how much is the display's (D-473, D-512). */
+export const clockOf = (measure: { readonly at: readonly string[] }): Clock => {
+  if (measure.at.includes('frames')) return 'frames';
+  return measure.at.some((part) => ENDS_AT_A_FRAME.has(part)) ? 'to a frame' : 'script';
+};
 
 /**
  * Which numbers of a run are past the line (D-473). A number is judged with the machine taken out of it and out of the
@@ -392,20 +404,20 @@ const pastTheLine = (
 } => {
   const numbers = ownedBy(shard)
     .filter((measure) => measure.context !== true)
-    .map((measure) => ({ name: measure.name, frames: framesOf(measure) }));
+    .map((measure) => ({ name: measure.name, clock: clockOf(measure) }));
   const machine = machineOf(now, history, numbers);
   const machines = history.map((run) => machineOf(run, history, numbers));
   const judged = new Map<string, Judged>();
-  for (const { name, frames } of numbers) {
+  for (const { name, clock } of numbers) {
     const value = now[name];
     const past = history.flatMap((run) => run[name] ?? []);
     if (value === undefined || past.length === 0) continue;
     const steady = past.length >= STEADY_FROM;
-    const free = machine?.without(name, frames, value) ?? value;
+    const free = machine?.without(name, clock, value) ?? value;
     const before = slowest(
       history.flatMap((run, at) => {
         const one = run[name];
-        return one === undefined ? [] : [machines[at]?.without(name, frames, one) ?? one];
+        return one === undefined ? [] : [machines[at]?.without(name, clock, one) ?? one];
       }),
     );
     judged.set(name, {
@@ -422,10 +434,10 @@ const pastTheLine = (
   const plain = [...judged.values()].filter((one) => one.plain);
   const byThemselves = machine === undefined || plain.length >= TOO_MANY_FOR_THE_MACHINE;
   const everything = machine !== undefined && machine.slower > SLOWEST_MACHINE;
-  const past = numbers.filter(({ name, frames }) => {
+  const past = numbers.filter(({ name, clock }) => {
     const one = judged.get(name);
     if (one === undefined) return false;
-    return one.alone.past || (byThemselves && one.plain) || (everything && !frames);
+    return one.alone.past || (byThemselves && one.plain) || (everything && clock !== 'frames');
   });
   return { machine, judged, past: new Set(past.map(({ name }) => name)) };
 };

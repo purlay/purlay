@@ -484,6 +484,11 @@ const STEPS: readonly Step[] = [
   },
   { id: 'listTrash', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
   {
+    id: 'findInTrash',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+  },
+  {
     id: 'restoreFromTrash',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, deletionId: c.deletionId } }),
     status: 200,

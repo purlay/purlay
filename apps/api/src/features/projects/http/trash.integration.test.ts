@@ -13,6 +13,7 @@ import {
   TrashPage,
   WORK_ITEMS_PER_PROJECT_MAX,
   messageId,
+  type DeletedWorkItem,
   type Idea,
   type ProjectDetail,
   type ProjectSnapshot,
@@ -96,7 +97,9 @@ describe('integration: a delete puts an item in the trash and a restore brings i
       ).toBe(201);
       const before = await Promise.all([task, sub].map(async ({ id }) => await itemOf(world, id)));
 
-      const deletionId = await deleted(world, task);
+      const gone = await world.call('oz', 'DELETE', `/work-items/${task.id}`);
+      expect([gone.status, gone.body]).toMatchObject([200, { subItems: 1 }]);
+      const { deletionId } = gone.body as DeletedWorkItem;
       expect(await rowsOf(world)).toBe(4);
       expect(code(await world.call('bob', 'GET', `/work-items/${sub.id}`))).toEqual([
         404,
@@ -119,6 +122,7 @@ describe('integration: a delete puts an item in the trash and a restore brings i
             mayPurge: false,
           },
         ],
+        items: 2,
         nextCursor: null,
       });
       const [entry] = page.data;

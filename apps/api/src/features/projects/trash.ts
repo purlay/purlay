@@ -129,9 +129,10 @@ const requireTrashRoom = async (
     });
 };
 
-/** What a delete did, for the caller to announce after the commit: the deletion's id, and the notices written with it. */
+/** What a delete did, for the caller to announce after the commit: the deletion's id, how many went with it, and the notices written. */
 export interface Deletion {
   readonly deletionId: string;
+  readonly subItems: number;
   readonly told: readonly WrittenNotice[];
 }
 
@@ -223,7 +224,7 @@ export const deleteWorkItem = async (
     before: item,
     after: null,
   });
-  return { deletionId, told };
+  return { deletionId, subItems: held, told };
 };
 
 /** The item a deletion was asked for, as it lies in the trash: at the top of its deletion, the others under it. */

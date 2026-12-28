@@ -187,11 +187,11 @@ export const removeWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { deletionId, told } = await atomicallyOn(database)(async (transaction) => {
+  const { deletionId, subItems, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     await requireItemInUse(transaction, context, itemId);
     return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
   });
   await inbox.announce(told);
-  return { deletionId };
+  return { deletionId, subItems };
 };

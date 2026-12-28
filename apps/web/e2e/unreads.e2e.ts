@@ -213,7 +213,10 @@ const twoCards = async (
   const above = card('aksam-vardiyasi');
   const below = card('sabah-vardiyasi');
   await expect(above.getByText('aksam-vardiyasi 1', { exact: true })).toBeVisible();
-  await expect(below.getByText('sabah-vardiyasi 12', { exact: true })).toBeVisible();
+  // Asked for as it comes near, which it may not be yet.
+  await below.scrollIntoViewIfNeeded();
+  await expect(below.getByText('sabah-vardiyasi 12', { exact: true })).toHaveCount(1);
+  await above.getByRole('heading').scrollIntoViewIfNeeded();
   return {
     page,
     above,
@@ -431,7 +434,11 @@ const manyWaiting = async (
     });
     await writer.api.join(made.id);
     await writer.api.say(made.id, `Handover of ${depot(n)}`);
-    await writer.api.say(made.id, 'The keys are at the front desk');
+    // Longer than its shape, which is as tall as a message of one line: the card grows as it comes.
+    await writer.api.say(
+      made.id,
+      'The keys are at the front desk\n\nThe van is back at six\n\nBay 4',
+    );
     ids.push(made.id);
   }
   const page = await viewer.page();
@@ -522,4 +529,59 @@ test('the focus stays where it is while the cards above it load', async ({
   expect(Math.abs((await placeOfFocus()) - before)).toBeLessThanOrEqual(1);
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport();
+});
+
+test('the first line in view stays when the card cut by the top edge loads', async ({
+  newcomer,
+}) => {
+  const { page, card, isAsked, holdAnswers } = await manyWaiting(newcomer);
+  const answer = await holdAnswers();
+  const MIDDLE = WAITING / 2;
+  await card(MIDDLE).evaluate((element) => {
+    element.getElementsByTagName('ul')[0]?.scrollIntoView({ block: 'start' });
+  });
+  // Its heading and the top of its shape go out of view, the way a person scrolls.
+  await page.mouse.move(600, 500);
+  await page.mouse.wheel(0, 60);
+  await expect(card(MIDDLE).getByRole('heading')).not.toBeInViewport();
+  await expect.poll(() => isAsked(MIDDLE)).toBe(true);
+  const next = card(MIDDLE + 1).getByRole('heading');
+  await expect(next).toBeInViewport();
+  const placeOfNext = async (): Promise<number> => (await next.boundingBox())?.y ?? Number.NaN;
+  await expect.poll(async () => (await placeOfNext()) === (await placeOfNext())).toBe(true);
+  const before = await placeOfNext();
+  const shape = (await card(MIDDLE).boundingBox())?.height ?? Number.NaN;
+  answer();
+  await expect(card(MIDDLE).getByText(`Handover of ${depot(MIDDLE)}`)).toHaveCount(1);
+  await expect(card(MIDDLE + 1).getByText(`Handover of ${depot(MIDDLE + 1)}`)).toHaveCount(1);
+  expect((await card(MIDDLE).boundingBox())?.height).toBeGreaterThan(shape + 1);
+  expect(Math.abs((await placeOfNext()) - before)).toBeLessThanOrEqual(1);
+});
+
+test('a card waits as tall as its messages will be, so their coming moves nothing', async ({
+  newcomer,
+}) => {
+  const viewer = await newcomer('shape-viewer');
+  const writer = await newcomer('shape-writer');
+  const workspace = await workspaceFor(viewer, writer);
+  const made = await viewer.api.post<Channel>(`/api/workspaces/${workspace.id}/channels`, {
+    name: 'shape',
+  });
+  await writer.api.join(made.id);
+  for (const words of ['Kamyon yolda', 'Teslimat gecikti', 'Anahtar resepsiyonda'])
+    await writer.api.say(made.id, words);
+  const page = await viewer.page();
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  await page.route(`**/api/channels/${made.id}/unreads*`, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  await page.goto(`/w/${workspace.slug}/unreads`);
+  const card = page.getByRole('region', { name: 'shape', exact: true });
+  await expect(card.getByText('Loading what is new')).toHaveCount(1);
+  const height = async (): Promise<number> => (await card.boundingBox())?.height ?? Number.NaN;
+  const waiting = await height();
+  resolve(undefined);
+  await expect(card.getByText('Anahtar resepsiyonda', { exact: true })).toBeVisible();
+  expect(Math.abs((await height()) - waiting)).toBeLessThanOrEqual(1);
 });

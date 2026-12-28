@@ -119,7 +119,12 @@ describe('the channels asked for', () => {
     expect(root.contains(card(1))).toBe(true);
     expect(getComputedStyle(root).overflowY).toBe('auto');
     // What a screen reader finds in the card that waits is said to wait, not an empty row.
-    expect(within(card(300)).getByRole('listitem').textContent).toBe('Not loaded yet');
+    const waits = within(card(300)).getByRole('listitem');
+    expect(within(waits).getByText('Not loaded yet')).toBeDefined();
+    // The rest of it is a shape for the eye: one row, and room for each message that will come.
+    const shape = waits.querySelector<HTMLElement>('[aria-hidden="true"]');
+    expect(shape?.children).toHaveLength(1);
+    expect(shape?.style.gridTemplateRows).toBe('repeat(2, 1fr)');
     expect(within(card(1)).queryByText('Not loaded yet')).toBeNull();
   });
 

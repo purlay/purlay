@@ -235,6 +235,15 @@ const walk = (entries: readonly string[]): { loaded: Set<string>; named: Set<str
   return { loaded: new Set([...seen].map((path) => relative(root, path))), named };
 };
 
+/** What `bun test` loads before every test file, as `bunfig.toml` lists it. */
+const PRELOADS: readonly string[] = (
+  Bun.TOML.parse(readFileSync(join(root, 'bunfig.toml'), 'utf8')) as {
+    test: { preload: string[] };
+  }
+).test.preload.map((path) => path.replace('./', ''));
+/** The preloads and every repository file they import. */
+const PRELOADED: ReadonlySet<string> = walk(PRELOADS).loaded;
+
 const COHORT_SUITE = 'apps/api/src/ingress/ws/workspace-delivery-batch.integration.test.ts';
 /** What every step of the cohort's job starts: the scripts its commands name, and what `bun test` loads before the suite. */
 const COHORT_STARTS = ((): readonly string[] => {
@@ -243,12 +252,11 @@ const COHORT_STARTS = ((): readonly string[] => {
     jobs: Record<string, { steps: { run?: string }[] }>;
   };
   const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
-  const { test: settings } = Bun.TOML.parse(read('bunfig.toml')) as { test: { preload: string[] } };
   const commands = (jobs['cohort-measurements']?.steps ?? []).flatMap(({ run }) =>
     [...(run ?? '').matchAll(/\bbun run ([\w:-]+)/g)].map(([, name = '']) => scripts[name] ?? ''),
   );
   const files = commands.flatMap((command) => command.match(/[\w./-]+\.ts\b/g) ?? []);
-  return [COHORT_SUITE, ...files, ...settings.preload.map((path) => path.replace('./', ''))];
+  return [COHORT_SUITE, ...files, ...PRELOADS];
 })();
 const COHORT = walk(COHORT_STARTS);
 
@@ -273,8 +281,9 @@ describe('what each family leaves out', () => {
     'browser-measurements': (path) => MEASURED.has(path) || path.startsWith('apps/web/src/'),
     'client-measurements': (path) => MEASURED.has(path) || path.startsWith('apps/web/src/'),
     'module-suites': (path) =>
-      /^(apps\/api\/|packages\/)/.test(path) &&
-      (!isTest(path) || path.endsWith('.integration.test.ts')),
+      PRELOADED.has(path) ||
+      (/^(apps\/api\/|packages\/)/.test(path) &&
+        (!isTest(path) || path.endsWith('.integration.test.ts'))),
     'api-measurements': (path) =>
       !isTest(path) &&
       (/^(apps\/api\/|packages\/)/.test(path) || path.startsWith('scripts/budget-')),
@@ -588,6 +597,45 @@ describe('the client the browser measures (D-505)', () => {
     expect(
       excludes('browser-measurements', 'apps/api/src/features/chat/messages/messages.ts'),
     ).toBe(false);
+  });
+});
+
+describe('what `bun test` loads before every test file', () => {
+  /** Whether the family's job runs `bun test`, which reads `bunfig.toml`; a new family has to say. */
+  const RUNS_BUN_TEST: Readonly<Record<Family, boolean>> = {
+    browser: false,
+    'browser-measurements': false,
+    'client-measurements': false,
+    'module-suites': true,
+    'api-measurements': false,
+    'cohort-measurements': true,
+    'schema-web': true,
+  };
+  const testing = (Object.keys(FAMILIES) as Family[]).filter((family) => RUNS_BUN_TEST[family]);
+
+  test('is an input of every family whose job runs `bun test`, the preloads’ own imports too', () => {
+    // The walk follows a preload's import, or it proves nothing of what is beside a preload.
+    expect(PRELOADED).toContain('apps/web/src/testing/dom-first.ts');
+    for (const family of testing) {
+      expect(
+        [...PRELOADED].filter((path) => excludes(family, path)),
+        family,
+      ).toEqual([]);
+    }
+  });
+
+  test('is all of the client a family that leaves the client out takes back: no file more', () => {
+    const client = [...PRELOADED].filter((path) => path.startsWith('apps/web/')).sort();
+    for (const family of testing) {
+      const takenBack = (FAMILIES[family] as readonly { glob: string; except?: string }[]).flatMap(
+        ({ glob, except }) =>
+          glob === 'apps/web/**' && except !== undefined
+            ? [...new Bun.Glob(except).scanSync(root)]
+            : [],
+      );
+      if (excludes(family, 'apps/web/src/main.tsx'))
+        expect(takenBack.sort(), family).toEqual(client);
+    }
   });
 });
 

@@ -146,6 +146,14 @@ export const DECIDES_WHAT_IS_DRAWN: readonly string[] = [
 ];
 
 /**
+ * What `bun test` loads of the client before every test file, whoever's: the preloads of `bunfig.toml` that are the
+ * client's, and what they import. A family whose job runs `bun test` and leaves the client out takes these back; a test
+ * reads `bunfig.toml` and holds this to it (#2580).
+ */
+// A glob: a plain path written here would be taken for a file every job runs (`filesOfJob`).
+const CLIENT_PRELOADS = 'apps/web/src/testing/{dom-first,dom-preload,radix-preload}.ts';
+
+/**
  * The families of proven jobs and what each never reads. Everything else is an input, a file added tomorrow included:
  * a rule here is a claim about every file it matches, so it is narrow, and says why.
  */
@@ -168,7 +176,8 @@ export const FAMILIES = {
   'module-suites': [
     {
       glob: 'apps/web/**',
-      why: 'the client, its tests and the browser tests: an integration suite starts the API without a client and reads none of it',
+      except: CLIENT_PRELOADS,
+      why: 'the client, its tests and the browser tests: an integration suite starts the API without a client, and of the client its `bun test` process loads the preloads alone',
     },
     {
       ...DECISIONS,
@@ -214,7 +223,7 @@ export const FAMILIES = {
   'cohort-measurements': [
     {
       glob: 'apps/web/**',
-      except: 'apps/web/src/testing/{dom-first,dom-preload,radix-preload}.ts',
+      except: CLIENT_PRELOADS,
       why: 'the API’s own socket hub delivers the cohort inside a `bun test` process, which loads those of the client and no more (`bunfig.toml`)',
     },
     {

@@ -579,6 +579,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-proof.test.ts'],
   },
   {
+    id: 'ci-proof-leaves-out-what-the-module-cells-preload',
+    why: 'a changed preload of `bun test` is left out with the client, and the module cells are taken as proven without running it (#2580)',
+    file: 'scripts/ci-proof.ts',
+    find: "      except: CLIENT_PRELOADS,\n      why: 'the client, its tests",
+    replace: "      why: 'the client, its tests",
+    tests: ['scripts/ci-proof.test.ts'],
+  },
+  {
     id: 'ci-proof-measures-for-every-script',
     why: 'a change to the demo or another script the latency job never runs is measured, and fails on the runner’s noise (#2454)',
     file: 'scripts/ci-proof.ts',

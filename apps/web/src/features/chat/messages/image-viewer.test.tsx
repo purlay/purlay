@@ -12,6 +12,7 @@ import { settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
 import { ME, aMessage } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
+import { viewerSettled } from '../../../testing/image-viewer';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { MessageRow, type MessageRowProps } from './message-row';
@@ -61,7 +62,7 @@ const openOn = async (
     link.focus();
     fireEvent.click(link);
   });
-  await settle();
+  await viewerSettled();
   return view.getByRole('dialog');
 };
 
@@ -234,7 +235,7 @@ describe('the image viewer', () => {
       fireEvent.click(thumbnail(view, 'first.png'), { ctrlKey: true });
       fireEvent.click(thumbnail(view, 'first.png'), { button: 1 });
     });
-    await settle();
+    await viewerSettled();
     document.removeEventListener('click', listen);
     expect(prevented).toEqual([false, false, false]);
     expect(view.queryByRole('dialog')).toBeNull();
@@ -243,7 +244,7 @@ describe('the image viewer', () => {
     act(() => {
       fireEvent.click(thumbnail(view, 'first.png'));
     });
-    await settle();
+    await viewerSettled();
     document.removeEventListener('click', listen);
     expect(prevented).toEqual([false, false, false, true]);
     expect(view.getByRole('dialog')).toBeDefined();
@@ -256,7 +257,7 @@ describe('the image viewer', () => {
     act(() => {
       fireEvent.click(link);
     });
-    await settle();
+    await viewerSettled();
     const dialog = view.getByRole('dialog');
     expect(within(dialog).getByRole('link', { name: 'İndir' })).toBeDefined();
     expect(within(dialog).getByRole('link', { name: 'Aslını aç' })).toBeDefined();

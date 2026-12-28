@@ -19,6 +19,7 @@ import {
 import { installDom } from '../../../testing/dom';
 import { ALICE, BOB, IDS, aMessage, messageIdAt } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
+import { viewerSettled } from '../../../testing/image-viewer';
 import { person } from '../../../testing/user';
 import { giveToWaiting } from '../../../ui/ask-for-focus';
 
@@ -168,7 +169,7 @@ describe('a channel’s files panel', () => {
       link.focus();
       link.click();
     });
-    await settle();
+    await viewerSettled();
     const dialog = view.getByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'newer.webp' })).toBeDefined();
     expect(dialog.textContent).toContain(BOB.displayName);

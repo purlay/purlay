@@ -32,6 +32,7 @@ interface Job {
 }
 interface Workflow {
   on: Record<string, unknown>;
+  env?: Record<string, string>;
   concurrency: { group: string; 'cancel-in-progress': string };
   jobs: Record<string, Job>;
 }
@@ -72,6 +73,22 @@ describe('every workflow with a required check runs on the merge queue', () => {
       expect(jobs[name]?.name).toBeUndefined();
     }
   });
+
+  /**
+   * git waits for ever on a server that has stopped answering, so a checkout that stood still held its job to the limit
+   * and the entry left the queue with no check failed (#2648). With these git ends a transfer that stays under 1000 bytes
+   * a second for a minute, and the checkout action, which hands its environment to git, fetches again, twice at most.
+   */
+  test.each(workflows)(
+    '%s ends a fetch that stands still, for the checkout to try again',
+    (file) => {
+      const { env, jobs } = load(file);
+      const bounds = { GIT_HTTP_LOW_SPEED_LIMIT: '1000', GIT_HTTP_LOW_SPEED_TIME: '60' };
+      expect(env).toMatchObject(bounds);
+      // A job's or a step's own value would win over the workflow's.
+      expect(JSON.stringify(jobs)).not.toContain('GIT_HTTP_LOW_SPEED');
+    },
+  );
 
   test.each(workflows)('%s never cancels a queue entry for a newer one', (file) => {
     const { concurrency } = load(file);

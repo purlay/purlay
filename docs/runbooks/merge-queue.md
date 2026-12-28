@@ -47,7 +47,8 @@ request's run and the weekly run are its signal. A workflow that is not listed (
   main or the queue already passed this week does none of its work and names that run (D-399); a pull request's own
   proofs are never believed here. `image` and
   `restore-rehearsal` decide whether the image or the backups were touched from the group's diff
-  (`git diff --name-only <base_sha> <head_sha>` on a full-depth checkout), and fail closed (`relevant=true`) when it comes back empty.
+  (`git diff --name-only <base_sha> <head_sha>` in a checkout one commit deep, the base fetched alone by the step before), and
+  fail closed (`relevant=true`) when it comes back empty or the base could not be fetched.
 - The pull request rules (`check:pr`, `check:cla`) stay on the pull request run: a queue entry has no pull request
   number, and its content is the one those rules judged. `check:branch` recognises `gh-readonly-queue/*`.
 - The scale ratchet runs against the group's base branch, `mutations-changed` against its base commit, and
@@ -55,7 +56,7 @@ request's run and the weekly run are its signal. A workflow that is not listed (
 - A checkout that stands still is ended after a minute and tried again, twice at most (#2648): git waits for ever by default, and the
   job was cancelled at its limit. Every workflow with a required check sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`,
   held together by `scripts/merge-queue-workflows.test.ts`. git counts that minute only while it waits on the network, and a checkout
-  of the whole history has stood still past it, so those three (`mutations-changed`, `image`, `restore-rehearsal`) also have a limit
+  has stood still past it, so three jobs (`mutations-changed`, `image`, `restore-rehearsal`) also have a limit
   of three minutes on the step, and a second step that makes the checkout again when the first failed.
 - A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
   each has a ref of its own, and `cancel-in-progress` is for pull requests only.

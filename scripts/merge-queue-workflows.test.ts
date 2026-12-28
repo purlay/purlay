@@ -92,40 +92,37 @@ describe('every workflow with a required check runs on the merge queue', () => {
   );
 
   /**
-   * git's own bound counts only while it waits on the network, and a checkout of the whole history has stood still past it
-   * for thirty minutes (#2648). The step's limit ends one whatever it stands in, and a second step makes it once more.
+   * git's own bound counts only while it waits on the network, and a checkout has stood still past it for thirty minutes
+   * (#2648). The step's limit ends one whatever it stands in, and a second step makes it once more. One commit deep: what a
+   * job compares with is fetched alone, and none of them reads the history.
    */
-  test('a checkout of the whole history is ended by a limit of its own, and made once more', () => {
-    const found: string[] = [];
-    for (const file of workflows) {
-      for (const [name, { steps }] of Object.entries(load(file).jobs)) {
-        for (const [at, first] of steps.entries()) {
-          const again = steps[at + 1];
-          const whole = /(^|\|\| )0\b/.test(String(first.with?.['fetch-depth']));
-          if (first.uses?.startsWith('actions/checkout@') !== true || !whole) continue;
-          if (first.if === "steps.checkout.outcome == 'failure'") continue;
-          found.push(`${file} ${name}`);
-          expect(first, name).toMatchObject({
-            id: 'checkout',
-            'timeout-minutes': 3,
-            'continue-on-error': true,
-          });
-          // The same checkout, and the last: its failure is the job's.
-          expect(again, name).toEqual({
-            name: 'check out again, the first having failed',
-            if: "steps.checkout.outcome == 'failure'",
-            uses: first.uses,
-            'timeout-minutes': 3,
-            with: first.with ?? {},
-          });
-        }
-      }
-    }
-    expect(found).toEqual([
-      'ci.yml mutations-changed',
-      'image.yml build',
-      'restore-rehearsal.yml rehearse',
-    ]);
+  test.each([
+    ['ci.yml', 'mutations-changed'],
+    ['image.yml', 'build'],
+    ['restore-rehearsal.yml', 'rehearse'],
+  ])('%s: the checkout of %s is ended by a limit of its own, and made once more', (file, name) => {
+    const [first, again] = load(file).jobs[name]!.steps;
+    expect(first?.uses).toStartWith('actions/checkout@');
+    expect(first).toMatchObject({
+      id: 'checkout',
+      'timeout-minutes': 3,
+      'continue-on-error': true,
+      with: { 'persist-credentials': false },
+    });
+    // The same checkout, and the last: its failure is the job's.
+    expect(again).toEqual({
+      name: 'check out again, the first having failed',
+      if: "steps.checkout.outcome == 'failure'",
+      uses: first!.uses!,
+      'timeout-minutes': 3,
+      with: first!.with!,
+    });
+  });
+
+  test.each(workflows)('%s checks no job out with the whole history', (file) => {
+    for (const [name, { steps }] of Object.entries(load(file).jobs))
+      for (const { with: given } of steps)
+        expect(JSON.stringify(given?.['fetch-depth'] ?? 1), name).not.toMatch(/(^"?|\|\| )0\b/);
   });
 
   test.each(workflows)('%s never cancels a queue entry for a newer one', (file) => {
@@ -330,7 +327,10 @@ describe('what a queue entry judges against', () => {
 
   test('the changed mutations are judged against the merge group base commit', () => {
     const mutate = step('mutations-changed', /every mutation this change/);
-    expect(mutate.env?.['BASE']).toContain('github.event.merge_group.base_sha');
+    // `before` is also what a pull request's push says of its own branch, so it is read on a push to main alone.
+    expect(mutate.env?.['BASE']).toBe(
+      "${{ github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || 'HEAD^' }}",
+    );
   });
 
   test('the API measurement compares with main on the same runner, for every event (#1439)', () => {
@@ -435,8 +435,8 @@ describe('what a queue entry judges against', () => {
       );
       const detect = job?.steps.find((candidate) => candidate.name?.includes('does this'));
       // The compare API lists at most 300 files on its first page: a large group could read as "nothing relevant".
-      // The diff is made locally from a full-depth checkout, and an empty or failed one fails closed: the checkout's
-      // depth and what the step answers are run in `workflow-expressions.test.ts`.
+      // The diff is made locally against the base commit, fetched alone, and an empty or failed one fails closed: both
+      // steps are run in `workflow-expressions.test.ts`.
       expect(detect?.run).toContain('diff --no-renames --name-only "$GROUP_BASE" "$GROUP_HEAD"');
       expect(detect?.run).not.toContain('compare/');
       expect(JSON.stringify(detect?.env)).toContain('github.event.merge_group.base_sha');

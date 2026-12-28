@@ -10,7 +10,7 @@ afterAll(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 mkdirSync(join(directory, 'scripts/mutations'), { recursive: true });
-for (const name of ['run-mutations.ts', 'mutation-selection.ts'])
+for (const name of ['run-mutations.ts', 'mutation-selection.ts', 'decisions.ts', 'ci-changes.ts'])
   writeFileSync(join(directory, 'scripts', name), readFileSync(join(import.meta.dir, name)));
 writeFileSync(
   join(directory, 'scripts/mutate.ts'),

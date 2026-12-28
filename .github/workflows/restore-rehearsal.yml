@@ -54,10 +54,6 @@ jobs:
         timeout-minutes: 3
         continue-on-error: true
         with:
-          # A queue entry's files are diffed locally, which needs the group's base commit: the compare API lists at
-          # most 300 files, and a group bigger than that would read as touching nothing.
-          # Written the negative way round: `0` is falsy in an expression, so `x && 0 || 1` is always 1.
-          fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}
           # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
       - name: check out again, the first having failed
@@ -65,8 +61,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
         with:
-          fetch-depth: ${{ github.event_name != 'merge_group' && 1 || 0 }}
           persist-credentials: false
+      # A queue entry's files are diffed locally: the compare API lists at most 300 files, and a group bigger than that
+      # would read as touching nothing. When this fails, so does the diff, and the entry counts as touching everything.
+      - name: fetch the commit the group is built on
+        if: github.event_name == 'merge_group'
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: git fetch --no-tags --depth=1 origin "$GROUP_BASE"
 
       # A scheduled run has no pull request and always rehearses.
       - id: changes

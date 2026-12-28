@@ -1542,6 +1542,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/run-mutations.test.ts'],
   },
   {
+    id: 'mutation-command-compares-head-with-itself',
+    why: 'told to compare HEAD with itself, the job finds nothing changed and passes having proved nothing',
+    file: 'scripts/mutation-selection.ts',
+    find: "  if (commit === inClone(['rev-parse', 'HEAD'])) throw new Error(`${ref} is HEAD itself`);\n",
+    replace: '',
+    tests: ['scripts/run-mutations.test.ts'],
+  },
+  {
     id: 'mutation-output-unbounded',
     why: 'A deliberately broken guard can flood child output until the mutation runner itself crashes.',
     file: 'scripts/mutate.ts',

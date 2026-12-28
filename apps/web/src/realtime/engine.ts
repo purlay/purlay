@@ -65,6 +65,7 @@ import {
   readAgain,
   threadUpdated,
 } from '../data/cache';
+import { heldProjectsAgain, projectChanged } from '../data/project-cache';
 import { isClaimedBy, type ClientStorage } from '../data/browser-storage';
 import { codeOf, UNREACHED, type FailureCode } from '../data/failure';
 import { accountChanged, isApiError } from '../data/errors';
@@ -592,7 +593,7 @@ export const createEngine = (options: EngineOptions): Engine => {
    * another device (D-128), a reminder they set or cancelled there, a module's notice in the core's inbox (D-286), a workspace's name, their role or Deep Work (D-124) and a profile (D-131).
    * Their frames go to a socket that is open, so each was read before the socket was, or while it was
    * down, and no frame says it moved. The API has no version to ask, so the cached reads themselves are
-   * read again — only those that hold data, once per open, never on a timer.
+   * read again — only those that hold data, once per open, never on a timer. So is every held project (D-514).
    */
   const readUserTopicAgain = (): void => {
     // Only the memberships: what is under `me` beside them (quiet hours, missed mail) has no frame.
@@ -608,6 +609,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     readAgain(client, families.followedThreads);
     readAgain(client, families.unreads);
     readAgain(client, families.channelGroups);
+    heldProjectsAgain(client);
   };
 
   /** Only a current replay may begin a wait; its cancellation also releases this timer. */
@@ -909,6 +911,10 @@ export const createEngine = (options: EngineOptions): Engine => {
         readAgain(client, keys.inbox(frame.data.workspaceId));
         // One of its notices is that a report came (D-479): an open list of them has it.
         readAgain(client, families.reports);
+        return;
+      case 'PROJECT_CHANGED':
+        // No state in the frame (D-514): the project is read again where it is held.
+        projectChanged(client, frame.data.workspaceId, frame.data.projectId);
         return;
       case 'WORKSPACE_UPDATED':
         if (frame.data.accessChanged === true) {

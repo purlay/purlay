@@ -30,12 +30,9 @@ import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useProjectsApi } from './projects-api';
 
-export const projectKey = (workspaceId: string, projectId: string) =>
-  [...keys.workItems(workspaceId), 'project', projectId] as const;
-
 /** How one project is read: its key and its request, for the screen and for a read ahead of it. */
 interface ProjectQuery {
-  readonly queryKey: ReturnType<typeof projectKey>;
+  readonly queryKey: ReturnType<typeof keys.project>;
   readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectDetail>;
 }
 
@@ -45,7 +42,7 @@ export const projectQuery = (
   workspaceId: string,
   projectId: string,
 ): ProjectQuery => ({
-  queryKey: projectKey(workspaceId, projectId),
+  queryKey: keys.project(workspaceId, projectId),
   queryFn: ({ signal }) => api.project(workspaceId, projectId, signal),
 });
 

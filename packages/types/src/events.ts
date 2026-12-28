@@ -381,6 +381,17 @@ export const InboxUpdatedFrame = Type.Object({
 });
 
 /**
+ * A project changed (D-514): a field or an option of it was made, changed, ordered or deleted. Told to everyone of the
+ * workspace who reaches projects, on their own `user:` topic only, after the commit, with neither what changed nor why in
+ * it: a client reads the project again, where it holds it.
+ */
+export const ProjectChangedFrame = Type.Object({
+  event: Type.Literal('PROJECT_CHANGED'),
+  data: Type.Object({ workspaceId: Uuid, projectId: Uuid }, { additionalProperties: false }),
+  ...envelope,
+});
+
+/**
  * The person's saved messages changed in a workspace (D-128): saved, moved or removed, in another
  * tab or another device. On their own `user:` topic only; it carries no message, and a client asks
  * again for what it shows.
@@ -601,6 +612,7 @@ export const ServerFrame = Type.Union([
   AccessRevokedFrame,
   DeepWorkUpdatedFrame,
   InboxUpdatedFrame,
+  ProjectChangedFrame,
   SavedUpdatedFrame,
   RemindersUpdatedFrame,
   MessageHiddenFrame,

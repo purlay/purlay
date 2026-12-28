@@ -25,13 +25,13 @@ import type {
   WorkItem,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { readItemsAgain } from '../../data/project-cache';
 import { rowValuesOf, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
 
-export const projectSnapshotKey = (workspaceId: string, projectId: string) =>
-  [...keys.workItems(workspaceId), 'snapshot', projectId] as const;
+export const projectSnapshotKey = keys.projectSnapshot;
 
 /**
  * Reads a query again when the window itself takes the focus back (G0c CO-P9). The query's own `refetchOnWindowFocus` hears
@@ -258,11 +258,33 @@ const change = (
 };
 
 /**
+ * Puts what the server just answered into the held snapshot. A read of it already under way is cancelled first, as an
+ * optimistic change does: answered after, it would put back what was there before. What that read was for, another person's
+ * change among it, is read again (D-514).
+ */
+const putInSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  put: (held: ProjectSnapshot) => ProjectSnapshot,
+): void => {
+  const key = projectSnapshotKey(workspaceId, projectId);
+  const onItsWay = client.isFetching({ queryKey: key, exact: true }) > 0;
+  void client.cancelQueries({ queryKey: key });
+  client.setQueryData<ProjectSnapshot>(key, (held) => {
+    if (held === undefined) return held;
+    const made = put(held);
+    if (made !== held) patched.add(made);
+    return made;
+  });
+  if (onItsWay) readItemsAgain(client, workspaceId, projectId);
+};
+
+/**
  * A label just made, put last in the project's held labels (D-439), where the server puts it: every place an item's `labelRefs`
  * counts stays where it was, and an answer that wears the new label is read as the row it is, without the snapshot read again
- * (`answeredRowOf`). Once: the same label made again (a make sent twice) leaves the list as it is. A read of the snapshot already
- * under way is cancelled first, as an optimistic change does: answered after, it would put back labels without this one, and the
- * item's save would leave the label just made out.
+ * (`answeredRowOf`). Once: the same label made again (a make sent twice) leaves the list as it is. A read answered after would
+ * leave the label just made out of the item's save (`putInSnapshot`).
  */
 export const addLabelToSnapshot = (
   client: QueryClient,
@@ -270,15 +292,10 @@ export const addLabelToSnapshot = (
   projectId: string,
   label: ProjectLabel,
 ): void => {
-  const key = projectSnapshotKey(workspaceId, projectId);
-  void client.cancelQueries({ queryKey: key });
-  client.setQueryData<ProjectSnapshot>(key, (held) => {
-    if (held === undefined) return held;
+  putInSnapshot(client, workspaceId, projectId, (held) => {
     const labels = held.labels ?? [];
     if (labels.some((each) => each.id === label.id)) return held;
-    const made = { ...held, labels: [...labels, label] };
-    patched.add(made);
-    return made;
+    return { ...held, labels: [...labels, label] };
   });
 };
 
@@ -287,7 +304,7 @@ export const addLabelToSnapshot = (
  * and one changed in place (a rename, a number's look, an option's name or colour) takes its own place. Both leave every place
  * an item's `values` are keyed by where it was. A field or an option taken away, or the options reordered, are read again
  * instead (`reloadSnapshot`): a value is keyed by its field's place and a select's by its option's, so splicing them here would
- * leave every later one under the wrong field. A read of the snapshot already under way is cancelled first, as for a label.
+ * leave every later one under the wrong field.
  */
 export const putFieldInSnapshot = (
   client: QueryClient,
@@ -295,17 +312,12 @@ export const putFieldInSnapshot = (
   projectId: string,
   field: ProjectField,
 ): void => {
-  const key = projectSnapshotKey(workspaceId, projectId);
-  void client.cancelQueries({ queryKey: key });
-  client.setQueryData<ProjectSnapshot>(key, (held) => {
-    if (held === undefined) return held;
+  putInSnapshot(client, workspaceId, projectId, (held) => {
     const fields = held.fields ?? [];
     const place = fields.findIndex((each) => each.id === field.id);
     const next =
       place < 0 ? [...fields, field] : fields.map((each, at) => (at === place ? field : each));
-    const made = { ...held, fields: next };
-    patched.add(made);
-    return made;
+    return { ...held, fields: next };
   });
 };
 

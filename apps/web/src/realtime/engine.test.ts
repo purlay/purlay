@@ -4977,3 +4977,82 @@ test('policy ERROR hints clear only the known named workspace and preserve the c
   w.engine.stop();
   w.client.clear();
 });
+
+describe('a project changed on another screen (D-514)', () => {
+  const PROJECT = '00000000-0000-4000-8000-0000000000d1';
+  const OTHER = '00000000-0000-4000-8000-0000000000d2';
+  const HERE = [keys.projectSnapshot(WS, PROJECT), keys.project(WS, PROJECT)] as const;
+  const BESIDE = [
+    keys.projectSnapshot(WS, OTHER),
+    keys.project(WS, OTHER),
+    keys.projectOverview(WS, '2026-09-09'),
+    keys.projectSnapshot(IDS.browse, PROJECT),
+  ] as const;
+  const seed = (w: World): void => {
+    for (const key of [...HERE, ...BESIDE]) w.client.setQueryData(key, {});
+  };
+  const stale = (w: World, key: readonly unknown[]): boolean | undefined =>
+    w.client.getQueryState(key)?.isInvalidated;
+  const changed = frame({
+    event: 'PROJECT_CHANGED',
+    data: { workspaceId: WS, projectId: PROJECT },
+    ts: T0,
+  });
+
+  test('the project told of is read again, the items and the project itself, and no other', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    w.deliver(changed);
+    for (const key of HERE) expect(stale(w, key)).toBe(true);
+    for (const key of BESIDE) expect(stale(w, key)).toBe(false);
+  });
+
+  test('a project nobody read is not asked for', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    w.deliver(changed);
+    for (const key of HERE) expect(w.client.getQueryState(key)).toBeUndefined();
+  });
+
+  test('a read on its way when the frame comes is followed by another, not replaced', async () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    const key = keys.projectSnapshot(WS, PROJECT);
+    let answer: (value: string) => void = () => undefined;
+    let asked = 0;
+    const queryFn = (): Promise<string> => {
+      asked += 1;
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    };
+    const watched = new QueryObserver(w.client, { queryKey: key, queryFn });
+    const stop = watched.subscribe(() => undefined);
+    w.deliver(changed);
+    expect(asked).toBe(1);
+    answer('before the change');
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    expect(asked).toBe(2);
+    stop();
+  });
+
+  test('every open of the socket reads each held project again: its frame may have gone to a socket that was down', () => {
+    const w = world();
+    seed(w);
+    w.engine.start();
+    w.open();
+    for (const key of [...HERE, keys.projectSnapshot(IDS.browse, PROJECT)])
+      expect(stale(w, key)).toBe(true);
+    seed(w);
+    w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
+    for (let waited = 0; w.sockets.length < 2 && waited < 10_000; waited += 100)
+      w.timers.advance(100);
+    for (const key of HERE) expect(stale(w, key)).toBe(false);
+    w.open();
+    for (const key of HERE) expect(stale(w, key)).toBe(true);
+  });
+});

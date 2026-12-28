@@ -8,6 +8,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ChangedWorkItem, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import type { ProjectsApi } from '../../data/endpoints/projects';
+import { savingItems } from '../../data/project-cache';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import {
@@ -188,6 +189,7 @@ export const optimisticChanges = ({
     const seen = seenRow?.updatedAt;
     const pending: Pending = { fields: optimistic };
     add(itemId, pending);
+    const saved = savingItems(client, workspaceId, projectId);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
     owed.letGo();
     rows.stopReading();
@@ -265,16 +267,19 @@ export const optimisticChanges = ({
         return { kind: 'refused', failure, restored: restored ?? before ?? emptyRow(itemId) };
       }
     };
-    return inTurn([itemId], () => {
+    const done = inTurn([itemId], () => {
       const ended = run();
       // Beside the end, not before it: what the end says under the row is drawn in the row's own frame (`afterRowsDrawn`).
       void ended.then(owed.settled, owed.settled);
       return ended;
     });
+    void done.then(saved, saved);
+    return done;
   };
 
-  const write: OptimisticChanges['write'] = (itemId, seen, request, sending) =>
-    inTurn([itemId], async () => {
+  const write: OptimisticChanges['write'] = (itemId, seen, request, sending) => {
+    const saved = savingItems(client, workspaceId, projectId);
+    return inTurn([itemId], async () => {
       const against = expectedAt(itemId, seen);
       sending?.(against);
       const item = await send(itemId, request, against);
@@ -290,9 +295,16 @@ export const optimisticChanges = ({
           });
       }
       return item;
-    });
+    }).finally(saved);
+  };
   const many = { workspaceId, api, shape, readAll, rows, flight, turns, owed, onMoveBack };
-  return { change, changeMany: manyChanges(many), write };
+  const changeAll = manyChanges(many);
+  // A change of many is a save of the items as one of one is: no read of them lands over it (D-514).
+  const changeMany: ChangeMany = (changes, options) => {
+    const saved = savingItems(client, workspaceId, projectId);
+    return changeAll(changes, options).finally(saved);
+  };
+  return { change, changeMany, write };
 };
 
 /**

@@ -2319,7 +2319,9 @@ The Board's **Fields** are chosen in its **Card options**, a card's lines (assig
 comments; every priority but none is a badge, as in the List, D-418), kept with the view under the same keys; its **Card options** colour a card's left edge by priority (by status only where
 columns are not statuses; neither where the columns already say it; the person's own on the device) and set the density (the view's, the List's too, D-436).
 Under "Shown on the card", **This project's fields (n/8)** checks which of the project's fields a card of the view shows (D-457, F7):
-none until checked, so a new field starts hidden; Add field for who manages fields. A card's values stand on one line under its
+none until checked, so a new field starts hidden; Add field for who manages fields. A field or an option another person
+makes, renames, orders or deletes shows in an open project at once, with no reload and no change of focus, and an open editor
+follows it, saying which option went (D-514). A card's values stand on one line under its
 badges, in the List cell's marks (a choice's dot and name, a person's face, an amount or a day after its glyph, a ticked box as
 "✓ <field>"), an empty value taking no room, each field named under the pointer and in the card's name; in a windowed column the
 line stays one line and is cut at its edge. **Group** offers **Priority** after Status and Assignee (#2209): a column per

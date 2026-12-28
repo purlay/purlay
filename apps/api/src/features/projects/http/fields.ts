@@ -18,12 +18,14 @@ import {
   type ProjectFields,
 } from '@purlay/types';
 import { atomicallyIn } from '../../../modules/auth/sessions';
+import { projectChangedPublications, publishAfterCommit } from '../../../platform/events';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb, ProjectsTx } from '../schema';
 import { requireWriter } from '../item-row';
+import { projectAudience } from '../project-audience';
 import { requireProjectInUse } from '../write-rule';
 import {
   createField,
@@ -41,23 +43,40 @@ type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
 /**
  * A write of the project's fields: a live session, a writer (no guest), a project in use (not archived), then the write, all in
- * one transaction. The body is read against its contract only after the refusals that do not depend on it.
+ * one transaction. The body is read against its contract only after the refusals that do not depend on it. Once committed,
+ * whoever sees the project is told it changed (D-514), unless `changed` says the answer is of an earlier write.
  */
 const writeFields = async <Answer>(
-  { auth, database, clock }: Dependencies,
+  { auth, database, clock, bus, log }: Dependencies,
   request: Request,
   workspaceId: string,
   projectId: string,
   write: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<Answer>,
+  changed: (answer: Answer) => boolean = () => true,
 ): Promise<Answer> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
-    await requireProjectInUse(transaction, context, projectId);
-    return await write(transaction, context);
-  });
+  const { answer, told } = await atomicallyIn(
+    database,
+    clock,
+    sessionId,
+    context,
+    async (transaction) => {
+      await requireProjectInUse(transaction, context, projectId);
+      const answer = await write(transaction, context);
+      const told = changed(answer) ? await projectAudience(transaction, context.workspaceId) : [];
+      return { answer, told };
+    },
+  );
+  await publishAfterCommit(log, [
+    projectChangedPublications(bus, clock, told, context.workspaceId, projectId),
+  ]);
+  return answer;
 };
+
+/** A make sent again answers what the first one made, and changes nothing. */
+const madeNow = (answer: Made<unknown>): boolean => answer.made;
 
 /** `POST …/fields` — `201` with the field made, `200` with the one the same id made before. */
 export const postField = async (
@@ -67,17 +86,24 @@ export const postField = async (
   projectId: string,
   body: unknown,
 ): Promise<Made<ProjectField>> =>
-  await writeFields(dependencies, request, workspaceId, projectId, async (transaction, context) => {
-    const input = validated(CreateProjectFieldRequest, body, IN_CHARACTERS);
-    return await createField(
-      transaction,
-      dependencies.clock,
-      context,
-      dependencies.permissions,
-      projectId,
-      input,
-    );
-  });
+  await writeFields(
+    dependencies,
+    request,
+    workspaceId,
+    projectId,
+    async (transaction, context) => {
+      const input = validated(CreateProjectFieldRequest, body, IN_CHARACTERS);
+      return await createField(
+        transaction,
+        dependencies.clock,
+        context,
+        dependencies.permissions,
+        projectId,
+        input,
+      );
+    },
+    madeNow,
+  );
 
 /** `PATCH …/fields/:fieldId` — the field as it is now. */
 export const patchField = async (
@@ -143,18 +169,25 @@ export const postFieldOption = async (
   fieldId: string,
   body: unknown,
 ): Promise<Made<ProjectFieldOption>> =>
-  await writeFields(dependencies, request, workspaceId, projectId, async (transaction, context) => {
-    const input = validated(CreateFieldOptionRequest, body, IN_CHARACTERS);
-    return await createOption(
-      transaction,
-      dependencies.clock,
-      context,
-      dependencies.permissions,
-      projectId,
-      fieldId,
-      input,
-    );
-  });
+  await writeFields(
+    dependencies,
+    request,
+    workspaceId,
+    projectId,
+    async (transaction, context) => {
+      const input = validated(CreateFieldOptionRequest, body, IN_CHARACTERS);
+      return await createOption(
+        transaction,
+        dependencies.clock,
+        context,
+        dependencies.permissions,
+        projectId,
+        fieldId,
+        input,
+      );
+    },
+    madeNow,
+  );
 
 /** `PATCH …/fields/:fieldId/options/:optionId` — the option as it is now. */
 export const patchFieldOption = async (

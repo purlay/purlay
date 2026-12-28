@@ -287,6 +287,7 @@ const channelOf = (frame: ServerFrame): string | null => {
     case 'PRESENCE':
     case 'DEEP_WORK_UPDATED':
     case 'INBOX_UPDATED':
+    case 'PROJECT_CHANGED':
     case 'REMINDERS_UPDATED':
     case 'SAVED_UPDATED':
     case 'BLOCKS_UPDATED':

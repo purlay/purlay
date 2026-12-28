@@ -1985,6 +1985,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/item-menu.test.tsx'],
   },
   {
+    id: 'projects-items-save-never-ends',
+    why: 'a description’s save is never counted as ended, so no frame is read on that project again (D-514)',
+    file: 'apps/web/src/features/projects/optimistic-change.ts',
+    find: '    }).finally(saved);',
+    replace: '    });',
+    tests: ['apps/web/src/features/projects/item-change-reread.test.ts'],
+  },
+  {
     id: 'projects-kept-place-never-drawn-said-gone',
     why: 'a chosen row folded away counts as gone, so any change elsewhere closes the bar’s menu, says a removal and moves the focus (#1812, D-417)',
     file: 'apps/web/src/features/projects/parts/kept-place.ts',
@@ -2015,6 +2023,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '        held.current = left;\n',
     replace: '',
     tests: ['apps/web/src/features/projects/parts/kept-place.test.tsx'],
+  },
+  {
+    id: 'projects-label-put-loses-the-read',
+    why: 'a label just made cancels a read on its way and nothing asks again, so another person’s change never shows (D-514)',
+    file: 'apps/web/src/features/projects/project-store.ts',
+    find: '  if (onItsWay) readItemsAgain(client, workspaceId, projectId);\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/item-change-reread.test.ts'],
   },
   {
     id: 'projects-list-arrows-do-nothing',

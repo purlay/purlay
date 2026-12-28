@@ -1218,7 +1218,7 @@ test('offboarding refusals explain protected and last-owner cases, and cancellin
       refusal !== null,
     );
     if (refusal === 'last_owner')
-      form.getByText('Add another owner before offboarding the last owner.');
+      form.getByText('Add another owner who can sign in before offboarding the last one.');
     if (refusal === 'protected_role')
       form.getByText('Your native role cannot offboard this person.');
     if (refusal === null) await person().click(form.getByRole('button', { name: 'Cancel' }));

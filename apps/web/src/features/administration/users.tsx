@@ -16,6 +16,7 @@ import { AccountActions, type AccountAction } from './account-actions';
 import { useAdministrationClient } from './context';
 import { useEndOwnSessions } from './own-sessions';
 import { Empty, Facts, Pagination, QueryState, usePages } from './parts';
+import { useSuspensionEffect } from './suspension-effect';
 import { BatchApprovals } from './batch-approvals';
 
 /** What the dialog says before an action is taken. */
@@ -195,6 +196,7 @@ const UserList = ({
   });
   const [selected, setSelected] = useState<ServerUser | null>(null);
   const [asking, setAsking] = useState<{ user: ServerUser; action: AccountAction } | null>(null);
+  const effect = useSuspensionEffect(asking?.action === 'suspend' ? asking.user : null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [outcome, setOutcome] = useState(false);
@@ -354,6 +356,7 @@ const UserList = ({
             <Button
               variant="danger"
               busy={busy}
+              disabled={effect.checking}
               onClick={() => {
                 if (asking === null) return;
                 void (endsOwn(asking) ? leave() : change(asking.user, asking.action));
@@ -364,6 +367,7 @@ const UserList = ({
           </>
         }
       >
+        {!busy && effect.said}
         {failure !== null && <ChangeFailure failure={failure} />}
       </Dialog>
       {selected !== null && (

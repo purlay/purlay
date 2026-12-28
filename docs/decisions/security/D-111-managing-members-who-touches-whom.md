@@ -1,5 +1,10 @@
 # D-111. What managing members means: who may touch whom, and what a removal takes
 
+*Amended 2026-12-28 (#2527): the owner who is kept is one who can sign in.* Another owner counts only while their
+account is approved, verified where the server asks for it, and not suspended. Whoever cannot sign in may still be
+demoted or removed; where no owner can, the last who is not erased stays, so that lifting a suspension gives the
+workspace back. The rule is `workspaces/owners.ts`, for every way a membership ends.
+
 `ARCHITECTURE.md` §7.4 gives owners and admins "manage members and roles" and owners alone "transfer
 ownership", and I-2 keeps the last owner. It did not say where one ends and the other begins, nor
 what a removed member keeps. Served by #51; decided in the owner's standing instruction to decide

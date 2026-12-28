@@ -196,7 +196,8 @@ export const tr = {
   'access.people.offboardHint':
     'Çalışma alanı erişimini ve kanal üyeliklerini kaldırın, ilgili çalışma alanı oturumlarını sonlandırın ve gelecekteki dizin güncellemelerine karşı yerel engel tutun. İçerik korunur.',
   'access.people.impact': 'Etkilenen kanallar: {channels}. İlgili oturumlar: {sessions}.',
-  'access.people.lastOwner': 'Son sahibin erişimini kapatmadan önce başka bir sahip ekleyin.',
+  'access.people.lastOwner':
+    'Oturum açabilen son sahibin erişimini kapatmadan önce bir başkasını ekleyin.',
   'access.people.protected': 'Yerleşik rolünüz bu kişinin erişimini kapatamaz.',
   'access.people.blockedHint':
     'Yerel engel, dizin güncellemelerinin oturum açmayı geri getirmesini önler. Yeniden kabul açıkça yapılmalıdır.',
@@ -1073,7 +1074,8 @@ export const tr = {
   'members.removeAsk': '{name} çıkarılsın mı? Çalışma alanının tüm kanallarını kaybeder.',
   'members.removeAsk.noChat':
     '{name} çıkarılsın mı? Çalışma alanındaki her şeye erişimini kaybeder.',
-  'members.lastOwner': 'Bir çalışma alanında en az bir sahip kalır.',
+  'members.lastOwner':
+    'Bir çalışma alanında oturum açabilen en az bir sahip kalır. Önce başka birini sahip yapın.',
   'members.roleFailed': 'Rol değiştirilmedi.',
   'members.roleChanged': '{name} artık {role}.',
   'members.removed': '{name} çıkarıldı.',
@@ -1811,7 +1813,8 @@ export const tr = {
   'erase.reauthenticate':
     'Bunun için önce yeniden oturum açın: son birkaç dakika içinde oturum açmış olmanız gerekir.',
   'erase.signOut': 'Yeniden oturum açmak için oturumu kapat',
-  'erase.lastOwner': 'Önce bu çalışma alanlarını başka bir sahibe devredin: {workspaces}.',
+  'erase.lastOwner':
+    'Bu çalışma alanlarının oturum açabilen başka sahibi yok. Önce başka birini sahip yapın: {workspaces}.',
   'erase.failed': 'Hesabınız silinmedi.',
   'deleteWorkspace.title': '{workspace} çalışma alanını sil',
   'deleteWorkspace.entry': 'Çalışma alanını sil…',
@@ -4767,7 +4770,7 @@ export const tr = {
     'İçindeki her şeye erişiminizi kaybedersiniz. Bir davet bağlantısıyla geri dönebilirsiniz.',
   'settings.account.leaveConfirm': '{workspace} alanından ayrıl',
   'settings.account.leaveLastOwner':
-    'Son sahibi sizsiniz: önce Üyeler sayfasında başka birini sahip yapın.',
+    'Oturum açabilen son sahibi sizsiniz: önce Üyeler sayfasında başka birini sahip yapın.',
   'settings.account.leaveFailed': 'Ayrılamadınız.',
   'settings.account.eraseHint':
     'Hesabınız ve yazdıklarınızdaki adınız kalıcı olarak silinir. Geri alınamaz.',
@@ -5754,6 +5757,12 @@ export const tr = {
     '{name} oturum açarken artık kod girmeyecek ve yedek kodları işe yaramayacak. İsteyenin gerçekten bu kişi olduğundan emin olun.',
   'admin.confirmSuspend':
     '{name} için tüm oturumlar kapanacak ve askı kaldırılana kadar oturum açamayacak.',
+  'admin.suspendEffect.checking': 'Hangi çalışma alanlarının sahipsiz kalacağına bakılıyor…',
+  'admin.suspendEffect.unknown':
+    '{name} adlı kişinin tek sahibi olduğu çalışma alanlarına bakılamadı. Kapatıp yeniden deneyin ya da bilmeden devam edin.',
+  'admin.suspendEffect.ownerless':
+    'Şu alanlarda oturum açabilen sahip kalmayacak: {workspaces}. Askı kaldırılana kadar orada kimse başka bir sahip atayamaz ve alanı silemez.',
+  'admin.suspendEffect.more': { other: '{count} alan daha' },
   'admin.saved': 'Değişiklik kaydedildi',
   'admin.verified': 'E-posta doğrulanmış',
   'admin.unverified': 'E-posta doğrulanmamış',
@@ -5763,6 +5772,10 @@ export const tr = {
   'admin.memberships': 'Çalışma alanı üyelikleri',
   'admin.never': 'Kayıtlı etkinlik yok',
   'admin.owners': 'Sahipler (ilk üç)',
+  'admin.ownerSuspended': '{name} (askıda)',
+  'admin.ownerless': 'Hiçbir sahibi oturum açamıyor',
+  'admin.ownerless.body':
+    'Sahiplerinden biri yeniden oturum açabilene kadar kimse başka bir sahip atayamaz ve alanı silemez.',
   'admin.members': 'Üyeler',
   'admin.ownerCount': 'Sahipler',
   'admin.used': 'Kullanılan depolama',

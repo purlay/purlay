@@ -194,7 +194,7 @@ export const en = {
   'access.people.offboardHint':
     'Remove workspace access and channel memberships, end applicable workspace sessions, and retain a local block against future directory updates. Content is preserved.',
   'access.people.impact': 'Affected channels: {channels}. Applicable sessions: {sessions}.',
-  'access.people.lastOwner': 'Add another owner before offboarding the last owner.',
+  'access.people.lastOwner': 'Add another owner who can sign in before offboarding the last one.',
   'access.people.protected': 'Your native role cannot offboard this person.',
   'access.people.blockedHint':
     'A local block prevents directory updates from restoring admission. Readmission must be explicit.',
@@ -1067,7 +1067,8 @@ export const en = {
   'members.removeLabel': 'Remove {name}',
   'members.removeAsk': 'Remove {name}? They lose every channel of the workspace.',
   'members.removeAsk.noChat': 'Remove {name}? They lose access to everything in the workspace.',
-  'members.lastOwner': 'A workspace keeps at least one owner.',
+  'members.lastOwner':
+    'A workspace keeps at least one owner who can sign in. Make somebody else an owner first.',
   'members.roleFailed': 'The role was not changed.',
   'members.roleChanged': '{name} is now {role}.',
   'members.removed': '{name} was removed.',
@@ -1796,7 +1797,8 @@ export const en = {
   'erase.reauthenticate':
     'For this, sign in again first: it needs a sign-in from the last minutes.',
   'erase.signOut': 'Sign out to sign in again',
-  'erase.lastOwner': 'Hand these workspaces to another owner first: {workspaces}.',
+  'erase.lastOwner':
+    'No other owner of these workspaces can sign in. Make somebody else an owner first: {workspaces}.',
   'erase.failed': 'Your account was not deleted.',
   'deleteWorkspace.title': 'Delete {workspace}',
   'deleteWorkspace.entry': 'Delete workspace…',
@@ -4865,7 +4867,7 @@ export const en = {
     'You lose access to everything in it. An invitation link lets you back in.',
   'settings.account.leaveConfirm': 'Leave {workspace}',
   'settings.account.leaveLastOwner':
-    'You are its last owner: make somebody else an owner on Members first.',
+    'You are its last owner who can sign in: make somebody else an owner on Members first.',
   'settings.account.leaveFailed': 'You did not leave.',
   'settings.account.eraseHint':
     'Your account and your name on what you wrote are removed for good. This cannot be undone.',
@@ -5848,6 +5850,12 @@ export const en = {
   'admin.confirmTwoFactorOff':
     '{name} will sign in without a code, and their backup codes stop working. Make sure it is really them who asked.',
   'admin.confirmSuspend': '{name} will be signed out and unable to sign in until restored.',
+  'admin.suspendEffect.checking': 'Checking which workspaces this leaves without an owner…',
+  'admin.suspendEffect.unknown':
+    'Could not check which workspaces have {name} as their only owner. Close this and try again, or go on without knowing.',
+  'admin.suspendEffect.ownerless':
+    'No owner who can sign in will be left in {workspaces}. Until the suspension is lifted, nobody can make another owner there or delete the workspace.',
+  'admin.suspendEffect.more': { one: '{count} other', other: '{count} others' },
   'admin.saved': 'Change saved',
   'admin.verified': 'Email verified',
   'admin.unverified': 'Email not verified',
@@ -5857,6 +5865,10 @@ export const en = {
   'admin.memberships': 'Workspace memberships',
   'admin.never': 'No recorded activity',
   'admin.owners': 'Owners (first three)',
+  'admin.ownerSuspended': '{name} (suspended)',
+  'admin.ownerless': 'No owner can sign in',
+  'admin.ownerless.body':
+    'Nobody can make another owner or delete it until one of its owners can sign in again.',
   'admin.members': 'Members',
   'admin.ownerCount': 'Owners',
   'admin.used': 'Storage used',

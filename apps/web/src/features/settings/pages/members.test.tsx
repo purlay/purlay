@@ -351,7 +351,9 @@ describe('members and roles', () => {
     });
     await person().selectOptions(roleOf(view, ALICE.displayName), 'member');
     await settle();
-    expect(view.getByRole('alert').textContent).toContain('A workspace keeps at least one owner.');
+    expect(view.getByRole('alert').textContent).toContain(
+      'A workspace keeps at least one owner who can sign in. Make somebody else an owner first.',
+    );
     expect(roleOf(view, ALICE.displayName).value).toBe('owner');
     const page = main(view);
     await person().click(page.getByRole('button', { name: `Remove ${BOB.displayName}` }));

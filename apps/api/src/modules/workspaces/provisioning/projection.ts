@@ -7,9 +7,9 @@ import {
   type WorkspaceAccessAction,
 } from '@purlay/types/workspace-provisioning';
 import type { Clock } from '../../../platform/clock';
-import { AppError } from '../../../platform/errors';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
+import { keepAnOwner } from '../owners';
 import { provisioningChanged, provisioningNotReady } from './authority';
 import { initializeWorkspaceAdmissions } from './native-state';
 import {
@@ -82,24 +82,12 @@ const projectBatch = async (
       throw provisioningChanged(); // A fresh, validated guest invitation must establish its scope/history.
     desired.set(userId, highestRole(active));
   }
-  const owners = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
-    .where('workspace_members.workspace_id', '=', scope.workspaceId)
-    .where('workspace_members.role', '=', 'owner')
-    .where('users.deleted_at', 'is', null)
-    .execute();
-  const remainingOwners = new Set(owners.map((owner) => owner.user_id));
-  for (const userId of userIds) {
-    if (desired.get(userId) === 'owner') remainingOwners.add(userId);
-    else if (memberships.get(userId)?.deleted_at == null) remainingOwners.delete(userId);
-  }
-  if (owners.length !== 0 && remainingOwners.size === 0)
-    throw new AppError({
-      code: 'LAST_OWNER',
-      message: 'A workspace keeps at least one owner: make somebody else an owner first.',
-    });
+  await keepAnOwner(transaction, scope.workspaceId, {
+    leaving: userIds.filter(
+      (userId) => desired.get(userId) !== 'owner' && memberships.get(userId)?.deleted_at == null,
+    ),
+    joining: userIds.filter((userId) => desired.get(userId) === 'owner'),
+  });
 
   const now = clock.now();
   const updates = userIds.map((userId) => {

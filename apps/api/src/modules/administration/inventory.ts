@@ -1,15 +1,17 @@
 /** Server-wide metadata, guarded independently of workspace membership. Never reads content tables. */
 import { sql, type Executor } from '@purlay/db';
-import type {
-  ServerAuditPage,
-  ServerAuditQuery,
-  ServerUser,
-  ServerUserPage,
-  ServerUsersQuery,
-  ServerUserDetail,
-  ServerWorkspaceModule,
-  ServerWorkspacePage,
-  ServerWorkspacesQuery,
+import {
+  SERVER_SOLE_OWNERSHIPS_MAX,
+  type ServerAuditPage,
+  type ServerAuditQuery,
+  type ServerUser,
+  type ServerUserPage,
+  type ServerUsersQuery,
+  type ServerUserDetail,
+  type ServerWorkspace,
+  type ServerWorkspaceModule,
+  type ServerWorkspacePage,
+  type ServerWorkspacesQuery,
 } from '@purlay/types';
 import { asGrants } from '../../platform/grants';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
@@ -17,6 +19,7 @@ import type { EntitlementCatalogue } from '../entitlements/apply';
 import type { ServerAdminSession } from '../setup/setup';
 import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
+import { accountMaySignIn } from '../users/may-sign-in';
 import { serverRetention } from '../workspaces/retention';
 import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
@@ -77,16 +80,7 @@ export const listServerUsers = async (
     .orderBy('id', 'desc')
     .limit(limit + 1);
   if (query.after !== undefined) statement = statement.where('id', '<', query.after);
-  if (query.status === 'active')
-    statement = statement
-      .where('suspended_at', 'is', null)
-      .where('admission_state', '=', 'approved')
-      .where((eb) =>
-        eb.or([
-          eb('admission_requires_verified_email', '=', false),
-          eb('email_verified', '=', true),
-        ]),
-      );
+  if (query.status === 'active') statement = statement.where(accountMaySignIn());
   if (query.status === 'pending' || query.status === 'denied')
     statement = statement.where('admission_state', '=', query.status);
   if (query.status === 'suspended') statement = statement.where('suspended_at', 'is not', null);
@@ -105,6 +99,39 @@ export const listServerUsers = async (
   const rows = await statement.execute();
   const data = rows.slice(0, limit).map(userView);
   return { data, nextCursor: rows.length > limit ? (data.at(-1)?.id ?? null) : null };
+};
+
+/** The workspaces that have no other owner who can sign in (`workspaces/owners.ts`); a deleted one needs none. */
+const soleOwnershipsOf = async (
+  db: Executor,
+  userId: string,
+): Promise<ServerUserDetail['soleOwnerships']> => {
+  const rows = await db
+    .selectFrom('workspace_members as m')
+    .innerJoin('workspaces as w', 'w.id', 'm.workspace_id')
+    .select(['w.name', sql<string>`count(*) over ()`.as('count')])
+    .where('m.user_id', '=', userId)
+    .where('m.role', '=', 'owner')
+    .where('w.deleted_at', 'is', null)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('workspace_members as o')
+            .innerJoin('users as u', 'u.id', 'o.user_id')
+            .select('o.user_id')
+            .whereRef('o.workspace_id', '=', 'm.workspace_id')
+            .where('o.user_id', '<>', userId)
+            .where('o.role', '=', 'owner')
+            .where(accountMaySignIn('u')),
+        ),
+      ),
+    )
+    .orderBy(sql`lower(w.name)`)
+    .orderBy('w.id')
+    .limit(SERVER_SOLE_OWNERSHIPS_MAX)
+    .execute();
+  return { count: Number(rows[0]?.count ?? 0), workspaceNames: rows.map((row) => row.name) };
 };
 
 export const serverUserDetail = async (
@@ -153,6 +180,7 @@ export const serverUserDetail = async (
     })),
     nextCursor: rows.length > 50 ? (rows[49]?.id ?? null) : null,
     activeSessions: Number(sessions.count),
+    soleOwnerships: await soleOwnershipsOf(db, userId),
   };
 };
 
@@ -236,9 +264,12 @@ export const listServerWorkspaces = async (
           'owners_count',
         ),
         sql<
-          { id: string; displayName: string }[]
-        >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit 3) o)`.as(
+          ServerWorkspace['owners']
+        >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName", u.suspended_at is not null as "suspended" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit 3) o)`.as(
           'owners',
+        ),
+        sql<boolean>`exists (select 1 from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' and ${accountMaySignIn('u')})`.as(
+          'has_usable_owner',
         ),
       ])
       .orderBy('w.id', 'desc')
@@ -279,6 +310,7 @@ export const listServerWorkspaces = async (
       memberCount: Number(row.members),
       ownerCount: Number(row.owners_count),
       owners: row.owners,
+      hasUsableOwner: row.has_usable_owner,
       usedBytes: row.used,
       quotaBytes: row.storage_quota_bytes,
       retentionDays: retention.get(row.id) ?? null,

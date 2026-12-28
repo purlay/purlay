@@ -5,7 +5,7 @@
  *   transferring ownership, and an owner's row is an owner's to change; a member, nobody. A refusal
  *   for what the caller is is `403` (`API.md`), after the caller's own membership has made the
  *   workspace exist for them.
- * - **The last owner stays.** Every change takes the workspace row's lock first, then reads the
+ * - **The last owner who can sign in stays** (`owners.ts`). Every change takes the workspace row's lock first, then reads the
  *   roles — the caller's too, as they are now and not as they were when the request began — so two
  *   owners stepping down at once cannot leave none: the one that waited finds it is no longer an
  *   owner, or that it is the last.
@@ -13,13 +13,14 @@
  *   they could see are answered, for the caller to tell their sockets after the commit (D-85).
  * - **The modules are told** `core.member-left` in the same transaction, by leaving or by removal (D-355).
  * - **Anybody may leave** (D-152): the same going as being removed, chosen by the person — except the
- *   last owner, who hands the workspace on first (I-2).
+ *   last owner who can sign in, who hands the workspace on first (I-2).
  */
-import { sql, type Executor, type Transaction } from '@purlay/db';
+import type { Executor, Transaction } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
 import { Uuid, type MemberLeftReason, type UserRole, type WorkspaceMember } from '@purlay/types';
 import type { WorkspaceChannels } from './channels-port';
 import type { MemberDepartures } from './member-departures';
+import { keepAnOwner } from './owners';
 import type { Clock } from '../../platform/clock';
 import { recordAudit } from '../audit/audit';
 import { AppError } from '../../platform/errors';
@@ -76,27 +77,6 @@ const rolesUnderLock = async (
   return { caller, target: target.role, targetIsGuest: target.access_kind === 'guest' };
 };
 
-/**
- * Refuses a change that would leave the workspace without a live owner (I-2): an erased owner's row
- * stays, and counts for nothing (D-139 §6).
- */
-const keepAnOwner = async (executor: Executor, context: WorkspaceContext): Promise<void> => {
-  const { owners } = await executor
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select(sql<string>`count(*)`.as('owners'))
-    .where('workspace_members.workspace_id', '=', context.workspaceId)
-    .where('workspace_members.role', '=', 'owner')
-    .where('users.deleted_at', 'is', null)
-    .executeTakeFirstOrThrow();
-  if (Number(owners) <= 1) {
-    throw new AppError({
-      code: 'LAST_OWNER',
-      message: 'A workspace keeps at least one owner: make somebody else an owner first.',
-    });
-  }
-};
-
 /** Inside the caller's transaction. Answers the member as the members list shows them. */
 export const changeRole = async (
   executor: Executor,
@@ -113,7 +93,8 @@ export const changeRole = async (
       message: 'Convert guest access to full membership before changing its role.',
     });
   if (!mayManage(caller, target, role)) throw forbidden();
-  if (target === 'owner' && role !== 'owner') await keepAnOwner(executor, context);
+  if (target === 'owner' && role !== 'owner')
+    await keepAnOwner(executor, context.workspaceId, { leaving: [userId] });
   await synchronizeLegacyManualRole(executor, clock, context, userId, role);
   // The same role again changes nothing, and records nothing.
   if (target !== role) {
@@ -196,7 +177,7 @@ export const removeMember = async (
   if (!Value.Check(Uuid, userId)) throw notFound();
   const { caller, target, targetIsGuest } = await rolesUnderLock(executor, context, userId);
   if (!mayManage(caller, target)) throw forbidden();
-  if (target === 'owner') await keepAnOwner(executor, context);
+  if (target === 'owner') await keepAnOwner(executor, context.workspaceId, { leaving: [userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(
     executor,
     clock,
@@ -250,7 +231,8 @@ export const leaveWorkspace = async (
     .where('workspace_id', '=', context.workspaceId)
     .where('user_id', '=', context.userId)
     .executeTakeFirstOrThrow();
-  if (row.role === 'owner') await keepAnOwner(executor, context);
+  if (row.role === 'owner')
+    await keepAnOwner(executor, context.workspaceId, { leaving: [context.userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(
     executor,
     clock,

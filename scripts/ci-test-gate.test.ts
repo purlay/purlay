@@ -60,30 +60,61 @@ describe('the complete CI coverage suite', () => {
     expect(floor[0]?.['continue-on-error']).not.toBe(true);
   });
 
-  // The jobs whose tests run the harness cost test, each on a server of its own that goes with the runner.
-  const NONDURABLE: Readonly<Record<string, string>> = {
-    'schema-area': 'bun run test:all',
-    'module-suites': 'bun run modules:suites -- ${{ matrix.cell }}',
+  // The jobs that run tests, each on a server of its own that goes with the runner. `browser` measures too, in legs of
+  // its own, and those keep a production server.
+  interface Suite {
+    readonly start: string;
+    readonly tests: string;
+    readonly allowance: string;
+    readonly legs?: string;
+  }
+  const NONDURABLE: Readonly<Record<string, Suite>> = {
+    'schema-area': {
+      start: 'bun run db:up:tests',
+      tests: 'bun run test:all',
+      allowance: 'purlay',
+    },
+    'module-suites': {
+      start: 'bun run db:up:tests',
+      tests: 'bun run modules:suites -- ${{ matrix.cell }}',
+      allowance: 'purlay',
+    },
+    browser: {
+      start: 'bun run db:up:postgres',
+      tests:
+        'bun run test:e2e -- --shard=${{ matrix.shard }}/${{ fromJSON(env.SUITE_SHARDS)[matrix.project] }}',
+      allowance: "${{ matrix.part == 'suite' && 'purlay' || '' }}",
+      legs: "matrix.part == 'suite'",
+    },
+    webkit: {
+      start: 'bun run db:up:postgres',
+      tests: 'bun run test:e2e --workers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+      allowance: 'purlay',
+    },
   };
 
   test.each(Object.entries(NONDURABLE))(
-    '%s: its database waits on no disk flush, after it starts and before the tests',
-    (name, testsCommand) => {
+    '%s: its database waits on no disk flush, after it starts and before the tests, and a failure prints what it logged',
+    (name, suite) => {
       const steps = workflow.jobs[name]?.steps ?? [];
       const runs = steps.map((step) => step.run ?? '');
-      const started = runs.indexOf('bun run db:up:tests');
-      const tests = runs.indexOf(testsCommand);
+      const started = runs.indexOf(suite.start);
+      const tests = runs.indexOf(suite.tests);
       const nondurable = runs.indexOf('bun run db:nondurable');
       expect(started).toBeGreaterThanOrEqual(0);
       expect(nondurable).toBeGreaterThan(started);
       expect(nondurable).toBeLessThan(tests);
       const step = steps[nondurable];
-      // On the same condition as the database itself, and never skipped or ignored where there is one.
-      expect(step?.if).toBe(steps[started]?.if);
+      // On the same condition as the database itself, in the legs that run tests, and never ignored.
+      const condition = [suite.legs, steps[started]?.if].filter((part) => part !== undefined);
+      expect(step?.if).toBe(condition.join(' && '));
+      const slow = runs.indexOf('bun run db:slow');
+      expect(slow).toBeGreaterThan(tests);
+      expect(steps[slow]?.if).toBe(`failure() && ${condition.join(' && ')}`);
       expect(step?.['continue-on-error']).not.toBe(true);
       // The server it may touch is the job's own, the one its tests use, and nobody else's.
       const env = workflow.jobs[name]?.env ?? {};
-      expect(env['PURLAY_ALLOW_NONDURABLE_ON']).toBe('purlay');
+      expect(env['PURLAY_ALLOW_NONDURABLE_ON']).toBe(suite.allowance);
       expect(env['DATABASE_URL']).toContain('localhost:5432/purlay');
     },
   );

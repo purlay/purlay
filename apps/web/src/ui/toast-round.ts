@@ -7,33 +7,11 @@
  * The dialogs are the library's, each with a trap for the focus and an ear for presses outside it, both on the document. What
  * concerns a toast is stopped at the body, after the page's own handlers and before those: said here once for every dialog.
  */
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
-import { MAIN_ID } from './main';
+import { focusUnder } from './focus-home';
+import { covering, openDialog, stopsIn, TOAST_STACK } from './layers';
 import type { ToastState } from './toast';
-
-/** What Tab stops on: enabled controls, a text being written, and whatever joined the order by its own `tabindex`. */
-const TAB_STOPS =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
-
-/** Each stack of toasts, the shell's and Projects': `{...TOASTS}`. */
-export const TOASTS = { 'data-toasts': '' } as const;
-export const TOAST_STACK = '[data-toasts]';
-
-/** The library's dialogs, open. A picker over one is a dialog too, but not one that covers the page. */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"]';
-const isPicker = (dialog: Element): boolean =>
-  dialog.closest('[data-radix-popper-content-wrapper]') !== null;
-const openDialog = (): Element | undefined =>
-  [...document.querySelectorAll(OPEN_DIALOG)].findLast((dialog) => !isPicker(dialog));
-/** What covers the page now: a dialog, or Projects' own panel or review session, which say it themselves. */
-const covering = (): Element | null =>
-  openDialog() ?? document.querySelector('[aria-modal="true"]');
-
-const stopsIn = (holder: Element): HTMLElement[] =>
-  [...holder.querySelectorAll<HTMLElement>(TAB_STOPS)].filter(
-    (stop) => stop.tabIndex >= 0 && stop.getClientRects().length > 0,
-  );
 
 const stacks = (): Element[] => [...document.querySelectorAll(TOAST_STACK)];
 
@@ -99,8 +77,6 @@ interface ToastStack {
  * same on every render.
  */
 export const useToastStack = (store: StoreApi<ToastState>): ToastStack => {
-  const cameFrom = useRef<HTMLElement | null>(null);
-
   const leave = useCallback(
     (id: number): void => {
       store.getState().dismiss(id);
@@ -136,8 +112,6 @@ export const useToastStack = (store: StoreApi<ToastState>): ToastStack => {
       };
       const onFocusIn = (event: FocusEvent): void => {
         if (!isIn(event.target)) return;
-        const from = event.relatedTarget;
-        if (from instanceof HTMLElement && !isIn(from)) cameFrom.current = from;
         if (openDialog() !== undefined) event.stopPropagation();
       };
       const onFocusOut = (event: FocusEvent): void => {
@@ -157,14 +131,7 @@ export const useToastStack = (store: StoreApi<ToastState>): ToastStack => {
         const focused = document.activeElement?.closest('[data-toast]');
         if (focused == null || !stack.contains(focused)) return;
         if (toasts.some((toast) => String(toast.id) === focused.getAttribute('data-toast'))) return;
-        const from = cameFrom.current;
-        if (from?.isConnected === true) from.focus();
-        // It did not take it: gone, hidden, or never known.
-        if (!focused.contains(document.activeElement)) return;
-        const home = covering() ?? document.getElementById(MAIN_ID);
-        // A panel that takes no focus itself is entered at its first stop: `focus()` on it would leave the focus on the body.
-        const target = home?.hasAttribute('tabindex') === false ? stopsIn(home)[0] : home;
-        if (target instanceof HTMLElement) target.focus();
+        focusUnder(focused);
       });
       const { body } = document;
       window.addEventListener('keydown', onKey, { capture: true });

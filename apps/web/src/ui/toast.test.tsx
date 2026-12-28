@@ -786,6 +786,36 @@ describe('a toast taken away with the focus in it, by whoever said it (#2499)', 
     expectFocusOn(getByRole('main'));
   });
 
+  test('with that place gone, gives it to what had the focus in the layers under, as a window does', () => {
+    const withPicker = (open: boolean): React.JSX.Element => (
+      <>
+        {screen(true)}
+        {open ? (
+          <div role="dialog" data-state="open" aria-label="Picker">
+            <Button>pick</Button>
+          </div>
+        ) : null}
+      </>
+    );
+    const { getByRole, rerender } = render(withPicker(true));
+    const say = getByRole('button', { name: 'say' });
+    fireEvent.click(say);
+    act(() => {
+      say.focus();
+    });
+    act(() => {
+      getByRole('button', { name: 'pick' }).focus();
+    });
+    act(() => {
+      getByRole('button', { name: 'Open' }).focus();
+    });
+    rerender(withPicker(false));
+    act(() => {
+      take();
+    });
+    expectFocusOn(say);
+  });
+
   /** The place gone while a panel covers the page: the page's area is under it, so the focus belongs to the panel. */
   const goneUnderAPanel = (tabIndex: number | undefined): ReturnType<typeof render> => {
     const covered = (withOpener: boolean): React.JSX.Element => (

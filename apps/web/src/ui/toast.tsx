@@ -33,7 +33,8 @@ import { Button } from './button';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
 import { useHeldWhileCovered } from './over-toasts';
-import { TOASTS, useToastStack } from './toast-round';
+import { TOASTS } from './layers';
+import { useToastStack } from './toast-round';
 import { aToast, TOASTS_MAX, toastsAtFoot, useToastsPlace } from './window-foot';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */

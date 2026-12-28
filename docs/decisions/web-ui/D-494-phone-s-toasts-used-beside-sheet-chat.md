@@ -17,7 +17,8 @@ long name.
    all are drawn and a fourth takes away the oldest that is not being read (amended 2026-12-28, #2499): the one with the focus,
    or under a pointer while it holds, stays and the next oldest goes, by the one rule of the store both stacks ask (`crowdOut`);
    the new one shows at once. Should all the older ones be read, four stand until the next comes. A toast that goes with the
-   focus in it, whatever takes it away, gives the focus back where it came from, never to the page.
+   focus in it, whatever takes it away, gives the focus back where it came from, never to the page; with that place gone, by the rule of a closing window
+   (`ui/focus-home.ts`, #2543).
    **One that waits for the person** (`closeLabel`: Use mine, whose text is nowhere else, D-384) stands beside all these. It has
    no time, is not counted, and neither a fourth toast nor an error takes it away; an Undo after it does not wait for it. Only
    another of its kind does, where there is little room. It is drawn at the foot, under the others, so it does not move as they come

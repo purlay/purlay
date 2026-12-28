@@ -405,6 +405,16 @@ export const SendMessageRequest = FromClient({
 export type SendMessageRequest = Static<typeof SendMessageRequest>;
 
 /**
+ * Who a client writes as: the person's id, beside the session that proves it (D-82). The browser's cookie is one for every
+ * tab, so a page may hold a message of the person who was signed in before. A request, or a socket's upgrade, whose session
+ * is somebody else's is refused `UNAUTHENTICATED`, as one with no session is. Optional: absent, the session alone says who.
+ * Not in the body, which refuses what it does not know, so an older server takes no notice of it.
+ */
+export const PERSON_HEADER = 'x-purlay-person';
+/** The same on the socket's address, as a browser gives an upgrade no headers; it holds for every frame of that socket. */
+export const SOCKET_PERSON_PARAM = 'person';
+
+/**
  * `PATCH /api/messages/:messageId` — the author replaces the content (D-103). The id and the
  * thread are the message's and do not change; the answer is the message as it now is.
  */

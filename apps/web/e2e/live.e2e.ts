@@ -95,7 +95,7 @@ test.describe('a message', () => {
       released = true;
       for (const send of queued.splice(0)) send();
     };
-    await page.routeWebSocket(/\/ws$/, (ws) => {
+    await page.routeWebSocket(/\/ws\?/, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((message) => {
         const frame: unknown = JSON.parse(String(message));

@@ -15,7 +15,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import type { MeResponse } from '@purlay/types';
+import { PERSON_HEADER, SOCKET_PERSON_PARAM, type MeResponse } from '@purlay/types';
 import { fixedClock } from '../../platform/clock';
 import type { AppError } from '../../platform/errors';
 import { SESSION_COOKIE } from '../../platform/cookies';
@@ -37,6 +37,42 @@ afterAll(async () => {
 });
 
 describe('integration: the two doors, one seam', () => {
+  // The browser's cookie is one for every tab: a page of the person before still holds what they wrote (D-82).
+  test('a request that says whose it is is refused under another person’s session, by either door', async () => {
+    await withRollback(async (db) => {
+      const auth = aTestAuth(db);
+      const alice = await aSignedInUser(db, clock, 'named-a');
+      const bob = await aSignedInUser(db, clock, 'named-b');
+      const asked = (cookie: string, person?: string): Request =>
+        new Request(
+          `${ORIGIN}/ws${person === undefined ? '' : `?${SOCKET_PERSON_PARAM}=${person}`}`,
+          {
+            headers: {
+              cookie,
+              origin: ORIGIN,
+              ...(person === undefined ? {} : { [PERSON_HEADER]: person }),
+            },
+          },
+        );
+      const doors = [
+        async (request: Request): Promise<string> => (await requireSession(auth, request)).userId,
+        async (request: Request): Promise<string> =>
+          (await admitSocket({ auth, appUrl: ORIGIN }, request)).userId,
+      ];
+      for (const door of doors) {
+        expect(await door(asked(alice.cookie, alice.userId))).toBe(alice.userId);
+        // An older client names nobody.
+        expect(await door(asked(bob.cookie))).toBe(bob.userId);
+        for (const named of [alice.userId, '', 'nobody']) {
+          const refusal = await door(asked(bob.cookie, named)).catch(
+            (error: unknown) => (error as AppError).body.code,
+          );
+          expect(refusal).toBe('UNAUTHENTICATED');
+        }
+      }
+    });
+  });
+
   test('resolves the same owner from an HTTP request and a socket upgrade', async () => {
     await withRollback(async (db) => {
       const auth = aTestAuth(db);
@@ -96,8 +132,8 @@ describe('integration: the two doors of a running server', () => {
     await cloned.drop();
   }, DROP_HOOK_MS);
 
-  const upgrade = async (cookie: string): Promise<Response> =>
-    await fetch(`${server}/ws`, {
+  const upgrade = async (cookie: string, search = ''): Promise<Response> =>
+    await fetch(`${server}/ws${search}`, {
       headers: {
         connection: 'Upgrade',
         upgrade: 'websocket',
@@ -116,6 +152,14 @@ describe('integration: the two doors of a running server', () => {
     expect(overHttp.status).toBe(200);
     expect(((await overHttp.json()) as MeResponse).user.id).toBe(alice.userId);
     expect((await upgrade(alice.cookie)).status).toBe(101);
+  });
+
+  test('admit a socket only as the person it says it is', async () => {
+    const alice = await aSignedInUser(cloned.db, clock, 'doors-named-a');
+    const bob = await aSignedInUser(cloned.db, clock, 'doors-named-b');
+    const asAlice = `?${SOCKET_PERSON_PARAM}=${alice.userId}`;
+    expect((await upgrade(alice.cookie, asAlice)).status).toBe(101);
+    expect((await upgrade(bob.cookie, asAlice)).status).toBe(401);
   });
 
   test('rejects a new socket after sign out everywhere', async () => {

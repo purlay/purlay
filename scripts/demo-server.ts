@@ -276,10 +276,9 @@ const watchSilence = (
 };
 
 interface SocketData {
-  readonly cookie: string;
-  readonly origin: string;
-  upstream: WebSocket | null;
-  readonly queue: (string | Buffer)[];
+  readonly upstream: WebSocket;
+  /** What the API said before the browser's end was open: its frames, in order, and the code it closed with. */
+  readonly early: { readonly messages: string[]; closed: number | null };
 }
 
 /**
@@ -290,6 +289,32 @@ interface SocketData {
  */
 export const forwardableCode = (code: number): number =>
   code === 1004 || code === 1005 || code === 1006 || code === 1015 ? 1000 : code;
+
+/**
+ * The API's end of a browser's socket, open; null where it refused. Asked before the browser's own end is opened, so a
+ * refusal is one to the browser too, never a socket that opens and closes. The API sees the browser's own cookie and
+ * `Origin`, and the whole address, so its upgrade checks (D-39, D-82) judge the real thing.
+ */
+const socketAt = async (
+  address: string,
+  headers: { readonly cookie: string; readonly origin: string },
+): Promise<SocketData | null> => {
+  const upstream = new WebSocket(address, { headers } as unknown as string[]);
+  const early: SocketData['early'] = { messages: [], closed: null };
+  upstream.onmessage = (event): void => {
+    early.messages.push(event.data as string);
+  };
+  const isOpen = await new Promise<boolean>((resolve) => {
+    upstream.onopen = (): void => {
+      resolve(true);
+    };
+    upstream.onclose = (event): void => {
+      early.closed = event.code;
+      resolve(false);
+    };
+  });
+  return isOpen ? { upstream, early } : null;
+};
 
 /** Starts the front server. The returned handle's `stop` closes it. */
 export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<SocketData>> => {
@@ -312,15 +337,17 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
       silence?.heard(server.requestIP(request)?.port ?? null, cookie);
       switch (routeOf(url.pathname)) {
         case 'socket': {
-          const data: SocketData = {
+          const notASocket = (): Response =>
+            new Response('Expected a WebSocket upgrade.', { status: 426 });
+          if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return notASocket();
+          const data = await socketAt(`${wsApi}/ws${url.search}`, {
             cookie,
             origin: request.headers.get('origin') ?? '',
-            upstream: null,
-            queue: [],
-          };
-          return server.upgrade(request, { data })
-            ? undefined
-            : new Response('Expected a WebSocket upgrade.', { status: 426 });
+          });
+          if (data === null) return new Response('The API refused the socket.', { status: 502 });
+          if (server.upgrade(request, { data })) return undefined;
+          data.upstream.close();
+          return notASocket();
         }
         case 'login':
           return login(url, options.sessions);
@@ -369,31 +396,23 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
       }
     },
     websocket: {
-      // The socket is passed through as it is: the API sees the browser's own cookie
-      // and `Origin`, so its upgrade checks (D-39) judge the real thing.
       open: (client) => {
-        const upstream = new WebSocket(`${wsApi}/ws`, {
-          headers: { cookie: client.data.cookie, origin: client.data.origin },
-        } as unknown as string[]);
-        client.data.upstream = upstream;
-        upstream.addEventListener('open', () => {
-          for (const queued of client.data.queue) upstream.send(queued);
-          client.data.queue.length = 0;
-        });
-        upstream.addEventListener('message', (event) => {
+        const { upstream, early } = client.data;
+        for (const message of early.messages) client.send(message);
+        upstream.onmessage = (event): void => {
           client.send(event.data as string);
-        });
-        upstream.addEventListener('close', (event) => {
+        };
+        upstream.onclose = (event): void => {
           client.close(forwardableCode(event.code));
-        });
+        };
+        if (early.closed !== null) client.close(forwardableCode(early.closed));
       },
       message: (client, message) => {
-        const upstream = client.data.upstream;
-        if (upstream?.readyState === WebSocket.OPEN) upstream.send(message);
-        else client.data.queue.push(message);
+        const { upstream } = client.data;
+        if (upstream.readyState === WebSocket.OPEN) upstream.send(message);
       },
       close: (client, code) => {
-        client.data.upstream?.close(forwardableCode(code));
+        client.data.upstream.close(forwardableCode(code));
       },
     },
   });

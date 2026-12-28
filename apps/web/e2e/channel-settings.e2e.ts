@@ -182,7 +182,7 @@ test('a channel archived while this page had no connection says so when the conn
   });
   page.on('requestfinished', (request) => pendingLists.delete(request));
   page.on('requestfailed', (request) => pendingLists.delete(request));
-  await page.routeWebSocket(/\/ws$/, (ws) => {
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
     if (down) {
       void ws.close();
       return;
@@ -303,7 +303,7 @@ test('a channel renamed after its list was read and before its subscription was 
   // a slow network or a busy node opens for as long as it likes, made as long as this test needs.
   const held: (string | Buffer)[] = [];
   let release = (): void => undefined;
-  await page.routeWebSocket(/\/ws$/, (ws) => {
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
     const server = ws.connectToServer();
     let holding = true;
     release = (): void => {

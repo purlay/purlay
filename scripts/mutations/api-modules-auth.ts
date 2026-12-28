@@ -1530,6 +1530,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [SESSIONS_TESTS],
   },
   {
+    id: 'session-of-another-person-accepted',
+    why: 'a message one person left waiting in a tab is written as whoever signed in on that browser since (#2628)',
+    file: 'apps/api/src/modules/auth/sessions.ts',
+    find: '  if (named !== null && named !== owner.userId) {\n',
+    replace: "  if (named !== null && named === '') {\n",
+    tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
+  },
+  {
     id: 'session-resolves-revoked-as-live',
     why: 'signing out leaves the row, so the cookie of a signed-out session still resolves on either door',
     file: SESSIONS,

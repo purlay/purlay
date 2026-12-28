@@ -13,16 +13,18 @@
  * (`ARCHITECTURE.md` §7.2). A socket that is bound and then checked has already
  * been handed a channel to write into.
  *
- * There is no token-in-query-string path: query strings land in access logs.
+ * There is no token-in-query-string path: query strings land in access logs. The id of the person the page belongs to may be
+ * there (D-82): it proves nothing, and a session of somebody else is refused.
  *
  * Framework-neutral on purpose — the decision is testable without a server, and
  * a refusal is a real HTTP status rather than a socket that closes for reasons
  * the client has to guess at.
  */
+import { SOCKET_PERSON_PARAM } from '@purlay/types';
 import { AppError } from '../platform/errors';
 import { isAppOrigin } from '../platform/origin';
 import type { Auth } from '../modules/auth/better-auth';
-import { requireSessionFromHeaders } from '../modules/auth/sessions';
+import { requirePerson, requireSessionFromHeaders } from '../modules/auth/sessions';
 
 export interface UpgradeDependencies {
   /** The same seam an HTTP request is resolved through (`sessions.ts`). */
@@ -50,6 +52,9 @@ export const admitSocket = async (
     throw new AppError({ code: 'FORBIDDEN', message: 'That origin may not open a socket here.' });
   }
 
-  const owner = await requireSessionFromHeaders(dependencies.auth, request.headers);
+  const owner = requirePerson(
+    await requireSessionFromHeaders(dependencies.auth, request.headers),
+    new URL(request.url).searchParams.get(SOCKET_PERSON_PARAM),
+  );
   return { userId: owner.userId };
 };

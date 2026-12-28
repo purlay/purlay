@@ -14,15 +14,21 @@ import {
 } from './demo-server';
 
 let seen: { url: string; cookie: string | null; method: string; body: string }[] = [];
-const sockets: { cookie: string | null; origin: string | null; got: string[] }[] = [];
+const sockets: { search: string; cookie: string | null; origin: string | null; got: string[] }[] =
+  [];
 
-const fakeApi = Bun.serve<{ cookie: string | null; origin: string | null }>({
+const fakeApi = Bun.serve<{ search: string; cookie: string | null; origin: string | null }>({
   port: 0,
   fetch: async (request, server) => {
     const url = new URL(request.url);
     if (url.pathname === '/ws') {
+      if (url.searchParams.has('refused')) return new Response('no', { status: 401 });
       return server.upgrade(request, {
-        data: { cookie: request.headers.get('cookie'), origin: request.headers.get('origin') },
+        data: {
+          search: url.search,
+          cookie: request.headers.get('cookie'),
+          origin: request.headers.get('origin'),
+        },
       })
         ? undefined
         : new Response('no', { status: 400 });
@@ -60,7 +66,7 @@ const fakeApi = Bun.serve<{ cookie: string | null; origin: string | null }>({
   },
   websocket: {
     open: (socket) => {
-      sockets.push({ cookie: socket.data.cookie, origin: socket.data.origin, got: [] });
+      sockets.push({ ...socket.data, got: [] });
     },
     message: (socket, message) => {
       // The API ending a socket of its own accord, as it does for a revoked session (4401).
@@ -479,8 +485,8 @@ describe('the API proxy', () => {
 });
 
 describe('the socket', () => {
-  test("is passed through with the browser's own cookie and origin, both ways", async () => {
-    const socket = new WebSocket(`ws://localhost:${String(front.port)}/ws`, {
+  test("is passed through with the browser's own cookie, origin and query, both ways", async () => {
+    const socket = new WebSocket(`ws://localhost:${String(front.port)}/ws?person=p1`, {
       headers: { cookie: '__Host-purlay_session=abc', origin: 'http://localhost:4173' },
     } as unknown as string[]);
     const answers: string[] = [];
@@ -496,11 +502,27 @@ describe('the socket', () => {
     await done;
     expect(answers).toEqual(['echo:hello']);
     expect(sockets.at(-1)).toMatchObject({
+      search: '?person=p1',
       cookie: '__Host-purlay_session=abc',
       origin: 'http://localhost:4173',
       got: ['hello'],
     });
     socket.close();
+  });
+
+  test('one the API refuses never opens for the browser either', async () => {
+    const socket = new WebSocket(`ws://localhost:${String(front.port)}/ws?refused`);
+    const events: string[] = [];
+    await new Promise<void>((resolve) => {
+      socket.addEventListener('open', () => {
+        events.push('open');
+      });
+      socket.addEventListener('close', () => {
+        events.push('close');
+        resolve();
+      });
+    });
+    expect(events).toEqual(['close']);
   });
 
   test('a close from the API reaches the browser with its code', async () => {

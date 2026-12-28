@@ -99,7 +99,7 @@ test.describe('interaction latency', () => {
     const made = await room({ members: ['alice', 'bob'] });
     await signIn('alice');
     // The server's answers are held for two seconds: whatever paints sooner did not wait for them.
-    await page.routeWebSocket(/\/ws$/, (ws) => {
+    await page.routeWebSocket(/\/ws\?/, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((message) => {
         server.send(message);

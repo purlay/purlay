@@ -119,7 +119,7 @@ test.describe('a tab in the background', () => {
     });
     const live = Promise.withResolvers<undefined>();
     const connected = Promise.withResolvers<() => void>();
-    await page.routeWebSocket('**/ws', (socket) => {
+    await page.routeWebSocket(/\/ws\?/, (socket) => {
       const server = socket.connectToServer();
       connected.resolve(() => {
         void socket.close({ code: 1012, reason: 'Controlled reconnect for snapshot ordering' });
@@ -601,7 +601,7 @@ test.describe('a tab in the background', () => {
     // The socket opens late on every load, as it does on a busy runner: what the page read before it opened is what it
     // knows until the first answer, and a mention written in that gap is a first look, not news. Held on purpose, so
     // the test waits for the socket (`socketSubscribed`) and does not depend on it being quick.
-    await page.routeWebSocket('**/ws', (ws) => {
+    await page.routeWebSocket(/\/ws\?/, (ws) => {
       const queued: (string | Buffer)[] = [];
       let server: ReturnType<typeof ws.connectToServer> | null = null;
       ws.onMessage((m) => {

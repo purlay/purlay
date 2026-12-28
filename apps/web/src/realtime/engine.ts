@@ -34,6 +34,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import {
   isPlausibleMessageId,
   messageId,
+  SOCKET_PERSON_PARAM,
   TYPING_TTL_MS,
   ACTIVE_EVERY_MS,
   type Attachment,
@@ -460,6 +461,8 @@ export const createEngine = (options: EngineOptions): Engine => {
   };
   const refuseSend = (id: string, code: FailureCode, forbiddenWord?: string): void => {
     if (code !== 'INVALID_MESSAGE_ID' || !remint(id)) fail(id, code, forbiddenWord);
+    // Nobody is signed in, or somebody else is: the page asks who, and is theirs from then on.
+    if (code === 'UNAUTHENTICATED') options.onSessionEnded();
   };
 
   /** The ids a send names, on either door; none when it carries nothing. */
@@ -498,6 +501,7 @@ export const createEngine = (options: EngineOptions): Engine => {
           ...(pending.parentId === null ? {} : { parentId: pending.parentId }),
           ...carried(pending),
         },
+        options.userId,
         foreground,
         signal,
       );
@@ -992,7 +996,7 @@ export const createEngine = (options: EngineOptions): Engine => {
 
   const build = (): Connection =>
     createConnection({
-      url: options.url,
+      url: `${options.url}?${SOCKET_PERSON_PARAM}=${options.userId}`,
       openSocket: options.openSocket,
       schedule,
       random: options.random,

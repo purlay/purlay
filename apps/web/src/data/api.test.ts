@@ -710,7 +710,7 @@ describe('the endpoints', () => {
     expect(page.calls[5]?.url).toBe(`/api/messages/${ID}/thread`);
 
     const sent = harness(message);
-    await sent.api.send(ID, { id: ID, content: 'hi', parentId: ID });
+    await sent.api.send(ID, { id: ID, content: 'hi', parentId: ID }, ID);
     expect(sent.calls[0]).toMatchObject({
       method: 'POST',
       url: `/api/channels/${ID}/messages`,

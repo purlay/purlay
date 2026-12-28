@@ -12,7 +12,7 @@
  * ever waits on a network.
  */
 import { Value } from '@sinclair/typebox/value';
-import { AppErrorBody } from '@purlay/types';
+import { AppErrorBody, PERSON_HEADER } from '@purlay/types';
 import type { Static, TSchema } from '@sinclair/typebox';
 import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
@@ -32,6 +32,8 @@ export interface RequestOptions {
   readonly signal?: AbortSignal;
   /** Sent to outlive the page: a write made as the page goes (`pagehide`), which the browser would otherwise cancel. */
   readonly keepalive?: boolean;
+  /** Whom it is written as: refused when the browser's session is somebody else's by now (`PERSON_HEADER`). */
+  readonly person?: string;
 }
 
 export interface Http {
@@ -323,6 +325,7 @@ export const createHttp = (
         headers: {
           accept: 'application/json',
           ...activityHeaders(options.activity),
+          ...(options.person === undefined ? {} : { [PERSON_HEADER]: options.person }),
           ...(sent === null ? {} : { 'content-type': sent.type }),
         },
         ...(sent === null ? {} : { body: sent.body }),

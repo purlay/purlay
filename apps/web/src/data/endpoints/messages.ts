@@ -48,6 +48,8 @@ export interface MessagesApi {
   readonly send: (
     channelId: string,
     input: SendMessageRequest,
+    /** The id of the person who wrote it: refused under anybody else's session (D-82). */
+    person: string,
     foreground?: boolean,
     signal?: AbortSignal,
   ) => Promise<Message>;
@@ -139,12 +141,12 @@ export const createMessagesApi = (http: Http): MessagesApi => ({
       MessageWindow,
       options({ activity: foreground }, signal),
     ),
-  send: (channelId, input, foreground = false, signal) =>
+  send: (channelId, input, person, foreground = false, signal) =>
     http.request(
       'POST',
       `/api/channels/${at(channelId)}/messages`,
       Message,
-      options({ body: input, activity: foreground }, signal),
+      options({ body: input, person, activity: foreground }, signal),
     ),
   upload: (workspaceId, { id, name, file }, onProgress) =>
     http.upload(`/api/workspaces/${at(workspaceId)}/uploads`, Attachment, file, {

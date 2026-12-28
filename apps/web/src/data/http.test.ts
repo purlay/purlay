@@ -56,6 +56,12 @@ describe('a request', () => {
     });
   });
 
+  test('says whose it is where the caller names the person', async () => {
+    const { client, seen } = http(() => answer(200, { id: 'a' }));
+    await client.request('POST', '/api/things', Thing, { person: 'p1' });
+    expect(seen[0]?.init.headers).toEqual({ accept: 'application/json', 'x-purlay-person': 'p1' });
+  });
+
   test('raw bytes go as they are, said to be octet-stream, never as JSON (D-109 §3)', async () => {
     const { client, seen } = http(() => answer(201, { id: 'a' }));
     const bytes = new Blob([new Uint8Array([1, 2, 3])]);

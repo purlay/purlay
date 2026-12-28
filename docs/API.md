@@ -17,6 +17,11 @@ them is named in the row.
 **Auth.** Every `/api/*` endpoint requires a valid session cookie (`__Host-purlay_session`, defined in `apps/api/src/platform/cookies.ts`). There is no bearer
 token and no API key in Phase 0–2.
 
+**Whom it is written as.** Optional, on any endpoint that needs a session: `X-Purlay-Person: <user id>`, and
+`?person=<user id>` on `GET /ws`. When the session is somebody else's the answer is `401 UNAUTHENTICATED`, as with no
+session, and nothing is done. The web client names the person on every message it sends and on its socket, since a browser's
+tabs share one cookie (D-82). Absent, the session alone says who.
+
 **Tenant scope.** Endpoints under `/api/workspaces/:workspaceId/…` resolve a `WorkspaceContext`
 before the handler runs (`ARCHITECTURE.md` §7.3). Endpoints addressing a resource directly
 (`/api/channels/:channelId`) derive the workspace from the resource and verify membership.
@@ -1055,7 +1060,7 @@ returned by any endpoint, at any role. (D-23)
 | ○ | `GET` | `/health/ready` | none — `200 { status: 'ready' }` when the database answers, every migration is applied and the identifier columns are `COLLATE "C"` — and, where `REDIS_URL` is set, Redis has been reached since the process started (a Redis lost afterwards is degraded service, not unready: D-201); otherwise `503 { status: 'not ready' }`, with the reason in the log only |
 | ○ | `GET` | `/metrics` | `Authorization: Bearer <METRICS_TOKEN>` — this process's counts in Prometheus's text format 0.0.4 (`text/plain; version=0.0.4`, `no-store`; D-221): its uptime and memory, open sockets, every HTTP request as a histogram by method, route **as registered** (`/api/channels/:channelId`; `/*` for whatever the catch-all took, `(edge)` for a request turned away before routing, `(unmatched)` for a method no route takes) status class and `module` (the module that owns the route: `core`, a module id such as `chat` or `projects`, or `none` for `/*`, `(edge)` and `(unmatched)`; a route of a module this process does not run keeps its owner), what was refused for the rate at each door, push and mail failures, the scheduled jobs' last success and failures since (each with its `job` and the `module` it is for), and the modules this process runs (`purlay_modules_info{module="chat"} 1`, one series per running module, none for `MODULES=none`; D-250). No label carries a path as sent, an id, an address, a name or anything written. **Without `METRICS_TOKEN`, without the token, or with another, it is `404 ROUTE_NOT_FOUND` exactly as a path nothing serves** (`CONFIG.md`); the production proxy answers it `404` itself |
 | ○ | `GET` | `*` | none — the built client, when `CLIENT_DIST` is set (D-61): a file of the build, or the shell for any other path outside `/api`, `/auth`, `/health`, `/metrics` and `/ws`, or anything under them, read decoded. A missing file with an extension, anything under `/assets`, and every path the API owns are `404 ROUTE_NOT_FOUND`, never HTML. `ETag` and `304`; the shell carries the document's policy (D-102), whose images are this origin's alone (D-237) |
-| ○ | `GET` | `/ws` | cookie — WebSocket upgrade (`ARCHITECTURE.md` §7.2) |
+| ○ | `GET` | `/ws` | cookie — WebSocket upgrade (`ARCHITECTURE.md` §7.2); optional `?person=` (§1) |
 
 Health endpoints expose no version, no dependency detail and no counts — they answer only
 "should traffic reach this process". Counts are `/metrics`'s, behind its token (D-221).

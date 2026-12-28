@@ -801,6 +801,30 @@ describe('the audit log', () => {
     view.unmount();
   });
 
+  test('a trash emptied is one line with how many items went, a project’s and that of the items in none (D-508)', async () => {
+    const emptied = { action: 'project.trash_emptied' } as const;
+    const entries = page([
+      anEntry(1, {
+        ...emptied,
+        targetType: 'project',
+        targetId: entryId(60),
+        metadata: { items: '5000' },
+      }),
+      anEntry(2, {
+        ...emptied,
+        targetType: 'workspace',
+        targetId: entryId(61),
+        metadata: { items: '1' },
+      }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} emptied a project’s trash: 5,000 items are gone for good`,
+      `${ME.displayName} emptied the trash of the items with no project: 1 item is gone for good`,
+    ]);
+    view.unmount();
+  });
+
   test('a project made, archived, brought back, given a lead and deleted is said by who and what, never by its name (D-364)', async () => {
     const project = { targetType: 'project', targetId: entryId(61) } as const;
     const entries = page([

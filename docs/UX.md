@@ -2330,7 +2330,7 @@ and what it refused, with one Undo. **A delete is not asked about** (D-508): fro
 palette the item goes to the trash at once, and the toast names it, says how many went with it and has Undo, which brings all of
 it back. **The trash** of a project is behind the project's ⋯, that of the items with no project behind the button at its head
 (never a guest's): the last deleted first, each with its key, how many are under it, who deleted it, when, and the days it has left,
-**Restore** for whoever may and **Delete for good**, which asks and names it. An act
+**Restore** for whoever may and **Delete for good**, which asks and names it; **Empty the trash** asks with the number of items. An act
 the person does not have is not drawn, and a line says who has it. A row that leaves gives its focus to the same act of the next row, else the one before,
 else the page's title. An item opened by its link while it is in the trash is said to be there, with Restore or the way to it. At a desk the bar fits its list at every width (D-502): what has no room goes into its ⋯ from the
 end (Delete, Move, Due date; on My work Move to, Due date; Priority only in the narrowest list, for a finger or with a hundred

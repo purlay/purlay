@@ -4,7 +4,14 @@
  * and an archived project, are refused is the domain's, which knows the project only from the deletion.
  */
 import { Elysia, type AnyElysia } from 'elysia';
-import { TrashQuery, type RestoredWorkItem, type TrashedItem, type TrashPage } from '@purlay/types';
+import {
+  EmptyTrashQuery,
+  TrashQuery,
+  type EmptiedTrash,
+  type RestoredWorkItem,
+  type TrashedItem,
+  type TrashPage,
+} from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn, snapshotOn } from '../../../platform/transactions';
@@ -12,6 +19,7 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb, ProjectsTx } from '../schema';
+import { emptyTrash } from '../trash-empty';
 import { trashedItem, trashPage } from '../trash-list';
 import { purgeDeletion } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
@@ -45,6 +53,29 @@ const findInTrash = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await snapshotOn(database)(
     async (transaction) => await trashedItem(transaction, context, permissions, itemId),
+  );
+};
+
+/** `DELETE …/projects/:projectId/trash`, and `DELETE …/trash` (`null`): a transaction a batch, each with a live session. */
+const emptyAll = async (
+  { auth, database, clock, permissions }: Dependencies,
+  request: Request,
+  workspaceId: string,
+  projectId: string | null,
+): Promise<EmptiedTrash> => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  const { through } = validated(EmptyTrashQuery, queryOf(new URL(request.url)));
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await emptyTrash(
+    async (batch) =>
+      await atomicallyOn(database)(async (transaction) => {
+        await requireLiveSession(transaction, clock, sessionId);
+        return await batch(transaction);
+      }),
+    clock,
+    context,
+    permissions,
+    { projectId, through },
   );
 };
 
@@ -84,6 +115,16 @@ export const trashRoutes = (dependencies: Dependencies): AnyElysia =>
       '/api/workspaces/:workspaceId/work-items/:itemId/trash',
       async ({ request, params }) =>
         await findInTrash(dependencies, request, params.workspaceId, params.itemId),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/trash',
+      async ({ request, params }) =>
+        await emptyAll(dependencies, request, params.workspaceId, params.projectId),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/trash',
+      async ({ request, params }) =>
+        await emptyAll(dependencies, request, params.workspaceId, null),
     )
     .post(
       '/api/workspaces/:workspaceId/trash/:deletionId/restore',

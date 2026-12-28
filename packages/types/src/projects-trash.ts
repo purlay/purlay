@@ -55,7 +55,7 @@ export type TrashEntry = Static<typeof TrashEntry>;
 /**
  * `GET /api/workspaces/:workspaceId/projects/:projectId/trash`, and `GET /api/workspaces/:workspaceId/trash` for the items in no
  * project — the last deleted first; `nextCursor` is the next page's `before`. `items` is how many items the whole trash holds,
- * those under a deleted one among them, as `TRASH_ITEMS_MAX` counts them.
+ * those under a deleted one among them: what emptying it deletes, and what `TRASH_ITEMS_MAX` counts.
  */
 export const TrashPage = /* @__PURE__ */ Type.Object({
   data: /* @__PURE__ */ Type.Array(TrashEntry),
@@ -82,6 +82,20 @@ export const TrashedItem = /* @__PURE__ */ Type.Object({
   entry: TrashEntry,
 });
 export type TrashedItem = Static<typeof TrashedItem>;
+
+/**
+ * `DELETE /api/workspaces/:workspaceId/projects/:projectId/trash`, and `DELETE /api/workspaces/:workspaceId/trash` for the items
+ * in no project — deletes for good all that is there, up to the newest deletion the person saw (`through`): what somebody
+ * deletes while they are being asked stays.
+ */
+export const EmptyTrashQuery = /* @__PURE__ */ FromClient({ through: Uuid });
+export type EmptyTrashQuery = Static<typeof EmptyTrashQuery>;
+
+/** How many items went for good; none where the trash was empty already. */
+export const EmptiedTrash = /* @__PURE__ */ Type.Object({
+  items: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+});
+export type EmptiedTrash = Static<typeof EmptiedTrash>;
 
 /** `POST /api/workspaces/:workspaceId/trash/:deletionId/restore` — what a restore put back, and what it could not. */
 export const RestoredWorkItem = /* @__PURE__ */ Type.Object({

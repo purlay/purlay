@@ -61,11 +61,21 @@ const known = (action: string): AuditAction | undefined => AUDIT_ACTIONS.find((a
 const roleOf = (word: string | undefined): UserRole | undefined =>
   word === 'member' || word === 'admin' || word === 'owner' ? word : undefined;
 
-/** An item deleted for good (D-508): by a person, or by nobody once its days in the trash were over. */
-const purged = (t: Translate, { actor }: AuditEntry): string =>
-  actor === null
-    ? t('audit.action.work_item.purgedByTime')
-    : t('audit.action.work_item.purged', { actor: actor.displayName });
+/**
+ * What was deleted for good (D-508): an item, by a person or by nobody once its days in the trash were over; or all that a trash
+ * held, a project's or, on the workspace, that of the items in no project.
+ */
+const purged = (t: Translate, { actor, action, metadata, targetType }: AuditEntry): string => {
+  if (actor === null) return t('audit.action.work_item.purgedByTime');
+  const by = { actor: actor.displayName };
+  if (action === 'work_item.purged') return t('audit.action.work_item.purged', by);
+  return t(
+    targetType === 'workspace'
+      ? 'audit.action.project.trash_emptiedNone'
+      : 'audit.action.project.trash_emptied',
+    { ...by, count: Number(metadata['items'] ?? '0') },
+  );
+};
 
 export const AuditPage = (): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -475,6 +485,7 @@ export const AuditPage = (): React.JSX.Element => {
       case 'work_item.priority_changed':
         return t('audit.action.work_item.priority_changed', { actor });
       case 'work_item.purged':
+      case 'project.trash_emptied':
         return purged(t, entry);
       // Links between items (plan G2): who linked or unlinked, and who finished an item over an open blocker.
       case 'work_item.link_added':
@@ -487,9 +498,8 @@ export const AuditPage = (): React.JSX.Element => {
       // An item's GitHub issue opened or linked (D-454).
       case 'work_item.issue_created':
       case 'work_item.github_linked':
-        return t(`audit.action.${action}`, { actor });
       case 'comment.deleted':
-        return t('audit.action.comment.deleted', { actor });
+        return t(`audit.action.${action}`, { actor });
       case 'project.created':
         return t('audit.action.project.created', { actor });
       case 'project.deleted':

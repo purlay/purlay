@@ -1214,7 +1214,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   while the module is off, and the right to be erased and a deleted workspace's purge do not wait for a setting
   (D-254 §4). The exports skip the table through the contribution's `ownSet`.
 - **Audit and permissions.** Its actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
-  `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `work_item.restored`, `work_item.purged`, `comment.deleted` when somebody else's comment is
+  `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `work_item.restored`, `work_item.purged`, `project.trash_emptied`, `comment.deleted` when somebody else's comment is
   taken away, the `project.*`
   ones, `saved_view.*`, `work_item.link_added`, `work_item.link_removed`, `work_item.block_overridden`, `work_item.issue_created` and `work_item.github_linked`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
   history, read under the same permission and never written; the role rule — any member makes and changes, only the
@@ -1227,7 +1227,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   trash on purpose (`everyItem()`): the locks, the erasure and the departure, a shape in use, the exports' own bound and the trash
   itself. The job `purge:trash` (the manifest's `retention`, `jobs.ts`) deletes for good what is past its days, every hour, in
   every workspace and every process. A project's trash holds `TRASH_ITEMS_MAX` items, and a delete past that is refused.
-  The
+  A person empties it in the job's batches, up to the newest deletion they were shown (`trash-empty.ts`), with one line on the trail. The
   workspace's export leaves the trash out and counts it (`leftOut` in its manifest); a person's own has their items there, with `deleted_at`.
 - **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is

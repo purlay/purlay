@@ -1055,6 +1055,11 @@ export const AUDIT_ACTIONS = [
    */
   'project.fields_changed',
   /**
+   * The trash of a project, or of the items in no project (on the workspace), emptied by a person (D-508): `items`, how many were
+   * in it as it began. One entry for all of them, where an item deleted for good on its own has its own.
+   */
+  'project.trash_emptied',
+  /**
    * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
    * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
    */
@@ -1205,6 +1210,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.types_changed',
   'project.labels_changed',
   'project.fields_changed',
+  'project.trash_emptied',
   'saved_view.created',
   'saved_view.updated',
   'saved_view.shared',

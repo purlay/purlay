@@ -34,7 +34,10 @@ now goes to a trash for thirty days, the same for everybody, and can be put back
   has the items they made or were given that are there, with when they were deleted. An erased account, and a member who leaves, are
   taken off the items in the trash as off the others.
 - **Deleted at once, with Undo.** Since it can be put back, no screen asks before a delete: the panel, a row or card, the bar for many. One toast
-  says what went and how many went with it, and its Undo restores all of it. What cannot be put back asks: deleting for good.
+  says what went and how many went with it, and its Undo restores all of it. What cannot be put back asks: deleting for good, and
+  emptying.
+- **Emptied by whoever may delete all of it for good**, in batches and up to the newest deletion they saw, so what somebody deletes
+  while they are being asked stays. The question names the number of items; the trail has one line, not five thousand.
 - **An item opened by its link while it is in the trash** is said to be there, with Restore for whoever may, not to be missing. A guest, who
   has no trash, is told it is not there.
 - **The end.** `purge:trash`, a scheduled job of every process, deletes for good, every hour, what has been there thirty days; the trail

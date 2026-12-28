@@ -30,6 +30,18 @@ export const trashEn = {
   },
   'projects.trash.purged': 'Deleted for good',
   'projects.trash.purgeFailed': 'Not deleted.',
+  'projects.trash.empty': 'Empty the trash',
+  'projects.trash.emptyTitle': 'Empty the trash?',
+  'projects.trash.emptyBody': {
+    one: '{count} item is deleted for good, for everyone. This cannot be undone.',
+    other: '{count} items are deleted for good, for everyone. This cannot be undone.',
+  },
+  'projects.trash.emptying': 'Emptying the trash…',
+  'projects.trash.emptied': {
+    one: 'The trash is empty: {count} item was deleted for good',
+    other: 'The trash is empty: {count} items were deleted for good',
+  },
+  'projects.trash.emptyFailed': 'The trash was not emptied to the end.',
   'projects.trash.none.title': 'The trash is empty',
   'projects.trash.none.body':
     'An item deleted from this project is found here, and can be restored.',
@@ -87,4 +99,14 @@ export const trashEn = {
   'projects.trash.restoreFailed': 'Not restored.',
   'projects.trash.notThere':
     'It is no longer in the trash: somebody restored it or deleted it for good.',
+  'audit.action.project.trash_emptied': {
+    one: '{actor} emptied a project’s trash: {count} item is gone for good',
+    other: '{actor} emptied a project’s trash: {count} items are gone for good',
+  },
+  'audit.action.project.trash_emptiedNone': {
+    one: '{actor} emptied the trash of the items with no project: {count} item is gone for good',
+    other:
+      '{actor} emptied the trash of the items with no project: {count} items are gone for good',
+  },
+  'audit.kind.project.trash_emptied': 'Trash emptied',
 } as const;

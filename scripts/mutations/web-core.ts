@@ -3,6 +3,22 @@ import type { Mutation } from '../mutate';
 
 export const WEB_CORE: readonly Mutation[] = [
   {
+    id: 'announcer-outlives-its-person',
+    why: 'what a screen reader was told of one account’s items is still there for the next one (#2681)',
+    file: 'apps/web/src/ui/announcer.tsx',
+    find: "  announce('polite', '');\n  announce('assertive', '');\n",
+    replace: '',
+    tests: ['apps/web/src/ui/announcer.test.tsx'],
+  },
+  {
+    id: 'announcer-reads-out-a-late-answer',
+    why: 'an answer of the account before is read out to the next one (#2681)',
+    file: 'apps/web/src/ui/announcer.tsx',
+    find: 'useReadOutWhileHere(announce)',
+    replace: 'announce',
+    tests: ['apps/web/src/ui/announcer.test.tsx'],
+  },
+  {
     id: 'audit-actions-offered-ignore-the-running-modules',
     why: 'every module’s actions are offered whether the server runs it or not, so a module that is off still shows in the filter (D-265)',
     file: 'apps/web/src/modules/registry.ts',
@@ -932,8 +948,8 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'page-says-what-the-person-before-began',
     why: 'a run that ends after another account signed in names the first one’s items on their page (#694, #2668)',
     file: 'apps/web/src/lib/page-person.ts',
-    find: '(taken === left ? show(input) : NOT_SHOWN)',
-    replace: 'show(input)',
+    find: '(taken === left ? say(...said) : unsaid)',
+    replace: 'say(...said)',
     tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
   },
   {

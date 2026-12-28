@@ -10,6 +10,7 @@ import { ideaKey, type Idea, type IdeaChange } from '@purlay/types';
 import { claimFor, forgetPersonalData } from '../../../data/browser-storage';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
+import { personLeft } from '../../../lib/page-person';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { holdingAnimations } from '../../../testing/moments';
@@ -443,6 +444,7 @@ describe('Fikirler, when the server answers otherwise', () => {
       act(() => {
         view.world.client.clear();
         forgetPersonalData(view.world.storage);
+        personLeft();
       });
       expect(view.world.storage.getItem(draftKey(idea.id))).toBeNull();
       answer.reject(new ApiError(503, 'INTERNAL', 'Lost.'));

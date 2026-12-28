@@ -29,7 +29,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { systemClock } from '../../../system-clock';
-import { announce } from '../../../ui/announcer';
+import { useAnnounce } from '../../../ui/announcer';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -252,6 +252,7 @@ const ConvertSteps = ({
   readonly returnFocus: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const announce = useAnnounce();
   const api = useIdeasApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
@@ -322,7 +323,7 @@ const ConvertSteps = ({
         }),
       );
     } else shapeGroup.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-  }, [step, t]);
+  }, [step, t, announce]);
 
   const addChild = (at: number = children.length): void => {
     if (!roomForChild(children)) return;

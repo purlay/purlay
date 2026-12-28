@@ -8,6 +8,7 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, ProjectDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { IDS, WHEN, aUser } from '../../testing/fixtures';
@@ -541,6 +542,25 @@ describe('New item and Add stage', () => {
     await person().keyboard('{Escape}');
     await settle();
     localStorage.clear();
+    await leave(world);
+  });
+
+  test('a dialog that closes as its person leaves does not put their draft back (#694)', async () => {
+    const world = await open();
+    const main = within(world.main());
+    await person().click(main.getByRole('button', { name: 'New item' }));
+    let dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Yarım');
+    act(() => {
+      personLeft();
+    });
+    await person().keyboard('{Escape}');
+    await settle();
+    await person().click(main.getByRole('button', { name: 'New item' }));
+    dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('');
+    await person().keyboard('{Escape}');
+    await settle();
     await leave(world);
   });
 

@@ -126,7 +126,7 @@ gets another client and every screen anew, so what began before them (a change o
 Undo, a retry) goes on naming the one who began it, and is refused. A page that knows nobody yet names nobody, as the
 setup wizard does, whose server has no accounts. A run of many stops at the first `401` and says what was done and what
 was not; a delete still held for its Undo is given up, its view back. **What the page keeps of a person outside the query
-cache** (notices, words begun, where a module was left) goes by one rule, whichever way they leave, by signing out or because
+cache** (notices, what was read out, words begun, where a module was left) goes by one rule, whichever way they leave, by signing out or because
 another account signed in: `lib/page-person.ts` forgets it all, and work of theirs that ends later shows nothing (#694). A
 session that only ended keeps it for the same person. The server asks where a session is required
 (`requireSessionFromHeaders`) and where its administrator is (`requireServerAdmin`, whose answer stays its one `404`). A

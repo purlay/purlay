@@ -70,7 +70,7 @@ import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { useToday } from './today';
 import { shortDay } from './health-words';
-import { ofThePerson } from '../../lib/page-person';
+import { ofThePerson, whilePersonHere } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
@@ -166,6 +166,8 @@ const NewItemDialog = ({
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
   const draftKey = `${user.id}.${workspace.id}`;
+  // Whose dialog it is, from its opening: it may close because they left.
+  const [opensFor] = useState(whilePersonHere);
   const [begun] = useState(() => {
     const kept = drafts.get(draftKey);
     // Opened from a project's screen, it opens there: a draft begun elsewhere keeps only its words.
@@ -253,6 +255,8 @@ const NewItemDialog = ({
   const keep = useEffectEvent((): void => {
     // Made, and only waiting for Created to be read: nothing is left to keep as a draft.
     if (made.current) return;
+    // They have left and their drafts are forgotten: closing puts nothing back.
+    if (!opensFor()) return;
     if (title.title.trim() === '' && body.trim() === '') drafts.delete(draftKey);
     else
       drafts.set(draftKey, {

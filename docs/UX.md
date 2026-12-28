@@ -826,7 +826,7 @@ page of the same name.
 |---|---|---|
 | `sending` | Full opacity, subtle clock glyph beside the time | Paints in < 16ms, before any network call (`PRD.md` §5) |
 | `sent` | Glyph removed | On `ACK`. **The row does not move** — the id was final from the start (D-8) |
-| `failed` | The message's left edge in the error colour, "Retry · Delete" inline | After 3s with no ACK. Never disappears silently |
+| `failed` | The message's left edge in the error colour, "Retry · Delete" inline | After 3s with no ACK. Never disappears silently. The send goes once more behind the row, and the row turns to `sent` by itself when that is answered (D-82) |
 
 **Writing is a member's** (D-156). A public channel the person has not joined is read with a bar in
 place of the composer — *You are reading #name without being a member* and **Join** — and a send that

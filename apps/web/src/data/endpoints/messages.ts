@@ -49,6 +49,7 @@ export interface MessagesApi {
     channelId: string,
     input: SendMessageRequest,
     foreground?: boolean,
+    signal?: AbortSignal,
   ) => Promise<Message>;
   /** A file's bytes under the attachment id the client chose (D-109 §3). */
   readonly upload: (
@@ -138,12 +139,12 @@ export const createMessagesApi = (http: Http): MessagesApi => ({
       MessageWindow,
       options({ activity: foreground }, signal),
     ),
-  send: (channelId, input, foreground = false) =>
+  send: (channelId, input, foreground = false, signal) =>
     http.request(
       'POST',
       `/api/channels/${at(channelId)}/messages`,
       Message,
-      options({ body: input, activity: foreground }),
+      options({ body: input, activity: foreground }, signal),
     ),
   upload: (workspaceId, { id, name, file }, onProgress) =>
     http.upload(`/api/workspaces/${at(workspaceId)}/uploads`, Attachment, file, {

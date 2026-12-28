@@ -10,7 +10,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { hideToasts, shellReady } from './support';
+import { hideToasts, leaveSendsUnanswered, shellReady } from './support';
 import { STILL } from '../screenshot-tolerance';
 
 // This fixture photographs rich message text. Metadata availability must not depend on a live website;
@@ -112,10 +112,7 @@ test.describe('a conversation', () => {
   test('with a failed send and a refused draft @look', async ({ page, signIn, room }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await signIn();
-    await page.routeWebSocket(/\/ws$/, (route) => {
-      route.connectToServer();
-      route.onMessage(() => undefined);
-    });
+    await leaveSendsUnanswered(page);
     await page.goto(made.path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const box = page.getByRole('textbox', { name: /^Message/ });

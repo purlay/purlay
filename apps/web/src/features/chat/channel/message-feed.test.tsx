@@ -901,8 +901,33 @@ describe('a send on its way', () => {
     view.unmountAll();
   });
 
-  test('with no ACK in three seconds it is failed, said so, and Retry sends the same id again', async () => {
-    const view = await mountChannel({ messages: page([aMessage(1, { sender: BOB })]) });
+  test('that failed for want of an answer, and is answered after all, says that it is sent', async () => {
+    const view = await mountChannel({
+      messages: page([aMessage(1, { sender: BOB })]),
+      api: { send: () => new Promise(() => undefined) },
+    });
+    open(view);
+    let id = '';
+    act(() => {
+      id = view.engine().send({ channelId: IDS.api, content: 'hello' });
+    });
+    act(() => {
+      view.world.timers.advance(ACK_DEADLINE_MS);
+    });
+    expect(view.getByText('Message failed to send')).toBeDefined();
+    act(() => {
+      view.world.sockets.deliver({ event: 'ACK', data: { id }, refId: id, ts: 1 });
+    });
+    expect(view.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(view.getByText('Message sent')).toBeDefined();
+    view.unmountAll();
+  });
+
+  test('with no ACK in three seconds and a refusal over HTTP it is failed, said so, and Retry sends the same id again', async () => {
+    const view = await mountChannel({
+      messages: page([aMessage(1, { sender: BOB })]),
+      api: { send: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+    });
     open(view);
     let id = '';
     act(() => {

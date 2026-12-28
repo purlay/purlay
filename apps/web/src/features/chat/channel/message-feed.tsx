@@ -53,7 +53,9 @@ const useDeliveryAnnouncer = (items: readonly FeedItem[]): string => {
       if (item.kind !== 'message') continue;
       present.add(item.key);
       const was = seen.current.get(item.key);
-      if (was === 'sending' && item.delivery === 'sent') next = t('delivery.announce.sent');
+      // From `failed` too: a send with no answer in time goes once more behind its row (#2628).
+      if (was !== undefined && was !== 'sent' && item.delivery === 'sent')
+        next = t('delivery.announce.sent');
       if (was !== undefined && was !== 'failed' && item.delivery === 'failed') {
         next = t('delivery.announce.failed');
       }

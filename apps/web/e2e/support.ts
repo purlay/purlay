@@ -78,6 +78,20 @@ type Json = Readonly<Record<string, unknown>>;
 /** Wall-clock time without `Date.now()`: the e2e tests, like the client, take their clock from one place. */
 export const wallClock = (): Date => new Date(performance.timeOrigin + performance.now());
 
+/**
+ * A connection that is open and says nothing: a send gets no answer over the socket, nor over HTTP, where it goes
+ * once more after three seconds (D-82). It stays `failed` for as long as the test looks.
+ */
+export const leaveSendsUnanswered = async (page: Page): Promise<void> => {
+  await page.routeWebSocket(/\/ws$/, (route) => {
+    route.connectToServer();
+    route.onMessage(() => undefined);
+  });
+  await page.route('**/api/channels/*/messages', async (route) => {
+    if (route.request().method() !== 'POST') await route.fallback();
+  });
+};
+
 /** The message row that says `text`, wherever in the feed it is. */
 export const rowWith = (page: Page, text: string): Locator =>
   page.locator('[data-message-row]', { hasText: text });

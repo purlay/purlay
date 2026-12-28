@@ -4,7 +4,7 @@
  */
 import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
-import { uniqueName } from './support';
+import { isNarrow, uniqueName } from './support';
 
 test('a fourth toast takes the next oldest, not the one with the focus, whose Undo gives the focus back', async ({
   page,
@@ -53,14 +53,20 @@ test('a fourth toast takes the next oldest, not the one with the focus, whose Un
   await expect(from).toBeFocused();
   const undo = toasts.filter({ hasText: first }).getByRole('button', { name: 'Undo' });
   await undo.focus();
+  const taken = page.waitForResponse((response) => response.request().method() === 'DELETE');
   answered.resolve(undefined);
+  await taken;
 
-  await expect(toasts.filter({ hasText: fourth })).toHaveCount(1);
+  // Under 900 px what is drawn stays and the fourth waits its turn (D-494); at a desk the next oldest makes way at once.
+  const waits = isNarrow(page);
+  await expect(toasts.filter({ hasText: fourth })).toHaveCount(waits ? 0 : 1);
   await expect(toasts).toHaveCount(3);
-  await expect(toasts.filter({ hasText: second })).toHaveCount(0);
+  await expect(toasts.filter({ hasText: second })).toHaveCount(waits ? 1 : 0);
   await expect(undo).toBeFocused();
 
   await page.keyboard.press('Enter');
   await expect(itemRow(page, first)).toHaveCount(1);
   await expect(from).toBeFocused();
+  // The one that waited is drawn once there is room; at a desk it is there already.
+  await expect(toasts.filter({ hasText: fourth })).toHaveCount(1);
 });

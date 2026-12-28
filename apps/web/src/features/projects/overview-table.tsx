@@ -469,6 +469,8 @@ const ColumnMenu = ({
   );
 };
 
+/** How much of the last tab counts as all of it: at the scroller's end a fraction of a pixel is still lost to rounding. */
+const WHOLE_TAB = 0.99;
 /** The share of the tab scroller its end's fade covers (`mask-r-from-85%`): a tab under it reads as out of view. */
 const TAB_FADE_SHARE = 0.15;
 /** A phone's tab is drawn 40 and pressed over a finger's 44: 2px above and below it, the scroller's own room for its ring. */
@@ -500,22 +502,22 @@ const HealthFilter = ({
   const { t, format } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  // More to the right while the last tab (Done, always drawn) is not all inside the scroller. The browser works that out from
+  // what it draws, each frame: a lost scroll, or words that change width inside a scroller that keeps its own, leave nothing
+  // stale (#2683). Without the observer, no fade.
   useEffect(() => {
     const node = scroller.current;
-    if (node === null) return;
-    const measure = (): void => {
-      setMore(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
-    };
-    measure();
-    node.addEventListener('scroll', measure, { passive: true });
-    if (typeof ResizeObserver !== 'function')
-      return (): void => {
-        node.removeEventListener('scroll', measure);
-      };
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    const last = node?.lastElementChild;
+    if (last == null || typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const latest = entries.at(-1);
+        if (latest !== undefined) setMore(latest.intersectionRatio < WHOLE_TAB);
+      },
+      { root: node, threshold: WHOLE_TAB },
+    );
+    observer.observe(last);
     return (): void => {
-      node.removeEventListener('scroll', measure);
       observer.disconnect();
     };
   }, []);

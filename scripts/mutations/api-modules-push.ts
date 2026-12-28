@@ -485,6 +485,14 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/push/settings.integration.test.ts'],
   },
   {
+    id: 'push-shutdown-waits-for-nothing',
+    why: 'a shutdown leaves the pushes on their way at once instead of giving them their bound (D-126)',
+    file: 'apps/api/src/modules/push/sender.ts',
+    find: '        }, boundMs);\n',
+    replace: '        }, 0);\n',
+    tests: ['apps/api/src/modules/push/sender.integration.test.ts'],
+  },
+  {
     id: 'push-sound-new-owner-inherits-opt-out',
     why: 'An endpoint transfer inherits another person’s sound preference.',
     file: 'apps/api/src/modules/push/subscriptions.ts',

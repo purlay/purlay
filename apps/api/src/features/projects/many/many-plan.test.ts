@@ -40,7 +40,7 @@ describe('the keys of the items a request places', () => {
     const run = Array.from({ length: WORK_ITEMS_PER_REQUEST_MAX }, (_, at) => `new-${String(at)}`);
     let after = 'low';
     for (const id of run) {
-      orders.place(id, UNDER, TOP, after);
+      orders.place(id, TOP, after);
       after = id;
     }
     const keys = orders.keys();
@@ -57,9 +57,9 @@ describe('the keys of the items a request places', () => {
       [TOP, top],
       [UNDER, under],
     ]);
-    orders.place('c', TOP, TOP, null);
-    orders.place('a', TOP, UNDER, undefined);
-    orders.place('b', TOP, UNDER, 'a');
+    orders.place('c', TOP, null);
+    orders.place('a', UNDER, undefined);
+    orders.place('b', UNDER, 'a');
     expect(orders.before(TOP, 'c')).toBeNull();
     expect(orders.before(UNDER, 'b')).toBe('a');
     expect([orders.holds(TOP, 'a'), orders.holds(UNDER, 'a')]).toEqual([false, true]);
@@ -87,10 +87,10 @@ describe('the keys of the items a request places', () => {
       [third, [{ id: 'd', rank: 'z'.repeat(RANK_LENGTH_MAX) }]],
       [roomy, siblings('e')],
     ]);
-    orders.place('one', roomy, TOP, 'a');
-    orders.place('two', roomy, UNDER, null);
-    orders.place('three', roomy, third, undefined);
-    orders.place('four', TOP, roomy, undefined);
+    orders.place('one', TOP, 'a');
+    orders.place('two', UNDER, null);
+    orders.place('three', third, undefined);
+    orders.place('four', roomy, undefined);
     let refused: unknown;
     try {
       orders.keys();
@@ -103,10 +103,12 @@ describe('the keys of the items a request places', () => {
 
   test('a set that was not read is a fault, not an order', () => {
     expect(() => {
-      ordersOf([[TOP, []]]).place('a', TOP, UNDER, null);
+      ordersOf([[TOP, []]]).place('a', UNDER, null);
     }).toThrow('not read');
   });
 });
+
+const NONE_MOVES: ReadonlySet<string> = new Set();
 
 describe('the walks of the wait graph in one request', () => {
   const codeOf = (walk: () => void): unknown => {
@@ -121,7 +123,7 @@ describe('the walks of the wait graph in one request', () => {
     Array.from({ length }, (_, at) => ({ from: String(at), to: String(at + 1) }));
 
   test('an item under one that waits on it closes a circle, whose path is named from the parent', () => {
-    const waits = waitsOf(chain(3), () => null);
+    const waits = waitsOf(chain(3), () => null, NONE_MOVES);
     const refused = codeOf(() => {
       waits.requireNoCircle('3', '0');
     });
@@ -138,6 +140,7 @@ describe('the walks of the wait graph in one request', () => {
         { from: '1', to: '3' },
       ],
       () => null,
+      NONE_MOVES,
     );
     const refused = codeOf(() => {
       waits.requireNoCircle('3', '0');
@@ -147,7 +150,7 @@ describe('the walks of the wait graph in one request', () => {
 
   test('what was walked is walked again once an item on the way is somewhere else', () => {
     const parents = new Map<string, string>();
-    const waits = waitsOf(chain(1), (id) => parents.get(id) ?? null);
+    const waits = waitsOf(chain(1), (id) => parents.get(id) ?? null, new Set(['1']));
     waits.requireNoCircle('stage', '0');
     parents.set('1', 'stage');
     waits.moved('1');
@@ -163,7 +166,7 @@ describe('the walks of the wait graph in one request', () => {
       [WAIT_GRAPH_VISIT_MAX - 1, 'passes'],
       [WAIT_GRAPH_VISIT_MAX + 1, 'WAIT_GRAPH_TOO_LARGE'],
     ] as const) {
-      const waits = waitsOf(chain(length), () => null);
+      const waits = waitsOf(chain(length), () => null, NONE_MOVES);
       expect(
         codeOf(() => {
           waits.requireNoCircle('elsewhere', '0');
@@ -175,7 +178,7 @@ describe('the walks of the wait graph in one request', () => {
   test('all the walks of a request together are bounded too', () => {
     // Each parent of its own at the head of one long chain: every walk is within its bound, and their sum is not.
     const links = chain(WAIT_GRAPH_VISIT_MAX - 10);
-    const waits = waitsOf(links, (id) => (id.startsWith('parent') ? '0' : null));
+    const waits = waitsOf(links, (id) => (id.startsWith('parent') ? '0' : null), NONE_MOVES);
     const says = Array.from({ length: 60 }, (_, at) =>
       codeOf(() => {
         waits.requireNoCircle('elsewhere', `parent-${String(at)}`);

@@ -1,10 +1,11 @@
 /**
  * What a request of many changes comes to: each judged in the order asked, as if they were sent one after another, and one that was
- * refused for how another item stood judged again once that one stands otherwise. So a stage and its items, or a chain of
- * blockers, finish together in whatever order they are named. Pure.
+ * refused for how another item stood judged again once that one stands otherwise (`turns.ts`). So a stage and its items, or a chain
+ * of blockers, finish together in whatever order they are named. Pure.
  */
 import { AppError } from '../../../platform/errors';
 import { NotYet, accept, judge, type Accepted, type Change, type Plan } from './judge';
+import { ON_NOTHING, inTurns, type Turn } from './turns';
 import { ClosesCircle } from './waits';
 
 /** What became of one change. */
@@ -22,53 +23,39 @@ export interface Planned {
   readonly accepted: readonly Accepted[];
 }
 
-interface Judged {
-  readonly outcome: Outcome;
-  /** Set when it may come right: whether what refused it still stands. */
-  readonly still?: () => boolean;
-}
-
-const judgedOne = (plan: Plan, change: Change): Judged => {
-  try {
-    const accepted = judge(plan, change);
-    if (accepted === null) return { outcome: { kind: 'unchanged' } };
-    accept(plan, accepted, change.set);
-    return { outcome: { kind: 'changed', accepted } };
-  } catch (error) {
-    if (error instanceof NotYet)
-      return { outcome: { kind: 'refused', error: error.refusal }, still: error.still };
-    // Another item of the circle may move out of it.
-    if (error instanceof ClosesCircle)
-      return { outcome: { kind: 'circle', path: error.path }, still: () => false };
-    if (error instanceof AppError) return { outcome: { kind: 'refused', error } };
-    throw error;
-  }
-};
+const NOTHING_HAPPENED: Turn = { happened: [] };
 
 export const planChanges = (plan: Plan, changes: readonly Change[]): Planned => {
   const outcomes = new Map<string, Outcome>();
   const accepted: Accepted[] = [];
-  let waiting = changes.map((change) => ({ change, still: (): boolean => false }));
-  // The last pass, once nothing goes through any more, judges every one left: its refusal says how the others stand in the end.
-  for (let last = false; waiting.length > 0;) {
-    let went = false;
-    const left: typeof waiting = [];
-    for (const { change, still } of waiting) {
-      if (!last && still()) {
-        left.push({ change, still });
-        continue;
+  const turnOf = (change: Change): Turn => {
+    const { itemId, set } = change;
+    try {
+      const judged = judge(plan, change);
+      if (judged === null) {
+        outcomes.set(itemId, { kind: 'unchanged' });
+        return NOTHING_HAPPENED;
       }
-      const judged = judgedOne(plan, change);
-      outcomes.set(change.itemId, judged.outcome);
-      if (judged.outcome.kind === 'changed') {
-        accepted.push(judged.outcome.accepted);
-        went = true;
+      outcomes.set(itemId, { kind: 'changed', accepted: judged });
+      accepted.push(judged);
+      return { happened: accept(plan, judged, set) };
+    } catch (error) {
+      if (error instanceof ClosesCircle) {
+        outcomes.set(itemId, { kind: 'circle', path: error.path });
+        return { waitsOn: error.waitsOn };
       }
-      if (judged.still !== undefined) left.push({ change, still: judged.still });
+      if (error instanceof NotYet) {
+        outcomes.set(itemId, { kind: 'refused', error: error.refusal });
+        return { waitsOn: error.waitsOn };
+      }
+      if (!(error instanceof AppError)) throw error;
+      outcomes.set(itemId, { kind: 'refused', error });
+      return { waitsOn: ON_NOTHING };
     }
-    waiting = left;
-    if (!went && last) break;
-    last = !went;
-  }
+  };
+  inTurns([[...changes.keys()]], (place) => {
+    const change = changes[place];
+    return change === undefined ? NOTHING_HAPPENED : turnOf(change);
+  });
   return { outcomes, accepted };
 };

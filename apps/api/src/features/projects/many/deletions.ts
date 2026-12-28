@@ -13,6 +13,7 @@ import { changedMeanwhile, type ItemRow } from '../item-row';
 import type { HeldProjects } from '../lock-order';
 import { deleteForbidden, mayDelete, requireTrashTakes } from '../trash';
 import { projectArchived } from '../write-rule';
+import { ON_NOTHING, inTurns, type WaitsOn } from './turns';
 import type { HeldItem, PlacedItem, World } from './world';
 
 /** An item that may go, with who made it. */
@@ -52,6 +53,17 @@ export interface PlannedDeletion {
 export interface PlannedDeletions {
   readonly deletions: readonly PlannedDeletion[];
   readonly refused: ReadonlyMap<string, AppError>;
+}
+
+/** A refusal, and what it waits on: open work held back may go itself. Every other stands however the rest go. */
+class NotGoing extends Error {
+  readonly refusal: AppError;
+  readonly waitsOn: WaitsOn;
+  constructor(refusal: AppError, waitsOn: WaitsOn) {
+    super(refusal.message);
+    this.refusal = refusal;
+    this.waitsOn = waitsOn;
+  }
 }
 
 const linksByEnd = (links: readonly LinkEnds[]): ReadonlyMap<string, readonly LinkEnds[]> => {
@@ -94,7 +106,15 @@ export const planDeletions = (facts: DeletionFacts): PlannedDeletions => {
       projects,
       holding.flatMap(({ source, target }) => [source.project_id, target.project_id]),
     );
-    if (!say.allowed) throw leadRequired('delete', say.leadless);
+    if (say.allowed) return;
+    // One after the other: what is gone stays gone.
+    let at = 0;
+    throw new NotGoing(leadRequired('delete', say.leadless), () => {
+      for (let link = holding[at]; link !== undefined; link = holding[(at += 1)])
+        if (!gone.has(link.source.id) && !gone.has(link.target.id))
+          return [link.source.id, link.target.id];
+      return null;
+    });
   };
 
   const judged = (item: DoomedItem): PlannedDeletion => {
@@ -121,34 +141,25 @@ export const planDeletions = (facts: DeletionFacts): PlannedDeletions => {
     }
   };
 
-  /** Takes the item with what is under it, or keeps why not. */
-  const tryTo = (item: DoomedItem): void => {
+  // Those under no other named first; one under another has its turn once that one goes no further. No tier is missing: the nearest
+  // named one above an item has one fewer above it.
+  const namedIds = new Set(named.map(({ id }) => id));
+  const tiers: number[][] = [];
+  for (const [place, { id }] of named.entries())
+    (tiers[world.above(id).filter((above) => namedIds.has(above)).length] ??= []).push(place);
+  inTurns(tiers, (place) => {
+    const item = named[place];
+    if (item === undefined || gone.has(item.id)) return { happened: [] };
     try {
-      take(judged(item));
+      const deletion = judged(item);
+      take(deletion);
+      return { happened: deletion.branch.map(({ id }) => id) };
     } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      refused.set(item.id, error);
+      const refusal = error instanceof NotGoing ? error.refusal : error;
+      if (!(refusal instanceof AppError)) throw error;
+      refused.set(item.id, refusal);
+      return { waitsOn: error instanceof NotGoing ? error.waitsOn : ON_NOTHING };
     }
-  };
-
-  const waiting = new Map(named.map((item) => [item.id, item]));
-  // Those refused while nothing else would go: what is under them no longer waits for them.
-  const givenUp = new Set<string>();
-  const waitsForOneAbove = ({ parent_id: parentId }: PlacedItem): boolean => {
-    for (let id = parentId; id !== null; id = world.find(id)?.parent_id ?? null)
-      if (waiting.has(id) && !givenUp.has(id)) return true;
-    return false;
-  };
-  for (;;) {
-    const before = deletions.length;
-    const ready = [...waiting.values()].filter((item) => !waitsForOneAbove(item));
-    for (const item of ready) if (!gone.has(item.id)) tryTo(item);
-    for (const id of waiting.keys()) if (gone.has(id)) waiting.delete(id);
-    // One that went may have been what another was refused for: a link it held back, or the one above it.
-    if (deletions.length > before) continue;
-    const stuck = ready.filter(({ id }) => !givenUp.has(id));
-    if (stuck.length === 0) break;
-    for (const { id } of stuck) givenUp.add(id);
-  }
+  });
   return { deletions, refused };
 };

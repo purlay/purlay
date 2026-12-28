@@ -555,6 +555,48 @@ describe('integration: the production compose file', () => {
     }
   });
 
+  /** Moved by scripts/move-postgres.sh (D-510): two variables, and every start and deploy of the stack follows them. */
+  test.each([
+    ['production', COMPOSE],
+    ['Dockhand', join(repo, 'docker-compose.dockhand.yml')],
+  ])(
+    '%s runs a moved database on its own volume, and never makes that volume',
+    (_name, compose) => {
+      const image = `postgres:19-alpine@sha256:${'c'.repeat(64)}`;
+      const env = { ...ENVIRONMENT, PURLAY_HTTP_PORT: '8190' };
+      interface Stack extends Resolved {
+        readonly name: string;
+        readonly volumes: Record<string, { readonly name?: string; readonly external?: boolean }>;
+      }
+      const stackWith = (extra: Record<string, string>): Stack => {
+        const result = resolve({ ...env, ...extra }, compose);
+        expect(result.code).toBe(0);
+        return JSON.parse(result.stdout) as Stack;
+      };
+      // Without its volume 19 would start on the one of 18, which may be gone by then.
+      const alone = resolve({ ...env, POSTGRES_IMAGE: image }, compose);
+      expect(alone.code).not.toBe(0);
+      expect(alone.stderr).toContain('POSTGRES_VOLUME');
+      // Said to be empty, it is a new server that makes its own database.
+      expect(stackWith({ POSTGRES_IMAGE: image, POSTGRES_VOLUME: '' }).volumes).toHaveProperty(
+        'postgres-data',
+      );
+      const before = stackWith({});
+      expect(before.volumes['postgres-19-data']).toBeUndefined();
+      expect(before.services['postgres']?.image).toContain('postgres:18-');
+      const moved = stackWith({ POSTGRES_IMAGE: image, POSTGRES_VOLUME: 'postgres-19-data' });
+      expect(moved.volumes['postgres-data']).toBeUndefined();
+      expect(moved.volumes['postgres-19-data']).toEqual({
+        name: `${moved.name}_postgres-19-data`,
+        external: true,
+      });
+      for (const [service, definition] of Object.entries(before.services)) {
+        const changed = definition.image.startsWith('postgres:') ? image : definition.image;
+        expect(`${service} ${moved.services[service]?.image ?? ''}`).toBe(`${service} ${changed}`);
+      }
+    },
+  );
+
   describe('docker/production.env.example', () => {
     const lines = readFileSync(join(repo, 'docker/production.env.example'), 'utf8').split('\n');
     const code = composeText
@@ -562,7 +604,10 @@ describe('integration: the production compose file', () => {
       .filter((line) => !line.trim().startsWith('#'))
       .join('\n');
     const referenced = new Set(
-      [...code.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map((match) => match[1] ?? ''),
+      [...code.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)]
+        .map((match) => match[1] ?? '')
+        // Compose's own: it always has a value, and nobody sets it in this file.
+        .filter((name) => name !== 'COMPOSE_PROJECT_NAME'),
     );
     const required = new Set(
       [...code.matchAll(/\$\{([A-Z][A-Z0-9_]*):\?/g)].map((match) => match[1] ?? ''),

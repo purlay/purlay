@@ -984,10 +984,11 @@ The build target, the multi-node ceiling and the numeric triggers between them a
 `DECISIONS.md` D-25 — this section deliberately does not restate the numbers.
 
 **One operator-facing detail, decided now because it is invisible until it hurts.** The PostgreSQL
-volume is mounted at `/var/lib/postgresql`, not at `.../data`: from 18 onward the data directory
-sits inside the volume so that a later `pg_upgrade --link` does not cross a mount boundary.
-Mounting the data directory works perfectly until an operator's first major upgrade — a problem we
-would have created for them.
+volume is mounted at `/var/lib/postgresql`, not at `.../data`: from 18 onward the image keeps its data
+there in a directory named after the major version, and refuses to start on another major's. Mounting the
+data directory works perfectly until an operator's first major upgrade — a problem we would have created
+for them. That upgrade is a dump and a restore into a volume of its own, with the old one left as it is:
+`scripts/move-postgres.sh`, by [its runbook](runbooks/postgres-19.md) (D-510).
 
 **One public origin.** `APP_URL` is the origin the browser uses. In development Vite proxies
 `/auth`, `/api` and `/ws` to the API process so the two look identical to a browser — that is

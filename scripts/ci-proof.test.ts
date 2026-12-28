@@ -357,6 +357,12 @@ describe('what each family leaves out', () => {
       why: 'the documents check and the copy its tests plant defects in, the decision commands, the enforcement check, the rehearsal and the mutation selection: `static`, `documents` and their own jobs run them, not this family',
     },
     {
+      family: '*',
+      files: 'scripts/{deploy,move-postgres,move-postgres-rehearsal}.sh',
+      named: '*',
+      why: 'an operator’s commands, whose messages name the runbook, and the move’s rehearsal, which has a workflow of its own: no job here runs them',
+    },
+    {
       family: 'browser',
       files: 'scripts/{size-ceilings.mjs,size-ratchet.ts}',
       named: 'scripts/size-ceilings.json',

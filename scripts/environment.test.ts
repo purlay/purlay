@@ -68,7 +68,10 @@ describe('the development environment', () => {
       const installed = readFileSync(file, 'utf8');
       for (const repository of ['postgres', 'dxflrs/garage']) {
         const here = images.find((image) => image.startsWith(`${repository}:`));
-        const there = new RegExp(`^\\s+image:\\s*(${repository}:\\S+)$`, 'm').exec(installed)?.[1];
+        const there = new RegExp(
+          `^\\s+image:\\s*(?:\\$\\{\\w+:-)?(${repository}:[^\\s}]+)\\}?$`,
+          'm',
+        ).exec(installed)?.[1];
         expect(here, `${file}: ${repository}`).toBe(there ?? '');
         expect(here, repository).toMatch(/@sha256:[0-9a-f]{64}$/);
       }
@@ -89,9 +92,9 @@ describe('the development environment', () => {
   });
 
   /**
-   * PostgreSQL 18+ wants a single mount at /var/lib/postgresql, so the data
-   * directory sits inside the volume and a later `pg_upgrade --link` does not
-   * cross a mount boundary. Mounting .../data works until the first major
+   * PostgreSQL 18+ wants a single mount at /var/lib/postgresql: the image keeps
+   * its data there in a directory named after the major version, and refuses to
+   * start on another major's. Mounting .../data loses that until the first major
    * upgrade — which, for a self-hosted product, is an operator's problem we
    * would have created.
    */

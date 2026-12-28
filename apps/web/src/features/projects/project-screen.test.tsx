@@ -1967,6 +1967,15 @@ describe('the Board', () => {
 });
 
 describe('the project’s menu', () => {
+  test('leads to the project’s trash', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Trash' }));
+    await settle();
+    expect(world.here()).toBe(`/w/acme/projects/p/${PROJECT_ID}/trash`);
+    await leave(world);
+  });
+
   test('archives the project, opens Edit project, and deletes it after asking, going back to the Overview', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));

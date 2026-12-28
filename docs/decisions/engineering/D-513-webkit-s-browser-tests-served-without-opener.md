@@ -19,6 +19,17 @@ session asked for something.
 | Playwright 1.65.1 | left out | 0 | 0 |
 | Playwright 1.66.1 | sent | 2 | 2 |
 
+And on the browser tests' own server, with Playwright 1.65.1, where the fault is rarer:
+
+| What each page did | Header sent: stalled | Header left out: stalled |
+|---|---|---|
+| opened, then closed | 0 of 6,000 | 0 of 6,000 |
+| loaded whole | 2 of 6,624 | 0 of 7,910 |
+| loaded whole on a busy machine | 0 of 3,234 | 0 of 5,026 |
+
+The engine said of both that it had cancelled the load. Together that is 2 of 15,858 and 0 of 18,936, too few to decide by themselves;
+the small server's 8 and 0 are what the cause rests on.
+
 **What is lost.** No WebKit test runs under the header, so a page that breaks in WebKit because of it is not seen by the tests. The
 header's presence is still held, by `serving-the-client.test.ts` for the product and by `frame.e2e.ts` for each engine's server.
 It does nothing for a person on Safari, whose engine has the same code.

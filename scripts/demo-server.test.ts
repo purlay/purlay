@@ -420,7 +420,8 @@ describe('the API proxy', () => {
       jest.useRealTimers();
     });
 
-    test('has both ends of its connection written, once a run, with nothing of the session', async () => {
+    // One a run was all there was, and a page closed as it opened could use it up (2 of 6,000).
+    test('has both ends of its connection written, each time, with nothing of the session', async () => {
       const { origin, receipts, asked, stop } = watched(ENDS);
       try {
         await open(origin, 'session=first-secret');
@@ -433,7 +434,7 @@ describe('the API proxy', () => {
         expect(asked).toEqual([receipts[0]?.port ?? -1]);
         await open(origin, 'session=second-secret');
         await pass(1000);
-        expect(asked).toHaveLength(1);
+        expect(receipts.filter((event) => event.stage === 'unanswered')).toHaveLength(2);
         expect(JSON.stringify(receipts)).not.toMatch(/secret|session/);
       } finally {
         await stop();

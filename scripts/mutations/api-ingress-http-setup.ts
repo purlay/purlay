@@ -64,6 +64,14 @@ export const API_INGRESS_HTTP_SETUP: readonly Mutation[] = [
     tests: [SETUP_HTTP_TESTS],
   },
   {
+    id: 'many-items-cost-one-write',
+    why: 'five hundred items cost their person one write, so a minute of them is three hundred thousand (D-511)',
+    file: 'apps/api/src/ingress/http/rate-limit.ts',
+    find: 'if (rest <= 0 || (await writes.consume(userId, rest))) return;',
+    replace: 'return;',
+    tests: ['apps/api/src/ingress/http/rate-limit.integration.test.ts'],
+  },
+  {
     id: 'missed-mail-stop-uncharged',
     why: 'the public stop link can be asked of without limit (D-240)',
     file: 'apps/api/src/ingress/http/rate-limit.ts',

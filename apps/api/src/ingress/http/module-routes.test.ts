@@ -60,6 +60,7 @@ describe('the context createApp builds for a module', () => {
       'atomically',
       'auth',
       'bus',
+      'chargeWrite',
       'cipher',
       'clock',
       'config',

@@ -230,6 +230,8 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly optionId?: string;
   readonly placedItemId?: string;
   readonly itemId?: string;
+  readonly deletionId?: string;
+  readonly trashedItemId?: string;
   readonly projectTypeId?: string;
   readonly projectToDoId?: string;
   readonly projectDoneId?: string;
@@ -971,6 +973,40 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  // Many in one request: every item named is another workspace's, and the workspace of the path is refused before any is looked at.
+  'POST /api/workspaces/:workspaceId/work-items/changes': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({
+      changes: [{ itemId: owner.itemId ?? crypto.randomUUID(), set: { state: 'done' } }],
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own items; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/deletions': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ itemIds: [owner.itemId ?? crypto.randomUUID()] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own items; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/trash/restorations': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({
+      deletions: [
+        {
+          itemId: owner.trashedItemId ?? crypto.randomUUID(),
+          deletionId: owner.deletionId ?? crypto.randomUUID(),
+        },
+      ],
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
   },
   'GET /api/workspaces/:workspaceId/work-items/:itemId/trash': {
     refusal: 'WORKSPACE_NOT_FOUND',

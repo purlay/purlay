@@ -1231,6 +1231,11 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   every workspace and every process. A project's trash holds `TRASH_ITEMS_MAX` items, and a delete past that is refused.
   A person empties it in the job's batches, up to the newest deletion they were shown (`trash-empty.ts`), with one line on the trail. The
   workspace's export leaves the trash out and counts it (`leftOut` in its manifest); a person's own has their items there, with `deleted_at`.
+- **Many items in one request (D-511, `many/`).** A change, a delete and a restore of up to 500 items take every lock first, each kind in
+  one statement, in the order of `lock-order.ts` (`hold.ts`); the items are judged one by one in memory by the rules of the single
+  request (`judge.ts`, `plan.ts`), and what passed is written together (`write.ts`). A test holds the number of statements to the same for
+  a few items and for hundreds, another holds the outcome to that of single requests. A person told the same of several items has one notice, of the
+  first, whose `others` says how many more.
 - **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is
   committed with the assignment or not at all, and the route announces it to the person's tabs (`INBOX_UPDATED`) after the

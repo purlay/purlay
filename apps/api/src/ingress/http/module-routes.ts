@@ -19,6 +19,7 @@ import type { CredentialCipher } from '../../platform/crypto';
 import type { GitHubAppApi, GitHubAppUrls } from '../../platform/github-app-api';
 import type { Logger } from '../../platform/logging';
 import type { LimiterFactory } from '../../realtime/rate-limiter';
+import type { ChargeWrite } from './rate-limit';
 import type { GitHubAppSettings } from '../../modules/setup/settings';
 import type { OnlinePresence } from '../../realtime/online';
 import type { ModulePorts } from '../../platform/ports/module-ports';
@@ -74,6 +75,8 @@ export interface ModuleRouteDependencies<Database> {
   readonly push?: PushSender;
   /** A limiter by name and budget: shared across nodes where Redis is, in this process where it is not. */
   readonly limiterFor: LimiterFactory;
+  /** Charges a person's write budget for a write that costs more than one, when the route has read how much it asks. */
+  readonly chargeWrite: ChargeWrite;
   /** GitHub's API for unfurling, where a test hands its own; absent, the module makes the real one. */
   readonly githubApi?: Dependencies['githubApi'];
   /** The GitHub App as this request reads it (D-246): the settings' as the holder serves them, or a test's. */

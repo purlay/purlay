@@ -12,6 +12,7 @@
  */
 import { PERSON_HEADER } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
+import { AppError } from '../../platform/errors';
 import type { Auth } from '../../modules/auth/better-auth';
 import { isAsPerson, sessionFromHeaders, type SessionOwner } from '../../modules/auth/sessions';
 import {
@@ -198,9 +199,27 @@ const routeOf = (pathname: string): string => {
 const chargedFor = (owner: SessionOwner, headers: Headers): string =>
   isAsPerson(owner, headers.get(PERSON_HEADER)) ? owner.userId : `${owner.userId}:refused`;
 
-/** Seconds until one more request would be admitted, for `Retry-After`. At least one. */
-export const retryAfterSeconds = (budget: RateBudget): number =>
-  Math.max(1, Math.ceil(1 / budget.perSecond));
+/** Seconds until one more request, or one of this `cost`, would be admitted, for `Retry-After`. At least one. */
+export const retryAfterSeconds = (budget: RateBudget, cost = 1): number =>
+  Math.max(1, Math.ceil(cost / budget.perSecond));
+
+/**
+ * Charges a person the rest of a write that costs more than one, which its route knows once it has read the body; the first was
+ * charged on the way in, as every write's is. Refused as any write past the budget is.
+ */
+export type ChargeWrite = (userId: string, cost: number) => Promise<void>;
+
+/** Out of the bucket every write of the person is charged to. */
+export const chargeWriteFrom =
+  (writes: RateLimiter, budget: RateBudget): ChargeWrite =>
+  async (userId, cost) => {
+    const rest = cost - 1;
+    if (rest <= 0 || (await writes.consume(userId, rest))) return;
+    throw new AppError(
+      { code: 'RATE_LIMITED', message: 'Too many requests. Slow down.' },
+      { retryAfterSeconds: retryAfterSeconds(budget, rest) },
+    );
+  };
 
 /** The budgets in force. A test that seeds hundreds of rows over HTTP passes a roomier one. */
 export interface HttpBudgets {

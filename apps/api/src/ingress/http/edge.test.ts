@@ -6,7 +6,7 @@
  * refused *before* anything that could cost something ran (#234).
  */
 import { describe, expect, test } from 'bun:test';
-import { MAX_FRAME_BYTES } from '@purlay/types';
+import { MAX_FRAME_BYTES, WORK_ITEM_CHANGES_BODY_MAX_BYTES } from '@purlay/types';
 import { createApp } from './app';
 import { JSON_BODY_MAX_BYTES, inboundRequestId } from './edge';
 import { testConfig, testDependencies } from '../../testing/doubles';
@@ -87,6 +87,34 @@ describe('the body limit', () => {
       // (unauthenticated) reason the database double would otherwise throw on.
       const within = await fetch(url, { method: 'POST', headers, body: '{}' });
       expect(within.status).not.toBe(413);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe('the body of a change of many work items', () => {
+  test('may be longer than a message, to its contract’s bound; nothing else is, its neighbours included', async () => {
+    const server = app();
+    const port = server.listen(0);
+    try {
+      const statusOf = async (path: string, bytes: number, method = 'POST'): Promise<number> => {
+        const answer = await fetch(`http://localhost:${String(port)}/api/workspaces/${path}`, {
+          method,
+          headers: { 'content-type': 'application/json', origin: APP },
+          body: JSON.stringify({ changes: 'x'.repeat(bytes) }),
+        });
+        await answer.body?.cancel();
+        return answer.status;
+      };
+      const most = WORK_ITEM_CHANGES_BODY_MAX_BYTES - 100;
+      // Refused for having no session, by the route it reached.
+      expect(await statusOf('w/work-items/changes', most)).toBe(401);
+      expect(await statusOf('w/work-items/changes', most + 100)).toBe(413);
+      expect(await statusOf('w/work-items/deletions', MAX_FRAME_BYTES)).toBe(413);
+      expect(await statusOf('w/trash/restorations', MAX_FRAME_BYTES)).toBe(413);
+      expect(await statusOf('w/work-items/changes', most, 'PATCH')).toBe(413);
+      expect(await statusOf('w/x/work-items/changes', most)).toBe(413);
     } finally {
       await server.stop(true);
     }

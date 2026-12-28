@@ -23,7 +23,6 @@ import { clientPolicyOf } from './client-info';
 import { peerOf, type PeerSource } from './client-address';
 import type { LeasedDependencies } from './dependencies';
 import {
-  JSON_BODY_MAX_BYTES,
   bodyRefusal,
   clientTooOldResponse,
   crossSiteResponse,
@@ -33,6 +32,7 @@ import {
   isCrossSiteMutation,
   isUploadRequest,
   isWebhookRequest,
+  jsonBodyMaxBytes,
   pathWithoutSecret,
   unsupportedMediaTypeResponse,
   uploadRefusal,
@@ -243,7 +243,7 @@ export const requestHooks = (input: RequestHooksInput): RequestHooks => {
     } else {
       if (hasUnsupportedMediaType(request))
         return turnedAway(unsupportedMediaTypeResponse(headers));
-      const tooMuch = bodyRefusal(request, JSON_BODY_MAX_BYTES);
+      const tooMuch = bodyRefusal(request, jsonBodyMaxBytes(request));
       if (tooMuch !== null) return turnedAway(edgeRefusalResponse(tooMuch, headers));
     }
     return undefined;

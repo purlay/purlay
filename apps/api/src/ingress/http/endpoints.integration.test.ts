@@ -475,6 +475,32 @@ const STEPS: readonly Step[] = [
     }),
     status: 200,
   },
+  // The same item in a request of many: changed, deleted, and put back by what the delete answered (D-511).
+  {
+    id: 'changeWorkItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { changes: [{ itemId: c.itemId, set: { priority: 'high' } }] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'deleteWorkItems',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, json: { itemIds: [c.itemId] } }),
+    status: 200,
+    then: (c, body): void => {
+      const [gone] = asRecord(body)['results'] as readonly { readonly deletionId: string }[];
+      c.deletionId = gone?.deletionId ?? '';
+    },
+  },
+  {
+    id: 'restoreWorkItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { deletions: [{ itemId: c.itemId, deletionId: c.deletionId }] },
+    }),
+    status: 200,
+  },
   // Into the trash of the items of no project, and back (D-508).
   {
     id: 'deleteWorkItem',

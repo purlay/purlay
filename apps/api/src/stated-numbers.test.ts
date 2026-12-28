@@ -9,7 +9,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CORE_COLUMNS_FOR_A_MODULE, TABLE_LIFECYCLE } from '@purlay/db';
-import { MAX_FRAME_BYTES, PAGE_LIMIT } from '@purlay/types';
+import {
+  MAX_FRAME_BYTES,
+  PAGE_LIMIT,
+  WORK_ITEM_CHANGES_BODY_MAX_BYTES,
+  WORK_ITEMS_PER_WRITE,
+} from '@purlay/types';
 import { STARVATION_FACTOR } from './cli/budget-latency';
 import { bundledModules } from './composition';
 import {
@@ -342,6 +347,24 @@ const CLAIMS: readonly Claim[] = [
     pattern: /The largest JSON body is (\d+) KiB/,
     expected: [JSON_BODY_MAX_BYTES / 1024],
     what: 'CONFIG.md: the largest JSON body',
+  },
+  {
+    doc: 'config',
+    pattern: /but for a change of many work items, (\d+) 000 bytes/,
+    expected: [WORK_ITEM_CHANGES_BODY_MAX_BYTES / 1000],
+    what: 'CONFIG.md: the body of a change of many work items',
+  },
+  {
+    doc: 'config',
+    pattern: /costs one write for each (\d+) (?:> )?it names/,
+    expected: [WORK_ITEMS_PER_WRITE],
+    what: 'CONFIG.md: what a write of many work items costs',
+  },
+  {
+    doc: 'api',
+    pattern: /a change of many work items, (\d+) 000 bytes/,
+    expected: [WORK_ITEM_CHANGES_BODY_MAX_BYTES / 1000],
+    what: 'API.md 413: the body of a change of many work items',
   },
   {
     doc: 'api',

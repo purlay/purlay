@@ -1,5 +1,7 @@
 # D-80. The HTTP edge is bounded before a handler runs
 
+*Amended by D-511: a change of many work items may have a body of 500,000 bytes; every other JSON body keeps the bound below.*
+
 An audit found a 60 MB JSON `POST` fully parsed and answered `200` (the body is read before
 authentication), the `Origin` check D-39 promised absent from HTTP, no `nosniff`, HSTS,
 referrer or framing policy on a response, and an inbound `x-request-id` discarded (#234).

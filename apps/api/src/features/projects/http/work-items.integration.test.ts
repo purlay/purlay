@@ -499,6 +499,13 @@ describe('integration: a session that has ended writes nothing', () => {
         ['POST', w.path, { title: 'Late' }],
         ['PATCH', `${w.path}/${made.id}`, { state: 'done' }],
         ['DELETE', `${w.path}/${made.id}`, undefined],
+        ['POST', `${w.path}/changes`, { changes: [{ itemId: made.id, set: { state: 'done' } }] }],
+        ['POST', `${w.path}/deletions`, { itemIds: [made.id] }],
+        [
+          'POST',
+          `/api/workspaces/${w.id}/trash/restorations`,
+          { deletions: [{ itemId: made.id, deletionId: made.id }] },
+        ],
       ] as const) {
         const response = await later.handle(
           new Request(`${ORIGIN}${path}`, {
@@ -510,7 +517,7 @@ describe('integration: a session that has ended writes nothing', () => {
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           }),
         );
-        expect({ method, status: response.status }).toEqual({ method, status: 401 });
+        expect({ method, path, status: response.status }).toEqual({ method, path, status: 401 });
       }
       const rows = await db
         .selectFrom('work_items')

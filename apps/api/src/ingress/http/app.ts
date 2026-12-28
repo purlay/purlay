@@ -27,7 +27,7 @@ import { afterAnswer } from '../../platform/after-answer';
 import { Elysia, type AnyElysia } from 'elysia';
 import { leasingExecutor } from '@purlay/db';
 import { sessionAuthOf } from '../../modules/auth/sessions';
-import { httpLimits, WRITE_BUDGET } from './rate-limit';
+import { chargeWriteFrom, httpLimits, WRITE_BUDGET } from './rate-limit';
 import { inProcessLimiters } from '../../realtime/rate-limiter';
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
 import type { OutboxView } from '../../platform/outbox-report';
@@ -156,7 +156,8 @@ export const createApp = (given: Dependencies): HttpApplication => {
   const moduleIds = runningModuleIds(modules);
   // One bucket per user for writes, charged by both doors to `send()`.
   const limiterFor = dependencies.shared?.limiters ?? inProcessLimiters(dependencies.clock);
-  const userWrites = limiterFor('writes', dependencies.rateBudgets?.writes ?? WRITE_BUDGET);
+  const writeBudget = dependencies.rateBudgets?.writes ?? WRITE_BUDGET;
+  const userWrites = limiterFor('writes', writeBudget);
   const deadlineOf = deadlinesOf(modules.bundled.map((module) => module.manifest));
   const sockets = createSocketLifecycle({
     ...dependencies,
@@ -284,6 +285,7 @@ export const createApp = (given: Dependencies): HttpApplication => {
             online: sockets.online,
             cipher,
             limiterFor,
+            chargeWrite: chargeWriteFrom(userWrites, writeBudget),
             githubAppSettings,
             githubAppApi: appApi,
             githubUrls,

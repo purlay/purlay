@@ -73,6 +73,7 @@ import {
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
+import { manyItemsRoutes } from './many';
 import { trashRoutes } from './trash';
 import {
   getProjectViews,
@@ -700,4 +701,5 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       },
     )
     // Last: what a plugin is typed as says nothing of the routes after it.
+    .use(manyItemsRoutes(context))
     .use(trashRoutes(context));

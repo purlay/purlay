@@ -42,7 +42,7 @@ import { GroupFace } from '../../ui/group-face';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
-import { focusHome } from '../../ui/focus-home';
+import { focusHome, type GoHome } from '../../ui/focus-home';
 import { Kbd, keyHintsClasses } from '../../ui/kbd';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
@@ -153,7 +153,7 @@ const QUOTED_QUERY_LENGTH = 32;
  * Where the focus goes back when the palette closes: what had it, or its menu's button where the menu has closed (`focusHome`);
  * for a List cell's editor (which the palette's focus closes, its words saved), the cell it edited, which stays (D-448).
  */
-const paletteHome = (active: Element | null): (() => boolean) => {
+const paletteHome = (active: Element | null): GoHome => {
   const cell =
     active?.closest(`[${CELL_EDITOR}]`) == null ? null : document.querySelector('[data-editing]');
   return focusHome(cell ?? active);
@@ -768,7 +768,7 @@ const Row = ({
 export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRuns('chat');
-  const goHome = useRef<(() => boolean) | null>(null);
+  const goHome = useRef<GoHome | null>(null);
   // What runs once the palette has gone (an item action), after its return of focus or in place of it.
   const then = useRef<Then | null>(null);
   const describe = useDescribeFailure();

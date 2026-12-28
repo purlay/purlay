@@ -5,15 +5,46 @@
  * the next window) keeps it. So a dialog that closes gives the focus back only while nothing else has taken it (`focusHome`),
  * an editor that arrives takes it only if the person is where they were when it was asked for (`lateFocus`), and so does a field
  * whose value was refused (`focusStays`).
+ *
+ * **A window that closes never leaves the focus on the page's body.** What opened it may have gone with what it was part of (a
+ * picker the command palette took the focus from, a context menu): then it is what had the focus before that (#2543).
  */
 import { forgetWaiting, giveToWaiting } from './ask-for-focus';
 import { MAIN_ID, pageKeepsFocus } from './main';
 
+/** What a window knows as it closes, over where it was opened from. */
+interface Instead {
+  /** Where it goes before anywhere else: an opener that has moved, or was never focused by the browser. */
+  readonly first?: (() => HTMLElement | null) | undefined;
+  /** Where it goes when what opened it has gone and nobody has asked for the focus. */
+  readonly otherwise?: (() => void) | undefined;
+}
+
+/** Gives the focus back as a window closes; says whether it has been seen to, so nothing else is to move it. */
+export type GoHome = (instead?: Instead) => boolean;
+
 /** Where each open dialog sends the focus as it closes, for the dialog it hands on to. */
-const homes = new WeakMap<Element, () => boolean>();
+const homes = new WeakMap<Element, GoHome>();
 
 /** Still drawn, and gone in a moment with whatever had the focus in it. */
 const CLOSING_LAYER = ':is([role="menu"], [role="dialog"])[data-state="closed"]';
+
+/** More than the layers that are ever open over one another: a row, its menu's item, a picker's field, the field of the next. */
+const TRAIL_LENGTH = 8;
+
+/** What has had the focus, the latest last: where a window goes home when its opener has gone with what it was part of. */
+let trail: readonly HTMLElement[] = [];
+
+// Before anything asks: the trail is of what had the focus, and it cannot be read once that has gone. Not while prerendering.
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'focusin',
+    ({ target }) => {
+      if (target instanceof HTMLElement)
+        trail = [...trail.filter((each) => each !== target), target].slice(-TRAIL_LENGTH);
+    },
+    true,
+  );
 
 /** Nothing on the page has the focus: what had it has gone or was disabled (a busy button), or nothing had. */
 export const isNowhere = (active: Element | null = document.activeElement): boolean =>
@@ -40,14 +71,23 @@ export const openerOf = (active: Element | null): HTMLElement | null => {
   return active.isConnected ? active : null;
 };
 
+/** Gives `home` the focus, unless it is on its way out, has gone, is hidden or inert. */
+const takes = (home: HTMLElement): boolean => {
+  // A menu or a sidebar on its way out is still drawn while it fades.
+  if (home.closest(CLOSING_LAYER) !== null) return false;
+  // One that has gone, is hidden or inert ignores the call.
+  home.focus();
+  return home.contains(document.activeElement);
+};
+
 /**
  * Gives the focus back once what opened over `active` closes; made as it is drawn, called as it closes. To `active` itself if it
- * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener; to neither where the focus
- * has gone on by itself. Opened from a dialog that is closing, it goes where that dialog would have sent it: what was pressed
- * there goes with it. With nobody to give it to (nothing had it, or the page itself), it goes to what came meanwhile and asked
- * for it (`askForFocus`). Says whether the focus is somewhere.
+ * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener. With nobody to give it to
+ * (nothing had it, or the page itself), it goes to what came meanwhile and asked for it (`askForFocus`); where both have gone,
+ * to what had the focus before them, on the same page. To none where the focus has gone on by itself. Opened from a dialog that
+ * is closing, it goes where that dialog would have sent it: what was pressed there goes with it.
  */
-export const focusHome = (active: Element | null): (() => boolean) => {
+export const focusHome = (active: Element | null): GoHome => {
   const closing = active?.closest('[role="dialog"][data-state="closed"]') ?? null;
   const handedOn = closing === null ? undefined : homes.get(closing);
   if (handedOn !== undefined) return handedOn;
@@ -55,28 +95,36 @@ export const focusHome = (active: Element | null): (() => boolean) => {
   if (closing === null) forgetWaiting();
   const opener = openerOf(active);
   const places = opener === null || !(active instanceof HTMLElement) ? [] : [active, opener];
-  const giveBack = (): boolean =>
-    places.some((home) => {
-      // A menu or a sidebar on its way out is still drawn while it fades.
-      if (home.closest(CLOSING_LAYER) !== null) return false;
-      // One that has gone, is hidden or inert ignores the call.
-      home.focus();
-      return home.contains(document.activeElement);
-    });
-  return () => {
+  // Where nothing had the focus because the person put it down, what had it before is not where they were.
+  const hadOne = opener !== null || trail.at(-1)?.isConnected === false;
+  const before = hadOne ? trail.toReversed() : [];
+  const address = window.location.pathname;
+  const giveBack = (): boolean => places.some(takes);
+  return ({ first, otherwise } = {}) => {
+    // What has taken the focus meanwhile keeps it, the place that was opened among it.
     if (!isNowhere()) return true;
+    const told = first?.();
+    if (told?.isConnected === true) {
+      told.focus();
+      return true;
+    }
     // The page itself is nobody's place: what has come into it goes first.
     if (opener?.id !== MAIN_ID && giveBack()) {
       forgetWaiting();
       return true;
     }
     giveToWaiting();
-    return !isNowhere() || giveBack();
+    if (!isNowhere() || giveBack()) return true;
+    if (otherwise !== undefined) {
+      otherwise();
+      return true;
+    }
+    return window.location.pathname === address && before.some(takes);
   };
 };
 
 /** Remembers where `dialog` sends the focus as it closes, for one it hands on to: that one is drawn as this one begins to close. */
-export const rememberHome = (dialog: Element, goHome: () => boolean): void => {
+export const rememberHome = (dialog: Element, goHome: GoHome): void => {
   homes.set(dialog, goHome);
 };
 
@@ -91,4 +139,20 @@ export const lateFocus = (): (() => boolean) => {
     if (pageKeepsFocus()) return false;
     return stays() || document.activeElement?.id === MAIN_ID;
   };
+};
+
+/**
+ * Asked as something that will move the focus in a moment is begun (a closed panel's row); answers whether the person has gone
+ * on since: pressed a key or the pointer.
+ */
+export const personGoneOn = (): (() => boolean) => {
+  let gone = false;
+  const go = (): void => {
+    gone = true;
+    window.removeEventListener('keydown', go, true);
+    window.removeEventListener('pointerdown', go, true);
+  };
+  window.addEventListener('keydown', go, true);
+  window.addEventListener('pointerdown', go, true);
+  return () => gone;
 };

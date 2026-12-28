@@ -823,7 +823,8 @@ export default defineConfig([
   // This file and the helper it imports configure the linter; they are not product code and have no
   // tsconfig project of their own. Format and syntax still apply; type-aware rules do not,
   // and neither does a rule asking for return-type annotations in a JavaScript
-  // file, which has no syntax to write one in.
+  // file, which has no syntax to write one in. `webkit-cancelled-loads.mjs` is here for the same
+  // reason: the browser image's Node runs it as it is (D-513).
   {
     files: [
       'eslint.config.mjs',
@@ -833,6 +834,7 @@ export default defineConfig([
       'scripts/module-reach.mjs',
       'scripts/size-ceilings.mjs',
       'scripts/web-fences.mjs',
+      'scripts/webkit-cancelled-loads.mjs',
     ],
     extends: [tseslint.configs.disableTypeChecked],
     rules: { '@typescript-eslint/explicit-function-return-type': 'off' },

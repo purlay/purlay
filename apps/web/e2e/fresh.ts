@@ -46,10 +46,11 @@ export const portFor = (offset: number): number =>
   Number(process.env['PURLAY_E2E_PORT'] ?? 4173) + offset;
 
 /**
- * `secure` serves it over https, for WebKit: a page there sends no `Secure` cookie to `http://localhost`, and every cookie
- * of a sign-in is one. The context that opens it says `ignoreHTTPSErrors`, as the suite's own does for that engine.
+ * `forWebKit` serves it as the suite's own server is served to that engine: over https, since a page there sends no `Secure`
+ * cookie to `http://localhost` and every cookie of a sign-in is one, and without the opener policy (D-513). The context that
+ * opens it says `ignoreHTTPSErrors`, as the suite's own does.
  */
-export const startFresh = async (port: number, secure = false): Promise<FreshServer> => {
+export const startFresh = async (port: number, forWebKit = false): Promise<FreshServer> => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-setup-e2e-'));
   const file = join(directory, 'fresh.json');
   const child: ChildProcess = spawn(
@@ -65,7 +66,7 @@ export const startFresh = async (port: number, secure = false): Promise<FreshSer
       String(port),
       '--manifest',
       file,
-      ...(secure ? ['--tls-cert', TLS_CERT, '--tls-key', TLS_KEY] : []),
+      ...(forWebKit ? ['--tls-cert', TLS_CERT, '--tls-key', TLS_KEY, '--no-opener-policy'] : []),
     ],
     { cwd: '../..', stdio: 'ignore' },
   );

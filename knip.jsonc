@@ -34,6 +34,8 @@
         "scripts/bucket-copy.ts",
         "scripts/rehearsal-ready.ts",
         "scripts/rehearsal-seed-bucket.ts",
+        // Loaded into the browser server's Node by `.github/actions/browsers` (`node --import`, D-513).
+        "scripts/webkit-cancelled-loads.mjs",
       ],
     },
     "apps/api": {
@@ -75,6 +77,8 @@
         "src/testing/node-with-wiki-preload.ts",
         "src/testing/node-without-grants-preload.ts",
         "src/testing/node-without-suspension-preload.ts",
+        // The same for the API of WebKit's browser tests, started by `scripts/demo.ts` and `testing/fresh-server.ts` (D-513).
+        "src/testing/no-opener-policy-preload.ts",
       ],
     },
     "apps/web": {

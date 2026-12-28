@@ -4,6 +4,9 @@ inputs:
   cleanup:
     description: Remove only the container recorded by startup, even after a failed test.
     default: 'false'
+  webkit-loads:
+    description: Have the server print each load WebKit cancelled by itself (`scripts/webkit-cancelled-loads.mjs`, #1368).
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -13,6 +16,7 @@ runs:
       env:
         # Read-only: the repository's own registry (a fork's token cannot read it, and its job pulls from the maker's).
         REGISTRY_TOKEN: ${{ github.token }}
+        WEBKIT_LOADS: ${{ inputs.webkit-loads }}
         # D-304: match apps/web's client; the digest also pins system libraries and fonts.
         CI_BROWSER_IMAGE: mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d
       run: |
@@ -50,9 +54,11 @@ runs:
           echo 'the browser image could not be pulled' >&2
           exit 1
         fi
+        node=(node)
+        if [[ "${WEBKIT_LOADS:-}" == true ]]; then node+=(--import ./scripts/webkit-cancelled-loads.mjs); fi
         cid=$(docker run --detach --init --ipc=host --network=host \
           --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" --workdir /work \
-          "$image" node apps/web/node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3000)
+          "$image" "${node[@]}" apps/web/node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3000)
         if ! [[ "$cid" =~ ^[a-f0-9]{64}$ ]]; then
           echo 'Docker did not return a container id' >&2
           exit 1
@@ -68,5 +74,8 @@ runs:
       # A server that ended by itself takes every test after it along, and only its own last lines say why.
       run: |
         docker inspect --format 'browser server: {{.State.Status}}, exit {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}' "$CI_BROWSER_CONTAINER_ID" || true
+        # On their own, for the last lines of a long run hold only the last of them.
+        echo 'loads WebKit cancelled or failed by itself:'
+        docker logs --timestamps "$CI_BROWSER_CONTAINER_ID" 2>&1 | grep ' webkit {' | tail -n 200 || true
         docker logs --tail 40 "$CI_BROWSER_CONTAINER_ID" || true
         docker rm --force "$CI_BROWSER_CONTAINER_ID"

@@ -34,6 +34,7 @@ afterEach(() => {
 interface Result {
   exitCode: number;
   output: string;
+  printed: string;
   calls: string;
   published: string;
 }
@@ -63,6 +64,7 @@ case "$1" in
   pull) n=$(cat "$CALLS.pulls" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CALLS.pulls"; [ "$n" -gt "\${PULL_FAILS:-0}" ] || exit 1 ;;
   run) [ "\${RUN_FAIL:-0}" = 0 ] || exit 1; printf '%s\\n' "$RESULT_CID" ;;
   inspect) printf '%s\\n' "\${RUNNING:-true}" ;;
+  logs) [ "\${LOGS_FAIL:-0}" = 0 ] || exit 1; printf '%s\\n' "\${LOGS:-}" ;;
   rm) exit 0 ;;
   *) exit 2 ;;
 esac
@@ -89,6 +91,7 @@ esac
   return {
     exitCode: done.exitCode,
     output: done.stderr.toString(),
+    printed: done.stdout.toString(),
     calls: readFileSync(calls, 'utf8'),
     published: readFileSync(output, 'utf8'),
   };
@@ -187,11 +190,53 @@ describe('the pinned CI browser server', () => {
   test('cleanup runs after a failure, prints how the server ended and removes only the recorded container', () => {
     expect(start.if).toBe("inputs.cleanup != 'true'");
     expect(cleanup.if).toContain('always()');
-    // The stand-in for Docker knows no `logs`: what cannot be printed does not keep the container.
-    const done = execute(cleanup);
+    // What cannot be printed does not keep the container.
+    const done = execute(cleanup, { LOGS_FAIL: '1' });
     expect(done.exitCode).toBe(0);
     expect(done.calls).toContain(`logs\n--tail\n40\n${cid}\n`);
     expect(done.calls).toEndWith(`\n${cid}\nrm\n--force\n${cid}\n`);
+  });
+
+  test('cleanup prints every load WebKit cancelled, however long ago, apart from the last lines (#1368)', () => {
+    const done = execute(cleanup, {
+      LOGS: '2026-12-28T13:17:23.003Z webkit {"method":"Playwright.provisionalLoadFailed"}\nListening on ws://127.0.0.1:3000/',
+    });
+    expect(done.exitCode).toBe(0);
+    const [, printed = ''] = done.printed.split('loads WebKit cancelled or failed by itself:\n');
+    expect(printed).toStartWith('2026-12-28T13:17:23.003Z webkit {');
+    expect(done.calls).toContain(`logs\n--timestamps\n${cid}\n`);
+  });
+
+  test('has WebKit’s cancelled loads listened for in its own job alone: a measuring browser is left as it is', () => {
+    const listener = '--import\n./scripts/webkit-cancelled-loads.mjs\n';
+    expect(execute(start).calls).not.toContain('--import');
+    expect(execute(start, { WEBKIT_LOADS: 'false' }).calls).not.toContain('--import');
+    expect(execute(start, { WEBKIT_LOADS: 'true' }).calls).toContain(`node\n${listener}apps/web/`);
+    const { jobs } = Bun.YAML.parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+      jobs: Record<string, { steps?: Step[] }>;
+    };
+    const listening = Object.entries(jobs).filter(([, { steps = [] }]) =>
+      steps.some((step) => step.with?.['webkit-loads'] === 'true'),
+    );
+    expect(listening.map(([name]) => name)).toEqual(['webkit']);
+  });
+
+  test('the listener prints that one message and leaves every message as it was', () => {
+    const cancelled =
+      '{"method":"Playwright.provisionalLoadFailed","params":{"error":"Load request cancelled"}}';
+    const done = Bun.spawnSync([
+      'bun',
+      '--no-env-file',
+      '--preload',
+      './scripts/webkit-cancelled-loads.mjs',
+      '-e',
+      `console.log(JSON.stringify([${JSON.stringify(cancelled)}, '{"method":"Page.navigate"}'].map((m) => JSON.parse(m).method)));
+       console.log(JSON.stringify(JSON.parse('{"a":1}', (key, value) => key === 'a' ? value + 1 : value)));`,
+    ]);
+    expect(done.stdout.toString()).toBe(
+      '["Playwright.provisionalLoadFailed","Page.navigate"]\n{"a":2}\n',
+    );
+    expect(done.stderr.toString()).toBe(`webkit ${cancelled}\n`);
   });
 
   test.each([

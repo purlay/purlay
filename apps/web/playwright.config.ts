@@ -170,6 +170,11 @@ const servers = [...chosen.map((definition) => definition.name), ...engines];
 const overTls = (name: string): boolean => name === 'webkit';
 const schemeOf = (name: string): string => (overTls(name) ? 'https' : 'http');
 /**
+ * WebKit alone is served without `Cross-Origin-Opener-Policy`: with it the engine sometimes cancels a page's first load and
+ * says nothing, and the test waits for its time limit (#1368). D-513 says what is lost and when it comes back.
+ */
+const withoutOpenerPolicy = (name: string): boolean => name === 'webkit';
+/**
  * The certificate WebKit's origin is served with (`browser-tls.ts`), made once for the machine and trusted by
  * name: the test process's own requests (`support.ts` makes rooms through the real API) reach that origin too, and
  * Node is told to trust this one certificate (`NODE_EXTRA_CA_CERTS`, read by the workers as they start),
@@ -258,7 +263,7 @@ export default defineConfig({
   ],
   // Servers start one after the other: the first builds the client, the rest serve that build.
   webServer: servers.map((name, index) => ({
-    command: `bun --no-env-file --env-file=.env.test run scripts/demo.ts ${index === 0 ? '' : '--no-build '}${moduleSet === null ? '' : `--modules ${moduleSet} `}${overTls(name) ? `--tls-cert ${TLS_CERT} --tls-key ${TLS_KEY} ` : ''}--db purlay_e2e_${String(portOf(index))} --port ${String(portOf(index))} --manifest apps/web/e2e/.world-${name}.json`,
+    command: `bun --no-env-file --env-file=.env.test run scripts/demo.ts ${index === 0 ? '' : '--no-build '}${moduleSet === null ? '' : `--modules ${moduleSet} `}${overTls(name) ? `--tls-cert ${TLS_CERT} --tls-key ${TLS_KEY} ` : ''}${withoutOpenerPolicy(name) ? '--no-opener-policy ' : ''}--db purlay_e2e_${String(portOf(index))} --port ${String(portOf(index))} --manifest apps/web/e2e/.world-${name}.json`,
     cwd: '../..',
     // Each scratch world runs only this revision's readers; exercise the complete guest journey.
     env: { VITE_GALLERY: '1', GUEST_ACCESS_READY: 'true' },

@@ -49,6 +49,15 @@ test.describe('the keyboard', () => {
   });
 });
 
+test('the page is served with the opener policy to every engine but WebKit (D-513)', async ({
+  request,
+}) => {
+  const page = await request.get('/sign-in');
+  expect(page.headers()['cross-origin-opener-policy']).toBe(
+    onEngine(test.info(), 'webkit') ? undefined : 'same-origin',
+  );
+});
+
 test.describe('an address that leads nowhere', () => {
   test('says so, offers the way home, and is clean and unchanged @look', async ({
     page,

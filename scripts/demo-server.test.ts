@@ -440,19 +440,27 @@ describe('the API proxy', () => {
       }
     });
 
-    test('is not one whose browser asks for something more, whatever another person asks', async () => {
+    test('is not one whose connection is asked for something more', async () => {
       const { origin, asked, stop } = watched(ENDS);
-      const other = { headers: { cookie: 'session=other', connection: 'close' } };
-      const same = { headers: { cookie: 'session=first', connection: 'close' } };
       try {
         await open(origin, 'session=first');
-        await (await fetch(`${origin}/assets/app.js`, same)).text();
+        // Kept open by its answer, the connection carries the next request too.
+        await (await fetch(`${origin}/assets/app.js`)).text();
         await pass(1000);
         expect(asked).toEqual([]);
-        // The document's connection is closed with its answer, so the next request comes on another.
-        const alone = { ...other.headers, 'sec-fetch-dest': 'document' };
-        await (await fetch(`${origin}/w/acme`, { headers: alone })).text();
-        await (await fetch(`${origin}/assets/app.js`, same)).text();
+      } finally {
+        await stop();
+      }
+    });
+
+    test('is one still while another page of the same session goes on (#1368)', async () => {
+      const { origin, asked, stop } = watched(ENDS);
+      // Closed with its answer, so the next request comes on another connection.
+      const headers = { cookie: 'session=shared', connection: 'close' };
+      const document = { headers: { ...headers, 'sec-fetch-dest': 'document' } };
+      try {
+        await (await fetch(`${origin}/w/acme`, document)).text();
+        await (await fetch(`${origin}/assets/app.js`, { headers })).text();
         await pass(1000);
         expect(asked).toHaveLength(1);
       } finally {

@@ -1044,6 +1044,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/decisions.test.ts'],
   },
   {
+    id: 'demo-silent-document-hidden-by-another',
+    why: 'any later request counts as the silent page’s own, so a page that stood still leaves no receipt (#1368)',
+    file: 'scripts/demo-server.ts',
+    find: '        if (document.receipt.port !== port) continue;\n',
+    replace: '',
+    tests: ['scripts/demo-server.test.ts'],
+  },
+  {
     id: 'demo-stop-leaves-what-it-started',
     why: 'a demo server told to stop while it starts leaves its API listening, and the next start finds the port taken (D-505)',
     file: 'scripts/demo-children.ts',

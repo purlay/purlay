@@ -16,7 +16,8 @@
  * boot (Ruling R38), which is the state the wizard exists for.
  *
  * `--tls-cert c.pem --tls-key k.pem` serves it over https: the API listens on the next port, and this process
- * takes the encryption off in front of it, as a proxy of an installation does.
+ * takes the encryption off in front of it, as a proxy of an installation does. `--no-opener-policy` leaves
+ * `Cross-Origin-Opener-Policy` out of its documents, for the same engine (D-513).
  */
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -137,7 +138,10 @@ const mailboxTimer = setInterval(() => {
 }, 50);
 const files = join(directory, 'files');
 let log = '';
-const api = Bun.spawn(['bun', '--no-env-file', 'run', 'apps/api/src/index.ts'], {
+const preloads = process.argv.includes('--no-opener-policy')
+  ? ['--preload', join(import.meta.dir, 'no-opener-policy-preload.ts')]
+  : [];
+const api = Bun.spawn(['bun', '--no-env-file', ...preloads, 'apps/api/src/index.ts'], {
   cwd: root,
   env: {
     ...process.env,

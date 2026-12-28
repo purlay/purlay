@@ -7,7 +7,8 @@
  *   bun run demo -- --port 4200 --db purlay_demo_two --manifest /tmp/world.json
  *   bun run demo -- --modules none     serve the core alone (D-250): the seed is still made with every module
  *   bun run demo -- --tls-cert c.pem --tls-key k.pem   serve https with that certificate (the browser tests' WebKit)
- *   bun run demo -- --preview          and the preview's world beside the demo's (`bun run preview`, `testing/preview/seed.ts`)
+ *   bun run demo -- --no-opener-policy the documents without `Cross-Origin-Opener-Policy` (the browser tests' WebKit, D-513)
+ *   bun run demo -- --preview         and the preview's world beside the demo's (`bun run preview`, `testing/preview/seed.ts`)
  *
  * **It can only ever touch a database it created.** The name must start with
  * `purlay_demo` or `purlay_e2e`, and it is dropped and recreated on every start — so
@@ -82,6 +83,10 @@ if ((certPath === undefined) !== (keyPath === undefined)) {
   process.exit(1);
 }
 const tls = certPath !== undefined;
+// `--no-opener-policy`: the browser tests' WebKit alone asks for it (D-513).
+const preloads = has('--no-opener-policy')
+  ? ['--preload', join(root, 'apps/api/src/testing/no-opener-policy-preload.ts')]
+  : [];
 const origin = `${tls ? 'https' : 'http'}://localhost:${String(port)}`;
 
 const say = (line: string): void => {
@@ -202,7 +207,7 @@ const github = Bun.serve({
 });
 say(`starting the API on :${String(apiPort)}…`);
 const api = held.hold(
-  Bun.spawn(['bun', '--no-env-file', 'run', 'apps/api/src/index.ts'], {
+  Bun.spawn(['bun', '--no-env-file', ...preloads, 'apps/api/src/index.ts'], {
     cwd: root,
     env: {
       ...process.env,

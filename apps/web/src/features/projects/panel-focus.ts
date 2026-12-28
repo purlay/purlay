@@ -1,6 +1,7 @@
 /** Where the focus is as the item panel (`item-panel.tsx`) arrives, and where it goes once the panel has closed. */
 import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
+import { personGoneOn } from '../../ui/focus-home';
 import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
 import { focusFell } from './item-fields';
 import type { WorkActions } from './views/project-views';
@@ -62,9 +63,13 @@ export const focusAfterClosing = async (
   /** It is this close's to place, and it fell to the page or is still in the panel that is closing: nothing that stays holds it. */
   const focusLost = (): boolean =>
     thisClose === lastClose && (focusFell() || closing?.contains(document.activeElement) === true);
+  const goneOn = personGoneOn();
   await frame();
+  // Frames come far apart on a slow page: by the next one the person may be on another view, or have pressed something (#2131).
+  const address = window.location.href;
+  const wasLeft = (): boolean => goneOn() || window.location.href !== address;
   for (const candidate of candidates) {
-    if (!focusLost()) return;
+    if (!focusLost() || wasLeft()) return;
     // Drawn now, not when React next draws: were the two frames to pass before that, this candidate would look absent, the next
     // would be asked too, and the last one asked would keep the focus.
     flushSync(() => {
@@ -72,5 +77,5 @@ export const focusAfterClosing = async (
     });
     await frame();
   }
-  if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
+  if (focusLost() && !wasLeft()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
 };

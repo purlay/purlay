@@ -9,7 +9,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLayoutEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { firstControl } from '../../../ui/dialog';
-import { focusHome, rememberHome } from '../../../ui/focus-home';
+import { focusHome, rememberHome, type GoHome } from '../../../ui/focus-home';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
@@ -55,7 +55,7 @@ export const WorkDialog = ({
   titleRef,
   pinnedFooter = false,
 }: WorkDialogProps): React.JSX.Element => {
-  const goHome = useRef<(() => boolean) | null>(null);
+  const goHome = useRef<GoHome | null>(null);
   // Before Radix moves the focus in, as in the shared dialog.
   useLayoutEffect(() => {
     goHome.current = focusHome(document.activeElement);
@@ -107,11 +107,7 @@ export const WorkDialog = ({
                   onClose();
               }}
               onCloseAutoFocus={(event) => {
-                if (goHome.current?.() !== true) {
-                  if (returnFocus === undefined) return;
-                  returnFocus();
-                }
-                event.preventDefault();
+                if (goHome.current?.({ otherwise: returnFocus }) === true) event.preventDefault();
               }}
             >
               <div

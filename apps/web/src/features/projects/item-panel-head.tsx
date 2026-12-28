@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import { KEEPS_FOCUS } from '../../ui/main';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useSingleKeys } from '../shortcuts/single-keys-context';
@@ -63,6 +64,8 @@ export const ItemPlaceLine = ({
       ref={heading}
       id={`panel-${itemId}`}
       tabIndex={-1}
+      // An item opened by its own address comes to its project as the page changes: the panel keeps the focus on a phone too.
+      {...{ [KEEPS_FOCUS]: true }}
       className="flex min-w-0 items-center gap-1 text-control font-normal text-ink-tertiary outline-none"
     >
       <VisuallyHidden>{row?.title ?? t('projects.panel.label')}</VisuallyHidden>

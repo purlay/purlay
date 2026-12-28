@@ -103,6 +103,58 @@ describe('focusHome', () => {
   });
 });
 
+describe('a home that has gone by the time a window closes (#2543)', () => {
+  const page = `<main id="${MAIN_ID}" tabindex="-1"></main><button id="control"></button><div id="picker"><input id="field" /></div>`;
+
+  test('gives way to what had the focus before it: the picker’s button, the row a menu was asked on', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('control'));
+  });
+
+  test('also where it went before the window was drawn, as a menu’s item does', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    byId('field').focus();
+    byId('picker').remove();
+    const goHome = focusHome(document.activeElement);
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('control'));
+  });
+
+  test('is not looked for where the person had put the focus down, nor on another page', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    byId('control').blur();
+    expect(focusHome(document.body)()).toBe(false);
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    const from = window.location.pathname;
+    window.history.pushState({}, '', '/elsewhere');
+    expect(goHome()).toBe(false);
+    window.history.pushState({}, '', from);
+  });
+
+  test('comes after what the window was told to do instead', () => {
+    document.body.innerHTML = `${page}<button id="told"></button>`;
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    const otherwise = (): void => {
+      byId('told').focus();
+    };
+    expect(goHome({ otherwise })).toBe(true);
+    expectFocusOn(byId('told'));
+  });
+});
+
 describe('focusStays', () => {
   test('where it was when asked, or nowhere since; not once it is on something else, the page’s own part included', () => {
     document.body.innerHTML = `<main id="${MAIN_ID}" tabindex="-1"></main><button id="button"></button><input id="next" />`;

@@ -256,6 +256,7 @@ export const routeInbox = async (
       'e.workspace_id as workspaceId',
       'e.kind',
       'e.subject_id as subjectId',
+      sql<number | null>`(e.params ->> 'others')::int`.as('others'),
       'w.slug',
       'w.name as workspaceName',
       'w.access_policy_epoch as epoch',
@@ -316,6 +317,7 @@ export const routeInbox = async (
           localeOf(subscription.locale),
           entry.actorName ?? 'Purlay',
           entry.subjectId,
+          entry.others ?? undefined,
         );
         if (saying === undefined) {
           log.warn('push not sent: no words for the kind', { kind: entry.kind });

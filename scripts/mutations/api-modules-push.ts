@@ -249,6 +249,14 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/push/authority-recovery.integration.test.ts'],
   },
   {
+    id: 'push-inbox-hides-the-others',
+    why: 'a push about five hundred items speaks of one (D-511)',
+    file: 'apps/api/src/modules/push/devices.ts',
+    find: '          entry.others ?? undefined,\n',
+    replace: '',
+    tests: ['apps/api/src/modules/push/sender-inbox.integration.test.ts'],
+  },
+  {
     id: 'push-inbox-read-notice-pushed',
     why: 'a notice read in the meantime is pushed to a person who has nothing left to do about it (D-286 §9)',
     file: 'apps/api/src/modules/push/devices.ts',

@@ -263,6 +263,32 @@ describe('integration: what a request of many tells and records', () => {
     });
   });
 
+  test('one of them given again alone leaves the others told', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mel = person(world, 'mel').userId;
+      const ids = await itemRows(world, 5);
+      await changeMany(world, 'bob', setEach(ids, { assigneeId: mel }));
+      for (const assigneeId of [null, mel])
+        expect(
+          (await world.call('ada', 'PATCH', `/work-items/${String(ids[0])}`, { assigneeId }))
+            .status,
+        ).toBe(200);
+      const told = await db
+        .selectFrom('inbox_entries')
+        .select(['subject_id', 'actor_id', 'params'])
+        .where('user_id', '=', mel)
+        .execute();
+      expect(told).toEqual([
+        {
+          subject_id: ids[0] ?? '',
+          actor_id: person(world, 'ada').userId,
+          params: { title: 'İş 1', others: 4 },
+        },
+      ]);
+    });
+  });
+
   test('the trail has an entry for each item, naming it and none of its words', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

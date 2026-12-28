@@ -317,6 +317,59 @@ describe('integration: the notification sink', () => {
     });
   });
 
+  test('a notice of many keeps its count under a newer one of its subject, and says of them only what is true of both', async () => {
+    await withRollback(async (db) => {
+      const workspaceId = await aWorkspace(db);
+      const ada = await aMember(db, workspaceId, 'ada');
+      const bob = await aMember(db, workspaceId, 'bob');
+      const subjectId = aSubjectId();
+      const after = async (params: ModuleNotice['params']): Promise<unknown> => {
+        await sinkOn().notify(db, bob.context, { ...noticeFor(ada.userId, subjectId), params });
+        const [entry] = await entriesOf(db, ada.userId);
+        return entry?.params;
+      };
+      expect(await after({ title: 'Build', state: 'done', others: 499 })).toEqual({
+        title: 'Build',
+        state: 'done',
+        others: 499,
+      });
+      // One alone, of the same news: the rest is still unread.
+      expect(await after({ title: 'Build, again', state: 'done' })).toEqual({
+        title: 'Build, again',
+        state: 'done',
+        others: 499,
+      });
+      // Fewer, of other news: the larger number, and neither state, since each is true of some.
+      expect(await after({ title: 'Build', state: 'open', others: 2 })).toEqual({
+        title: 'Build',
+        others: 499,
+      });
+      expect(await after({ title: 'Build', others: 700 })).toEqual({ title: 'Build', others: 700 });
+      expect(await entriesOf(db, ada.userId)).toHaveLength(1);
+      // Read, it is history: what comes next speaks for itself.
+      await db.updateTable('inbox_entries').set({ read_at: NOW }).execute();
+      expect(await after({ title: 'Build' })).toEqual({ title: 'Build' });
+    });
+  });
+
+  test('refuses a count of others that is no count', async () => {
+    await withRollback(async (db) => {
+      const workspaceId = await aWorkspace(db);
+      const ada = await aMember(db, workspaceId, 'ada');
+      const bob = await aMember(db, workspaceId, 'bob');
+      for (const others of ['499', 0, -1, 1.5, null])
+        expect(
+          await failureOf(
+            sinkOn().notify(db, bob.context, {
+              ...noticeFor(ada.userId),
+              params: { title: 'Build', others },
+            }),
+          ),
+        ).toContain('others');
+      expect(await entriesOf(db, ada.userId)).toEqual([]);
+    });
+  });
+
   test('is atomic with the caller’s transaction: what a rollback undoes leaves no entry', async () => {
     await withRollback(async (db) => {
       const workspaceId = await aWorkspace(db);

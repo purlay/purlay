@@ -17,6 +17,19 @@ describe('the words of a push about an item', () => {
     });
   });
 
+  test.each([
+    ['en', 499, 'Ada assigned an item to you, with 499 more waiting'],
+    ['en', 1, 'Ada assigned an item to you, with 1 more waiting'],
+    ['tr', 499, 'Ada size bir iş atadı, 499 iş daha bekliyor'],
+  ] as const)(
+    'an assignment of many in %s says how many more there are',
+    (locale, others, body) => {
+      expect(projectsNoticeWords('work_item_assigned', locale, 'Ada', ITEM, others)?.body).toBe(
+        body,
+      );
+    },
+  );
+
   test('a name with a dollar sign is written as its owner wrote it', () => {
     expect(projectsNoticeWords('work_item_assigned', 'en', 'A$&B $$', ITEM)?.body).toBe(
       'A$&B $$ assigned an item to you',

@@ -201,6 +201,14 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     tests: ['apps/api/src/modules/inbox/sink-concurrency.integration.test.ts'],
   },
   {
+    id: 'sink-loses-the-others',
+    why: 'a notice of five hundred items speaks of one once that one is told again, and the person never learns of the rest (D-511)',
+    file: 'apps/api/src/modules/inbox/sink.ts',
+    find: '            params: RAISED_PARAMS,\n',
+    replace: "            params: builder.ref('excluded.params'),\n",
+    tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
+  },
+  {
     id: 'sink-many-collapses-across-people',
     why: "the cap of a batch is kept over all its people together, so one person with many unread notices reads another person's new one as history (D-327)",
     file: 'apps/api/src/modules/inbox/sink.ts',

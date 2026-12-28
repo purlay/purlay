@@ -68,13 +68,15 @@ interface NoticeSaying {
 /**
  * The words of a notice's kind, in the person's language, with the name of who acted: the module that declares the kind
  * supplies them, since the core knows no module's words (D-286 §9). It answers `undefined` for a kind it does not word. They
- * say who and why, never what the notice carries; the place may name the subject by its id (`subjectId`), so the push opens it.
+ * say who and why, never what the notice carries but how many more like it there are (`others`, absent for one alone); the place may
+ * name the subject by its id (`subjectId`), so the push opens it.
  */
 export type NoticeWords = (
   kind: string,
   locale: PushLocale,
   actor: string,
   subjectId: string,
+  others?: number,
 ) => NoticeSaying | undefined;
 
 /**

@@ -107,6 +107,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly placedItemId?: string;
   /** A deletion in the project's trash: what putting one back and deleting it for good act on (D-508). */
   readonly deletionId?: string;
+  /** The item that deletion took: what finding one in the trash by its id acts on (D-508). */
+  readonly trashedItemId?: string;
   /** A link from the work item to another: what removing one acts on (plan G2). */
   readonly linkId?: string;
   /** An idea of the workspace: what reading, marking and noting one act on (D-450). */
@@ -289,6 +291,8 @@ export interface CrossTenantCase {
   readonly freshIdea?: true;
   /** It acts on the work of an idea decided Yap, with no GitHub issue (D-454): the crossing names that item in place of the first. */
   readonly ideaWork?: true;
+  /** It acts on an item in the trash (D-508): the crossing names that item in place of the first, which is in use. */
+  readonly trashed?: true;
   readonly visibility: Visibility;
 }
 
@@ -967,6 +971,28 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/trash': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    trashed: true,
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
+  },
+  // An emptying names the newest deletion the page showed, so its query is one the endpoint can answer.
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/trash': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'through=:deletionId',
+    visibility: { kind: 'none', reason: 'a project’s own trash; no channel is named or listed' },
+  },
+  'DELETE /api/workspaces/:workspaceId/trash': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'through=:deletionId',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own trash; no channel is named or listed',
+    },
   },
   'GET /api/workspaces/:workspaceId/projects/:projectId/trash': {
     refusal: 'WORKSPACE_NOT_FOUND',

@@ -20,7 +20,7 @@
  */
 import { serializeServerAdministrators } from '../administration/changes';
 import { sql, type Transaction } from '@purlay/db';
-import { ERASED_USERNAME_PREFIX, ERASURE_SIGN_IN_MINUTES } from '@purlay/types';
+import { ERASED_USERNAME_PREFIX, ERASURE_SIGN_IN_MINUTES, type UserRole } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { CredentialCipher } from '../../platform/crypto';
 import { AppError } from '../../platform/errors';
@@ -108,6 +108,99 @@ const forgetOneTimeRows = async (
                then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end`.execute(
     executor,
   );
+};
+
+interface Membership {
+  readonly id: string;
+  readonly deleted_at: Date | null;
+  readonly role: UserRole;
+}
+
+/** How often the locks are taken again for a workspace the person came into meanwhile, before the erasure is given up. */
+const HOLDING_ATTEMPTS_MAX = 5;
+
+/**
+ * Locks the person's workspaces by id and then their account, as `auth/person-locks.ts` orders them, and answers their
+ * memberships as they are under the locks: read in a statement of their own, since the one that waited for a lock read them
+ * as they were before it waited. With the account's row held nobody can put them into another workspace. One they came into
+ * while the locks were waited for is not held: the locks are let go and taken again with it, never one more out of order.
+ * Nothing for an account that is erased already.
+ */
+const holdWorkspacesAndPerson = async (
+  executor: Transaction,
+  userId: string,
+): Promise<readonly Membership[] | undefined> => {
+  await sql`savepoint before_the_workspaces`.execute(executor);
+  for (let attempt = 0; attempt < HOLDING_ATTEMPTS_MAX; attempt += 1) {
+    const held = await executor
+      .selectFrom('workspace_members')
+      .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
+      .select('workspaces.id')
+      .where('workspace_members.user_id', '=', userId)
+      .orderBy('workspaces.id')
+      .forUpdate(['workspaces'])
+      .execute();
+    const person = await executor
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .forUpdate()
+      .executeTakeFirst();
+    if (person === undefined) return undefined;
+    const memberships = await executor
+      .selectFrom('workspace_members')
+      .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
+      .select(['workspaces.id', 'workspaces.deleted_at', 'workspace_members.role'])
+      .where('workspace_members.user_id', '=', userId)
+      .orderBy('workspaces.id')
+      .execute();
+    const heldIds = new Set(held.map((workspace) => workspace.id));
+    if (memberships.every((membership) => heldIds.has(membership.id))) return memberships;
+    await sql`rollback to savepoint before_the_workspaces`.execute(executor);
+  }
+  // Nothing is changed, and it may be asked again.
+  throw new AppError({
+    code: 'DATABASE_UNAVAILABLE',
+    message: 'The workspaces of this account keep changing. Try again shortly.',
+  });
+};
+
+/**
+ * The workspaces the person's going leaves with nobody live in them. Refused where it leaves other people without an owner
+ * (I-2, D-139 §6). The caller holds the workspaces' rows.
+ */
+const leftWithNobody = async (
+  executor: Transaction,
+  userId: string,
+  memberships: readonly Membership[],
+): Promise<readonly string[]> => {
+  const blocking: string[] = [];
+  const unowned: string[] = [];
+  for (const membership of memberships) {
+    // One whose deletion was asked for needs no owner: it is closed to everybody, and its clean-up asks nobody.
+    if (membership.role !== 'owner' || membership.deleted_at !== null) continue;
+    if (!(await losesItsLastOwner(executor, membership.id, { leaving: [userId] }))) continue;
+    const others = await executor
+      .selectFrom('workspace_members')
+      .innerJoin('users', 'users.id', 'workspace_members.user_id')
+      .select(sql<string>`count(*)`.as('members'))
+      .where('workspace_members.workspace_id', '=', membership.id)
+      .where('workspace_members.user_id', '<>', userId)
+      .where('users.deleted_at', 'is', null)
+      .executeTakeFirstOrThrow();
+    if (Number(others.members) > 0) blocking.push(membership.id);
+    else unowned.push(membership.id);
+  }
+  if (blocking.length > 0) {
+    throw new AppError({
+      code: 'LAST_OWNER',
+      message:
+        'You are the last owner who can sign in of a workspace with other people in it: make somebody else an owner, remove the others, or delete the workspace.',
+      details: { workspaceIds: blocking },
+    });
+  }
+  return unowned;
 };
 
 export const eraseAccount = async (
@@ -204,22 +297,8 @@ export const eraseAccount = async (
     .deleteFrom('rate_limits')
     .where('key', '=', secondStepAttemptsKey(person.id))
     .execute();
-  const memberships = await executor
-    .selectFrom('workspace_members')
-    .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select(['workspaces.id', 'workspaces.deleted_at', 'workspace_members.role'])
-    .where('workspace_members.user_id', '=', caller.userId)
-    .orderBy('workspaces.id')
-    .forUpdate(['workspaces'])
-    .execute();
-  const locked = await executor
-    .selectFrom('users')
-    .select('id')
-    .where('id', '=', person.id)
-    .where('deleted_at', 'is', null)
-    .forUpdate()
-    .executeTakeFirst();
-  if (locked === undefined) return { userId: person.id, workspaces: [], afterCommit: [] };
+  const memberships = await holdWorkspacesAndPerson(executor, person.id);
+  if (memberships === undefined) return { userId: person.id, workspaces: [], afterCommit: [] };
   await forgetOneTimeRows(executor, person);
   // Capture owns the workspace before this lock; claims try it and provider answers wait before
   // locking a subscription. No provider I/O holds this lock.
@@ -228,31 +307,7 @@ export const eraseAccount = async (
     executor,
   );
 
-  const blocking: string[] = [];
-  const unowned: string[] = [];
-  for (const membership of memberships) {
-    // One whose deletion was asked for needs no owner: it is closed to everybody, and its clean-up asks nobody.
-    if (membership.role !== 'owner' || membership.deleted_at !== null) continue;
-    if (!(await losesItsLastOwner(executor, membership.id, { leaving: [caller.userId] }))) continue;
-    const others = await executor
-      .selectFrom('workspace_members')
-      .innerJoin('users', 'users.id', 'workspace_members.user_id')
-      .select(sql<string>`count(*)`.as('members'))
-      .where('workspace_members.workspace_id', '=', membership.id)
-      .where('workspace_members.user_id', '<>', caller.userId)
-      .where('users.deleted_at', 'is', null)
-      .executeTakeFirstOrThrow();
-    if (Number(others.members) > 0) blocking.push(membership.id);
-    else unowned.push(membership.id);
-  }
-  if (blocking.length > 0) {
-    throw new AppError({
-      code: 'LAST_OWNER',
-      message:
-        'You are the last owner who can sign in of a workspace with other people in it: make somebody else an owner, remove the others, or delete the workspace.',
-      details: { workspaceIds: blocking },
-    });
-  }
+  const unowned = await leftWithNobody(executor, caller.userId, memberships);
   // A workspace left with nobody live in it: its open links stop opening, or anyone holding one would
   // join a workspace nobody can ever own again (I-2).
   if (unowned.length > 0) {

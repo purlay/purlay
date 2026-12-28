@@ -87,6 +87,8 @@ interface DialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
   readonly description: string;
+  /** A second paragraph of the description, read out with it: what is so for this person alone. */
+  readonly descriptionNote?: string | undefined;
   /** The close button's name, in the interface's language. */
   readonly closeLabel: string;
   readonly children: React.ReactNode;
@@ -135,6 +137,7 @@ export const Dialog = ({
   onOpenChange,
   title,
   description,
+  descriptionNote,
   closeLabel,
   children,
   footer,
@@ -217,8 +220,11 @@ export const Dialog = ({
             <RadixDialog.Title ref={heading} className={cn(titleClasses, sizeClasses[size].title)}>
               {title}
             </RadixDialog.Title>
-            <RadixDialog.Description className="min-w-0 pr-8 text-body text-ink-muted wrap-anywhere">
-              {description}
+            <RadixDialog.Description asChild>
+              <div className="flex min-w-0 flex-col gap-4 pr-8 text-body text-ink-muted wrap-anywhere">
+                <p>{description}</p>
+                {descriptionNote === undefined ? null : <p>{descriptionNote}</p>}
+              </div>
             </RadixDialog.Description>
             {children}
             {footer === undefined ? null : <div className="flex justify-end gap-2">{footer}</div>}

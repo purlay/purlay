@@ -12,11 +12,27 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/connections.integration.test.ts'],
   },
   {
+    id: 'erasure-does-not-wait-for-the-workspaces',
+    why: 'an account made an owner at that moment is erased by the role it had before, and the workspace is left without one (D-139 §6)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: "      .forUpdate(['workspaces'])\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'erasure-held-up-by-a-workspace-being-deleted',
     why: 'nobody can erase their account for the thirty days after they asked for their workspace to be deleted (D-139 §6)',
     file: 'apps/api/src/modules/users/erasure.ts',
     find: "membership.role !== 'owner' || membership.deleted_at !== null",
     replace: "membership.role !== 'owner'",
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
+    id: 'erasure-holds-no-workspace-joined-meanwhile',
+    why: 'an account put into another workspace while its erasure waits is erased without that workspace held, and an owner leaving there is answered as a fault',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: 'if (memberships.every((membership) => heldIds.has(membership.id))) return memberships;',
+    replace: 'if (heldIds.size >= 0) return memberships;',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {

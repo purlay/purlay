@@ -198,6 +198,7 @@ describe('erasing the account (D-139 §5)', () => {
       },
     });
     expect(dialog.textContent).toContain('What you wrote stays for your team');
+    expect(dialog.textContent).not.toContain('stop the deletion');
     const erase = within(dialog).getByRole('button', { name: 'Delete my account' });
     expect(erase).toHaveProperty('disabled', true);
     await person().type(field(dialog), 'dogancaN');
@@ -209,6 +210,28 @@ describe('erasing the account (D-139 §5)', () => {
     await settle();
     expect(asked).toEqual(['dogancan']);
     expect(here(view)).toBe('/sign-in?reason=erased');
+  });
+
+  test('whose workspaces are being deleted is told that they can no longer stop it', async () => {
+    const doomed = ['Research', 'Field notes'].map((name) => ({
+      workspace: {
+        id: crypto.randomUUID(),
+        name,
+        slug: name.toLowerCase().replace(' ', '-'),
+        avatarUrl: null,
+      },
+      purgeAt: '2027-01-08T09:00:00.000Z',
+    }));
+    const { dialog } = await erasing({
+      me: () => Promise.resolve({ ...aSession(), scheduledDeletions: doomed }),
+    });
+    const own = within(dialog).getByText(
+      'Once your account is deleted, you can no longer stop the deletion of Research and Field notes. Only another owner, if there is one, still can.',
+    );
+    // A paragraph of its own, and read out with the dialog.
+    const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
+    expect(described?.contains(own)).toBe(true);
+    expect(described?.querySelectorAll('p')).toHaveLength(2);
   });
 
   test('Enter with another name is told so under the field; Cancel closes and forgets what was typed', async () => {

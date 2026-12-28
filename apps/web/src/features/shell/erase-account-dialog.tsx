@@ -2,7 +2,8 @@
  * Erasing one's own account (D-27 §2, D-139 §5): what goes, what stays for the team, and that it cannot
  * be undone — then the username, typed, before the button does anything. Each refusal is said where it
  * belongs: a username that is not theirs under the field; a session too old, with the way to a fresh
- * one; the workspaces they are the last live owner of, by name, to hand over first (§6).
+ * one; the workspaces they are the last live owner of, by name, to hand over first (§6). Whose workspace is being
+ * deleted is told beforehand that they can no longer stop that.
  *
  * Done, the page forgets them as signing out does, and the sign-in screen says the account is gone.
  */
@@ -33,8 +34,8 @@ export const EraseAccountDialog = ({
   /** The way to a fresh sign-in, when the session is too old for this. */
   readonly onSignOut: () => void;
 }): React.JSX.Element => {
-  const { t } = useI18n();
-  const { user, memberships } = useSession();
+  const { t, format } = useI18n();
+  const { user, memberships, scheduledDeletions } = useSession();
   const { eraseAccount } = useActions();
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
@@ -42,6 +43,8 @@ export const EraseAccountDialog = ({
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+
+  const doomed = scheduledDeletions.map((deletion) => deletion.workspace.name);
 
   const change = (next: boolean): void => {
     if (!next) {
@@ -88,6 +91,11 @@ export const EraseAccountDialog = ({
       onOpenChange={change}
       title={t('erase.title')}
       description={t('erase.body')}
+      descriptionNote={
+        doomed.length === 0
+          ? undefined
+          : t('erase.scheduledDeletions', { workspaces: format.list(doomed) })
+      }
       closeLabel={t('common.close')}
       footer={
         <>

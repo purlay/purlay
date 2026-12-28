@@ -3347,6 +3347,11 @@ export const tr = {
   'projects.panel.moveToProject.hasChildren':
     'Altında iş olan bir iş, onlar çıkarıldıktan sonra başka projeye taşınabilir.',
   'projects.panel.moved': '{project} projesine taşındı: {type}, {status}.',
+  'projects.panel.alreadyGone': 'Bu iş zaten yoktu; silinecek bir şey kalmamıştı.',
+  'projects.panel.deleteUnknown':
+    'Yanıt gelmediği için işin silinip silinmediği bilinmiyor. Bağlantınızı kontrol edip projeye bakın.',
+  'projects.panel.moveUnknown':
+    'Yanıt gelmediği için işin “{project}” projesine taşınıp taşınmadığı bilinmiyor. Bağlantınızı kontrol edip oraya bakın.',
   'projects.panel.children': 'Alt işler',
   'projects.panel.addChild': 'Alt iş ekle',
   'projects.panel.addChild.placeholder': 'Alt işin başlığı',

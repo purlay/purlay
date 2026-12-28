@@ -1,6 +1,7 @@
 /** The item panel's item moved to another project (`item-panel.tsx`): the move, and the toast that says where it went. */
 import { useQueryClient } from '@tanstack/react-query';
 import { itemKeyOf, type SnapshotItem, type WorkItem } from '@purlay/types';
+import { isUnconfirmedMutation } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { projectItemHref } from '../../router/project-addresses';
@@ -10,7 +11,8 @@ import { useLeaveItem } from './item-leaving';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from './moves-under-way';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
-import { linksOf, moveRefusalWords } from './project-work';
+import { moveRefusalWords } from './move-refusal';
+import { linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
@@ -80,12 +82,30 @@ export const useMoveToProject = (
     await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
   };
 
-  const fail = (item: SnapshotItem, failure: unknown): void => {
+  /**
+   * A move that failed. Where its answer was lost the server may have made it all the same, so the item is read again and what
+   * is said is what the server holds; where it cannot be read either, that it is not known.
+   */
+  const fail = async (item: SnapshotItem, failure: unknown, to: Destination): Promise<void> => {
+    let words = moveRefusalWords(t, describe, failure, work.project, item, linksOf(work));
+    let unknown = false;
+    if (isUnconfirmedMutation(failure))
+      try {
+        const held = await api.workItem(workspace.id, item.id);
+        if (held.projectId === to.projectId) {
+          await land(item, held, to);
+          return;
+        }
+      } catch {
+        unknown = true;
+        words = t('projects.panel.moveUnknown', { project: to.name });
+      }
     settleItemMove(client, work.project.id, item.id, null);
     show({
-      message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, item, linksOf(work))}`,
+      message: unknown ? words : `${t('projects.items.updateFailed')} ${words}`,
       ...requestDetail(t, failure),
     });
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
   };
 
   return (to): void => {
@@ -95,9 +115,7 @@ export const useMoveToProject = (
     startItemMove(client, from, row.id, { state: 'moving', row });
     void api.updateWorkItem(workspace.id, row.id, { projectId: to.projectId }).then(
       (done) => land(row, done, to),
-      (failure: unknown) => {
-        fail(row, failure);
-      },
+      (failure: unknown) => fail(row, failure, to),
     );
   };
 };

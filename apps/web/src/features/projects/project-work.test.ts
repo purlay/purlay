@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import type { ItemFilter, ProjectDetail, ProjectField, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { moveRefusalWords } from './move-refusal';
 import {
   allowedParents,
   branchHeight,
@@ -15,7 +16,7 @@ import {
   isWork,
   type UnlinkRights,
   itemsShown,
-  moveRefusalWords,
+  type LinksContext,
   overdueCountOf,
   overdueWork,
   refusalLines,
@@ -82,6 +83,13 @@ const items: readonly SnapshotItem[] = [
   item('task-2', 'stage-c', 2),
   item('loose', null, 1),
 ];
+
+/** A project's links where `loose` blocks `itemId`, the blocker open unless said finished. */
+const blockedBy = (itemId: string, blocker: SnapshotItem['state'] = 'open'): LinksContext => ({
+  items: items.map((each) => (each.id === 'loose' ? { ...each, state: blocker } : each)),
+  links: [{ id: 'link', kind: 'blocks', sourceId: 'loose', targetId: itemId }],
+  linkedItems: [],
+});
 
 const ids = (list: readonly SnapshotItem[]): string[] => list.map((each) => each.id).sort();
 
@@ -270,22 +278,38 @@ describe('a refusal in words', () => {
     );
   });
 
-  test('a move to another project refused to a member says who may move a blocked item; a stage’s and any other refusal are described', () => {
+  test('a move to another project refused to a member says who may move a blocked item; any other refusal is described', () => {
     const forbidden = new ApiError(403, 'FORBIDDEN', 'no');
-    expect(moveRefusalWords(t, describe_, forbidden, project, item('task-1', 'stage-a', 2))).toBe(
+    const blockedOne = item('task-1', 'stage-a', 2);
+    const context = blockedBy(blockedOne.id);
+    expect(moveRefusalWords(t, describe_, forbidden, project, blockedOne, context)).toBe(
       'projects.work.refused.blockedMove',
     );
-    expect(moveRefusalWords(t, describe_, forbidden, project, item('stage-c', null, 1))).toBe(
-      'described',
-    );
+    // Nothing blocks it: the 403 is for something else.
+    expect(
+      moveRefusalWords(t, describe_, forbidden, project, item('loose', null, 1), context),
+    ).toBe('described');
+    // Its blocker is finished: it is not blocked.
+    expect(
+      moveRefusalWords(
+        t,
+        describe_,
+        forbidden,
+        project,
+        blockedOne,
+        blockedBy(blockedOne.id, 'done'),
+      ),
+    ).toBe('described');
+    // A container is refused by its gates.
+    expect(
+      moveRefusalWords(t, describe_, forbidden, project, item('stage-c', null, 1), context),
+    ).toBe('described');
     for (const other of [
       new ApiError(409, 'PROJECT_ITEMS_LIMIT', 'full'),
       new ApiError(400, 'VALIDATION_FAILED', 'bad'),
       new Error('offline'),
     ])
-      expect(moveRefusalWords(t, describe_, other, project, item('loose', null, 1))).toBe(
-        'described',
-      );
+      expect(moveRefusalWords(t, describe_, other, project, blockedOne, context)).toBe('described');
   });
 
   test('a block’s say over a reopen, a move or a delete is described as any refusal, never as the blocked item’s or the gate’s (D-378)', () => {
@@ -322,6 +346,7 @@ describe('a refusal in words', () => {
         new ApiError(403, 'FORBIDDEN', 'no'),
         leaderless,
         item('task-1', 'stage-a', 2),
+        blockedBy('task-1'),
       ),
     ).toBe('projects.work.refused.blockedMoveNoLead');
     const blocked = new ApiError(409, 'BLOCKED_BY_OPEN_ITEM', 'waits');

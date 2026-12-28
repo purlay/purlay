@@ -304,7 +304,7 @@ const draw = async ({
   held = {},
   does = {},
 }: {
-  readonly held?: Partial<Pick<ProjectWork, 'blockedBy' | 'blocks'>>;
+  readonly held?: Partial<Pick<ProjectWork, 'blockedBy' | 'blocks' | 'links'>>;
   readonly does?: Partial<WorkActions>;
   readonly draft?: 'typing' | 'row' | 'row-typed' | 'cell' | null;
   /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
@@ -2050,7 +2050,10 @@ describe('what More does', () => {
 
   test('a blocked item’s move refused to a member, in a project with no lead, names an owner or an admin alone, once; the item stays here and the panel open', async () => {
     const other = { projectId: id(702), name: 'Depo' } as OverviewRow;
+    const blocker = { ...ROW, id: id(703), state: 'open' } as const;
     const { view } = await draw({
+      items: [ROW, blocker],
+      held: { links: [{ id: id(704), kind: 'blocks', sourceId: blocker.id, targetId: ROW.id }] },
       api: {
         projectOverview: () =>
           Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),

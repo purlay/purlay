@@ -460,11 +460,164 @@ describe('an item deleted from its panel', () => {
   });
 });
 
+/** A move whose answer never came: what the server then holds of the item is what `after` answers. */
+const lostAnswer = (after: Api['workItem']): Partial<Api> => ({
+  updateWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'the answer was lost')),
+  workItem: after,
+});
+
+describe('an item whose move got no answer', () => {
+  test('is read again, and said as moved when the server moved it', async () => {
+    const world = await openLease(lostAnswer(() => Promise.resolve(LANDED)));
+    await moveAway(world);
+    await expectLeft(world);
+    expect(world.view.queryByText(/not saved/)).toBeNull();
+    await leave(world);
+  });
+
+  test('is said as not saved when the server still holds it here', async () => {
+    const world = await openLease(lostAnswer(() => Promise.resolve(recordOf(leaseRow()))));
+    await moveAway(world);
+    expect(await world.view.findByText(/^The change was not saved\./)).toBeDefined();
+    expect(isOpen()).toBe(true);
+    expect(world.view.queryByText(/^Moved/)).toBeNull();
+    await leave(world);
+  });
+
+  test('is said as not known when it cannot be read either, never as saved or not saved', async () => {
+    const world = await openLease(
+      lostAnswer(() => Promise.reject(new ApiError(0, 'NETWORK', 'offline'))),
+    );
+    await moveAway(world);
+    expect(
+      await world.view.findByText(
+        'No answer came, so it is not known whether the item moved to Depo taşınması. Check your connection and look there.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryByText(/not saved|^Moved/)).toBeNull();
+    expect(isOpen()).toBe(true);
+    await leave(world);
+  });
+
+  test('is held in its panel until it has been read again', async () => {
+    const read = Promise.withResolvers<WorkItem>();
+    const world = await openLease(lostAnswer(() => read.promise));
+    await moveAway(world);
+    await world.elsewhere(withoutLease);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    expect(within(drawnPanel()).getByDisplayValue('Kira sözleşmesi')).toBeDefined();
+    read.resolve(LANDED);
+    await expectLeft(world);
+    await leave(world);
+  });
+});
+
+describe('the words of a move refused from the panel', () => {
+  const refused = (): Promise<never> => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no'));
+
+  test('say a blocked item’s rule only of an item that is blocked', async () => {
+    const world = await openLease({
+      updateWorkItem: refused,
+      projectSnapshot: (_workspace, projectId) =>
+        Promise.resolve({
+          projectId,
+          // Only an open item is blocked, and the lease is finished.
+          items: ITEMS.map((each) => (each.id === LEASE ? { ...each, state: 'open' } : each)),
+          links: [{ id: id(900), kind: 'blocks', sourceId: id(4), targetId: LEASE }],
+          linkedItems: [],
+        }),
+    });
+    await moveAway(world);
+    expect(await world.view.findByText(/can move an item that is blocked\.$/)).toBeDefined();
+    await leave(world);
+  });
+
+  test('describe any other 403 as refusals are described elsewhere', async () => {
+    const world = await openLease({ updateWorkItem: refused });
+    await moveAway(world);
+    expect(
+      await world.view.findByText(
+        'The change was not saved. You don’t have permission to do this here.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryByText(/blocked/)).toBeNull();
+    await leave(world);
+  });
+});
+
 describe('a move to a project that cannot be read after it', () => {
   test('says in Turkish that it went to a project, not to a section', () => {
     const inTurkish = createTranslate('tr', tr);
     expect(inTurkish('projects.work.movedToProject', { key: 'IZM-3', place: 'Depo' })).toBe(
       'IZM-3, “Depo” projesine taşındı',
     );
+  });
+});
+
+/** A delete asked from the panel whose answer is `failure`, and what the server then holds of the item (`after`). */
+const unanswered = (
+  after: Api['workItem'],
+  failure = new ApiError(0, 'NETWORK', 'the answer was lost'),
+): Partial<Api> => ({ deleteWorkItem: () => Promise.reject(failure), workItem: after });
+
+const gone = (): Promise<never> =>
+  Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Work item not found.'));
+const offline = (): Promise<never> => Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+
+describe('an item whose delete got no answer', () => {
+  const deleteLease = async (over: Partial<Api>): Promise<World> => {
+    const world = await openLease(over);
+    await person().click(within(drawnPanel()).getByRole('button', { name: 'More' }));
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete' }));
+    const asked = world.view.getByRole('dialog', { name: 'Delete this item?' });
+    await person().click(within(asked).getByRole('button', { name: 'Delete' }));
+    return world;
+  };
+
+  test('is deleted, and said nothing more of, when the server no longer holds it', async () => {
+    const read = Promise.withResolvers<WorkItem>();
+    const world = await deleteLease(unanswered(() => read.promise));
+    await world.elsewhere(withoutLease);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    read.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Work item not found.'));
+    await waitFor(() => {
+      expect(isOpen()).toBe(false);
+    });
+    await settle();
+    expect(world.view.queryByText(/not deleted|isn’t in this project/)).toBeNull();
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+  });
+
+  test('is said as not deleted when the server still holds it', async () => {
+    const world = await deleteLease(unanswered(() => Promise.resolve(recordOf(leaseRow()))));
+    expect(await world.view.findByText(/^The item was not deleted\./)).toBeDefined();
+    expect(isOpen()).toBe(true);
+    await leave(world);
+  });
+
+  test('is said as not known when it cannot be read either', async () => {
+    const world = await deleteLease(unanswered(offline));
+    expect(
+      await world.view.findByText(
+        'No answer came, so it is not known whether the item was deleted. Check your connection and look in the project.',
+      ),
+    ).toBeDefined();
+    expect(world.view.queryByText(/not deleted/)).toBeNull();
+    expect(isOpen()).toBe(true);
+    await leave(world);
+  });
+
+  test('deleted by somebody else meanwhile is said in one sentence, its panel closed', async () => {
+    const world = await deleteLease(
+      unanswered(gone, new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Work item not found.')),
+    );
+    expect(
+      await world.view.findByText('That item was already gone, so there was nothing to delete.'),
+    ).toBeDefined();
+    await settle();
+    expect(isOpen()).toBe(false);
+    expect(world.view.queryByText(/not deleted|isn’t in this project/)).toBeNull();
+    await leave(world);
   });
 });

@@ -26,6 +26,7 @@ export {
   type Transaction,
 } from './client';
 export { rowWriter } from './row-writer';
+export { updateRows } from './update-rows';
 export { purgeDeadSessions } from './sessions';
 export { absentTables, columnExists, tableExists } from './table-exists';
 export { TABLE_LIFECYCLE, type TableLifecycle } from './table-lifecycle';

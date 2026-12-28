@@ -485,6 +485,43 @@ describe('integration: the most facts a workspace may have waiting for one consu
     }, cloned.db);
   });
 
+  test('holds what one write says of many records to the same room: all of them when it fits, else none', async () => {
+    await withRollback(async (tx) => {
+      const workspaceId = await aWorkspaceRow(tx);
+      const { context, refusedCount } = worldOf(workspaceId);
+      const all = Array.from({ length: CEILING }, (_, at) => ({ noteId: `n${String(at)}` }));
+      const [first = { noteId: '' }, ...rest] = all;
+      expect(
+        await refusalOf(publishFact(tx, context, NOTE_PINNED, first, ...rest, { noteId: 'over' })),
+      ).toBeInstanceOf(FactBacklogFull);
+      expect(await rowsOf(tx, workspaceId)).toHaveLength(0);
+      expect(refusedCount('wiki')).toBe(CEILING + 1);
+      await publishFact(tx, context, NOTE_PINNED, first, ...rest);
+      const written = await tx
+        .selectFrom('outbox')
+        .select(['fact_id', 'payload'])
+        .where('workspace_id', '=', workspaceId)
+        .execute();
+      // Each is a fact of its own, with its own payload.
+      expect(new Set(written.map((row) => row.fact_id)).size).toBe(CEILING);
+      expect(new Set(written.map((row) => JSON.stringify(row.payload)))).toEqual(
+        new Set(all.map((payload) => JSON.stringify(payload))),
+      );
+    }, cloned.db);
+  });
+
+  test('refuses all of them for one that does not fit its declaration', async () => {
+    await withRollback(async (tx) => {
+      const workspaceId = await aWorkspaceRow(tx);
+      const { context } = worldOf(workspaceId);
+      const wrong = JSON.parse('{"noteId":7}') as { noteId: string };
+      expect(
+        await refusalOf(publishFact(tx, context, NOTE_PINNED, { noteId: 'n' }, wrong)),
+      ).toBeInstanceOf(FactPublishError);
+      expect(await rowsOf(tx, workspaceId)).toHaveLength(0);
+    }, cloned.db);
+  });
+
   test('is one for each consumer: a full one does not stop a fact it alone does not consume', async () => {
     await withRollback(async (tx) => {
       const workspaceId = await aWorkspaceRow(tx);

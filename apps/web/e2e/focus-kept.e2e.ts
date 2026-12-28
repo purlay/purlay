@@ -64,6 +64,48 @@ test.describe('a toast’s Open over New item (#2488)', () => {
     });
 });
 
+test.describe('a toast’s Undo of a delete with another item’s panel open', () => {
+  for (const by of ['press', 'keyboard'] as const)
+    test(`on a phone, by the ${by}: the focus stays in the panel, not on the row under it`, async ({
+      newcomer,
+    }) => {
+      const { page } = await aProject(newcomer, PHONE);
+      await page.getByRole('main').getByRole('button', { name: 'New item', exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: 'New item' });
+      await sheet.getByRole('textbox', { name: 'Title' }).fill('Vitrin');
+      await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+
+      await itemRow(page, 'Raf sistemi').getByText('Raf sistemi').click();
+      await panelOf(page).getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      await expect(panelOf(page)).toHaveCount(0);
+      await itemRow(page, 'Vitrin').getByText('Vitrin').click();
+      await expect(panelOf(page).locator(':focus')).toHaveCount(1);
+
+      const undo = page
+        .locator('[data-work-toasts] [data-toast]', { hasText: 'Raf sistemi' })
+        .getByRole('button', { name: 'Undo' });
+      if (by === 'press') await undo.click();
+      else await undo.press('Enter');
+      await expect(itemRow(page, 'Raf sistemi')).toHaveCount(1);
+      // The row is placed a frame or two after it is drawn: the focus is looked at once that has had its time.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            let frames = 0;
+            const tick = (): void => {
+              frames += 1;
+              if (frames === 6) resolve();
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      await expect(panelOf(page).locator(':focus')).toHaveCount(1);
+    });
+});
+
 test.describe('a toast’s Open with the command palette open (#2519)', () => {
   for (const { size, by } of [
     { size: DESK, by: 'press' },

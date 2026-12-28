@@ -177,6 +177,29 @@ describe('a home that has gone by the time a window closes (#2543)', () => {
     window.history.pushState({}, '', from);
   });
 
+  test('is never on the page under a panel that covers it: in the panel, then the panel itself', () => {
+    const panel = `<div id="panel" role="dialog" aria-modal="true" tabindex="-1"><button id="in-panel"></button></div>`;
+    document.body.innerHTML = `${page}${panel}`;
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('picker').remove();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('panel'));
+  });
+
+  test('is not held back by the window that is closing, still drawn as it leaves', () => {
+    document.body.innerHTML = page;
+    byId('control').focus();
+    byId('field').focus();
+    const goHome = focusHome(document.activeElement);
+    byId('field').blur();
+    byId('picker').setAttribute('aria-modal', 'true');
+    byId('picker').dataset['state'] = 'closed';
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('control'));
+  });
+
   test('comes after what the window was told to do instead', () => {
     document.body.innerHTML = `${page}<button id="told"></button>`;
     byId('control').focus();

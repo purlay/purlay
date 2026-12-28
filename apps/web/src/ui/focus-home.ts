@@ -12,7 +12,7 @@
  */
 import { forgetWaiting, giveToWaiting } from './ask-for-focus';
 import { MAIN_ID, pageKeepsFocus } from './main';
-import { TOAST_STACK } from './toast-round';
+import { covering, stopsIn, TOAST_STACK } from './layers';
 
 /** What a window knows as it closes, over where it was opened from. */
 interface Instead {
@@ -108,6 +108,35 @@ const takes = (home: HTMLElement): boolean => {
 };
 
 /**
+ * **Where the focus goes when its place is gone** (#2543, #2499), for a window that closes and a toast that goes alike: what
+ * had it in the layers under, latest first; with all of that gone, what covers the page, or else the page itself. Never the
+ * body, and nothing of the page under what covers it.
+ */
+const takesUnder = (homes: readonly HTMLElement[]): boolean => {
+  const cover = covering();
+  // A picker, a menu and the toasts are drawn over what covers the page, so are not under it.
+  const above = `[data-radix-popper-content-wrapper], [role="menu"], ${TOAST_STACK}`;
+  return homes
+    .filter((home) => cover === null || cover.contains(home) || home.closest(above) !== null)
+    .some(takes);
+};
+
+const takesGround = (): boolean =>
+  [covering(), document.getElementById(MAIN_ID)].some((ground) => {
+    if (!(ground instanceof HTMLElement)) return false;
+    // A panel that takes no focus itself is entered at its first stop: `focus()` on it would leave the focus on the body.
+    return takes(ground.hasAttribute('tabindex') ? ground : (stopsIn(ground)[0] ?? ground));
+  });
+
+const latestFirst = (): readonly HTMLElement[] =>
+  trail.toReversed().flatMap((place) => place.homes);
+
+/** The focus was in `leaving`, which is going: to where a window would send it, its opener gone. */
+export const focusUnder = (leaving: Element): void => {
+  if (!takesUnder(latestFirst().filter((home) => !leaving.contains(home)))) takesGround();
+};
+
+/**
  * Gives the focus back once what opened over `active` closes; made as it is drawn, called as it closes. To `active` itself if it
  * still takes it (an item of a menu that stayed open, where the arrow keys go on), else to its opener. With nobody to give it to
  * (nothing had it, or the page itself), it goes to what came meanwhile and asked for it (`askForFocus`); where both have gone,
@@ -124,7 +153,7 @@ export const focusHome = (active: Element | null): GoHome => {
   const places = opener === null || !(active instanceof HTMLElement) ? [] : [active, opener];
   // Where nothing had the focus because the person put it down, what had it before is not where they were.
   const hadOne = opener !== null || trail.at(-1)?.homes[0]?.isConnected === false;
-  const before = hadOne ? trail.toReversed().flatMap((place) => place.homes) : [];
+  const before = hadOne ? latestFirst() : [];
   const address = window.location.pathname;
   const giveBack = (): boolean => places.some(takes);
   return ({ first, otherwise } = {}) => {
@@ -144,10 +173,9 @@ export const focusHome = (active: Element | null): GoHome => {
     if (!isNowhere() || giveBack()) return true;
     // What it was told may find nothing to take it: then the layers under, on the same page.
     otherwise?.();
-    if (!isNowhere() || (window.location.pathname === address && before.some(takes))) return true;
-    // All of it gone, or another page: the page itself rather than its body.
-    const main = hadOne ? document.getElementById(MAIN_ID) : null;
-    return main !== null && takes(main);
+    if (!isNowhere() || (window.location.pathname === address && takesUnder(before))) return true;
+    // All of it gone, or another page.
+    return hadOne && takesGround();
   };
 };
 

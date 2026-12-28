@@ -12,7 +12,8 @@ import { forgetWithPerson, useSaidWhileHere } from '../../../lib/page-person';
 import { browserSchedule } from '../../../lib/schedule';
 import { useHeldWhileCovered } from '../../../ui/over-toasts';
 import { createToastStore, waitsForPerson, type Toast, type ToastState } from '../../../ui/toast';
-import { TOASTS, useToastStack } from '../../../ui/toast-round';
+import { TOASTS } from '../../../ui/layers';
+import { useToastStack } from '../../../ui/toast-round';
 import {
   aToast,
   isNarrow,

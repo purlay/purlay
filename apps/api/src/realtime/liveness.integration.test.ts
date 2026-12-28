@@ -120,8 +120,9 @@ const connect = async (cookie: string): Promise<Client> => {
       reject(new Error('the socket did not open'));
     });
   });
-  // The hub resolves identity after the open: give it the moment it needs to know this session.
-  await Bun.sleep(150);
+  // The hub resolves identity after the open, and answers a frame only once it knows this session: even one it cannot read.
+  socket.send('{}');
+  await until(() => frames.some((frame) => frame.event === 'ERROR'), 'the hub to know the session');
   return { frames, ended, closed: () => closed };
 };
 
@@ -259,13 +260,17 @@ describe('integration: the liveness sweep, one query for all', () => {
   test('no socket, no timer: none is scheduled until one opens, and none is kept once all have gone', async () => {
     const timers = fakeTimers();
     let open = sessionsOf(2);
+    let asked = 0;
     const sweep = startLivenessSweep({
       database: counting().db,
       clock: systemClock,
       log: silent,
       timers: timers.timers,
       source: {
-        sessions: () => open,
+        sessions: () => {
+          asked += 1;
+          return open;
+        },
         lifetime: () => NO_SESSION_LIFETIME,
         end: () => undefined,
       },
@@ -277,8 +282,10 @@ describe('integration: the liveness sweep, one query for all', () => {
     timers.fire();
     await until(() => timers.pending() === 1, 'the next tick while sockets are open');
     open = [];
+    asked = 0;
     timers.fire();
-    await Bun.sleep(100);
+    // Asked twice in a tick: whose sessions to look up, and, at its end, whether anybody is left to tick for.
+    await until(() => asked === 2, 'the tick to end');
     expect(timers.pending()).toBe(0);
     sweep.stop();
   });

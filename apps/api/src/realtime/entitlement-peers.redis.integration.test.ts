@@ -39,8 +39,14 @@ afterAll(async () => {
   link.close();
 });
 
-const settle = async (): Promise<void> => {
-  await Bun.sleep(150);
+/** A node says what it is without being waited for: this waits until the record holds what each of them said. */
+const recorded = async (record: string, ...nodeIds: readonly string[]): Promise<void> => {
+  for (const nodeId of nodeIds) {
+    for (let waited = 0; (await link.send('HEXISTS', [record, nodeId])) !== 1; waited += 5) {
+      if (waited > 5_000) throw new Error(`${nodeId} never reached the record`);
+      await Bun.sleep(5);
+    }
+  }
 };
 
 describe('integration: the nodes that read workspace grants', () => {
@@ -63,10 +69,12 @@ describe('integration: the nodes that read workspace grants', () => {
     const current = advertiseWorkspaceProvisioning({ link, nodeId: 'source-aware', log });
     let upgraded: ReturnType<typeof advertiseWorkspaceProvisioning> | undefined;
     try {
-      await settle();
+      await recorded(link.names.moduleSet, 'policy-only', 'source-aware');
+      await recorded(link.names.workspaceAccessNodes, 'policy-only');
+      await recorded(link.names.workspaceProvisioningNodes, 'source-aware');
       expect(await workspaceProvisioningPeersBehind(link)).toBe(1);
       upgraded = advertiseWorkspaceProvisioning({ link, nodeId: 'policy-only', log });
-      await settle();
+      await recorded(link.names.workspaceProvisioningNodes, 'policy-only');
       expect(await workspaceProvisioningPeersBehind(link)).toBe(0);
       await current.stop();
       expect(await workspaceProvisioningPeersBehind(link)).toBe(1);
@@ -95,15 +103,15 @@ describe('integration: the nodes that read workspace grants', () => {
       mode: 'open',
       log,
     });
-    await settle();
+    await recorded(link.names.moduleSet, 'older', 'newer');
     expect(await peersBehind(link)).toBe(2);
 
     const newerReads = advertiseEntitlements({ link, nodeId: 'newer', log });
-    await settle();
+    await recorded(link.names.entitlementNodes, 'newer');
     expect(await peersBehind(link)).toBe(1);
 
     const olderReads = advertiseEntitlements({ link, nodeId: 'older', log });
-    await settle();
+    await recorded(link.names.entitlementNodes, 'older');
     expect(await peersBehind(link)).toBe(0);
 
     await olderReads.stop();
@@ -116,7 +124,7 @@ describe('integration: the nodes that read workspace grants', () => {
 
   test('a node that says it reads grants and is in no module set is nobody’s peer', async () => {
     const stray = advertiseEntitlements({ link, nodeId: 'stray', log });
-    await settle();
+    await recorded(link.names.entitlementNodes, 'stray');
     expect(await peersBehind(link)).toBe(0);
     await stray.stop();
   });
@@ -135,7 +143,7 @@ return 1`,
     expect(await link.send('HLEN', [link.names.entitlementNodes])).toBe(65);
     const replacement = advertiseEntitlements({ link, nodeId: 'replacement', log });
     try {
-      await settle();
+      await recorded(link.names.entitlementNodes, 'replacement');
       const retained = await link.send('HKEYS', [link.names.entitlementNodes]);
       expect(retained).toEqual(expect.arrayContaining(['live-peer', 'replacement']));
       expect(retained).toHaveLength(2);

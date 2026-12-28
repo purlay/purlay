@@ -839,8 +839,8 @@ export const API_REALTIME: readonly Mutation[] = [
     id: 'shared-adapter-fixture-omits-its-namespace',
     why: 'A shared-adapter fixture writes the default presence indexes, allowing another fixture or deployment to consume its transitions.',
     file: 'apps/api/src/realtime/shared.redis.integration.test.ts',
-    find: 'aRealLink(url, keepaliveMs, namespace)',
-    replace: 'aRealLink(url, keepaliveMs)',
+    find: 'aRealLink(url, timers, namespace)',
+    replace: 'aRealLink(url, timers)',
     tests: ['apps/api/src/realtime/shared.redis.integration.test.ts'],
   },
   {

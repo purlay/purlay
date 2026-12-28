@@ -5,6 +5,7 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useLeaveItem } from './item-leaving';
+import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from './moves-under-way';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { removeFromSnapshot } from './project-store';
@@ -46,17 +47,28 @@ export const ItemDeleteDialog = ({
       confirmLabel={t('projects.items.delete')}
       confirmGlyph="trash"
       onConfirm={() => {
-        const ids = [...branchOf(work.items, item.id)];
+        const from = work.project.id;
+        // Asked once: the panel, opened again while the delete is on its way, still offers it.
+        if (isOnItsWay(itemMoveOf(client, from, item.id))) return;
+        const branch = branchOf(work.items, item.id);
+        const taken = work.items.filter((each) => branch.has(each.id));
+        for (const row of taken) startItemMove(client, from, row.id, { state: 'deleting', row });
+        const settle = (): void => {
+          for (const row of taken) settleItemMove(client, from, row.id, null);
+        };
         void api
           .deleteWorkItem(workspace.id, item.id)
           .then(async () => {
-            for (const id of ids) removeFromSnapshot(client, workspace.id, work.project.id, id);
+            // In one turn, so the screen never draws an address that names an item it no longer holds.
+            for (const id of branch) removeFromSnapshot(client, workspace.id, from, id);
             leave(item);
+            settle();
             await client.invalidateQueries({
               queryKey: [...keys.workItems(workspace.id), 'overview'],
             });
           })
           .catch((failure: unknown) => {
+            settle();
             show({
               message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work))}`,
               ...requestDetail(t, failure),

@@ -8,6 +8,8 @@ import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { SnapshotItem, WorkItem } from '@purlay/types';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
+import { tr } from '../../i18n/catalogue/tr';
+import { createTranslate } from '../../i18n/translate';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
@@ -377,5 +379,92 @@ describe('an item deleted from its panel', () => {
     expect(isOpen()).toBe(true);
     expect(world.here()).toContain(`item=${id(4)}`);
     await leave(world);
+  });
+
+  test('is not said as missing when the project is read without it before the delete is answered', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    const world = await openLease({ deleteWorkItem: () => answer.promise });
+    await deleteIt(world);
+    await world.elsewhere(withoutLease);
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    expect(within(drawnPanel()).getByDisplayValue('Kira sözleşmesi')).toBeDefined();
+    answer.resolve(undefined);
+    await waitFor(() => {
+      expect(isOpen()).toBe(false);
+    });
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+  });
+
+  test('holds what goes with it too: an item under it is not missing while the delete is under way', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    const world = await openProject(`?item=${id(4)}`, { deleteWorkItem: () => answer.promise });
+    await waitFor(() => {
+      expect(isOpen()).toBe(true);
+    });
+    await deleteIt(world);
+    await person().click(within(drawnPanel()).getByText('Açılış daveti'));
+    await waitFor(() => {
+      expect(world.here()).toContain(`item=${id(5)}`);
+    });
+    await world.elsewhere((items) =>
+      items.filter((each) => each.id !== id(4) && each.id !== id(5)),
+    );
+    expect(world.view.queryByText(MISSING)).toBeNull();
+    expect(isOpen()).toBe(true);
+    answer.resolve(undefined);
+    await settle();
+    await leave(world);
+  });
+
+  test('stays as it was when the delete is refused, and can be asked again', async () => {
+    let asked = 0;
+    const world = await openLease({
+      deleteWorkItem: () => {
+        asked += 1;
+        return Promise.reject(new ApiError(403, 'FORBIDDEN', 'no'));
+      },
+    });
+    await deleteIt(world);
+    expect(await world.view.findByText(/^The item was not deleted\./)).toBeDefined();
+    expect(within(drawnPanel()).getByDisplayValue('Kira sözleşmesi')).toBeDefined();
+    expect(rowOf(world, 'Kira sözleşmesi')).toBeDefined();
+    await deleteIt(world);
+    await waitFor(() => {
+      expect(asked).toBe(2);
+    });
+    await leave(world);
+  });
+
+  test('is asked once though asked again while it is under way', async () => {
+    let asked = 0;
+    const answer = Promise.withResolvers<undefined>();
+    const world = await openLease({
+      deleteWorkItem: () => {
+        asked += 1;
+        return answer.promise;
+      },
+    });
+    await deleteIt(world);
+    await waitFor(() => {
+      expect(world.view.queryByRole('dialog', { name: 'Delete this item?' }) === null).toBe(true);
+    });
+    await deleteIt(world);
+    expect(asked).toBe(1);
+    answer.resolve(undefined);
+    await waitFor(() => {
+      expect(isOpen()).toBe(false);
+    });
+    await leave(world);
+  });
+});
+
+describe('a move to a project that cannot be read after it', () => {
+  test('says in Turkish that it went to a project, not to a section', () => {
+    const inTurkish = createTranslate('tr', tr);
+    expect(inTurkish('projects.work.movedToProject', { key: 'IZM-3', place: 'Depo' })).toBe(
+      'IZM-3, “Depo” projesine taşındı',
+    );
   });
 });

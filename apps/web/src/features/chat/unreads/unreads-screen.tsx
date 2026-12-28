@@ -44,10 +44,8 @@ import { Link } from '../../../router/router-provider';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
 import { ListCard, ListSkeleton } from '../../../ui/list-column';
-import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useChannelTitle } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { renderContent } from '../../content/render-content';
@@ -57,6 +55,7 @@ import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
 import { FailureRow } from './failure-row';
 import { useHeldPlace } from './held-place';
+import { LinesToCome } from './lines-to-come';
 import { useNearView } from './near-view';
 import { waitingChannels } from './waiting';
 import { BlockedMessageNote } from '../profile/block-person';
@@ -316,37 +315,6 @@ const WaitingThreads = ({
   );
 };
 
-/**
- * The shape of the row that will land here: its avatar, its author line and its words. Said to be loading once it is: until
- * the card is near, nothing is under way.
- */
-const LineToCome = ({ loading }: { readonly loading: boolean }): React.JSX.Element => {
-  const { t } = useI18n();
-  const shape = (
-    <>
-      <span aria-hidden="true" className="block size-avatar shrink-0 rounded-row bg-surface-200" />
-      <span className="flex min-w-0 flex-1 flex-col gap-3 py-1">
-        <Skeleton className="w-1/3" />
-        <Skeleton className="w-3/4" />
-      </span>
-    </>
-  );
-  return (
-    <li className="px-5 py-3 max-narrow:px-4">
-      {loading ? (
-        <LoadingStatus label={t('unreads.loading')} className="flex gap-3">
-          {shape}
-        </LoadingStatus>
-      ) : (
-        <span className="flex gap-3">
-          {shape}
-          <VisuallyHidden>{t('unreads.notLoaded')}</VisuallyHidden>
-        </span>
-      )}
-    </li>
-  );
-};
-
 const ChannelUnreads = ({
   channel,
   names,
@@ -427,7 +395,7 @@ const ChannelUnreads = ({
       {bare ? (
         failure
       ) : page.isPending ? (
-        <LineToCome loading={near} />
+        <LinesToCome count={unread} loading={near} />
       ) : (
         <>
           {shown.map((message) => (

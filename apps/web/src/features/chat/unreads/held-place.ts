@@ -1,7 +1,8 @@
 /**
  * Keeps a person's place while cards above it grow or go (#2560): the element with the focus when it is in view (#2619),
- * otherwise the first line in view. A browser with scroll anchoring holds that line by itself and is left to it, but it does
- * not look at the focus; not every browser the client supports (D-113) has it: by MDN's data Safari does since 27.
+ * otherwise the first line in view that is there to stay. A browser with scroll anchoring holds that line by itself and is left
+ * to it, but it does not look at the focus, and it loses its hold with a shape that the messages take the place of; not every
+ * browser the client supports (D-113) has it: by MDN's data Safari does since 27.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 
@@ -10,6 +11,9 @@ interface Held {
   /** From the top of what scrolls, so the person's own scrolling does not change it. */
   readonly at: number;
 }
+
+/** Marks a row that only keeps room for what will come: it goes when that does, so it is no line to hold. */
+export const TO_COME = 'data-to-come';
 
 const anchorsByItself = (): boolean => CSS.supports('overflow-anchor', 'auto');
 
@@ -20,13 +24,17 @@ export const scrollerOver = (element: Element): Element | null => {
   return null;
 };
 
+/** Whether any of `line` would be seen in `box` with its top at `top`. */
+const isInView = (line: Element, box: Element, top: number): boolean => {
+  const view = box.getBoundingClientRect();
+  return top + line.getBoundingClientRect().height > view.top && top < view.bottom;
+};
+
 /** What has the focus among the cards, if any of it is in view. */
 const focusInView = (cards: Element, box: Element): Element | null => {
   const focused = document.activeElement;
   if (focused === null || !cards.contains(focused)) return null;
-  const place = focused.getBoundingClientRect();
-  const view = box.getBoundingClientRect();
-  return place.bottom > view.top && place.top < view.bottom ? focused : null;
+  return isInView(focused, box, focused.getBoundingClientRect().top) ? focused : null;
 };
 
 /** For the element that holds the cards: their lines and headings, and what has the focus in them, are what is kept in place. */
@@ -42,14 +50,21 @@ export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
     const placeOf = (line: Element): number => line.getBoundingClientRect().top + box.scrollTop;
     const firstInView = (): Element | null => {
       // At the very top nothing is above: what arrives there is to be seen.
-      if (browserHolds || box.scrollTop <= 0) return null;
+      if (box.scrollTop <= 0) return null;
       const top = box.getBoundingClientRect().top;
-      for (const line of cards.querySelectorAll('h2, li'))
-        if (line.getBoundingClientRect().bottom > top) return line;
+      let isCut = false;
+      for (const line of cards.querySelectorAll('h2, li')) {
+        if (line.getBoundingClientRect().bottom <= top) continue;
+        if (!line.hasAttribute(TO_COME)) return browserHolds && !isCut ? null : line;
+        isCut = true;
+      }
       return null;
     };
     const hold = (): void => {
-      const before = held?.line.isConnected === true ? held : null;
+      // Where it stood, under the person's scrolling since: a jump that left it behind is not undone, nor added to.
+      const isHere =
+        held?.line.isConnected === true && isInView(held.line, box, held.at - box.scrollTop);
+      const before = isHere ? held : null;
       let left = 0;
       if (before !== null) {
         const from = box.scrollTop;
@@ -57,10 +72,9 @@ export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
         if (Math.abs(moved) >= 0.5) box.scrollTop += moved;
         left = moved - (box.scrollTop - from);
       }
-      const focused = focusInView(cards, box);
+      const line = focusInView(cards, box) ?? firstInView();
       // Never both at once, or a card that grows would move the page twice.
-      box.style.overflowAnchor = focused === null ? '' : 'none';
-      const line = focused ?? firstInView();
+      box.style.overflowAnchor = line === null ? '' : 'none';
       // A browser scrolls by whole pixels: what is left of one is kept for the next card, or they add up. More than that is an
       // end of the page, which is no debt.
       const owed = line === before?.line && Math.abs(left) < 1 ? left : 0;

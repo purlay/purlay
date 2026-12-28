@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
-import { useHeldPlace } from './held-place';
+import { TO_COME, useHeldPlace } from './held-place';
 
 installDom();
 
@@ -21,7 +21,7 @@ const Cards = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Elem
       <div ref={useHeldPlace()}>
         <ul>
           {lines.map((line) => (
-            <li key={line} tabIndex={-1}>
+            <li key={line} tabIndex={-1} {...(line.startsWith('…') ? { [TO_COME]: '' } : {})}>
               {line}
             </li>
           ))}
@@ -156,6 +156,19 @@ describe('the line a person reads', () => {
     expect(page.watched()).toBe(0);
   });
 
+  test.each([true, false])(
+    'is the next one while the first in view is only the shape of what comes, in a browser that anchors: %p',
+    (anchors) => {
+      const page = pageOf(['a', '… b', 'c', 'd'], { anchors });
+      page.scroll(150);
+      page.draw(['a', 'b', 'b2', 'c', 'd']);
+      page.laidOut();
+      expect(page.box.scrollTop).toBe(250);
+      // The messages are there: the browser’s again, where it can.
+      if (anchors) expect(page.box.style.overflowAnchor).not.toBe('none');
+    },
+  );
+
   test('is left alone where nothing scrolls', () => {
     const Still = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Element => (
       <div data-testid="box" ref={useHeldPlace()}>
@@ -217,12 +230,23 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
     expect(line.getBoundingClientRect().top).toBe(LINE);
   });
 
+  test('left by a jump, does not pull the page after it when a line comes in the same moment', () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], { anchors });
+    page.scroll(700);
+    focus(page, 'j');
+    // The box has moved, its scroll event has not come, and a line comes between the new place and the old one.
+    page.box.scrollTop = 100;
+    page.draw(['a', 'b', 'c', 'd', 'e', 'f', 'f2', 'g', 'h', 'i', 'j']);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(100);
+  });
+
   test('scrolled out of view by the person, no longer decides', () => {
     const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f'], { anchors });
     page.scroll(0);
     focus(page, 'a');
     page.scroll(250);
-    expect(page.box.style.overflowAnchor).not.toBe('none');
+    if (anchors) expect(page.box.style.overflowAnchor).not.toBe('none');
     page.draw(['a', 'b', 'c', 'c2', 'd', 'e', 'f']);
     page.laidOut();
     expect(page.box.scrollTop).toBe(250);

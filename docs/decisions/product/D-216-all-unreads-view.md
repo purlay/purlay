@@ -26,12 +26,15 @@
   client supports 17.2 on (D-113). Tried in WebKit 27.2, which has it, and in both engines with it turned off; no Safari
   without it was tried.
 - **A channel is asked for as its card comes near what is in view** (#2619): within half a screen's height, and once. Every
-  waiting channel has its card, its name and its count from the start; the rest is drawn as the loading shape. All were
-  asked for together before, one request each, so the screen opened slower the more there was to catch up on. The browser's
+  waiting channel has its card, its name and its count from the start; the rest is a loading shape with room for as many
+  messages as wait, so little moves when they come. All were asked for together before, one request each, so the screen opened slower the more there was to catch up on. The browser's
   own find in page finds only what has been drawn. A card near as the page opens is read twice: again once the socket has
   subscribed, since what changed in between is in no frame.
 - **What has the focus keeps its place while cards above it load** (#2619), when it is in view; otherwise the first line in
-  view does. A browser's own scroll anchoring does not look at the focus, so it is off for as long as the focus is held.
+  view does. A browser's own scroll anchoring does not look at the focus, and loses its hold when the shape cut by the top
+  edge gives way to its messages: for those two the screen holds the place and the browser's is off, otherwise it is left to
+  the browser, which does not get in the way of a wheel or a finger. Holding everything ourselves was weighed and not taken
+  for that reason; room for the messages alone was not enough, since words wrap and files and replies are not known before.
 - **No endpoint was added.**
 
 **Considered and rejected.** Reading the whole channel from here (it would mark read what was not shown);

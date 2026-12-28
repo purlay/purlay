@@ -23,6 +23,7 @@ import { useMembers } from '../../../data/queries';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
+import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
@@ -93,7 +94,7 @@ const keyPlaceOf = (
 
 const focusRow = (ideaId: string): boolean => {
   const row = document.querySelector<HTMLElement>(`[data-idea-row="${CSS.escape(ideaId)}"]`);
-  row?.focus();
+  focusOnArrival(row);
   return row !== null;
 };
 

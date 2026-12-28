@@ -262,7 +262,7 @@ const Postmortem = ({
                         return;
                       }
                       if (result === 'changed') setAwaiting(true);
-                      editor.current?.focus();
+                      focusOnArrival(editor.current);
                     });
                   }}
                 >

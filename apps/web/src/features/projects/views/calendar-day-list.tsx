@@ -6,6 +6,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import { useEffect, useRef } from 'react';
+import { askForFocus } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { useClippedTitleTip } from '../../../ui/clipped-title-tip';
@@ -76,9 +77,11 @@ export const DayList = ({
   // An item moved a day leaves the list: the focus stays in it, on the list itself, so Escape still closes it.
   useEffect(() => {
     const list = box.current;
-    if (list === null || list.contains(document.activeElement)) return;
-    // The item moved left the list: the focus goes to the one that is now first, so Alt with an arrow can go on with the next.
-    (list.querySelector<HTMLElement>('[data-day-list-item]') ?? list).focus();
+    askForFocus(list, () => {
+      if (list === null || list.contains(document.activeElement)) return;
+      // The item moved left the list: the focus goes to the one that is now first, so Alt with an arrow can go on with the next.
+      (list.querySelector<HTMLElement>('[data-day-list-item]') ?? list).focus();
+    });
   }, [entries]);
   // A click outside closes it.
   useEffect(() => {

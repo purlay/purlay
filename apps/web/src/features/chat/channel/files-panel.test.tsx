@@ -20,6 +20,7 @@ import { installDom } from '../../../testing/dom';
 import { ALICE, BOB, IDS, aMessage, messageIdAt } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
+import { giveToWaiting } from '../../../ui/ask-for-focus';
 
 installDom();
 
@@ -215,6 +216,29 @@ describe('a channel’s files panel', () => {
     expect(within(panelOf(view)).getByRole('link', { name: /report-1\.pdf/ })).toBeDefined();
     expect(calls).toBe(2);
     // The Retry that worked has gone; focus did not go with it.
+    expectFocusOn(within(panelOf(view)).getByRole('heading', { name: /Files/ }));
+    view.unmountAll();
+  });
+
+  test('a Retry answered while a window is open leaves the window its focus, and the panel has it after', async () => {
+    const answer = Promise.withResolvers<FilePage>();
+    let calls = 0;
+    const view = await mount(() => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new ApiError(0, 'NETWORK', 'offline')) : answer.promise;
+    });
+    await openFiles(view);
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'Retry' }));
+    const over = document.body.appendChild(document.createElement('div'));
+    over.setAttribute('role', 'dialog');
+    over.dataset['state'] = 'open';
+    const field = over.appendChild(document.createElement('input'));
+    field.focus();
+    answer.resolve(filePage([aFile(1)]));
+    await settle();
+    expectFocusOn(field);
+    over.remove();
+    act(giveToWaiting);
     expectFocusOn(within(panelOf(view)).getByRole('heading', { name: /Files/ }));
     view.unmountAll();
   });

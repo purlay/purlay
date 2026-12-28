@@ -159,6 +159,22 @@ describe('as the window closes, what waited', () => {
     expectFocusOn(byId('box'));
   });
 
+  test('has nothing from the next window where it asked behind a menu that gave the focus back', () => {
+    drawLayer('menu');
+    focusOnArrival(byId('box'));
+    closeLayer();
+    byId('opener').focus();
+    byId('opener').blur();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="dialog" data-state="open" id="next"></div>',
+    );
+    const goHome = focusHome(document.body);
+    byId('next').remove();
+    expect(goHome()).toBe(false);
+    expect(isNowhere()).toBe(true);
+  });
+
   test('has nothing once it has gone, or the person has gone to another page', () => {
     let asked = 0;
     const ask = (): void => {

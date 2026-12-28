@@ -576,7 +576,7 @@ const ReviewSummary = ({
   const decides = useDecidesIdeas();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    focusOnArrival(heading.current, { preventScroll: true });
   }, []);
   // Esc on the summary closes the session, as its Close says.
   useEffect(() => {

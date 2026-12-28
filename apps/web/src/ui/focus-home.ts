@@ -51,6 +51,8 @@ export const focusHome = (active: Element | null): (() => boolean) => {
   const closing = active?.closest('[role="dialog"][data-state="closed"]') ?? null;
   const handedOn = closing === null ? undefined : homes.get(closing);
   if (handedOn !== undefined) return handedOn;
+  // Not for one opened from a window that is closing: it takes that one's place, and gives the focus to who waited behind it.
+  if (closing === null) forgetWaiting();
   const opener = openerOf(active);
   const places = opener === null || !(active instanceof HTMLElement) ? [] : [active, opener];
   const giveBack = (): boolean =>

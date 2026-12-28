@@ -46,6 +46,7 @@ import {
   GITHUB_APP_STUB,
   type GitHubAppStub,
 } from '../../../testing/github-app-stub';
+import { meetingAt, type GitHubHold } from '../../../testing/github-hold';
 import { aGitHubStub } from '../../../testing/github-stub';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
@@ -73,12 +74,6 @@ interface Answer {
   readonly headers: Headers;
 }
 
-/** A test's hold on GitHub's calls, each named `METHOD /path`: before it reaches GitHub, and after GitHub answered it. */
-interface GitHubHold {
-  before?: (call: string) => Promise<void>;
-  after?: (call: string) => Promise<void>;
-}
-
 /** How an issue's creation is answered: GitHub's refusal with this status, or made and its answer lost on the way back. */
 interface CreateAnswers {
   refusedWith?: number;
@@ -86,21 +81,6 @@ interface CreateAnswers {
   /** The creations that reached GitHub. */
   posted: number;
 }
-
-/**
- * A hold that lets `count` calls named `name` through only once all of them have come, each the first of its request: the
- * requests are all past what they do before that call when any goes on.
- */
-const meetingAt = (name: string, count: number): GitHubHold['before'] => {
-  const met = Promise.withResolvers<undefined>();
-  let come = 0;
-  return async (call) => {
-    if (call !== name) return;
-    come += 1;
-    if (come === count) met.resolve(undefined);
-    await met.promise;
-  };
-};
 
 interface World {
   readonly db: Executor;
@@ -706,7 +686,7 @@ describe('integration: a decider opens the item’s issue', () => {
     const answered = Promise.withResolvers<undefined>();
     const meet = meetingAt(REPOSITORIES, 2);
     world.hold.before = async (call): Promise<void> => {
-      await meet?.(call);
+      await meet(call);
       if (call === CREATE) await answered.promise;
     };
     const body = request();

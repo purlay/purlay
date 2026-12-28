@@ -563,9 +563,6 @@
     "apps/api/src/testing/fresh-server.ts": {
       "waits": [1]
     },
-    "apps/api/src/testing/github-app-stub.ts": {
-      "waits": [1]
-    },
     "apps/api/src/testing/module-smoke.ts": {
       "waits": [1]
     },

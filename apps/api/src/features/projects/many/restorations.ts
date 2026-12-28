@@ -163,7 +163,8 @@ export const planRestores = (facts: RestoreFacts): PlannedRestores => {
       ({ ideaId, madeAt, decided }) =>
         decided && [...(converts.get(ideaId) ?? [])].every((made) => made === madeAt),
     );
-    for (const work of works) if (!kept.includes(work)) leaveIdeas.push(work.itemId);
+    const keeps = new Set(kept);
+    for (const work of works) if (!keeps.has(work)) leaveIdeas.push(work.itemId);
     for (const { ideaId, madeAt } of kept)
       converts.set(ideaId, (converts.get(ideaId) ?? new Set()).add(madeAt));
   };

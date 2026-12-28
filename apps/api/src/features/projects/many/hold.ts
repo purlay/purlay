@@ -24,7 +24,7 @@ import { branchesUnder, known, look } from './branches';
 import type { Change, FarEnd, HeldShape, Plan } from './judge';
 import { ordersOf, type Orders } from './orders';
 import { waitsOf, type Waits } from './waits';
-import { HELD_COLUMNS, worldOf, type HeldItem, type World } from './world';
+import { HELD_COLUMNS, grouped, worldOf, type HeldItem, type World } from './world';
 
 /** The projects of the items that these done ones block, whose leads a reopen asks (`projectsOfTheSay`). */
 const projectsWaitingOn = async (
@@ -66,20 +66,22 @@ const shapesOf = async (
     .orderBy('position')
     .forKeyShare()
     .execute();
+  const typesOf = grouped(types, (type) => type.project_id);
+  const statusesOf = grouped(statuses, (status) => status.project_id);
   return new Map(
     projectIds.map((projectId) => [
       projectId,
       {
-        types: types.filter((type) => type.project_id === projectId),
-        statuses: statuses
-          .filter((status) => status.project_id === projectId)
-          .map(({ id, position, category, name, wip_limit: limit, wip_mode: mode }) => ({
+        types: typesOf.get(projectId) ?? [],
+        statuses: (statusesOf.get(projectId) ?? []).map(
+          ({ id, position, category, name, wip_limit: limit, wip_mode: mode }) => ({
             id,
             position,
             category,
             name,
             hardLimit: mode === 'hard' ? limit : null,
-          })),
+          }),
+        ),
       },
     ]),
   );
@@ -157,20 +159,6 @@ const holdLinks = async (
 const orNone = (ids: readonly string[]): readonly (string | null)[] =>
   ids.length === 0 ? [null] : ids;
 
-const grouped = <Row, Value>(
-  rows: readonly Row[],
-  keyOf: (row: Row) => string,
-  valueOf: (row: Row) => Value,
-): ReadonlyMap<string, readonly Value[]> => {
-  const groups = new Map<string, Value[]>();
-  for (const row of rows) {
-    const group = groups.get(keyOf(row));
-    if (group === undefined) groups.set(keyOf(row), [valueOf(row)]);
-    else group.push(valueOf(row));
-  }
-  return groups;
-};
-
 /** What blocks each item that finishes, the first by due day (the undated last), then by id, as a refusal names them. */
 const blockersOf = async (
   transaction: ProjectsTx,
@@ -199,7 +187,6 @@ const blockersOf = async (
           .orderBy('blocker.id')
           .execute(),
         (row) => row.target_id,
-        (row) => row,
       );
 
 /** What waits on each item that reopens. */
@@ -224,7 +211,6 @@ const dependantsOf = async (
           .orderBy('blocked.id')
           .execute(),
         (row) => row.source_id,
-        (row) => row,
       );
 
 /** The changes that put their item in a sibling set or order it there, each with the set it lands in. */
@@ -276,15 +262,20 @@ const waitsFor = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   world: World,
+  moving: ReadonlySet<string>,
   goesUnder: boolean,
 ): Promise<Waits> => {
-  if (!goesUnder) return waitsOf([], () => null);
+  if (!goesUnder) return waitsOf([], () => null, moving);
   const { links, parents } = await waitGraphOf(transaction, context.workspaceId);
   const above = new Map(parents.map(({ from, to }) => [from, to]));
-  return waitsOf(links, (id) => {
-    const item = world.find(id);
-    return item === undefined ? (above.get(id) ?? null) : item.parent_id;
-  });
+  return waitsOf(
+    links,
+    (id) => {
+      const item = world.find(id);
+      return item === undefined ? (above.get(id) ?? null) : item.parent_id;
+    },
+    moving,
+  );
 };
 
 /**
@@ -438,6 +429,7 @@ export const holdAll = async (
       transaction,
       context,
       world,
+      new Set(moving.map(({ itemId }) => itemId)),
       moving.some(({ set }) => set.parentId !== null),
     ),
     cards,

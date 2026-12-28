@@ -2,7 +2,11 @@
  * One change of a request of many, judged: the rules of a single change (`updateWorkItem`), in its order, by the same refusals, on
  * what the request read under its locks and on where the changes accepted before it left the items. Pure: no statement, no clock.
  */
-import type { ChangeWorkItemsRequest, ItemFieldValues } from '@purlay/types';
+import {
+  WORK_ITEM_DEPTH_MAX,
+  type ChangeWorkItemsRequest,
+  type ItemFieldValues,
+} from '@purlay/types';
 import { AppError } from '../../../platform/errors';
 import type { PermissionTable } from '../../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../../platform/tenancy';
@@ -13,7 +17,7 @@ import { changedValues, fieldWritesOf, type FieldWrite, type FieldsHeld } from '
 import { requireLabelsAmong, sameLabels } from '../item-labels';
 import { changedMeanwhile, invalid, itemNotFound, type Place } from '../item-row';
 import type { HeldProjects } from '../lock-order';
-import { heightOf, isInBranch } from '../move';
+
 import {
   depthBelow,
   firstStatusOf,
@@ -28,6 +32,7 @@ import { requireStartNotAfterDue } from '../work-items';
 import { wipLimitReached } from '../wip-limit';
 import { projectArchived } from '../write-rule';
 import type { Orders } from './orders';
+import type { WaitsOn } from './turns';
 import type { Waits } from './waits';
 import type { HeldItem, World } from './world';
 
@@ -82,18 +87,42 @@ export interface Accepted {
   readonly content: boolean;
 }
 
-/** A refusal for how another item stands, or for what is full: it may come right as others are changed, and `still` says it has not. */
+/**
+ * A refusal for how another item stands, or for what is full: it may come right as others are changed, and `waitsOn` says which. An
+ * item is named by its id, for its state and its place; what is under one by `under`; the room in a status by the status's id.
+ */
 export class NotYet extends Error {
   readonly refusal: AppError;
-  readonly still: () => boolean;
-  constructor(refusal: AppError, still: () => boolean) {
+  readonly waitsOn: WaitsOn;
+  constructor(refusal: AppError, waitsOn: WaitsOn) {
     super(refusal.message);
     this.refusal = refusal;
-    this.still = still;
+    this.waitsOn = waitsOn;
   }
 }
 
-const NOT_KNOWN = (): boolean => false;
+/** The branch under an item: something in it was finished or reopened, came or went. */
+const under = (itemId: string): string => `under ${itemId}`;
+
+/** Waits on these as long as `refused` holds. */
+const whileIt =
+  (refused: () => boolean, keys: () => readonly string[]): WaitsOn =>
+  () =>
+    refused() ? keys() : null;
+
+/** Waits until none of these is in `state` any more, on one after the other: an item is finished or reopened once in a request. */
+const untilNone = (
+  ends: readonly FarEnd[],
+  state: FarEnd['state'],
+  stateOf: (end: FarEnd) => FarEnd['state'],
+): WaitsOn => {
+  let at = 0;
+  return () => {
+    for (let end = ends[at]; end !== undefined; end = ends[(at += 1)])
+      if (stateOf(end) === state) return [end.id];
+    return null;
+  };
+};
 
 /** What the change asks of the item's status, before any rule is asked: its state, and in a project its status. */
 const standingOf = (
@@ -194,20 +223,30 @@ const isAfter = (plan: Plan, item: HeldItem, after: string | null): boolean => {
 const depthOf = (plan: Plan, { before, after }: Accepted): number => {
   if (after.parent_id === before.parent_id) return before.depth;
   if (after.parent_id === null) return 1;
-  const branch = plan.world.branchOf(before.id);
-  if (isInBranch(after.parent_id, branch)) throw new NotYet(underItself(), NOT_KNOWN);
-  const parent = plan.world.find(after.parent_id);
+  const { world } = plan;
+  const parentId = after.parent_id;
+  const parentAndAbove = (): readonly string[] => [parentId, ...world.above(parentId)];
+  const inItself = (): boolean => parentAndAbove().includes(before.id);
+  if (inItself()) throw new NotYet(underItself(), whileIt(inItself, parentAndAbove));
+  const parent = world.find(parentId);
   const shape = plan.shapes.get(after.project_id ?? '');
   try {
     return depthBelow(
       parent?.project_id === after.project_id ? parent : undefined,
       shape !== undefined && holdsOthers(shape, after.type_id),
-      heightOf(before, branch),
+      world.heightOf(before.id),
     );
   } catch (error) {
     // What is above the parent, or under the item, may move and make room.
     if (error instanceof AppError && error.body.code === 'DEPTH_LIMIT')
-      throw new NotYet(error, NOT_KNOWN);
+      throw new NotYet(
+        error,
+        whileIt(
+          () =>
+            (world.find(parentId)?.depth ?? 0) + world.heightOf(before.id) > WORK_ITEM_DEPTH_MAX,
+          () => [under(before.id), ...parentAndAbove()],
+        ),
+      );
     throw error;
   }
 };
@@ -222,7 +261,10 @@ const passParent = (plan: Plan, { before, after }: Accepted): void => {
   if (parent.state !== 'done') return;
   throw new NotYet(
     parentDone(isContainer(plan, parent)),
-    () => plan.world.find(parentId)?.state === 'done',
+    whileIt(
+      () => plan.world.find(parentId)?.state === 'done',
+      () => [parentId],
+    ),
   );
 };
 
@@ -237,17 +279,17 @@ const passGate = (plan: Plan, { before, after }: Accepted): void => {
   const container = isContainer(plan, after);
   if (container) requireCloser(plan.context, plan.permissions, plan.projects, after.project_id);
   if (after.state === 'open') return;
-  const open = plan.world
-    .branchOf(after.id)
-    .filter(({ id, state }) => id !== after.id && state === 'open');
-  const [first] = open;
-  if (first === undefined) return;
+  const open = plan.world.openUnder(after.id);
+  if (open === 0) return;
   const done = plan.shapes
     .get(after.project_id)
     ?.statuses.filter(({ category }) => category === 'done');
   throw new NotYet(
-    itemsOpenUnder(open.length, container, (done?.length ?? 0) > 1),
-    () => plan.world.find(first.id)?.state === 'open',
+    itemsOpenUnder(open, container, (done?.length ?? 0) > 1),
+    whileIt(
+      () => plan.world.openUnder(after.id) > 0,
+      () => [under(after.id)],
+    ),
   );
 };
 
@@ -258,22 +300,23 @@ const passLinks = (plan: Plan, { before, after }: Accepted): void => {
   const stateOf = (end: FarEnd): 'open' | 'done' => world.find(end.id)?.state ?? end.state;
   if (after.state === 'done') {
     const open = (plan.blockers.get(after.id) ?? []).filter((end) => stateOf(end) === 'open');
-    const [first] = open;
-    if (first === undefined) return;
+    if (open.length === 0) return;
     const { allowed } = sayOver(context, permissions, projects, [before.project_id]);
-    throw new NotYet(blockedBy(open, allowed), () => stateOf(first) === 'open');
+    throw new NotYet(blockedBy(open, allowed), untilNone(open, 'open', stateOf));
   }
   const done = (plan.dependants.get(after.id) ?? []).filter((end) => stateOf(end) === 'done');
-  const [first] = done;
-  if (first === undefined) return;
-  const say = sayOver(
-    context,
-    permissions,
-    projects,
-    done.map((end) => end.project_id),
-  );
-  if (!say.allowed)
-    throw new NotYet(leadRequired('reopen', say.leadless), () => stateOf(first) === 'done');
+  if (done.length === 0) return;
+  const sayOf = (ends: readonly FarEnd[]): ReturnType<typeof sayOver> =>
+    sayOver(
+      context,
+      permissions,
+      projects,
+      ends.map((end) => end.project_id),
+    );
+  const say = sayOf(done);
+  if (say.allowed) return;
+  const inTheWay = done.filter((end) => !sayOf([end]).allowed);
+  throw new NotYet(leadRequired('reopen', say.leadless), untilNone(inTheWay, 'done', stateOf));
 };
 
 /** The sibling the item is put after is one where it lands (`rankFor`). */
@@ -284,7 +327,10 @@ const passOrder = (plan: Plan, after: HeldItem, sibling: string | null | undefin
   if (set === null || plan.orders.holds(set, sibling)) return;
   throw new NotYet(
     invalid('after', AFTER_REFUSALS.noSibling),
-    () => !plan.orders.holds(set, sibling),
+    whileIt(
+      () => !plan.orders.holds(set, sibling),
+      () => [sibling],
+    ),
   );
 };
 
@@ -299,7 +345,10 @@ const passLimit = (plan: Plan, { before, after }: Accepted): void => {
   if (count < limit) return;
   throw new NotYet(
     wipLimitReached(statusId, limit, count, 1),
-    () => (plan.cards.get(statusId) ?? 0) >= limit,
+    whileIt(
+      () => (plan.cards.get(statusId) ?? 0) >= limit,
+      () => [statusId],
+    ),
   );
 };
 
@@ -330,20 +379,9 @@ export const judge = (plan: Plan, { itemId, expectedUpdatedAt, set }: Change): A
   return placed;
 };
 
-/** Lets the items after it be judged with the change made: where the item and its branch are, its place, and the cards of its status. */
-export const accept = (plan: Plan, { before, after }: Accepted, set: Change['set']): void => {
-  const levels = after.depth - before.depth;
-  const below = plan.world.branchOf(before.id).filter(({ id }) => id !== before.id);
-  plan.world.put(after);
-  if (levels !== 0)
-    for (const item of below) plan.world.put({ ...item, depth: item.depth + levels });
-  const from = siblingsOf(before);
-  const to = siblingsOf(after);
-  const moves = after.parent_id !== before.parent_id;
-  if (moves) plan.waits.moved(after.id);
-  if (from !== null && to !== null && (moves || !isPlaced(plan, before, set.after)))
-    plan.orders.place(after.id, from, to, set.after);
-  if (after.status_id === before.status_id || isContainer(plan, after)) return;
+/** Moves the card between the counts of its two statuses, and answers the one that has more room for it. */
+const moveCard = (plan: Plan, { before, after }: Accepted): readonly string[] => {
+  if (after.status_id === before.status_id || isContainer(plan, after)) return [];
   for (const [statusId, by] of [
     [before.status_id, -1],
     [after.status_id, 1],
@@ -351,6 +389,31 @@ export const accept = (plan: Plan, { before, after }: Accepted, set: Change['set
     const count = statusId === null ? undefined : plan.cards.get(statusId);
     if (statusId !== null && count !== undefined) plan.cards.set(statusId, count + by);
   }
+  return before.status_id === null ? [] : [before.status_id];
+};
+
+/**
+ * Lets the others be judged with the change made: where the item and its branch are, its place, and the cards of its status. Answers
+ * what stands otherwise since, by the names a `NotYet` waits on.
+ */
+export const accept = (plan: Plan, accepted: Accepted, set: Change['set']): readonly string[] => {
+  const { before, after } = accepted;
+  const { world } = plan;
+  const to = siblingsOf(after);
+  const moves = after.parent_id !== before.parent_id;
+  const places = to !== null && (moves || !isPlaced(plan, before, set.after));
+  const levels = after.depth - before.depth;
+  const below = levels === 0 ? [] : world.branchOf(before.id).slice(1);
+  const aboveBefore = world.above(before.id);
+  world.put(after);
+  for (const item of below) world.put({ ...item, depth: item.depth + levels });
+  if (moves) plan.waits.moved(after.id);
+  if (places) plan.orders.place(after.id, to, set.after);
+  return [
+    after.id,
+    ...new Set([...aboveBefore, ...world.above(after.id)].map(under)),
+    ...moveCard(plan, accepted),
+  ];
 };
 
 /** Whether an item that stays among its siblings keeps its key: no place is given, or it has it. */

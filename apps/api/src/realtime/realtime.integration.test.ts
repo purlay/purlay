@@ -9,7 +9,7 @@
 import { inMemoryAttention } from '../platform/attention';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { messageId, type ServerFrame } from '@purlay/types';
+import { messageId, SOCKET_PERSON_PARAM, type ServerFrame } from '@purlay/types';
 import { AppError } from '../platform/errors';
 import { fixedClock } from '../platform/clock';
 import { createApp } from '../ingress/http/app';
@@ -121,6 +121,26 @@ describe('integration: the socket handshake', () => {
         upgrade(alice.cookie, null),
       ).catch((error: unknown) => error);
       expect((refusal as AppError).body.code).toBe('FORBIDDEN');
+    });
+  });
+
+  // A browser gives an upgrade no headers, so the address alone says whom the page is for (D-82).
+  test('a page of somebody else than the session’s person is refused, as with no session', async () => {
+    await withRollback(async (db) => {
+      const alice = await signedIn(db, 'ws-page-a');
+      const bob = await signedIn(db, 'ws-page-b');
+      const asPage = async (person: string): Promise<string> =>
+        await admitSocket(
+          { auth: aTestAuth(db), appUrl: ORIGIN },
+          new Request(`${ORIGIN}/ws?${SOCKET_PERSON_PARAM}=${person}`, {
+            headers: upgrade(bob.cookie).headers,
+          }),
+        ).then(
+          ({ userId }) => userId,
+          (error: unknown) => (error as AppError).body.code,
+        );
+      expect(await asPage(bob.userId)).toBe(bob.userId);
+      expect(await asPage(alice.userId)).toBe('UNAUTHENTICATED');
     });
   });
 

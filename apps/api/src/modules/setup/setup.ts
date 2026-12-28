@@ -44,13 +44,13 @@
  * step (`recordChannelTried`).
  */
 import { sql, type Executor, type Transaction } from '@purlay/db';
-import { SETUP_STEPS, type SetupStep } from '@purlay/types';
+import { PERSON_HEADER, SETUP_STEPS, type SetupStep } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { DAY_MS } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { isServerAdmin } from '../../platform/tenancy';
 import { noteSession, type Logger } from '../../platform/logging';
-import { sessionFromHeaders, twoFactorRequired } from '../auth/sessions';
+import { isAsPerson, sessionFromHeaders, twoFactorRequired } from '../auth/sessions';
 import type { Auth } from '../auth/better-auth';
 import { atomicallyOn } from '../../platform/transactions';
 import { digestsEqual, randomSymbols, randomToken, tokenDigest } from '../../platform/tokens';
@@ -166,7 +166,7 @@ export interface ServerAdminSession {
  * a field of the request, not a workspace role: an owner of a workspace is not the server's administrator.
  *
  * **Every way of not being one is the one answer, `404 ROUTE_NOT_FOUND`** — signed out, a stale cookie,
- * a member, a workspace's owner, an erased account: the route is shaped as absent to everybody it is
+ * a member, a workspace's owner, an erased account, a page of somebody else's (D-82): the route is shaped as absent to everybody it is
  * not for, so nobody learns from it that the server has an administration (the setup's own convention,
  * `SETUP_UNAVAILABLE`). Read from the database each time, so an administrator demoted or erased loses
  * the page with their next request, whatever session they hold.
@@ -177,7 +177,11 @@ export const requireServerAdmin = async (
   headers: Headers,
 ): Promise<ServerAdminSession> => {
   const owner = await sessionFromHeaders(auth, headers);
-  if (owner === undefined || !(await isServerAdmin(executor, owner))) {
+  if (
+    owner === undefined ||
+    !isAsPerson(owner, headers.get(PERSON_HEADER)) ||
+    !(await isServerAdmin(executor, owner))
+  ) {
     throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
   }
   // The administrator too is held back until their second step is on, where the server requires it (D-239):

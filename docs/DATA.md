@@ -30,6 +30,12 @@ it processes no data.
 
 Each of those is a processor or a recipient of the operator's, to be named in their own records.
 
+**A person's id in a proxy's access log.** A browser's socket says whom its page is for in the address,
+`/ws?person=<id>` (D-82): the id alone, which is random and opens nothing. The proxy of
+`docker-compose.production.yml` leaves every query out of its log. Another proxy in front of the API, nginx and Nginx Proxy
+Manager among them, usually writes the whole address, so its log then links that id to a device's address and the times it
+connected. It is personal data under the operator's own retention of that log.
+
 ---
 
 ## 2. The data map

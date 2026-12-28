@@ -9,6 +9,14 @@ const SETUP_TESTS = 'apps/api/src/modules/setup/setup.integration.test.ts';
 export const API_MODULES_SETUP_SETUP: readonly Mutation[] = [
   // ── Administration → Server and the recovery command (D-179 §4.8) ──
   {
+    id: 'server-guard-ignores-whose-page-it-is',
+    why: 'a change to the server left in one tab is made as whichever administrator signed in in another since (#2668)',
+    file: 'apps/api/src/modules/setup/setup.ts',
+    find: '    !isAsPerson(owner, headers.get(PERSON_HEADER)) ||\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
+  },
+  {
     id: 'server-guard-says-forbidden',
     why: 'the refusal tells a stranger that the server has an administration page',
     file: 'apps/api/src/modules/setup/setup.ts',

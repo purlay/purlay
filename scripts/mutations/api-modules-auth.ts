@@ -1533,8 +1533,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'session-of-another-person-accepted',
     why: 'a message one person left waiting in a tab is written as whoever signed in on that browser since (#2628)',
     file: 'apps/api/src/modules/auth/sessions.ts',
-    find: '  if (named !== null && named !== owner.userId) {\n',
-    replace: "  if (named !== null && named === '') {\n",
+    find: '  named === null || named === owner.userId;\n',
+    replace: "  named !== '';\n",
     tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
   },
   {

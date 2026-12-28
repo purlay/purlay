@@ -19,6 +19,7 @@
  * The executor is an argument, so this runs inside a rolled-back transaction in a test and never
  * opens a connection of its own (D-46).
  */
+import { PERSON_HEADER } from '@purlay/types';
 import { admissionStateOf } from '../administration/admission';
 import { makeSignature } from 'better-auth/crypto';
 import { isAPIError } from 'better-auth/api';
@@ -261,6 +262,16 @@ export const twoFactorRequired = (): AppError =>
   });
 
 /**
+ * Whether the session is the person's whom the request names (`PERSON_HEADER`, D-82): a page open since before another
+ * person signed in on that browser still holds what the first one did, and the cookie it sends is the second's. Whoever
+ * refuses answers as with no session, so it says nothing about whose the session is. Named nobody, it is the owner's.
+ *
+ * Not asked in `sessionFromHeaders`: signing out ends the session the cookie names, whatever page asked.
+ */
+export const isAsPerson = (owner: { readonly userId: string }, named: string | null): boolean =>
+  named === null || named === owner.userId;
+
+/**
  * The same, as a refusal. A missing cookie and an invalid one produce the same `401`: telling them
  * apart would tell a caller whether a token they hold was ever real (D-60). A session whose person owes
  * two-step verification is `403 TWO_FACTOR_REQUIRED` (D-239), unless what it asks is part of turning it on.
@@ -272,26 +283,11 @@ export const requireSessionFromHeaders = async (
 ): Promise<SessionOwner> => {
   const auth = authOf(handle);
   const owner = await sessionFromHeaders(auth, headers);
-  if (owner === undefined) {
+  if (owner === undefined || !isAsPerson(owner, headers.get(PERSON_HEADER))) {
     throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
   }
   if (reach === 'everything' && (await auth.owesTwoFactor(owner.userId))) {
     throw twoFactorRequired();
-  }
-  return owner;
-};
-
-/**
- * The session's owner, unless the request says it is somebody else's (`PERSON_HEADER`, D-82): a page open since before
- * another person signed in on that browser still holds what the first one wrote, and the cookie it sends is the second's.
- * The same refusal as with no session, so it says nothing about whose the session is. Named nobody, it is the owner's.
- */
-export const requirePerson = <Owner extends { readonly userId: string }>(
-  owner: Owner,
-  named: string | null,
-): Owner => {
-  if (named !== null && named !== owner.userId) {
-    throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
   }
   return owner;
 };

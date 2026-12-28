@@ -13,6 +13,7 @@ import {
   type WorkspaceSecurityContext,
 } from '../../../platform/tenancy';
 import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
+import { accountMaySignIn } from '../../../platform/may-sign-in';
 
 export interface CompanyIdentityActor {
   readonly context: WorkspaceContext;
@@ -98,15 +99,7 @@ const lockIdentityMemberRows = async (
     .selectFrom('users')
     .select('id')
     .where('id', '=', userId)
-    .where('deleted_at', 'is', null)
-    .where('suspended_at', 'is', null)
-    .where('admission_state', '=', 'approved')
-    .where((expression) =>
-      expression.or([
-        expression('admission_requires_verified_email', '=', false),
-        expression('email_verified', '=', true),
-      ]),
-    )
+    .where(accountMaySignIn())
     .forShare()
     .executeTakeFirst();
   if (person === undefined)

@@ -7,6 +7,7 @@ import { currentRequest, withinRequest } from './logging';
 import type { WorkspaceAccessFacts, WorkspaceAccessLifetime } from './workspace-access-facts';
 import { workspaceNativeDeadline } from './workspace-access';
 import { readonlyWorkspaceAccess } from './workspace-delivery-access';
+import { accountMaySignIn } from './may-sign-in';
 
 export interface DeferredSourceDependencies {
   readonly database: Executor;
@@ -28,15 +29,7 @@ export const withinDeferredSource = async <T>(
       .where('sessions.id', '=', source.sessionId)
       .where('sessions.user_id', '=', source.userId)
       .where('sessions.revoked_at', 'is', null)
-      .where('users.deleted_at', 'is', null)
-      .where('users.suspended_at', 'is', null)
-      .where('users.admission_state', '=', 'approved')
-      .where((eb) =>
-        eb.or([
-          eb('users.admission_requires_verified_email', '=', false),
-          eb('users.email_verified', '=', true),
-        ]),
-      )
+      .where(accountMaySignIn())
       .where(companySessionAllowsWorkspace('sessions', sql<string>`sessions.company_workspace_id`));
     if (isTransaction(dependencies.database)) query = query.forShare(['sessions']);
     const session = await query.executeTakeFirst();

@@ -14,7 +14,7 @@
  */
 import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
-import { accountMaySignIn } from '../users/may-sign-in';
+import { accountMaySignIn } from '../../platform/may-sign-in';
 
 interface OwnerChange {
   readonly leaving: readonly string[];

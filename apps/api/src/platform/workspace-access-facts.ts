@@ -2,6 +2,7 @@
 import { type Database, type Executor, type Selectable } from '@purlay/db';
 import { liveCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
+import { accountMaySignIn } from './may-sign-in';
 export {
   readWorkspacePolicyPreviewPage,
   type WorkspacePolicyPreviewCursor,
@@ -68,15 +69,7 @@ export const readWorkspaceAccessFacts = async (
       .selectAll('sessions')
       .where('sessions.id', '=', input.sessionId)
       .where('sessions.user_id', '=', input.userId)
-      .where('users.deleted_at', 'is', null)
-      .where('users.suspended_at', 'is', null)
-      .where('users.admission_state', '=', 'approved')
-      .where((eb) =>
-        eb.or([
-          eb('users.admission_requires_verified_email', '=', false),
-          eb('users.email_verified', '=', true),
-        ]),
-      )
+      .where(accountMaySignIn())
       .executeTakeFirst();
     const [evidence, memberships, policies, assurances, factors] = await Promise.all([
       transaction

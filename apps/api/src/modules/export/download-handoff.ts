@@ -12,6 +12,7 @@ import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-fa
 import { atomicallyOn } from '../../platform/transactions';
 import { workspaceNativeDeadline } from '../../platform/workspace-access';
 import { requireLegacyPersonalArchive, requirePreparedWorkspaceSet } from './source';
+import { accountMaySignIn } from '../../platform/may-sign-in';
 
 export type ArchiveDownloadHandoff = (dependencies: DeferredSourceDependencies) => Promise<void>;
 
@@ -233,9 +234,7 @@ export const archiveDownloadHandoff = (input: {
         where native_source.id = ${session.id} and native_source.user_id = ${claimed.userId}
           and native_source.company_workspace_id is not distinct from ${session.company_workspace_id}::uuid
           and native_source.revoked_at is null and native_source.expires_at > statement_timestamp()
-          and native_user.deleted_at is null and native_user.suspended_at is null
-          and native_user.admission_state = 'approved'
-          and (not native_user.admission_requires_verified_email or native_user.email_verified)
+          and ${accountMaySignIn('native_user')}
           and ${companySessionAllowsWorkspace('native_source', sql<string>`native_source.company_workspace_id`)}
       )`,
         ),

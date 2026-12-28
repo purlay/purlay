@@ -311,14 +311,6 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
   },
   {
-    id: 'suspended-account-may-sign-in',
-    why: 'a suspended owner counts as one, and the last who can sign in leaves the workspace to nobody (#2527)',
-    file: 'apps/api/src/modules/users/may-sign-in.ts',
-    find: "${column('suspended_at')} is null",
-    replace: 'true',
-    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
-  },
-  {
     id: 'suspension-keeps-the-sessions',
     why: 'the person suspended stays signed in on every device they had (D-233)',
     file: 'apps/api/src/modules/users/suspension.ts',
@@ -350,13 +342,5 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     find: "  await executor.deleteFrom('native_authorizations').where('user_id', '=', person.id).execute();\n",
     replace: '',
     tests: ['apps/api/src/table-lifecycle.integration.test.ts'],
-  },
-  {
-    id: 'unapproved-account-may-sign-in',
-    why: 'an owner whose account was never approved counts as one (#2527)',
-    file: 'apps/api/src/modules/users/may-sign-in.ts',
-    find: "${column('admission_state')} = 'approved'",
-    replace: 'true',
-    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
 ];

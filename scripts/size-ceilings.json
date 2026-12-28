@@ -325,7 +325,7 @@
       "depth": [4]
     },
     "apps/api/src/modules/export/download-handoff.ts": {
-      "functions": [250, 195, 185]
+      "functions": [250, 195, 180]
     },
     "apps/api/src/modules/export/requests.ts": {
       "lines": [525]
@@ -499,7 +499,7 @@
       "complexity": [77, 22, 21]
     },
     "apps/api/src/platform/workspace-policy-preview.ts": {
-      "functions": [200, 190]
+      "functions": [190, 185]
     },
     "apps/api/src/realtime/entitlement-peers.redis.integration.test.ts": {
       "waits": [1]

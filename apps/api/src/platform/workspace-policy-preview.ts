@@ -3,6 +3,7 @@ import { sql, type Executor } from '@purlay/db';
 import { liveJoinedCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
 import type { WorkspaceAccessFacts, WorkspaceAccessLifetime } from './workspace-access-facts';
+import { accountMaySignIn } from './may-sign-in';
 
 export interface WorkspacePolicyPreviewCursor {
   readonly userId: string;
@@ -106,15 +107,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .innerJoin('users', 'users.id', 'sessions.user_id')
             .selectAll('sessions')
             .where('sessions.id', 'in', ids)
-            .where('users.deleted_at', 'is', null)
-            .where('users.suspended_at', 'is', null)
-            .where('users.admission_state', '=', 'approved')
-            .where((eb) =>
-              eb.or([
-                eb('users.admission_requires_verified_email', '=', false),
-                eb('users.email_verified', '=', true),
-              ]),
-            )
+            .where(accountMaySignIn())
             .execute(),
       ids.length === 0
         ? Promise.resolve([])

@@ -10,6 +10,7 @@ import {
 import { readWorkspacePolicyPreviewPage } from './workspace-policy-preview';
 import { readWorkspaceAccessFacts, type WorkspaceAccessFacts } from './workspace-access-facts';
 import { workspaceAccessRequired } from './workspace-content-access';
+import { accountMaySignIn } from './may-sign-in';
 
 const proof: unique symbol = Symbol('WorkspaceContentFence');
 const minted = new WeakSet<object>();
@@ -111,9 +112,7 @@ const captureWorkspaceSessionAccess = (
         and final_session.company_workspace_id is not distinct from ${session.company_workspace_id}::uuid
         and final_session.revoked_at is null
         and final_session.expires_at > greatest(statement_timestamp(), ${input.now}::timestamptz)
-        and final_user.deleted_at is null and final_user.suspended_at is null
-        and final_user.admission_state = 'approved'
-        and (not final_user.admission_requires_verified_email or final_user.email_verified)
+        and ${accountMaySignIn('final_user')}
     ) and ${
       session.company_workspace_id === null
         ? sql<boolean>`true`

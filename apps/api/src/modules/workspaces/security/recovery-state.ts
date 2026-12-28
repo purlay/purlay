@@ -4,10 +4,10 @@ import type { Database, Executor, Selectable, Transaction } from '@purlay/db';
 import { madeByGitHub, madeByGoogle } from '../../auth/magic-link';
 import { GOOGLE_PROVIDER_ID } from '../../auth/google';
 import { OIDC_PROVIDER_ID } from '../../auth/oidc';
-import { accountMaySignIn } from '../../users/may-sign-in';
 import { tokenDigest } from '../../../platform/tokens';
 import { securityNotReady, type LockedWorkspaceSecurityActor } from './authority';
 import type { WorkspacePolicyDependencies } from './policy-authority';
+import { accountMaySignIn } from '../../../platform/may-sign-in';
 
 const NO_POLICY_RECOVERY_REVISION = '00000000-0000-4000-8000-000000000000';
 type RecoveryPerson = Pick<

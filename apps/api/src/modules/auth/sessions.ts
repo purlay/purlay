@@ -31,6 +31,7 @@ import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
 import { endSessionsOf } from './person-locks';
 import { ACTIVITY_STALE_AFTER_MS, fixedEnd } from './session-lifetime';
+import { accountMaySignIn } from '../../platform/may-sign-in';
 
 /**
  * The clock a session's expiry is judged by. Better Auth compares `expires_at` with the wall clock
@@ -302,13 +303,7 @@ export const requireLiveSession = async (
     .select(['sessions.id', 'sessions.user_id', 'sessions.company_workspace_id'])
     .where('sessions.id', '=', sessionId)
     .where('sessions.expires_at', '>', clock.now())
-    .where('users.admission_state', '=', 'approved')
-    .where((eb) =>
-      eb.or([
-        eb('users.admission_requires_verified_email', '=', false),
-        eb('users.email_verified', '=', true),
-      ]),
-    )
+    .where(accountMaySignIn())
     .forShare(['sessions'])
     .executeTakeFirst();
   if (live === undefined) {

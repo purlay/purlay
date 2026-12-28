@@ -29,6 +29,18 @@ describe('trackInputModality', () => {
     expect(document.documentElement.hasAttribute('data-pointer')).toBe(true);
   });
 
+  test('hears a key that is taken and stopped on its way in, at the window (#2592)', () => {
+    stop = trackInputModality(document);
+    const take = (event: Event): void => {
+      event.stopPropagation();
+    };
+    window.addEventListener('keydown', take, true);
+    document.dispatchEvent(new Event('pointerdown'));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    window.removeEventListener('keydown', take, true);
+    expect(document.documentElement.hasAttribute('data-pointer')).toBe(false);
+  });
+
   test('stopping removes the mark and the listeners', () => {
     stop = trackInputModality(document);
     document.dispatchEvent(new Event('pointerdown'));

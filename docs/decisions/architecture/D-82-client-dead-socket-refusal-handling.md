@@ -116,9 +116,16 @@ cookie leaves. So a send says whose it is, and the server refuses it with `UNAUT
 request is somebody else's: a header over HTTP (`PERSON_HEADER`), a query on the socket's address (`SOCKET_PERSON_PARAM`),
 which holds for its frames as a socket's identity is fixed when it opens. Refused, the page asks who is signed in and is
 theirs. Neither is a field of the body or a frame, which refuse what they do not know: a new client beside an older server
-would have every send refused. **What stays:** an older server takes no notice of either; and only sends name the person, not a
-page's other writes. The unsent message itself goes when its writer signs out or another person signs in there (#694); when the
-session merely ended and the same person returns, it is there with **Retry**.
+would have every send refused. **What stays:** an older server takes no notice of either. The unsent message itself goes when its writer signs out or
+another person signs in there (#694); when the session merely ended and the same person returns, it is there with **Retry**.
+
+**Every change a page makes says it too (#2668)**, not only a message: a schedule, a file, a reaction, an edit, a setting.
+The page's one client puts the header on whatever is not a read, from the person in the tab's own session query, never from
+storage, which the tabs share; the server asks where a session is required (`requireSessionFromHeaders`) and where its
+administrator is (`requireServerAdmin`, whose answer stays its one `404`). A read names nobody: it changes nothing, and the
+session's own read must answer whoever is signed in. Signing out ends the session the cookie names, whatever page asked: a
+refusal would leave the browser signed in. The sign-in library's own routes (`/auth/change-password`, the second step) do not
+ask, and want the account's password or code. **Rejected — naming it at each endpoint:** a new one would be forgotten.
 
 The heartbeat's own times stay, and so does the server: a repeated id is still told to the room again, which repairs a lost
 event (D-88), and readers keep one message for an id. **Rejected — a longer *Sending*:** the person would wait longer to

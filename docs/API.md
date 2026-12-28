@@ -19,8 +19,9 @@ token and no API key in Phase 0–2.
 
 **Whom it is written as.** Optional, on any endpoint that needs a session: `X-Purlay-Person: <user id>`, and
 `?person=<user id>` on `GET /ws`. When the session is somebody else's the answer is `401 UNAUTHENTICATED`, as with no
-session, and nothing is done. The web client names the person on every message it sends and on its socket, since a browser's
-tabs share one cookie (D-82). Absent, the session alone says who.
+session, and nothing is done; the server's administration answers the `404` it has for everybody it is not for. Signing out
+does not ask it. The web client names the person on every change it makes and on its socket, since a browser's tabs share one
+cookie (D-82). Absent, the session alone says who.
 
 **Tenant scope.** Endpoints under `/api/workspaces/:workspaceId/…` resolve a `WorkspaceContext`
 before the handler runs (`ARCHITECTURE.md` §7.3). Endpoints addressing a resource directly

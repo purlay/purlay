@@ -32,7 +32,7 @@ export interface RequestOptions {
   readonly signal?: AbortSignal;
   /** Sent to outlive the page: a write made as the page goes (`pagehide`), which the browser would otherwise cancel. */
   readonly keepalive?: boolean;
-  /** Whom it is written as: refused when the browser's session is somebody else's by now (`PERSON_HEADER`). */
+  /** Whom it is written as, where the caller knows better than the page: a change names the page's person by itself. */
   readonly person?: string;
 }
 
@@ -247,6 +247,26 @@ const uploaded = async <S extends TSchema>(
     request.send(bytes);
   });
 
+const activityHeaders = (
+  activeWorkspace: (() => string | null) | undefined,
+  foreground: boolean | undefined,
+): Readonly<Record<string, string>> => {
+  const workspace = foreground === true ? activeWorkspace?.() : null;
+  return workspace === null || workspace === undefined
+    ? {}
+    : { 'x-purlay-active-workspace': workspace };
+};
+
+/** A change names whom it is for: whoever the caller says, else the page's person. A read names nobody. */
+const personHeaders = (
+  method: Method,
+  pagePerson: (() => string | null) | undefined,
+  named?: string,
+): Readonly<Record<string, string>> => {
+  const person = named ?? (method === 'GET' ? null : pagePerson?.());
+  return person === null || person === undefined ? {} : { [PERSON_HEADER]: person };
+};
+
 export const createHttp = (
   fetchFn: FetchPort,
   // Looked up when an upload is made, not when the client is: the build prerenders with no window.
@@ -255,13 +275,9 @@ export const createHttp = (
   schedule: Schedule = browserSchedule,
   onFailure?: (error: ApiError) => void,
   activeWorkspace?: () => string | null,
+  // Whom the page is for: named on every change, which is refused when the browser's session is somebody else's by now (D-82).
+  pagePerson?: () => string | null,
 ): Http => {
-  const activityHeaders = (foreground: boolean | undefined): Readonly<Record<string, string>> => {
-    const workspace = foreground === true ? activeWorkspace?.() : null;
-    return workspace === null || workspace === undefined
-      ? {}
-      : { 'x-purlay-active-workspace': workspace };
-  };
   const failure = (
     status: number,
     text: string,
@@ -324,8 +340,8 @@ export const createHttp = (
         credentials: 'same-origin',
         headers: {
           accept: 'application/json',
-          ...activityHeaders(options.activity),
-          ...(options.person === undefined ? {} : { [PERSON_HEADER]: options.person }),
+          ...activityHeaders(activeWorkspace, options.activity),
+          ...personHeaders(method, pagePerson, options.person),
           ...(sent === null ? {} : { 'content-type': sent.type }),
         },
         ...(sent === null ? {} : { body: sent.body }),
@@ -415,7 +431,7 @@ export const createHttp = (
         maxBytes,
         options.signal,
         failure,
-        activityHeaders(options.activity),
+        activityHeaders(activeWorkspace, options.activity),
       );
     },
     upload: async <S extends TSchema>(
@@ -428,7 +444,10 @@ export const createHttp = (
         request.open('POST', withQuery(path, query));
         request.setRequestHeader('accept', 'application/json');
         request.setRequestHeader('content-type', 'application/octet-stream');
-        for (const [name, value] of Object.entries(activityHeaders(activity)))
+        for (const [name, value] of Object.entries({
+          ...activityHeaders(activeWorkspace, activity),
+          ...personHeaders('POST', pagePerson),
+        }))
           request.setRequestHeader(name, value);
       }),
   };

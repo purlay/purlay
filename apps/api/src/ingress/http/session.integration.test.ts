@@ -7,6 +7,9 @@
  * server, on a database of its own, so the wiring is what is tested and not only what it calls.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { bundledModules } from '../../composition';
+import { coreRouteFiles, httpFolderFiles } from '../../testing/route-sources';
 import {
   closeIntegrationDatabase,
   cloneIntegrationDatabase,
@@ -160,6 +163,83 @@ describe('integration: the two doors of a running server', () => {
     const asAlice = `?${SOCKET_PERSON_PARAM}=${alice.userId}`;
     expect((await upgrade(alice.cookie, asAlice)).status).toBe(101);
     expect((await upgrade(bob.cookie, asAlice)).status).toBe(401);
+  });
+
+  /** One of a person's page, sent under whatever session the browser has by now. */
+  const changed = async (
+    route: { readonly method: string; readonly path: string },
+    headers: Readonly<Record<string, string>>,
+  ): Promise<{ readonly status: number; readonly body: string }> => {
+    const answer = await app.handle(
+      new Request(`${ORIGIN}${route.path.replaceAll(/:[A-Za-z]+/g, crypto.randomUUID())}`, {
+        method: route.method,
+        headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers },
+        body: '{}',
+      }),
+    );
+    return { status: answer.status, body: await answer.text() };
+  };
+
+  test('take no change for somebody else than the session’s person, on any route', async () => {
+    const alice = await aSignedInUser(cloned.db, clock, 'doors-changes-a');
+    const bob = await aSignedInUser(cloned.db, clock, 'doors-changes-b');
+    // An administrator, so the server's own routes would be open to the session too.
+    await cloned.db
+      .updateTable('users')
+      .set({ is_server_admin: true })
+      .where('id', '=', bob.userId)
+      .execute();
+    const routes = [
+      ...coreRouteFiles(),
+      ...bundledModules.flatMap((module) => httpFolderFiles(module.manifest.id)),
+    ]
+      .flatMap((file) => [
+        ...readFileSync(file, 'utf8').matchAll(/\.(post|put|patch|delete)\(\s*'(\/api\/[^']*)'/g),
+      ])
+      .map(([, method = '', path = '']) => ({ method: method.toUpperCase(), path }));
+    expect(routes.length).toBeGreaterThan(100);
+    const taken: string[] = [];
+    for (const route of routes) {
+      const toNobody = await changed(route, {});
+      const toBob = await changed(route, { cookie: bob.cookie, [PERSON_HEADER]: alice.userId });
+      if (toBob.status !== toNobody.status) {
+        taken.push(`${route.method} ${route.path}: ${String(toBob.status)}`);
+      }
+    }
+    expect(taken).toEqual([]);
+  });
+
+  test('take a change of the session’s own person, and of a client that names nobody, as before', async () => {
+    const alice = await aSignedInUser(cloned.db, clock, 'doors-own-a');
+    const bob = await aSignedInUser(cloned.db, clock, 'doors-own-b');
+    const route = {
+      method: 'POST',
+      path: `/api/workspaces/:workspaceId/uploads?id=${crypto.randomUUID()}&name=a.txt`,
+    };
+    const upload = async (person: Readonly<Record<string, string>>): Promise<number> =>
+      (
+        await changed(route, {
+          cookie: bob.cookie,
+          'content-type': 'application/octet-stream',
+          'content-length': '2',
+          ...person,
+        })
+      ).status;
+    // A workspace that is not there: past the session, and no further.
+    expect(await upload({})).toBe(404);
+    expect(await upload({ [PERSON_HEADER]: bob.userId })).toBe(404);
+    expect(await upload({ [PERSON_HEADER]: alice.userId })).toBe(401);
+  });
+
+  test('sign out the session the browser has, whatever page asked', async () => {
+    const alice = await aSignedInUser(cloned.db, clock, 'doors-out-a');
+    const bob = await aSignedInUser(cloned.db, clock, 'doors-out-b');
+    const out = await changed(
+      { method: 'POST', path: '/auth/logout' },
+      { cookie: bob.cookie, [PERSON_HEADER]: alice.userId },
+    );
+    expect(out.status).toBe(204);
+    expect((await me(bob.cookie)).status).toBe(401);
   });
 
   test('rejects a new socket after sign out everywhere', async () => {

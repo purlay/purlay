@@ -281,6 +281,19 @@ describe('an upload', () => {
   };
   const file = new Blob(['12345678']);
 
+  test('says whose it is, as every change does', () => {
+    const personal = createHttp(
+      () => Promise.reject(new Error('fetch is not the upload transport')),
+      () => new FakeUpload(),
+      undefined,
+      undefined,
+      undefined,
+      () => 'p1',
+    );
+    void personal.upload('/api/w/uploads', Thing, file, {});
+    expect(current().headers['x-purlay-person']).toBe('p1');
+  });
+
   test('sends the bytes with the query, tells its progress, and believes the answer only by the schema', async () => {
     const told: [number, number][] = [];
     const done = client.upload('/api/w/uploads', Thing, file, {

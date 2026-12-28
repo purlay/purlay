@@ -11,13 +11,11 @@
  */
 import type { Auth } from '../../modules/auth/better-auth';
 import {
-  requirePerson,
   requireSessionFromHeaders,
   type SessionAuth,
   type SessionReach,
   type SessionOwner,
 } from '../../modules/auth/sessions';
-import { PERSON_HEADER } from '@purlay/types';
 import { noteSession } from '../../platform/logging';
 import { AppError } from '../../platform/errors';
 
@@ -34,9 +32,10 @@ export const requireSession = async (
   request: Request,
   reach: SessionReach = 'everything',
 ): Promise<RequestSession> => {
-  const { userId, sessionId, companyWorkspaceId } = requirePerson(
-    await requireSessionFromHeaders(auth, request.headers, reach),
-    request.headers.get(PERSON_HEADER),
+  const { userId, sessionId, companyWorkspaceId } = await requireSessionFromHeaders(
+    auth,
+    request.headers,
+    reach,
   );
   // What the trail names as who acted, for whatever this request goes on to do (D-116).
   noteSession(

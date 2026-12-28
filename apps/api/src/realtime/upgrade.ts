@@ -24,7 +24,7 @@ import { SOCKET_PERSON_PARAM } from '@purlay/types';
 import { AppError } from '../platform/errors';
 import { isAppOrigin } from '../platform/origin';
 import type { Auth } from '../modules/auth/better-auth';
-import { requirePerson, requireSessionFromHeaders } from '../modules/auth/sessions';
+import { isAsPerson, requireSessionFromHeaders } from '../modules/auth/sessions';
 
 export interface UpgradeDependencies {
   /** The same seam an HTTP request is resolved through (`sessions.ts`). */
@@ -52,9 +52,9 @@ export const admitSocket = async (
     throw new AppError({ code: 'FORBIDDEN', message: 'That origin may not open a socket here.' });
   }
 
-  const owner = requirePerson(
-    await requireSessionFromHeaders(dependencies.auth, request.headers),
-    new URL(request.url).searchParams.get(SOCKET_PERSON_PARAM),
-  );
+  const owner = await requireSessionFromHeaders(dependencies.auth, request.headers);
+  if (!isAsPerson(owner, new URL(request.url).searchParams.get(SOCKET_PERSON_PARAM))) {
+    throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });
+  }
   return { userId: owner.userId };
 };

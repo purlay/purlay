@@ -17,6 +17,7 @@ import { workspaceAccessRequired } from './access-change';
 import { useRoute } from '../router/router-provider';
 import { contentWorkspaceSlug } from '../router/routes';
 import { keys } from './keys';
+import { askWhoIsSignedIn, personOf } from './person';
 import type { MeResponse } from '@purlay/types';
 
 /**
@@ -52,8 +53,10 @@ export const ApiProvider = ({
           error.workspaceId !== null
         )
           workspaceAccessRequired(client, error.workspaceId);
+        if (error.code === 'UNAUTHENTICATED') askWhoIsSignedIn(client);
       },
       activeWorkspace,
+      () => personOf(client),
     );
     return { kind: 'http', api: createApi(http), http };
   }, [api, client, activeWorkspace]);

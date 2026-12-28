@@ -1,6 +1,7 @@
 /**
- * Keeps the line a person reads where it is while a card above it grows or goes (#2560). A browser with scroll anchoring does
- * this by itself and is left to it; not every browser the client supports (D-113) has it: by MDN's data Safari does since 27.
+ * Keeps a person's place while cards above it grow or go (#2560): the element with the focus when it is in view (#2619),
+ * otherwise the first line in view. A browser with scroll anchoring holds that line by itself and is left to it, but it does
+ * not look at the focus; not every browser the client supports (D-113) has it: by MDN's data Safari does since 27.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 
@@ -19,23 +20,32 @@ export const scrollerOver = (element: Element): Element | null => {
   return null;
 };
 
-/** For the element that holds the cards: their lines and headings are what is kept in place. */
+/** What has the focus among the cards, if any of it is in view. */
+const focusInView = (cards: Element, box: Element): Element | null => {
+  const focused = document.activeElement;
+  if (focused === null || !cards.contains(focused)) return null;
+  const place = focused.getBoundingClientRect();
+  const view = box.getBoundingClientRect();
+  return place.bottom > view.top && place.top < view.bottom ? focused : null;
+};
+
+/** For the element that holds the cards: their lines and headings, and what has the focus in them, are what is kept in place. */
 export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
   const lists = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (lists.current === null || typeof ResizeObserver === 'undefined' || anchorsByItself())
-      return;
+    if (lists.current === null || typeof ResizeObserver === 'undefined') return;
     const cards = lists.current;
     const box = scrollerOver(cards);
-    if (box === null) return;
+    if (!(box instanceof HTMLElement)) return;
+    const browserHolds = anchorsByItself();
     let held: Held | null = null;
     const placeOf = (line: Element): number => line.getBoundingClientRect().top + box.scrollTop;
-    const firstInView = (): Held | null => {
+    const firstInView = (): Element | null => {
       // At the very top nothing is above: what arrives there is to be seen.
-      if (box.scrollTop <= 0) return null;
+      if (browserHolds || box.scrollTop <= 0) return null;
       const top = box.getBoundingClientRect().top;
       for (const line of cards.querySelectorAll('h2, li'))
-        if (line.getBoundingClientRect().bottom > top) return { line, at: placeOf(line) };
+        if (line.getBoundingClientRect().bottom > top) return line;
       return null;
     };
     const hold = (): void => {
@@ -43,14 +53,21 @@ export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
         const moved = placeOf(held.line) - held.at;
         if (Math.abs(moved) >= 0.5) box.scrollTop += moved;
       }
-      held = firstInView();
+      const focused = focusInView(cards, box);
+      // Never both at once, or a card that grows would move the page twice.
+      box.style.overflowAnchor = focused === null ? '' : 'none';
+      const line = focused ?? firstInView();
+      held = line === null ? null : { line, at: placeOf(line) };
     };
     const observer = new ResizeObserver(hold);
     observer.observe(cards);
     box.addEventListener('scroll', hold, { passive: true });
+    cards.addEventListener('focusin', hold);
     return (): void => {
       observer.disconnect();
       box.removeEventListener('scroll', hold);
+      cards.removeEventListener('focusin', hold);
+      box.style.overflowAnchor = '';
     };
   }, []);
   return lists;

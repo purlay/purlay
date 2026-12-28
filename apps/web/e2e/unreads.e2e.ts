@@ -3,6 +3,17 @@ import { messageId, type Channel, type MessagePage } from '@purlay/types';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 
+/**
+ * The screen, gone down to one channel's card. The demo workspace is shared: others' channels wait above it, and a card's
+ * messages are asked for as it comes near what is in view (#2619).
+ */
+const openAt = async (page: Page, slug: string, name: string): Promise<Locator> => {
+  await page.goto(`/w/${slug}/unreads`);
+  const card = page.getByRole('region', { name, exact: true });
+  await card.scrollIntoViewIfNeeded();
+  return card;
+};
+
 test('a never-read channel starts at its first unread and advances only through the displayed page', async ({
   newcomer,
 }) => {
@@ -74,8 +85,7 @@ test('a waiting thread keeps live edits and a deleted parent, then opens its act
   await viewer.markRead(made.id, root.id);
   await writer.say(made.id, 'The delivery is waiting for confirmation', { parentId: root.id });
   await signIn();
-  await page.goto(`/w/${tenant.slug}/unreads`);
-  const channel = page.getByRole('region', { name: made.name, exact: true });
+  const channel = await openAt(page, tenant.slug, made.name);
   await expect(
     channel.getByText('Supplier handover before the update', { exact: true }),
   ).toBeVisible();
@@ -323,8 +333,7 @@ test('joining after history shows only subsequent unread messages', async ({
   await writer.say(made.id, 'After joining: new delivery');
   expect(await api('dogancan').channelState(made.id)).toMatchObject({ unreadCount: 1 });
   await signIn();
-  await page.goto(`/w/${tenant.slug}/unreads`);
-  const channel = page.getByRole('region', { name: made.name, exact: true });
+  const channel = await openAt(page, tenant.slug, made.name);
   await expect(channel.getByText('After joining: new delivery', { exact: true })).toBeVisible();
   await expect(channel.getByText('Before joining: supplier history', { exact: true })).toHaveCount(
     0,
@@ -350,8 +359,7 @@ test('explicitly marking the first historical message unread preserves that requ
   await viewer.put(`/api/channels/${made.id}/unread`, { fromMessageId: first.id });
   expect(await viewer.channelState(made.id)).toMatchObject({ unreadCount: 3 });
   await signIn();
-  await page.goto(`/w/${tenant.slug}/unreads`);
-  const channel = page.getByRole('region', { name: made.name, exact: true });
+  const channel = await openAt(page, tenant.slug, made.name);
   await expect(channel.getByText('Requested old handover', { exact: true })).toBeVisible();
   await expect(channel.getByText('Recent handover', { exact: true })).toBeVisible();
 });
@@ -400,21 +408,29 @@ test('reading a new message with an earlier client id does not resurrect pre-joi
   expect((await viewer.channelState(made.id))?.unreadCount).toBe(0);
 });
 
-test('opening asks only for the channels near what is in view, and the keyboard and a jump bring the others', async ({
-  newcomer,
-}) => {
-  const WAITING = 40;
+const WAITING = 40;
+const depot = (n: number): string => `depot-${String(n).padStart(2, '0')}`;
+
+/** The screen with forty channels waiting, two messages in each, and which of them it has asked for. */
+const manyWaiting = async (
+  newcomer: (label: string) => Promise<Newcomer>,
+): Promise<{
+  readonly page: Page;
+  readonly card: (n: number) => Locator;
+  readonly isAsked: (n: number) => boolean;
+  /** Keeps the answers from here on until it is called. */
+  readonly holdAnswers: () => Promise<() => void>;
+}> => {
   const viewer = await newcomer('near-viewer');
   const writer = await newcomer('near-writer');
   const workspace = await workspaceFor(viewer, writer);
-  const nameOf = (n: number): string => `depot-${String(n).padStart(2, '0')}`;
   const ids: string[] = [];
   for (let n = 1; n <= WAITING; n += 1) {
     const made = await viewer.api.post<Channel>(`/api/workspaces/${workspace.id}/channels`, {
-      name: nameOf(n),
+      name: depot(n),
     });
     await writer.api.join(made.id);
-    await writer.api.say(made.id, `Handover of ${nameOf(n)}`);
+    await writer.api.say(made.id, `Handover of ${depot(n)}`);
     await writer.api.say(made.id, 'The keys are at the front desk');
     ids.push(made.id);
   }
@@ -425,42 +441,85 @@ test('opening asks only for the channels near what is in view, and the keyboard 
     if (id !== undefined) asked.add(id);
   });
   await page.goto(`/w/${workspace.slug}/unreads`);
-  const card = (n: number): Locator => page.getByRole('region', { name: nameOf(n), exact: true });
-  await expect(card(1).getByText(`Handover of ${nameOf(1)}`)).toBeVisible();
-  await expect(card(WAITING)).toHaveCount(1);
+  const card = (n: number): Locator => page.getByRole('region', { name: depot(n), exact: true });
+  await expect(card(1).getByText(`Handover of ${depot(1)}`)).toBeVisible();
   await expect(page.getByRole('region', { name: /^depot-/ })).toHaveCount(WAITING);
-  expect(asked.has(ids[WAITING - 1])).toBe(false);
+  return {
+    page,
+    card,
+    isAsked: (n) => asked.has(ids[n - 1]),
+    holdAnswers: async () => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      await page.route(/\/api\/channels\/[^/]+\/unreads/, async (route) => {
+        await promise;
+        await route.continue();
+      });
+      return (): void => {
+        resolve(undefined);
+      };
+    },
+  };
+};
+
+test('opening asks only for the channels near what is in view, and the keyboard and a jump bring the others', async ({
+  newcomer,
+}) => {
+  const { card, isAsked, holdAnswers } = await manyWaiting(newcomer);
+  expect(isAsked(WAITING)).toBe(false);
 
   // The focus on a channel not asked for yet, as Tab puts it: it comes into view, and its messages with it.
-  const last = card(WAITING).getByRole('link', { name: nameOf(WAITING), exact: true });
+  const last = card(WAITING).getByRole('link', { name: depot(WAITING), exact: true });
   await last.focus();
-  await expect(card(WAITING).getByText(`Handover of ${nameOf(WAITING)}`)).toBeVisible();
+  await expect(card(WAITING).getByText(`Handover of ${depot(WAITING)}`)).toHaveCount(1);
   await expect(last).toBeFocused();
+  await last.blur();
   // What was jumped over still waits. Back among it, what comes above the first line in view does not move that line; the
   // answers are held until its place is known.
   const MIDDLE = WAITING / 2;
-  expect(asked.has(ids[MIDDLE - 1])).toBe(false);
-  const measured = Promise.withResolvers<undefined>();
-  await page.route(/\/api\/channels\/[^/]+\/unreads/, async (route) => {
-    await measured.promise;
-    await route.continue();
-  });
+  expect(isAsked(MIDDLE)).toBe(false);
+  const answer = await holdAnswers();
   const heading = card(MIDDLE).getByRole('heading');
   await expect(card(MIDDLE - 1).getByRole('listitem')).toHaveCount(1);
   await heading.evaluate((element) => {
     element.scrollIntoView({ block: 'start' });
   });
-  await expect.poll(() => asked.has(ids[MIDDLE - 2])).toBe(true);
+  await expect.poll(() => isAsked(MIDDLE - 1)).toBe(true);
   const before = (await heading.boundingBox())?.y ?? Number.NaN;
   const heightAbove = async (): Promise<number> =>
     (await card(MIDDLE - 1).boundingBox())?.height ?? Number.NaN;
   const shape = await heightAbove();
-  measured.resolve(undefined);
-  await expect(card(MIDDLE).getByText(`Handover of ${nameOf(MIDDLE)}`)).toBeVisible();
-  await expect(card(MIDDLE - 1).getByText(`Handover of ${nameOf(MIDDLE - 1)}`)).toHaveCount(1);
+  answer();
+  await expect(card(MIDDLE).getByText(`Handover of ${depot(MIDDLE)}`)).toBeVisible();
+  await expect(card(MIDDLE - 1).getByText(`Handover of ${depot(MIDDLE - 1)}`)).toHaveCount(1);
   // The card above did change its height, so there was something to hold against.
-  expect(Math.abs((await heightAbove()) - shape)).toBeGreaterThan(1);
+  expect(await heightAbove()).toBeGreaterThan(shape + 1);
   await expect
     .poll(async () => Math.abs(((await heading.boundingBox())?.y ?? Number.NaN) - before))
     .toBeLessThanOrEqual(1);
+});
+
+test('the focus stays where it is while the cards above it load', async ({
+  newcomer,
+  browserName,
+}) => {
+  const { page, card, isAsked, holdAnswers } = await manyWaiting(newcomer);
+  const answer = await holdAnswers();
+  const last = card(WAITING).getByRole('link', { name: depot(WAITING), exact: true });
+  // From the top of the page backwards, which is its end. WebKit's Tab passes links by.
+  if (browserName === 'webkit') await last.focus();
+  else await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await expect.poll(() => isAsked(WAITING) && isAsked(WAITING - 3)).toBe(true);
+  const placeOfFocus = async (): Promise<number> => (await last.boundingBox())?.y ?? Number.NaN;
+  const before = await placeOfFocus();
+  const shape = (await card(WAITING - 1).boundingBox())?.height ?? Number.NaN;
+  answer();
+  for (let n = WAITING - 3; n <= WAITING; n += 1)
+    await expect(card(n).getByText(`Handover of ${depot(n)}`)).toHaveCount(1);
+  await expect(page.getByText('Loading what is new')).toHaveCount(0);
+  expect((await card(WAITING - 1).boundingBox())?.height).toBeGreaterThan(shape + 1);
+  expect(Math.abs((await placeOfFocus()) - before)).toBeLessThanOrEqual(1);
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
 });

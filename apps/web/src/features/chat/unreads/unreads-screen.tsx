@@ -47,6 +47,7 @@ import { ListCard, ListSkeleton } from '../../../ui/list-column';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useChannelTitle } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { renderContent } from '../../content/render-content';
@@ -337,7 +338,10 @@ const LineToCome = ({ loading }: { readonly loading: boolean }): React.JSX.Eleme
           {shape}
         </LoadingStatus>
       ) : (
-        <span className="flex gap-3">{shape}</span>
+        <span className="flex gap-3">
+          {shape}
+          <VisuallyHidden>{t('unreads.notLoaded')}</VisuallyHidden>
+        </span>
       )}
     </li>
   );

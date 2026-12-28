@@ -2635,6 +2635,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/unreads/near-view.test.tsx'],
   },
   {
+    id: 'unreads-focus-pushed-by-cards-above',
+    why: 'the cards that load above what has the focus push it out of view, and whoever goes by keyboard loses their place',
+    file: 'apps/web/src/features/chat/unreads/held-place.ts',
+    find: 'const line = focused ?? firstInView();',
+    replace: 'const line = firstInView();',
+    tests: ['apps/web/src/features/chat/unreads/held-place.test.tsx'],
+  },
+  {
     id: 'unreads-place-lost-under-own-scroll',
     why: 'the line held is measured in the window, not in the page, so the person’s own scrolling is taken for a card that moved and undone',
     file: 'apps/web/src/features/chat/unreads/held-place.ts',

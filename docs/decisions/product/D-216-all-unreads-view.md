@@ -30,6 +30,8 @@
   asked for together before, one request each, so the screen opened slower the more there was to catch up on. The browser's
   own find in page finds only what has been drawn. A card near as the page opens is read twice: again once the socket has
   subscribed, since what changed in between is in no frame.
+- **What has the focus keeps its place while cards above it load** (#2619), when it is in view; otherwise the first line in
+  view does. A browser's own scroll anchoring does not look at the focus, so it is off for as long as the focus is held.
 - **No endpoint was added.**
 
 **Considered and rejected.** Reading the whole channel from here (it would mark read what was not shown);

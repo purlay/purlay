@@ -25,6 +25,11 @@
   where `CSS.supports` says there is none, the screen (`held-place.ts`). By MDN's data Safari has it since 27, and the
   client supports 17.2 on (D-113). Tried in WebKit 27.2, which has it, and in both engines with it turned off; no Safari
   without it was tried.
+- **A channel is asked for as its card comes near what is in view** (#2619): within half a screen's height, and once. Every
+  waiting channel has its card, its name and its count from the start; the rest is drawn as the loading shape. All were
+  asked for together before, one request each, so the screen opened slower the more there was to catch up on. The browser's
+  own find in page finds only what has been drawn. A card near as the page opens is read twice: again once the socket has
+  subscribed, since what changed in between is in no frame.
 - **No endpoint was added.**
 
 **Considered and rejected.** Reading the whole channel from here (it would mark read what was not shown);

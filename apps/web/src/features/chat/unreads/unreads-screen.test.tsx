@@ -2,12 +2,13 @@
  * All unreads (D-216): which channels it lists, what it asks the server for, what it shows, and that
  * Mark read reads only what was shown.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { Attachment, Channel, ChannelCatchUp, MessagePage } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
+import { installInView, type InView } from '../../../testing/in-view';
 import { ApiError } from '../../../data/errors';
 import { channelStateChanged, messageRevised } from '../../../data/cache';
 import { families } from '../../../data/keys';
@@ -28,6 +29,15 @@ import { UNREADS_PAGE } from './unreads-screen';
 import { waitingChannels } from './waiting';
 
 installDom();
+
+// Every card here is in view; which are asked for when not all are is `near-view.test.tsx`'s.
+let cards: InView;
+beforeAll(() => {
+  cards = installInView();
+});
+afterAll(() => {
+  cards.restore();
+});
 
 const catchUp = (roots: MessagePage): ChannelCatchUp => ({
   roots,

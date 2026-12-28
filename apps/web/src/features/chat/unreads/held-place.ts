@@ -12,8 +12,9 @@ interface Held {
 
 const anchorsByItself = (): boolean => CSS.supports('overflow-anchor', 'auto');
 
-const scrollerOver = (lists: Element): Element | null => {
-  for (let at = lists.parentElement; at !== null; at = at.parentElement)
+/** The box an element scrolls in; null when that is the page itself. */
+export const scrollerOver = (element: Element): Element | null => {
+  for (let at = element.parentElement; at !== null; at = at.parentElement)
     if (['auto', 'scroll'].includes(getComputedStyle(at).overflowY)) return at;
   return null;
 };

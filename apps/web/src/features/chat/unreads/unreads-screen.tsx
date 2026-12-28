@@ -12,6 +12,8 @@
  * - **Replies wait in their threads** (D-147): their roots provide context; the primary link opens the
  *   exact first unread reply. A thread read leaves the feed and other threads waiting.
  * - **Quiet channels are not here**: one set to tell nothing (D-107) is not asking to be caught up on.
+ * - **A channel is asked for as its card comes near what is in view** (#2619), so opening the screen asks for about as much
+ *   with three hundred waiting as with ten. Its name and its count are there from the start.
  * - **In the sidebar's order**, so a channel is where the person expects it; the state is the channels'
  *   cache, so a frame that reads one elsewhere takes it off this screen too.
  */
@@ -54,6 +56,7 @@ import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
 import { FailureRow } from './failure-row';
 import { useHeldPlace } from './held-place';
+import { useNearView } from './near-view';
 import { waitingChannels } from './waiting';
 import { BlockedMessageNote } from '../profile/block-person';
 import { Attachments } from '../messages/attachments';
@@ -177,11 +180,16 @@ const isClosed = (failure: unknown): boolean =>
 
 type ChannelUnreadsPage = UseInfiniteQueryResult<InfiniteData<ChannelCatchUp, string | undefined>>;
 
-/** A channel's new messages past the person's position, asked for again whenever their count is not the one asked for. */
+/**
+ * A channel's new messages past the person's position, asked for once its card is near and again whenever their count is not
+ * the one asked for. A card near as the page opens is read a second time when the socket has subscribed: what changed between
+ * the first read and that is in no frame (`engine.ts`).
+ */
 const useChannelUnreads = (
   channelId: string,
   position: string | null,
   unread: number,
+  near: boolean,
 ): ChannelUnreadsPage => {
   const api = useApi();
   const client = useQueryClient();
@@ -212,12 +220,13 @@ const useChannelUnreads = (
     // Kept from an earlier visit, it may be behind the count by now. Asked again, every page of threads loaded is, one after
     // the other: a page's cursor is in the answer before it, and a reply can move a thread from one page to another.
     staleTime: 0,
+    enabled: near,
   });
   const { refetch, isFetching } = page;
   useEffect(() => {
     // A frame has the list asked for again by itself (`channelStateChanged`); a count that came with the channel list has not.
-    if (!isFetching && askedFor.current !== unread) void refetch({ cancelRefetch: false });
-  }, [unread, isFetching, refetch]);
+    if (near && !isFetching && askedFor.current !== unread) void refetch({ cancelRefetch: false });
+  }, [near, unread, isFetching, refetch]);
   return page;
 };
 
@@ -306,6 +315,34 @@ const WaitingThreads = ({
   );
 };
 
+/**
+ * The shape of the row that will land here: its avatar, its author line and its words. Said to be loading once it is: until
+ * the card is near, nothing is under way.
+ */
+const LineToCome = ({ loading }: { readonly loading: boolean }): React.JSX.Element => {
+  const { t } = useI18n();
+  const shape = (
+    <>
+      <span aria-hidden="true" className="block size-avatar shrink-0 rounded-row bg-surface-200" />
+      <span className="flex min-w-0 flex-1 flex-col gap-3 py-1">
+        <Skeleton className="w-1/3" />
+        <Skeleton className="w-3/4" />
+      </span>
+    </>
+  );
+  return (
+    <li className="px-5 py-3 max-narrow:px-4">
+      {loading ? (
+        <LoadingStatus label={t('unreads.loading')} className="flex gap-3">
+          {shape}
+        </LoadingStatus>
+      ) : (
+        <span className="flex gap-3">{shape}</span>
+      )}
+    </li>
+  );
+};
+
 const ChannelUnreads = ({
   channel,
   names,
@@ -321,7 +358,8 @@ const ChannelUnreads = ({
   const position = state?.lastReadMessageId ?? null;
   const unread = state?.unreadCount ?? 0;
   const client = useQueryClient();
-  const page = useChannelUnreads(channel.id, position, unread);
+  const { target, near } = useNearView<HTMLElement>();
+  const page = useChannelUnreads(channel.id, position, unread, near);
   const threads = useMemo(
     () => [
       ...new Map(
@@ -350,9 +388,11 @@ const ChannelUnreads = ({
   );
   return (
     <ListCard
+      ref={target}
       headingId={headingId}
       heading={
-        <div className="flex flex-wrap items-center gap-3">
+        // As tall as Mark read from the start, so its coming with the messages moves nothing.
+        <div className="flex min-h-control flex-wrap items-center gap-3 max-narrow:min-h-touch">
           {/* Named as the open questions name a channel's group: its mark, then its name. */}
           <h2 id={headingId} className="flex min-w-0 flex-1 basis-16 text-label text-ink-muted">
             <Link
@@ -383,19 +423,7 @@ const ChannelUnreads = ({
       {bare ? (
         failure
       ) : page.isPending ? (
-        // The shape of the row that will land here: its avatar, its author line and its words.
-        <li className="px-5 py-3 max-narrow:px-4">
-          <LoadingStatus label={t('unreads.loading')} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="block size-avatar shrink-0 rounded-row bg-surface-200"
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-3 py-1">
-              <Skeleton className="w-1/3" />
-              <Skeleton className="w-3/4" />
-            </span>
-          </LoadingStatus>
-        </li>
+        <LineToCome loading={near} />
       ) : (
         <>
           {shown.map((message) => (

@@ -61,10 +61,6 @@ const moveTo = async (page: Page, destination: string): Promise<void> => {
 const deleteOpen = async (page: Page): Promise<void> => {
   await panelOf(page).getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await page
-    .getByRole('dialog', { name: 'Delete this item?' })
-    .getByRole('button', { name: 'Delete' })
-    .click();
 };
 
 /** The move said, and nothing said to be missing; the panel gone from the screen and from the address. */
@@ -229,6 +225,10 @@ test.describe('an item deleted from its panel', () => {
     await page.getByRole('main').getByText(inMyWork.title, { exact: true }).last().click();
     await deleteOpen(page);
     await expectGone();
+    // Said as it is from a project, with the way back.
+    await expect(itemRow(page, inMyWork.title)).toHaveCount(0);
+    await page.locator('[data-work-toasts]').getByRole('button', { name: 'Undo' }).click();
+    await expect(itemRow(page, inMyWork.title)).toHaveCount(1);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${myWork}$`));
     await expectGone();
@@ -258,7 +258,7 @@ test.describe('a delete from the panel that the server does not answer as asked'
   };
 
   for (const from of ['List', 'My work'] as const)
-    test(`whose answer is lost says nothing of it failing once the item is gone, from the ${from}`, async ({
+    test(`whose answer is lost is said as any other, with Undo, once the item is in the trash, from the ${from}`, async ({
       page,
       signIn,
       api,
@@ -278,8 +278,9 @@ test.describe('a delete from the panel that the server does not answer as asked'
       });
       await deleteOpen(page);
       await expect(panelOf(page)).toHaveCount(0);
-      await expect(page.getByRole('main').getByText(moving.title, { exact: true })).toHaveCount(0);
-      await expect(toasts(page)).toHaveCount(0);
+      await expect(itemRow(page, moving.title)).toHaveCount(0);
+      await expect(toasts(page)).toHaveText([/Moved to the trash/]);
+      await expect(toasts(page).getByRole('button', { name: 'Undo' })).toBeVisible();
     });
 
   test('of an item somebody else has deleted meanwhile is said in one sentence', async ({

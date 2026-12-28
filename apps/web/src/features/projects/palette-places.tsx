@@ -48,9 +48,9 @@ interface ProjectViewInput {
   /** The items chosen; the Timeline chooses none. */
   readonly chosen: ReadonlySet<string>;
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
-  /** Asks whether to delete an item; absent where the view offers no Delete (the Timeline). */
-  readonly askDelete?: (item: SnapshotItem) => void;
-  /** Asks whether to delete the items chosen (the view's question, as its bar asks it). */
+  /** Deletes an item into the trash; absent where the view offers no Delete (the Timeline). */
+  readonly onDelete?: (item: SnapshotItem) => void;
+  /** Deletes the items chosen, as the view's bar does. */
   readonly onDeleteChosen?: () => void;
 }
 
@@ -68,7 +68,7 @@ const useOneItemGroup = (): ((
   const actionsOf = useProjectItemActions();
   const copyLinks = useCopyItemAddresses();
   return (input, item, weight, found) => {
-    const { work, askDelete, moveUnder } = input;
+    const { work, onDelete, moveUnder } = input;
     const moveLabel = moveLabelOf(work, t, locale);
     const key = itemKeyOf(work.project.key, item.number);
     return {
@@ -93,10 +93,10 @@ const useOneItemGroup = (): ((
         // Its picker is the palette's second list here (`steps`).
         onPlace: nothing,
         onDelete:
-          askDelete === undefined
+          onDelete === undefined
             ? undefined
             : (): void => {
-                askDelete(item);
+                onDelete(item);
               },
       }),
       steps: {
@@ -167,7 +167,7 @@ interface PanelInput {
   readonly me: string;
   readonly order: ListDrag;
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
-  readonly askDelete: () => void;
+  readonly onDelete: () => void;
 }
 
 /** The panel's: its open item, surest where the focus was in the panel, else the subject when nothing surer is. */

@@ -302,7 +302,7 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
           ctx.moveUnder(item, parent);
         }}
         onDelete={() => {
-          ctx.askDelete(item.id);
+          ctx.deleteItem(item);
         }}
       />
     </div>

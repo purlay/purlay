@@ -183,7 +183,10 @@ const drawWorld = async ({
         deleteWorkItem: (_workspace, id) => {
           deleted.push(id);
           remove(id);
-          return Promise.resolve();
+          return Promise.resolve({
+            deletionId: '019a0000-0000-7000-8000-0000000000de',
+            subItems: 2,
+          });
         },
       }),
     },
@@ -396,19 +399,16 @@ describe('the List deletes an item', () => {
   const confirm = async (view: Drawn['view'], title: string): Promise<void> => {
     const keys = person();
     await keys.click(view.getByRole('button', { name: `Delete ${title}` }));
-    await keys.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
   };
 
-  test('Delete is only offered where the person may, and it asks naming the item first', async () => {
+  test('Delete is only offered where the person may, and the item goes at once, said with Undo', async () => {
     const closed = await drawWorld({ canDelete: false });
     expect(closed.view.queryByRole('button', { name: 'Delete Çorum teklifi' })).toBeNull();
     closed.view.unmount();
 
     const { view, deleted } = await drawWorld();
     await person().click(view.getByRole('button', { name: 'Delete İzmir sevkiyatı' }));
-    expect(view.getByRole('dialog').textContent).toContain('İzmir sevkiyatı');
-    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(deleted).toHaveLength(1);
     expect(view.queryByText('İzmir sevkiyatı')).toBeNull();

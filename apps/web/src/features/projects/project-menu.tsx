@@ -1,5 +1,5 @@
 /**
- * A project's own menu, in its head: edit it, archive it or bring it back, and delete it after asking with what goes with it. A
+ * A project's own menu, in its head: edit it, open its trash, archive it or bring it back, and delete it after asking with what goes with it. A
  * guest sees the project and changes nothing in it, so there is no menu for them.
  */
 import { useMemo, useRef, useState } from 'react';
@@ -79,6 +79,14 @@ export const ProjectMenu = ({
         >
           <WorkMenuItem glyph="edit" onSelect={onEdit}>
             {t('projects.work.edit')}
+          </WorkMenuItem>
+          <WorkMenuItem
+            glyph="trash"
+            onSelect={() => {
+              navigate(href('projectTrash', { slug: workspace.slug, projectId: project.id }));
+            }}
+          >
+            {t('projects.trash.title')}
           </WorkMenuItem>
           {canGovern && (
             <>

@@ -24,7 +24,7 @@ Undos.
 - **The List's bulk bar, unchanged** (`views/bulk-bar.tsx`): Status, Assignee, Priority, Due date, Move and Delete, sent at
   the server's pace and said once with one Undo (`views/bulk-changes.ts`). It is drawn outside the Board's sideways scroller,
   so it stays at the foot of the view however far the columns are scrolled. Clear gives the focus back to a chosen card. The
-  bulk delete is shared with the List (`views/bulk-delete.tsx`). After it, the focus goes to the first card left in the first
+  bulk delete is shared with the List (`views/bulk-delete.ts`). After it, the focus goes to the first card left in the first
   chosen card's column, else the Board's first card. A card under a chosen one goes with it, so it is never "left".
   Move keeps the order of the project, not of the groups or the columns on the screen: the stages as the List stands them, and
   in each stage its items in their manual order, so items chosen in a view grouped by status arrive in the project's order too.

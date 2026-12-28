@@ -23,6 +23,7 @@ import { fieldViewsTr } from './field-views-tr';
 import { fieldCalcsTr } from './field-calcs-tr';
 import { fieldBoardTr } from './field-board-tr';
 import { myWorkTr } from './my-work-tr';
+import { trashTr } from './trash-tr';
 
 export const tr = {
   'settings.directory.nav': 'Şirket dizini',
@@ -2343,9 +2344,6 @@ export const tr = {
     '{name}, “{title}” fikrinin son işini bitirdi: fikir yayında',
   'projects.items.assignedFormer': 'Eski bir üyeye atandı',
   'projects.items.save': 'Kaydet',
-  'projects.items.deleteTitle': 'Bu iş silinsin mi?',
-  'projects.items.deleteBody':
-    '“{title}” çalışma alanındaki herkes için silinir ve geri getirilemez.',
   'projects.items.updateFailed': 'Değişiklik kaydedilemedi.',
   'projects.items.deleteFailed': 'İş silinemedi.',
   'projects.items.more': 'Daha fazla yükle',
@@ -3149,11 +3147,7 @@ export const tr = {
   'projects.list.selected': { other: '{count} seçili' },
   'projects.list.bulk': 'Seçili işler',
   'projects.list.clearSelection': 'Seçimi temizle',
-  'projects.list.deleteMany': { other: '{count} iş silinsin mi?' },
-  'projects.list.deleteManyBody': 'Alt işleri de birlikte silinir. Bu geri alınamaz.',
-  'projects.list.deleteManyBodyPlain': 'Bu geri alınamaz.',
   'projects.work.itemMissing': 'Bu iş bu projede yok. Silinmiş ya da taşınmış olabilir.',
-  'projects.list.deleteFailed': 'Bazı işler silinemedi.',
   'projects.list.daysOverdue': { other: '{count} gün gecikti' },
   'projects.list.emptyTitle': '{name} projesinde henüz iş yok',
   'projects.list.emptyBody':
@@ -3361,9 +3355,6 @@ export const tr = {
   'projects.panel.saveDetails': 'Ayrıntıları kaydet',
   'projects.panel.breadcrumb': 'Yeri',
   'projects.panel.lastChanged': 'Son değiştiren: {name}',
-  'projects.panel.deleteBranch': {
-    other: '“{title}” ve altındaki {count} iş herkes için silinir; geri getirilemez.',
-  },
   'projects.panel.more': 'Diğer',
   'projects.panel.assignee': 'Atanan kişi',
   'projects.panel.estimate': 'Tahmin',
@@ -4470,7 +4461,7 @@ export const tr = {
   'failure.projectItemsLimit':
     'Bu proje alabileceği en çok işi taşıyor. Önce bazılarını taşıyın ya da silin.',
   'failure.trashLimit':
-    'Çöp kutusu dolu, bu yüzden silinmedi. Önce çöp kutusundan bir şeyi kalıcı olarak silin ya da bunu proje sorumlusundan veya bir yöneticiden isteyin.',
+    'Çöp kutusu dolu. Önce çöp kutusundan bir şeyi kalıcı olarak silin ya da bunu proje sorumlusundan veya bir yöneticiden isteyin.',
   'failure.projectShapeLimit':
     'Bir projede, bir panoya sığacak kadar tür ve durum olabilir. Önce birini kaldırın.',
   'failure.typeInUse':
@@ -6065,6 +6056,7 @@ export const tr = {
   ...dashboardTr,
   ...dashboardExportTr,
   ...myWorkTr,
+  ...trashTr,
   ...ideasTr,
   ...fieldsTr,
   ...fieldCellsTr,

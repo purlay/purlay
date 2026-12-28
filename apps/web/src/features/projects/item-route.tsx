@@ -1,7 +1,8 @@
 /**
  * An item's own address (`/w/:slug/projects/i/:itemId`, design §6.10): asked for by its id, then sent on to where it is
  * shown — its project's screen with the item open in the panel, or the items with no project with it opened above them — the
- * address replaced, so Back does not return here. An item that cannot be read is not found, with the way to the overview.
+ * address replaced, so Back does not return here. An item in the trash is said to be there, with Restore for whoever may; one
+ * that cannot be read is not found, with the way to the overview.
  *
  * While it is read it draws the panel waiting, where the project's screen keeps it until its item lands, beside a project's
  * head (D-441). Nothing under the head: the views bar, the toolbar and the rows are the screen it is sent to, a project's or the
@@ -27,6 +28,7 @@ import { WorkPage } from './parts/work-page';
 import { WorkError } from './parts/work-states';
 import { ProjectHeadWaiting } from './project-head';
 import { useProjectsApi } from './projects-api';
+import { InTheTrash, useTrashedItem } from './trash/trashed-item';
 
 const ItemRoute = ({
   params,
@@ -54,21 +56,27 @@ const ItemRoute = ({
   }, [found, navigate, workspace.slug]);
   // A failure takes the focus the waiting panel held on a phone, so the keyboard starts on the page that says it (WCAG 2.4.3).
   const failedTitle = useRef<HTMLHeadingElement>(null);
+  const gone = item.isError && failureKey(codeOf(item.error)) === 'failure.gone';
+  const trashed = useTrashedItem(gone ? params.itemId : null);
+  const failed = item.isError && trashed !== 'looking';
   useEffect(() => {
-    if (item.isError) focusOnArrival(failedTitle.current);
-  }, [item.isError]);
+    if (failed) focusOnArrival(failedTitle.current);
+  }, [failed]);
   const leave = useCallback((): void => {
     navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });
   }, [navigate, workspace.slug]);
 
-  if (item.isError) {
-    const gone = failureKey(codeOf(item.error)) === 'failure.gone';
+  if (failed) {
     return (
       <WorkPage title={t('projects.opened.title')}>
         <PageTitle barred titleRef={failedTitle}>
           {t('projects.opened.title')}
         </PageTitle>
-        {gone ? (
+        {trashed !== null ? (
+          <div className="mt-6">
+            <InTheTrash trashed={trashed} />
+          </div>
+        ) : gone ? (
           <div className="mt-6 flex flex-col items-start gap-3">
             <p role="status" className="m-0 text-row text-ink-secondary">
               {t('projects.opened.gone')}

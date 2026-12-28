@@ -18,7 +18,7 @@ export const useRowActs = ({
   actions,
   list: { tree, expanded, toggle },
   adds,
-  choice: { choose, chooseOnly },
+  choice: { choose },
   motion: { measure },
   open,
   moveStatus,
@@ -26,7 +26,7 @@ export const useRowActs = ({
     fadeWhenTaken,
     conflict: { saidHere },
   },
-  askDelete,
+  deleteItem,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
@@ -37,8 +37,7 @@ export const useRowActs = ({
   readonly open: ListFolds['open'];
   readonly moveStatus: StatusMove;
   readonly edits: CellEditing;
-  /** Asks before the chosen rows are deleted. */
-  readonly askDelete: () => void;
+  readonly deleteItem: (item: SnapshotItem) => Promise<void>;
 }): RowActs => {
   const copyLink = useCopyItemLink(work.project.id);
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
@@ -55,8 +54,7 @@ export const useRowActs = ({
   };
   const now = {
     choose,
-    chooseOnly,
-    askDelete,
+    deleteItem,
     open,
     measure,
     copyLink,
@@ -82,9 +80,8 @@ export const useRowActs = ({
       copyLink: (item): void => {
         latest.current.copyLink(item.id);
       },
-      askDelete: (id): void => {
-        latest.current.chooseOnly([id]);
-        latest.current.askDelete();
+      deleteItem: (item): void => {
+        void latest.current.deleteItem(item);
       },
       moveUnder: (item, parent): void => {
         latest.current.moveUnder(item, parent);

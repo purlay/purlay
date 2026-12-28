@@ -34,7 +34,7 @@ import { REFUSED, refusedFields, titleReason, useChange, type ItemField } from '
 import { bodyProblem, characters, titleProblem } from '../work-item-text';
 import type { ItemViewProps } from './item-views';
 import { RAISED_CONTAINER, TABLE_HEAD } from '../parts/table-frame';
-import { WorkConfirmDialog } from '../parts/work-dialog';
+import { useSayMovedToTrash } from '../trash-acts';
 
 interface EditFormProps {
   readonly item: WorkItem;
@@ -283,7 +283,7 @@ const Row = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const change = useChange();
-  const [asking, setAsking] = useState(false);
+  const sayMoved = useSayMovedToTrash();
   const row = useRef<HTMLLIElement>(null);
   // Set by a change that may take the row away; run when it does, after the list is drawn without it.
   const leaving = useRef<(() => void) | null>(null);
@@ -429,28 +429,16 @@ const Row = ({
             tooltip={t('projects.items.delete')}
             glyph="delete"
             onClick={() => {
-              setAsking(true);
+              leaving.current = focusAfterLeaving(row.current, heading);
+              void change(async () => {
+                sayMoved(await api.deleteWorkItem(workspace.id, item.id), item.title);
+              }, t('projects.items.deleteFailed'));
             }}
             // Quiet at rest on every row; its danger tone only where it is about to be used.
             className="hover:bg-danger-subtle hover:text-danger-text focus-visible:text-table-danger-text"
           />
         )}
       </div>
-      <WorkConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title={t('projects.items.deleteTitle')}
-        description={t('projects.items.deleteBody', { title: item.title })}
-        confirmLabel={t('projects.items.delete')}
-        confirmGlyph="trash"
-        onConfirm={() => {
-          leaving.current = focusAfterLeaving(row.current, heading);
-          void change(
-            () => api.deleteWorkItem(workspace.id, item.id),
-            t('projects.items.deleteFailed'),
-          );
-        }}
-      />
     </li>
   );
 };

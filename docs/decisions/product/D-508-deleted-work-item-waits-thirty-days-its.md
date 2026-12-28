@@ -33,10 +33,14 @@ now goes to a trash for thirty days, the same for everybody, and can be put back
   operator's command say how many items that is. A person's own export
   has the items they made or were given that are there, with when they were deleted. An erased account, and a member who leaves, are
   taken off the items in the trash as off the others.
+- **Deleted at once, with Undo.** Since it can be put back, no screen asks before a delete: the panel, a row or card, the bar for many. One toast
+  says what went and how many went with it, and its Undo restores all of it. What cannot be put back asks: deleting for good.
+- **An item opened by its link while it is in the trash** is said to be there, with Restore for whoever may, not to be missing. A guest, who
+  has no trash, is told it is not there.
 - **The end.** `purge:trash`, a scheduled job of every process, deletes for good, every hour, what has been there thirty days; the trail
   names nobody for it. It is the module's `retention`: a workspace that lost the grant, or a module the administrator stopped, keeps
   nothing longer.
-- `DELETE …/work-items/:itemId` answers `200` with the deletion's id, where it answered `204`.
+- `DELETE …/work-items/:itemId` answers `200` with the deletion's id and how many items went with the item, where it answered `204`.
 
 **Rejected.**
 

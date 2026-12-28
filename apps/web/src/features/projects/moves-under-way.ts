@@ -1,5 +1,5 @@
 /**
- * The items on their way out of a project, moved to another (`item-move-to-project.tsx`) or deleted (`item-delete-dialog.tsx`), and
+ * The items on their way out of a project, moved to another (`item-move-to-project.tsx`) or deleted (`use-delete-item.ts`), and
  * those that have moved: the one place that knows a change the project's own items do not show yet. The server makes it before
  * its answer is here, so a read of the items in between lacks one the person is looking at: its screen asks here before it says
  * the item is not in the project. Kept by the cache, not a component, as the panel it was asked in may be closed, or open again,

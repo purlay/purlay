@@ -15,14 +15,17 @@ import type {
   ProjectDetail,
   ProjectOverview,
   SnapshotItem,
+  TrashedItem,
   UpdateProjectRequest,
   UpdateWorkItemRequest,
   WorkItem,
   WorkspaceMember,
 } from '@purlay/types';
-import { compareBy, rankAfter, rankBetween } from '@purlay/types';
+import { compareBy, rankAfter, rankBetween, TRASH_KEPT_DAYS } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
+import { systemClock } from '../../../system-clock';
+import { branchOf } from '../project-work';
 import { ApiError } from '../../../data/errors';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -277,6 +280,32 @@ export const ROW: ProjectOverview['rows'][number] = {
   finishedAt: null,
 };
 
+/** The id the world gives the deletion of an item. */
+export const deletionOf = (itemId: string): string => `de1e7ed0${itemId.slice(8)}`;
+
+const DAY_MS = 86_400_000;
+
+/** Where the trash says an item is: deleted just now, on its own, by somebody who may bring it back, unless `over` says otherwise. */
+export const inTrash = (itemId: string, over: Partial<TrashedItem['entry']> = {}): TrashedItem => ({
+  projectId: PROJECT_ID,
+  entry: {
+    deletionId: deletionOf(itemId),
+    itemId,
+    number: 77,
+    typeId: null,
+    title: 'Şömine onarımı',
+    subItems: 0,
+    deletedAt: systemClock.now().toISOString(),
+    deletedBy: null,
+    purgeAt: new Date(systemClock.now().getTime() + TRASH_KEPT_DAYS * DAY_MS).toISOString(),
+    mayRestore: true,
+    mayPurge: false,
+    ...over,
+  },
+});
+
+const notInTrash = (): ApiError => new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'Not in the trash.');
+
 export interface World {
   readonly view: Awaited<ReturnType<typeof renderApp>>;
   readonly main: () => HTMLElement;
@@ -370,6 +399,7 @@ export const open = async ({
   const updated: World['updated'] = [];
   const projectChanges: UpdateProjectRequest[] = [];
   const deleted: string[] = [];
+  const trashed = new Map<string, readonly SnapshotItem[]>();
   const session = aSession();
   const me: MeResponse = {
     ...session,
@@ -477,9 +507,29 @@ export const open = async ({
         },
         deleteWorkItem: (_workspace, itemId) => {
           deleted.push(itemId);
-          snapshot = snapshot.filter((each) => each.id !== itemId);
-          return Promise.resolve();
+          const branch = branchOf(snapshot, itemId);
+          const deletionId = deletionOf(itemId);
+          trashed.set(
+            deletionId,
+            snapshot.filter((each) => branch.has(each.id)),
+          );
+          snapshot = snapshot.filter((each) => !branch.has(each.id));
+          return Promise.resolve({ deletionId, subItems: branch.size - 1 });
         },
+        restoreFromTrash: (_workspace, deletionId) => {
+          const back = trashed.get(deletionId);
+          const top = back?.find((each) => deletionOf(each.id) === deletionId);
+          if (back === undefined || top === undefined) return Promise.reject(notInTrash());
+          trashed.delete(deletionId);
+          snapshot = [...snapshot, ...back].toSorted((a, b) => a.number - b.number);
+          return Promise.resolve({
+            item: recordOf(top),
+            restored: back.length,
+            movedToTop: false,
+            linksDropped: 0,
+          });
+        },
+        trashedItem: () => Promise.reject(notInTrash()),
         updateProject: (_workspace, _project, request) => {
           projectChanges.push(request);
           return Promise.resolve(project);

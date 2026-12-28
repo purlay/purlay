@@ -13,7 +13,9 @@ const routes = {
   projectsMine: '/w/:slug/projects/mine',
   projectsIdeas: '/w/:slug/projects/ideas',
   projectsNew: '/w/:slug/projects/new',
+  projectsNoneTrash: '/w/:slug/projects/none/trash',
   project: '/w/:slug/projects/p/:projectId',
+  projectTrash: '/w/:slug/projects/p/:projectId/trash',
   workItem: '/w/:slug/projects/i/:itemId',
   issuesRedirect: '/w/:slug/issues',
 } as const;
@@ -45,6 +47,7 @@ export const projects = defineModule({
     },
     {
       route: 'projectsNone',
+      alsoOn: ['projectsNoneTrash'],
       glyph: 'tray',
       label: 'projects.none.title',
       counter: 'noProject',

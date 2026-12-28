@@ -197,6 +197,9 @@ export const keys = {
   projectOverview: (workspaceId: string, today: string, depth: 'health' | 'cause' = 'health') =>
     ['work-items', workspaceId, 'overview', today, depth] as const,
   archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
+  /** What was deleted from a project (D-508), or of the items in none: read again with any item, as one deleted lands there. */
+  trash: (workspaceId: string, projectId: string | null) =>
+    ['work-items', workspaceId, 'trash', projectId ?? 'none'] as const,
   /** The caller's own open work with its placements (D-386), in the items' family: a change to any item reads it again. */
   myWork: (workspaceId: string) => ['work-items', workspaceId, 'my-work'] as const,
   /**

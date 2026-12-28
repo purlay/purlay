@@ -31,6 +31,9 @@ const MyWorkScreen = lazy(() => import('./my-work/my-work-screen'));
 // Fikirler (D-451): a chunk of its own, as My work.
 const IdeasScreen = lazy(() => import('./ideas/ideas-screen'));
 
+// The trash (D-508): a chunk of its own, asked for only by its address.
+const TrashScreen = lazy(() => import('./trash/trash-screen'));
+
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
 
@@ -111,6 +114,16 @@ export const screens: ProjectsScreens = {
   ),
   projectsNew: NewProjectScreen,
   project: ProjectRoute,
+  projectsNoneTrash: () => (
+    <Suspense fallback={<Waiting />}>
+      <TrashScreen projectId={null} />
+    </Suspense>
+  ),
+  projectTrash: ({ params }) => (
+    <Suspense fallback={<Waiting />}>
+      <TrashScreen key={params.projectId} projectId={params.projectId} />
+    </Suspense>
+  ),
   workItem: ({ params }) => (
     <Suspense fallback={<Waiting />}>
       <ItemRoute params={params} />

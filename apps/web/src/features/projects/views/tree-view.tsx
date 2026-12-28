@@ -19,7 +19,7 @@
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { itemKeyOf, type SnapshotItem, type User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
@@ -36,8 +36,9 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { TABLE_FRAME } from '../parts/table-frame';
 import { knownPeople } from '../projects-api';
 import { useStatusMove } from '../status-moves';
+import { useDeleteItem } from '../use-delete-item';
 import { BulkBar } from './bulk-bar';
-import { BulkDeleteDialog, useBulkDelete } from './bulk-delete';
+import { focusWithBar, useBulkDelete } from './bulk-delete';
 import type { ChosenSubject } from './chosen-menu';
 import { CloseStageDialog } from './close-stage-dialog';
 import { ListContextMenu } from './list-context-menu';
@@ -172,9 +173,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     itemsNow,
     focusBack,
   });
-  const [deleting, setDeleting] = useState(false);
-  const askDelete = (): void => {
-    setDeleting(true);
+  const deleteMany = useBulkDelete(work, actions.focusItem);
+  const deleteItem = useDeleteItem(work, actions.focusItem);
+  const deleteChosen = (): void => {
+    // With none of them drawn any more, the place the menu or the bar kept takes the focus (`useKeptPlace`).
+    const next = rowAfterGone(lines, selected);
+    void deleteMany(selected).then(() => {
+      const placed = !focusWithBar();
+      choice.clear();
+      if (!placed && next !== undefined) actions.focusItem.current?.(next.item.id);
+    });
   };
   const acts = useRowActs({
     work,
@@ -186,7 +194,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     open,
     moveStatus,
     edits,
-    askDelete,
+    deleteItem,
   });
   const rowContext = useRowContext({
     work,
@@ -201,7 +209,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     columns: listColumns,
     edits,
   });
-  const deleteMany = useBulkDelete(work);
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
   // An item gone from under its open menu, the bar's or a picker's: the focus to the row beside it, never to the page (#1812).
@@ -227,10 +234,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     all: rowContext.itemsNow,
     chosen: selected,
     moveUnder: rowContext.moveUnder,
-    askDelete: (item) => {
-      rowContext.askDelete(item.id);
-    },
-    onDeleteChosen: askDelete,
+    onDelete: rowContext.deleteItem,
+    onDeleteChosen: deleteChosen,
   });
 
   useMeasuredFrame(listBox, phone, listColumns.setFrame);
@@ -326,7 +331,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           target={menu.target}
           work={work}
           ctx={rowContext}
-          onDeleteChosen={askDelete}
+          onDeleteChosen={deleteChosen}
         />
       )}
       {choosing && (
@@ -342,24 +347,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             choice.clear();
             if (back !== undefined) actions.focusItem.current?.(back);
           }}
-          onDelete={askDelete}
+          onDelete={deleteChosen}
         />
       )}
       {stages.dialog === null ? null : <CloseStageDialog {...stages.dialog} />}
-      <BulkDeleteDialog
-        work={work}
-        chosen={selected}
-        open={deleting}
-        onOpenChange={setDeleting}
-        onConfirm={() => {
-          // With none of them drawn any more, the place the question kept takes the focus (`useKeptPlace`).
-          const next = rowAfterGone(lines, selected);
-          void deleteMany(selected).then(() => {
-            choice.clear();
-            if (next !== undefined) actions.focusItem.current?.(next.item.id);
-          });
-        }}
-      />
     </div>
   );
 };

@@ -91,7 +91,7 @@ export const ListContextMenu = ({
           ctx.moveUnder(item, parent);
         }}
         onDelete={() => {
-          ctx.askDelete(item.id);
+          ctx.deleteItem(item);
         }}
       />
     </ContextAnchor>

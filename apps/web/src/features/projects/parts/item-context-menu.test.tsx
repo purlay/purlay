@@ -122,8 +122,8 @@ describe('a List row’s context menu', () => {
     await person().click(
       within(await menuOf(world, 'More for IZM-6')).getByRole('menuitem', { name: 'Delete' }),
     );
-    expect((await world.view.findByRole('dialog')).textContent).toContain('Delete');
-    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.deleted).toEqual([id(6)]);
     await leave(world);
   });
 
@@ -273,17 +273,17 @@ describe('a List row’s context menu', () => {
     ]);
     expect((await world.view.findAllByText('Assigned 1 item to you')).length).toBeGreaterThan(0);
 
+    rightClick(rowOf(world, KIRA));
+    expect(await menuOf(world, 'More for IZM-3')).toBeTruthy();
+    await person().keyboard('{Escape}');
+    await settle();
+
     rightClick(rowOf(world, RAF));
     await person().click(
       within(await menuOf(world, 'Actions for 2 items')).getByRole('menuitem', { name: 'Delete' }),
     );
-    expect((await world.view.findByRole('dialog')).textContent).toContain('Delete 2 items?');
-    await person().keyboard('{Escape}');
     await settle();
-
-    rightClick(rowOf(world, KIRA));
-    expect(await menuOf(world, 'More for IZM-3')).toBeTruthy();
-    await person().keyboard('{Escape}');
+    expect(world.deleted.toSorted()).toEqual([id(4), id(6)]);
     await leave(world);
   });
 

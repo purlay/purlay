@@ -452,7 +452,7 @@ describe('the List', () => {
     await leave(world);
   });
 
-  test('chosen rows share a bar that changes their status and assignee, or deletes them after asking', async () => {
+  test('chosen rows share a bar that changes their status and assignee, or deletes them', async () => {
     const world = await open();
     await person().click(
       within(rowOf(world, 'Raf montajı')).getByRole('checkbox', { name: 'Select Raf montajı' }),
@@ -476,12 +476,8 @@ describe('the List', () => {
     await settle();
     expect(world.updated.at(-1)?.request).toMatchObject({ assigneeId: IDS.alice });
     await person().click(bar.getByRole('button', { name: 'Delete' }));
-    // Neither has sub-items: the question does not speak of any (G0 minor 9).
-    const asking = await world.view.findByRole('dialog');
-    expect(asking.textContent).toContain('This cannot be undone.');
-    expect(asking.textContent).not.toContain('sub-items');
-    await person().click(within(asking).getByRole('button', { name: /^Delete$/ }));
     await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
     expect(world.deleted.toSorted()).toEqual([id(3), id(6)].toSorted());
     // The keyboard carries on from the row after the first one deleted, not from the page's start.
     expect(document.activeElement?.textContent).toContain('Tadilat firması seçimi');
@@ -2634,17 +2630,16 @@ describe('the List, further', () => {
     await leave(world);
   });
 
-  test('a row’s Delete asks first; a delete that fails says so', async () => {
+  test('a row’s Delete that fails says so', async () => {
     const world = await open({
       over: { deleteWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
     });
     const quick = within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' });
     await person().click(within(quick).getByRole('button', { name: /^More for / }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
-    const ask = await world.view.findByRole('dialog', { name: 'Delete 1 item?' });
-    await person().click(within(ask).getByRole('button', { name: 'Delete' }));
     await settle();
-    expect(await world.view.findByText(/^Some items were not deleted\./)).toBeDefined();
+    expect(await world.view.findByText(/^The item was not deleted\./)).toBeDefined();
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
     await leave(world);
   });
 

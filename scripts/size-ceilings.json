@@ -1086,9 +1086,9 @@
       "complexity": [22]
     },
     "apps/web/src/features/projects/views/board-view.tsx": {
-      "lines": [1850],
-      "functions": [1150, 200],
-      "complexity": [41, 25, 24]
+      "lines": [1800],
+      "functions": [1100, 200],
+      "complexity": [34, 25, 24]
     },
     "apps/web/src/features/projects/views/calendar-day-list.tsx": {
       "functions": [170]
@@ -1128,7 +1128,7 @@
       "functions": [230, 160]
     },
     "apps/web/src/features/projects/views/list-view.tsx": {
-      "functions": [185, 160]
+      "functions": [170, 160]
     },
     "apps/web/src/features/projects/views/more-filters-panel.tsx": {
       "functions": [330],
@@ -1162,7 +1162,7 @@
       "complexity": [28, 22, 21]
     },
     "apps/web/src/features/projects/views/tree-view.tsx": {
-      "functions": [260]
+      "functions": [250]
     },
     "apps/web/src/features/projects/views/use-view-bar.tsx": {
       "lines": [900],

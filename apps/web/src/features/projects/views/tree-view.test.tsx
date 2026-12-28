@@ -111,7 +111,7 @@ describe('rows that leave what is shown together', () => {
 });
 
 describe('Delete asked from the palette for the row in focus', () => {
-  test('asks first, and deletes that row alone', async () => {
+  test('deletes that row alone, at once', async () => {
     const world = await open();
     const [group] = paletteGroups(publishedNow(), {
       from: rowOf(world, 'Raf montajı'),
@@ -122,10 +122,8 @@ describe('Delete asked from the palette for the row in focus', () => {
       action.run();
       await Promise.resolve();
     });
-    const dialog = within(await world.view.findByRole('dialog'));
-    expect(world.deleted).toEqual([]);
-    await person().click(dialog.getByRole('button', { name: /^Delete/ }));
     await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
     expect(world.deleted).toEqual([id(6)]);
     await leave(world);
   });

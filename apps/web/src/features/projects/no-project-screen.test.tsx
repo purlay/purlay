@@ -924,10 +924,13 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     view.unmount();
   });
 
-  test('on the Overview, the question before deleting the opened item names it, so the wrong one is not deleted', async () => {
+  test('on the Overview, deleting the opened item says which one went, with Undo', async () => {
     const opened = anItem(8, { title: 'Kırşehir sevkiyatı' });
     const view = await visit(
-      { workItem: () => Promise.resolve(opened) },
+      {
+        workItem: () => Promise.resolve(opened),
+        deleteWorkItem: () => Promise.resolve({ deletionId: opened.id, subItems: 0 }),
+      },
       { path: `/w/acme/projects?item=${opened.id}` },
     );
     const section = view.getByRole('region', { name: /Opened item/ });
@@ -935,9 +938,10 @@ describe('the module’s other addresses and the opened item’s ends', () => {
       within(section).getByRole('button', { name: 'Delete Kırşehir sevkiyatı' }),
     );
     await settle();
-    expect(view.getByRole('dialog').textContent).toContain(
-      '“Kırşehir sevkiyatı” is deleted for everybody in the workspace and cannot be brought back.',
-    );
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(
+      view.getByRole('button', { name: 'Undo' }).closest('[data-toast]')?.textContent,
+    ).toContain('Kırşehir sevkiyatı');
     view.unmount();
   });
 

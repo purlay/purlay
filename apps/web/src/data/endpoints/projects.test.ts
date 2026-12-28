@@ -186,7 +186,47 @@ describe('the projects endpoints', () => {
     ]);
     // A server that keeps what it deletes answers 200 with what it took: read as done all the same, or the screen would put
     // back an item that is gone.
-    await harness({ deletionId: ID }, 200).api.deleteWorkItem(ID, ITEM);
+    const deleted = { deletionId: ID, subItems: 2 };
+    expect(await harness(deleted, 200).api.deleteWorkItem(ID, ITEM)).toEqual(deleted);
+  });
+
+  test('a trash is read a page at a time, a project’s and that of the items in none', async () => {
+    const page = { data: [], nextCursor: null, items: 0 };
+    const read = harness(page);
+    expect(await read.api.trash(ID, ITEM, undefined)).toEqual(page);
+    await read.api.trash(ID, null, ITEM);
+    expect(read.calls.map(({ method, url }) => [method, url])).toEqual([
+      ['GET', `/api/workspaces/${ID}/projects/${ITEM}/trash`],
+      ['GET', `/api/workspaces/${ID}/trash?before=${ITEM}`],
+    ]);
+  });
+
+  test('a deletion is found by its item, put back and deleted for good by its own id', async () => {
+    const entry = {
+      deletionId: ID,
+      itemId: ITEM,
+      number: 4,
+      typeId: null,
+      title: 'İş planı',
+      subItems: 0,
+      deletedAt: '2026-09-09T08:00:00.000Z',
+      deletedBy: null,
+      purgeAt: '2026-10-09T08:00:00.000Z',
+      mayRestore: true,
+      mayPurge: false,
+    };
+    const found = harness({ projectId: null, entry });
+    expect(await found.api.trashedItem(ID, ITEM)).toEqual({ projectId: null, entry });
+    const back = harness({ item, restored: 1, movedToTop: false, linksDropped: 0 });
+    expect((await back.api.restoreFromTrash(ID, ITEM)).restored).toBe(1);
+    const gone = harness(null, 204);
+    await gone.api.purgeFromTrash(ID, ITEM);
+    const calls = [...found.calls, ...back.calls, ...gone.calls];
+    expect(calls.map(({ method, url }) => [method, url])).toEqual([
+      ['GET', `/api/workspaces/${ID}/work-items/${ITEM}/trash`],
+      ['POST', `/api/workspaces/${ID}/trash/${ITEM}/restore`],
+      ['DELETE', `/api/workspaces/${ID}/trash/${ITEM}`],
+    ]);
   });
 
   test('the overview is read with the viewer’s own day, and the archived projects a page at a time', async () => {

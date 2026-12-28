@@ -36,6 +36,7 @@ export const wordsWithheld = (
     case 'ACCESS_REVOKED':
     case 'DEEP_WORK_UPDATED':
     case 'INBOX_UPDATED':
+    case 'PROJECT_CHANGED':
     case 'SAVED_UPDATED':
     case 'REMINDERS_UPDATED':
     case 'MESSAGE_HIDDEN':

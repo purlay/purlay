@@ -804,9 +804,14 @@ their own topic, whether or not a counter of theirs moved (D-106). A notice a mo
 a read of it from another device, tell the person `INBOX_UPDATED { workspaceId }` on their own topic after the commit: it
 carries nothing of the notice, and a client with the inbox open reads it again.
 
+A committed write of a project's fields or options tells everyone of the workspace who reaches projects
+`PROJECT_CHANGED { workspaceId, projectId }` on their own topic (D-514), a guest let into projects included; a refused write and a
+make sent again tell nobody. It carries nothing of the change: a client reads again the project and its items, where it holds them.
+
 **The person's own topic is heard from the handshake on, and has no probe.** `WORKSPACE_UPDATED`,
-`DEEP_WORK_UPDATED`, `NOTIFICATIONS_UPDATED`, `INBOX_UPDATED`, `SAVED_UPDATED` and `PRESENCE` go to a socket that is open, so a client
-that read `GET /api/me`, the members, the inbox or the saved list before its socket opened — or while it was down —
+`DEEP_WORK_UPDATED`, `NOTIFICATIONS_UPDATED`, `INBOX_UPDATED`, `PROJECT_CHANGED`, `SAVED_UPDATED` and `PRESENCE` go to a socket that is
+open, so a client that read `GET /api/me`, the members, the inbox, a project or the saved list before its socket opened — or while it
+was down —
 holds what a change in between left behind, and no route says "what changed of mine since": the changes route
 above is one channel's messages, and none of these has a version to ask for. A client reads them again each time its socket
 opens, the first time too, and reads who is online only after it has opened (D-268).

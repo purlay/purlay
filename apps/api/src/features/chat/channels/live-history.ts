@@ -109,6 +109,7 @@ export const liveChannelScope = (): ((
           case 'NOTIFICATIONS_UPDATED':
           case 'PONG':
           case 'PRESENCE':
+          case 'PROJECT_CHANGED':
           case 'REMINDERS_UPDATED':
           case 'SAVED_UPDATED':
           case 'SESSION_ENDED':

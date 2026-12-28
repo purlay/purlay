@@ -450,6 +450,27 @@ export const publishAfterCommit = async (
 };
 
 /**
+ * A project changed (D-514): each person who sees it is told, on their own topic, to read it again. One stage of
+ * `publishAfterCommit`; who is in `userIds` is the caller's to read, in the write's transaction.
+ */
+export const projectChangedPublications = (
+  bus: EventBus,
+  clock: Clock,
+  userIds: readonly string[],
+  workspaceId: string,
+  projectId: string,
+): Publish[] =>
+  userIds.map((userId) =>
+    publication('PROJECT_CHANGED', () =>
+      bus.publish(userTopic(userId), {
+        event: 'PROJECT_CHANGED',
+        data: { workspaceId, projectId },
+        ts: clock.now().getTime(),
+      }),
+    ),
+  );
+
+/**
  * A notification was written for each of these people in a workspace (D-106), of whatever kind: their
  * own tabs read their inbox again. Nothing of the notification in it; nobody else hears it. One stage
  * of `publishAfterCommit`, after whatever else the write tells.

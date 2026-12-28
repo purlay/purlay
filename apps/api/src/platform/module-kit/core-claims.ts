@@ -216,6 +216,9 @@ export const CORE_EVENTS: readonly string[] = [
   'ACCESS_REVOKED',
   'DEEP_WORK_UPDATED',
   'INBOX_UPDATED',
+  // Projects' hint that a project is to be read again (D-514). The core's to carry, as `INBOX_UPDATED` is: a grant of the
+  // workspace declares no events (D-289), and only a write that passed the grant sends this.
+  'PROJECT_CHANGED',
   'WORKSPACE_UPDATED',
   'PONG',
 ];

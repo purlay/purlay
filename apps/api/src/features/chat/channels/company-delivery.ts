@@ -59,6 +59,7 @@ export const companyFrameProjector =
           case 'WORKSPACE_UPDATED':
           case 'DEEP_WORK_UPDATED':
           case 'INBOX_UPDATED':
+          case 'PROJECT_CHANGED':
           case 'SAVED_UPDATED':
           case 'REMINDERS_UPDATED':
           case 'NOTIFICATIONS_UPDATED':

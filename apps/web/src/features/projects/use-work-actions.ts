@@ -40,7 +40,7 @@ type ViewActions = Required<
 const useViewActions = (
   views: ScreenViews,
   fields: readonly ProjectField[],
-  say: LiveLine['sayAgain'],
+  say: LiveLine['say'],
 ): ViewActions => {
   const { t } = useI18n();
   const latest = useRef({ change: views.change, fields, t });
@@ -89,7 +89,7 @@ export const useWorkActions = ({
     'projectId' | 'held' | 'views' | 'change' | 'notes' | 'changing'
   >;
   readonly handles: ViewHandles;
-  readonly say: LiveLine['sayAgain'];
+  readonly say: LiveLine['say'];
   readonly open: OpenedItem['open'];
   /** The same function at every drawing. */
   readonly finishAnyway: WorkActions['finishAnyway'];

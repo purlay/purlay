@@ -81,7 +81,7 @@ const WorkScreen = ({
   const source = useSource(projectId);
   const handles = useViewHandles();
   const opened = useOpenedItem(handles.focusItem);
-  const { words, say, sayAgain } = useLiveLine();
+  const { words, say } = useLiveLine();
   const screen = useScreenWork({ projectId, noProject }, source, opened.id, say);
   const { held, rights, views, work, order } = screen;
   const { project, items } = held;
@@ -90,7 +90,7 @@ const WorkScreen = ({
   const actions = useWorkActions({
     screen,
     handles,
-    say: sayAgain,
+    say,
     open: opened.open,
     finishAnyway: dialogs.finishAnyway,
     newItems,

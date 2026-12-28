@@ -147,7 +147,13 @@ import {
   DashboardQuery,
   ProjectDashboard,
 } from './projects-dashboard';
-import { DeletedWorkItem, RestoredWorkItem, TrashPage, TrashQuery } from './projects-trash';
+import {
+  DeletedWorkItem,
+  RestoredWorkItem,
+  TrashedItem,
+  TrashPage,
+  TrashQuery,
+} from './projects-trash';
 import {
   MyWorkPage,
   MyWorkQuery,
@@ -1242,6 +1248,13 @@ export const ENDPOINTS = [
     auth: 'session',
     query: TrashQuery,
     responses: { 200: TrashPage },
+  }),
+  read({
+    id: 'findInTrash',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId/trash',
+    auth: 'session',
+    responses: { 200: TrashedItem },
   }),
   read({
     id: 'restoreFromTrash',

@@ -4,7 +4,7 @@
  * and an archived project, are refused is the domain's, which knows the project only from the deletion.
  */
 import { Elysia, type AnyElysia } from 'elysia';
-import { TrashQuery, type RestoredWorkItem, type TrashPage } from '@purlay/types';
+import { TrashQuery, type RestoredWorkItem, type TrashedItem, type TrashPage } from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn, snapshotOn } from '../../../platform/transactions';
@@ -12,7 +12,7 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb, ProjectsTx } from '../schema';
-import { trashPage } from '../trash-list';
+import { trashedItem, trashPage } from '../trash-list';
 import { purgeDeletion } from '../trash-purge';
 import { restoreDeletion } from '../trash-restore';
 import { withRoomToPlace } from './handlers';
@@ -31,6 +31,20 @@ const listTrash = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await snapshotOn(database)(
     async (transaction) => await trashPage(transaction, context, permissions, projectId, query),
+  );
+};
+
+/** `GET …/work-items/:itemId/trash`: where an item that no other read holds is, for whoever opens it by its address. */
+const findInTrash = async (
+  { auth, database, permissions }: Dependencies,
+  request: Request,
+  workspaceId: string,
+  itemId: string,
+): Promise<TrashedItem> => {
+  const { userId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await snapshotOn(database)(
+    async (transaction) => await trashedItem(transaction, context, permissions, itemId),
   );
 };
 
@@ -65,6 +79,11 @@ export const trashRoutes = (dependencies: Dependencies): AnyElysia =>
       '/api/workspaces/:workspaceId/trash',
       async ({ request, params }) =>
         await listTrash(dependencies, request, params.workspaceId, null),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/trash',
+      async ({ request, params }) =>
+        await findInTrash(dependencies, request, params.workspaceId, params.itemId),
     )
     .post(
       '/api/workspaces/:workspaceId/trash/:deletionId/restore',

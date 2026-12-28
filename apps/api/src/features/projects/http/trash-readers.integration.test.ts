@@ -208,6 +208,9 @@ const WITHOUT_AN_ITEM: readonly string[] = [
 /** The administrator's reads of the whole server, which count and name no module's rows; nobody here is one. */
 const SERVER = '/api/server/';
 
+/** Where an item is while it is in the trash: not found while it is in use, and once it is gone for good. */
+const WHERE_IT_IS = 'GET /api/workspaces/:workspaceId/work-items/:itemId/trash';
+
 /** Reads that answer this world with something else than `200`, by the status, and why. */
 const NOT_ANSWERED: Readonly<Record<string, string>> = {
   'GET /api/workspace-security': '400', // asked with a sign-in in progress
@@ -219,6 +222,7 @@ const NOT_ANSWERED: Readonly<Record<string, string>> = {
   // No App here: the item's link is read where one is (`work-item-github.integration.test.ts`).
   'GET /api/workspaces/:workspaceId/github-repositories': '404',
   'GET /api/workspaces/:workspaceId/work-items/:itemId/github': '404',
+  [WHERE_IT_IS]: '404', // an item in use is asked too, whatever else is in the trash
 };
 
 /** The reads of one item, or of what hangs on it: not found while it is in the trash. */
@@ -342,8 +346,12 @@ describe('integration: every read leaves out what is in the trash', () => {
 
         const deletionId = await deleted(scene.world, scene.gone[0]);
         const during = await walk(scene);
-        expect(during.words).toEqual(['GET /api/workspaces/:workspaceId/inbox', TRASH]);
-        expect(during.ids).toEqual([...HISTORY, TRASH].sort());
+        expect(during.words).toEqual([
+          'GET /api/workspaces/:workspaceId/inbox',
+          TRASH,
+          WHERE_IT_IS,
+        ]);
+        expect(during.ids).toEqual([...HISTORY, TRASH, WHERE_IT_IS].sort());
         expect(during.notAnswered).toEqual({
           ...NOT_ANSWERED,
           ...Object.fromEntries(OF_THE_ITEM.map((key) => [key, '404'])),
@@ -356,7 +364,7 @@ describe('integration: every read leaves out what is in the trash', () => {
         const again = await deleted(scene.world, scene.gone[0]);
         expect((await scene.world.call('oz', 'DELETE', `/trash/${again}`)).status).toBe(204);
         const forGood = await walk(scene);
-        const told = [...HISTORY, TRASH];
+        const told = [...HISTORY, TRASH, WHERE_IT_IS];
         const without = ({ said }: Walk): Readonly<Record<string, unknown>> =>
           Object.fromEntries(
             Object.entries(said).filter(([at]) => !told.some((key) => at.startsWith(`${key} `))),

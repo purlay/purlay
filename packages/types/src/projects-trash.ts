@@ -24,7 +24,11 @@ export const TRASH_KEPT_DAYS = 30;
 export const TRASH_ITEMS_MAX = 5_000;
 
 /** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — the item is in the trash, under this deletion. */
-export const DeletedWorkItem = /* @__PURE__ */ Type.Object({ deletionId: Uuid });
+export const DeletedWorkItem = /* @__PURE__ */ Type.Object({
+  deletionId: Uuid,
+  /** The items that went with it, those under it; it is not counted itself. */
+  subItems: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+});
 export type DeletedWorkItem = Static<typeof DeletedWorkItem>;
 
 /** One deletion of a trash: the item that was deleted, and how many went with it. */
@@ -50,10 +54,12 @@ export type TrashEntry = Static<typeof TrashEntry>;
 
 /**
  * `GET /api/workspaces/:workspaceId/projects/:projectId/trash`, and `GET /api/workspaces/:workspaceId/trash` for the items in no
- * project — the last deleted first; `nextCursor` is the next page's `before`.
+ * project — the last deleted first; `nextCursor` is the next page's `before`. `items` is how many items the whole trash holds,
+ * those under a deleted one among them, as `TRASH_ITEMS_MAX` counts them.
  */
 export const TrashPage = /* @__PURE__ */ Type.Object({
   data: /* @__PURE__ */ Type.Array(TrashEntry),
+  items: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
   nextCursor: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
 });
 export type TrashPage = Static<typeof TrashPage>;
@@ -69,6 +75,13 @@ export const TrashQuery = /* @__PURE__ */ FromClient({
   ),
 });
 export type TrashQuery = Static<typeof TrashQuery>;
+
+/** `GET /api/workspaces/:workspaceId/work-items/:itemId/trash` — the deletion that holds an item, and the project it is in. */
+export const TrashedItem = /* @__PURE__ */ Type.Object({
+  projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  entry: TrashEntry,
+});
+export type TrashedItem = Static<typeof TrashedItem>;
 
 /** `POST /api/workspaces/:workspaceId/trash/:deletionId/restore` — what a restore put back, and what it could not. */
 export const RestoredWorkItem = /* @__PURE__ */ Type.Object({

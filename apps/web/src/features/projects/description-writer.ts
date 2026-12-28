@@ -4,7 +4,7 @@
  * never over somebody else's description. Without the page: `use-description-draft.ts` gives it the panel's item, server and words.
  */
 import type { WorkItem } from '@purlay/types';
-import { isApiError } from '../../data/errors';
+import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import type { DescriptionText } from './description-editor';
 import {
   sameDescription,
@@ -21,15 +21,30 @@ const STALE_RETRIES = 3;
 /** How a save ended; `at` is the item's time of change it was last sent against, or that it gave the item. */
 type SaveOutcome =
   | { readonly kind: 'saved'; readonly at: string }
-  | { readonly kind: 'failed'; readonly at: string; readonly failure: unknown }
+  /** `sent` is false when it never left the page, so that the server cannot hold it. */
+  | {
+      readonly kind: 'failed';
+      readonly at: string;
+      readonly failure: unknown;
+      readonly sent: boolean;
+    }
   /** Refused as stale each time, the description untouched, or with no way to read whose the change was (`failure`). */
   | { readonly kind: 'stale'; readonly at: string; readonly failure: unknown }
   /** Somebody else changed the description itself: the item as it is. */
   | { readonly kind: 'theirs'; readonly current: WorkItem };
 
+const storedIn = ({
+  body,
+  bodyFormat,
+}: Pick<WorkItem, 'body' | 'bodyFormat'>): DescriptionText => ({
+  text: body,
+  format: bodyFormat,
+});
+
 /**
  * Sends a save until it lands. A write between that left the description alone (the person's own change of a field, or
- * another's) is no conflict for it: the save goes again against the item as it is, a few times at most.
+ * another's) is no conflict for it, nor is an earlier save of theirs whose answer was lost: the save goes again against the item
+ * as it is, a few times at most.
  */
 const sendDescription = async ({
   written,
@@ -38,6 +53,7 @@ const sendDescription = async ({
   here,
   write,
   read,
+  claim,
 }: {
   readonly written: DescriptionText;
   readonly against: string;
@@ -51,26 +67,33 @@ const sendDescription = async ({
   ) => Promise<{ readonly updatedAt: string }>;
   /** The item as it is now; `null` when it cannot be read. */
   readonly read: () => Promise<WorkItem | null>;
+  /** Whether the item holds a save of the person's whose answer was lost, which is theirs from here on. */
+  readonly claim: (current: WorkItem) => boolean;
 }): Promise<SaveOutcome> => {
   let expected = against;
+  let under = base;
+  let sent = false;
   const sending = (at: string): void => {
     // Its turn may come, or it may go again, after they left: it is never sent under whoever is here then.
     if (!here()) throw new Error('The person who wrote the description has left.');
     expected = at;
+    sent = true;
   };
   for (let attempt = 0; attempt < STALE_RETRIES; attempt += 1) {
+    sent = false;
     try {
       const answer = await write(expected, sending);
       return { kind: 'saved', at: answer.updatedAt };
     } catch (failure) {
       if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED')
-        return { kind: 'failed', at: expected, failure };
+        return { kind: 'failed', at: expected, failure, sent };
       const current = await read();
       if (current === null) return { kind: 'stale', at: expected, failure };
       // It landed before, though its answer was lost.
-      if (sameDescription({ text: current.body, format: current.bodyFormat }, written))
+      if (sameDescription(storedIn(current), written))
         return { kind: 'saved', at: current.updatedAt };
-      if (current.body !== base) return { kind: 'theirs', current };
+      if (claim(current)) under = current.body;
+      if (current.body !== under) return { kind: 'theirs', current };
       expected = current.updatedAt;
     }
   }
@@ -80,6 +103,8 @@ const sendDescription = async ({
 export interface DescriptionTools {
   /** The item as the panel shows it. */
   readonly item: Pick<WorkItem, 'updatedAt' | 'body' | 'bodyFormat'>;
+  /** The person who writes. */
+  readonly userId: string;
   /** Whether the page is still the writer's. */
   readonly here: () => boolean;
   readonly write: (
@@ -153,6 +178,25 @@ const isToBeReplaced = (text: UnsavedText, texts: readonly UnsavedText[]): boole
   kindOf(text) === 'setAside' &&
   texts.some((each) => kindOf(each) === 'field' && each.id !== text.id);
 
+/** The text the server holds that a chosen one is to be saved over, as the offer it becomes; `null` when it is somebody else's. */
+const offerOfStored = (
+  { over: written, against, base, theirs }: UnsavedText,
+  userId: string,
+): Pick<UnsavedText, 'written' | 'against' | 'base' | 'theirs' | 'state' | 'aside'> | null => {
+  if (written === null) return null;
+  // Shown as a change nobody is named for, it is still that. Any later one is a save of the person's own, in somebody else's
+  // words perhaps.
+  const isShown = theirs?.updatedBy === userId && sameDescription(storedIn(theirs), written);
+  return {
+    written,
+    against,
+    base,
+    theirs: isShown ? theirs : null,
+    state: 'offered',
+    aside: true,
+  };
+};
+
 let nextId = 1;
 let nextTurn = 1;
 
@@ -166,6 +210,16 @@ interface RecordChanges {
   readonly unqueue: (id: number) => void;
   /** The server has what was sent, as the item of time `at`: every text left is saved after the person's own write. */
   readonly landed: (sent: Sending, at: string) => void;
+  /**
+   * Remembers a save sent whose failure does not say whether it landed, once however often it is tried: the item it was sent
+   * against last had none of the tries before. One that did land leaves none before it to wonder about.
+   */
+  readonly answered: (written: DescriptionText, outcome: SaveOutcome) => void;
+  /**
+   * What an item read says of the saves that had no answer. One of them in it is the person's own: every text left is saved after
+   * it, and it is what gives way to a text they choose. An item changed since they were sent holds, or will hold, no other.
+   */
+  readonly claim: (item: Pick<WorkItem, 'updatedAt' | 'body' | 'bodyFormat'>) => boolean;
 }
 
 /** The record's own changes: each leaves every other text as it is. */
@@ -211,6 +265,32 @@ const changesOf = ({ read, set }: UnsavedStore): RecordChanges => {
         }),
       );
     },
+    answered: (written, outcome): void => {
+      const { unanswered } = read();
+      if (outcome.kind === 'saved') set({ unanswered: [] });
+      if (outcome.kind === 'failed' && outcome.sent && isUnconfirmedMutation(outcome.failure)) {
+        const others = unanswered.filter((each) => !sameDescription(each.written, written));
+        set({ unanswered: [...others, { written, against: outcome.at }] });
+      }
+    },
+    claim: ({ updatedAt: at, body, bodyFormat }): boolean => {
+      const { texts, unanswered } = read();
+      const stored = storedIn({ body, bodyFormat });
+      // One read before they were sent says nothing of them.
+      const settled = unanswered.filter(({ against }) => at > against);
+      if (settled.length === 0) return false;
+      const isOwn = settled.some(({ written }) => sameDescription(written, stored));
+      const next = { against: at, base: body, over: stored };
+      set({
+        unanswered: unanswered.filter((each) => !settled.includes(each)),
+        ...(isOwn && {
+          texts: texts.map((each) =>
+            each.landed || each.against > at ? each : { ...each, ...next },
+          ),
+        }),
+      });
+      return isOwn;
+    },
   };
 };
 
@@ -220,7 +300,7 @@ const settle = async (
   outcome: SaveOutcome,
   {
     store,
-    tools: { here, reread, say },
+    tools: { here, reread, say, userId },
     offer,
   }: {
     readonly store: UnsavedStore;
@@ -228,7 +308,8 @@ const settle = async (
     readonly offer: (id: number) => void;
   },
 ): Promise<void> => {
-  const { textOf, update, remove, unqueue, landed } = changesOf(store);
+  const { textOf, update, remove, unqueue, landed, answered } = changesOf(store);
+  answered(written, outcome);
   const text = textOf(id);
   // Set aside while its save was out, it is offered already.
   const offered = text?.state === 'offered';
@@ -247,7 +328,8 @@ const settle = async (
       theirs: current,
       against: current.updatedAt,
       base: current.body,
-      over: null,
+      // Written in another tab of theirs, perhaps: chosen over it, the text leaves it offered.
+      over: current.updatedBy === userId ? storedIn(current) : null,
     });
     if (here()) await reread();
     if (!offered) offer(id);
@@ -276,7 +358,7 @@ export const descriptionWriter = (
   tools: () => DescriptionTools,
 ): DescriptionWriter => {
   const { read, set } = store;
-  const { textOf, add, update, remove, unqueue } = changesOf(store);
+  const { textOf, add, update, remove, unqueue, claim } = changesOf(store);
   // What this opening of the panel sent: left again as it is, it is not sent again; a later opening tries anew.
   let tried: Sending | null = null;
 
@@ -312,6 +394,7 @@ export const descriptionWriter = (
       here: tools().here,
       write: (at, sending) => tools().write(next.written, at, sending),
       read: tools().read,
+      claim,
     });
     // Signed out meanwhile, what they wrote was forgotten: this save is nobody's any more.
     if (read().out?.turn !== turn) return;
@@ -364,14 +447,14 @@ export const descriptionWriter = (
       return field.id;
     }
     remove((each) => each.state === 'field');
-    const { over: written, against, base } = chosen;
-    if (written === null) return null;
-    const same = read().texts.find((each) => sameDescription(each.written, written));
+    const stored = offerOfStored(chosen, tools().userId);
+    if (stored === null) return null;
+    const same = read().texts.find((each) => sameDescription(each.written, stored.written));
     if (same !== undefined) {
       if (same.id !== chosen.id) update(same.id, { aside: true });
       return null;
     }
-    return add({ written, against, base, state: 'offered', aside: true });
+    return add(stored);
   };
 
   /** Into the field, and saved: it and what it takes the place of change places, so neither is written over by the other. */
@@ -426,7 +509,8 @@ export const descriptionWriter = (
     },
     readBack: (): void => {
       const { item } = tools();
-      const stored = { text: item.body, format: item.bodyFormat };
+      const stored = storedIn(item);
+      if (read().out === null) claim(item);
       const { out, texts } = read();
       // One read before the last write known of, their own or another's, says nothing of what the server holds since, nor does
       // any while a save is out.

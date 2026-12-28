@@ -30,6 +30,7 @@ const WALKS = 300;
 const PARTS = [0, 300, 600, 900, 1_200];
 const STEPS = 60;
 const USER = aSession().user.id;
+const SOMEBODY = '0190a000-0000-7000-8000-0000000000b2';
 const LONG = 'ğ'.repeat(WORK_ITEM_BODY_MAX);
 
 /** mulberry32: the same walk for the same seed. */
@@ -54,6 +55,8 @@ type Answer = 'ok' | 'stale' | 'lost' | 'refused' | 'refusedForGood';
 
 interface Offer {
   readonly text: string;
+  /** Whose change it is said to have given way to: nobody's, one the page cannot tell the writer of, or somebody else's. */
+  readonly gaveWayTo: 'own' | 'unknown' | 'theirs';
   /** `null` where the text can only be copied, which leaves it offered. */
   readonly use: (() => void) | null;
   readonly close: () => void;
@@ -87,7 +90,18 @@ const aPage = (): Page => {
   const store = unsavedDescriptionOf(client, { userId: USER, workspaceId: 'w', itemId: 'i' });
   let clock = 0;
   const at = (): string => new Date(Date.UTC(2026, 11, 24, 10, 0, 0, ++clock)).toISOString();
-  let held = { body: 'stored', bodyFormat: 'markdown', updatedAt: at() } as WorkItem;
+  let held = {
+    body: 'stored',
+    bodyFormat: 'markdown',
+    updatedAt: at(),
+    updatedBy: SOMEBODY,
+  } as WorkItem;
+  /** What the server holds by a save of this page whose answer was lost, until it is written over. */
+  let unanswered: string | null = null;
+  /** Whether it holds what the person wrote in another tab, and nobody has changed the item since. */
+  let fromOtherTab = false;
+  /** The last description somebody else wrote. */
+  let lastOfTheirs = held.body;
   /** Every word the server has ever held. */
   const landed = new Set<string>();
   /** The words of the text the person chose last, until they do something else with it; and the writes that broke the rule. */
@@ -97,10 +111,7 @@ const aPage = (): Page => {
   let outAtChoice: number | undefined;
   /** The words that gave way to a chosen text: what the server once held is not enough for them. */
   const gaveWay = new Set<string>();
-  /**
-   * Words the item holds, or held, without the page knowing of a save of theirs: its answer was lost, somebody
-   * else wrote the same, or wrote over it.
-   */
+  /** Words the item holds, or held, without the page knowing of a save of theirs: somebody else wrote the same, or over it. */
   const unclaimed = new Set<string>();
   let swaps = 0;
   let overOwn = 0;
@@ -147,6 +158,7 @@ const aPage = (): Page => {
   };
   const tools = (): DescriptionTools => ({
     item,
+    userId: USER,
     here: () => here,
     write: async ({ text, format }, against, sending): Promise<WorkItem> => {
       sending(against);
@@ -157,7 +169,7 @@ const aPage = (): Page => {
       if (answer === 'refused') throw new TypeError('Failed to fetch');
       if (answer === 'refusedForGood') throw new ApiError(403, 'FORBIDDEN', 'not yours to change');
       // Somebody's change of another field lands just before.
-      if (answer === 'stale') held = { ...held, updatedAt: at() };
+      if (answer === 'stale') otherField();
       if (against !== held.updatedAt) throw new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
       const isAfterChoice = store.read().out?.turn !== outAtChoice;
       // Their own save, gone from the server by their choice of another text, is one of the offers.
@@ -168,11 +180,12 @@ const aPage = (): Page => {
         for (const each of wordsIn(held.body)) gaveWay.add(each);
       }
       own = true;
-      held = { ...held, body: text, bodyFormat: format, updatedAt: at() };
+      held = { ...held, body: text, bodyFormat: format, updatedAt: at(), updatedBy: USER };
+      fromOtherTab = false;
+      unanswered = answer === 'lost' ? text : null;
       if (isAfterChoice && chosen.some((each) => !wordsIn(text).includes(each)))
         over.push(`"${wordsIn(text).join(' ')}" over "${chosen.join(' ')}"`);
       for (const each of wordsIn(text)) landed.add(each);
-      if (answer === 'lost') for (const each of wordsIn(text)) unclaimed.add(each);
       if (answer === 'lost') throw new TypeError('Failed to fetch');
       return held;
     },
@@ -184,13 +197,23 @@ const aPage = (): Page => {
       return Promise.resolve();
     },
     say: {
-      offer: ({ id, written }, use, close): void => {
-        offers.set(id, { text: written.text, use, close });
+      offer: ({ id, written, theirs, aside }, use, close): void => {
+        const whose = theirs?.updatedBy === USER ? 'unknown' : 'theirs';
+        offers.set(id, {
+          text: written.text,
+          gaveWayTo: theirs === null ? 'own' : whose,
+          use,
+          close,
+        });
+        if (theirs?.body === unanswered)
+          over.push(`"${unanswered}" said to be a change of somebody's`);
+        if (aside && theirs?.updatedBy === SOMEBODY && theirs.body === written.text)
+          over.push(`"${written.text}" said to have given way to itself`);
         // Refused since it was chosen, as far as they had written it by then: it is one of the offers again.
         if (chosen.every((each) => wordsIn(written.text).includes(each))) chosen = [];
       },
       refused: ({ id, written }, close): void => {
-        offers.set(id, { text: written.text, use: null, close });
+        offers.set(id, { text: written.text, gaveWayTo: 'own', use: null, close });
         chosen = [];
       },
       tooLong: said,
@@ -212,13 +235,31 @@ const aPage = (): Page => {
   };
   const anOffer = (random: () => number): [number, Offer] | undefined =>
     [...offers][Math.floor(random() * offers.size)];
+  /** Somebody's change of another field: whose the description is cannot be told from the item after it. */
+  const otherField = (): void => {
+    if (fromOtherTab) for (const each of wordsIn(held.body)) unclaimed.add(each);
+    fromOtherTab = false;
+    held = { ...held, updatedAt: at(), updatedBy: SOMEBODY };
+  };
   const theirs = (body = `theirs ${String(clock)}`): void => {
     // What they wrote over is theirs to have taken: the person's choice ends with it.
     for (const each of [...wordsIn(held.body), ...wordsIn(body)]) unclaimed.add(each);
     chosen = [];
     own = false;
-    held = { ...held, body, bodyFormat: 'markdown', updatedAt: at() };
+    held = { ...held, body, bodyFormat: 'markdown', updatedAt: at(), updatedBy: SOMEBODY };
+    fromOtherTab = false;
+    unanswered = null;
+    lastOfTheirs = body;
     for (const each of wordsIn(body)) landed.add(each);
+  };
+  /** The person's own save from another tab, which this page is not told of. */
+  const otherTab = (): void => {
+    word += 1;
+    theirs(`tab w${String(word)}`);
+    unclaimed.delete(`w${String(word)}`);
+    held = { ...held, updatedBy: USER };
+    own = true;
+    fromOtherTab = true;
   };
   const steps: Readonly<Record<string, (random: () => number) => void>> = {
     write: () => {
@@ -226,6 +267,15 @@ const aPage = (): Page => {
       const before = fieldText(store.read())?.written.text ?? item.body;
       panel?.change({ text: `${before} w${String(word)}`, format: 'markdown' });
       if (panel === null) dropped.add(`w${String(word)}`);
+    },
+    /** What was in the field given up for the words somebody else wrote last. */
+    writeTheirWords: () => {
+      if (panel === null) return;
+      drop(field());
+      chosen = [];
+      // Written again, words taken back before are wanted again.
+      takenBack.delete(lastOfTheirs);
+      panel.change({ text: lastOfTheirs, format: 'markdown' });
     },
     writeTooLong: () => {
       const before = fieldText(store.read())?.written.text;
@@ -339,6 +389,8 @@ const aPage = (): Page => {
     theirs: () => {
       theirs();
     },
+    otherTab,
+    otherField,
     /** Somebody else writes just what is in the field, or in an offer. */
     theirsTheSame: (random) => {
       const same = random() < 0.5 ? field() : anOffer(random)?.[1].text;
@@ -428,8 +480,17 @@ const OFTEN = [
 const CHOOSING = [
   ...['conflict', 'conflict', 'open', 'signedInAgain', 'readableAgain'],
   ...['writeAndLeave', 'writeAndLeave', 'writeAndLeave', 'writeAndLeave', 'write', 'write'],
-  ...['useMine', 'useMine', 'useMine', 'useMine', 'useMine', 'useMine'],
-  ...['answerOk', 'answerOk', 'answerOk', 'answerOk', 'answerOk', 'answerOk'],
+  ...['useMine', 'useMine', 'useMine', 'useMine', 'useMine', 'useMine', 'useMine', 'useMine'],
+  ...[
+    'answerOk',
+    'answerOk',
+    'answerOk',
+    'answerOk',
+    'answerOk',
+    'answerOk',
+    'answerOk',
+    'answerOk',
+  ],
   ...['askOldRead', 'askOldRead', 'oldReadComes', 'oldReadComes'],
   ...['writeBack', 'writeBack', 'writeBack'],
 ];
@@ -496,6 +557,140 @@ describe('a description’s texts, in any order of what can happen (#2490)', () 
     expect(page.waiting).toHaveLength(0);
     expect(page.body()).toBe('stored w1');
     page.end();
+  });
+
+  /** A page after these steps, each taken to its end; the first offer is the one chosen. */
+  const pageAfter = async (...names: readonly string[]): Promise<Page> => {
+    const page = aPage();
+    for (const name of names) {
+      page.steps[name]?.(() => 0);
+      await turns();
+    }
+    return page;
+  };
+  const offered = (page: Page): (readonly [string, Offer['gaveWayTo']])[] =>
+    [...page.offers.values()].map(({ text, gaveWayTo }) => [text, gaveWayTo]);
+  /** One text offered, over somebody else's; the field is the item's again. */
+  const ONE_OFFERED = ['conflict', 'answerOk'];
+
+  test('a save that landed with its answer lost is the person’s own: Use mine goes over it, and it stays offered (#2589)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerLost', 'useMine');
+    const own = page.body();
+    expect(own).toEndWith(' w2');
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    // Refused as stale, it goes again over their own at once: nobody is asked about it.
+    expect(page.waiting).toHaveLength(1);
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[own, 'own']]);
+    page.end();
+  });
+
+  test('so it is when the item was read back before Use mine was pressed (#2589)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerLost', 'read');
+    const own = page.body();
+    expect(offered(page)).toEqual([['stored w1', 'theirs']]);
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[own, 'own']]);
+    page.end();
+  });
+
+  test('written further after the lost answer, the text goes over what landed of it, and nobody is asked (#2589)', async () => {
+    const page = await pageAfter('writeAndLeave', 'answerLost', 'otherField', 'writeAndLeave');
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1 w2');
+    expect(offered(page)).toEqual([]);
+    page.end();
+  });
+
+  test('a save that never landed is offered as it gives way to the chosen one (#2589)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerRefused');
+    const [theirs] = [page.body()];
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[`${theirs} w2`, 'own']]);
+    page.end();
+  });
+
+  test('somebody else’s change after the lost answer is theirs, and both texts of the person are offered (#2589)', async () => {
+    const page = await pageAfter(
+      ...ONE_OFFERED,
+      'writeAndLeave',
+      'answerLost',
+      'theirs',
+      'useMine',
+    );
+    const theirs = page.body();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe(theirs);
+    expect(offered(page).map(([text]) => text)).toHaveLength(2);
+    expect(offered(page)).toContainEqual(['stored w1', 'theirs']);
+    page.end();
+  });
+
+  test('what the person wrote in another tab is said to be nobody’s, and stays offered after Use mine (#2589)', async () => {
+    const page = await pageAfter('write', 'otherTab', 'leave', 'answerOk');
+    const other = page.body();
+    expect(offered(page)).toEqual([['stored w1', 'unknown']]);
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page).map(([text]) => text)).toEqual([other]);
+    page.end();
+  });
+
+  test('somebody’s words the person saved again themselves are not offered as that one’s change (#2589)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerOk');
+    const theirs = page.body().replace(/ w2$/, '');
+    for (const name of ['writeTheirWords', 'leave', 'answerOk', 'useMine', 'answerOk']) {
+      page.steps[name]?.(() => 0);
+      await turns();
+    }
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[theirs, 'own']]);
+    page.end();
+  });
+
+  test('a text tried again and again with no answer is remembered once, as last sent (#2589)', async () => {
+    const page = await pageAfter('write', 'save', 'answerRefused', 'save', 'answerRefused');
+    const [first, ...more] = page.store.read().unanswered;
+    expect(more).toEqual([]);
+    for (const name of ['otherField', 'save', 'answerStale', 'answerRefused']) {
+      page.steps[name]?.(() => 0);
+      await turns();
+    }
+    const [last, ...others] = page.store.read().unanswered;
+    expect(others).toEqual([]);
+    expect(last?.written).toEqual(first?.written);
+    expect((last?.against ?? '') > (first?.against ?? '')).toBe(true);
+    page.end();
+  });
+
+  test('a save that never left the page, the session over, is not remembered as one that may have landed (#2589)', async () => {
+    const page = await pageAfter('sessionOver', 'writeAndLeave');
+    expect(page.waiting).toHaveLength(0);
+    expect(page.store.read().unanswered).toEqual([]);
+    page.end();
+    // Nor is one refused as stale whose second sending the session's end kept back: the server has said no to the first.
+    const again = await pageAfter('writeAndLeave', 'otherField', 'sessionOver', 'answerOk');
+    expect(again.store.read().out).toBeNull();
+    expect(again.store.read().unanswered).toEqual([]);
+    again.end();
   });
 
   test.each(PARTS)(

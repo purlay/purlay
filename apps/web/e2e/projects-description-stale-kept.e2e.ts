@@ -417,6 +417,81 @@ test('a description refused for good is still offered once the right is back and
   await expect(kept.getByRole('button', { name: 'Copy it' })).toBeVisible();
 });
 
+test('a save the server took, its answer lost, is the person’s own: Use mine goes over it, and it is what is offered', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { panel, description, offer, stored, giveWay } = await openForConflict(page, {
+    api,
+    signIn,
+    tenant,
+  });
+  await giveWay('onların sözü');
+  await page.route(
+    '**/work-items/*',
+    async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback();
+        return;
+      }
+      await route.fetch();
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+  await writeOn(page, description, ' ve benim');
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(stored).toBe('onların sözü ve benim');
+  await expect(page.getByText('The change was not saved.')).toBeVisible();
+
+  await offer.getByRole('button', { name: 'Use mine' }).click();
+  await expect.poll(stored).toBe(MINE);
+  await expect(description).toHaveText(MINE);
+  await expect(offer).toHaveCount(1);
+  await expect(offer).toContainText('Your other text for the description is kept here.');
+  await expect(offer).toContainText('“onların sözü ve benim”');
+});
+
+test('what the person saved in another tab is named as nobody’s, and stays offered once they use theirs', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const { panel, description, offer, stored } = await openForConflict(page, {
+    api,
+    signIn,
+    tenant,
+  });
+  await description.click();
+  await expect(description).toHaveAttribute('contenteditable', 'true');
+  await page.keyboard.type(MINE);
+  const release = await holdSaves(page);
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  const item = new URL(page.url()).searchParams.get('item') ?? '';
+  await api('dogancan').patch(`/api/workspaces/${tenant.workspaceId}/work-items/${item}`, {
+    body: 'öteki sekmeden',
+    bodyFormat: 'markdown',
+  });
+  release();
+  await expect(offer).toContainText(
+    'The description changed while you were editing. Showing the latest.',
+  );
+  await expect(description).toHaveText('öteki sekmeden');
+
+  await offer.getByRole('button', { name: 'Use mine' }).click();
+  await expect.poll(stored).toBe(MINE);
+  await expect(offer).toHaveCount(0);
+  const before = page
+    .locator('[data-work-toasts] > div')
+    .filter({ hasText: 'The description from before yours is kept here.' });
+  await expect(before).toContainText('“öteki sekmeden”');
+  await before.getByRole('button', { name: 'Use this one' }).click();
+  await expect.poll(stored).toBe('öteki sekmeden');
+});
+
 test('a save that landed while the panel was shut is what the item opens on, before it is read again', async ({
   page,
   signIn,

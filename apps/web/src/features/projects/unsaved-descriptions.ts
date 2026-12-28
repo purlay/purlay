@@ -26,7 +26,10 @@ export interface UnsavedText {
   readonly aside: boolean;
   /** Its save was refused for good, the item no longer the person's to change: it can only be copied (#2554). */
   readonly refused: boolean;
-  /** The item with the description it gave way to, for saying whose; `null` when that was the person's own. */
+  /**
+   * The item with the description it gave way to, for saying whose; `null` when that was the person's own. The item says who
+   * changed it last, not who wrote its description: last changed by the person themselves, it names nobody.
+   */
   readonly theirs: WorkItem | null;
   /** The server has it, and the field shows it until the item is read back. */
   readonly landed: boolean;
@@ -40,15 +43,23 @@ export interface Sending {
   readonly replaces: readonly number[];
 }
 
+/** A text whose save had no answer, and the item's time it was sent against: the server may hold it (#2589). */
+interface Unanswered {
+  readonly written: DescriptionText;
+  readonly against: string;
+}
+
 export interface Unsaved {
   readonly texts: readonly UnsavedText[];
+  /** Kept until an item read, or the answer to a later save, tells which of them landed. */
+  readonly unanswered: readonly Unanswered[];
   /** The one save on its way, numbered so that its answer knows its own. */
   readonly out: (Sending & { readonly turn: number }) | null;
   /** What goes after it, the latest asked for last; one a text. */
   readonly queue: readonly Sending[];
 }
 
-const NOTHING: Unsaved = { texts: [], out: null, queue: [] };
+const NOTHING: Unsaved = { texts: [], unanswered: [], out: null, queue: [] };
 
 interface Entry {
   readonly unsaved: Unsaved;
@@ -99,7 +110,7 @@ export const unsavedDescriptionOf = (
     set: (change): void => {
       const entry = entries.get(key);
       const unsaved = { ...read(), ...change };
-      if (unsaved.texts.length === 0 && unsaved.out === null) {
+      if (unsaved.texts.length === 0 && unsaved.unanswered.length === 0 && unsaved.out === null) {
         forget(key);
         return;
       }

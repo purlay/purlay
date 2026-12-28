@@ -56,6 +56,7 @@ export const useDescriptionDraft = ({
   const say = useDescriptionToasts({ item, itemKey, people, store });
   const tools: DescriptionTools = {
     item,
+    userId,
     here: () => isPersonHere(client, userId),
     // In its turn among the person's other writes of the item, and one of them (#1992).
     write: ({ text, format }, against, sending) =>

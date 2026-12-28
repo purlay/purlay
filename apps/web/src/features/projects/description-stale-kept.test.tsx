@@ -67,8 +67,8 @@ const sessionOf = (who: Person): MeResponse => {
   };
 };
 
-/** What the server does with a write: takes it, refuses it as stale (the item having moved on), leaves it unanswered, takes it and its answer is lost, or refuses it for good. */
-type Mood = 'takes' | 'stale' | 'silent' | 'lost' | 'forbidden';
+/** What the server does with a write: takes it, refuses it as stale (the item having moved on), leaves it unanswered, takes it and its answer is lost, is not reached at all, or refuses it for good. */
+type Mood = 'takes' | 'stale' | 'silent' | 'lost' | 'unreached' | 'forbidden';
 
 /** The project's items as a server holds them, one mood for every write; whoever wrote, no write is over an unseen one. */
 const aServer = (): {
@@ -86,6 +86,8 @@ const aServer = (): {
   readonly sent: string[];
   readonly bodyOf: (itemId: string) => string;
   readonly theirs: (itemId: string, body: string) => void;
+  /** The signed-in person's own save from another tab. */
+  readonly otherTab: (itemId: string, body: string) => void;
   /** Somebody's change of another field of the item. */
   readonly otherField: (itemId: string) => void;
   /** Answers the writes left unanswered, in the mood of now. */
@@ -135,11 +137,16 @@ const aServer = (): {
         await new Promise<void>((resolve) => {
           waiting.push(resolve);
         });
+      if (server.mood === 'unreached') throw new TypeError('Failed to fetch');
       if (server.mood === 'forbidden') throw new ApiError(403, 'FORBIDDEN', 'Not yours.');
       // Somebody's change of another field lands just before: the item has moved on, its description untouched.
       if (server.mood === 'stale') move(itemId, {});
       if (expectedUpdatedAt !== held(itemId).updatedAt) throw refused();
-      const taken = { ...move(itemId, { body: change.body ?? '' }), previousUpdatedBy: null };
+      const updatedBy = sessionOf(server.who).user.id;
+      const taken = {
+        ...move(itemId, { body: change.body ?? '', updatedBy }),
+        previousUpdatedBy: null,
+      };
       if (server.mood === 'lost') throw new TypeError('Failed to fetch');
       return taken;
     },
@@ -164,10 +171,13 @@ const aServer = (): {
     sent: [],
     bodyOf: (itemId) => held(itemId).body,
     theirs: (itemId, body): void => {
-      move(itemId, { body });
+      move(itemId, { body, updatedBy: sessionOf('mehmet').user.id });
+    },
+    otherTab: (itemId, body): void => {
+      move(itemId, { body, updatedBy: sessionOf('ayse').user.id });
     },
     otherField: (itemId): void => {
-      move(itemId, {});
+      move(itemId, { updatedBy: sessionOf('mehmet').user.id });
     },
     answer: async (): Promise<void> => {
       for (const go of waiting.splice(0)) go();
@@ -202,7 +212,14 @@ const SignOut = (): React.JSX.Element => {
   );
 };
 
-const open = async (api: Api, itemId: string): Promise<Opened> => {
+/** What the panel's fields are called. */
+const NAMES = {
+  en: { description: 'Description', title: 'Title' },
+  tr: { description: 'Açıklama', title: 'Başlık' },
+} as const;
+type Language = keyof typeof NAMES;
+
+const open = async (api: Api, itemId: string, locale: Language = 'en'): Promise<Opened> => {
   await Promise.all([import('./project-screen'), import('./opened-item'), import('./item-route')]);
   const view = await renderApp(
     <>
@@ -210,13 +227,14 @@ const open = async (api: Api, itemId: string): Promise<Opened> => {
       <Toaster dismissLabel="Close" />
       <SignOut />
     </>,
-    { path: itemPath(itemId), api },
+    { path: itemPath(itemId), api, locale },
   );
-  return await opened(view);
+  return await opened(view, locale);
 };
 
 /** The panel as it stands on the page, its description ready to be written in. */
-const opened = async (view: Opened['view']): Promise<Opened> => {
+const opened = async (view: Opened['view'], locale: Language = 'en'): Promise<Opened> => {
+  const names = NAMES[locale];
   await settle();
   // The panel's code may land after the turns `settle` waits, on a cold run (#1707).
   const panel = await waitFor(() =>
@@ -225,14 +243,14 @@ const opened = async (view: Opened['view']): Promise<Opened> => {
   const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
   if (standIn !== null) fireEvent.focus(standIn);
   const field = (): HTMLTextAreaElement =>
-    must(panel.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]'));
+    must(panel.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${names.description}"]`));
   await waitFor(field);
   return {
     view,
     panel,
     field,
     moveOn: async (): Promise<void> => {
-      await person().click(within(panel).getByRole('textbox', { name: 'Title' }));
+      await person().click(within(panel).getByRole('textbox', { name: names.title }));
       await settle();
       await settle();
     },
@@ -793,13 +811,13 @@ describe('a session that ends by itself, and the same person signing in again on
   });
 });
 
-/** The offers of Use mine standing, each as the toast says it. */
 /** One taken away is drawn on while it leaves, and is not offered any more. */
 const isStanding = (part: Element): boolean => part.closest('.animate-work-toast-out') === null;
 
-const offersIn = (view: Opened['view']): string[] =>
+/** The offers standing under a button of that name, each as the toast says it. */
+const offersIn = (view: Opened['view'], button = 'Use mine'): string[] =>
   view
-    .queryAllByRole('button', { name: 'Use mine' })
+    .queryAllByRole('button', { name: button })
     .filter(isStanding)
     .map((button) => button.closest('[data-toast]')?.textContent ?? '');
 
@@ -898,6 +916,98 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     expect(offersIn(again.view)).toEqual([]);
     await done(server, again);
   });
+
+  test('a text that landed with its answer lost is their own: Use mine goes over it, and it is what is offered (#2589)', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    await person().type(first.field(), ' başka');
+    server.mood = 'lost';
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe(`${THEIRS} başka`);
+    server.mood = 'takes';
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    expect(first.field().value).toBe(STORED + MINE);
+    const [offer, ...more] = offersIn(first.view);
+    expect(more).toEqual([]);
+    expect(offer).toContain('Your other text for the description is kept here.');
+    expect(offer).toContain(`“${THEIRS} başka”`);
+    await done(server, first);
+  });
+
+  test('a text that never reached the server stays in the field, and saves once it is reached (#2589)', async () => {
+    const server = aServer();
+    server.mood = 'unreached';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    await first.moveOn();
+    await act(async () => {
+      await first.view.world.client.invalidateQueries();
+    });
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED);
+    expect(first.field().value).toBe(STORED + MINE);
+    expect(offersIn(first.view)).toEqual([]);
+    server.mood = 'takes';
+    await person().click(within(first.panel).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    await done(server, first);
+  });
+
+  test('what they saved in another tab is nobody’s change by name, and stays offered once theirs is used (#2589)', async () => {
+    const server = aServer();
+    server.mood = 'takes';
+    const first = await open(server.api, id(6));
+    await person().type(first.field(), MINE);
+    server.otherTab(id(6), 'öteki sekmeden');
+    await first.moveOn();
+    expect(server.bodyOf(id(6))).toBe('öteki sekmeden');
+    const [asked] = offersIn(first.view);
+    expect(asked).toContain('The description changed while you were editing. Showing the latest.');
+    expect(asked).not.toContain(sessionOf('ayse').user.displayName);
+    fireEvent.click(first.view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(server.bodyOf(id(6))).toBe(STORED + MINE);
+    const [offer, ...more] = offersIn(first.view, 'Use this one');
+    expect(more).toEqual([]);
+    expect(offer).toContain('The description from before yours is kept here.');
+    expect(offer).toContain('“öteki sekmeden”');
+    await done(server, first);
+  });
+
+  test.each([
+    { locale: 'en', mine: 'Use mine', before: 'Use this one' },
+    { locale: 'tr', mine: 'Benimkini kullan', before: 'Bunu kullan' },
+  ] as const)(
+    'the one from before theirs is brought back by "$before", and theirs is "$mine" again (#2589)',
+    async ({ locale, mine, before }) => {
+      const server = aServer();
+      server.mood = 'takes';
+      const first = await open(server.api, id(6), locale);
+      const press = async (name: string): Promise<void> => {
+        fireEvent.click(first.view.getByRole('button', { name }));
+        await settle();
+      };
+      await person().type(first.field(), MINE);
+      server.otherTab(id(6), 'öteki sekmeden');
+      await first.moveOn();
+      expect(
+        [offersIn(first.view, mine), offersIn(first.view, before)].map((all) => all.length),
+      ).toEqual([1, 0]);
+      await press(mine);
+      expect(
+        [offersIn(first.view, mine), offersIn(first.view, before)].map((all) => all.length),
+      ).toEqual([0, 1]);
+      await press(before);
+      expect(first.field().value).toBe('öteki sekmeden');
+      expect(server.bodyOf(id(6))).toBe('öteki sekmeden');
+      expect(offersIn(first.view, mine).join()).toContain(MINE.trim());
+      await done(server, first);
+    },
+  );
 
   test('each offer names its item', async () => {
     const server = aServer();

@@ -124,6 +124,15 @@ trusts it with `ignoreHTTPSErrors`, and the test process's own requests trust th
 `NODE_EXTRA_CA_CERTS`; certificate validation is never turned off. The API behind the front stays on http. The product
 is unchanged.
 
+### Diagnosing a page that crashes
+
+A dead page looks alive first. The runner writes the core of its process before the browser hears of the end: pages ended by a
+signal in CI's container were said to have crashed 14 to 25 seconds later, and after 0.1 seconds with cores turned off
+(2026-12-28). So "Target crashed" (#2162) comes long after the cause, and the steps between only met a page that no longer
+answered. When a WebKit leg fails, its step "what ended the browser's processes" prints the signal, its time and the stack of
+each process that died, and what the kernel ended for want of memory. Take that time to the trace. `webkit-processes.txt` in the
+report has the memory and the largest processes every ten seconds.
+
 ### Diagnosing a document navigation that stalls
 
 The known cause is the engine's: with `Cross-Origin-Opener-Policy: same-origin` on the document, WebKit sometimes cancels a
@@ -143,13 +152,16 @@ the browser trace shows whether those headers reached WebKit. If there is no `re
 the matching time window, the request did not reach the front's HTTP handler.
 
 In the six failures of 16 to 23 December 2026 whose reports were read, the front had received the request and passed a whole
-200 answer to its server within 3 ms, on a connection new to that page, and the trace shows no answer. So on Linux the first
-document followed by nothing on its connection for ten seconds also leaves one `unanswered` receipt a run: `bodyBytes`, the size of the page
+200 answer to its server within 3 ms, on a connection new to that page, and the trace shows no answer. So on Linux a
+document followed by nothing on its connection for ten seconds also leaves an `unanswered` receipt: `bodyBytes`, the size of the page
 without headers or TLS, and both ends of its connection as `ss` counts them. Read it so:
 
 - `front.counters.bytes_sent` below `bodyBytes`: the answer never left the front, so the fault is in its server (Bun).
 - `browser.unread` above 0: the bytes arrived and WebKit's network process has not read them.
 - All sent and acknowledged, and `browser.unread` 0: WebKit read the answer and did not go on.
+
+A receipt alone is no fault: a page closed as it opened left one in 2 of 6,000 openings. Compare its `pathHash` and time with the
+failed request.
 
 To capture the same log locally, set `PURLAY_E2E_NAVIGATION_LOG` to an output path when running the
 WebKit project. Each front startup starts a fresh log.

@@ -36,7 +36,7 @@ export interface FrontOptions {
   readonly documentLog?: (event: DocumentEvent) => void;
   /**
    * Reads both ends of the connection a browser holds at a port. With `documentLog`, the first document answered and followed
-   * by nothing has them written, once a run: the answer left the front, so they say how far it got (#1368).
+   * by nothing has them written: the answer left the front, so they say how far it got (#1368).
    */
   readonly connectionEnds?: (browserPort: number) => Promise<ConnectionEnds | null>;
   /** How long an answered document may be followed by nothing before its connection is read (`SILENT_MS` where absent). */
@@ -246,16 +246,13 @@ const watchSilence = (
   readonly answered: (document: AnsweredDocument) => void;
 } => {
   const waiting = new Map<AnsweredDocument, ReturnType<typeof setTimeout>>();
-  let written = false;
   const readConnection = async (document: AnsweredDocument): Promise<void> => {
     waiting.delete(document);
     const { receipt, bodyBytes } = document;
-    if (written || receipt.port === null) return;
-    // Taken before the wait, so two silent documents never leave two receipts, and given back when there was nothing to read.
-    written = true;
+    if (receipt.port === null) return;
     const ends = await readEnds(receipt.port);
-    if (ends === null) written = false;
-    else documentLog({ ...receipt, stage: 'unanswered', at: Date.now(), bodyBytes, ends });
+    if (ends !== null)
+      documentLog({ ...receipt, stage: 'unanswered', at: Date.now(), bodyBytes, ends });
   };
   return {
     heard: (port): void => {
@@ -266,7 +263,6 @@ const watchSilence = (
       }
     },
     answered: (document): void => {
-      if (written) return;
       const timer = setTimeout(() => void readConnection(document), silentMs);
       timer.unref();
       waiting.set(document, timer);

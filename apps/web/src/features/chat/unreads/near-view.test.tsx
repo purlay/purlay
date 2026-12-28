@@ -13,6 +13,11 @@ import { renderApp } from '../../../testing/render';
 
 installDom();
 
+// The one rule of the stylesheet this turns on: which box scrolls.
+const sheet = document.createElement('style');
+sheet.textContent = '.overflow-y-auto { overflow-y: auto }';
+document.head.append(sheet);
+
 let cards: InView | null = null;
 afterEach(() => {
   cards?.restore();
@@ -30,6 +35,7 @@ const waiting = (n: number, unread = 2): Channel =>
 const open = async (
   count: number,
   near: number,
+  observes = true,
 ): Promise<{
   readonly view: Awaited<ReturnType<typeof renderApp>>;
   readonly asked: readonly string[];
@@ -43,6 +49,7 @@ const open = async (
     nearNames.has(element.querySelector('h2')?.textContent ?? ''),
   );
   cards = inView;
+  if (!observes) Reflect.deleteProperty(globalThis, 'IntersectionObserver');
   let channels = Array.from({ length: count }, (_, index) => waiting(index + 1));
   const asked: string[] = [];
   const view = await renderApp(<Outlet />, {
@@ -80,6 +87,23 @@ const open = async (
   };
 };
 
+test('a card’s head is as tall before its Mark read comes as with it', async () => {
+  const { card } = await open(3, 1);
+  const head = (n: number): Element | null | undefined =>
+    card(n).querySelector('h2')?.parentElement;
+  expect(within(card(1)).getByRole('button', { name: 'Mark read' })).toBeDefined();
+  expect(within(card(3)).queryByRole('button')).toBeNull();
+  // As tall as a button is (`ui/button.tsx`), with a mouse and under a finger.
+  for (const n of [1, 3])
+    for (const tall of ['min-h-control', 'max-narrow:min-h-touch'])
+      expect(head(n)?.classList.contains(tall)).toBe(true);
+});
+
+test('a browser that cannot say what is in view has every channel asked for', async () => {
+  const { asked } = await open(30, 0, false);
+  expect(asked).toHaveLength(30);
+});
+
 describe('the channels asked for', () => {
   test('are those near what is in view, however many wait; every one has its name and count', async () => {
     const { view, asked, card, made } = await open(300, 3);
@@ -90,6 +114,13 @@ describe('the channels asked for', () => {
     expect(within(card(300)).queryByText('Loading what is new')).toBeNull();
     // The margin counts only on the box that scrolls.
     expect(made[0]?.rootMargin).toBe('50% 0px');
+    const root = made[0]?.root;
+    if (!(root instanceof HTMLElement)) throw new Error('measured against the window');
+    expect(root.contains(card(1))).toBe(true);
+    expect(getComputedStyle(root).overflowY).toBe('auto');
+    // What a screen reader finds in the card that waits is said to wait, not an empty row.
+    expect(within(card(300)).getByRole('listitem').textContent).toBe('Not loaded yet');
+    expect(within(card(1)).queryByText('Not loaded yet')).toBeNull();
   });
 
   test('are asked for once each, as they come near', async () => {

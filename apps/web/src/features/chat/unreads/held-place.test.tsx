@@ -21,7 +21,9 @@ const Cards = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Elem
       <div ref={useHeldPlace()}>
         <ul>
           {lines.map((line) => (
-            <li key={line}>{line}</li>
+            <li key={line} tabIndex={-1}>
+              {line}
+            </li>
           ))}
         </ul>
       </div>
@@ -63,6 +65,7 @@ const pageOf = (
   const view = render(<Page lines={lines} />);
   const box = view.getByTestId('box');
   // Lines of one height, one under the other: what a browser lays out.
+  box.getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 300, 3 * LINE);
   const lay = (): void => {
     [...box.querySelectorAll('li')].forEach((line, index) => {
       line.getBoundingClientRect = (): DOMRect =>
@@ -136,7 +139,12 @@ describe('the line a person reads', () => {
   });
 
   test('is the browser’s to hold where it can, and is let go with the screen', () => {
-    expect(pageOf(['a', 'b'], { anchors: true }).watched()).toBe(0);
+    const left = pageOf(['a', 'b', 'c', 'd'], { anchors: true });
+    left.scroll(150);
+    left.draw(['a', 'a2', 'b', 'c', 'd']);
+    left.laidOut();
+    expect(left.box.scrollTop).toBe(150);
+    expect(left.box.style.overflowAnchor).not.toBe('none');
     cleanup();
     const page = pageOf(['a', 'b']);
     expect(page.watched()).toBe(1);
@@ -151,5 +159,55 @@ describe('the line a person reads', () => {
       </div>
     );
     expect(pageOf(['a'], { under: Still }).watched()).toBe(0);
+  });
+});
+
+describe.each([true, false])('what has the focus, in a browser that anchors: %p', (anchors) => {
+  const focus = (page: ReturnType<typeof pageOf>, line: string): HTMLElement => {
+    const found = [...page.box.querySelectorAll('li')].find((each) => each.textContent === line);
+    if (found === undefined) throw new Error(`no line ${line}`);
+    found.focus();
+    return found;
+  };
+
+  test('stays where it is while lines above it come, in view too, and the browser holds nothing meanwhile', () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e'], { anchors });
+    page.scroll(150);
+    const line = focus(page, 'd');
+    const before = line.getBoundingClientRect().top;
+    expect(page.box.style.overflowAnchor).toBe('none');
+    // Between the first line in view and the focus: holding that line would push the focus down.
+    page.draw(['a', 'b', 'c', 'c2', 'c3', 'c4', 'd', 'e']);
+    page.laidOut();
+    expect(line.getBoundingClientRect().top).toBe(before);
+    expect(page.box.scrollTop).toBe(450);
+  });
+
+  test('is held at the very top too', () => {
+    const page = pageOf(['a', 'b', 'c'], { anchors });
+    page.scroll(0);
+    const line = focus(page, 'b');
+    page.draw(['new', 'a', 'b', 'c']);
+    page.laidOut();
+    expect(line.getBoundingClientRect().top).toBe(LINE);
+  });
+
+  test('scrolled out of view by the person, no longer decides', () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f'], { anchors });
+    page.scroll(0);
+    focus(page, 'a');
+    page.scroll(250);
+    expect(page.box.style.overflowAnchor).not.toBe('none');
+    page.draw(['a', 'b', 'c', 'c2', 'd', 'e', 'f']);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(250);
+  });
+
+  test('lets the browser hold again once the screen is left', () => {
+    const page = pageOf(['a', 'b'], { anchors });
+    focus(page, 'a');
+    page.leave();
+    expect(page.box.style.overflowAnchor).not.toBe('none');
+    expect(page.watched()).toBe(0);
   });
 });

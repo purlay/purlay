@@ -4470,6 +4470,7 @@ export const en = {
   'unreads.markRead': 'Mark read',
   'unreads.readFailed': 'It could not be marked read.',
   'unreads.loading': 'Loading what is new',
+  'unreads.notLoaded': 'Not loaded yet',
   'unreads.failed': 'What is new here could not be loaded',
   'unreads.failedBody': 'Try again to check which conversations are waiting.',
   'unreads.openMessage': 'Open message',

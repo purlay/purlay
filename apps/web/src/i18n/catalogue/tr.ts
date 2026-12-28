@@ -4376,6 +4376,7 @@ export const tr = {
   'unreads.markRead': 'Okundu yap',
   'unreads.readFailed': 'Okundu yapılamadı.',
   'unreads.loading': 'Yeniler yükleniyor',
+  'unreads.notLoaded': 'Henüz yüklenmedi',
   'unreads.failed': 'Buradaki yeniler yüklenemedi',
   'unreads.failedBody': 'Bekleyen konuşmaları kontrol etmek için yeniden deneyin.',
   'unreads.openMessage': 'Mesajı aç',

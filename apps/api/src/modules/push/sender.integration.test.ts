@@ -5,8 +5,8 @@ import type { PushSenderDependencies } from './sender';
  * the browser's own key, as the browser would — and what the service's answer does to the device.
  */
 import { inMemoryAttention, nobodyActive, type Attention } from '../../platform/attention';
-import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { afterAll, describe, expect, jest, test } from 'bun:test';
+import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import { messageId, type MessagePriority } from '@purlay/types';
 import { fixedClock } from '../../platform/clock';
 import { enqueuePush } from '../../platform/push-work';
@@ -935,28 +935,47 @@ describe('integration: what the push service answers', () => {
       const room = await aRoom(db, ['alice', 'bob']);
       await subscribeDevice(db, room, 'bob', await aBrowser());
       const recording = aRecordingLogger();
-      const push = await createPushSender({
-        database: db,
-        clock,
-        log: recording.log,
-        keys: KEYS,
-        attention,
-        notices: chatPushNotices,
-        noticeWords: noNoticeWords,
-        ...TEST_PUSH_POLICY,
-        post: () => new Promise(() => undefined),
-      });
-      const context = room.members['alice']?.context;
-      if (context === undefined) throw new Error('no alice');
-      await send({ atomically: atomicallyOn(db), clock, bus: quietBus, push }, context, {
-        id: messageId(NOW),
-        content: `${mention(room, 'bob')} ping`,
-      });
-      await push.flush(50);
-      expect(recording.lines.map((line) => [line['msg'], line['running']])).toContainEqual([
-        'pushes left at shutdown',
-        1,
-      ]);
+      const left = (): unknown[] =>
+        recording.lines
+          .filter((line) => line['msg'] === 'pushes left at shutdown')
+          .map((line) => line['running']);
+      const onItsWay = Promise.withResolvers<undefined>();
+      const boundMs = 3_000;
+      // The bound passes when the test says, once the push is on its way: neither races the other (#2500).
+      jest.useFakeTimers();
+      try {
+        const push = await createPushSender({
+          database: db,
+          clock,
+          log: recording.log,
+          keys: KEYS,
+          attention,
+          notices: chatPushNotices,
+          noticeWords: noNoticeWords,
+          ...TEST_PUSH_POLICY,
+          post: () => {
+            onItsWay.resolve(undefined);
+            return new Promise(() => undefined);
+          },
+        });
+        const context = room.members['alice']?.context;
+        if (context === undefined) throw new Error('no alice');
+        await send({ atomically: atomicallyOn(db), clock, bus: quietBus, push }, context, {
+          id: messageId(NOW),
+          content: `${mention(room, 'bob')} ping`,
+        });
+        await onItsWay.promise;
+        const flushed = push.flush(boundMs);
+        jest.advanceTimersByTime(boundMs - 1);
+        // A round trip to the database: a shutdown that did not wait would have said so by its end.
+        await sql`select 1`.execute(db);
+        expect(left()).toEqual([]);
+        jest.advanceTimersByTime(1);
+        await flushed;
+      } finally {
+        jest.useRealTimers();
+      }
+      expect(left()).toEqual([1]);
     });
   });
 

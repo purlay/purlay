@@ -583,8 +583,10 @@ describe('integration: queued module notification authority', () => {
       const posted: string[] = [];
       const pending: (() => void)[] = [];
       let released = false;
+      const twoPosted = Promise.withResolvers<undefined>();
       const sender = await senderOn(db, world, (url) => {
         posted.push(url.pathname);
+        if (posted.length === 2) twoPosted.resolve(undefined);
         if (released) return Promise.resolve({ kind: 'answered', status: 201 });
         return new Promise((resolve) => {
           pending.push(() => {
@@ -595,7 +597,7 @@ describe('integration: queued module notification authority', () => {
       const written = await world.write(world.ada);
       sender.toldInbox([written]);
       try {
-        for (let turn = 0; turn < 100 && posted.length < 2; turn += 1) await Bun.sleep(10);
+        await twoPosted.promise;
         expect(posted).toHaveLength(2);
         if (change === 'Deep Work') {
           await db

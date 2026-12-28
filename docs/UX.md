@@ -1459,7 +1459,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   under its words (no outline; a 1px system line in forced colours), and the row's quick actions stand inline just past its
   title's words where the cell has room, else at the end of its title cell over the title faded into the row's own fill (its
   blue when chosen), with no card or shadow. They stay
-  pointer-only; the keyboard reaches the same actions in the row's menu. A chosen row is `table-selected`,
+  pointer-only; the keyboard reaches the same actions in the row's menu. On a screen of nothing but touch, wider than a
+  phone's, there is no pointer to show them: each row draws its menu's button alone, in room of its own after the title. A chosen row is `table-selected`,
   `table-selected-hover` under the pointer.
 - **On a phone a held List row is chosen** (D-415): half a second (a finger, or a mouse's main button) chooses it without opening it. A drift (a scroll), an early
   lift (a tap, which opens the item) or a press on the row's own control does not. While any row is chosen, a tap chooses

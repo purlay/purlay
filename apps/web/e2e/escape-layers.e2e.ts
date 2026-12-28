@@ -107,7 +107,8 @@ test('with less motion too: two presses before the next frame close the tip, the
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const form = await openNewChannel(page, root);
   await form.getByRole('button', { name: 'Close' }).focus();
-  await expect(page.locator('[role="tooltip"]')).toBeVisible();
+  // Its tip alone: the tip of the button that opened the window may still be fading out.
+  await expect(page.locator('[role="tooltip"]')).toHaveText(['Close']);
   // No frame comes between them: a fade of no length ends with the next one, and until then the tip is still a layer.
   const after = await page.evaluate(async () => {
     const stateOf = (role: string): string | null =>

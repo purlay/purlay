@@ -87,6 +87,9 @@ describe('the error contract', () => {
       details: { statusId: '0199155c-0000-7b7f-8c11-000000000001', limit: 3, count: 3 },
     };
     expect(Value.Check(AppErrorBody, full)).toBe(true);
+    // A deletion with more cards than the limit is refused by a status that holds none (D-508).
+    const empty = { ...full, details: { ...full.details, count: 0 } };
+    expect(Value.Check(AppErrorBody, empty)).toBe(true);
     expect(Value.Check(AppErrorBody, { ...full, details: { limit: 3, count: 3 } })).toBe(false);
     expect(Value.Check(AppErrorBody, { code: 'WIP_LIMIT_REACHED', message: 'Full.' })).toBe(false);
     const done = { code: 'CONTAINER_DONE', message: 'Done.', details: { container: true } };

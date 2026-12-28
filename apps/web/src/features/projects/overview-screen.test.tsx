@@ -1173,28 +1173,72 @@ describe('the Table’s overdue filter, clear and remembered columns', () => {
     expect(phone.querySelectorAll('[data-project-card]').length).toBe(before);
   });
 
-  test('the health tabs fade where they scroll, with no ResizeObserver, and stop listening when the screen goes', async () => {
-    const real = globalThis.ResizeObserver;
-    Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: undefined });
+  /** The health tabs' scroller of a screen drawn. */
+  const tabsOf = (view: Awaited<ReturnType<typeof visit>>): HTMLElement => {
+    const scroller = view.container.querySelector<HTMLElement>('div.overflow-x-auto[role="group"]');
+    if (scroller === null) throw new Error('no scroller');
+    return scroller;
+  };
+
+  /** Runs with `observer` as the browser's, then puts the real one back. */
+  const withObserver = async (observer: unknown, run: () => Promise<void>): Promise<void> => {
+    const real = globalThis.IntersectionObserver;
+    const set = (value: unknown): void => {
+      Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value });
+    };
+    set(observer);
     try {
-      const view = await visit();
-      const scroller = [...view.container.querySelectorAll<HTMLElement>('div')].find((node) =>
-        node.className.includes('overflow-x-auto'),
-      );
-      if (scroller === undefined) throw new Error('no scroller');
-      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 900 });
-      Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 300 });
-      act(() => {
-        scroller.dispatchEvent(new Event('scroll'));
-      });
-      expect(scroller.hasAttribute('data-more')).toBe(true);
-      view.unmount();
-      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 100 });
-      scroller.dispatchEvent(new Event('scroll'));
-      expect(scroller.hasAttribute('data-more')).toBe(true);
+      await run();
     } finally {
-      Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: real });
+      set(real);
     }
+  };
+
+  test('the health tabs fade while the last of them is not all in the scroller, watched only while drawn', async () => {
+    const watching = new Map<Element, (ratio: number) => void>();
+    class Watcher {
+      readonly #callback: (entries: readonly { readonly intersectionRatio: number }[]) => void;
+      #target: Element | null = null;
+      constructor(callback: (entries: readonly { readonly intersectionRatio: number }[]) => void) {
+        this.#callback = callback;
+      }
+      observe(target: Element): void {
+        this.#target = target;
+        watching.set(target, (ratio) => {
+          this.#callback([{ intersectionRatio: ratio }]);
+        });
+      }
+      disconnect(): void {
+        if (this.#target !== null) watching.delete(this.#target);
+      }
+    }
+    await withObserver(Watcher, async () => {
+      const view = await visit();
+      const tabs = tabsOf(view);
+      const last = tabs.lastElementChild;
+      const tell = last === null ? undefined : watching.get(last);
+      if (last === null || tell === undefined) throw new Error('the last tab is not watched');
+      // Done is always drawn and stays last, whether or not “No work yet” has a tab before it.
+      expect(last.textContent).toStartWith('Done');
+      act(() => {
+        tell(0.4);
+      });
+      expect(tabs.hasAttribute('data-more')).toBe(true);
+      act(() => {
+        tell(0.999);
+      });
+      expect(tabs.hasAttribute('data-more')).toBe(false);
+      view.unmount();
+      expect(watching.has(last)).toBe(false);
+    });
+  });
+
+  test('in a browser with no observer of what is in view, the health tabs have no fade', async () => {
+    await withObserver(undefined, async () => {
+      const view = await visit();
+      expect(tabsOf(view).hasAttribute('data-more')).toBe(false);
+      view.unmount();
+    });
   });
 });
 

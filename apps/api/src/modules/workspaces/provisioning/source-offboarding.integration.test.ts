@@ -522,7 +522,7 @@ describe('integration: administration rejects stale and unavailable authority', 
       expect(rejected).toBe(true);
     });
   });
-  test('native caller locks cannot borrow another session and suspension removes live administrative authority', async () => {
+  test('native caller locks cannot borrow another session, and an account that may not sign in has no administrative authority', async () => {
     await withRollback(async (db) => {
       const f = await fixture(db);
       await lockWorkspaceProvisioningSession(db, f.dependencies, f.actor);
@@ -544,7 +544,15 @@ describe('integration: administration rejects stale and unavailable authority', 
       );
       await db
         .updateTable('users')
-        .set({ suspended_at: null })
+        .set({ suspended_at: null, admission_requires_verified_email: true, email_verified: false })
+        .where('id', '=', f.actor.context.userId)
+        .execute();
+      expect(await codeOf(listWorkspaceAccessRoles(f.dependencies, f.actor, {}))).toBe(
+        'UNAUTHENTICATED',
+      );
+      await db
+        .updateTable('users')
+        .set({ email_verified: true })
         .where('id', '=', f.actor.context.userId)
         .execute();
       expect((await listWorkspaceAccessRoles(f.dependencies, f.actor, {})).data).toEqual([]);

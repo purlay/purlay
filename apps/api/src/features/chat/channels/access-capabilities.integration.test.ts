@@ -216,6 +216,28 @@ describe('integration: scoped channel management capabilities', () => {
       ).toBe(false);
     });
   });
+  test('an account that may not sign in holds no custom action, and holds it again once it may', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['owner', 'delegate']);
+      const person = room.members['delegate']?.userId ?? '';
+      await grant(db, room.workspaceId, room.channelId, person, ['channel.settings.manage']);
+      const context = await requireChannelById(db, person, room.channelId);
+      const holdsItWhile = async (state: object): Promise<boolean> => {
+        await db.updateTable('users').set(state).where('id', '=', person).execute();
+        return await hasChannelCapability(db, context, 'channel.settings.manage');
+      };
+      expect(await holdsItWhile({ suspended_at: clock.now() })).toBe(false);
+      expect(await holdsItWhile({ suspended_at: null, admission_state: 'pending' })).toBe(false);
+      expect(
+        await holdsItWhile({
+          admission_state: 'approved',
+          admission_requires_verified_email: true,
+          email_verified: false,
+        }),
+      ).toBe(false);
+      expect(await holdsItWhile({ email_verified: true })).toBe(true);
+    });
+  });
   test('a scoped archived grant reveals only its exact native visible channel and capability hydration remains one batch for one or many channels', async () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['owner', 'delegate']);

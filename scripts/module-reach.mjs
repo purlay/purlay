@@ -20,6 +20,8 @@ const BASE = [
   ['platform/forbidden-words', ['refuseForbiddenWords']],
   ['platform/like-pattern'],
   ['platform/logging'],
+  // Whether an account may sign in is written once: a query of a module's own asks it as the core does.
+  ['platform/may-sign-in'],
   ['platform/module-budget'],
   ['platform/module-kit/manifest'],
   ['platform/module-kit/permissions'],

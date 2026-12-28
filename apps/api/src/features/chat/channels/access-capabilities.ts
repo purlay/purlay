@@ -2,6 +2,7 @@
 import { sql, tableExists, type RawBuilder, type SelectQueryBuilder } from '@purlay/db';
 import { ChannelAccessAction } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
+import { accountMaySignIn } from '../../../platform/may-sign-in';
 import type { ChatDb, ChatSchema } from '../schema';
 import { visibleChannels, type ChannelContext } from './guard';
 
@@ -64,15 +65,7 @@ const capabilityQuery = (
     .where('workspace_members.access_kind', '=', 'member')
     .where('channel_members.user_id', '=', userId)
     .where('channels.type', '!=', 'direct_message')
-    .where('users.deleted_at', 'is', null)
-    .where('users.suspended_at', 'is', null)
-    .where('users.admission_state', '=', 'approved')
-    .where((eb) =>
-      eb.or([
-        eb('users.admission_requires_verified_email', '=', false),
-        eb('users.email_verified', '=', true),
-      ]),
-    );
+    .where(accountMaySignIn());
   if (capability !== undefined)
     query = query.where('channel_member_capabilities.capability', '=', capability);
   if (ordered) query = query.orderBy('channel_member_capabilities.capability');

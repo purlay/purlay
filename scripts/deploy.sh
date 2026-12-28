@@ -12,6 +12,8 @@
 #    at a time.
 # 2. Exports the deployment files into `releases/<8 hex>`, pulls the published commit image,
 #    pins its digest, checks its revision, and smoke-tests that exact digest. No server build.
+#    Then compares the major version of PostgreSQL the release would start with the one that runs: another major
+#    is another volume, so the site would come back on old data or on none (D-510, docs/runbooks/postgres-19.md).
 # 3. Backs up the database and the bucket (`scripts/backup.sh`) — after the pull and the smoke
 #    test, so that what a rollback loses is what was written in the seconds before the switch, not
 #    in the minutes a pull takes, and no backup is made for an image that fails.
@@ -167,6 +169,34 @@ REVISION="$(docker image inspect --format '{{ index .Config.Labels "org.opencont
 
 echo "==> smoke-testing $IMAGE"
 "$ROOT/scripts/image-smoke.sh" "$IMAGE" || before_switch "the smoke test failed"
+
+# The data of a major version is on a volume of its own. A server that was moved to the next one, deployed without
+# one of the two lines that say so in its environment file, would start on the data of the day it was moved, or on none.
+release_config() {
+  # shellcheck disable=SC2086 # the overrides are words on purpose
+  docker compose -f "$RELEASE_DIR/docker-compose.production.yml" $OVERRIDE_ARGS --env-file "$ENV_FILE" config "$@"
+}
+MOVED_HINT="A major version is moved by docs/runbooks/postgres-19.md; a server already moved needs POSTGRES_IMAGE and POSTGRES_VOLUME in $ENV_FILE"
+RUNNING_MAJOR="$(compose exec -T postgres postgres --version | sed -n 's/^postgres (PostgreSQL) \([0-9]*\).*/\1/p')" \
+  || before_switch "the running PostgreSQL's version could not be read"
+RELEASE_MAJOR="$(release_config --images | sed -n 's#^\(.*/\)\{0,1\}postgres:\([0-9]*\).*#\2#p' | sort -u | paste -s -d ' ' -)" \
+  || before_switch "the release's PostgreSQL image could not be read. $MOVED_HINT"
+[ -n "$RUNNING_MAJOR" ] && [ "$RUNNING_MAJOR" = "$RELEASE_MAJOR" ] \
+  || before_switch "the site runs PostgreSQL ${RUNNING_MAJOR:-of an unknown version} and this deploy would start ${RELEASE_MAJOR:-one of an unknown version}. $MOVED_HINT"
+RUNNING_VOLUME="$(docker inspect --format \
+  '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{or .Name .Source}}{{end}}{{end}}' "$(compose ps -q postgres)")" \
+  || before_switch "the running PostgreSQL's volume could not be read"
+# Compose prints the resolved stack in one form: the mount names a volume by its key, and `volumes` has the real name.
+RELEASE_VOLUME="$(release_config | awk '
+  /^[^ ]/ { section = $1 }
+  /^  [^ ]/ { entry = $1; sub(/:$/, "", entry) }
+  section == "services:" && entry == "postgres" && $1 == "source:" { source = $2 }
+  section == "services:" && entry == "postgres" && $1 == "target:" && $2 == "/var/lib/postgresql" { mounted = source }
+  section == "volumes:" && $1 == "name:" { names[entry] = $2 }
+  END { print (mounted in names) ? names[mounted] : mounted }')" \
+  || before_switch "the release's PostgreSQL volume could not be read"
+[ -n "$RUNNING_VOLUME" ] && [ "$RUNNING_VOLUME" = "$RELEASE_VOLUME" ] \
+  || before_switch "the database is on ${RUNNING_VOLUME:-an unknown volume} and this deploy would start it on ${RELEASE_VOLUME:-an unknown one}. $MOVED_HINT"
 
 # ── 3. The backup ────────────────────────────────────────────────────────────
 echo "==> backing up, just before the switch"

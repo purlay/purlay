@@ -4,11 +4,14 @@
  * until the trimmed reason fits, then runs its cycle (D-380): busy, green Finished held before the dialog closes, or Try again
  * with nothing changed. A refusal on the way (the say changed meanwhile) keeps the reason and says who can.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { OVERRIDE_REASON_MAX, type SnapshotItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
+import { begunDraft, useBegunDraft } from '../../data/use-begun-draft';
 import { useI18n } from '../../i18n/i18n-provider';
+import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
+import { useSession } from '../session/session';
 import { blockerWords } from './blocking';
 import { ActionButton } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
@@ -24,6 +27,10 @@ const STILL_OPEN_NAMED = 3;
 
 const FIELD =
   'block w-full resize-y rounded-row border-hairline border-field-edge border-b-field-edge-bottom bg-field px-3 py-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
+
+/** A reason begun and not sent, by item. */
+const REASON = begunDraft<{ readonly reason: string }>({ keeps: ['reason'] });
+const NO_REASON = { reason: '' };
 
 export const FinishAnywayDialog = ({
   item,
@@ -48,7 +55,13 @@ export const FinishAnywayDialog = ({
   const { t, format } = useI18n();
   const cycle = useActionCycle();
   const fieldId = useId();
-  const [reason, setReason] = useState('');
+  const begun = useBegunDraft(REASON, {
+    userId: useSession().user.id,
+    about: item.id,
+    empty: NO_REASON,
+  });
+  const { reason } = begun.draft;
+  const field = useRef<HTMLTextAreaElement>(null);
   const [refused, setRefused] = useState(false);
   const trimmed = reason.trim();
   const tooLong = trimmed.length > OVERRIDE_REASON_MAX;
@@ -57,6 +70,7 @@ export const FinishAnywayDialog = ({
   const more = refusal.count - named.length;
 
   const finish = async (): Promise<void> => {
+    const finishing = begun.press();
     const outcome = await changes.change(
       item.id,
       refusal.shown,
@@ -64,6 +78,7 @@ export const FinishAnywayDialog = ({
       'now',
     );
     if (outcome.kind === 'settled') {
+      finishing.made();
       onDone();
       return;
     }
@@ -83,7 +98,13 @@ export const FinishAnywayDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton
+            height="primary"
+            onClick={() => {
+              begun.done();
+              onClose();
+            }}
+          >
             {t('common.cancel')}
           </WorkButton>
           <ActionButton
@@ -130,6 +151,7 @@ export const FinishAnywayDialog = ({
         {t('projects.override.reason')}
       </label>
       <textarea
+        ref={field}
         id={fieldId}
         rows={3}
         value={reason}
@@ -138,7 +160,7 @@ export const FinishAnywayDialog = ({
         aria-describedby={`${fieldId}-hint`}
         className={FIELD}
         onChange={(event) => {
-          setReason(event.target.value);
+          begun.change({ reason: event.target.value });
         }}
       />
       <div
@@ -150,6 +172,14 @@ export const FinishAnywayDialog = ({
           {`${format.number(trimmed.length)}/${format.number(OVERRIDE_REASON_MAX)}`}
         </span>
       </div>
+      <BegunNotice
+        back={begun.back}
+        className="mt-3"
+        onClear={() => {
+          begun.clear();
+          field.current?.focus();
+        }}
+      />
       {refused ? (
         <div role="alert" className="mt-3 text-meta text-pill-red-ink">
           {t('projects.override.refused')}

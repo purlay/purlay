@@ -18,6 +18,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS, NO_PROFILE, WHEN, aUser } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { personLeft } from '../../../lib/page-person';
 import {
   MEMBERS,
   PROJECT_ID,
@@ -36,6 +37,8 @@ import { STANDARD_ORDER } from './list-columns';
 
 installDom();
 tallViewports();
+// A view begun and not made waits for the page's life: the next test starts with nobody's.
+afterEach(personLeft);
 
 /** Puts a property on an object for one test and returns what puts the original back, as it was defined. */
 const stub = (target: object, key: string, definition: PropertyDescriptor): (() => void) => {

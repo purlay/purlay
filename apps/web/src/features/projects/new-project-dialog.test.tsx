@@ -3,8 +3,8 @@
  * made from the name until the person writes their own; Create waiting for a valid name, key and dates; and what is made
  * sent whole.
  */
-import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, within } from '@testing-library/react';
 import {
   PROJECT_NAME_MAX,
   projectKeyFrom,
@@ -22,11 +22,14 @@ import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { typeDay } from '../../testing/date';
 import { dayWithYear } from './health-words';
-import { monthsAfter } from './new-project-dialog';
+import { monthsAfter } from './new-project-form';
 import { settleHold } from './testing/settle-hold';
 import { person } from '../../testing/user';
+import { personLeft } from '../../lib/page-person';
 
 installDom();
+// What a test typed and did not send waits for the page's life: the next one starts with nobody's.
+afterEach(personLeft);
 
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 6; turn++) {
@@ -82,6 +85,69 @@ const open = async (
 
 const dialogOf = (view: Awaited<ReturnType<typeof open>>): HTMLElement =>
   view.getByRole('dialog', { name: 'New project' });
+
+describe('the New project dialog, left with something typed in it (#2483)', () => {
+  const field = (view: Awaited<ReturnType<typeof open>>, name: string): HTMLInputElement =>
+    within(dialogOf(view)).getByLabelText<HTMLInputElement>(name);
+  const fill = async (view: Awaited<ReturnType<typeof open>>): Promise<void> => {
+    await person().click(within(dialogOf(view)).getByRole('radio', { name: /Software team/ }));
+    fireEvent.change(field(view, 'Name'), { target: { value: 'Iğdır şubesi' } });
+    fireEvent.change(field(view, 'Key'), { target: { value: 'IGD' } });
+  };
+
+  test('opens again with it and says so; the lead, who is given a right, is chosen again', async () => {
+    const first = await open();
+    await fill(first);
+    const lead = (view: typeof first): HTMLElement =>
+      within(dialogOf(view)).getByRole('button', { name: /^Lead: / });
+    await person().click(lead(first));
+    await person().click(await first.findByRole('menuitemradio', { name: 'No lead' }));
+    expect(lead(first).textContent).toContain('No lead');
+    fireEvent.keyDown(field(first, 'Name'), { key: 'Escape' });
+    await settle();
+    expect(first.queryByRole('dialog')).toBeNull();
+    first.unmount();
+
+    const again = await open();
+    expect([field(again, 'Name').value, field(again, 'Key').value]).toEqual([
+      'Iğdır şubesi',
+      'IGD',
+    ]);
+    const template = within(dialogOf(again)).getByRole('radio', { name: /Software team/ });
+    expect(template.getAttribute('aria-checked')).toBe('true');
+    expect(within(dialogOf(again)).getByText('The draft you closed is back')).toBeDefined();
+    expect(lead(again).textContent).not.toContain('No lead');
+    await person().click(within(dialogOf(again)).getByRole('button', { name: 'Clear' }));
+    expect(field(again, 'Name').value).toBe('');
+    expectFocusOn(field(again, 'Name'));
+    again.unmount();
+  });
+
+  test('holds nothing after Cancel, nor once the project is made', async () => {
+    const cancelled = await open();
+    await fill(cancelled);
+    await person().click(within(dialogOf(cancelled)).getByRole('button', { name: 'Cancel' }));
+    cancelled.unmount();
+    let answer: (project: ProjectDetail) => void = () => undefined;
+    const made = await open(
+      [],
+      new Promise<ProjectDetail>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    expect(field(made, 'Name').value).toBe('');
+    await fill(made);
+    await person().click(within(dialogOf(made)).getByRole('button', { name: 'Create project' }));
+    answer({ id: '0197a2c0-0000-7000-8000-000000000901' } as ProjectDetail);
+    await settle();
+    // What was made is in sight until the dialog goes.
+    expect(field(made, 'Name').value).toBe('Iğdır şubesi');
+    made.unmount();
+    const next = await open();
+    expect(field(next, 'Name').value).toBe('');
+    next.unmount();
+  });
+});
 
 describe('the New project dialog', () => {
   test('Create project shows it is working without dropping the focus, and a second press asks once (buttons v1)', async () => {
@@ -328,6 +394,8 @@ describe('the New project dialog', () => {
       expect(key.getAttribute('aria-invalid')).toBe('true');
       expect(key.getAttribute('aria-describedby')).toBe(said.id);
       view.unmount();
+      // Refused, it waits to be put right: the next language starts with an empty form.
+      personLeft();
     }
   });
 });

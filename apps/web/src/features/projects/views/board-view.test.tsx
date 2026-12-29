@@ -399,7 +399,9 @@ describe('the board', () => {
     await person().click(
       within(card(view, 'IZM-19')).getByRole('button', { name: 'More for IZM-19' }),
     );
-    const choices = view.getAllByRole('menuitemradio');
+    const choices = within(view.getByRole('group', { name: 'Move to' })).getAllByRole(
+      'menuitemradio',
+    );
     expect(
       choices.map((choice) => [choice.textContent, choice.getAttribute('aria-checked')]),
     ).toEqual([

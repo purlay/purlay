@@ -269,7 +269,7 @@ export const SelectionBar = ({
         onClear();
       }}
       className={cn(
-        'absolute bottom-6 left-1/2 flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-popover bg-table-surface py-2 pr-2 pl-4 whitespace-nowrap shadow-float-edge max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:left-0 max-phone:translate-x-0 max-phone:flex-wrap max-phone:gap-2 max-phone:rounded-b-none max-phone:px-4 max-phone:py-2',
+        'absolute bottom-6 left-1/2 flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-popover bg-table-surface py-2 pr-2 pl-4 whitespace-nowrap shadow-float-edge max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:left-0 max-phone:translate-x-0 max-phone:flex-wrap max-phone:gap-2 max-phone:rounded-b-none card-edge-forced max-phone:px-4 max-phone:py-2',
         // Under the open panel, which is an overlay.
         beside ? 'z-sticky' : 'z-popover',
       )}

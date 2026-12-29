@@ -30,7 +30,7 @@ import { BulkDuePicker } from '../parts/bulk-due-picker';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import { WorkGlyph } from '../parts/work-glyph';
-import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { isContainer, statusOfKey } from '../project-work';
 import type { ChangeChosen } from './bulk-changes';
 import { BulkMove } from './bulk-move';
@@ -69,8 +69,7 @@ const useStatusAction = (
     // A status's number chooses it, as a row's menu does.
     onKey: chosenByKey((key) => statusOfKey(work.project.statuses, key), setStatus),
     entries: (
-      <>
-        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
+      <WorkMenuGroup label={t('projects.work.status')}>
         {work.project.statuses.map((status, at) => (
           <WorkMenuChoice
             key={status.id}
@@ -88,7 +87,7 @@ const useStatusAction = (
             {status.name}
           </WorkMenuChoice>
         ))}
-      </>
+      </WorkMenuGroup>
     ),
   };
 };

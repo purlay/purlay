@@ -4,7 +4,8 @@
  * - **Who.** Whoever may change the project's items (any member, not a guest) makes a label, as they would pick one for an item.
  *   Renaming, recolouring, ordering and deleting them changes every item that wears one, so it is the project's lead's, or an
  *   owner's or an admin's (`projects.delete-any`), as the project's shared views are. A guest reads them and changes nothing, and
- *   nothing of an archived project changes (`write-rule.ts`, D-371): both are refused by the routes before anything here runs.
+ *   nothing of an archived project changes (`write-rule.ts`, D-371): both are refused by the routes before anything here runs,
+ *   and an archiving a write waited for by `holdProjectInUse`.
  * - **Names.** One a project, compared by the one folding of a project's names (`savedViewNameKey`: Turkish İ, I and ı are one
  *   letter), so "İş" and "IŞ" are one label; the table's unique key holds the same folding.
  * - **Every label write holds the project's row** for no key update, as a saved view's does (`lock-order.ts`, level 2): the count
@@ -35,10 +36,8 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
+import { holdProjectInUse, type ProjectHeld } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
-
-const projectNotFound = (): AppError =>
-  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
 
 const labelNotFound = (): AppError =>
   new AppError({ code: 'LABEL_NOT_FOUND', message: 'Label not found.' });
@@ -65,35 +64,12 @@ interface LabelRow {
   readonly position: number;
 }
 
-interface ProjectHeld {
-  readonly id: string;
-  readonly lead_id: string | null;
-}
-
 /** A tone the table's check holds to `STATUS_TONES` (`projects/0029`). */
 const toLabel = (row: LabelRow): ProjectLabel => ({
   id: row.id,
   name: row.name,
   tone: row.tone as StatusTone,
 });
-
-/** The project's row, this workspace's, held for no key update for the whole of a label's write (`lock-order.ts`, level 2). */
-const holdProject = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  projectId: string,
-): Promise<ProjectHeld> => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-  const project = await transaction
-    .selectFrom('projects')
-    .select(['id', 'lead_id'])
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
-  return project;
-};
 
 /** Whether the caller steers the project's labels: its lead, or whoever holds `projects.delete-any`. */
 const requireSteering = (
@@ -235,7 +211,7 @@ export const createLabel = async (
   projectId: string,
   input: CreateProjectLabelRequest,
 ): Promise<MadeLabel> => {
-  await holdProject(transaction, context, projectId);
+  await holdProjectInUse(transaction, context, projectId);
   const before = await madeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
   const { name, key } = nameOf(input.name);
@@ -280,7 +256,7 @@ export const updateLabel = async (
   labelId: string,
   input: UpdateProjectLabelRequest,
 ): Promise<ProjectLabel> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const label = await labelOf(transaction, projectId, labelId);
   requireSteering(permissions, context, project);
   const renamed = input.name === undefined ? null : nameOf(input.name);
@@ -319,7 +295,7 @@ export const deleteLabel = async (
   projectId: string,
   labelId: string,
 ): Promise<void> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const label = await labelOf(transaction, projectId, labelId);
   requireSteering(permissions, context, project);
   await transaction.deleteFrom('project_labels').where('id', '=', label.id).execute();
@@ -337,7 +313,7 @@ export const reorderLabels = async (
   projectId: string,
   input: ReorderProjectLabelsRequest,
 ): Promise<ProjectLabels> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   requireSteering(permissions, context, project);
   const held = await transaction
     .selectFrom('project_labels')

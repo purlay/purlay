@@ -6,7 +6,8 @@
  * contract.
  *
  * Read without a lock, as a make reads its project: a write that meets an archiving at the same moment may land just before
- * it, which is the same as landing a moment earlier.
+ * it, which is the same as landing a moment earlier. A change of the project's settings holds the project's row, so it may have
+ * waited for the archiving to commit: it reads the mark again under the row (`settings-hold.ts`).
  */
 import { Value } from '@sinclair/typebox/value';
 import { Uuid } from '@purlay/types';

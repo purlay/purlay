@@ -44,11 +44,8 @@ import { fitTemplate, type FittedDefinition } from './item-template-fit';
 import { groundOf, partsOf } from './item-template-ground';
 import { templateOfItem } from './item-template-source';
 import type { ProjectsDb, ProjectsTx } from './schema';
+import { holdProjectInUse, projectNotFound } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
-import { projectArchived } from './write-rule';
-
-const projectNotFound = (): AppError =>
-  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
 
 const templateNotFound = (): AppError =>
   new AppError({ code: 'ITEM_TEMPLATE_NOT_FOUND', message: 'Item template not found.' });
@@ -227,17 +224,7 @@ const holdProjectToSteer = async (
   permissions: PermissionTable,
   projectId: string,
 ): Promise<void> => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-  const project = await transaction
-    .selectFrom('projects')
-    .select(['lead_id', 'archived_at'])
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
-  // Read again under the row: the routes' look (`write-rule.ts`) may have been before an archiving this write then waited for.
-  if (project.archived_at !== null) throw projectArchived();
+  const project = await holdProjectInUse(transaction, context, projectId);
   if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
     throw forbidden();
 };

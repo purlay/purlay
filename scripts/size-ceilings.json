@@ -140,7 +140,7 @@
       "functions": [230]
     },
     "apps/api/src/features/projects/fields.ts": {
-      "lines": [725]
+      "lines": [700]
     },
     "apps/api/src/features/projects/http/assignment.concurrency.integration.test.ts": {
       "waits": [1]
@@ -211,7 +211,7 @@
       "complexity": [25]
     },
     "apps/api/src/features/projects/saved-views.ts": {
-      "lines": [650],
+      "lines": [625],
       "complexity": [22]
     },
     "apps/api/src/features/projects/snapshot.ts": {

@@ -11,8 +11,7 @@
  * - **A change is guarded as a project's is**: by the `updatedAt` the person saw, so a write they did not see is not written
  *   over.
  */
-import { useMemo, useRef } from 'react';
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   PAGE_LIMIT,
   type ProjectDetail,
@@ -23,10 +22,10 @@ import {
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import type { Translate } from '../../i18n/types';
 import { NO_PROJECT_ID } from '../../router/project-addresses';
-import { useReducedMotion } from '../../ui/reduced-motion';
+
 import { useWorkspace } from '../shell/workspace';
 import type { UnguardedRequest } from './item-turns';
-import { optimisticChanges, type OptimisticChanges } from './optimistic-change';
+import type { ItemsServerOf } from './optimistic-change';
 import { projectSnapshotKey, useRefetchOnWindowFocus } from './project-store';
 import { useProjectsApi } from './projects-api';
 
@@ -175,29 +174,10 @@ export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
   return snapshot;
 };
 
-/** The changes of an item here, shown at once as a project's are: sent as the server takes them, answered as drawn here. */
-export const useNoProjectChanges = (onMoveBack: (itemId: string) => void): OptimisticChanges => {
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { workspace } = useWorkspace();
-  const reduced = useReducedMotion();
-  const moveBack = useRef(onMoveBack);
-  moveBack.current = onMoveBack;
-  return useMemo(
-    () =>
-      optimisticChanges({
-        client,
-        workspaceId: workspace.id,
-        projectId: NO_PROJECT_ID,
-        api,
-        shape: noProjectRequest,
-        draw: asHere,
-        read: async (itemId) => asHere(await api.workItem(workspace.id, itemId)),
-        readAll: () => noProjectItems(api, workspace.id),
-        onMoveBack: (itemId) => {
-          if (!reduced) moveBack.current(itemId);
-        },
-      }),
-    [api, client, workspace.id, reduced],
-  );
-};
+/** The server of the items here: their changes sent as it takes them, answered as drawn here. */
+export const noProjectServer: ItemsServerOf = (api, workspaceId) => ({
+  shape: noProjectRequest,
+  draw: asHere,
+  read: async (itemId) => asHere(await api.workItem(workspaceId, itemId)),
+  readAll: () => noProjectItems(api, workspaceId),
+});

@@ -1,6 +1,6 @@
 /** The changes a project's screen shows before the server answers, and the rows moving back from a refused one. */
 import { useCallback, useState } from 'react';
-import { useNoProjectChanges } from './no-project';
+import { noProjectServer } from './no-project';
 import { useOptimisticChanges, type OptimisticChanges } from './optimistic-change';
 
 export interface ScreenChanges {
@@ -23,7 +23,10 @@ export const useScreenChanges = (projectId: string, noProject: boolean): ScreenC
       return next;
     });
   }, []);
-  const projectChanges = useOptimisticChanges(projectId, startMoveBack);
-  const noProjectChanges = useNoProjectChanges(startMoveBack);
-  return { changes: noProject ? noProjectChanges : projectChanges, movingBack, movedBack };
+  const changes = useOptimisticChanges(
+    projectId,
+    startMoveBack,
+    noProject ? noProjectServer : undefined,
+  );
+  return { changes, movingBack, movedBack };
 };

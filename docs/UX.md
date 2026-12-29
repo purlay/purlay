@@ -1048,7 +1048,7 @@ changed is kept and sent, and a change to a list is laid on the list as it is sa
 same way; who leads a new project and who sees a new view are chosen again each time, and the line says so where one had been chosen:
 *Choose again: Lead*. Where an earlier press whose answer was lost had made the thing after all, that is said in place of *Created*, and
 what was written since stays. So far: Edit project, New project, New view, New
-idea, an idea's edit, an idea turned into work, the reason of Finish anyway, and a message's edit (D-520).
+idea, an idea's edit, an idea turned into work, a project's field, new or edited, the reason of Finish anyway, and a message's edit (D-520).
 
 Pasting an image uploads immediately and inserts a placeholder; the message can be sent while
 the upload is still in flight, and it goes when the files land **even if the person has moved to another

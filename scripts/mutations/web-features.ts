@@ -1978,11 +1978,11 @@ export const WEB_FEATURES: readonly Mutation[] = [
   },
   {
     id: 'projects-edit-says-blank-only-on-save',
-    why: 'a title being edited down to spaces or invisible characters is said only once Save is pressed, not as it is typed',
-    file: 'apps/web/src/features/projects/views/list-view.tsx',
-    find: 'titleReason(t, title, true)',
-    replace: 'titleReason(t, title, false)',
-    tests: ['apps/web/src/features/projects/no-project-screen.test.tsx'],
+    why: 'a title being edited down to spaces or invisible characters is not said as it is typed, only refused when it is let go',
+    file: 'apps/web/src/features/projects/views/cell-editor.tsx',
+    find: 'titleReason(t, typed, true)',
+    replace: 'titleReason(t, typed, false)',
+    tests: ['apps/web/src/features/projects/views/list-edit.test.tsx'],
   },
   {
     id: 'projects-head-sort-fourth-key-added',
@@ -2079,17 +2079,6 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  if (onItsWay) readItemsAgain(client, workspaceId, projectId);\n',
     replace: '',
     tests: ['apps/web/src/features/projects/item-change-reread.test.ts'],
-  },
-  {
-    id: 'projects-list-arrows-do-nothing',
-    why: 'the arrows do not walk the rows of the list, so a keyboard reaches item forty by forty Tabs',
-    file: 'apps/web/src/features/projects/views/list-view.tsx',
-    find: '          event.preventDefault();\n          rows[to]?.focus();',
-    replace: '          event.preventDefault();',
-    tests: [
-      'apps/web/src/features/projects/views/list-view.test.tsx',
-      'apps/web/src/features/projects/no-project-screen.test.tsx',
-    ],
   },
   {
     id: 'projects-list-cols-unknown-key-drawn',
@@ -2318,6 +2307,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '            : `${reasonId} ${causeId}`',
     replace: '            : reasonId',
     tests: ['apps/web/src/features/projects/overview-screen.test.tsx'],
+  },
+  {
+    id: 'projects-overview-item-comment-lost',
+    why: 'an old address of an item over the Overview leads to the item but not to the comment it names (D-395)',
+    file: 'apps/web/src/features/projects/no-project-screen.tsx',
+    find: 'commentInSearch(search) ?? undefined',
+    replace: 'undefined',
+    tests: ['apps/web/src/features/projects/no-project-screen.test.tsx'],
   },
   {
     id: 'projects-palette-offers-it-whatever-runs',

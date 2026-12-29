@@ -943,7 +943,6 @@ const OverviewTable = ({
   type,
   leadName,
   openedId,
-  focusOpened,
 }: {
   /** The projects the Lead and Type filters keep: what the tabs count. */
   readonly rows: readonly OverviewRow[];
@@ -955,10 +954,8 @@ const OverviewTable = ({
   readonly lead: string | null;
   readonly type: string | null;
   readonly leadName: (leadId: string) => string;
-  /** The project the find opened, or the opened item's: its row is marked. */
+  /** The project the find opened: its row is marked, and takes the focus. */
   readonly openedId: string | null;
-  /** Whether the marked row takes focus: not when an opened item above the table has it. */
-  readonly focusOpened: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -976,7 +973,7 @@ const OverviewTable = ({
   // With overdue items narrows every group and every count above them, so the tabs still add up to All.
   const counted = overdue ? withOverdue : rows;
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
-  // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
+  // Unasked, it follows the marked row; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
   const doneOpen = doneAsked ?? opened?.health === 'done';
   // Every other group opens and closes from its heading too; each starts open.
@@ -1015,11 +1012,11 @@ const OverviewTable = ({
   };
 
   useEffect(() => {
-    if (openedId === null || !focusOpened) return;
+    if (openedId === null) return;
     const row = table.current?.querySelector<HTMLElement>('[aria-current="true"]');
     row?.scrollIntoView({ block: 'nearest' });
     focusOnArrival(row);
-  }, [openedId, focusOpened]);
+  }, [openedId]);
 
   const go = (params: URLSearchParams): void => {
     const query = params.toString();

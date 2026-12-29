@@ -3,10 +3,11 @@
  * is idle, and the views bar when a tab is pointed at or focused — so building the view never waits on the network.
  */
 import { preloadable, type Preloadable } from '../parts/preloadable';
-import type { ItemView, ItemViewProps } from './item-views';
 
 /** What a view's chunk is loaded from. */
-type Loads<Props extends object> = Pick<ItemView<Props>, 'load'>;
+export interface Loads<Props extends object> {
+  readonly load: () => Promise<{ readonly default: React.ComponentType<Props> }>;
+}
 
 // One component per view, made once: a new one on each draw would load and mount the view again.
 const loaded = new Map<object, unknown>();
@@ -19,9 +20,8 @@ const preloadableOf = <Props extends object>(view: Loads<Props>): Preloadable<Pr
 };
 
 /** The view's component, loaded the first time it is drawn, or drawn at once if `preloadView` fetched it. */
-export const componentOf = <Props extends object = ItemViewProps>(
-  view: Loads<Props>,
-): React.ComponentType<Props> => preloadableOf(view).Component;
+export const componentOf = <Props extends object>(view: Loads<Props>): React.ComponentType<Props> =>
+  preloadableOf(view).Component;
 
 /** Fetches a view's chunk before it is chosen. */
 export const preloadView = <Props extends object>(view: Loads<Props>): Promise<unknown> =>

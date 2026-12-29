@@ -2313,14 +2313,8 @@ export const en = {
   'projects.items.new.failed': 'The item was not added.',
   'projects.items.state.open': 'Open',
   'projects.items.state.done': 'Done',
-  'projects.items.markDone': 'Mark done',
-  'projects.items.reopen': 'Reopen',
-  'projects.items.edit': 'Edit',
   'projects.items.delete': 'Delete',
   'projects.items.editTitle': 'Title',
-  'projects.items.editBody': 'Details',
-  'projects.items.editBodyHint': 'Up to {max} characters',
-  'projects.items.editAssignee': 'Assignee',
   'projects.items.titleInvalid':
     'The title holds a character that cannot be saved. Remove it and try again.',
   'projects.items.title.lineBreak': 'A title is one line. Remove the line break.',
@@ -2334,13 +2328,9 @@ export const en = {
   'projects.items.title.invisible':
     'This title is only invisible characters. Write something people can see.',
   'projects.items.title.tooLong': 'A title is at most {max} characters; this one has {count}.',
-  'projects.items.bodyInvalid':
-    'The details hold a character that cannot be saved. Remove it and try again.',
+
   'projects.items.body.tooLong': 'The details are at most {max} characters; these have {count}.',
-  'projects.items.markDoneOf': 'Mark done: {title}',
-  'projects.items.reopenOf': 'Reopen {title}',
-  'projects.items.editOf': 'Edit {title}',
-  'projects.items.deleteOf': 'Delete {title}',
+
   'projects.items.nobody': 'Nobody',
   'projects.picker.find': 'Find a person',
   'projects.picker.none': 'Nobody by that name',
@@ -2394,21 +2384,16 @@ export const en = {
   'projects.items.more': 'Load more',
   'projects.opened.title': 'Opened item',
   'projects.opened.loading': 'Loading the item',
-  'projects.opened.noProject': 'No project',
-  'projects.opened.inProject': 'Project: {name}',
-  'projects.opened.inProject.archived': 'In a project that is no longer in use',
-  'projects.opened.inProject.unknown': 'In a project',
+
   'projects.opened.gone':
     'This item is no longer available. It may have been deleted, or you may have lost access to it.',
   'projects.opened.error': 'The item could not be loaded',
   'projects.staleFailed': 'The project could not be brought up to date.',
-  'projects.opened.close': 'Close',
+
   'projects.opened.project': 'Opened project',
   'projects.opened.project.notInUse':
     'This project is not in use: it was archived or deleted. Archived projects are listed under Archived in the sidebar.',
-  'projects.items.rowLabel': '{title}, {state}, {assignee}',
-  'projects.items.column.item': 'Item',
-  'projects.items.column.status': 'Status',
+
   'projects.views.label': 'Views',
   'projects.views.hint': 'Use the arrow keys to move between views',
   'projects.views.add': 'Add view',

@@ -128,12 +128,13 @@ const visit = async (
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const modules = options.modules ?? ['chat', 'projects'];
   // The screens these addresses draw and what they open are chunks of their own: read before the render, so a cold run (CI's,
-  // every file a fresh transpile) does not find a dialog or the opened item still loading when the test looks (#1810, #1707).
+  // every file a fresh transpile) does not find a dialog or a screen still loading when the test looks (#1810, #1707).
   await Promise.all([
     import('./no-project-screen'),
     import('./new-project-dialog'),
     import('./overview-screen'),
-    import('./opened-item'),
+    import('./project-screen'),
+    import('./item-panel'),
     import('./item-route'),
   ]);
   const view = await renderApp(
@@ -580,6 +581,25 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
+  test('an item deleted from its panel says which one went, with Undo', async () => {
+    const opened = anItem(8, { title: 'Kırşehir sevkiyatı' });
+    const view = await visit(
+      {
+        ...world([anItem(1), opened]).api,
+        deleteWorkItem: () => Promise.resolve({ deletionId: opened.id, subItems: 0 }),
+      },
+      { path: `/w/acme/projects/none?item=${opened.id}` },
+    );
+    const panel = view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    await person().click(within(panel).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    const said = (await view.findByText('Moved to the trash')).closest('[data-toast]');
+    expect(said?.textContent).toContain('Kırşehir sevkiyatı');
+    expect(said?.textContent).toContain('Undo');
+    view.unmount();
+  });
+
   test('an item moved into a project from its panel is said as moved, with its type and status there; the list stays, without it', async () => {
     const landed = anItem(1, { projectId: OTHER_PROJECT_ID, typeId: TASK, statusId: TODO });
     const view = await visit(
@@ -719,6 +739,85 @@ describe('an item a link opens', () => {
   });
 });
 
+describe('the address an item had over the Overview', () => {
+  const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b70';
+  const COMMENT = '0199155c-9009-7b7f-8c11-2a4d3f9e1b70';
+
+  test('leads to the item in its project, with the comment it names, and Back does not return to it', async () => {
+    const far = anItem(183, { projectId: PROJECT, title: 'Legal approval' });
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => Promise.resolve(far),
+      },
+      { path: `/w/acme/projects?item=${far.id}&comment=${COMMENT}` },
+    );
+    await waitFor(() => {
+      expect(view.world.history.stack).toEqual([
+        `/w/acme/projects/p/${PROJECT}?item=${far.id}&comment=${COMMENT}`,
+      ]);
+    });
+    view.unmount();
+  });
+
+  test('leads to one with no project among the items without one, open in the panel', async () => {
+    const loose = anItem(4, { title: 'Kırşehir sevkiyatı' });
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1), loose])),
+        workItem: () => Promise.resolve(loose),
+      },
+      { path: `/w/acme/projects?item=${loose.id}` },
+    );
+    expect(view.world.history.stack).toEqual([`/w/acme/projects/none?item=${loose.id}`]);
+    expect(await view.findByRole('complementary', { name: /Kırşehir sevkiyatı/ })).toBeDefined();
+    view.unmount();
+  });
+
+  test('says an item in the trash is there, as every address of an item does', async () => {
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+        trashedItem: () => Promise.resolve(inTrash(anItem(7).id)),
+      },
+      { path: `/w/acme/projects?item=${anItem(7).id}` },
+    );
+    expect(await view.findByText('It is in the trash')).toBeDefined();
+    expect(view.world.history.stack).toEqual(['/w/acme/projects/none']);
+    view.unmount();
+  });
+
+  test('answers one that is gone, or that the person may not see, as every address of an item does', async () => {
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+      },
+      { path: `/w/acme/projects?item=${anItem(9).id}` },
+    );
+    expect(await view.findByText(/That item isn’t in this project/)).toBeDefined();
+    expect(view.world.history.stack).toEqual(['/w/acme/projects/none']);
+    view.unmount();
+  });
+
+  test('stays the Overview when what it names is no id, and asks for nothing', async () => {
+    const asked: string[] = [];
+    const view = await visit(
+      {
+        workItem: (_workspace, itemId) => {
+          asked.push(itemId);
+          return Promise.resolve(anItem(1));
+        },
+      },
+      { path: '/w/acme/projects?item=not-an-id' },
+    );
+    expect(view.getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();
+    expect(asked).toEqual([]);
+    view.unmount();
+  });
+});
+
 describe('where the server does not run the module', () => {
   test('the address is not found and nothing of projects is asked for, drawn or offered', async () => {
     const view = await visit(
@@ -745,7 +844,7 @@ describe('where the server does not run the module', () => {
   });
 });
 
-describe('the module’s other addresses and the opened item’s ends', () => {
+describe('the module’s other addresses', () => {
   test('an item’s own address goes on to where it lives: one with no project to No project with it open, the address replaced', async () => {
     const loose = anItem(4);
     const view = await visit(
@@ -873,194 +972,6 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     await settle();
     expect(dialog.isConnected).toBe(false);
     expect(view.world.history.stack).toEqual(['/w/acme/projects']);
-    view.unmount();
-  });
-
-  test('on the Overview, an item of a project no longer in use says so; one that failed to load is asked for again', async () => {
-    const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b71';
-    const far = anItem(7, { projectId: PROJECT, title: 'Eski iş' });
-    const view = await visit(
-      { workItem: () => Promise.resolve(far) },
-      { path: `/w/acme/projects?item=${far.id}` },
-    );
-    await settle();
-    expect(view.getByRole('region', { name: /Opened item/ }).textContent).toContain(
-      'In a project that is no longer in use',
-    );
-    view.unmount();
-
-    const inUse = await visit(
-      {
-        workItem: () => Promise.resolve(far),
-        projectOverview: () =>
-          Promise.resolve({
-            rows: [
-              {
-                projectId: PROJECT,
-                name: 'Gebze deposu',
-                leadId: null,
-                health: 'on_track',
-                reason: null,
-                stage: null,
-                stageDueOn: null,
-                dueOn: null,
-                date: null,
-                daysOver: null,
-                openItems: 1,
-                overdueItems: 0,
-                totalItems: 1,
-                doneItems: 0,
-                containerItems: 0,
-                finishedAt: null,
-              },
-            ],
-            noProjectCount: 0,
-            myOpenCount: 0,
-          }),
-      },
-      { path: `/w/acme/projects?item=${far.id}` },
-    );
-    await settle();
-    expect(inUse.getByRole('region', { name: /Opened item/ }).textContent).toContain(
-      'Project: Gebze deposu',
-    );
-    inUse.unmount();
-
-    let asked = 0;
-    const retried = await visit(
-      {
-        workItem: () => {
-          asked += 1;
-          return asked === 1
-            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
-            : Promise.resolve(far);
-        },
-      },
-      { path: `/w/acme/projects?item=${far.id}` },
-    );
-    await settle();
-    const section = retried.getByRole('region', { name: /Opened item/ });
-    expect(section.textContent).toContain('The item could not be loaded');
-    // Said in its section as every Projects failure is (D-441): ours, not a card within the section; Retry beside New project
-    // is the secondary.
-    expect(section.textContent).toContain('Something went wrong on our side.');
-    expect(within(section).getByRole('heading', { level: 3 }).textContent).toBe(
-      'The item could not be loaded',
-    );
-    expect(within(section).getByRole('button', { name: 'Retry' }).className).not.toContain(
-      'bg-primary',
-    );
-    await person().click(within(section).getByRole('button', { name: 'Retry' }));
-    await settle();
-    expect(asked).toBe(2);
-    expect(retried.getByRole('region', { name: /Opened item/ }).textContent).toContain('Eski iş');
-    retried.unmount();
-  });
-
-  test('on the Overview, an opened item that is gone is said with focus on the words, and Close leaves the address without it', async () => {
-    const view = await visit(
-      { workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')) },
-      { path: `/w/acme/projects?item=${anItem(7).id}` },
-    );
-    await settle();
-    const section = view.getByRole('region', { name: /Opened item/ });
-    const note = within(section).getByRole('status');
-    expect(note.textContent).toContain('This item is no longer available.');
-    expectFocusOn(note);
-    await person().click(within(note).getByRole('button', { name: 'Close' }));
-    await settle();
-    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
-    view.unmount();
-  });
-
-  test('on the Overview, an opened item that is in the trash says so, and Close leaves the address without it', async () => {
-    const trashed = inTrash(anItem(7).id);
-    const view = await visit(
-      {
-        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
-        trashedItem: () => Promise.resolve(trashed),
-      },
-      { path: `/w/acme/projects?item=${anItem(7).id}` },
-    );
-    await settle();
-    const section = view.getByRole('region', { name: /Opened item/ });
-    expect(section.textContent).toContain(`“${trashed.entry.title}” is in the trash`);
-    await person().click(within(section).getByRole('button', { name: 'Close' }));
-    await settle();
-    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
-    view.unmount();
-  });
-
-  test('on the Overview, deleting the opened item says which one went, with Undo', async () => {
-    const opened = anItem(8, { title: 'Kırşehir sevkiyatı' });
-    const view = await visit(
-      {
-        workItem: () => Promise.resolve(opened),
-        deleteWorkItem: () => Promise.resolve({ deletionId: opened.id, subItems: 0 }),
-      },
-      { path: `/w/acme/projects?item=${opened.id}` },
-    );
-    const section = view.getByRole('region', { name: /Opened item/ });
-    await person().click(
-      within(section).getByRole('button', { name: 'Delete Kırşehir sevkiyatı' }),
-    );
-    await settle();
-    expect(view.queryByRole('dialog')).toBeNull();
-    expect(
-      view.getByRole('button', { name: 'Undo' }).closest('[data-toast]')?.textContent,
-    ).toContain('Kırşehir sevkiyatı');
-    view.unmount();
-  });
-
-  test('on the Overview, a title of the opened item edited down to spaces is said as it is typed, before Save', async () => {
-    const opened = anItem(9, { title: 'Ölçüm' });
-    const updated: UpdateWorkItemRequest[] = [];
-    const view = await visit(
-      {
-        workItem: () => Promise.resolve(opened),
-        updateWorkItem: (_workspace, _itemId, request) => {
-          updated.push(request);
-          return Promise.resolve({ ...opened, previousUpdatedBy: null });
-        },
-      },
-      { path: `/w/acme/projects?item=${opened.id}` },
-    );
-    const section = view.getByRole('region', { name: /Opened item/ });
-    await person().click(within(section).getByRole('button', { name: 'Edit Ölçüm' }));
-    await settle();
-    const field = within(section).getByRole('textbox', { name: 'Title' });
-    await person().clear(field);
-    await person().type(field, '   ');
-    await settle();
-    expect(section.textContent).toContain(
-      'This title is only spaces. Write something people can see.',
-    );
-    expect(updated).toEqual([]);
-    view.unmount();
-  });
-
-  test('a Markdown description edited here is sent as its Markdown, so it is never read as plain words (audit 2 M1)', async () => {
-    const opened = anItem(9, { title: 'Ölçüm', body: 'Üç **teklif**', bodyFormat: 'markdown' });
-    const updated: UpdateWorkItemRequest[] = [];
-    const view = await visit(
-      {
-        workItem: () => Promise.resolve(opened),
-        updateWorkItem: (_workspace, _itemId, request) => {
-          updated.push(request);
-          return Promise.resolve({ ...opened, previousUpdatedBy: null });
-        },
-      },
-      { path: `/w/acme/projects?item=${opened.id}` },
-    );
-    const section = view.getByRole('region', { name: /Opened item/ });
-    await person().click(within(section).getByRole('button', { name: 'Edit Ölçüm' }));
-    await settle();
-    await person().type(within(section).getByRole('textbox', { name: 'Details' }), ' topla');
-    await person().click(within(section).getByRole('button', { name: 'Save' }));
-    await settle();
-    expect(updated).toEqual([{ body: 'Üç **teklif** topla', bodyFormat: 'markdown' }]);
     view.unmount();
   });
 });

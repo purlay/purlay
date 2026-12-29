@@ -9,6 +9,7 @@
  */
 import { lazy, Suspense, useEffect } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
+import { commentInSearch, itemHref, itemInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
@@ -44,6 +45,23 @@ export const NoProjectScreen = (): React.JSX.Element => (
     </Suspense>
   </div>
 );
+
+/**
+ * The Overview, or the item an old address opened over it (`?item=`, kept for bookmarks and for what was sent before): that goes on
+ * to the item's own place with the comment it names, replaced so Back does not return to it. The place says what an item in the
+ * trash, gone or out of reach is, as for every address of an item.
+ */
+const OverviewRoute = (): React.JSX.Element => {
+  const { workspace } = useWorkspace();
+  const { search, navigate } = useRoute();
+  const itemId = itemInSearch(search);
+  const place =
+    itemId === null ? null : itemHref(workspace.slug, itemId, commentInSearch(search) ?? undefined);
+  useEffect(() => {
+    if (place !== null) navigate(place, { replace: true });
+  }, [navigate, place]);
+  return place === null ? <OverviewScreen /> : <Waiting />;
+};
 
 /** The Overview with the new project's dialog over it; closed, the address is the Overview's again. */
 const NewProjectScreen = (): React.JSX.Element => {
@@ -96,7 +114,7 @@ const ProjectRoute = ({
 
 /** What the manifest's `load` reads: the screen of each of the module's routes. */
 export const screens: ProjectsScreens = {
-  projectsOverview: OverviewScreen,
+  projectsOverview: OverviewRoute,
   projectsNone: NoProjectScreen,
   projectsMine: () => (
     <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">

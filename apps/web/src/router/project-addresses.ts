@@ -1,8 +1,8 @@
 /**
  * The addresses that open one thing of the projects module before it has a screen of its own: `?item=` on the items with no
- * project opens that item in the panel (an item in a project, in its project's), and `?project=` on the Overview shows that project first. Spelled
- * and read here, with nothing imported, so a module's manifest (its notices' places) can name them without a cycle through the
- * routes, which read the manifests.
+ * project opens that item in the panel (an item in a project, in its project's; an old `?item=` on the Overview goes on there), and
+ * `?project=` on the Overview shows that project first. Spelled and read here, with nothing imported, so a module's manifest (its
+ * notices' places) can name them without a cycle through the routes, which read the manifests.
  */
 const ITEM_PARAM = 'item';
 const COMMENT_PARAM = 'comment';

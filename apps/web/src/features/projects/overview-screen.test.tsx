@@ -6,14 +6,8 @@
 import { groupNameOf } from '../../testing/group-name';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type {
-  MeResponse,
-  OverviewBlocker,
-  ProjectDashboard,
-  ProjectOverview,
-  WorkItem,
-} from '@purlay/types';
-import { ApiError } from '../../data/errors';
+import type { MeResponse, OverviewBlocker, ProjectDashboard, ProjectOverview } from '@purlay/types';
+
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -24,8 +18,6 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { healthIn } from './overview-filter';
 import { shortDay } from './health-words';
-import { ITEM_VIEWS } from './views/item-views';
-import { preloadView } from './views/view-chunks';
 
 installDom();
 
@@ -195,12 +187,8 @@ const visit = async (
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   localStorage.setItem(VIEW_KEY, JSON.stringify(view));
   // What the Overview opens are chunks of their own: read before the render, so a cold run (CI's, every file a fresh
-  // transpile) does not find the opened item or project still loading when the test looks (as #1810, #1707).
-  await Promise.all([
-    import('./opened-item'),
-    import('./opened-project'),
-    preloadView(ITEM_VIEWS[0]),
-  ]);
+  // transpile) does not find the opened project still loading when the test looks (as #1810, #1707).
+  await import('./opened-project');
   const rendered = await renderApp(<Outlet />, {
     path,
     api,
@@ -765,96 +753,6 @@ describe('a project the find opened', () => {
     const card = within(view.getByRole('main')).getByRole('region', { name: 'Opened project' });
     expect(card.textContent).toContain('This project is not in use');
     expect(rowsOf(view)).toHaveLength(6);
-  });
-});
-
-describe('an item a link opened on the Overview', () => {
-  const ITEM = '0199155c-7101-7b7f-8c11-2a4d3f9e1b70';
-  const anItem = (projectId: string | null): WorkItem => ({
-    id: ITEM,
-    rank: projectId === null ? null : 'V',
-    title: 'Depo B sayım listesi',
-    body: '',
-    bodyFormat: 'plain',
-    state: 'open',
-    assigneeId: null,
-    createdBy: IDS.alice,
-    createdAt: '2026-11-09T11:00:00.000Z',
-    updatedAt: '2026-11-09T11:00:00.000Z',
-    updatedBy: IDS.alice,
-    projectId,
-    typeId: null,
-    statusId: null,
-    parentId: null,
-    number: projectId === null ? null : 4,
-    priority: 'none',
-    commentCount: 0,
-    depth: 1,
-    startsOn: null,
-    dueOn: null,
-    estimateMinutes: null,
-    remainingMinutes: null,
-    completedAt: null,
-  });
-  const openedItem = (view: View): HTMLElement =>
-    within(view.getByRole('main')).getByRole('region', { name: /Opened item/ });
-
-  test('is shown above the table with the project it is in, whose row is marked; Close goes back to the Overview', async () => {
-    const view = await visit(
-      `/w/acme/projects?item=${ITEM}`,
-      serving({ workItem: () => Promise.resolve(anItem(id(3))) }),
-    );
-    await settle();
-    const section = openedItem(view);
-    expect(section.textContent).toContain('Depo B sayım listesi');
-    expect(section.textContent).toContain('Yıl sonu sayımı');
-    // Its project's row is marked as the one the find opened would be.
-    expect(openedRow(view).querySelector('[data-project-name]')?.textContent).toBe(
-      'Yıl sonu sayımı',
-    );
-    await person().click(within(section).getByRole('button', { name: 'Close' }));
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
-    expect(
-      within(view.getByRole('main')).queryByRole('region', { name: /Opened item/ }),
-    ).toBeNull();
-  });
-
-  /** The item opened and read once, then read again and answered `failure`. */
-  const readAgain = async (failure: ApiError): Promise<HTMLElement> => {
-    let failing = false;
-    const view = await visit(
-      `/w/acme/projects?item=${ITEM}`,
-      serving({
-        workItem: () => (failing ? Promise.reject(failure) : Promise.resolve(anItem(id(3)))),
-      }),
-    );
-    await settle();
-    expect(openedItem(view).textContent).toContain('Depo B sayım listesi');
-    failing = true;
-    await act(() => view.world.client.refetchQueries({ queryKey: ['work-items'] }));
-    await settle();
-    return openedItem(view);
-  };
-
-  test.each([
-    [0, 'NETWORK'],
-    [429, 'RATE_LIMITED'],
-    [503, 'DATABASE_UNAVAILABLE'],
-    [504, 'REQUEST_TIMEOUT'],
-  ] as const)('a later read answered %i %s leaves it where it is', async (status, code) => {
-    const section = await readAgain(new ApiError(status, code, 'x'));
-    expect(section.textContent).toContain('Depo B sayım listesi');
-    expect(within(section).queryByRole('alert')).toBeNull();
-  });
-
-  test.each([
-    [401, 'UNAUTHENTICATED'],
-    [403, 'FORBIDDEN'],
-    [404, 'WORK_ITEM_NOT_FOUND'],
-    [410, 'MALFORMED'],
-  ] as const)('a later read refused with %i %s takes it away', async (status, code) => {
-    const section = await readAgain(new ApiError(status, code, 'x'));
-    expect(section.textContent).not.toContain('Depo B sayım listesi');
   });
 
   test('with no project in use, a project the find opened is still said, above the empty state', async () => {

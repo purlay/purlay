@@ -437,8 +437,16 @@ describe('a notice about many items', () => {
         ),
     });
     const main = await openUpdates(view);
-    expect(within(main).getByText('Alice assigned you “Kira”, and 39 more items')).toBeDefined();
-    expect(within(main).getByText('Alice assigned you “Afiş”, and 1 more item')).toBeDefined();
+    // The count is words of its own, so a clipped sentence never takes it along; both are one name, a pause between.
+    for (const [title, more] of [
+      ['Kira', 'and 39 more items'],
+      ['Afiş', 'and 1 more item'],
+    ] as const) {
+      const row = within(main).getByRole('button', {
+        name: new RegExp(`assigned you “${title}”\\s*, ${more}`),
+      });
+      expect(within(row).getByText(more)).toBeDefined();
+    }
     expect(within(main).getByText('Alice assigned you “Davetiye”')).toBeDefined();
   });
 });

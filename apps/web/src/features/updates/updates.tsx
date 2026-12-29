@@ -138,13 +138,13 @@ export const UpdatesReadAll = (): React.JSX.Element | null => {
   );
 };
 
-/** What a notice's line says, and whether it names nobody: one that does so is drawn with no face. */
+/** What a notice says, how many more items it is about, and whether it names nobody: one that does so is drawn with no face. */
 const saidOf = (
   t: Translate,
   declared: ModuleNotice | undefined,
   entry: InboxEntry,
   name: string,
-): { readonly line: string; readonly unsigned: boolean } => {
+): { readonly line: string; readonly more: string | null; readonly unsigned: boolean } => {
   // One kind may say several things by a param (a finish or a reopen): that value's words, else the kind's.
   const by = declared?.byParam;
   const value = by === undefined ? undefined : entry.params[by.param];
@@ -167,10 +167,9 @@ const saidOf = (
   // One notice of a write of many items names the first and says how many more there are (`many/notices.ts`).
   const { others } = entry.params;
   return {
-    line:
-      typeof others === 'number' && others > 0
-        ? t('inbox.updates.more', { sentence, count: others })
-        : sentence,
+    line: sentence,
+    more:
+      typeof others === 'number' && others > 0 ? t('inbox.updates.more', { count: others }) : null,
     unsigned: said?.unsigned === true,
   };
 };
@@ -187,7 +186,19 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const name = actor?.displayName ?? t('user.erased');
   const declared = noticesOf(modules)[entry.kind];
   const unread = entry.readAt === null;
-  const { line, unsigned } = saidOf(t, declared, entry, name);
+  const { line, more, unsigned } = saidOf(t, declared, entry, name);
+  // One line at a desk; on a phone two, so the item the sentence names is still read before the time.
+  const sentence = (
+    <span
+      className={cn(
+        'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',
+        unread && 'font-semibold text-ink',
+      )}
+    >
+      {unread ? <VisuallyHidden>{`${t('sidebar.unread')} `}</VisuallyHidden> : null}
+      {line}
+    </span>
+  );
   return (
     <li className={cn('group relative', listRowClasses)}>
       <button
@@ -215,16 +226,18 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 text-label text-ink-muted">
             <Icon name="notifications" size="sm" />
-            {/* One line at a desk; on a phone two, so the item the sentence names is still read before the time. */}
-            <span
-              className={cn(
-                'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',
-                unread && 'font-semibold text-ink',
-              )}
-            >
-              {unread ? <VisuallyHidden>{`${t('sidebar.unread')} `}</VisuallyHidden> : null}
-              {line}
-            </span>
+            {more === null ? (
+              sentence
+            ) : (
+              // The count stands beside the sentence, under it on a phone: a long title is cut, never the count (#2749).
+              <span className="flex min-w-0 items-baseline gap-2 max-phone:flex-col max-phone:items-start max-phone:gap-0">
+                {sentence}
+                <span className="shrink-0 text-caption">
+                  <VisuallyHidden>, </VisuallyHidden>
+                  {more}
+                </span>
+              </span>
+            )}
             <time
               dateTime={entry.createdAt}
               className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-caption"

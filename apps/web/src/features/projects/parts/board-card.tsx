@@ -110,6 +110,9 @@ const AIR: Readonly<Record<SavedViewDensity, { readonly box: string; readonly ba
   spacious: { box: 'gap-3 p-4', barred: 'pl-5' },
 };
 
+/** As wide as the choose box that lies over it, whichever glyph it holds, so neither touches the key (#2749). */
+const GLYPH_SLOT = 'relative inline-grid size-check shrink-0 place-items-center';
+
 /** The edge bar runs from the first line to the last, as the padding sets them. */
 const BAR_INSET: Readonly<Record<SavedViewDensity, string>> = {
   compact: 'inset-y-2',
@@ -408,11 +411,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           />
         )}
         <div className="flex h-pill-sm items-center gap-1 text-fine text-ink-tertiary tabular-nums">
-          {/* As wide as the box that lies over it, whichever glyph it holds, so neither touches the key (#2749). */}
-          <span
-            data-card-glyph=""
-            className="relative inline-grid size-check shrink-0 place-items-center"
-          >
+          <span data-card-glyph="" className={GLYPH_SLOT}>
             {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
             {chooseBox}
           </span>

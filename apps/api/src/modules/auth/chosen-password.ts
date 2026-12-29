@@ -1,9 +1,9 @@
 /**
- * What every way of choosing a password without the old one shares: a reset the person asks for (D-363) and a first
- * password (D-481). Where a token is kept, what counts a client's
+ * What every way of choosing a password by a link or without the old one shares: a reset the person asks for (D-363), a
+ * first password (D-481) and a link a server administrator sends (D-503). Where a token is kept, what counts a client's
  * tries, how the policy refuses and how a credential is written. What each may do for whom is its own file's to say.
  */
-import type { Executor, Transaction } from '@purlay/db';
+import { sql, type Executor, type Transaction } from '@purlay/db';
 import { passwordProblem } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { limitKeyFor } from '../../platform/client-key';
@@ -15,6 +15,9 @@ import { counted, type Count } from './counters';
 /** How many times a client may show or spend a link in a window, whichever kind it is. */
 export const PASSWORD_LINK_TRIES_PER_CLIENT = 60;
 const TRIES_WINDOW_MS = 15 * 60 * 1000;
+
+/** What an administrator's link is kept under in `verifications`, before the token's digest (D-503). */
+export const ADMINISTRATOR_LINK_PREFIX = 'purlay-password-link:';
 
 /** Where a token is kept: the prefix of its kind and its SHA-256, base64url without padding. */
 export const storedUnder = async (prefix: string, token: string): Promise<string> =>
@@ -84,4 +87,21 @@ export const writePassword = async (
       updated_at: clock.now(),
     })
     .execute();
+};
+
+/**
+ * The administrators' links that are open for the person, by the account and by the address: gone. The person's row is
+ * held by the caller, as whoever makes or spends one holds it.
+ */
+export const forgetAdministratorLinks = async (
+  transaction: Transaction,
+  person: { readonly id: string; readonly email: string },
+): Promise<void> => {
+  await sql`delete from verifications
+    where identifier like ${`${ADMINISTRATOR_LINK_PREFIX}%`}
+      and case when pg_input_is_valid(value, 'jsonb')
+               then (value::jsonb) ->> 'userId' = ${person.id}
+                 or lower((value::jsonb) ->> 'email') = ${person.email.toLowerCase()} end`.execute(
+    transaction,
+  );
 };

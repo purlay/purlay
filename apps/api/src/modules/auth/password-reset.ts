@@ -38,6 +38,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import {
   countedTry,
+  forgetAdministratorLinks,
   PASSWORD_LINK_TRIES_PER_CLIENT,
   requireAllowedPassword,
   storedUnder,
@@ -275,6 +276,8 @@ export const consumePasswordReset = async (
       .where('user_id', '=', owner.id)
       .where('provider_id', '=', 'credential')
       .execute();
+    // An administrator's link that waits would undo what the person has just chosen (D-503).
+    await forgetAdministratorLinks(transaction, current);
     const sessions = await transaction
       .deleteFrom('sessions')
       .where('user_id', '=', owner.id)

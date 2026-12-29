@@ -19,6 +19,7 @@
  * that must not hold the transaction open, and whose failure must not undo the erasure (`AfterErasure`).
  */
 import { serializeServerAdministrators } from '../administration/changes';
+import { linksForAddressKey, linksMadeByKey } from '../administration/password-link-rules';
 import { sql, type Database, type SelectQueryBuilder, type Transaction } from '@purlay/db';
 import { ERASED_USERNAME_PREFIX, ERASURE_SIGN_IN_MINUTES, type UserRole } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
@@ -39,6 +40,7 @@ import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
+import { forgetAdministratorLinks } from '../auth/chosen-password';
 import { firstPasswordKey } from '../auth/first-password';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
@@ -92,10 +94,31 @@ const forgetMailedLinks = async (executor: Transaction, email: string): Promise<
                then lower((value::jsonb) ->> 'email') end = ${email}`.execute(executor);
 };
 
+/** What the person did, and what was done for them, as counted for a limit: gone with them. */
+const forgetActCounters = async (
+  executor: Transaction,
+  person: { readonly id: string; readonly email: string },
+): Promise<void> => {
+  // How many invitation letters the person sent today: kept under their id.
+  await executor.deleteFrom('rate_limits').where('key', '=', inviterMailKey(person.id)).execute();
+  // And how many times a first password was tried for the account (D-481), under their id the same way.
+  await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();
+  // And the links to choose a password made for the address, and those the person made as an administrator (D-503).
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'in', [await linksForAddressKey(person.email), linksMadeByKey(person.id)])
+    .execute();
+  // And the codes of the second step counted on the person's open sessions (D-504), under their id as well.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', '=', secondStepAttemptsKey(person.id))
+    .execute();
+};
+
 /**
  * The rest of the person's one-time rows: a password reset's `value` is the user's id, and so is a second step's
  * challenge, whose proof names them in its JSON. An outside identity that waits for the second step (D-506) goes by its
- * person and by the address its provider vouched for. With the person's row held: a code and a reset hold it before they
+ * person and by the address its provider vouched for, and an administrator's link to choose a password by both (D-503). With the person's row held: a code and a reset hold it before they
  * come to these.
  */
 const forgetOneTimeRows = async (
@@ -108,6 +131,7 @@ const forgetOneTimeRows = async (
                then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end`.execute(
     executor,
   );
+  await forgetAdministratorLinks(executor, person);
 };
 
 interface Membership {
@@ -313,15 +337,7 @@ export const eraseAccount = async (
     .deleteFrom('rate_limits')
     .where('key', 'like', `${await addressAttemptsPrefix(person.email)}%`)
     .execute();
-  // And how many invitation letters the person sent today: kept under their id.
-  await executor.deleteFrom('rate_limits').where('key', '=', inviterMailKey(person.id)).execute();
-  // And how many times a first password was tried for the account (D-481), under their id the same way.
-  await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();
-  // And the codes of the second step counted on the person's open sessions (D-504), under their id as well.
-  await executor
-    .deleteFrom('rate_limits')
-    .where('key', '=', secondStepAttemptsKey(person.id))
-    .execute();
+  await forgetActCounters(executor, person);
   const memberships = await holdWorkspacesAndPerson(executor, person.id);
   if (memberships === undefined) return { userId: person.id, workspaces: [], afterCommit: [] };
   await forgetOneTimeRows(executor, person);

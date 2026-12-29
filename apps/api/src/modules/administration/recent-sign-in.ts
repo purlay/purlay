@@ -18,6 +18,7 @@ export const ACTS_ASKING_RECENT_SIGN_IN = {
   passwordSignIn: 'let passwords sign in',
   grantAdministrator: 'make somebody an administrator',
   turnOffTwoFactor: 'turn off somebody’s two-step verification',
+  copyPasswordLink: 'copy a link that sets somebody’s password',
 } as const;
 
 export type ActAskingRecentSignIn = keyof typeof ACTS_ASKING_RECENT_SIGN_IN;

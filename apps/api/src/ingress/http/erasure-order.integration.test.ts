@@ -31,6 +31,7 @@ import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { credentialCipher } from '../../platform/crypto';
 import { keepAuthorization } from '../../modules/github/app';
 import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
+import { ADMINISTRATOR_LINK_PREFIX } from '../../modules/auth/chosen-password';
 import { TOKEN_PREFIX } from '../../modules/auth/password-reset';
 import { sweepEmailSignIns } from '../../modules/jobs/jobs';
 import { resetAdministratorPassword } from '../../modules/setup/reset-password';
@@ -259,6 +260,16 @@ const mailedToken = async (asking: () => Promise<Response>): Promise<string> => 
   const posted = mail.posted.length;
   expect((await asking()).status).toBe(202);
   await app.settled();
+  const token = /#([0-9a-f]{64})/.exec(mail.posted[posted]?.text ?? '')?.[1];
+  if (token === undefined) throw new Error('no letter came');
+  return token;
+};
+
+/** The token of a link an administrator has the server mail to the person. */
+const administratorsLink = async (userId: string, cookie: string): Promise<string> => {
+  const posted = mail.posted.length;
+  const made = await post(`/api/server/users/${userId}/password-link`, { locale: 'en' }, cookie);
+  expect(made.status).toBe(201);
   const token = /#([0-9a-f]{64})/.exec(mail.posted[posted]?.text ?? '')?.[1];
   if (token === undefined) throw new Error('no letter came');
   return token;
@@ -739,6 +750,45 @@ const WRITERS: readonly Writer[] = [
     name: 'a password reset spent',
     writes: ['auth/password-reset.ts#consumePasswordReset'],
     ready: async (person) => await resetting(person),
+  },
+  {
+    name: 'an administrator’s link to choose a password made',
+    writes: [
+      'administration/password-links.ts#makePasswordLink',
+      'auth/chosen-password.ts#forgetAdministratorLinks',
+    ],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      return () =>
+        answered(post(`/api/server/users/${userId}/password-link`, { locale: 'en' }, cookie));
+    },
+  },
+  {
+    name: 'an administrator’s link to choose a password withdrawn',
+    writes: ['administration/password-links.ts#withdrawPasswordLink'],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      await administratorsLink(userId, cookie);
+      const { id } = await db
+        .selectFrom('verifications')
+        .select('id')
+        .where('identifier', 'like', `${ADMINISTRATOR_LINK_PREFIX}%`)
+        .where('value', 'like', `%${userId}%`)
+        .executeTakeFirstOrThrow();
+      return () => answered(send('DELETE', `/api/server/password-links/${id}`, {}, cookie));
+    },
+  },
+  {
+    name: 'an administrator’s link to choose a password used',
+    writes: [
+      'administration/password-link-use.ts#consumePasswordLink',
+      'auth/authentication-evidence.ts#forgetWaitingSteps',
+    ],
+    ready: async ({ userId }) => {
+      const { cookie } = await aServerAdministrator();
+      const token = await administratorsLink(userId, cookie);
+      return () => answered(post('/auth/password-link/consume', { token, password: ANOTHER }));
+    },
   },
   {
     name: 'a first password',

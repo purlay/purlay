@@ -281,6 +281,12 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
+  // An administrator's link to choose a password, used (D-503): every session of the account is deleted in its
+  // transaction, and the route tells the sockets of exactly those once it has committed, with or without mail.
+  'apps/api/src/modules/administration/password-link-use.ts#consumePasswordLink': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/ingress/http/password-links.ts',
+  },
   // A first password ends the person's other sessions, announced after its transaction by the same publisher (D-481).
   'apps/api/src/modules/auth/first-password.ts#setFirstPassword': {
     publishes: 'publishSessionsEnded',

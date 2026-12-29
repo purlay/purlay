@@ -182,6 +182,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
+    id: 'erasure-leaves-a-password-link',
+    why: 'the address of an erased account stays in a link that was open for it (D-503)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: '  await forgetAdministratorLinks(executor, person);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
+  },
+  {
     id: 'erasure-leaves-pending-links',
     why: 'a sign-in link sent to the old address still opens a new account in that name (D-138 §9)',
     file: 'apps/api/src/modules/users/erasure.ts',

@@ -28,14 +28,15 @@ no way to get an account at all.
    `purlay-password-link:`, and opens for 24 hours (`PASSWORD_LINK_TTL_HOURS`): it may be passed on by hand and opened the next day. One
    is open per address, a new one replaces it, any administrator withdraws it, and it is spent once, by `POST`, after a preview that
    spends nothing. The hourly sweep removes expired ones. An erasure deletes them by the account and by the address.
-6. **It stops opening** when, at its use, the administrator who made it no longer is an active one; the account is erased, suspended, made an
-   administrator or linked to single sign-on, or its address is another; password sign-in is off; or, for a copied link, the server has
-   come to admit only some domains. All of these are one answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`.
+6. **It stops opening** when, at its use, the administrator who made it no longer is an active one; the account is erased or its address is
+   another; or the rule of 4 would refuse it now: the account is suspended or made an administrator, or, having no password, linked to
+   single sign-on; password sign-in is off; or, for a copied link, the server has come to admit only some domains. All of these are one
+   answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`. The console lists only links that still open, by the same rule.
 7. **Use, in one transaction**, in the order of `auth/person-locks.ts`: the administrators' lock, under which the maker is read again;
    the account's sessions; the person; then the token, by the delete that returns it. The administrators' lock also puts two makers of a link
    for one address in turn. The password is held to the policy and hashed before any of it. For an account there is, every session
-   ends and its open pages are told, native codes not yet traded go, and every open reset and link of the account with them. **The second
-   step stays as it was**, and using a link signs nobody in.
+   ends and its open pages are told, native codes not yet traded go, and with them every open reset and link of the account and every
+   sign-in that waits for its code. **Two-step verification stays as it was**, and using a link signs nobody in.
 8. **A reset and a link do not replace each other when they are made**, so a stranger who asks for a reset cannot cancel an
    administrator's link. When either is used, both kinds go.
 9. **A copied link to an existing account asks for a recent sign-in.** It is one more act of D-517's list, `ACTS_ASKING_RECENT_SIGN_IN`,

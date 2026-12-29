@@ -294,6 +294,7 @@ const uploadRefusal = (
     case 'PASSWORD_RESET_UNAVAILABLE':
     case 'PASSWORD_REJECTED':
     case 'PASSWORD_NOT_OFFERED':
+    case 'PASSWORD_LINK_REFUSED':
     case 'EXPORT_IN_PROGRESS':
     case 'EXPORT_NOT_FOUND':
     case 'GITHUB_FEED_EXISTS':
@@ -342,6 +343,7 @@ const uploadRefusal = (
     case 'SAVED_LIMIT':
     case 'SIGN_IN_LINK_NOT_FOUND':
     case 'PASSWORD_RESET_NOT_FOUND':
+    case 'PASSWORD_LINK_NOT_FOUND':
     case 'THREAD_NOT_RESOLVABLE':
     case 'WORK_ITEM_NOT_FOUND':
     case 'WORK_ITEMS_LIMIT':

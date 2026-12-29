@@ -39,6 +39,7 @@ import {
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { credentialCipher } from '../../platform/crypto';
 import { NO_LOG } from '../../platform/events';
+import { withoutRequest } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { inProcessEventBus } from '../../realtime/bus';
 import { aMovableClock, testConfig, testDependencies } from '../../testing/doubles';
@@ -275,6 +276,8 @@ interface Act {
   /** The path and the body of a call the server takes, and what it answers. */
   readonly path?: (server: Server) => string;
   readonly body?: (server: Server) => unknown;
+  /** Where it differs from the server of every other call: passwords sign in, and mail is sent or not. */
+  readonly on?: 'passwords and mail' | 'passwords and no mail';
   readonly answers: number;
 }
 
@@ -344,6 +347,29 @@ const ACTS: readonly Act[] = [
     asks: 'turnOffTwoFactor',
     path: memberPath('/two-factor/off'),
     body: () => ({}),
+    answers: 204,
+  },
+  {
+    route: 'POST /api/server/users/:userId/password-link',
+    asks: 'copyPasswordLink',
+    path: memberPath('/password-link'),
+    body: () => ({ locale: 'en' }),
+    on: 'passwords and no mail',
+    answers: 201,
+  },
+  // The same route where the server can send mail: the link goes to the person and to nobody else.
+  {
+    route: 'POST /api/server/users/:userId/password-link',
+    asks: { because: 'the link is mailed to the account’s own address, and not shown' },
+    path: memberPath('/password-link'),
+    body: () => ({ locale: 'en' }),
+    on: 'passwords and mail',
+    answers: 201,
+  },
+  {
+    route: 'DELETE /api/server/password-links/:linkId',
+    asks: emergency,
+    path: () => `/api/server/password-links/${NOBODY}`,
     answers: 204,
   },
   // Taking the role back is the other half of the same route.
@@ -482,6 +508,7 @@ const ACTS: readonly Act[] = [
   { route: 'GET /api/server/overview', asks: reads, answers: 200 },
   { route: 'GET /api/server/operations', asks: reads, answers: 200 },
   { route: 'GET /api/server/users', asks: reads, answers: 200 },
+  { route: 'GET /api/server/password-links', asks: reads, answers: 200 },
   { route: 'GET /api/server/users/:userId', asks: reads, path: memberPath(''), answers: 200 },
   { route: 'GET /api/server/workspaces', asks: reads, answers: 200 },
   { route: 'GET /api/server/outbox', asks: reads, answers: 200 },
@@ -521,6 +548,20 @@ const registered = (): string[] =>
     .map((match) => `${(match[1] ?? '').toUpperCase()} ${match[2] ?? ''}`)
     .sort();
 
+/** Each act on the server it is called on: `usual`, or one of its own whose sessions are as old as the usual one's. */
+const serverOf = async (act: Act, usual: Server, sessionsAge: number): Promise<Server> => {
+  if (act.on === undefined) return usual;
+  // Made after requests have been answered, and not part of one.
+  const server = await withoutRequest(aServer);
+  await saveSettings(server.db, cipher, server.clock, {
+    passwordSignIn: true,
+    ...(act.on === 'passwords and no mail' ? { smtp: null } : {}),
+  });
+  await server.restart();
+  server.clock.advance(sessionsAge);
+  return server;
+};
+
 const isAsked = (act: Act): boolean => typeof act.asks === 'string';
 
 describe('integration: which acts of the server’s administrator ask for a recent sign-in', () => {
@@ -549,7 +590,8 @@ describe('integration: a recent sign-in for what the server’s administrator ch
       return Promise.resolve();
     };
     for (const act of ACTS.filter(isAsked)) {
-      const response = await answerTo(server, act, server.admin.cookie);
+      const on = await serverOf(act, server, WINDOW + 1);
+      const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status, await codeOf(response)]).toEqual([act.route, ...REFUSED]);
     }
     expect(tried).toBe(0);
@@ -563,7 +605,8 @@ describe('integration: a recent sign-in for what the server’s administrator ch
         .execute(),
     ).toEqual([]);
     for (const act of ACTS.filter((each) => !isAsked(each))) {
-      const response = await answerTo(server, act, server.admin.cookie);
+      const on = await serverOf(act, server, WINDOW + 1);
+      const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status]).toEqual([act.route, act.answers]);
       // Read to its end: an export goes on while it is read.
       await response.text();
@@ -574,7 +617,8 @@ describe('integration: a recent sign-in for what the server’s administrator ch
     const server = await aServer();
     server.clock.advance(WINDOW);
     for (const act of ACTS.filter(isAsked)) {
-      const response = await answerTo(server, act, server.admin.cookie);
+      const on = await serverOf(act, server, WINDOW);
+      const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status]).toEqual([act.route, act.answers]);
       if (act.answers === 200) expect(await response.json()).toEqual({ ok: true });
     }

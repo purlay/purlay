@@ -811,6 +811,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
   },
 
   {
+    id: 'password-link-use-leaves-pages-open',
+    why: 'an open page of a session the use ended goes on receiving (D-85, D-503)',
+    file: 'apps/api/src/ingress/http/password-links.ts',
+    find: 'publishSessionsEnded(deps.bus, deps.clock, ended)',
+    replace: 'publishSessionsEnded(deps.bus, deps.clock, [])',
+    tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
+  },
+  {
     id: 'readiness-forgets-the-modules-collated-columns',
     why: 'a channel name column restored without COLLATE "C" is called ready because only the core\'s columns are asked about (D-40, D-250)',
     file: 'apps/api/src/ingress/http/routes/probe-routes.ts',

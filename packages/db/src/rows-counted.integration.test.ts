@@ -24,11 +24,11 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 describe('integration: whether the statistics count the rows of a table', () => {
-  test('not before it is analysed, not by an analysis that sees none of them, and by one that does', async () => {
+  test('not by an analysis that sees none of them, and by one that does; one never analysed misleads nobody', async () => {
     await withRollback(async (transaction) => {
       const counted = async (): Promise<unknown> => {
         const row = await transaction
-          .selectFrom(rowsCounted(expressionBuilder<DB>(), 'users'))
+          .selectFrom(rowsCounted(expressionBuilder<DB>(), 'sessions', 'users'))
           .select('known.counted')
           .where('known.counted', 'is not', null)
           .executeTakeFirst();
@@ -38,7 +38,7 @@ describe('integration: whether the statistics count the rows of a table', () => 
         insert into users (email, username, display_name)
         select 'sayilan-' || n || '@example.com', 'sayilan-' || n, 'Sayılan ' || n
         from generate_series(1, 500) as n`.execute(transaction);
-      expect(await counted()).toBe(false);
+      expect(await counted()).toBe(true);
       // From another connection, which sees none of the rows: the table's pages are recorded with no row in them.
       await sql`analyze users`.execute(cloned.db);
       expect(await counted()).toBe(false);

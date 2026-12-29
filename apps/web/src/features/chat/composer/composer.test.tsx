@@ -3675,7 +3675,8 @@ describe(': offers emoji by name (UX §5)', () => {
     await opened(view);
     const second = view.getAllByRole('option')[1];
     if (second === undefined) throw new Error('fewer than two names matched');
-    await user.hover(second);
+    // A move has a place: one reported where the pointer already stood is not a move (#2480).
+    fireEvent.pointerMove(second, { clientX: 5, clientY: 5 });
     expect(second.getAttribute('aria-selected')).toBe('true');
     await user.click(second);
     expect(box().value).toBe(`go ${second.textContent.slice(0, second.textContent.indexOf(':'))}`);
@@ -4124,7 +4125,7 @@ describe('the item picker (D-393)', () => {
     await pause();
     const [, second] = optionsOf(view);
     if (second === undefined) throw new Error('two options');
-    fireEvent.pointerMove(second);
+    fireEvent.pointerMove(second, { clientX: 9, clientY: 9 });
     expect(second.getAttribute('aria-selected')).toBe('true');
     await user.click(second);
     expect(box().value).toBe(`[WEB-14](purlay:item/${WEB14}) `);

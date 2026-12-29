@@ -7,8 +7,11 @@
  */
 let last: { readonly x: number; readonly y: number } | null = null;
 const unmoved = new WeakSet<Event>();
+const noted = new WeakSet<Event>();
 
 const note = (event: PointerEvent): void => {
+  if (noted.has(event)) return;
+  noted.add(event);
   if (event.type === 'pointermove' && last?.x === event.clientX && last.y === event.clientY)
     unmoved.add(event);
   last = { x: event.clientX, y: event.clientY };
@@ -24,5 +27,8 @@ export const trackPointer = (target: Document): (() => void) => {
   };
 };
 
-export const pointerMoved = ({ nativeEvent }: { readonly nativeEvent: Event }): boolean =>
-  !unmoved.has(nativeEvent);
+/** Asked of a row's own report too, which is noted here where nothing tracks the page: a list mounted alone, as a test does. */
+export const pointerMoved = ({ nativeEvent }: { readonly nativeEvent: PointerEvent }): boolean => {
+  note(nativeEvent);
+  return !unmoved.has(nativeEvent);
+};

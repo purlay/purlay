@@ -43,6 +43,7 @@ import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { focusHome, type GoHome } from '../../ui/focus-home';
+import { pointerMoved } from '../../ui/pointer-moved';
 import { Kbd, keyHintsClasses } from '../../ui/kbd';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
@@ -313,7 +314,6 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   const sourceQuery = onStep === null ? query : '';
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const pointer = useRef<{ x: number; y: number } | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
   const { navigate } = useRoute();
@@ -630,9 +630,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
                         void activate(entry);
                       }}
                       onPointerMove={(event) => {
-                        const last = pointer.current;
-                        pointer.current = { x: event.clientX, y: event.clientY };
-                        if (last?.x === event.clientX && last.y === event.clientY) return;
+                        if (!pointerMoved(event)) return;
                         if (mine !== selected && reachable(entry)) setSelectedId(entry.item.id);
                       }}
                     />

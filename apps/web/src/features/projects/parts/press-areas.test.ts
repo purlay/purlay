@@ -30,7 +30,7 @@ const DRAWN_AS_IS: Readonly<Record<string, { readonly count: number; readonly wh
     why: 'the List’s add row’s kind picker: its own PRs',
   },
   'features/projects/views/view-bar.tsx': { count: 4, why: 'the views bar: PR 10' },
-  'features/projects/parts/selection-bar.tsx': {
+  'features/projects/parts/selection-said.tsx': {
     count: 1,
     why: 'the chosen bar is a sheet with its own touch height (`phone="touch"`)',
   },

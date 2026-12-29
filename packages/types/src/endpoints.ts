@@ -148,6 +148,13 @@ import {
   ProjectDashboard,
 } from './projects-dashboard';
 import {
+  CreateItemRepeatRequest,
+  ItemRepeat,
+  ItemRepeats,
+  UpdateItemRepeatRequest,
+  WorkItemRead,
+} from './projects-item-repeats-api';
+import {
   ChangedWorkItems,
   ChangeWorkItemsRequest,
   DeletedWorkItems,
@@ -1226,7 +1233,7 @@ export const ENDPOINTS = [
     method: 'GET',
     path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
-    responses: { 200: WorkItem },
+    responses: { 200: WorkItemRead },
   }),
   read({
     id: 'updateWorkItem',
@@ -1242,6 +1249,43 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
     responses: { 200: DeletedWorkItem },
+  }),
+  read({
+    id: 'listItemRepeats',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/item-repeats',
+    auth: 'session',
+    responses: { 200: ItemRepeats },
+  }),
+  read({
+    id: 'getItemRepeat',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId',
+    auth: 'session',
+    responses: { 200: ItemRepeat },
+  }),
+  read({
+    id: 'createItemRepeat',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/item-repeats',
+    auth: 'session',
+    body: CreateItemRepeatRequest,
+    responses: { 201: ItemRepeat, 200: ItemRepeat },
+  }),
+  read({
+    id: 'updateItemRepeat',
+    method: 'PATCH',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId',
+    auth: 'session',
+    body: UpdateItemRepeatRequest,
+    responses: { 200: ItemRepeat },
+  }),
+  read({
+    id: 'deleteItemRepeat',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId',
+    auth: 'session',
+    responses: { 204: null },
   }),
   read({
     id: 'listProjectTrash',

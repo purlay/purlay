@@ -105,6 +105,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly optionId?: string;
   /** An item template of the project: what reading, changing, ordering and deleting one act on (D-516). */
   readonly templateId?: string;
+  /** An item of the project that repeats: what reading, changing and deleting one act on (D-521). */
+  readonly repeatId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
   /** A deletion in the project's trash: what putting one back and deleting it for good act on (D-508). */
@@ -172,6 +174,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'optionId') return ids.optionId ?? crypto.randomUUID();
     // An item template of the project (D-516); a crossing made of ids that never existed names a fresh one.
     if (name === 'templateId') return ids.templateId ?? crypto.randomUUID();
+    // An item of the project that repeats (D-521); a crossing made of ids that never existed names a fresh one.
+    if (name === 'repeatId') return ids.repeatId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     // A deletion in the trash (D-508); a crossing made of ids that never existed names a fresh one.
@@ -232,6 +236,7 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly labelId?: string;
   readonly fieldId?: string;
   readonly templateId?: string;
+  readonly repeatId?: string;
   readonly optionId?: string;
   readonly placedItemId?: string;
   readonly itemId?: string;
@@ -1391,6 +1396,48 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  // A project's items that repeat (D-521): a stranger is refused before the project or the repeat is read.
+  'GET /api/workspaces/:workspaceId/projects/:projectId/item-repeats': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/projects/:projectId/item-repeats': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now, owner) => ({
+      id: messageId(now),
+      fromItemId: owner.placedItemId,
+      rule: { unit: 'day', every: 1 },
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ paused: true, expectedUpdatedAt: now.toISOString() }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/item-repeats/:repeatId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
     },
   },
   // A project's own fields and their options (D-457): a stranger is refused before the project or the field is read.

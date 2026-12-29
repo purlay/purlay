@@ -1060,6 +1060,11 @@ export const AUDIT_ACTIONS = [
    */
   'project.item_templates_changed',
   /**
+   * An item of a project set to repeat, changed, paused, resumed or stopped for good (D-521): `repeat` its id and `act` one of
+   * `ITEM_REPEAT_ACTS`; never its title. A change that pauses it too is two entries. What it makes on its days is not recorded here.
+   */
+  'project.item_repeats_changed',
+  /**
    * The trash of a project, or of the items in no project (on the workspace), emptied by a person (D-508): `items`, how many were
    * in it as it began. One entry for all of them, where an item deleted for good on its own has its own.
    */
@@ -1216,6 +1221,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.labels_changed',
   'project.fields_changed',
   'project.item_templates_changed',
+  'project.item_repeats_changed',
   'project.trash_emptied',
   'saved_view.created',
   'saved_view.updated',

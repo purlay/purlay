@@ -175,7 +175,7 @@ export const ITEM_TEMPLATE_LEFT_KINDS = [
   'person',
 ] as const;
 export type ItemTemplateLeftKind = (typeof ITEM_TEMPLATE_LEFT_KINDS)[number];
-const ItemTemplateLeft = /* @__PURE__ */ Type.Object({
+export const ItemTemplateLeft = /* @__PURE__ */ Type.Object({
   kind: /* @__PURE__ */ Type.Union(
     ITEM_TEMPLATE_LEFT_KINDS.map((kind) => /* @__PURE__ */ Type.Literal(kind)),
   ),

@@ -532,6 +532,7 @@ export const AuditPage = (): React.JSX.Element => {
       case 'project.labels_changed':
       case 'project.fields_changed':
       case 'project.item_templates_changed':
+      case 'project.item_repeats_changed':
         return projectPartSentence(t, action, actor, entry.metadata);
       // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
       case 'saved_view.created':

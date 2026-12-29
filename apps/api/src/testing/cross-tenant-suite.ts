@@ -439,6 +439,23 @@ const aTenant = async (
     { id: templateId, name: 'Crossing', fromItemId: placedItemId },
   );
   expect(template.status).toBe(201);
+  // An item of the project that repeats (D-521), which reading, changing and deleting one act on.
+  // Set on an item of its own, since an item belongs to one repeat at the most and the crossing sets one on the placed item.
+  const repeating = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
+    title: 'Crossing again',
+    projectId,
+  });
+  expect(repeating.status).toBe(201);
+  const { id: repeatingItemId } = (await repeating.json()) as { id: string };
+  const repeatId = messageId(new Date(NOW.getTime() + 5));
+  const repeat = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/item-repeats`,
+    cookie,
+    { id: repeatId, fromItemId: repeatingItemId, rule: { unit: 'day', every: 1 } },
+  );
+  expect(repeat.status).toBe(201);
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -689,6 +706,7 @@ const aTenant = async (
     fieldId,
     optionId,
     templateId,
+    repeatId,
     placedItemId,
     linkId,
     ...trashed,

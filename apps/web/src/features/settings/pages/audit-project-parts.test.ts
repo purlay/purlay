@@ -86,6 +86,39 @@ const SAID: Readonly<Record<ProjectPartAction, readonly Said[]>> = {
       'Alice bir projenin Sürüm iş şablonunu sildi',
     ],
   ],
+  'project.item_repeats_changed': [
+    [
+      { act: 'made' },
+      'Alice set an item of a project to repeat',
+      'Alice bir projede bir işi tekrarlanacak şekilde ayarladı',
+    ],
+    [
+      { act: 'changed' },
+      'Alice changed an item that repeats in a project',
+      'Alice bir projede tekrarlanan bir işi değiştirdi',
+    ],
+    [
+      { act: 'paused' },
+      'Alice paused an item that repeats in a project',
+      'Alice bir projede tekrarlanan bir işi duraklattı',
+    ],
+    [
+      { act: 'resumed' },
+      'Alice resumed an item that repeats in a project',
+      'Alice bir projede tekrarlanan bir işi sürdürdü',
+    ],
+    [
+      { act: 'deleted' },
+      'Alice stopped an item from repeating in a project',
+      'Alice bir projede bir işin tekrarını kaldırdı',
+    ],
+    // An act a later release added is still said to be a change.
+    [
+      { act: 'moved' },
+      'Alice changed an item that repeats in a project',
+      'Alice bir projede tekrarlanan bir işi değiştirdi',
+    ],
+  ],
 };
 
 describe('the audit log’s words for a project’s parts', () => {

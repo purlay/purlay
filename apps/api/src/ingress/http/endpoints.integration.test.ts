@@ -138,6 +138,8 @@ interface Context {
   bookmarkId: string;
   itemId: string;
   deletionId: string;
+  repeatId: string;
+  repeatUpdatedAt: string;
   projectId: string;
   groupId: string;
   ideaId: string;
@@ -552,6 +554,57 @@ const STEPS: readonly Step[] = [
       const [item] = asRecord(body)['items'] as readonly { readonly id: string }[];
       c.itemId = item?.id ?? '';
     },
+  },
+  // The project's one item set to repeat, read from both sides, changed and stopped (D-521).
+  {
+    id: 'createItemRepeat',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: {
+        id: anId(),
+        fromItemId: c.itemId,
+        rule: { unit: 'week', every: 1, weekdays: [1, 4] },
+        endsOn: null,
+      },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      const repeat = asRecord(body);
+      c.repeatId = String(repeat['id']);
+      c.repeatUpdatedAt = String(repeat['updatedAt']);
+    },
+  },
+  {
+    id: 'getWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+  },
+  {
+    id: 'listItemRepeats',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
+    status: 200,
+  },
+  {
+    id: 'getItemRepeat',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId, repeatId: c.repeatId },
+    }),
+    status: 200,
+  },
+  {
+    id: 'updateItemRepeat',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId, repeatId: c.repeatId },
+      json: { expectedUpdatedAt: c.repeatUpdatedAt, paused: true },
+    }),
+    status: 200,
+  },
+  {
+    id: 'deleteItemRepeat',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId, repeatId: c.repeatId },
+    }),
+    status: 204,
   },
   // The work deleted for good, for one in the trash still has its type: so the project's types and statuses below are changed on a project with no items.
   {
@@ -1204,6 +1257,8 @@ const world = async (): Promise<Context> => {
     bookmarkId: '',
     itemId: '',
     deletionId: '',
+    repeatId: '',
+    repeatUpdatedAt: '',
     projectId: '',
     groupId: crypto.randomUUID(),
     ideaId: '',

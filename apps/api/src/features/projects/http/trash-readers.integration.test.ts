@@ -170,6 +170,15 @@ const aScene = async (db: Executor): Promise<Scene> => {
     name: 'Şablon',
     fromItemId: waits.id,
   })) as { readonly id: string };
+  // An item that repeats does so by a copy of its own too (D-521), and is set under an item that goes to the trash.
+  // Its first item is taken out from under that one, so it stays.
+  const under = await anItem(world, 'Altındaki', { parentId: top.id });
+  const repeat = (await ok('oz', 'POST', `/projects/${world.project.id}/item-repeats`, {
+    id: anId(),
+    fromItemId: under.id,
+    rule: { unit: 'day', every: 1 },
+  })) as { readonly id: string };
+  await ok('oz', 'PATCH', `/work-items/${under.id}`, { parentId: null });
   return {
     world,
     gone: [top, middle, low],
@@ -183,6 +192,7 @@ const aScene = async (db: Executor): Promise<Scene> => {
       messageId: [sent.id],
       userId: [bob.userId],
       templateId: [template.id],
+      repeatId: [repeat.id],
     },
   };
 };

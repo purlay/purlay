@@ -19,6 +19,7 @@ import { keepAcrossDayTurn } from '../today';
 import { WorkGlyph } from '../parts/work-glyph';
 import { narrowed, type DashRow } from './model';
 import { LocalError, Widget, WidgetHead, useDashboard } from './parts';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The drill's page: the blocked tasks the card counts, due first, one more on each ask. */
 const DRILL_PAGE = 100;
@@ -59,7 +60,7 @@ const BlockedDrill = ({
     // At the workspace's midnight the rows stay while the new day's are read (D-422).
     placeholderData: keepAcrossDayTurn(queryKey),
   });
-  if (page.isError) return <LocalError text={t('projects.dashboard.blocked.failed')} />;
+  if (failureInPlace(page)) return <LocalError text={t('projects.dashboard.blocked.failed')} />;
   if (page.data === undefined)
     return (
       <div aria-hidden="true" className="flex flex-col gap-1">

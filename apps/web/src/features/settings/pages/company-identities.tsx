@@ -13,6 +13,7 @@ import { useSession } from '../../session/session';
 import { leave } from '../../sign-in/leave';
 import { SettingsCard, cardNoteClasses } from '../page';
 import { CompanyLoading, useCompanyAlive } from './company-parts';
+import { failureInPlace } from '../../../data/held-read';
 
 export const CompanyIdentitiesCard = (): React.JSX.Element | null => {
   const { companySignInAvailable, companyWorkspaceId, user } = useSession();
@@ -99,7 +100,7 @@ const CompanyIdentities = (): React.JSX.Element => {
           {problem}
         </p>
       )}
-      {list.isError || list.data === undefined ? (
+      {failureInPlace(list) || list.data === undefined ? (
         <CompanyLoading
           failed={list.isError}
           retry={() => {

@@ -29,6 +29,7 @@ import {
   useCompanyAlive,
   type CompanyTask,
 } from './company-parts';
+import { failureInPlace } from '../../../data/held-read';
 
 export const CompanyPage = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -40,7 +41,7 @@ export const CompanyPage = (): React.JSX.Element => {
       title={t('company.title')}
       description={t('company.description', { workspace: workspace.name })}
     >
-      {methods.isError || methods.data === undefined ? (
+      {failureInPlace(methods) || methods.data === undefined ? (
         <SettingsCard>
           <CompanyLoading
             failed={methods.isError}
@@ -196,7 +197,7 @@ const CompanyManagement = ({
           </Button>
         }
       >
-        {connections.isError || connections.data === undefined ? (
+        {failureInPlace(connections) || connections.data === undefined ? (
           <CompanyLoading
             failed={connections.isError}
             retry={() => {
@@ -302,7 +303,7 @@ const CompanyManagement = ({
           key={editing === 'new' ? 'new' : `${editing.id}:${editing.revision}`}
           initial={editing === 'new' ? null : editing}
           current={editingCurrent}
-          domains={domains.isError ? [] : (domains.data?.data ?? [])}
+          domains={failureInPlace(domains) ? [] : (domains.data?.data ?? [])}
           busy={busy !== null}
           problem={problem?.task === 'connection:save' ? problem.text : null}
           cancel={() => {

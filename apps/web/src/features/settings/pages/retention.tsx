@@ -19,6 +19,7 @@ import { useToast } from '../../../ui/toast';
 import { Select } from '../../../ui/select';
 import { useWorkspace } from '../../shell/workspace';
 import { SaveOutcome, SettingsCard, SettingsRow, cardPlainClasses, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The windows offered, in days; `null` is forever. */
 const OFFERED: readonly (number | null)[] = [null, 30, 90, 365, 730, 1825];
@@ -105,7 +106,7 @@ export const RetentionCard = (): React.JSX.Element => {
           </>
         }
       >
-        {setting.isError ? (
+        {failureInPlace(setting) ? (
           <div className={cardRowClasses}>
             <p className="min-w-0 flex-1 text-body text-ink-muted">{describe(setting.error)}</p>
             <Button

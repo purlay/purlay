@@ -38,6 +38,7 @@ import { GoogleButton } from '../sign-in/google-button';
 import { OidcButton } from '../sign-in/oidc-button';
 import { browserInvitationPorts, forgetInvitation, pendingInvitation } from './pending';
 import { GuestInvitationSummary } from './guest-invitation-summary';
+import { failureInPlace } from '../../data/held-read';
 
 const doesNotOpen = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'INVITATION_NOT_FOUND';
@@ -84,7 +85,7 @@ const JoinInvitation = (): React.JSX.Element => {
     );
   }
 
-  if (preview.isError) {
+  if (failureInPlace(preview)) {
     return (
       <DoorNotice
         glyph="failed"

@@ -42,6 +42,7 @@ import { workMenuContentClasses } from './parts/work-menu';
 import { useWorkToast } from './parts/work-toast';
 import { SkeletonBar } from './parts/work-states';
 import type { ProjectWork, WorkActions } from './views/project-views';
+import { failureInPlace } from '../../data/held-read';
 
 type Group = 'blockedBy' | 'blocks' | 'related';
 const GROUPS: readonly Group[] = ['blockedBy', 'blocks', 'related'];
@@ -252,7 +253,7 @@ export const ItemLinks = ({
           />
         ) : null}
       </div>
-      {links.isError ? (
+      {failureInPlace(links) ? (
         <p className="m-0 flex items-center gap-2 text-meta text-pill-red-ink">
           {describe(links.error)}
           <WorkButton
@@ -881,7 +882,7 @@ const AddLink = ({
                 <span key={at} className="h-control skeleton-shimmer rounded-md" />
               ))}
             </div>
-          ) : remote.isError ? (
+          ) : failureInPlace(remote) ? (
             <p
               role="status"
               className="m-0 flex items-center gap-2 px-3 text-meta text-pill-red-ink"

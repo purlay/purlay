@@ -36,6 +36,7 @@ import { useSidebarPreferences } from './preferences-context';
 import { rowOf, shownRows, withToggled } from './preferences';
 import { SectionHeading } from './section-heading';
 import { SectionEmpty, SectionError, SectionLoading } from './section-state';
+import { failureInPlace } from '../../../data/held-read';
 
 /** A person's avatar, with the dot that says they are online (D-136). */
 const PersonAvatar = ({
@@ -100,7 +101,7 @@ export const PeopleList = (): React.JSX.Element | null => {
 
   // The channel list's own state is the channel section's to show; here it only decides
   // whether a name has a conversation behind it, so waiting for it is waiting for both.
-  const failed = members.isError || (chat && channels.isError);
+  const failed = failureInPlace(members) || (chat && failureInPlace(channels));
   const waiting = members.isPending || (chat && channels.isPending);
   // Every message moves the channels' cache; sorting every member again is only owed when they change.
   // Not the person themself: a row for you is a door to a conversation with yourself, which the palette still opens.

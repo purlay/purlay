@@ -26,6 +26,7 @@ import { Avatar } from '../../ui/avatar';
 import { useWorkspaceIfAny } from '../shell/workspace';
 import { authorOf } from '../../lib/author';
 import { useMessageText } from './github-event';
+import { failureInPlace } from '../../data/held-read';
 
 /** The most cards one message draws; past this the links are links. */
 const CARDS_MAX = 3;
@@ -79,7 +80,7 @@ const Card = ({
     staleTime: 60_000,
   });
   if (read.isPending) return null;
-  if (read.isError) {
+  if (failureInPlace(read) || read.data === undefined) {
     // Not available to this reader — or not there. Either way, nothing of it is shown.
     if (!isApiError(read.error) || read.error.status !== 404) return null;
     return (

@@ -27,6 +27,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { fold } from '../composer/mention-suggest';
 import { useMinute, useTimeAt } from '../profile/local-time';
 import type { Profile } from '@purlay/types';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The people besides the person themselves. */
 const OTHERS_MAX = CONVERSATION_PEOPLE_MAX - 1;
@@ -140,7 +141,7 @@ export const NewConversationDialog = ({
         </LoadingStatus>
       );
     }
-    if (members.isError) {
+    if (failureInPlace(members)) {
       return (
         <div
           role="alert"

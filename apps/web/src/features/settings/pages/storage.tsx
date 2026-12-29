@@ -14,6 +14,7 @@ import { cn } from '../../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useWorkspace } from '../../shell/workspace';
 import { SettingsCard, cardBodyClasses, cardPlainClasses, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 /** From here the bar is drawn in the warning tone: a team should hear of it before a file is refused. */
 const NEARLY_FULL = 0.9;
@@ -29,7 +30,7 @@ export const StorageCard = (): React.JSX.Element => {
   });
 
   const body = ((): React.JSX.Element => {
-    if (storage.isError) {
+    if (failureInPlace(storage)) {
       return (
         <div className={cardRowClasses}>
           <p className="min-w-0 flex-1 text-body text-ink-muted">{describe(storage.error)}</p>

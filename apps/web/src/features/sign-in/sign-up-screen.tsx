@@ -19,6 +19,7 @@ import { GitHubButton } from './github-button';
 import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
 import { DoorCard } from './door-card';
+import { failureInPlace } from '../../data/held-read';
 
 export const SignUpScreen = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -48,7 +49,7 @@ export const SignUpScreen = (): React.JSX.Element => {
     <DoorCard>
       <LogoMark />
       <InstanceIdentity />
-      {methods.isError ? (
+      {failureInPlace(methods) ? (
         <>
           <h1 className="text-balance text-display">{t('signUp.title')}</h1>
           <p className="flex flex-wrap items-center justify-center gap-x-1 text-balance text-body text-ink-muted">

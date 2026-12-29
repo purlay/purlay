@@ -13,6 +13,7 @@ import type {
   SnapshotItem,
   WorkItemLink,
 } from '@purlay/types';
+import { failureInPlace } from '../../data/held-read';
 import { useI18n } from '../../i18n/i18n-provider';
 import { NO_LINKED, NO_LINKS } from './blocking';
 import { noProjectDetail, useNoProjectSnapshot } from './no-project';
@@ -58,9 +59,9 @@ export interface FailedRead {
   readonly retry: () => void;
 }
 
-/** The failed read of the project, or of its items (`of`); none where it did not fail. */
+/** The failed read of the project, or of its items (`of`); none where it did not fail, or what is held stays (D-515). */
 export const failedRead = (source: ProjectSource, of: keyof ProjectSource): FailedRead | null =>
-  source[of].isError
+  failureInPlace(source[of])
     ? {
         failure: source[of].error,
         retry: (): void => {

@@ -20,6 +20,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { workspaceAccessRequired } from '../data/access-change';
 import { isApiError, isTransient } from '../data/errors';
+import { readAgainWhileHeld } from '../data/held-read';
 import { keys } from '../data/keys';
 
 /** How long a fetched page counts as fresh. */
@@ -59,7 +60,8 @@ export const createQueryClient = ({
     defaultOptions: {
       queries: {
         staleTime: STALE_AFTER_MS,
-        refetchOnWindowFocus: false,
+        // Off but for data held over a read that failed (D-515).
+        ...readAgainWhileHeld,
         retry: (failures, error) => failures < retries && isTransient(error),
       },
     },

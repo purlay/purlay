@@ -23,6 +23,7 @@ import { Select } from '../../../ui/select';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
 import { useWorkspace } from '../../shell/workspace';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The windows offered past the workspace's, in days, as the workspace's own card offers them. */
 const OFFERED_DAYS: readonly number[] = [90, 365, 730, 1825];
@@ -101,7 +102,7 @@ export const ChannelRetentionSection = ({
   };
 
   const body = ((): React.JSX.Element => {
-    if (setting.isError) {
+    if (failureInPlace(setting)) {
       return (
         <div className="flex items-center gap-3 p-4">
           <p className="min-w-0 flex-1 text-body text-ink-muted">{describe(setting.error)}</p>

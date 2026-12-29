@@ -30,6 +30,7 @@ import { useChannelGroups } from './groups-data';
 import { StarredList } from './starred-list';
 import { ChannelPlacementProvider } from './placement-provider';
 import type { ChannelGroup } from '@purlay/types';
+import { failureInPlace } from '../../../data/held-read';
 
 /** Chat owns its channel sections and the move dialog that survives a channel changing section. */
 export const ChannelSections = (): React.JSX.Element => {
@@ -188,7 +189,7 @@ const ChannelList = ({
       <div id="sidebar-list-channels">
         {channels.isPending ? (
           <SectionLoading label={t('state.channels.loading')} />
-        ) : channels.isError ? (
+        ) : failureInPlace(channels) ? (
           <SectionError
             title={t('state.channels.error.title')}
             body={t('state.channels.error.body')}

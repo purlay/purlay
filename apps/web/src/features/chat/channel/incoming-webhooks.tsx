@@ -23,6 +23,7 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
 import { useCopier } from '../../content/content-ports';
 import { nameOf } from '../../../lib/author';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The address a tool posts to: this server's own origin and the path the hook was given. */
 const addressOf = (created: CreatedIncomingWebhook): string =>
@@ -342,7 +343,7 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
 
   return (
     <IntegrationCard glyph="download" title={t('hooks.title')} body={t('hooks.body')}>
-      {hooks.isError ? (
+      {failureInPlace(hooks) ? (
         <div className="flex items-center gap-3">
           <p className="text-body text-ink-muted">{describe(hooks.error)}</p>
           <Button

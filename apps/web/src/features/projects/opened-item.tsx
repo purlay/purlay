@@ -13,6 +13,7 @@ import type { WorkItem, WorkspaceMember } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useProjectsApi } from './projects-api';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
+import { failureInPlace } from '../../data/held-read';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { focusOnArrival } from '../../ui/ask-for-focus';
@@ -118,7 +119,7 @@ const OpenedItem = ({
   let body: React.JSX.Element;
   if (item.isPending || trashed === 'looking') {
     body = <ListSkeleton label={t('projects.opened.loading')} />;
-  } else if (item.isError) {
+  } else if (failureInPlace(item) || item.data === undefined) {
     body = gone ? (
       <div
         ref={goneNote}

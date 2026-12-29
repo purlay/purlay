@@ -25,6 +25,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { WorkspaceMfa } from './mfa';
 import { OwnerRecovery } from './recovery';
 import { SecurityLoading, SecurityProblem, useExpired, useSecurityTask } from './parts';
+import { failureInPlace } from '../../../data/held-read';
 
 export const WorkspaceSecurityPage = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -245,7 +246,7 @@ const PolicyEditor = ({
             <div className="flex flex-col gap-3 border-t-hairline border-border-subtle px-6 py-5 max-narrow:px-4">
               <h3 className="text-label text-ink">{t('security.policy.providers')}</h3>
               <p className="text-body text-ink-muted">{t('security.policy.providersHint')}</p>
-              {providers.isError ? (
+              {failureInPlace(providers) ? (
                 <>
                   <SecurityProblem text={describe(providers.error)} />
                   <Button

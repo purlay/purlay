@@ -13,6 +13,7 @@ import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { SettingsCard } from '../page';
 import { CompanyCopyValue, CompanyLoading, type CompanyTask } from './company-parts';
+import { failureInPlace } from '../../../data/held-read';
 
 export const CompanyDomains = ({
   workspaceId,
@@ -43,7 +44,7 @@ export const CompanyDomains = ({
   };
   return (
     <SettingsCard title={t('company.domains.title')} description={t('company.domains.description')}>
-      {query.isError || query.data === undefined ? (
+      {failureInPlace(query) || query.data === undefined ? (
         <CompanyLoading
           failed={query.isError}
           retry={() => {

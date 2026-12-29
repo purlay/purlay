@@ -54,6 +54,7 @@ import { useMayAddPeople } from './may-add-people';
 import { LEVELS, useChooseLevel } from './notification-level-menu';
 import { Checkbox, Radio } from '../../../ui/checkbox';
 import { SlideTrack } from '../../../ui/slide-track';
+import { failureInPlace } from '../../../data/held-read';
 
 const sectionTitle = 'text-label font-semibold text-ink';
 
@@ -366,7 +367,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
           </Button>
         )}
       </div>
-      {members.isError ? (
+      {failureInPlace(members) ? (
         <div className="flex items-center gap-3">
           <p className="text-body text-ink-muted">
             {`${t('details.membersFailed')} ${describe(members.error)}`}

@@ -12,6 +12,7 @@ import { TextField } from '../../ui/text-field';
 import { Button } from '../../ui/button';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { leave } from './leave';
+import { failureInPlace } from '../../data/held-read';
 
 export const CompanySignIn = ({
   initialWorkspace,
@@ -113,7 +114,7 @@ export const CompanySignIn = ({
         </p>
       )}
       {workspace !== null &&
-        (options.isError ? (
+        (failureInPlace(options) ? (
           <div className="flex flex-col gap-2">
             <p role="alert" className="text-label text-danger-text">
               {describe(options.error)}

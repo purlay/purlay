@@ -18,6 +18,7 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
 import { useWorkspace } from '../../shell/workspace';
 import { SettingsCard, cardBodyClasses, cardNoteClasses, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 export const ArchivedChannelsCard = (): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -64,7 +65,7 @@ export const ArchivedChannelsCard = (): React.JSX.Element => {
       title={t('settings.archived.title')}
       description={t('settings.archived.description')}
     >
-      {list.isError ? (
+      {failureInPlace(list) ? (
         <div className={cardRowClasses}>
           <p className="min-w-0 flex-1 text-body text-ink-muted">
             {t('settings.archived.loadFailed')}

@@ -37,6 +37,7 @@ import {
 } from '../password/password-rules';
 import { DoorCard, DoorMark, DoorNotice } from './door-card';
 import { holdAddress } from './reset-handoff';
+import { failureInPlace } from '../../data/held-read';
 
 /** What is said of one field, or of the pair. */
 type Said =
@@ -76,7 +77,7 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
     ? 'done'
     : gone(preview.error) || spentGone
       ? 'gone'
-      : preview.isError
+      : failureInPlace(preview)
         ? 'failed'
         : preview.data === undefined
           ? 'reading'

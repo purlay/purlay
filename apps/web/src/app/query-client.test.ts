@@ -4,8 +4,13 @@ import { STALE_AFTER_MS, createQueryClient } from './query-client';
 
 describe('the query client', () => {
   test('does not refetch when the window regains focus: the socket keeps a channel current', () => {
-    const options = createQueryClient().getDefaultOptions().queries;
-    expect(options?.refetchOnWindowFocus).toBe(false);
+    const client = createQueryClient();
+    client.setQueryData(['read'], 'held');
+    const [read] = client.getQueryCache().findAll({ queryKey: ['read'] });
+    const rule = client.getDefaultOptions().queries?.refetchOnWindowFocus;
+    // Only data held over a read that failed is read again there (D-515).
+    expect(typeof rule === 'function' && read !== undefined && rule(read)).toBe(false);
+    client.clear();
   });
 
   test('keeps a fetched page fresh long enough that switching back is instant', () => {

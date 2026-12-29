@@ -76,7 +76,7 @@ export const TemplateEdit = ({
       title={t('projects.itemTemplates.editTitle')}
       description={t('projects.itemTemplates.editAbout')}
       note={
-        <WorkButton tier="ghost" height="primary" glyph="arrow-left" onClick={onBack}>
+        <WorkButton tier="ghost" height="primary" phone="touch" glyph="arrow-left" onClick={onBack}>
           {t('projects.itemTemplates.back')}
         </WorkButton>
       }
@@ -87,6 +87,7 @@ export const TemplateEdit = ({
             {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
             <WorkButton
               height="primary"
+              phone="touch"
               onClick={() => {
                 begun.done();
                 onBack();
@@ -98,6 +99,7 @@ export const TemplateEdit = ({
               type="submit"
               form={`${ids}-form`}
               height="primary"
+              phone="touch"
               cycle={cycle}
               labels={
                 edited.savesOverTheirs
@@ -127,6 +129,7 @@ export const TemplateEdit = ({
         <WorkInput
           ref={nameField}
           id={`${ids}-name`}
+          className="max-phone:h-touch"
           value={begun.values.name}
           autoComplete="off"
           invalid={nameSaid !== null}

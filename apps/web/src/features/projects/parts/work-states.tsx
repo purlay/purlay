@@ -143,6 +143,7 @@ export const WorkError = ({
   onRetry,
   failure,
   retryTier = 'primary',
+  retryPhone,
   as,
   className,
 }: {
@@ -154,6 +155,8 @@ export const WorkError = ({
   readonly failure?: unknown;
   /** `secondary` where the surface already shows its primary. */
   readonly retryTier?: 'primary' | 'secondary';
+  /** As `WorkButton`'s `phone`, where the screen's buttons are 44 on a phone. */
+  readonly retryPhone?: 'touch';
   readonly as?: 'h2' | 'h3';
   readonly className?: string;
 }): React.JSX.Element => {
@@ -168,7 +171,12 @@ export const WorkError = ({
       {...(className === undefined ? {} : { className })}
       actions={
         <>
-          <WorkButton tier={retryTier} glyph="refresh" onClick={onRetry}>
+          <WorkButton
+            tier={retryTier}
+            glyph="refresh"
+            onClick={onRetry}
+            {...(retryPhone === undefined ? {} : { phone: retryPhone })}
+          >
             {retryLabel}
           </WorkButton>
           {id === null ? null : <RequestId id={id} />}

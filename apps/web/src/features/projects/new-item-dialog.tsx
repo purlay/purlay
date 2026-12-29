@@ -602,13 +602,14 @@ const NewItemDialog = ({
                   className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4"
                 >
                   <RadixDialog.Close asChild>
-                    <WorkButton tier="ghost" height="primary" className="mr-auto">
+                    <WorkButton tier="ghost" height="primary" phone="touch" className="mr-auto">
                       {t('common.cancel')}
                     </WorkButton>
                   </RadixDialog.Close>
                   <WorkButton
                     tier="secondary"
                     height="primary"
+                    phone="touch"
                     // Not while an item is on its way: a second press would make it twice (the cycle ignores it unsaid).
                     disabled={!ready}
                     waiting={cycle.phase === 'waiting' || cycle.phase === 'pending'}
@@ -634,6 +635,7 @@ const NewItemDialog = ({
                   </WorkButton>
                   <ActionButton
                     type="submit"
+                    phone="touch"
                     cycle={cycle}
                     disabled={!ready}
                     labels={createLabels(t)}

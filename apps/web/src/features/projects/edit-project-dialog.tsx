@@ -84,6 +84,7 @@ const EditProjectDialog = ({
         <>
           <WorkButton
             height="primary"
+            phone="touch"
             onClick={() => {
               begun.done();
               onClose();
@@ -92,6 +93,7 @@ const EditProjectDialog = ({
             {t('common.cancel')}
           </WorkButton>
           <ActionButton
+            phone="touch"
             cycle={cycle}
             disabled={nameSaid !== null}
             labels={saveLabels(t)}

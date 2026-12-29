@@ -134,12 +134,13 @@ export const ReplaceTemplateDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton height="primary" phone="touch" onClick={onClose}>
             {t('common.cancel')}
           </WorkButton>
           <ActionButton
             tier="danger"
             height="primary"
+            phone="touch"
             cycle={cycle}
             labels={saveLabels(t)}
             disabled={tooMany}

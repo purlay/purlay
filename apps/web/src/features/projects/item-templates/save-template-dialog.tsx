@@ -141,11 +141,12 @@ const SaveTemplateDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton height="primary" phone="touch" onClick={onClose}>
             {t('common.cancel')}
           </WorkButton>
           <ActionButton
             height="primary"
+            phone="touch"
             cycle={cycle}
             labels={saveLabels(t)}
             disabled={tooMany}
@@ -170,6 +171,7 @@ const SaveTemplateDialog = ({
         </label>
         <WorkInput
           id={nameId}
+          className="max-phone:h-touch"
           ref={field}
           value={name}
           autoComplete="off"

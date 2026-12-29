@@ -5021,6 +5021,25 @@ describe('a project changed on another screen (D-514)', () => {
     for (const key of BESIDE) expect(stale(w, key)).toBe(false);
   });
 
+  test('where the server says how widely to spread, the read waits that much', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    w.deliver(
+      frame({
+        event: 'PROJECT_CHANGED',
+        data: { workspaceId: WS, projectId: PROJECT, what: 'values', readWithinMs: 5_000 },
+        ts: T0,
+      }),
+    );
+    // The world's chance is a half: 2 500 ms, past what the client's own two seconds would give.
+    w.timers.advance(2_499);
+    for (const key of HERE) expect(stale(w, key)).toBe(false);
+    w.timers.advance(1);
+    for (const key of HERE) expect(stale(w, key)).toBe(true);
+  });
+
   test('a project nobody read is not asked for', () => {
     const w = world();
     w.engine.start();

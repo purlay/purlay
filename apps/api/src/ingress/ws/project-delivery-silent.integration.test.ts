@@ -121,7 +121,12 @@ describe('integration: a silent connection under a frame’s delivery', () => {
       onPoolError: (): void => undefined,
     });
     const leased = leasingExecutor(pool, moduleConnections([], 10));
-    const atOnce = projectFrames(leased, workspaceFrameProjector(leased, systemClock, noLifetime));
+    const atOnce = projectFrames(
+      leased,
+      systemClock,
+      noLifetime,
+      workspaceFrameProjector(leased, systemClock, noLifetime),
+    );
     const ask = async (): Promise<string> =>
       await Promise.resolve(
         atOnce(

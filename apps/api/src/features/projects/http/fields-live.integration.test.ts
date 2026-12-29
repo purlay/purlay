@@ -507,23 +507,34 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     }
   });
 
-  test('a sign-in policy switched on while screens are open ends the telling, and no socket', async () => {
+  test('a sign-in policy switched on while screens are open tells the admitted session, and no other', async () => {
     const server = served(OPEN);
     const world = await aWorld(server);
     const owner = world.people.get('owner');
-    if (owner === undefined) throw new Error('no owner');
-    const ear = await listenAs(server.port, owner.cookie);
+    const member = world.people.get('member');
+    if (owner === undefined || member === undefined) throw new Error('no such person');
+    const admitted = await listenAs(server.port, owner.cookie);
+    const never = await listenAs(server.port, member.cookie);
     const make = async (name: string): Promise<number> =>
       (await server.call('POST', world.fields, owner.cookie, { id: anId(), name, kind: 'text' }))
         .status;
+    const events = async (ear: Ear): Promise<readonly string[]> =>
+      (await ear.heard()).map(({ event }) => event);
     try {
       expect(await make('Önce')).toBe(201);
-      expect((await ear.heard()).map(({ event }) => event)).toEqual(['PROJECT_CHANGED']);
+      expect(await events(admitted)).toEqual(['PROJECT_CHANGED']);
+      expect(await events(never)).toEqual(['PROJECT_CHANGED']);
       await enforceAPolicy(world.workspace, owner);
       expect(await make('Sonra')).toBe(201);
-      expect(await ear.heard()).toEqual([]);
+      // Where reads ask more, the frame says to spread them further.
+      expect(await admitted.heard()).toMatchObject([
+        { event: 'PROJECT_CHANGED', data: { readWithinMs: 5_000 } },
+      ]);
+      // Refused, as for any frame of a workspace: told that it may not have it, and nothing of the project.
+      expect(await events(never)).toEqual(['ERROR']);
     } finally {
-      ear.close();
+      admitted.close();
+      never.close();
       await server.app.stop(true);
     }
   });

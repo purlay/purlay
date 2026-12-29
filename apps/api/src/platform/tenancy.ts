@@ -26,15 +26,20 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import { Uuid, type GuestMembershipAccess, type UserRole } from '@purlay/types';
-import { sql, type Executor, type RawBuilder } from '@purlay/db';
+import { type Executor } from '@purlay/db';
 import { AppError, routeNotFound } from './errors';
 import { currentRequest } from './logging';
 import { asGrants, grantColumns } from './grants';
 import { inTheCore } from './module-budget';
-import { activeWorkspaceMembership, liveGuestWindow } from './membership-access';
+import { activeWorkspaceMembership } from './membership-access';
 import { requireWorkspaceContentAccess } from './workspace-content-access';
 
-export { activeWorkspaceMembership } from './membership-access';
+export {
+  activeWorkspaceMembership,
+  membershipReachesModule,
+  membershipWithoutCompanySignIn,
+} from './membership-access';
+export { readAdmittedSessions, type AskingSession } from './workspace-admission';
 export { buildCompanyProofBatch } from './company-session';
 export { requireWorkspaceContentAccess } from './workspace-content-access';
 export { withinDeferredSource } from './deferred-source';
@@ -210,35 +215,6 @@ const readWorkspaceMembership = async (
     ...(guest === undefined ? {} : { guest }),
   };
 };
-
-/**
- * Whether the person of the joined `workspace_members` row may open `module` in the workspace, by the rule the guard applies to a
- * request (`readWorkspaceMembership`): a full member, or a guest whose access is live and names the module. For a module that names
- * somebody other than the caller in its record (an assignee): the caller's own fences are the guard's, and the workspace's grant of
- * the module is the caller's request having reached it.
- */
-export const membershipReachesModule = (module: string): RawBuilder<boolean> => sql<boolean>`(
-  workspace_members.access_kind = 'member'
-  or (
-    workspace_members.access_kind = 'guest'
-    and ${liveGuestWindow()}
-    and ${module} = any(coalesce(workspace_members.guest_modules, '{}'::text[]))
-  )
-)`;
-
-/**
- * A membership of a workspace that asks nothing of how its people sign in: no access policy was ever set (one switched off
- * keeps its epoch, and is still asked about session by session) and no company sign-in is in force. Elsewhere a live frame is asked about session by session.
- */
-export const membershipAsksNoSignIn = (): RawBuilder<boolean> => sql<boolean>`(
-  exists (
-    select 1 from workspaces as asked
-    where asked.id = workspace_members.workspace_id and asked.access_policy_epoch = 0
-  ) and not exists (
-    select 1 from workspace_identity_connections as company
-    where company.workspace_id = workspace_members.workspace_id and company.enabled and company.deleted_at is null
-  )
-)`;
 
 const workspaceMembership = async (
   executor: Executor,

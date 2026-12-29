@@ -460,12 +460,18 @@ export const projectChangedPublications = (
   workspaceId: string,
   projectId: string,
   what: 'fields' | 'values',
+  readWithinMs?: number,
 ): Publish[] =>
   userIds.map((userId) =>
     publication('PROJECT_CHANGED', () =>
       bus.publish(userTopic(userId), {
         event: 'PROJECT_CHANGED',
-        data: { workspaceId, projectId, what },
+        data: {
+          workspaceId,
+          projectId,
+          what,
+          ...(readWithinMs === undefined ? {} : { readWithinMs }),
+        },
         ts: clock.now().getTime(),
       }),
     ),

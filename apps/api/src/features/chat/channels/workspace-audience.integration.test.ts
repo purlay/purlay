@@ -134,7 +134,7 @@ describe('integration: who may have a project’s frame', () => {
   test('asked at once is who is given it person by person, while the workspace stands and after', async () => {
     const { workspaceId, ids } = await aWorld();
     const oneByOne = workspaceFrameProjector(db, systemClock, noLifetime);
-    const atOnce = projectFrames(db, oneByOne);
+    const atOnce = projectFrames(db, systemClock, noLifetime, oneByOne);
     const standing = await given(atOnce, ids, aFrame(workspaceId));
     expect(standing).toEqual(await given(oneByOne, ids, aFrame(workspaceId)));
     expect(KINDS.filter((kind) => standing[kind] === true)).toEqual([
@@ -155,28 +155,5 @@ describe('integration: who may have a project’s frame', () => {
     const gone = await given(atOnce, ids, aFrame(workspaceId));
     expect(gone).toEqual(await given(oneByOne, ids, aFrame(workspaceId)));
     expect(Object.values(gone)).not.toContain(true);
-  });
-
-  test('a sign-in policy switched on since the frame was published leaves it to the session’s own asking', async () => {
-    const { workspaceId, ids } = await aWorld();
-    await db
-      .updateTable('workspaces')
-      .set({ access_policy_epoch: '1' })
-      .where('id', '=', workspaceId)
-      .execute();
-    const asked: string[] = [];
-    const projector = projectFrames(db, (identity) => {
-      asked.push(identity.userId);
-      return Promise.resolve({ workspaceId, channelIds: [] });
-    });
-    const userId = ids.get('member') ?? '';
-    const answer = await projector(
-      { sessionId: crypto.randomUUID(), userId },
-      [],
-      aFrame(workspaceId),
-      AbortSignal.timeout(10_000),
-    );
-    expect(asked).toEqual([userId]);
-    expect(answer).toEqual({ workspaceId, channelIds: [] });
   });
 });

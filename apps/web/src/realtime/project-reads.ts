@@ -7,13 +7,20 @@
 import { focusManager, type QueryClient } from '@tanstack/react-query';
 import { heldProjects, projectChanged, type ProjectChange } from '../data/project-cache';
 
-/** The longest a read waits. */
+/** The longest a read waits, where the frame that owes it says no other. */
 export const PROJECT_SPREAD_MS = 2_000;
 /** The least between two reads of one project that frames ask for. */
 export const PROJECT_PACE_MS = 5_000;
 
 export interface ProjectReads {
   readonly owe: (workspaceId: string, projectId: string, what: ProjectChange) => void;
+  /** As `owe`, for the frame that says it, spread as widely as the frame says where it says so. */
+  readonly told: (frame: {
+    readonly workspaceId: string;
+    readonly projectId: string;
+    readonly what: ProjectChange;
+    readonly readWithinMs?: number;
+  }) => void;
   /** Every project held, after a socket opens: `values`, for a delete may be among what was missed. */
   readonly oweHeld: () => void;
   /** Lets go of every read still owed. */
@@ -37,7 +44,12 @@ export const createProjectReads = ({
   }
   const paced = new Map<string, Paced>();
 
-  const owe = (workspaceId: string, projectId: string, what: ProjectChange): void => {
+  const owe = (
+    workspaceId: string,
+    projectId: string,
+    what: ProjectChange,
+    withinMs = PROJECT_SPREAD_MS,
+  ): void => {
     const name = `${workspaceId}/${projectId}`;
     const already = paced.get(name);
     if (already !== undefined) {
@@ -68,11 +80,14 @@ export const createProjectReads = ({
       });
       entry.cancel = unsubscribe;
     };
-    entry.cancel = schedule(whenSeen, Math.floor(random() * PROJECT_SPREAD_MS));
+    entry.cancel = schedule(whenSeen, Math.floor(random() * withinMs));
   };
 
   return {
     owe,
+    told: ({ workspaceId, projectId, what, readWithinMs }): void => {
+      owe(workspaceId, projectId, what, readWithinMs);
+    },
     oweHeld: (): void => {
       for (const { workspaceId, projectId } of heldProjects(client))
         owe(workspaceId, projectId, 'values');

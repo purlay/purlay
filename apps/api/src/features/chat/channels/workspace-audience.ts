@@ -1,90 +1,84 @@
 /**
- * Which of the people a frame is waiting for may have it, asked in one statement however many sockets wait, where the
- * workspace has no sign-in policy of its own (D-514). The rule is the one the other frames of a workspace are written by:
- * an active membership of a workspace that stands, and for a guest the frame's module among their own.
+ * Which of the sessions a project's frame is waiting for may have it, asked for all of them together (D-514). The answer is
+ * `readAdmittedSessions`', by the rules every other frame of a workspace is written by.
  */
-import { withinRequest } from '../../../platform/logging';
+import type { Clock } from '../../../platform/clock';
 import { asFrameDelivery } from '../../../platform/module-budget';
 import type { WorkspaceFrameProjector } from '../../../platform/ports/channel-delivery';
-import { activeWorkspaceMembership } from '../../../platform/tenancy';
+import {
+  readAdmittedSessions,
+  type AskingSession,
+  type WorkspaceAccessLifetime,
+} from '../../../platform/tenancy';
 import type { ChatDb } from '../schema';
 import { moduleOfFrame } from './workspace-delivery';
 
-/** Whether this person may have the frame, or that only their own session says: the workspace asks how people sign in. */
-type Audience = boolean | 'by session';
+/** Sessions of one ask: what one page of their facts holds, so an ask's time does not grow with who waits. */
+const ASKED_AT_ONCE = 100;
 
 interface Waiting {
-  readonly userId: string;
+  readonly session: AskingSession;
   readonly signal: AbortSignal;
-  readonly resolve: (audience: Audience) => void;
+  readonly resolve: (admitted: boolean) => void;
   readonly reject: (error: unknown) => void;
 }
 
 /**
- * One statement at a time for each workspace and module: who waits while one runs is asked by the next, so nobody takes an
- * answer read before they waited, and a burst of frames holds no more connections than one.
+ * One ask at a time for each workspace and module: who waits while one runs is answered by a later one, so nobody takes an
+ * answer read before they waited, a burst of frames holds no more connections than one, and nothing is kept once told.
  */
-const workspaceAudience = (
+const sessionAudience = (
   database: ChatDb,
+  clock: Clock,
+  lifetime: () => WorkspaceAccessLifetime,
 ): ((
   workspaceId: string,
   module: string,
-  userId: string,
+  session: AskingSession,
   signal: AbortSignal,
-) => Promise<Audience>) => {
-  const waiting = new Map<string, Waiting[]>();
+) => Promise<boolean>) => {
+  /** By the workspace and the module, then by the session: its frames of one ask share the answer. */
+  const waiting = new Map<string, Map<string, Waiting[]>>();
   const asking = new Set<string>();
+  const take = (key: string): Waiting[] => {
+    const sessions = waiting.get(key);
+    if (sessions === undefined) return [];
+    const taken: Waiting[] = [];
+    for (const [sessionId, frames] of [...sessions].slice(0, ASKED_AT_ONCE)) {
+      sessions.delete(sessionId);
+      taken.push(...frames);
+    }
+    if (sessions.size === 0) waiting.delete(key);
+    return taken;
+  };
   const ask = async (
     workspaceId: string,
     module: string,
     batch: readonly Waiting[],
   ): Promise<void> => {
-    const userIds = [...new Set(batch.map((one) => one.userId))];
-    // Asked as nobody's request, so that no one recipient's session or proof stands for another's.
-    const statement = withinRequest(
-      { requestId: 'live:audience', startedAt: performance.now() },
-      () =>
-        database
-          .selectFrom('workspaces')
-          .leftJoin('workspace_members', (join) =>
-            join
-              .onRef('workspace_members.workspace_id', '=', 'workspaces.id')
-              .on('workspace_members.user_id', 'in', userIds)
-              .on(activeWorkspaceMembership())
-              .on((eb) =>
-                eb.or([
-                  eb('workspace_members.access_kind', '=', 'member'),
-                  eb(
-                    eb.fn<number | null>('array_position', [
-                      eb.ref('workspace_members.guest_modules'),
-                      eb.val(module),
-                    ]),
-                    'is not',
-                    null,
-                  ),
-                ]),
-              ),
-          )
-          .select(['workspaces.access_policy_epoch', 'workspace_members.user_id'])
-          .where('workspaces.id', '=', workspaceId)
-          .where('workspaces.deleted_at', 'is', null),
+    const asked = new Map(batch.map((one) => [one.session.sessionId, one.session]));
+    // A share and a time limit of the delivery's own, and nobody's session: none stands for another's.
+    const admitted = await asFrameDelivery(
+      async () =>
+        await readAdmittedSessions(database, {
+          workspaceId,
+          module,
+          sessions: [...asked.values()],
+          now: clock.now(),
+          lifetime,
+        }),
     );
-    // A share and a time limit of the delivery's own, whoever's request published the frame.
-    const rows = await asFrameDelivery(() => statement.execute());
-    const bySession = rows.some((row) => row.access_policy_epoch !== '0');
-    const allowed = new Set(rows.map((row) => row.user_id));
     for (const one of batch) {
       if (one.signal.aborted) one.reject(one.signal.reason);
-      else one.resolve(bySession ? 'by session' : allowed.has(one.userId));
+      else one.resolve(admitted.has(one.session.sessionId));
     }
   };
   const next = (key: string, workspaceId: string, module: string): void => {
-    const batch = waiting.get(key);
-    if (batch === undefined) {
+    const batch = take(key);
+    if (batch.length === 0) {
       asking.delete(key);
       return;
     }
-    waiting.delete(key);
     void ask(workspaceId, module, batch)
       .catch((error: unknown) => {
         for (const one of batch) one.reject(error);
@@ -93,12 +87,14 @@ const workspaceAudience = (
         next(key, workspaceId, module);
       });
   };
-  return (workspaceId, module, userId, signal): Promise<Audience> =>
+  return (workspaceId, module, session, signal): Promise<boolean> =>
     new Promise((resolve, reject) => {
       const key = `${workspaceId} ${module}`;
-      const batch = waiting.get(key) ?? [];
-      waiting.set(key, batch);
-      batch.push({ userId, signal, resolve, reject });
+      const sessions = waiting.get(key) ?? new Map<string, Waiting[]>();
+      waiting.set(key, sessions);
+      const frames = sessions.get(session.sessionId) ?? [];
+      sessions.set(session.sessionId, frames);
+      frames.push({ session, signal, resolve, reject });
       if (asking.has(key)) return;
       asking.add(key);
       // After the others of this turn have joined.
@@ -109,26 +105,25 @@ const workspaceAudience = (
 };
 
 /**
- * The delivery of a project's frames (D-514): who may have one is asked for everyone waiting at once, apart from the request
- * that published it. Every other frame is `bySession`'s, as it was.
+ * The delivery of a project's frames (D-514): who may have one is asked for everyone waiting together, apart from the request
+ * that published it. Every other frame is `others`'.
  */
 export const projectFrames = (
   database: ChatDb,
-  bySession: WorkspaceFrameProjector,
+  clock: Clock,
+  lifetime: () => WorkspaceAccessLifetime,
+  others: WorkspaceFrameProjector,
 ): WorkspaceFrameProjector => {
-  const audience = workspaceAudience(database);
+  const audience = sessionAudience(database, clock, lifetime);
   return async (identity, channelIds, frame, signal, scope) => {
     if (frame.event !== 'PROJECT_CHANGED')
-      return await bySession(identity, channelIds, frame, signal, scope);
-    if (identity.companyWorkspaceId === undefined) {
-      const { workspaceId } = frame.data;
-      const may = await audience(workspaceId, moduleOfFrame(frame), identity.userId, signal);
-      if (may !== 'by session') return may ? { frame } : { workspaceId, channelIds: [] };
-    }
-    // A sign-in policy switched on since the frame was published: asked session by session, on the delivery's share.
-    return await asFrameDelivery(
-      async () => await bySession(identity, channelIds, frame, signal, scope),
-      signal,
-    );
+      return await others(identity, channelIds, frame, signal, scope);
+    const { workspaceId } = frame.data;
+    // A company session hears of its own workspace only, and is not closed for another's frame.
+    if (identity.companyWorkspaceId !== undefined && identity.companyWorkspaceId !== workspaceId)
+      return { frame: undefined };
+    return (await audience(workspaceId, moduleOfFrame(frame), identity, signal))
+      ? { frame }
+      : { workspaceId, channelIds: [] };
   };
 };

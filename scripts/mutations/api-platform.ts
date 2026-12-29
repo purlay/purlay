@@ -27,6 +27,30 @@ const COOKIES = 'apps/api/src/platform/cookies.ts';
 
 export const API_PLATFORM: readonly Mutation[] = [
   {
+    id: 'admission-asked-together-ignores-the-decision',
+    why: 'a session whose admission ended, ran out or misses its second step is told of a project',
+    file: 'apps/api/src/platform/workspace-admission.ts',
+    find: 'permit?.userId === one.userId && permit.decision.allowed',
+    replace: 'permit?.userId === one.userId',
+    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
+  },
+  {
+    id: 'admission-asked-together-ignores-the-guest-module',
+    why: 'a guest of chat alone is told of a project',
+    file: 'apps/api/src/platform/workspace-admission.ts',
+    find: '          .on(membershipReachesModule(input.module)),\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
+  },
+  {
+    id: 'admission-asked-together-keeps-a-dead-company-sign-in',
+    why: 'a company sign-in that was switched off still hears the workspace',
+    file: 'apps/api/src/platform/workspace-admission.ts',
+    find: 'stood.get(one.sessionId) === one.userId',
+    replace: 'true',
+    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
+  },
+  {
     id: 'after-answer-failure-quotes-the-address',
     why: 'a failure after an answer writes the driver’s words, and the address in them, to the log',
     file: 'apps/api/src/platform/after-answer.ts',

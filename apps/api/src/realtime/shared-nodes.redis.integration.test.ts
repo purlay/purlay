@@ -42,6 +42,7 @@ import { PRESENCE_WINDOW_MS } from './presence-telling';
 import { sharedRealtime } from './shared';
 import { testNeeding } from '../testing/needs';
 import { untilOpen } from '../testing/socket-open';
+import { withoutPresence } from '../testing/without-presence';
 
 const namespace = `nodes-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const names = redisNames(namespace);
@@ -267,7 +268,7 @@ describe('integration: a frame crosses nodes', () => {
     expect((await http(a, 'POST', '/auth/logout', alice.cookie)).status).toBe(204);
     expect(await socket.ended).toBe(CLOSE_CODES.SESSION_ENDED);
     // A person hears their own presence (D-257); the only other word is why the socket closes.
-    expect(socket.frames.filter((f) => f.event !== 'PRESENCE')).toMatchObject([
+    expect(withoutPresence(socket.frames)).toMatchObject([
       { event: 'SESSION_ENDED', data: { reason: 'signed-out' } },
     ]);
   });

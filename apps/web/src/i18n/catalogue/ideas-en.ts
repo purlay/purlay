@@ -262,8 +262,6 @@ export const ideasEn = {
   'projects.ideas.capture.failed': 'The idea was not saved; what you wrote is still here',
   'projects.ideas.capture.saved': '{key} added to Ideas',
   'projects.ideas.capture.open': 'Open',
-  'projects.ideas.capture.draftBack': 'The draft you closed is back',
-  'projects.ideas.capture.clear': 'Clear',
   'projects.ideas.review.open': 'Review',
   'projects.ideas.review.title': 'Review',
   'projects.ideas.review.position': 'Idea {at} of {total}',

@@ -16,6 +16,7 @@ import type { Api } from '../../data/api';
 import { createActions } from '../../data/actions';
 import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
+import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { anApi } from '../../testing/fake-api';
@@ -26,7 +27,6 @@ import { person } from '../../testing/user';
 import { giveToWaiting } from '../../ui/ask-for-focus';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
-import { forgetUnsavedCommentDrafts } from './comment-drafts';
 import ItemComments, { rankedMembers, useLandedComment } from './item-comments';
 import { WorkToaster } from './parts/work-toast';
 
@@ -39,7 +39,7 @@ installDom();
 let storage: ReturnType<typeof memoryStorage> = memoryStorage();
 afterEach(() => {
   storage = memoryStorage();
-  forgetUnsavedCommentDrafts();
+  personLeft();
 });
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
@@ -574,7 +574,7 @@ describe('a comment being written (r2 M2)', () => {
     await person().keyboard('{Tab}');
     first.unmount();
     // A reload: the page's memory is gone, the browser's storage is not.
-    forgetUnsavedCommentDrafts();
+    personLeft();
 
     const reloaded = await drawComments(api);
     expect((reloaded.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
@@ -636,7 +636,7 @@ describe('a comment being written (r2 M2)', () => {
         'Yarın ara',
       );
       again.unmount();
-      forgetUnsavedCommentDrafts();
+      personLeft();
     }
   });
 

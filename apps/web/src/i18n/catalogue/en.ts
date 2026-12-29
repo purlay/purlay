@@ -630,6 +630,10 @@ export const en = {
   // ── Common ──────────────────────────────────────────────────────────────
   'common.close': 'Close',
   'common.cancel': 'Cancel',
+  // A form that brings back what was begun in it (#2483).
+  'begun.back': 'The draft you closed is back',
+  'begun.clear': 'Clear',
+  'begun.meanwhile': 'Changed meanwhile: {fields}. Saving puts yours in its place.',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
   'common.retry': 'Retry',
@@ -3627,6 +3631,7 @@ export const en = {
   'message.editSave': 'Save',
   'message.editHint.save': 'saves',
   'message.editHint.cancel': 'cancels',
+  'message.editMeanwhile': 'the message',
   'message.editFailed': 'Your edit was not saved.',
   'message.deleteTitle': 'Delete this message?',
   'message.deleteBody': 'It is replaced by a note that it was deleted. Its replies stay.',

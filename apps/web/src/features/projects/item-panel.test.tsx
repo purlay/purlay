@@ -24,6 +24,7 @@ import {
 import type { Api } from '../../data/api';
 import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
+import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { expectFocusOn } from '../../testing/focus';
@@ -33,7 +34,6 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
-import { forgetUnsavedCommentDrafts } from './comment-drafts';
 import ItemPanel from './item-panel';
 import { plainAsMarkdown } from '../content/editing/plain-text';
 import { WorkToaster } from './parts/work-toast';
@@ -1218,7 +1218,7 @@ describe('a click outside the panel', () => {
       ).value,
     ).toBe('Cumaya kadar');
     back.view.unmount();
-    forgetUnsavedCommentDrafts();
+    personLeft();
   });
 });
 
@@ -2210,7 +2210,7 @@ describe('a comment being written (r2 M2)', () => {
   let storage = memoryStorage();
   afterEach(() => {
     storage = memoryStorage();
-    forgetUnsavedCommentDrafts();
+    personLeft();
   });
   const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
   const commentOf = (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLTextAreaElement> =>

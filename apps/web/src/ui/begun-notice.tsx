@@ -1,0 +1,49 @@
+/**
+ * The line a form shows when it brings back words that were not sent (#2483), as New idea first did (D-450): that they are
+ * back, and Clear. Where something they were written over has changed since, it says what, before a save puts the person's in
+ * its place; that is read out too, as no focus moves to it.
+ */
+import { useEffect } from 'react';
+import { useI18n } from '../i18n/i18n-provider';
+import { useAnnounce } from './announcer';
+import { cn } from './cn';
+
+export const BegunNotice = ({
+  back,
+  meanwhile = [],
+  onClear,
+  className,
+}: {
+  readonly back: boolean;
+  /** What changed meanwhile, as the form's own labels say it. */
+  readonly meanwhile?: readonly string[];
+  readonly onClear: () => void;
+  readonly className?: string;
+}): React.JSX.Element | null => {
+  const { t, format } = useI18n();
+  const announce = useAnnounce();
+  const changed =
+    meanwhile.length === 0 ? '' : t('begun.meanwhile', { fields: format.list(meanwhile) });
+  const words = [back ? t('begun.back') : '', changed].filter((each) => each !== '').join('. ');
+  useEffect(() => {
+    if (words !== '') announce('polite', words);
+  }, [announce, words]);
+  if (words === '') return null;
+  return (
+    <p
+      className={cn(
+        'm-0 flex items-center gap-2 rounded-md bg-surface-well px-3 py-2 text-meta text-ink-secondary',
+        className,
+      )}
+    >
+      <span className="min-w-0 flex-1">{words}</span>
+      <button
+        type="button"
+        className="rounded-sm font-medium text-accent-text hover:underline"
+        onClick={onClear}
+      >
+        {t('begun.clear')}
+      </button>
+    </p>
+  );
+};

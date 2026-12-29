@@ -18,11 +18,11 @@ import { cn } from '../../../ui/cn';
 import { fieldClasses, headingClasses, sectionClasses } from './section';
 import type { IncidentActions } from './use-incident';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
-import { ofThePerson } from '../../../lib/page-person';
+import { begunOnPage } from '../../../data/begun-words';
 import { useSession } from '../../session/session';
 
 /** Postmortem drafts by person and incident, with the version each began at: kept while the page is theirs. */
-const drafts = ofThePerson(new Map<string, { readonly text: string; readonly from: number }>());
+const drafts = begunOnPage<{ readonly text: string; readonly from: number }>();
 
 const Runbook = ({
   incident,
@@ -148,8 +148,8 @@ const Postmortem = ({
   readonly member: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const draftKey = `${useSession().user.id}.${incident.id}`;
-  const [draft, setDraft] = useState(drafts.get(draftKey));
+  const userId = useSession().user.id;
+  const [draft, setDraft] = useState(() => drafts.read(userId, incident.id));
   const [busy, setBusy] = useState(false);
   /**
    * What somebody else saved while this was being written, as the person was shown it: the only
@@ -162,8 +162,8 @@ const Postmortem = ({
   const box = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const write = (next: { readonly text: string; readonly from: number } | undefined): void => {
-    if (next === undefined) drafts.delete(draftKey);
-    else drafts.set(draftKey, next);
+    if (next === undefined) drafts.drop(userId, incident.id);
+    else drafts.keep(userId, incident.id, next);
     setDraft(next);
   };
   /** The editor goes: the person's place is the Write or Edit button that brings it back. */
@@ -257,7 +257,7 @@ const Postmortem = ({
                     void actions.savePostmortem(incident, sent, from).then((result) => {
                       setBusy(false);
                       // Cancelled while it was on its way: nothing here to update.
-                      if (drafts.get(draftKey) === undefined) return;
+                      if (drafts.read(userId, incident.id) === undefined) return;
                       if (result === 'saved') {
                         write(undefined);
                         setSeen(null);

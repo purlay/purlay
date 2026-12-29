@@ -4,7 +4,7 @@
  */
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
-import type { ProjectsTx } from './schema';
+import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** This module's id, as a guest's access names the modules it lets them into. */
 const PROJECTS_MODULE = 'projects';
@@ -19,6 +19,26 @@ export const isAssignable = async (
   workspaceId: string,
   userId: string,
 ): Promise<boolean> => (await assignableAmong(transaction, workspaceId, [userId])).has(userId);
+
+/** Those of these people who may be given an item now, their memberships held for key share or only read. */
+const whoMayBeGiven = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  userIds: readonly string[],
+  held: boolean,
+): Promise<ReadonlySet<string>> => {
+  const members = executor
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select('workspace_members.user_id')
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.user_id', 'in', userIds)
+    .where('users.deleted_at', 'is', null)
+    .where(membershipReachesModule(PROJECTS_MODULE))
+    .orderBy('workspace_members.user_id');
+  const rows = await (held ? members.forKeyShare() : members).execute();
+  return new Set(rows.map((member) => member.user_id));
+};
 
 /**
  * Those of these people who may be given an item (`isAssignable`), in the same two statements however many they are. Serialize the
@@ -50,19 +70,19 @@ export const assignableAmong = async (
     .where('users.id', 'in', userIds)
     .orderBy('users.id')
     .execute();
-  const members = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
-    .where('workspace_members.workspace_id', '=', workspaceId)
-    .where('workspace_members.user_id', 'in', userIds)
-    .where('users.deleted_at', 'is', null)
-    .where(membershipReachesModule(PROJECTS_MODULE))
-    .orderBy('workspace_members.user_id')
-    .forKeyShare()
-    .execute();
-  return new Set(members.map((member) => member.user_id));
+  return await whoMayBeGiven(transaction, workspaceId, userIds, true);
 };
+
+/**
+ * Those of these people who may be given an item as this is read, with no lock: for what names somebody and gives them nothing
+ * yet, as a template does (`item-templates.ts`).
+ */
+export const assignableNow = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> =>
+  userIds.length === 0 ? new Set() : await whoMayBeGiven(executor, workspaceId, userIds, false);
 
 export const requireAssignable = async (
   transaction: ProjectsTx,

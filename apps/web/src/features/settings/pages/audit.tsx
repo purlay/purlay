@@ -28,6 +28,7 @@ import { useChannels, useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { Icon } from '../../../components/icon';
+import { projectPartSentence } from './audit-project-parts';
 import { Avatar } from '../../../ui/avatar';
 import { Button, buttonStyle } from '../../../ui/button';
 import { Select } from '../../../ui/select';
@@ -528,31 +529,10 @@ export const AuditPage = (): React.JSX.Element => {
           from: entry.metadata['from'] ?? '',
           to: entry.metadata['to'] ?? '',
         });
-      // A project's label made, renamed or deleted (D-439): its name before and after, empty for none.
-      case 'project.labels_changed': {
-        const from = entry.metadata['from'] ?? '';
-        const to = entry.metadata['to'] ?? '';
-        if (from === '') return t('audit.action.project.labelAdded', { actor, name: to });
-        if (to === '') return t('audit.action.project.labelDeleted', { actor, name: from });
-        return t('audit.action.project.labels_changed', { actor, from, to });
-      }
-      // A project's field, or an option of one, made, renamed or deleted (D-457): an option names its option's id beside its field's.
-      case 'project.fields_changed': {
-        const from = entry.metadata['from'] ?? '';
-        const to = entry.metadata['to'] ?? '';
-        const ofOption = (entry.metadata['option'] ?? '') !== '';
-        if (from === '')
-          return ofOption
-            ? t('audit.action.project.fieldOptionAdded', { actor, name: to })
-            : t('audit.action.project.fieldAdded', { actor, name: to });
-        if (to === '')
-          return ofOption
-            ? t('audit.action.project.fieldOptionDeleted', { actor, name: from })
-            : t('audit.action.project.fieldDeleted', { actor, name: from });
-        return ofOption
-          ? t('audit.action.project.fieldOptionRenamed', { actor, from, to })
-          : t('audit.action.project.fields_changed', { actor, from, to });
-      }
+      case 'project.labels_changed':
+      case 'project.fields_changed':
+      case 'project.item_templates_changed':
+        return projectPartSentence(t, action, actor, entry.metadata);
       // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
       case 'saved_view.created':
       case 'saved_view.deleted':

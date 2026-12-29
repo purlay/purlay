@@ -103,6 +103,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   /** A select field of the project and one of its options: what changing, ordering and deleting them act on (D-457). */
   readonly fieldId?: string;
   readonly optionId?: string;
+  /** An item template of the project: what reading, changing, ordering and deleting one act on (D-516). */
+  readonly templateId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
   /** A deletion in the project's trash: what putting one back and deleting it for good act on (D-508). */
@@ -168,6 +170,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     // A field of the project and an option of it (D-457); a crossing made of ids that never existed names fresh ones.
     if (name === 'fieldId') return ids.fieldId ?? crypto.randomUUID();
     if (name === 'optionId') return ids.optionId ?? crypto.randomUUID();
+    // An item template of the project (D-516); a crossing made of ids that never existed names a fresh one.
+    if (name === 'templateId') return ids.templateId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     // A deletion in the trash (D-508); a crossing made of ids that never existed names a fresh one.
@@ -227,6 +231,7 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly viewId?: string;
   readonly labelId?: string;
   readonly fieldId?: string;
+  readonly templateId?: string;
   readonly optionId?: string;
   readonly placedItemId?: string;
   readonly itemId?: string;
@@ -1321,6 +1326,56 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s labels; no channel is named or listed',
+    },
+  },
+  // A project's item templates (D-516): a stranger is refused before the project or the template is read.
+  'GET /api/workspaces/:workspaceId/projects/:projectId/item-templates': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/projects/:projectId/item-templates': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({
+      id: crypto.randomUUID(),
+      name: 'Crossing template',
+      fromItemId: owner.placedItemId,
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ name: 'Crossed', expectedUpdatedAt: now.toISOString() }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/item-templates/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ ids: owner.templateId === undefined ? [] : [owner.templateId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s item templates; no channel is named or listed',
     },
   },
   // A project's own fields and their options (D-457): a stranger is refused before the project or the field is read.

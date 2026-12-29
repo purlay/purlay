@@ -62,6 +62,7 @@ import {
   removeField,
   removeFieldOption,
 } from './fields';
+import { itemTemplateRoutes } from './item-templates';
 import { patchLabel, postLabel, putLabelOrder, removeLabel } from './labels';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
 import {
@@ -702,4 +703,5 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
     )
     // Last: what a plugin is typed as says nothing of the routes after it.
     .use(manyItemsRoutes(context))
-    .use(trashRoutes(context));
+    .use(trashRoutes(context))
+    .use(itemTemplateRoutes(context));

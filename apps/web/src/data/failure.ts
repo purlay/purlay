@@ -110,8 +110,33 @@ export const UNREACHED: ReadonlySet<FailureCode> = new Set<FailureCode>(['NETWOR
 /** The code of whatever was thrown; anything that is not an `ApiError` is a failure nobody described. */
 export const codeOf = (error: unknown): FailureCode => (isApiError(error) ? error.code : 'UNKNOWN');
 
+/**
+ * What a project refuses of its own parts: its labels (D-439), its fields (D-457) and its item templates (D-516). The screens
+ * that change them say each in words of its own; anywhere else it is one refusal.
+ */
+const PROJECT_PART_REFUSALS = [
+  'LABELS_LIMIT',
+  'LABEL_NAME_TAKEN',
+  'LABELS_CHANGED',
+  'FIELDS_LIMIT',
+  'FIELD_OPTIONS_LIMIT',
+  'FIELD_NAME_TAKEN',
+  'FIELD_OPTION_NAME_TAKEN',
+  'FIELDS_CHANGED',
+  'FIELD_OPTIONS_CHANGED',
+  'ITEM_TEMPLATES_LIMIT',
+  'ITEM_TEMPLATE_NAME_TAKEN',
+  'ITEM_TEMPLATE_CHANGED',
+  'ITEM_TEMPLATE_UNREADABLE',
+] as const satisfies readonly FailureCode[];
+type ProjectPartRefusal = (typeof PROJECT_PART_REFUSALS)[number];
+
+export const isProjectPartRefusal = (code: FailureCode): code is ProjectPartRefusal =>
+  (PROJECT_PART_REFUSALS as readonly FailureCode[]).includes(code);
+
 /** Which sentence says it. Exhaustive: a new server code is a compile error until it is placed. */
 export const failureKey = (code: FailureCode): FailureKey => {
+  if (isProjectPartRefusal(code)) return 'failure.refused';
   switch (code) {
     case 'WORKSPACE_ACCESS_REQUIRED':
       return 'failure.workspaceAccess';
@@ -184,6 +209,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LABEL_NOT_FOUND':
     case 'FIELD_NOT_FOUND':
     case 'FIELD_OPTION_NOT_FOUND':
+    case 'ITEM_TEMPLATE_NOT_FOUND':
     case 'IDEA_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
@@ -297,17 +323,6 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LINKS_LIMIT':
     case 'BLOCKED_BY_OPEN_ITEM':
     case 'BLOCKING_LEAD_REQUIRED':
-    // Labels (D-439): the picker that says them in words of their own is built with the labels' screens.
-    case 'LABELS_LIMIT':
-    case 'LABEL_NAME_TAKEN':
-    case 'LABELS_CHANGED':
-    // A project's own fields (D-457): the screens that say them in words of their own come with the fields' web.
-    case 'FIELDS_LIMIT':
-    case 'FIELD_OPTIONS_LIMIT':
-    case 'FIELD_NAME_TAKEN':
-    case 'FIELD_OPTION_NAME_TAKEN':
-    case 'FIELDS_CHANGED':
-    case 'FIELD_OPTIONS_CHANGED':
     // Fikirler (D-450): the capture, the decision bar and the toast that say them in words of their own are built with the
     // ideas' screens.
     case 'IDEA_ID_REUSED':

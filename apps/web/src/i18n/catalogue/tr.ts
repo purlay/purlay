@@ -1323,6 +1323,11 @@ export const tr = {
     '{actor} bir projenin alanının adını {from} yerine {to} yaptı',
   'audit.action.project.fieldAdded': '{actor} bir projeye {name} alanını ekledi',
   'audit.action.project.fieldDeleted': '{actor} bir projenin {name} alanını sildi',
+  'audit.action.project.item_templates_changed':
+    '{actor} bir projenin iş şablonunun adını {from} yerine {to} yaptı',
+  'audit.action.project.itemTemplateAdded': '{actor} bir projeye {name} iş şablonunu ekledi',
+  'audit.action.project.itemTemplateEdited': '{actor} bir projenin {name} iş şablonunu değiştirdi',
+  'audit.action.project.itemTemplateDeleted': '{actor} bir projenin {name} iş şablonunu sildi',
   'audit.action.project.fieldOptionRenamed':
     '{actor} bir proje alanının seçeneğinin adını {from} yerine {to} yaptı',
   'audit.action.project.fieldOptionAdded': '{actor} bir proje alanına {name} seçeneğini ekledi',
@@ -1365,6 +1370,7 @@ export const tr = {
   'audit.kind.project.statuses_changed': 'Projenin durumları değişti',
   'audit.kind.project.labels_changed': 'Projenin etiketleri değişti',
   'audit.kind.project.fields_changed': 'Projenin alanları değişti',
+  'audit.kind.project.item_templates_changed': 'Projenin iş şablonları değişti',
   'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.kind.saved_view.created': 'Paylaşılan görünüm oluşturuldu',

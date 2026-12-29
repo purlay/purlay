@@ -164,6 +164,12 @@ const aScene = async (db: Executor): Promise<Scene> => {
     id: anId(),
     content: `Şuna bakın: ${refersTo(top)}`,
   })) as { readonly id: string };
+  // A template of the project keeps a copy of what it was made from (D-516), so it is made from an item that stays.
+  const template = (await ok('oz', 'POST', `/projects/${world.project.id}/item-templates`, {
+    id: anId(),
+    name: 'Şablon',
+    fromItemId: waits.id,
+  })) as { readonly id: string };
   return {
     world,
     gone: [top, middle, low],
@@ -176,6 +182,7 @@ const aScene = async (db: Executor): Promise<Scene> => {
       channelId: [channelId],
       messageId: [sent.id],
       userId: [bob.userId],
+      templateId: [template.id],
     },
   };
 };

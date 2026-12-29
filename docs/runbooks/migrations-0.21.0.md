@@ -147,8 +147,10 @@ It is one transaction: if a statement is refused, nothing has changed. Dropping 
 indexes with them. `set constraints` is there because the delete leaves a deferred check behind, and the table cannot be altered
 before it has run.
 
-`0035` came after the rehearsal below: its own way back, the drop of its table, is held by the test of its migration.
-Rehearsed on a private PostgreSQL with the code of v0.20.2, not its image and not on a server, both with the delete and without it:
+`0035`'s table leans on the projects' key that `0029` made, as `0031`'s do: undoing `0029` needs `0035` and `0031` undone first.
+
+The block was rehearsed whole, `0035` in it, on a private PostgreSQL with 160,001 projects: forward, back to the migrations of v0.20.2,
+and forward again. Before `0035` it was rehearsed on a private PostgreSQL with the code of v0.20.2, not its image and not on a server, both with the delete and without it:
 channels that shared a name before the upgrade, one of them renamed after it to a Turkish name, and items in the trash, a subtree
 among them. v0.20.2 then started, read and wrote channels, messages and items; and this release migrated and served the same
 database again, the pairs made in between included.

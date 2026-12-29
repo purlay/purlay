@@ -221,6 +221,16 @@ export const ErrorCode = Type.Union([
   Type.Literal('FIELDS_CHANGED'),
   /** An order of a field's options that is not every one of them as they stand (D-457). */
   Type.Literal('FIELD_OPTIONS_CHANGED'),
+  /** An item template that is not there, or not of this project (D-516). */
+  Type.Literal('ITEM_TEMPLATE_NOT_FOUND'),
+  /** A project already keeps `ITEM_TEMPLATES_PER_PROJECT_MAX` item templates (D-516). */
+  Type.Literal('ITEM_TEMPLATES_LIMIT'),
+  /** Another item template of the project is already called that, compared by the one folding of a project's names (D-516). */
+  Type.Literal('ITEM_TEMPLATE_NAME_TAKEN'),
+  /** An item template, or the project's order of them, is not as the request read it: somebody changed it since (D-516). */
+  Type.Literal('ITEM_TEMPLATE_CHANGED'),
+  /** A stored item template a later release wrote, which this one cannot read after a rollback (D-516). */
+  Type.Literal('ITEM_TEMPLATE_UNREADABLE'),
   /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
   Type.Literal('IDEA_NOT_FOUND'),
   /**
@@ -590,6 +600,11 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   FIELD_OPTION_NAME_TAKEN: 409,
   FIELDS_CHANGED: 409,
   FIELD_OPTIONS_CHANGED: 409,
+  ITEM_TEMPLATE_NOT_FOUND: 404,
+  ITEM_TEMPLATES_LIMIT: 409,
+  ITEM_TEMPLATE_NAME_TAKEN: 409,
+  ITEM_TEMPLATE_CHANGED: 409,
+  ITEM_TEMPLATE_UNREADABLE: 409,
   IDEA_NOT_FOUND: 404,
   IDEA_ID_REUSED: 409,
   IDEA_DECIDERS_ONLY: 403,

@@ -8,7 +8,7 @@
  *   `ITEM_TEMPLATE_DEFINITION_MAX_BYTES` of compact JSON, so a later version can be read beside this one.
  */
 import { Type, type Static } from '@sinclair/typebox';
-import { FromClient, Uuid } from './models';
+import { FromClient, Timestamp, Uuid } from './models';
 import {
   ESTIMATE_MAX_MINUTES,
   FieldIdKey,
@@ -146,3 +146,103 @@ export const itemTemplateDefinitionFault = (
     return 'too-large';
   return null;
 };
+
+/** The most templates a project keeps: a list somebody reads, not a library. */
+export const ITEM_TEMPLATES_PER_PROJECT_MAX = 50;
+/** The longest name of a template, in characters. */
+export const ITEM_TEMPLATE_NAME_MAX = 60;
+/** The longest name key the table holds, as a saved view's (`savedViewNameKey`): a name that folds to more is refused `400` on `name`. */
+export const ITEM_TEMPLATE_NAME_KEY_MAX = 240;
+
+const ItemTemplateName = /* @__PURE__ */ Type.String({
+  minLength: 1,
+  maxLength: ITEM_TEMPLATE_NAME_MAX,
+  format: 'name',
+});
+
+/**
+ * What a definition named that its project no longer has, and how many of each: a type (its place taken by the project's first of
+ * the same kind), a status (by the first open one), a label, a field, an option, or somebody who may no longer be given an item.
+ */
+export const ITEM_TEMPLATE_LEFT_KINDS = [
+  'type',
+  'status',
+  'label',
+  'field',
+  'option',
+  'person',
+] as const;
+export type ItemTemplateLeftKind = (typeof ITEM_TEMPLATE_LEFT_KINDS)[number];
+const ItemTemplateLeft = /* @__PURE__ */ Type.Object({
+  kind: /* @__PURE__ */ Type.Union(
+    ITEM_TEMPLATE_LEFT_KINDS.map((kind) => /* @__PURE__ */ Type.Literal(kind)),
+  ),
+  count: /* @__PURE__ */ Type.Integer({ minimum: 1 }),
+});
+export type ItemTemplateLeft = Static<typeof ItemTemplateLeft>;
+
+/** A template as a list names it: enough to choose one by. */
+export const ItemTemplateSummary = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  name: /* @__PURE__ */ Type.String(),
+  /** Whether the item it makes holds others, as an epic does: only who may make one may use it. */
+  contains: /* @__PURE__ */ Type.Boolean(),
+  /** How many items it makes under the item itself. */
+  itemsUnder: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  createdBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+});
+export type ItemTemplateSummary = Static<typeof ItemTemplateSummary>;
+
+/** `GET …/item-templates` — the project's templates in its order. */
+export const ItemTemplates = /* @__PURE__ */ Type.Object({
+  projectId: Uuid,
+  templates: /* @__PURE__ */ Type.Array(ItemTemplateSummary),
+});
+export type ItemTemplates = Static<typeof ItemTemplates>;
+
+/**
+ * One template whole, its definition as the project stands now: what it named that is gone is left out of it and counted in
+ * `left`, so what is read is what a use of it would make, and what a save would keep.
+ */
+export const ItemTemplate = /* @__PURE__ */ Type.Composite([
+  ItemTemplateSummary,
+  /* @__PURE__ */ Type.Object({
+    definition: ItemTemplateDefinition,
+    left: /* @__PURE__ */ Type.Array(ItemTemplateLeft),
+  }),
+]);
+export type ItemTemplate = Static<typeof ItemTemplate>;
+
+/**
+ * `POST …/item-templates` — a template, last in the project's order: `id` a UUIDv7 the client made, so a request sent again finds
+ * it; what it holds read from an item of the project with what is under it.
+ */
+export const CreateItemTemplateRequest = /* @__PURE__ */ FromClient({
+  id: Uuid,
+  name: ItemTemplateName,
+  fromItemId: Uuid,
+});
+export type CreateItemTemplateRequest = Static<typeof CreateItemTemplateRequest>;
+
+/**
+ * `PATCH …/item-templates/:templateId` — a new name, what it holds given anew or read again from an item, or both.
+ * `expectedUpdatedAt` is the template as it was read: one changed since is `409 ITEM_TEMPLATE_CHANGED`, nothing written.
+ */
+export const UpdateItemTemplateRequest = /* @__PURE__ */ FromClient({
+  expectedUpdatedAt: Timestamp,
+  name: /* @__PURE__ */ Type.Optional(ItemTemplateName),
+  definition: /* @__PURE__ */ Type.Optional(ItemTemplateDefinition),
+  fromItemId: /* @__PURE__ */ Type.Optional(Uuid),
+});
+export type UpdateItemTemplateRequest = Static<typeof UpdateItemTemplateRequest>;
+
+/** `PUT …/item-templates/order` — every template of the project, each once, in its new order. */
+export const ReorderItemTemplatesRequest = /* @__PURE__ */ FromClient({
+  ids: /* @__PURE__ */ Type.Array(Uuid, {
+    maxItems: ITEM_TEMPLATES_PER_PROJECT_MAX,
+    uniqueItems: true,
+  }),
+});
+export type ReorderItemTemplatesRequest = Static<typeof ReorderItemTemplatesRequest>;

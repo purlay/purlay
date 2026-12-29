@@ -1316,6 +1316,11 @@ export const en = {
   'audit.action.project.fields_changed': '{actor} renamed a project’s field from {from} to {to}',
   'audit.action.project.fieldAdded': '{actor} added the field {name} to a project',
   'audit.action.project.fieldDeleted': '{actor} deleted a project’s field {name}',
+  'audit.action.project.item_templates_changed':
+    '{actor} renamed a project’s item template from {from} to {to}',
+  'audit.action.project.itemTemplateAdded': '{actor} added the item template {name} to a project',
+  'audit.action.project.itemTemplateEdited': '{actor} changed a project’s item template {name}',
+  'audit.action.project.itemTemplateDeleted': '{actor} deleted a project’s item template {name}',
   'audit.action.project.fieldOptionRenamed':
     '{actor} renamed an option of a project’s field from {from} to {to}',
   'audit.action.project.fieldOptionAdded': '{actor} added the option {name} to a project’s field',
@@ -1356,6 +1361,7 @@ export const en = {
   'audit.kind.project.statuses_changed': 'Project statuses changed',
   'audit.kind.project.labels_changed': 'Project labels changed',
   'audit.kind.project.fields_changed': 'Project fields changed',
+  'audit.kind.project.item_templates_changed': 'Project item templates changed',
   'audit.kind.project.types_changed': 'Project types changed',
   'audit.kind.project.lead_changed': 'Project lead changed',
   'audit.kind.saved_view.created': 'Shared view made',

@@ -6,13 +6,11 @@
  * issue — so a typo returns a description of the server's own rules
  * (`docs/spikes/elysia.md`). This produces the envelope `API.md` §1 specifies,
  * whose `details` name the fields and nothing else.
- *
- * `Value.Check` narrows, so only one answer needs a cast to be believed: a body whose every issue is a length that fits once
- * counted in characters, for a route that asks for that measure.
  */
 import { Value } from '@sinclair/typebox/value';
 import { ValueErrorType, type ValueError } from '@sinclair/typebox/errors';
 import type { Static, TSchema } from '@sinclair/typebox';
+import { fitsInCharacters, issuesInCharacters } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 
 /** How a request's text is measured: `codePoints` counts a string's `maxLength` in characters, as JSON Schema does. */
@@ -25,19 +23,6 @@ export interface Measure {
  * route that takes it stores every `name` field trimmed, as that field is counted.
  */
 export const IN_CHARACTERS: Measure = { codePoints: true };
-
-/**
- * Whether the issue is a `maxLength` the string keeps once it is counted in code points: TypeBox counts UTF-16 units, so a
- * character outside the basic plane (an emoji, a rare ideograph) counts twice there, and once in JSON Schema's own definition
- * of a string's length and in PostgreSQL's `char_length`, which the tables' checks use. A `name` is counted without the
- * spaces at its edges, which the routes of such a measure trim before they store it, so padding never pushes a name over.
- */
-const fitsInCodePoints = (issue: ValueError): boolean =>
-  issue.type === ValueErrorType.StringMaxLength &&
-  typeof issue.value === 'string' &&
-  typeof issue.schema['maxLength'] === 'number' &&
-  Array.from(issue.schema['format'] === 'name' ? issue.value.trim() : issue.value).length <=
-    issue.schema['maxLength'];
 
 /**
  * A field's refusal in words a person reads where TypeBox's own would say the schema rather than the rule: a length counted
@@ -62,14 +47,10 @@ export const validated = <T extends TSchema>(
   body: unknown,
   measure: Measure = {},
 ): Static<T> => {
-  if (Value.Check(schema, body)) return body;
+  const inCharacters = measure.codePoints === true;
+  if (inCharacters ? fitsInCharacters(schema, body) : Value.Check(schema, body)) return body;
 
-  const issues = [...Value.Errors(schema, body)].filter(
-    (issue) => !(measure.codePoints === true && fitsInCodePoints(issue)),
-  );
-  // Every issue was a length that fits once counted in characters: the body is what the contract describes. TypeBox has no
-  // way to count a length in code points, so its narrowing is restated here, on that one ground.
-  if (issues.length === 0) return body;
+  const issues = inCharacters ? issuesInCharacters(schema, body) : [...Value.Errors(schema, body)];
   const fields: Record<string, string> = {};
   for (const issue of issues) {
     const field = issue.path.replace(/^\//, '') || 'body';

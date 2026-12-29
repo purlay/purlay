@@ -1055,6 +1055,11 @@ export const AUDIT_ACTIONS = [
    */
   'project.fields_changed',
   /**
+   * An item template of a project made, renamed, changed or deleted (D-516): `template` its id; `from` and `to` its name before and
+   * after, empty for none, and the same twice where only what it holds changed. A new order is not recorded.
+   */
+  'project.item_templates_changed',
+  /**
    * The trash of a project, or of the items in no project (on the workspace), emptied by a person (D-508): `items`, how many were
    * in it as it began. One entry for all of them, where an item deleted for good on its own has its own.
    */
@@ -1210,6 +1215,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.types_changed',
   'project.labels_changed',
   'project.fields_changed',
+  'project.item_templates_changed',
   'project.trash_emptied',
   'saved_view.created',
   'saved_view.updated',

@@ -429,6 +429,16 @@ const aTenant = async (
     },
   );
   expect(field.status).toBe(201);
+  // An item template of the project (D-516), kept from an item in it, which reading, changing, ordering and deleting one act on.
+  const templateId = messageId(new Date(NOW.getTime() + 4));
+  const template = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/item-templates`,
+    cookie,
+    { id: templateId, name: 'Crossing', fromItemId: placedItemId },
+  );
+  expect(template.status).toBe(201);
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -678,6 +688,7 @@ const aTenant = async (
     labelId,
     fieldId,
     optionId,
+    templateId,
     placedItemId,
     linkId,
     ...trashed,

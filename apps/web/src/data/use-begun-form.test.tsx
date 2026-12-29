@@ -1,0 +1,156 @@
+/**
+ * A form that keeps what was begun in it (#2483): only the fields it names, only what the person changed, each over the value it
+ * was written over, so that a field changed meanwhile is known and one they left alone is the one saved now.
+ */
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { act, renderHook } from '@testing-library/react';
+import { pageIsFor, personLeft } from '../lib/page-person';
+import { installDom } from '../testing/dom';
+import { begunForm, useBegunForm, type BegunFields } from './use-begun-form';
+
+installDom();
+
+interface Hook {
+  readonly name: string;
+  readonly note: string;
+  readonly secret: string;
+  readonly days: readonly number[];
+}
+
+const HOOK = begunForm<Hook>(['name', 'note', 'days']);
+const SAVED: Hook = { name: 'Depo', note: 'Eski', secret: '', days: [1, 2] };
+
+const open = (
+  now: Hook = SAVED,
+  { userId = 'ayse', about = 'h1' } = {},
+): {
+  readonly at: () => BegunFields<Hook>;
+  readonly nowIs: (next: Hook) => void;
+  readonly close: () => void;
+} => {
+  const view = renderHook((saved: Hook) => useBegunForm(HOOK, { userId, about, now: saved }), {
+    initialProps: now,
+  });
+  return { at: () => view.result.current, nowIs: view.rerender, close: view.unmount };
+};
+
+const change = (form: ReturnType<typeof open>, patch: Partial<Hook>): void => {
+  act(() => {
+    form.at().change(patch);
+  });
+};
+
+beforeEach(() => {
+  personLeft();
+});
+
+describe('a form closed with something typed in it', () => {
+  test('opens as it was left, says so, and Clear shows what is saved', () => {
+    const first = open();
+    expect([first.at().back, first.at().changes]).toEqual([false, {}]);
+    change(first, { name: 'Depo 2', days: [3] });
+    first.close();
+
+    const again = open();
+    expect(again.at().back).toBe(true);
+    expect(again.at().values).toEqual({ ...SAVED, name: 'Depo 2', days: [3] });
+    expect(again.at().changes).toEqual({ name: 'Depo 2', days: [3] });
+    act(() => {
+      again.at().clear(['days']);
+    });
+    expect([again.at().back, again.at().values.days]).toEqual([true, SAVED.days]);
+    act(() => {
+      again.at().clear();
+    });
+    expect([again.at().back, again.at().values]).toEqual([false, SAVED]);
+    again.close();
+    expect(open().at().back).toBe(false);
+  });
+
+  test('keeps only the fields it names: a secret works in the form and is gone with it', () => {
+    const first = open();
+    change(first, { name: 'Depo 2', secret: 'whsec_1' });
+    expect(first.at().values.secret).toBe('whsec_1');
+    first.close();
+    expect(JSON.stringify(HOOK.words.read('ayse', 'h1'))).not.toContain('whsec_1');
+    expect(open().at().changes).toEqual({ name: 'Depo 2' });
+  });
+
+  test('that names nothing keeps nothing', () => {
+    const none = begunForm<Hook>([]);
+    const view = renderHook(() => useBegunForm(none, { userId: 'ayse', about: 'h1', now: SAVED }));
+    act(() => {
+      view.result.current.change({ name: 'Depo 2' });
+    });
+    expect(view.result.current.values.name).toBe('Depo 2');
+    expect(none.words.read('ayse', 'h1')).toBeUndefined();
+  });
+
+  test('is nobody else’s, nor another thing’s, and gone once another person signed in', () => {
+    pageIsFor('ayse');
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    first.close();
+    expect(open(SAVED, { userId: 'mehmet' }).at().back).toBe(false);
+    expect(open(SAVED, { about: 'h2' }).at().back).toBe(false);
+    pageIsFor('mehmet');
+    pageIsFor('ayse');
+    expect(open().at().back).toBe(false);
+  });
+
+  test('forgets a field emptied, or written back to what is saved', () => {
+    const first = open();
+    change(first, { name: '', note: 'Yeni' });
+    expect(first.at().values.name).toBe('');
+    change(first, { note: 'Eski' });
+    first.close();
+    expect(open().at().back).toBe(false);
+  });
+
+  test('forgets all of it once it is done', () => {
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    act(() => {
+      first.at().done();
+    });
+    expect(first.at().values.name).toBe('Depo 2');
+    first.close();
+    expect(open().at().back).toBe(false);
+  });
+});
+
+describe('what somebody else saved meanwhile', () => {
+  test('is shown in a field the person left alone, and named in one they changed', () => {
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    change(first, { name: 'Depo 3' });
+    first.close();
+    const again = open({ ...SAVED, name: 'Ambar', note: 'Başkası' });
+    expect(again.at().values).toEqual({ ...SAVED, name: 'Depo 3', note: 'Başkası' });
+    expect(again.at().meanwhile).toEqual(['name']);
+    expect(again.at().changes).toEqual({ name: 'Depo 3' });
+    act(() => {
+      again.at().done();
+    });
+    expect(again.at().meanwhile).toEqual([]);
+  });
+
+  test('is named while the form is open too, and is nothing where it is what the person wrote', () => {
+    const form = open();
+    change(form, { name: 'Depo 2' });
+    form.nowIs({ ...SAVED, name: 'Ambar' });
+    expect(form.at().meanwhile).toEqual(['name']);
+    form.nowIs({ ...SAVED, name: 'Depo 2' });
+    expect([form.at().meanwhile, form.at().changes]).toEqual([[], {}]);
+  });
+
+  test('taken back, a save painted before its answer leaves the person’s words', () => {
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    first.close();
+    const again = open({ ...SAVED, name: 'Depo 2' });
+    expect(again.at().back).toBe(false);
+    again.nowIs(SAVED);
+    expect(again.at().values.name).toBe('Depo 2');
+  });
+});

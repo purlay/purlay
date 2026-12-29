@@ -893,7 +893,10 @@
       "complexity": [43]
     },
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
-      "functions": [230, 195]
+      "functions": [195]
+    },
+    "apps/web/src/features/projects/edit-project-shape.tsx": {
+      "functions": [180]
     },
     "apps/web/src/features/projects/fields/field-calcs.ts": {
       "complexity": [21]
@@ -919,8 +922,8 @@
       "complexity": [57]
     },
     "apps/web/src/features/projects/ideas/idea-capture.tsx": {
-      "functions": [290],
-      "complexity": [23]
+      "functions": [280],
+      "complexity": [22]
     },
     "apps/web/src/features/projects/ideas/idea-decision.tsx": {
       "functions": [310],

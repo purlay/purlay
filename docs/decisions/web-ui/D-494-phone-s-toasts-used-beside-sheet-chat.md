@@ -45,8 +45,8 @@ long name.
 sheet's fields. The name dropped in a channel: "Mentioned you" under a channel's name does not say who. The newest drawn in place of the oldest where there is no room: it took the focus with it,
 left a held toast without its time, and said it a second time as it came back.
 
-**Known limits.** Another form left by a press on the toast (Edit project) loses what was typed, as it did when that press closed it
-(#2483). An error over a full low window lies over what is at the foot while it is there.
+**Known limits.** Another form left by a press on the toast loses what was typed, as it did when that press closed it, until it is
+kept the way Edit project is (D-520, #2483). An error over a full low window lies over what is at the foot while it is there.
 
 **Cost of reversing.** `useToastStack` in the two stacks, `opens` and `brief` on a toast, a `ref` at the composer and its two
 stand-ins, and four phrases in each language.

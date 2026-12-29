@@ -1032,7 +1032,13 @@ straight after puts the face back as it was typed, and that one stays.
 | `@` and a letter | Member autocomplete: who a mention here would reach, found by display name or handle without case or accents; `↑` `↓` move, `Enter` or `Tab` writes `@handle`, `Esc` closes it, and `Enter` while it is open never sends (D-110 §8). **`@here` and `@channel` are not offered and are rejected on send** (D-12) |
 
 The editor of a sent message takes the composer's Enter, Shift+Enter and formatting keys, and the same
-IME and phone rules; it has no preview, no `↑` and no `@` list (D-188).
+IME and phone rules; it has no preview, no `↑` and no `@` list (D-188). What was typed in it is kept until it is saved, cancelled or
+emptied: `Esc`, another channel and Back leave it, and it opens again with the words and the line that says so (D-520).
+
+**A form left without its Cancel** opens again as it was left, for the page's life, and says so under its first field: *The draft
+you closed is back* and **Clear**, which shows what is saved and puts the focus in that field. Where something it changes was saved
+anew meanwhile, the line names it before a save puts the person's in its place, and a screen reader is told. Only what the person
+changed is kept and sent. So far Edit project and a message's edit; New idea says the same line (D-520).
 
 Pasting an image uploads immediately and inserts a placeholder; the message can be sent while
 the upload is still in flight, and it goes when the files land **even if the person has moved to another

@@ -35,6 +35,7 @@ import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuContent, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
 import { AddViewMenu } from './add-view-menu';
+import { focusInStrip, focusTabOnceDrawn } from './tab-focus';
 
 /** The bar fits in its own box, as wide as the page leaves it. */
 const itself = (bar: HTMLElement): HTMLElement => bar;
@@ -114,14 +115,6 @@ export interface ViewBarProps {
 const ROVE = 'data-rove';
 /** How far the pointer moves before a press on a tab becomes a drag. */
 const DRAG_FROM_PX = 4;
-/**
- * Focuses a control of the bar, scrolled by the strip's padding (`view-strip`), which a focus's own scroll ignores: on a phone it
- * stops clear of the strip's faded edge.
- */
-const focusInStrip = (control: HTMLElement | null | undefined): void => {
-  control?.focus({ preventScroll: true });
-  control?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-};
 
 /** The longest a dropped tab waits for its new order to be drawn before its styles go anyway. */
 const DROP_SETTLE_MS = 1000;
@@ -324,9 +317,7 @@ export const ViewBar = memo(function ViewBar({
   };
 
   const focusTab = (id: string): void => {
-    window.requestAnimationFrame(() => {
-      focusInStrip(bar.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`));
-    });
+    focusTabOnceDrawn(bar, id);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {

@@ -67,6 +67,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/use-begun-form.test.tsx'],
   },
   {
+    id: 'begun-form-half-save-said-as-news',
+    why: 'what a save made before it was refused is said to the person as somebody else’s change (#2483)',
+    file: 'apps/web/src/data/use-begun-form.ts',
+    find: '[[name, { ...field, known: [...field.known, saved[name]] }] as const]',
+    replace: '[[name, { ...field, known: field.known }] as const]',
+    tests: ['apps/web/src/data/use-begun-form.test.tsx'],
+  },
+  {
     id: 'begun-form-keeps-a-merged-save',
     why: 'a list saved with somebody else’s rows in it stays a draft without them, and the next save deletes theirs (#2483)',
     file: 'apps/web/src/data/use-begun-form.ts',

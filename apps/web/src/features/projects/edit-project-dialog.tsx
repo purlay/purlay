@@ -19,6 +19,7 @@ import { useEditedProject } from './edit-project-form';
 import { ShapeList } from './edit-project-shape';
 import { LeadPicker, nameReason } from './new-project-dialog';
 import { DayField } from './parts/day-field';
+import { keepCaret } from './parts/keep-caret';
 import {
   FieldError,
   WorkInput,
@@ -31,22 +32,6 @@ import { ActionButton, saveLabels } from './parts/action-button';
 import { useActionCycle, type ActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
-
-/**
- * Keeps the caret of a field as something outside the dialog takes its focus: the menu that opened the dialog gives it to its
- * button once its exit has ended. Radix brings the focus back at once and selects the field, and the next key would replace it all.
- */
-const keepCaret = ({
-  currentTarget: field,
-  relatedTarget: next,
-}: React.FocusEvent<HTMLInputElement>): void => {
-  if (next === null || field.closest('[role="dialog"]')?.contains(next) !== false) return;
-  const { selectionStart, selectionEnd } = field;
-  // After Radix, which does it in this same turn.
-  queueMicrotask(() => {
-    if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd);
-  });
-};
 
 /** Cancel, which lets the begun words go (D-520), and Save. */
 const EditFoot = ({

@@ -44,6 +44,23 @@ beforeEach(() => {
   personLeft();
 });
 
+describe('a save the server took in part', () => {
+  test('leaves the words, and what it made of a field is no news', () => {
+    const form = open();
+    change(form, { name: 'Depo 2', days: [2] });
+    const sending = form.at().press()(SAVED);
+    const half: Hook = { ...SAVED, days: [2, 9] };
+    act(() => {
+      sending.partly(half);
+    });
+    form.nowIs(half);
+    expect(form.at().changes).toEqual({ name: 'Depo 2', days: [2] });
+    expect(form.at().meanwhile).toEqual([]);
+    form.close();
+    expect(open(half).at().meanwhile).toEqual([]);
+  });
+});
+
 describe('a form closed with something typed in it', () => {
   test('opens as it was left, says so, and Clear shows what is saved', () => {
     const first = open();

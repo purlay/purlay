@@ -211,8 +211,8 @@ describe('integration: a workspace is held while something is done in it', () =>
     };
   };
 
-  /** Far more than fit into the limit below, so that only a wait with no end of its own outlasts them. */
-  const MESSAGES_MAX = 2_000;
+  /** How long messages go on being sent: many times the limit below, so that only a wait with no end of its own outlasts them. */
+  const MESSAGES_FOR_MS = 3_000;
 
   test('and when messages hold the row one after another, none of them for as long as the limit', async () => {
     let send = await aMessageWritten();
@@ -228,7 +228,9 @@ describe('integration: a workspace is held while something is done in it', () =>
       .finally(() => {
         wait.answered = true;
       });
-    for (let sent = 0; sent < MESSAGES_MAX && !wait.answered; sent += 1) {
+    // By time and not by count: how many fit into the limit is the machine's to say (#2807).
+    const until = performance.now() + MESSAGES_FOR_MS;
+    while (!wait.answered && performance.now() < until) {
       const next = await aMessageWritten();
       await send();
       send = next;

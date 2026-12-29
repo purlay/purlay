@@ -6,6 +6,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import {
   act,
   fireEvent,
+  render,
   waitFor,
   within,
   type BoundFunctions,
@@ -24,6 +25,8 @@ import { installDom } from '../../testing/dom';
 import { anApi } from '../../testing/fake-api';
 import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
+import { Announcer } from '../../ui/announcer';
+import { MAIN_ID } from '../../ui/main';
 
 installDom();
 
@@ -93,6 +96,7 @@ const open = async ({
           : undefined),
     { api },
   );
+  render(<Announcer />);
   await view.findByRole('button', { name: 'Add a person' });
   if (users.length > 0) await view.findAllByRole('heading', { name: users[0]?.displayName ?? '' });
   return view;
@@ -141,9 +145,17 @@ describe('a person is added on a server that sends no mail', () => {
     expect(
       dialog.getByText(/This server sends no email, so the link is shown here once/),
     ).toBeDefined();
-    fireEvent.click(dialog.getByRole('button', { name: 'Make link' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Make link' }));
+    const form = dialog.getByLabelText('Email address').closest('form');
+    if (form === null) throw new Error('no form');
+    // Enter in the field asks as the button does, also while the first press is on its way.
+    fireEvent.submit(form);
+    fireEvent.submit(form);
     const field = await dialog.findByLabelText('Link');
+    expect(
+      await view.findByText(/^It is shown only this once/, {
+        selector: '[aria-live] *, [aria-live]',
+      }),
+    ).toBeDefined();
     expect(posts(view)).toMatchObject([
       {
         path: '/api/server/people',
@@ -158,7 +170,9 @@ describe('a person is added on a server that sends no mail', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(
-      dialog.getByText('You have not copied the link, and it is not shown again.'),
+      dialog.getByText(
+        'You have not copied the link, and it is not shown again. If you close, you can make a new one.',
+      ),
     ).toBeDefined();
     fireEvent.click(dialog.getByRole('button', { name: 'Copy link' }));
     expect(await dialog.findByRole('button', { name: 'Link copied' })).toBeDefined();
@@ -254,10 +268,11 @@ describe('what is refused', () => {
     view.unmount();
   });
 
-  test('a taken address leads to the account that has it', async () => {
+  test('a taken address leads to the account that has it, whatever the list was narrowed to', async () => {
     const view = await open({
       answer: (call) => (call.method === 'POST' ? refusedWith('EMAIL_TAKEN') : undefined),
     });
+    await person().selectOptions(view.getByLabelText('Status'), 'suspended');
     const dialog = await typed(view, 'elif@example.test');
     await make(dialog);
     expect(await dialog.findByText('An account has this address already.')).toBeDefined();
@@ -270,6 +285,7 @@ describe('what is refused', () => {
       'value',
       'elif@example.test',
     );
+    expect(view.getByLabelText('Status')).toHaveProperty('value', '');
     view.unmount();
   });
 
@@ -291,7 +307,16 @@ describe('what is refused', () => {
     ],
     [refusedWith('PASSWORD_LINK_REFUSED', { reason: 'one of a later server' }), 'refused this'],
     [refusedWith('USER_NOT_FOUND', undefined, 404), 'This account is no longer there.'],
-    [refusedWith('RATE_LIMITED', undefined, 429), 'Too many links were made.'],
+    [
+      refusedWith('RATE_LIMITED', { reason: 'links-by-maker' }, 429),
+      'You have made as many links as an hour allows.',
+    ],
+    [
+      refusedWith('RATE_LIMITED', { reason: 'links-for-address' }, 429),
+      'This address has had as many links as an hour allows.',
+    ],
+    // The console's own limit is on requests, not on links.
+    [refusedWith('RATE_LIMITED', undefined, 429), 'Too many tries from this browser.'],
     [adminJson({ delivery: 'copy' }), ''],
   ])('is said once, and what was typed stays (%#)', async (response, words) => {
     const view = await open({
@@ -365,6 +390,10 @@ describe('a link for an account there is', () => {
       const dialog = dialogOf(view);
       expect(dialog.queryByRole('button', { name: 'Sign in again' }) === null).toBe(mail);
       expect(dialog.queryByRole('button', { name: 'Make link' }) === null).toBe(!mail);
+      await person().click(dialog.getByRole('button', { name: 'Cancel' }));
+      // Somebody new has nothing yet that an old sign-in could take.
+      await person().click(view.getByRole('button', { name: 'Add a person' }));
+      expect(dialogOf(view).getByRole('button', { name: 'Make link' })).toBeDefined();
       view.unmount();
     }
   });
@@ -486,6 +515,114 @@ describe('the open links', () => {
       [`/api/server/users/${ELIF.id}/password-link`, { locale: 'en' }],
       ['/api/server/people', { email: 'adsiz@example.test', locale: 'en' }],
     ]);
+    view.unmount();
+  });
+
+  test('one made is in the list at once; one its person has used says so and leads to their account', async () => {
+    let links: ServerPasswordLink[] = [];
+    let used = false;
+    const view = await open({
+      answer: (call) => {
+        if (call.path.startsWith('/api/server/password-links?'))
+          return adminJson({ data: links, nextCursor: null });
+        if (call.method !== 'POST') return undefined;
+        if (used) {
+          links = [];
+          return refusedWith('EMAIL_TAKEN');
+        }
+        links = [LINK];
+        return adminJson(MAILED);
+      },
+    });
+    const adding = await typed(view, LINK.email);
+    await make(adding);
+    await adding.findByText('The link is on its way');
+    await person().keyboard('{Escape}');
+    const card = within(await view.findByRole('region', { name: 'Open links' }));
+    expect(card.getByRole('heading', { name: 'Selin Aydın' })).toBeDefined();
+
+    used = true;
+    await person().click(card.getByRole('button', { name: 'New link' }));
+    const dialog = dialogOf(view);
+    await make(dialog);
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'This person has made their account. To give them another link, use Password link on their account.',
+    );
+    expect(dialog.queryByRole('button', { name: 'Make link' })).toBeNull();
+    await waitFor(() => {
+      expect(view.queryByText('Selin Aydın')).toBeNull();
+    });
+    await person().click(dialog.getByRole('button', { name: 'Show the account' }));
+    await waitFor(() => {
+      expect(view.calls.at(-1)?.path).toContain('/api/server/users?q=selin%40example.test');
+    });
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement === document.body).toBe(false);
+    expect(posts(view)).toHaveLength(2);
+    view.unmount();
+  });
+
+  test('others end the pages before while one is withdrawn: the focus still finds what is left', async () => {
+    const eleven = Array.from({ length: 11 }, (_, index) => ({
+      ...LINK,
+      id: `00000000-0000-4000-8000-0000000002${String(index + 10)}`,
+      name: `Person ${String(index + 1)}`,
+    }));
+    for (const left of [5, 0]) {
+      let links = eleven;
+      const view = await open({
+        answer: (call) => {
+          if (call.method === 'DELETE') {
+            links = eleven.slice(0, left);
+            return new Response(null, { status: 204 });
+          }
+          if (!call.path.startsWith('/api/server/password-links?')) return undefined;
+          const after = new URL(call.path, 'https://purlay.test').searchParams.get('after');
+          const data = links.filter(({ id }) => after === null || id > after).slice(0, 5);
+          const last = data.at(-1)?.id;
+          return adminJson({ data, nextCursor: last === links.at(-1)?.id ? null : (last ?? null) });
+        },
+      });
+      for (const first of ['Person 6', 'Person 11']) {
+        await person().click(await view.findByRole('button', { name: 'Next page' }));
+        await view.findByText(first);
+      }
+      await person().click(view.getByRole('button', { name: 'Withdraw' }));
+      if (left === 0) {
+        await waitFor(() => {
+          expect(view.queryByText('Open links') === null).toBe(true);
+          expectFocusOn(document.getElementById(MAIN_ID));
+        });
+      } else {
+        await view.findByText('Person 1');
+        await waitFor(() => {
+          expectFocusOn(view.getByRole('list', { name: 'Open links' }));
+        });
+      }
+      view.unmount();
+    }
+  });
+
+  test('while one is being withdrawn the others wait, and then it is said', async () => {
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    const view = await open({
+      links: [LINK, FOR_ELIF],
+      answer: (call) => (call.method === 'DELETE' ? promise : undefined),
+    });
+    const card = within(await view.findByRole('region', { name: 'Open links' }));
+    const [first, second] = card.getAllByRole('button', { name: 'Withdraw' });
+    if (first === undefined || second === undefined) throw new Error('no two links');
+    fireEvent.click(first);
+    await waitFor(() => {
+      expect(second.getAttribute('aria-disabled')).toBe('true');
+    });
+    fireEvent.click(second);
+    await act(async () => {
+      resolve(new Response(null, { status: 204 }));
+      await promise;
+    });
+    expect(await view.findByText('Link withdrawn')).toBeDefined();
+    expect(view.calls.filter(({ method }) => method === 'DELETE')).toHaveLength(1);
     view.unmount();
   });
 

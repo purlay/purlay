@@ -5907,7 +5907,10 @@ export const tr = {
   'admin.passwordLink.copied': 'Bağlantı kopyalandı',
   'admin.passwordLink.copyRefused':
     'Tarayıcınız kopyalamadı. Bağlantıyı seçip kendiniz kopyalayın.',
-  'admin.passwordLink.notCopied': 'Bağlantıyı kopyalamadınız ve bir daha gösterilmez.',
+  'admin.passwordLink.notCopied':
+    'Bağlantıyı kopyalamadınız ve bir daha gösterilmez. Kapatırsanız yenisini oluşturabilirsiniz.',
+  'admin.passwordLink.joined':
+    'Bu kişi hesabını oluşturdu. Yeni bir bağlantı için hesabındaki “Parola bağlantısı” düğmesini kullanın.',
   'admin.passwordLink.closeAnyway': 'Yine de kapat',
   'admin.passwordLink.refused.passwordsOff':
     'Bu sunucuda parolayla giriş kapalı; belirlenecek bir parola yok.',
@@ -5927,8 +5930,13 @@ export const tr = {
   'admin.openLinks.renew': 'Yeni bağlantı',
   'admin.openLinks.withdraw': 'Geri çek',
   'admin.openLinks.withdrawn': 'Bağlantı geri çekildi',
-  'admin.passwordLink.tooMany': {
-    other: 'Çok fazla bağlantı oluşturuldu. {count} dakika bekleyip yeniden deneyin.',
+  'admin.passwordLink.tooMany.byYou': {
+    other:
+      'Bir saatte oluşturabileceğiniz kadar bağlantı oluşturdunuz. {count} dakika bekleyip yeniden deneyin.',
+  },
+  'admin.passwordLink.tooMany.forAddress': {
+    other:
+      'Bu adres için bir saatte oluşturulabilecek kadar bağlantı oluşturuldu. {count} dakika bekleyip yeniden deneyin.',
   },
   'admin.grant': 'Yönetici yetkisi ver',
   'admin.grant.blocked.suspended': 'Askıya alınmış hesaplar yönetici yapılamaz.',

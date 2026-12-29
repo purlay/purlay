@@ -6007,7 +6007,10 @@ export const en = {
   'admin.passwordLink.copied': 'Link copied',
   'admin.passwordLink.copyRefused':
     'Your browser did not copy it. Select the link and copy it yourself.',
-  'admin.passwordLink.notCopied': 'You have not copied the link, and it is not shown again.',
+  'admin.passwordLink.notCopied':
+    'You have not copied the link, and it is not shown again. If you close, you can make a new one.',
+  'admin.passwordLink.joined':
+    'This person has made their account. To give them another link, use Password link on their account.',
   'admin.passwordLink.closeAnyway': 'Close anyway',
   'admin.passwordLink.refused.passwordsOff':
     'Password sign-in is off on this server, so there is no password to choose.',
@@ -6027,9 +6030,14 @@ export const en = {
   'admin.openLinks.renew': 'New link',
   'admin.openLinks.withdraw': 'Withdraw',
   'admin.openLinks.withdrawn': 'Link withdrawn',
-  'admin.passwordLink.tooMany': {
-    one: 'Too many links were made. Wait {count} minute and try again.',
-    other: 'Too many links were made. Wait {count} minutes and try again.',
+  'admin.passwordLink.tooMany.byYou': {
+    one: 'You have made as many links as an hour allows. Wait {count} minute and try again.',
+    other: 'You have made as many links as an hour allows. Wait {count} minutes and try again.',
+  },
+  'admin.passwordLink.tooMany.forAddress': {
+    one: 'This address has had as many links as an hour allows. Wait {count} minute and try again.',
+    other:
+      'This address has had as many links as an hour allows. Wait {count} minutes and try again.',
   },
   'admin.grant': 'Grant administrator access',
   'admin.grant.blocked.suspended': 'Suspended accounts cannot be made administrators.',

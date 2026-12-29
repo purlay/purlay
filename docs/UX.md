@@ -2113,12 +2113,14 @@ Both say that the person chooses the password and nobody else sees it, that the 
 before for the address. Whether it will be mailed is said as far as the page knows; the button, **Make link**, promises neither, since the
 server decides. Mailed, the dialog says to where and until when. On a server without mail the dialog becomes *Copy the link now*: the link
 in a field, **Copy link** with the focus on it, which then says *Link copied*. It is shown this once and kept in no cache or storage, so
-**Esc**, **Close** and a press beside the dialog do not lose it: they say that it was not copied, and **Close anyway** leaves it. Each
-refusal has its own sentence: what is wrong with the address beside its field (*An account has this address already* with **Show the account**,
-which finds it in the list), the rest over the buttons, the typing kept.
+**Esc**, **Close** and a press beside the dialog do not lose it: they say that it was not copied and that a new one can be
+made, and **Close anyway** leaves it; the browser's Back leaves it unasked. Each refusal has its own sentence: what is wrong with the address beside its field (*An account has this address already* with **Show the account**,
+which finds it in the list), the rest over the buttons, the typing kept. Too many in an hour says whether they were the administrator's own or the
+address's.
 
 **Open links** stand above the accounts while there are any, five at a time: whose, *New person* where no account is made yet, who made it
-and until when, never the link. **New link** makes another in its place, **Withdraw** ends it at once, and the focus goes on to the rest of
+and until when, never the link. **New link** makes another in its place — or, where the person has
+used the old one meanwhile, says that they made their account and leads to it with **Show the account** — **Withdraw** ends it at once, and the focus goes on to the rest of
 the list, or to the page when none is left. A list that did not load says so with **Retry**.
 
 **A link's token** leaves the address as the route is matched, before the page's own code is asked for (`link-door.tsx`: a

@@ -26,7 +26,8 @@ export const createProjectReads = ({
   readonly schedule: (run: () => void, ms: number) => () => void;
   readonly random: () => number;
 }): ProjectReads => {
-  const owed = new Map<string, { what: ProjectChange; cancel: () => void }>();
+  // `cancel` is absent only until its wait is scheduled, in the same call.
+  const owed = new Map<string, { what: ProjectChange; cancel?: () => void }>();
 
   const owe = (workspaceId: string, projectId: string, what: ProjectChange): void => {
     const name = `${workspaceId}/${projectId}`;
@@ -35,7 +36,7 @@ export const createProjectReads = ({
       if (what === 'values') already.what = what;
       return;
     }
-    const entry = { what, cancel: (): void => undefined };
+    const entry: { what: ProjectChange; cancel?: () => void } = { what };
     owed.set(name, entry);
     const read = (): void => {
       owed.delete(name);
@@ -65,7 +66,7 @@ export const createProjectReads = ({
         owe(workspaceId, projectId, 'values');
     },
     stop: (): void => {
-      for (const { cancel } of owed.values()) cancel();
+      for (const { cancel } of owed.values()) cancel?.();
       owed.clear();
     },
   };

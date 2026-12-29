@@ -55,7 +55,8 @@ const WRITES = { perSecond: 0.001, burst: 12 };
 
 /** Presence's grace and renewals, shortened: a person who left is told within a blink. */
 const quick: Timers = {
-  set: (callback, ms) => setTimeout(callback, Math.min(ms, ms >= PRESENCE_GRACE_MS - PRESENCE_WINDOW_MS ? 40 : ms)),
+  set: (callback, ms) =>
+    setTimeout(callback, Math.min(ms, ms >= PRESENCE_GRACE_MS - PRESENCE_WINDOW_MS ? 40 : ms)),
   clear: (handle) => {
     clearTimeout(handle as ReturnType<typeof setTimeout>);
   },

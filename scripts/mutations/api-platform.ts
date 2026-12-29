@@ -470,6 +470,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/entitled-workspaces.integration.test.ts'],
   },
   {
+    id: 'entitled-walk-does-not-go-round',
+    why: 'a pass that goes on where the last one ended leaves out the workspaces before it (D-521)',
+    file: 'apps/api/src/platform/entitled-workspaces.ts',
+    find: '  if (from !== undefined) await',
+    replace: "  if (from === '') await",
+    tests: ['apps/api/src/modules/workers/module-workers.test.ts'],
+  },
+  {
     id: 'entitled-walk-stops-after-the-first-page',
     why: 'a loop works for the first hundred workspaces of an instance and never for the rest',
     file: 'apps/api/src/platform/entitled-workspaces.ts',

@@ -3,6 +3,7 @@ import { fixedClock } from '../../platform/clock';
 import type { EventBus } from '../../platform/events';
 import { currentRequest } from '../../platform/logging';
 import {
+  ENTITLED_PAGE_SIZE,
   noEntitledWorkspaces,
   type EntitledFor,
   type EntitledWorkspaces,
@@ -15,6 +16,7 @@ import { aDatabaseThatMustNotBeTouched, aRecordingLogger } from '../../testing/d
 import {
   DEFAULT_WORKER_DEADLINE_MS,
   FAILED_VISIT_LINES_MAX,
+  ITERATION_SHARE_OF_DEADLINE,
   perWorkspaceWorker,
   startWorkers,
   workerDeadlinesOf,
@@ -76,6 +78,7 @@ const harness = (
   workers: readonly RunningWorker[],
   suspended?: () => Promise<ReadonlySet<string>>,
   entitledFor?: EntitledFor,
+  elapsed?: () => number,
 ): ReturnType<typeof startWorkers> & {
   readonly timer: ReturnType<typeof aManualTimer>;
   readonly lines: Record<string, unknown>[];
@@ -96,6 +99,7 @@ const harness = (
     },
     ...(suspended === undefined ? {} : { suspended }),
     ...(entitledFor === undefined ? {} : { entitledFor }),
+    ...(elapsed === undefined ? {} : { elapsed }),
     later: timer.later,
   });
   return { ...started, timer, lines, failures };
@@ -578,12 +582,18 @@ describe('what a module may declare as a worker', () => {
   });
 });
 
-/** The workspaces `ids`, all on one page. */
+/** The workspaces `ids`, in pages as the database gives them. */
 const entitledTo =
   (ids: readonly string[]): EntitledFor =>
   () => ({
     ...noEntitledWorkspaces,
-    turns: () => Promise.resolve(ids.map((workspaceId) => ({ workspaceId, modules: null }))),
+    turns: (after, limit) =>
+      Promise.resolve(
+        ids
+          .filter((id) => after === undefined || id > after)
+          .slice(0, limit)
+          .map((workspaceId) => ({ workspaceId, modules: null })),
+      ),
   });
 
 const manyIds = (count: number): string[] =>
@@ -596,6 +606,7 @@ describe('a worker’s walk of the workspaces', () => {
     ids: readonly string[],
     visit: (workspaceId: string) => Promise<void>,
     overrides: Partial<RunningWorker> = {},
+    elapsed?: () => number,
   ): ReturnType<typeof harness> =>
     harness(
       [
@@ -608,6 +619,7 @@ describe('a worker’s walk of the workspaces', () => {
       ],
       undefined,
       entitledTo(ids),
+      elapsed,
     );
   const walked = async (): Promise<void> => {
     for (let turn = 0; turn < 20; turn += 1) await settle();
@@ -692,6 +704,91 @@ describe('a worker’s walk of the workspaces', () => {
     await walked();
     expect(visited).toEqual(['one']);
     expect(run.failures).toEqual([WALKER]);
+    await run.stop();
+  });
+
+  test('starts on no further workspace once most of the deadline has gone, which is no failure, and goes on from there', async () => {
+    const DEADLINE_MS = 100;
+    let now = 0;
+    const visited: string[] = [];
+    const ids = manyIds(5);
+    // Two visits are most of a deadline, so an iteration has room for two of the five.
+    const run = walking(
+      ids,
+      async (id) => {
+        visited.push(id);
+        now += (DEADLINE_MS * ITERATION_SHARE_OF_DEADLINE) / 2;
+        await Promise.resolve();
+      },
+      { deadlineMs: DEADLINE_MS },
+      () => now,
+    );
+    await walked();
+    expect(visited).toEqual(ids.slice(0, 2));
+    run.timer.fire();
+    await walked();
+    expect(visited).toEqual(ids.slice(0, 4));
+    run.timer.fire();
+    await walked();
+    // The last, and round to the first again: all five within three iterations.
+    expect(visited).toEqual([...ids, ...ids.slice(0, 1)]);
+    expect(run.failures).toEqual([]);
+    expect(run.lines).toEqual([]);
+    await run.stop();
+  });
+
+  test('begins after the workspace a deadline cut off, so one that hangs keeps no other from its turn', async () => {
+    jest.useFakeTimers();
+    const visited: string[] = [];
+    const ids = manyIds(3);
+    const hung = Promise.withResolvers<undefined>();
+    const run = walking(
+      ids,
+      async (id) => {
+        visited.push(id);
+        if (id === ids[0]) await hung.promise;
+      },
+      { deadlineMs: 20 },
+      () => 0,
+    );
+    await walked();
+    jest.advanceTimersByTime(20);
+    await walked();
+    expect(visited).toEqual(ids.slice(0, 1));
+    expect(run.failures).toEqual([WALKER]);
+    run.timer.fire();
+    await walked();
+    expect(visited).toEqual([...ids, ...ids.slice(0, 1)]);
+    hung.resolve(undefined);
+    await run.stop();
+  });
+
+  test('begins at the first again after an iteration that reached them all, and goes round over more than a page', async () => {
+    const visited: string[] = [];
+    const ids = manyIds(ENTITLED_PAGE_SIZE + 3);
+    let room = ids.length - 1;
+    let now = 0;
+    const run = walking(
+      ids,
+      async (id) => {
+        visited.push(id);
+        if (visited.length === room) now += 100;
+        await Promise.resolve();
+      },
+      { deadlineMs: 100 },
+      () => now,
+    );
+    for (let turn = 0; turn < 10; turn += 1) await walked();
+    expect(visited).toEqual(ids.slice(0, -1));
+    visited.length = 0;
+    room = Number.POSITIVE_INFINITY;
+    run.timer.fire();
+    for (let turn = 0; turn < 10; turn += 1) await walked();
+    expect(visited).toEqual([...ids.slice(-1), ...ids.slice(0, -1)]);
+    visited.length = 0;
+    run.timer.fire();
+    for (let turn = 0; turn < 10; turn += 1) await walked();
+    expect(visited).toEqual(ids);
     await run.stop();
   });
 

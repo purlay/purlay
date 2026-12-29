@@ -173,6 +173,22 @@ export const API_MODULES_WORKERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workers/module-workers.test.ts'],
   },
   {
+    id: 'worker-stops-at-its-deadline-alone',
+    why: 'a pass with more work than fits into it is cut off in the middle of a write, and counted as failed, every time (D-521)',
+    file: 'apps/api/src/modules/workers/module-workers.ts',
+    find: 'stopping: () => stopped || mostHasGone(),',
+    replace: 'stopping: () => stopped && !mostHasGone(),',
+    tests: ['apps/api/src/modules/workers/module-workers.test.ts'],
+  },
+  {
+    id: 'worker-walk-begins-anew',
+    why: 'when a pass cannot reach every workspace, it is always the same ones that are never served (D-521)',
+    file: 'apps/api/src/modules/workers/module-workers.ts',
+    find: '    const from = endedAt;\n',
+    replace: '    const from = undefined;\n',
+    tests: ['apps/api/src/modules/workers/module-workers.test.ts'],
+  },
+  {
     id: 'worker-walk-blames-a-workspace-for-the-deadline',
     why: 'the statement the deadline cancelled is counted and written as that workspace’s fault',
     file: 'apps/api/src/modules/workers/module-workers.ts',
@@ -208,8 +224,8 @@ export const API_MODULES_WORKERS: readonly Mutation[] = [
     id: 'worker-walk-ignores-the-stop',
     why: 'a stopping process waits for every workspace to be visited',
     file: 'apps/api/src/modules/workers/module-workers.ts',
-    find: '        stopping,\n      );',
-    replace: '        () => false,\n      );',
+    find: '        stopping,\n        from,\n',
+    replace: '        () => false,\n        from,\n',
     tests: ['apps/api/src/modules/workers/module-workers.test.ts'],
   },
   {

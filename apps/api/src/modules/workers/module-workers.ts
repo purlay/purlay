@@ -44,6 +44,12 @@ import type { PushSender } from '../push/sender';
  */
 export const DEFAULT_WORKER_DEADLINE_MS = 60_000;
 
+/**
+ * The part of its deadline after which an iteration starts on nothing further (`stopping`). What it was doing has the rest to end in,
+ * so a day with more work than one iteration holds is no failure; the next one goes on where this one ended.
+ */
+export const ITERATION_SHARE_OF_DEADLINE = 0.75;
+
 /** The interval a worker may declare: not tighter than a second, so a loop is never a busy one, and an hour at the longest. */
 const WORKER_INTERVAL_MS_MIN = 1_000;
 const WORKER_INTERVAL_MS_MAX = 3_600_000;
@@ -55,7 +61,7 @@ const WORKER_INTERVAL_MS_MAX = 3_600_000;
 export const FAILED_VISIT_LINES_MAX = 5;
 
 /** What the work of a worker is given: the process's own handles and the module's share of the connections. */
-interface WorkerContext {
+export interface WorkerContext {
   /** The module's lease of the pool: the work opens no connection of its own. */
   readonly database: Executor;
   readonly clock: Clock;
@@ -65,7 +71,10 @@ interface WorkerContext {
   readonly bus: EventBus;
   /** Aborts when the iteration's deadline passes; none for a module that declared `none`. */
   readonly signal?: AbortSignal | undefined;
-  /** Whether the process is stopping its workers: a walk starts on nothing further. */
+  /**
+   * Whether to start on nothing further: the process is stopping its workers, or most of the iteration's deadline has gone
+   * (`ITERATION_SHARE_OF_DEADLINE`). A walk asks it before each workspace, and a visit of many steps before each step.
+   */
   readonly stopping: () => boolean;
   /** Counts a part of the iteration that failed while the rest goes on, in `purlay_worker_failures_total`. */
   readonly countFailure: () => void;
@@ -101,18 +110,26 @@ export type WorkerWork = (context: WorkerContext) => Promise<void>;
  * A visit that throws is logged with its workspace and counted, and the next workspace is visited: one cannot keep the others
  * from their turn. Only the iteration's deadline and the process's stop end the walk early, and what a visit throws once the
  * deadline has passed is the deadline's, not the workspace's.
+ *
+ * An iteration that was ended early is gone on with: the next begins after the last workspace this one visited, kept in the process,
+ * so the last ones have their turn however long the first ones take, and one that takes a whole iteration does so only in its turn.
  */
 export const perWorkspaceWorker = (
   visit: (turn: WorkspaceScope, context: WorkerContext) => Promise<void>,
-): WorkerWork =>
-  markPerWorkspace(async (context) => {
+): WorkerWork => {
+  /** The workspace the last iteration ended at, where it did not reach them all. */
+  let endedAt: string | undefined;
+  return markPerWorkspace(async (context) => {
     const { entitled, log, signal, stopping, countFailure } = context;
+    const from = endedAt;
     let failed = 0;
+    let reachedAll = false;
     try {
       await eachEntitled(
         entitled,
         async (turn) => {
           signal?.throwIfAborted();
+          endedAt = turn.workspaceId;
           try {
             await visit(turn, context);
           } catch (error) {
@@ -128,8 +145,11 @@ export const perWorkspaceWorker = (
           }
         },
         stopping,
+        from,
       );
+      reachedAll = !stopping();
     } finally {
+      if (reachedAll) endedAt = undefined;
       // Also when the walk was cut off: the number is all that says how many of them it was.
       if (failed > FAILED_VISIT_LINES_MAX) {
         log.error('worker failed for more workspaces than it names', {
@@ -139,6 +159,7 @@ export const perWorkspaceWorker = (
       }
     }
   });
+};
 
 /** What a module declares: the work, how often it is done and the name its lines and its counter carry. */
 export interface ModuleWorker {
@@ -243,6 +264,8 @@ export interface WorkersDependencies {
   /** The modules the administrator has stopped (D-296), as fresh as the TTL: a worker of one of them does not run its iteration. */
   readonly suspended?: () => Promise<ReadonlySet<string>>;
   readonly later?: Later;
+  /** Milliseconds from any fixed point, which only go forward: how long an iteration has run; a test's to give. */
+  readonly elapsed?: () => number;
 }
 
 export interface Workers {
@@ -270,6 +293,7 @@ export const startWorkers = (
     entitledFor,
     seamsFor,
     later = timeoutLater,
+    elapsed = (): number => performance.now(),
   } = dependencies;
   let stopped = false;
   const loops = workers.map((worker) => {
@@ -284,6 +308,9 @@ export const startWorkers = (
     const iteration = async (): Promise<void> => {
       // A stopped module claims nothing and sweeps nothing; its rows wait for it (D-296).
       if ((await suspended?.())?.has(module) === true) return;
+      const began = elapsed();
+      const mostHasGone = (): boolean =>
+        deadlineMs !== undefined && elapsed() - began >= deadlineMs * ITERATION_SHARE_OF_DEADLINE;
       const run = async (signal?: AbortSignal): Promise<void> => {
         await withinRequest(
           {
@@ -302,7 +329,7 @@ export const startWorkers = (
               log,
               bus,
               signal,
-              stopping: () => stopped,
+              stopping: () => stopped || mostHasGone(),
               countFailure,
               ...(dependencies.sessionLifetime === undefined
                 ? {}

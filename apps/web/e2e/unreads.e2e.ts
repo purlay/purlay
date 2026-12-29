@@ -249,6 +249,15 @@ test('a message arriving leaves the card it comes to as it is until it is there 
   await expect(above.getByText('aksam-vardiyasi 1', { exact: true })).toBeVisible();
 });
 
+test('Mark read by the keyboard leaves the focus on the next channel’s name (#2715)', async ({
+  newcomer,
+}) => {
+  const { above, below } = await twoCards(newcomer, 2);
+  await above.getByRole('button', { name: 'Mark read', exact: true }).press('Enter');
+  await expect(above).toHaveCount(0);
+  await expect(below.getByRole('heading').getByRole('link')).toBeFocused();
+});
+
 test('Retry keeps the focus while it waits, and hands it to the message it brought (#2560)', async ({
   newcomer,
 }) => {

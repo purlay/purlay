@@ -54,6 +54,7 @@ import { useSession } from '../../session/session';
 import { ListPage } from '../../shell/list-page';
 import { useWorkspace } from '../../shell/workspace';
 import { FailureRow } from './failure-row';
+import { useHeldFocus } from './held-focus';
 import { useHeldPlace } from './held-place';
 import { LinesToCome } from './lines-to-come';
 import { useNearView } from './near-view';
@@ -234,18 +235,25 @@ const useChannelUnreads = (
 const MarkShownRead = ({
   channelId,
   newest,
+  reading,
+  setReading,
+  focus,
 }: {
   readonly channelId: string;
   readonly newest: string;
+  readonly reading: boolean;
+  readonly setReading: (reading: boolean) => void;
+  /** The card's: what was pressed may be gone with these messages, the card with it. */
+  readonly focus: ReturnType<typeof useHeldFocus>;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { markRead } = useActions();
   const { show } = useToast();
   const describe = useDescribeFailure();
-  const [reading, setReading] = useState(false);
   return (
     <span className="ml-auto">
       <Button
+        {...focus}
         variant="ghost"
         glyph="confirm"
         busy={reading}
@@ -343,6 +351,8 @@ const ChannelUnreads = ({
     ],
     [page.data],
   );
+  const [reading, setReading] = useState(false);
+  const markFocus = useHeldFocus('section', reading);
   if (state === null) return null;
   const roots = page.data?.pages[0]?.roots;
   const shown = roots?.data ?? [];
@@ -388,7 +398,15 @@ const ChannelUnreads = ({
           <span className="shrink-0 text-caption text-ink-muted tabular-nums">
             {t('unreads.count', { count: unread })}
           </span>
-          {newest !== undefined && <MarkShownRead channelId={channel.id} newest={newest.id} />}
+          {newest !== undefined && (
+            <MarkShownRead
+              channelId={channel.id}
+              newest={newest.id}
+              reading={reading}
+              setReading={setReading}
+              focus={markFocus}
+            />
+          )}
         </div>
       }
     >

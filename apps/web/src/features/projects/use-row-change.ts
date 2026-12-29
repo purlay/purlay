@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
-import { keys } from '../../data/keys';
+
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
@@ -17,7 +17,7 @@ import { placeOfValueField } from './fields/field-values';
 import type { ChangeGuard, ChangeOutcome, OptimisticChanges } from './optimistic-change';
 import type { ProjectHeld } from './project-source';
 import { NO_ITEMS } from './project-source';
-import { projectSnapshotKey } from './project-store';
+import { outdateAroundSnapshot, reloadSnapshot } from './project-store';
 import { refusalLines, useUnlinkRights } from './project-work';
 import type { RowNotes } from './use-row-notes';
 import {
@@ -80,8 +80,8 @@ interface RowChangeInputs {
   readonly notes: Pick<RowNotes, 'put' | 'clear'>;
   /** Reads the project's items again: their places moved by more than the row's own. */
   readonly readPlaces: () => void;
-  /** Reads the overview again, which the head and the sidebar draw: a finish or a reopen can change the project's health. */
-  readonly readOverview: () => void;
+  /** What shows the item beside the project's own rows is out of date: My work, the project's health (`project-store.ts`). */
+  readonly outdateAround: () => void;
 }
 
 /** The arguments of one change, together: what its end is told of. */
@@ -104,7 +104,7 @@ const rowChange = ({
   changes,
   notes,
   readPlaces,
-  readOverview,
+  outdateAround,
 }: RowChangeInputs): RowChange => {
   const items = held.items ?? NO_ITEMS;
   const personOf = (userId: string | null): WorkspaceMember['user'] | undefined =>
@@ -218,7 +218,7 @@ const rowChange = ({
       if (outcome.kind === 'refused') refused(asked, outcome.failure);
       else if (outcome.kind === 'conflict') conflicted(asked, outcome);
       else settled(asked, outcome);
-      readOverview();
+      outdateAround();
     });
   };
   return { change: send, noteRefused };
@@ -266,14 +266,10 @@ export const useRowChange = ({
             changes,
             notes: { put, clear },
             readPlaces: () => {
-              void client.invalidateQueries({
-                queryKey: projectSnapshotKey(workspace.id, projectId),
-              });
+              void reloadSnapshot(client, workspace.id, projectId);
             },
-            readOverview: () => {
-              void client.invalidateQueries({
-                queryKey: [...keys.workItems(workspace.id), 'overview'],
-              });
+            outdateAround: () => {
+              void outdateAroundSnapshot(client, workspace.id, projectId);
             },
           }),
     [

@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type {
+  ProjectDetail,
   FieldValue,
   ProjectField,
   ProjectLabel,
@@ -68,6 +69,21 @@ export const projectSnapshotQuery = (
   queryFn: ({ signal }) => api.projectSnapshot(workspaceId, projectId, signal),
 });
 
+/** The held project's count of its fields, put beside the read's own state as the definitions are. */
+const countFields = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  fieldCount: number,
+): void => {
+  const query = client
+    .getQueryCache()
+    .find<ProjectDetail>({ queryKey: keys.project(workspaceId, projectId), exact: true });
+  const held = query?.state.data;
+  if (query === undefined || held === undefined || held.fieldCount === fieldCount) return;
+  query.setState({ data: { ...held, fieldCount } });
+};
+
 /** How this client's held snapshots take their fields' definitions alone (D-514). */
 export const keepSnapshotDefinitions = (
   client: QueryClient,
@@ -79,6 +95,7 @@ export const keepSnapshotDefinitions = (
     read: (workspaceId, projectId, signal) => api.projectFields(workspaceId, projectId, signal),
     put: (workspaceId, projectId, fields) => {
       putInSnapshot(client, workspaceId, projectId, (held) => underFields(held, fields));
+      countFields(client, workspaceId, projectId, fields.length);
     },
   });
 };

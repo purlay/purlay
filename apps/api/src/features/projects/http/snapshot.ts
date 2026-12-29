@@ -47,9 +47,8 @@ const getProjectFields = async (
 ): Promise<ProjectFields> => {
   const { userId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  return await snapshotOn(database)(
-    async (transaction) => await projectDefinitions(transaction, context, projectId),
-  );
+  // One statement reads all of it, so it needs no transaction to be of one moment.
+  return await projectDefinitions(database, context, projectId);
 };
 
 export const snapshotRoutes = (dependencies: ModuleRouteDependencies<ProjectsDb>): AnyElysia =>

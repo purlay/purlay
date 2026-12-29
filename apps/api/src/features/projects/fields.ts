@@ -62,7 +62,7 @@ const forbidden = (): AppError =>
     message: 'Only the project’s lead, or an owner or an admin, can change its fields.',
   });
 
-const FIELD_COLUMNS = [
+export const FIELD_COLUMNS = [
   'id',
   'project_id',
   'name',
@@ -117,7 +117,7 @@ const numberFormatOf = (row: FieldRow): FieldNumberFormat => {
 };
 
 /** A field as the contract says it: a number with its look, a select or multi-select with its options in their order. */
-const toField = (row: FieldRow, options: readonly OptionRow[]): ProjectField => {
+export const toField = (row: FieldRow, options: readonly OptionRow[]): ProjectField => {
   const kind = kindOf(row);
   if (kind === 'number') return { id: row.id, name: row.name, kind, number: numberFormatOf(row) };
   if (isOptionFieldKind(kind))

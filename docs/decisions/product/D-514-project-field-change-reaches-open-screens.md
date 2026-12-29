@@ -20,13 +20,14 @@ option that was gone (#2503).
   snapshot's own projection and gate) and puts them into the snapshot it holds, each value found by its field's and option's
   id; on `values`, the items. A read of the items on its way is followed by another instead, a later answer is never put
   under an earlier one, and definitions that cannot be had alone are read with the items. The project itself is read again
-  either way, and every project held, items and all, each time the socket opens, as a frame told while it was down is lost.
+  with its items only (a change of the definitions says nothing else of it than how many fields it has), and every project held, items and all, each time the socket opens, as a frame told while it was down is lost.
 - **The definitions say nothing of the items.** Putting them into the held snapshot leaves its age, its stale mark and its
   last failure as they were, and an answer asked for before the items were last written is asked for anew. A failure that may
   pass is waited out, never sooner than the server asks, rather than answered with a read of the items.
 - **The person's own write of a field** drops a read of the definitions on its way, asked before it, and asks anew.
-- **Spread.** The read begins after a random wait of up to two seconds, one wait a project, so those told at once do not ask
-  at once; a tab out of sight reads when it is seen, and leaves the items to the read the window's return makes of them.
+- **Spread and paced.** The first read begins after a random wait of up to two seconds, one wait a project, so those told at
+  once do not ask at once. While changes go on, the next waits until five seconds have passed since the last, and the last
+  change is always read; a tab out of sight reads when it is seen, and leaves the items to the read the window's return makes of them.
 - **Not under the person's own save.** A read begun before a save is answered would put the old words back over it, and a save
   cancels the read on its way. So nothing of the items is read or put while one is under way, and it is read once when the
   last one ends.

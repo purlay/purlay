@@ -46,13 +46,14 @@ import {
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { definitionsOfProject } from './field-definitions';
 import { fieldsOfProject } from './fields';
 import { storedValue } from './item-fields';
 import { labelsOfProject } from './labels';
 import { linkedItemsOf } from './links';
 import { liveItems, liveItemsAndWriters, notInTrash } from './live-items';
 import { rowHash } from './row-hash';
-import type { ProjectsTx } from './schema';
+import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** The columns a snapshot sends, in one list, which the validator hashes too: a column added here is in both. */
 const SNAPSHOT_COLUMNS = [
@@ -120,12 +121,15 @@ const requireProjectHere = async (
  * moved.
  */
 export const projectDefinitions = async (
-  transaction: ProjectsTx,
+  database: ProjectsDb,
   context: WorkspaceContext,
   projectId: string,
 ): Promise<ProjectFields> => {
-  await requireProjectHere(transaction, context, projectId);
-  return { projectId, fields: [...(await fieldsOfProject(transaction, projectId))] };
+  const definitions = Value.Check(Uuid, projectId)
+    ? await definitionsOfProject(database, context.workspaceId, projectId)
+    : undefined;
+  if (definitions === undefined) throw projectNotFound();
+  return definitions;
 };
 
 /**

@@ -264,11 +264,11 @@ test('roles validate finite actions, create, edit and retire with exact revision
 });
 
 test('a failed refresh retains role rows while disabling writes and stale revisions get recovery copy', async () => {
-  let failRead = false;
+  let failRead: ApiError | null = null;
   const view = await open('access-roles', {
     workspaceAccessRoles: () =>
-      failRead
-        ? Promise.reject(new ApiError(403, 'FORBIDDEN', 'denied'))
+      failRead !== null
+        ? Promise.reject(failRead)
         : Promise.resolve({ data: [ROLE], nextCursor: null }),
     updateWorkspaceAccessRole: () =>
       Promise.reject(new ApiError(409, 'WORKSPACE_PROVISIONING_CHANGED', 'changed')),
@@ -280,7 +280,7 @@ test('a failed refresh retains role rows while disabling writes and stale revisi
     'Access changed. Close this panel, refresh and review the current details before trying again.',
   );
   await person().click(form.getByRole('button', { name: 'Cancel' }));
-  failRead = true;
+  failRead = new ApiError(503, 'DATABASE_UNAVAILABLE', 'busy');
   await act(async () => {
     await view.world.client.invalidateQueries({ queryKey: ['workspace-provisioning'] });
   });
@@ -291,6 +291,14 @@ test('a failed refresh retains role rows while disabling writes and stale revisi
     );
   });
   expect((view.getByRole('button', { name: 'Edit' }) as HTMLButtonElement).disabled).toBe(true);
+  // Refused, the rows go with the right to them (D-515).
+  failRead = new ApiError(403, 'FORBIDDEN', 'denied');
+  await act(async () => {
+    await view.world.client.invalidateQueries({ queryKey: ['workspace-provisioning'] });
+  });
+  await waitFor(() => {
+    expect(view.queryByText(ROLE.name)).toBeNull();
+  });
 });
 
 test('people search and state filters use server keysets, preserving earlier pages', async () => {

@@ -351,3 +351,21 @@ test('an invitation refusal preserves the address and selected conversation for 
     view.world.client.clear();
   }
 });
+
+test('a later availability read the server cannot answer does not say invitations are off', async () => {
+  let failing = false;
+  const view = await open({
+    guestInvitationAvailability: () =>
+      failing
+        ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'busy'))
+        : Promise.resolve({ enabled: true, email: true }),
+  });
+  const form = await view.findByRole('button', { name: 'Invite a guest' });
+  failing = true;
+  await act(() => view.world.client.refetchQueries());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect((form as HTMLButtonElement).disabled).toBe(false);
+  expect(view.queryByText(/have not been enabled/i)).toBeNull();
+});

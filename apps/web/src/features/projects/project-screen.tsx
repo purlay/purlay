@@ -34,6 +34,7 @@ import {
   useServerProject,
   type ProjectSource,
 } from './project-source';
+import { ProjectStale } from './project-stale';
 import { FailedHead, GoneProject, ProjectError, ViewSkeleton } from './project-states';
 import { ProjectView } from './project-view';
 import { ScreenHead, ScreenSummary } from './screen-head';
@@ -169,6 +170,7 @@ const WorkScreen = ({
         <div data-screen="project" className={screenClasses}>
           <ScreenHead project={project} screen={screen} onEdit={dialogs.edit} />
           <ViewsTop views={views} toolbar={toolbar} />
+          <ProjectStale projectId={projectId} source={source} />
           <ScreenSummary screen={screen} />
           <ScreenAddRow screen={screen} newItems={newItems} onMade={madeItem.made} />
           <ViewRoom motion={views.motion}>

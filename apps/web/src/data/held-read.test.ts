@@ -42,7 +42,7 @@ const reading = (
   answer: () => Promise<string>,
   held: string | null = 'held',
 ): { readonly asked: () => number; readonly read: () => unknown; readonly stop: () => void } => {
-  const client = createQueryClient({ retries: 0 });
+  const client = createQueryClient({ retries: 0, random: () => 0 });
   // As its provider does: a client hears the window only once it is mounted.
   client.mount();
   if (held !== null) client.setQueryData(['read'], held);
@@ -154,7 +154,7 @@ describe('held data is read again by itself', () => {
   });
 
   test('not a next page that failed, which the person asks for again', async () => {
-    const client = createQueryClient({ retries: 0 });
+    const client = createQueryClient({ retries: 0, random: () => 0 });
     let asked = 0;
     const observer = new InfiniteQueryObserver(client, {
       queryKey: ['pages'],
@@ -171,6 +171,117 @@ describe('held data is read again by itself', () => {
     await onTheClock(HELD_READ_LONGEST_WAIT_MS);
     expect(asked).toBe(2);
     stop();
+    client.clear();
+  });
+});
+
+describe('a server that asks for a wait', () => {
+  test('is given it, with the retries and the client the app has', async () => {
+    const client = createQueryClient();
+    client.mount();
+    client.setQueryData(['read'], 'held');
+    let asked = 0;
+    const observer = new QueryObserver(client, {
+      queryKey: ['read'],
+      queryFn: (): Promise<string> => {
+        asked += 1;
+        return Promise.reject(
+          new ApiError(429, 'RATE_LIMITED', 'x', {}, undefined, [], null, null, null, 30),
+        );
+      },
+    });
+    const stop = observer.subscribe(() => undefined);
+    void observer.refetch();
+    await flush();
+    await onTheClock(29_999);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await flush();
+    expect(asked).toBe(1);
+    stop();
+    client.unmount();
+    client.clear();
+  });
+});
+
+describe('a refusal takes what is held out of the cache', () => {
+  const after = async (error: ApiError): Promise<unknown> => {
+    const client = createQueryClient({ retries: 0, random: () => 0 });
+    client.setQueryData(['read'], 'held');
+    await client
+      .query({ queryKey: ['read'], queryFn: () => Promise.reject(error), staleTime: 0 })
+      .catch(() => undefined);
+    const data = client.getQueryData(['read']);
+    client.clear();
+    return data;
+  };
+
+  test.each([
+    [401, 'UNAUTHENTICATED'],
+    [403, 'FORBIDDEN'],
+    [403, 'NOT_A_CHANNEL_MEMBER'],
+    [403, 'WORKSPACE_ACCESS_REQUIRED'],
+    [404, 'PROJECT_NOT_FOUND'],
+    [410, 'MALFORMED'],
+  ] as const)('%i %s does', async (status, code) => {
+    expect(await after(new ApiError(status, code, 'x'))).toBeUndefined();
+  });
+
+  test.each([
+    [403, 'REAUTHENTICATION_REQUIRED'],
+    [403, 'TWO_FACTOR_REQUIRED'],
+    [429, 'RATE_LIMITED'],
+    [503, 'DATABASE_UNAVAILABLE'],
+    [0, 'NETWORK'],
+  ] as const)('%i %s does not', async (status, code) => {
+    expect(await after(new ApiError(status, code, 'x'))).toBe('held');
+  });
+
+  test('a next page that is not found leaves the pages held, a next page forbidden does not', async () => {
+    const afterPage = async (error: ApiError): Promise<unknown> => {
+      const client = createQueryClient({ retries: 0, random: () => 0 });
+      const observer = new InfiniteQueryObserver(client, {
+        queryKey: ['pages'],
+        initialPageParam: 0,
+        getNextPageParam: (_page: string, pages: readonly string[]): number => pages.length,
+        queryFn: ({ pageParam }): Promise<string> =>
+          pageParam === 0 ? Promise.resolve('first') : Promise.reject(error),
+      });
+      const stop = observer.subscribe(() => undefined);
+      await flush();
+      await observer.fetchNextPage();
+      const data = client.getQueryData(['pages']);
+      stop();
+      client.clear();
+      return data;
+    };
+    expect(await afterPage(new ApiError(404, 'MESSAGE_NOT_FOUND', 'x'))).toBeDefined();
+    expect(await afterPage(refused)).toBeUndefined();
+  });
+
+  test('the wait has a random part, drawn once for each failure', async () => {
+    const client = createQueryClient({ retries: 0, random: () => 0.5 });
+    client.mount();
+    client.setQueryData(['read'], 'held');
+    let asked = 0;
+    const observer = new QueryObserver(client, {
+      queryKey: ['read'],
+      queryFn: (): Promise<string> => {
+        asked += 1;
+        return Promise.reject(busy);
+      },
+    });
+    const stop = observer.subscribe(() => undefined);
+    void observer.refetch();
+    await flush();
+    await onTheClock(HELD_READ_WAIT_MS * 1.25 - 1);
+    expect(asked).toBe(1);
+    await onTheClock(1);
+    expect(asked).toBe(2);
+    stop();
+    client.unmount();
     client.clear();
   });
 });

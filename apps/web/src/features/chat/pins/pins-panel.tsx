@@ -11,6 +11,7 @@
  * **Focus stays in the panel**: a row that goes with its Unpin hands focus to the next row's Unpin,
  * or the one before, or the heading — never to nothing, where Esc would not reach the panel.
  */
+import { StaleBanner } from '../../../ui/stale-banner';
 import type { PinnedMessage } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -20,13 +21,7 @@ import { LoadingStatus, SkeletonRow } from '../../../ui/skeleton';
 import { ErrorState } from '../../../ui/states';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
-import {
-  PanelEmpty,
-  PanelFrame,
-  StaleBanner,
-  usePanelFocus,
-  type PanelFocus,
-} from '../channel/panel-frame';
+import { PanelEmpty, PanelFrame, usePanelFocus, type PanelFocus } from '../channel/panel-frame';
 import { useSidePanel } from '../channel/side-panel';
 import { messageHref } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';

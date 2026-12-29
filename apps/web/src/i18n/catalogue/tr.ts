@@ -2355,6 +2355,7 @@ export const tr = {
   'projects.opened.inProject.unknown': 'Bir projede',
   'projects.opened.gone': 'Bu iş artık yok. Silinmiş ya da erişiminiz kalkmış olabilir.',
   'projects.opened.error': 'İş yüklenemedi',
+  'projects.staleFailed': 'Proje güncellenemedi.',
   'projects.opened.close': 'Kapat',
   'projects.opened.project': 'Açılan proje',
   'projects.opened.project.notInUse':

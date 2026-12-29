@@ -30,7 +30,7 @@ import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useProjectsApi } from './projects-api';
 
-const projectKey = (workspaceId: string, projectId: string) =>
+export const projectKey = (workspaceId: string, projectId: string) =>
   [...keys.workItems(workspaceId), 'project', projectId] as const;
 
 /** How one project is read: its key and its request, for the screen and for a read ahead of it. */

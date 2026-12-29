@@ -145,20 +145,25 @@ export const fittedUnderLocks = async (
 ): Promise<FittedToProject> => {
   // Everybody it names, whom the person chose, and an owner who is not at work, before the project (level 1): the make then asks
   // for nobody new.
-  const people = await assignableAmong(transaction, maker.workspaceId, [
-    ...new Set([
-      ...[
-        absentOwner(maker),
-        choices.assigneeId,
-        ...stored.items.map(({ assigneeId }) => assigneeId),
-      ].filter((id) => id !== undefined && id !== null),
-      ...(await peopleNamedIn(
-        transaction,
-        maker,
-        ...stored.items.map(({ fieldValues }) => fieldValues),
-      )),
-    ]),
-  ]);
+  const people = await assignableAmong(
+    transaction,
+    maker.workspaceId,
+    [
+      ...new Set([
+        ...[
+          absentOwner(maker),
+          choices.assigneeId,
+          ...stored.items.map(({ assigneeId }) => assigneeId),
+        ].filter((id) => id !== undefined && id !== null),
+        ...(await peopleNamedIn(
+          transaction,
+          maker,
+          ...stored.items.map(({ fieldValues }) => fieldValues),
+        )),
+      ]),
+    ],
+    maker.userId === null ? 'not suspended' : 'suspended too',
+  );
   await holdProjects(transaction, maker, [], projectId);
   const parts = await partsOf(transaction, projectId);
   const { definition, left, untyped } = fitTemplate(withoutChosen(stored, choices, parts.types), {

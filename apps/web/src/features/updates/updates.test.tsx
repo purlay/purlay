@@ -520,6 +520,47 @@ describe('a notice that says one of two things', () => {
     expect(other.querySelector('[data-avatar]')).not.toBeNull();
   });
 
+  test('an item that repeats is the person’s and nobody’s doing; one refused says why, or that it is tried again', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, {
+              kind: 'work_item_repeated',
+              actorId: null,
+              params: { title: 'Haftalık rapor', others: 2 },
+            }),
+            entry(2, {
+              kind: 'item_repeat_refused',
+              actorId: null,
+              params: { title: 'Yedek', reason: 'PROJECT_ITEMS_LIMIT' },
+            }),
+            entry(3, {
+              kind: 'item_repeat_refused',
+              actorId: null,
+              params: { reason: 'A_LATER_ONE' },
+            }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    const made = within(main).getByRole('button', {
+      name: /“Haftalık rapor” was made again, and it is yours ?, and 2 more items/,
+    });
+    expect(made.querySelector('[data-avatar]')).toBeNull();
+    expect(
+      within(main).getByText(
+        '“Yedek” could not be made: its project is full. It is made once there is room',
+      ),
+    ).toBeDefined();
+    expect(
+      within(main).getByText(
+        'An item that repeats could not be made on its day. It is tried again by itself',
+      ),
+    ).toBeDefined();
+    expect(main.textContent).not.toContain('Erased');
+  });
+
   test('in Turkish, the reminder of one’s own Later names nobody either, and a decision is said by its name', async () => {
     const view = await renderApp(
       <>

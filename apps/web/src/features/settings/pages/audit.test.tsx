@@ -786,6 +786,13 @@ describe('the audit log', () => {
         targetId: entryId(60),
         actor: null,
       }),
+      anEntry(9, {
+        action: 'work_item.created',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        actor: null,
+        metadata: { repeat: entryId(62), day: '2026-09-14' },
+      }),
     ]);
     const view = await openPage({ audit: () => Promise.resolve(entries) });
     expect(lines(view)).toEqual([
@@ -797,6 +804,7 @@ describe('the audit log', () => {
       `${ME.displayName} put an item back from the trash`,
       `${ME.displayName} deleted an item for good`,
       'An item was deleted for good, its days in the trash being over',
+      'An item that repeats was made on its day',
     ]);
     view.unmount();
   });

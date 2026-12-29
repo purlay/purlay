@@ -621,12 +621,14 @@ describe('the workers of the modules a process runs', () => {
       'chat/deliver:reminders',
       'chat/deliver:urgent-repeats',
       'projects/check:dates',
+      'projects/make:repeats',
       'projects/return:later',
       'projects/sweep:github-operations',
       'projects/outbox:consume',
     ]);
     expect(namesOf([projectsModule])).toEqual([
       'projects/check:dates',
+      'projects/make:repeats',
       'projects/return:later',
       'projects/sweep:github-operations',
       'projects/outbox:consume',
@@ -917,6 +919,8 @@ describe('what a process that does not run a module offers of it', () => {
       'idea_decided',
       'idea_returned',
       'idea_shipped',
+      'work_item_repeated',
+      'item_repeat_refused',
     ]);
     expect(compositionFor('chat').notificationKinds.map((kind) => kind.type)).not.toContain(
       'work_item_assigned',
@@ -927,6 +931,7 @@ describe('what a process that does not run a module offers of it', () => {
     expect([...compositionFor('projects').pushedKinds]).toEqual([
       'work_item_assigned',
       'work_item_mentioned',
+      'work_item_repeated',
     ]);
     const item = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
     // Who and why, never the title; and the push lands on that item, not on a list it may not be in.

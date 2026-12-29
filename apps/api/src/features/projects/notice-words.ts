@@ -3,6 +3,7 @@
  * `projects.*` voice for the same fact, and the push opens the item itself, above the items with no project, as the web's
  * `itemPath` spells it (`router/project-addresses.ts`).
  */
+import type { PushLocale } from '@purlay/types';
 import { type NoticeWords, withName } from '../../modules/push/notices';
 
 const ASSIGNED = {
@@ -21,12 +22,21 @@ const MENTIONED = {
   tr: '{name} bir işte sizden bahsetti',
 } as const;
 
-/** The two kinds a device is told of (`pushed`): an assignment and a mention (D-366, design §6.21). */
-const PUSHED = { work_item_assigned: ASSIGNED, work_item_mentioned: MENTIONED } as const;
+/** Of an item that repeats, which nobody gave: it names no one (D-521). */
+const REPEATED = {
+  en: 'An item that repeats was made, and it is yours',
+  tr: 'Tekrarlanan bir iş yeniden açıldı, sizde',
+} as const;
+
+/** The kinds a device is told of (`pushed`): an assignment, a mention (D-366, design §6.21) and an item that repeats. */
+const PUSHED: Readonly<Record<string, Readonly<Record<PushLocale, string>>>> = {
+  work_item_assigned: ASSIGNED,
+  work_item_mentioned: MENTIONED,
+  work_item_repeated: REPEATED,
+};
 
 export const projectsNoticeWords: NoticeWords = (kind, locale, actor, subjectId, others) => {
-  const words =
-    kind === 'work_item_assigned' || kind === 'work_item_mentioned' ? PUSHED[kind] : undefined;
+  const words = PUSHED[kind];
   const more = others === undefined ? '' : MORE_WAITING[locale].replace('{others}', String(others));
   return words === undefined
     ? undefined

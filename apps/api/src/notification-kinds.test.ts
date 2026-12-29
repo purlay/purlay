@@ -28,6 +28,9 @@ const databaseKinds = (): string[] => {
   return [...line.matchAll(/"([a-z_]+)"/g)].map((match) => match[1] ?? '');
 };
 
+/** The pushed kinds of what nobody did: an item that repeats, made on its day (D-521). */
+const NAMES_NOBODY: ReadonlySet<string> = new Set(['work_item_repeated']);
+
 describe('the kinds of notification', () => {
   test('of chat are the wire’s and the database’s, each declared once, and no other module’s is one of them', () => {
     const wire = NotificationType.anyOf.map((type) => type.const);
@@ -63,7 +66,9 @@ describe('the kinds of notification', () => {
         for (const locale of ['en', 'tr'] as const) {
           const subject = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
           const saying = module.noticeWords?.(kind.type, locale, 'Ada', subject);
-          expect(saying?.body, `${kind.type} in ${locale}`).toContain('Ada');
+          expect(saying?.body, `${kind.type} in ${locale}`).toMatch(
+            NAMES_NOBODY.has(kind.type) ? /^[^{}]+$/ : /Ada/,
+          );
           // A place in the workspace, and at most one parameter naming the subject it opens.
           expect(saying?.path, kind.type).toMatch(
             /^[a-z][a-z-]*(?:\/[a-z][a-z-]*)*(?:\?[a-z]+=[0-9a-f-]{36})?$/,

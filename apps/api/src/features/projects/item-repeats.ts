@@ -86,13 +86,15 @@ export const definitionIn = (row: Pick<RepeatRow, 'definition'>): ItemTemplateDe
 export const ruleIn = (row: Pick<RepeatRow, 'rule'>): ItemRepeatRule | null =>
   Value.Check(ItemRepeatRule, row.rule) ? row.rule : null;
 
-interface Readable {
+/** A repeat this build reads whole. */
+export interface ReadableRepeat {
   readonly row: RepeatRow;
   readonly stored: ItemTemplateDefinition;
   readonly rule: ItemRepeatRule;
 }
 
-const readable = (row: RepeatRow): Readable | null => {
+/** The row read whole, or null for a later release's. */
+export const readable = (row: RepeatRow): ReadableRepeat | null => {
   const stored = definitionIn(row);
   const rule = ruleIn(row);
   return stored === null || rule === null ? null : { row, stored, rule };
@@ -108,22 +110,25 @@ const levelsOf = ({ items }: ItemTemplateDefinition): number => {
 
 /**
  * Of the items these repeats are set under, the ones a next one can be made under now, by the repeat's id: open, of this project,
- * not in the trash, and high enough for the levels of what is made. One statement however many they are.
+ * not in the trash, and high enough for the levels of what is made. One statement however many they are. The worker has them `held`, for key
+ * share as any make holds a parent (`place-of-new.ts`), so that none is finished or deleted before the item is under it.
  */
-const parentsNow = async (
+export const parentsNow = async (
   executor: ProjectsDb,
   projectId: string,
-  repeats: readonly Pick<Readable, 'row' | 'stored'>[],
+  repeats: readonly Pick<ReadableRepeat, 'row' | 'stored'>[],
+  held = false,
 ): Promise<ReadonlyMap<string, string>> => {
   const ids = [...new Set(repeats.flatMap(({ row }) => row.parent_id ?? []))];
   if (ids.length === 0) return new Map();
-  const items = await executor
+  const found = executor
     .selectFrom(liveItems())
     .select(['id', 'depth'])
     .where('id', 'in', ids)
     .where('project_id', '=', projectId)
     .where('state', '=', 'open')
-    .execute();
+    .orderBy('id');
+  const items = await (held ? found.forKeyShare() : found).execute();
   const depths = new Map(items.map(({ id, depth }) => [id, depth]));
   return new Map(
     repeats.flatMap(({ row, stored }) => {
@@ -159,13 +164,17 @@ const answersOf = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   projectId: string,
-  repeats: readonly Readable[],
+  repeats: readonly ReadableRepeat[],
 ): Promise<readonly Said[]> => {
   if (repeats.length === 0) return [];
   const parts = await partsOf(executor, projectId);
-  const people = await assignableNow(executor, context.workspaceId, [
-    ...new Set(repeats.flatMap(({ stored }) => peopleNamedInTemplate(stored, parts.fields))),
-  ]);
+  // As the worker gives them: somebody who is suspended is passed over as somebody who left is.
+  const people = await assignableNow(
+    executor,
+    context.workspaceId,
+    [...new Set(repeats.flatMap(({ stored }) => peopleNamedInTemplate(stored, parts.fields)))],
+    'not suspended',
+  );
   const parents = await parentsNow(executor, projectId, repeats);
   return repeats.map(({ row, stored, rule }) => {
     const { definition, left } = fitTemplate(stored, { ...parts, people });

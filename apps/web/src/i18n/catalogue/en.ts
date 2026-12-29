@@ -1290,6 +1290,7 @@ export const en = {
   'audit.action.issue.assigned': '{actor} changed who an issue is given to',
   'audit.action.issue.deleted': '{actor} deleted an issue',
   'audit.action.work_item.created': '{actor} made an item',
+  'audit.action.work_item.createdByRepeat': 'An item that repeats was made on its day',
   'audit.action.work_item.status_changed': '{actor} marked an item {to}',
   'audit.action.work_item.assigned': '{actor} changed who an item is given to',
   'audit.action.work_item.moved': '{actor} moved an item',
@@ -2372,6 +2373,24 @@ export const en = {
     'Nothing blocks an item you follow any more: {name} cleared the last of it',
   'projects.items.notice.unblockedTitled':
     'Nothing blocks “{title}” any more: {name} cleared the last of it',
+  'projects.items.notice.repeated': 'An item that repeats was made, and it is yours',
+  'projects.items.notice.repeatedTitled': '“{title}” was made again, and it is yours',
+  'projects.items.notice.repeatRefused':
+    'An item that repeats could not be made on its day. It is tried again by itself',
+  'projects.items.notice.repeatRefusedTitled':
+    '“{title}” could not be made on its day. It is tried again by itself',
+  'projects.items.notice.repeatProjectFull':
+    'An item that repeats could not be made: its project is full. It is made once there is room',
+  'projects.items.notice.repeatProjectFullTitled':
+    '“{title}” could not be made: its project is full. It is made once there is room',
+  'projects.items.notice.repeatWorkspaceFull':
+    'An item that repeats could not be made: the workspace is full. It is made once there is room',
+  'projects.items.notice.repeatWorkspaceFullTitled':
+    '“{title}” could not be made: the workspace is full. It is made once there is room',
+  'projects.items.notice.repeatStatusFull':
+    'An item that repeats could not be made: its status is at its limit. It is made once there is room',
+  'projects.items.notice.repeatStatusFullTitled':
+    '“{title}” could not be made: its status is at its limit. It is made once there is room',
   'projects.ideas.notice.decided': '{name} decided on an idea you follow',
   'projects.ideas.notice.decidedTitled': '{name} decided on “{title}”',
   'projects.ideas.notice.decidedDo': '{name} chose Do for an idea you follow',

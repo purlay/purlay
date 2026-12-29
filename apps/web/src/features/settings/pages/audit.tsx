@@ -78,6 +78,12 @@ const purged = (t: Translate, { actor, action, metadata, targetType }: AuditEntr
   );
 };
 
+/** An item that was made: by a person, or by nobody where one that repeats was made on its day (D-521). */
+const created = (t: Translate, entry: AuditEntry, actor: string): string =>
+  entry.actor === null && entry.metadata['repeat'] !== undefined
+    ? t('audit.action.work_item.createdByRepeat')
+    : t('audit.action.work_item.created', { actor });
+
 export const AuditPage = (): React.JSX.Element => {
   const { t, format } = useI18n();
   const api = useApi();
@@ -475,7 +481,7 @@ export const AuditPage = (): React.JSX.Element => {
       case 'issue.deleted':
         return t('audit.action.issue.deleted', { actor });
       case 'work_item.created':
-        return t('audit.action.work_item.created', { actor });
+        return created(t, entry, actor);
       case 'work_item.status_changed':
         return t('audit.action.work_item.status_changed', {
           actor,

@@ -1,6 +1,6 @@
 /**
  * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375),
- * Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
+ * the items that repeat (`item-repeat-make.ts`, D-521), Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
  * past their thirty days (`work-item-github.ts`, D-454). A loop is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
@@ -23,6 +23,7 @@
  */
 import { perWorkspaceWorker, type ModuleWorker } from '../../modules/workers/module-workers';
 import { checkDates } from './events';
+import { makeDueRepeats } from './item-repeat-make';
 import { RETURN_BATCH_MAX, returnLaterIdeas } from './ideas/idea-return';
 import { GITHUB_OPERATIONS_SWEEP_BATCH, sweepGitHubOperations } from './work-item-github';
 
@@ -44,6 +45,12 @@ const RETURN_LATER_INTERVAL_MS = 15 * 60_000;
  */
 const GITHUB_OPERATIONS_SWEEP_INTERVAL_MS = 60 * 60_000;
 
+/**
+ * How often the items that repeat are looked at (D-521): a day begins at a midnight of the workspace's own, so one is made within a
+ * minute or so of it. Where nothing is due a workspace costs one statement on the index of what is.
+ */
+const MAKE_REPEATS_INTERVAL_MS = 60_000;
+
 export const projectsWorkers: readonly ModuleWorker[] = [
   {
     name: 'check:dates',
@@ -53,6 +60,11 @@ export const projectsWorkers: readonly ModuleWorker[] = [
         await checkDates(transaction, clock, workspace.workspaceId);
       });
     }),
+  },
+  {
+    name: 'make:repeats',
+    intervalMs: MAKE_REPEATS_INTERVAL_MS,
+    work: perWorkspaceWorker(makeDueRepeats),
   },
   {
     name: 'return:later',

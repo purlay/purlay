@@ -117,6 +117,10 @@ export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'idea_returned', needsYou: false, pushed: false, mailed: false },
   // D-450 §8, §14: and when the work it became has shipped, once.
   { type: 'idea_shipped', needsYou: false, pushed: false, mailed: false },
+  // D-521: an item that repeats is made on its day by nobody, so it is no assignment by a person, and as much whom it is given to's.
+  { type: 'work_item_repeated', needsYou: true, pushed: true, mailed: false },
+  // D-521: one that could not be made is a line for whoever set it, or for the project's lead.
+  { type: 'item_repeat_refused', needsYou: false, pushed: false, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */

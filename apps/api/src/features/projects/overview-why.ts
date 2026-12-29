@@ -10,22 +10,23 @@
  * overview's reader: every member and every guest let into projects reads every project and item (design §6.7, D-382).
  *
  * The items are never joined to themselves (`branch-top.ts`): what one asks of its parent or its sub-tasks is looked up, and
- * "none" is a lookup that is null, never `not exists`, which the planner turns into a join (#2811).
+ * "none" is a lookup that found nothing (`foundNone`), never `not exists` (#2811).
  */
 import {
   BLOCKED_ITEMS_READ_MAX,
   BLOCKER_CHAIN_MAX,
   NO_WORK_LEFT,
+  WORK_ITEM_DEPTH_MAX,
   type BlockedChain,
   type BlockerStep,
   type CrossProjectBlocker,
   type WorkLeft,
 } from '@purlay/types';
-import type { Expression } from '@purlay/db';
+import { expressionBuilder, type Expression } from '@purlay/db';
 import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
-import type { ProjectsDb } from './schema';
+import type { ProjectsDb, ProjectsSchema } from './schema';
 
 /** One project's facts beyond the dates, chains apart. */
 export interface WidenedFacts {
@@ -58,6 +59,15 @@ const settled = (tally: Tally): WorkLeft => ({
   peopleWithWork: Math.max(1, tally.people.size),
 });
 
+const tables = expressionBuilder<ProjectsSchema>();
+
+/**
+ * That a lookup of `true` found no row. Not `not exists`, which the planner turns into a join of the items, and not `is null`,
+ * which it takes to hold for one row in two hundred and plans a loop over the items for.
+ */
+const foundNone = (lookup: Expression<boolean>): Expression<boolean> =>
+  tables.not(tables.fn.coalesce(lookup, tables.lit(false)));
+
 /**
  * The work left by design §6.14's rule (`workLeft`, which the tests hold this to), one statement over the estimated work alone:
  * an open item of work with an estimate or a remaining set counts it, unless one of its sub-tasks has one (a parent's guess never
@@ -72,18 +82,20 @@ const workLeftOf = async (
   readonly projects: ReadonlyMap<string, WorkLeft>;
   readonly tops: ReadonlyMap<string, WorkLeft>;
 }> => {
-  const groups = await executor
+  // Counted by parent first, so the top of a branch is looked up once a parent and not once an item (as in `overview.ts`). The
+  // sub-items are asked for above a fence (`offset 0`): priced into the scan itself, the lookup makes the planner read the
+  // workspace once for each type.
+  const estimated = tables
     .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
     .select((builder) => [
-      'item.project_id as projectId',
-      topOfBranch(builder.ref('item.parent_id')).as('topId'),
-      'item.assignee_id as assigneeId',
-      builder.fn
-        .sum<string>(builder.fn.coalesce('item.remaining_minutes', 'item.estimate_minutes'))
-        .as('remaining'),
-      builder.fn.countAll<string>().as('estimated'),
+      'item.id',
+      'item.project_id',
+      'item.parent_id',
+      'item.assignee_id',
+      'item.depth',
+      builder.fn.coalesce('item.remaining_minutes', 'item.estimate_minutes').as('minutes'),
     ])
     .where('item.workspace_id', '=', workspaceId)
     .where('item.state', '=', 'open')
@@ -95,26 +107,49 @@ const workLeftOf = async (
     )
     .where('projects.archived_at', 'is', null)
     .where('project_types.contains', '=', false)
-    .where(
-      (where) =>
-        where
-          .selectFrom(liveItems('kid'))
-          .select('kid.id')
-          .whereRef('kid.parent_id', '=', 'item.id')
-          .where((inner) =>
-            inner.or([
-              inner('kid.estimate_minutes', 'is not', null),
-              inner('kid.remaining_minutes', 'is not', null),
-            ]),
-          )
-          .limit(1),
-      'is',
-      null,
-    )
-    .groupBy([
+    .offset(0);
+  const byParent = tables
+    .selectFrom(estimated.as('item'))
+    .select((builder) => [
       'item.project_id',
-      (builder): Expression<string | null> => topOfBranch(builder.ref('item.parent_id')),
+      'item.parent_id',
       'item.assignee_id',
+      builder.fn.sum<string>('item.minutes').as('remaining'),
+      builder.fn.countAll<string>().as('estimated'),
+    ])
+    .where((where) =>
+      where.or([
+        where('item.depth', '=', WORK_ITEM_DEPTH_MAX),
+        foundNone(
+          where
+            .selectFrom(liveItems('kid'))
+            .select((kid) => kid.lit(true).as('found'))
+            .whereRef('kid.parent_id', '=', 'item.id')
+            .where((inner) =>
+              inner.or([
+                inner('kid.estimate_minutes', 'is not', null),
+                inner('kid.remaining_minutes', 'is not', null),
+              ]),
+            )
+            .limit(1)
+            .$asScalar(),
+        ),
+      ]),
+    )
+    .groupBy(['item.project_id', 'item.parent_id', 'item.assignee_id']);
+  const groups = await executor
+    .selectFrom(byParent.as('under'))
+    .select((builder) => [
+      'under.project_id as projectId',
+      topOfBranch(builder.ref('under.parent_id')).as('topId'),
+      'under.assignee_id as assigneeId',
+      builder.fn.sum<string>('under.remaining').as('remaining'),
+      builder.fn.sum<string>('under.estimated').as('estimated'),
+    ])
+    .groupBy([
+      'under.project_id',
+      (builder): Expression<string | null> => topOfBranch(builder.ref('under.parent_id')),
+      'under.assignee_id',
     ])
     .$narrowType<{ projectId: string }>()
     .execute();
@@ -161,38 +196,53 @@ export const unestimatedOf = async (
   readonly projects: ReadonlyMap<string, number>;
   readonly tops: ReadonlyMap<string, number>;
 }> => {
-  const groups = await executor
+  const unestimated = tables
     .selectFrom(liveItems('item'))
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .select((builder) => [
-      'item.project_id as projectId',
-      topOfBranch(builder.ref('item.parent_id')).as('topId'),
-      builder.fn.countAll<string>().as('count'),
-    ])
+    .select(['item.id', 'item.project_id', 'item.parent_id', 'item.depth'])
     .where('item.project_id', '=', (builder) => builder.fn.any(builder.val([...projectIds])))
     .where('item.workspace_id', '=', workspaceId)
     .where('item.state', '=', 'open')
     .where('item.estimate_minutes', 'is', null)
     .where('item.remaining_minutes', 'is', null)
     .where('project_types.contains', '=', false)
-    .where(
-      (where) =>
-        where
-          .selectFrom(liveItems('kid'))
-          .select('kid.id')
-          .whereRef('kid.parent_id', '=', 'item.id')
-          .limit(1),
-      'is',
-      null,
+    .offset(0);
+  const byParent = tables
+    .selectFrom(unestimated.as('item'))
+    .select((builder) => [
+      'item.project_id',
+      'item.parent_id',
+      builder.fn.countAll<string>().as('items'),
+    ])
+    .where((where) =>
+      where.or([
+        where('item.depth', '=', WORK_ITEM_DEPTH_MAX),
+        foundNone(
+          where
+            .selectFrom(liveItems('kid'))
+            .select((kid) => kid.lit(true).as('found'))
+            .whereRef('kid.parent_id', '=', 'item.id')
+            .limit(1)
+            .$asScalar(),
+        ),
+      ]),
     )
+    .groupBy(['item.project_id', 'item.parent_id']);
+  const groups = await executor
+    .selectFrom(byParent.as('under'))
+    .select((builder) => [
+      'under.project_id as projectId',
+      topOfBranch(builder.ref('under.parent_id')).as('topId'),
+      builder.fn.sum<string>('under.items').as('count'),
+    ])
     // No parent standing for it: none, a stage, or one with no estimate of its own, or one with an estimated sub-task.
-    .where(
-      (where) =>
+    .where((where) =>
+      foundNone(
         where
           .selectFrom(liveItems('up'))
           .innerJoin('project_types as upType', 'upType.id', 'up.type_id')
-          .select('up.id')
-          .whereRef('up.id', '=', 'item.parent_id')
+          .select((up) => up.lit(true).as('found'))
+          .whereRef('up.id', '=', 'under.parent_id')
           .where('upType.contains', '=', false)
           .where((inner) =>
             inner.or([
@@ -200,11 +250,11 @@ export const unestimatedOf = async (
               inner('up.remaining_minutes', 'is not', null),
             ]),
           )
-          .where(
-            (inner) =>
+          .where((inner) =>
+            foundNone(
               inner
                 .selectFrom(liveItems('sibling'))
-                .select('sibling.id')
+                .select((sibling) => sibling.lit(true).as('found'))
                 .whereRef('sibling.parent_id', '=', 'up.id')
                 .where((deep) =>
                   deep.or([
@@ -212,16 +262,16 @@ export const unestimatedOf = async (
                     deep('sibling.remaining_minutes', 'is not', null),
                   ]),
                 )
-                .limit(1),
-            'is',
-            null,
-          ),
-      'is',
-      null,
+                .limit(1)
+                .$asScalar(),
+            ),
+          )
+          .$asScalar(),
+      ),
     )
     .groupBy([
-      'item.project_id',
-      (builder): Expression<string | null> => topOfBranch(builder.ref('item.parent_id')),
+      'under.project_id',
+      (builder): Expression<string | null> => topOfBranch(builder.ref('under.parent_id')),
     ])
     .$narrowType<{ projectId: string }>()
     .execute();

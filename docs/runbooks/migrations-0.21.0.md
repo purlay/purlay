@@ -99,6 +99,8 @@ docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from work_it
 # 0
 ```
 
+From the day after the first repeat is set, the two last numbers grow, and the release's own worker makes the items: `DEPLOY.md`, "Items that repeat are late".
+
 An index that says `f` was cut off in its build: `0034` was not recorded then, and the next start drops it and builds it again.
 
 ## Going back

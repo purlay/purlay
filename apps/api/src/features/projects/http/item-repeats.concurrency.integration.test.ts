@@ -1,7 +1,8 @@
 /**
  * Items that repeat, written at the same moment (D-521): the second of two finds what the first committed and is refused by its code or
  * goes on, never by the database as a 500, and no item or day is made to repeat twice. On a cloned database, because commit order is
- * the behaviour under test and the harness's one rolled-back transaction has none (D-46).
+ * the behaviour under test and the harness's one rolled-back transaction has none (D-46). Beside the worker that makes their days:
+ * `item-repeat-worker.concurrency.integration.test.ts`.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -255,47 +256,6 @@ describe('integration: items that repeat, written together (D-521)', () => {
       await inTurn(world, change(world, second, { paused: true }), remove(world, second)),
     ).toEqual(['done', 'done']);
     expect(await countOf(world)).toBe(0);
-  }, 30_000);
-
-  test('a day made while a change waits for it is not made again', async () => {
-    const world = await aWorld(cloned.db);
-    const repeat = await aRepeat(world);
-    // As the worker will: the project's row, then the day, which moves no `updated_at`.
-    const makesTomorrow: Write = async (transaction) => {
-      await transaction
-        .selectFrom('projects')
-        .select('id')
-        .where('id', '=', world.project.id)
-        .forNoKeyUpdate()
-        .execute();
-      await transaction
-        .insertInto('project_item_repeat_runs')
-        .values({
-          repeat_id: repeat.id,
-          occurs_on: '2026-09-10',
-          workspace_id: world.workspaceId,
-        })
-        .execute();
-      await transaction
-        .updateTable('project_item_repeats')
-        .set({ next_on: '2026-09-11' })
-        .where('id', '=', repeat.id)
-        .execute();
-    };
-    expect(
-      await inTurn(
-        world,
-        makesTomorrow,
-        change(world, repeat, { rule: { unit: 'day', every: 2 } }),
-      ),
-    ).toEqual(['done', 'done']);
-    const row = await cloned.db
-      .selectFrom('project_item_repeats')
-      .select((builder) => builder.cast<string>(builder.ref('next_on'), 'text').as('next'))
-      .where('id', '=', repeat.id)
-      .executeTakeFirstOrThrow();
-    // Every second day from the 9th: the 11th, past the 10th that was made meanwhile.
-    expect(row.next).toBe('2026-09-11');
   }, 30_000);
 
   test('a set, a change and a delete that waited behind an archiving write nothing: the project is read again under its row', async () => {

@@ -1329,6 +1329,7 @@ export const tr = {
   'audit.action.issue.assigned': '{actor} bir sorunun atandığı kişiyi değiştirdi',
   'audit.action.issue.deleted': '{actor} bir sorunu sildi',
   'audit.action.work_item.created': '{actor} bir iş açtı',
+  'audit.action.work_item.createdByRepeat': 'Tekrarlanan bir iş gününde açıldı',
   'audit.action.work_item.status_changed': '{actor} bir işi {to} olarak işaretledi',
   'audit.action.work_item.assigned': '{actor} bir işin atandığı kişiyi değiştirdi',
   'audit.action.work_item.moved': '{actor} bir işi taşıdı',
@@ -2367,6 +2368,24 @@ export const tr = {
     'Takip ettiğiniz bir işin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
   'projects.items.notice.unblockedTitled':
     '“{title}” işinin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
+  'projects.items.notice.repeated': 'Tekrarlanan bir iş yeniden açıldı, sizde',
+  'projects.items.notice.repeatedTitled': '“{title}” yeniden açıldı, sizde',
+  'projects.items.notice.repeatRefused':
+    'Tekrarlanan bir iş gününde açılamadı. Kendiliğinden yeniden denenecek',
+  'projects.items.notice.repeatRefusedTitled':
+    '“{title}” gününde açılamadı. Kendiliğinden yeniden denenecek',
+  'projects.items.notice.repeatProjectFull':
+    'Tekrarlanan bir iş açılamadı: projesi dolu. Yer açılınca açılacak',
+  'projects.items.notice.repeatProjectFullTitled':
+    '“{title}” açılamadı: projesi dolu. Yer açılınca açılacak',
+  'projects.items.notice.repeatWorkspaceFull':
+    'Tekrarlanan bir iş açılamadı: çalışma alanı dolu. Yer açılınca açılacak',
+  'projects.items.notice.repeatWorkspaceFullTitled':
+    '“{title}” açılamadı: çalışma alanı dolu. Yer açılınca açılacak',
+  'projects.items.notice.repeatStatusFull':
+    'Tekrarlanan bir iş açılamadı: durumu sınırında. Yer açılınca açılacak',
+  'projects.items.notice.repeatStatusFullTitled':
+    '“{title}” açılamadı: durumu sınırında. Yer açılınca açılacak',
   'projects.ideas.notice.decided': '{name}, takip ettiğiniz bir fikir için karar verdi',
   'projects.ideas.notice.decidedTitled': '{name}, “{title}” fikri için karar verdi',
   'projects.ideas.notice.decidedDo': '{name}, takip ettiğiniz bir fikir için Yap kararı verdi',

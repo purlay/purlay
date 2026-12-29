@@ -547,6 +547,29 @@ drops, the days it holds otherwise), and added them to `purlay_outbox_expired_to
 3. Were they held? `purlay_outbox_held{module="<id>"}` before the expiry: `not_granted` is a grant taken away after the facts were published, `newer_shape` a newer release that never
    finished its rollout. Nothing is to be requeued: an expired fact is not kept.
 
+### Items that repeat are late
+
+Projects makes them itself, in the API's process (`make:repeats`, D-521): it looks every minute for those whose day has begun in the workspace's own time zone.
+Nothing has to be set up or scheduled. A server that was down makes the newest day missed when it is back, not each of them. One that cannot be made is kept with its
+reason, tried again after five minutes, then after twice as long each time up to an hour, and its setter is told once.
+
+1. **Is it one, or all?** Those whose day is over and that were not made, the oldest first:
+
+   ```bash
+   docker exec <stack>-postgres-1 psql -U purlay -c "select r.workspace_id, r.project_id, r.id, r.next_on, r.refused_at, r.refusal
+     from project_item_repeats r join projects p on p.id = r.project_id join workspaces w on w.id = r.workspace_id
+     where r.next_on < current_date and r.paused_at is null and p.archived_at is null and w.deleted_at is null
+     order by r.next_on, r.id limit 50;"
+   ```
+
+   A few of the day before are a workspace west of UTC, where it is still that day.
+2. **With a `refusal`**, that one cannot be made. `PROJECT_ITEMS_LIMIT`, `WORK_ITEMS_LIMIT` and `WIP_LIMIT_REACHED` are a project, a workspace or a status that is full, and
+   `VALIDATION_FAILED` a project with no type of the kind left: the people of the workspace mend these, and it is made within the hour, or at once when the repeat is changed. `ITEM_REPEAT_UNREADABLE` was
+   written by a later release: update again. `BUSY` waited too long for rows somebody else held. `ERROR` is a defect: the log has `an item that repeats could not be made` with the
+   repeat's id.
+3. **With none, and many of them**, the worker does not come round. `purlay_worker_failures_total{worker="make:repeats"}` rising and the log's line for it say why; a workspace that lost Projects, or a
+   process whose `MODULES` leaves it out, makes none.
+
 ### A search source keeps being skipped
 
 `PurlaySearchSourceSkipped`. The workspace find answers without that source and says so in its `skipped` list, so people still get the other groups, but not this one.

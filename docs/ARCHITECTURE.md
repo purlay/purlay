@@ -1135,7 +1135,7 @@ the bus, presence and the limiters are shared (D-201). Nothing above changes: th
 placed for exactly this. The jobs of the `jobs` module run outside the API process (D-30); the scheduled-message
 and reminder delivery loops run inside it, as the workers of the chat module that runs (D-281: each iteration in chat's share
 of the pool and against its `workerDeadline`, a failure counted in `purlay_worker_failures_total`), and are safe on several nodes because each claims its due rows with
-`FOR UPDATE SKIP LOCKED`, so no job needs a distributed lock. The balancer's configuration is #115's, not this section's: a socket lives on
+`FOR UPDATE SKIP LOCKED`, so no job needs a distributed lock. Projects' `make:repeats` makes an item that repeats on its day in the same way, and is safe on several nodes by the key of the day (D-521). The balancer's configuration is #115's, not this section's: a socket lives on
 the node that accepted it, which is why the per-connection frame limiter stays in that node's process
 (D-201), and why a node that loses its Redis sends its sockets back to replay rather than leaving them
 silent. A node reports ready only after it has reached Redis once; a node that has, and loses it, serves

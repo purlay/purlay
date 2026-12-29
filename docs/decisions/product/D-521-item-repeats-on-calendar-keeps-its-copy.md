@@ -3,7 +3,7 @@
 **Decided (2026-12-29).** A weekly report, a monthly invoice and a backup to check were made again by hand each time (#2278). The
 projects' design left recurring items out of its first release for want of "a scheduler of its own, and the first job beside the daily
 line" (§6.22 of the design, 2026-12-02). That reason is gone: projects runs workers of its own in the API today. This records what a
-repeat is, on which days it falls, how it is kept and who sets it. The worker that makes the items and the screens follow in pull
+repeat is, on which days it falls, how it is kept and who sets it. The worker that makes the items (below) and the screens came in pull
 requests of their own, each held to this.
 
 The maintainer has not yet said a last word on four points, built as recommended, each kept in one place so that another answer
@@ -49,6 +49,26 @@ not the day the last one was finished; and the table is made in this release.
   it a new rule and definition mends it, and it can be deleted.
 - **It goes** with its project, with the workspace's purge, or when somebody who may deletes it. The items it made stay.
 
+**Amended (2026-12-29): the worker.** `make:repeats` of projects makes what is due, every minute, in the API's process.
+
+- **One transaction for each repeat and day**: the row of the day, the items, the trail, the notices and the next day, all or none.
+  What it read before is compared under the project's row and the repeat's; one that somebody changed meanwhile is the next pass's.
+- **At most a hundred of a workspace in one visit**, those never refused first. A pass starts on nothing further once three quarters
+  of its deadline have gone, and the next one goes on where it ended (D-289's walk, for every module), so the thousandth workspace
+  has its turn on the busiest midnight too.
+- **What cannot be made is kept with its reason and tried again** after a wait that doubles from five minutes to an hour. The wait is
+  worked out from the day and the last try; no column counts tries. The reasons are the codes of a make's own refusals
+  (`PROJECT_ITEMS_LIMIT`, `WORK_ITEMS_LIMIT`, `WIP_LIMIT_REACHED`, `VALIDATION_FAILED`, `ITEM_REPEAT_UNREADABLE`), `BUSY` for one that
+  waited too long for what somebody else held, and `ERROR` for what nobody foresaw, which is logged by its ids and counted.
+- **It is said once**, by `item_repeat_refused`, to whoever set it, or to the project's lead once they may not act here; again only
+  after it was made or changed. It is a line of the inbox and never pushed, nor counted as something that needs the person: a full
+  project at midnight is nothing to wake anybody for. `BUSY` is said to nobody.
+- **Whom an item is given to is told that it was made again**, by `work_item_repeated` and not `work_item_assigned`: nobody gave it to them,
+  so the words name nobody, and the setter is told of their own too, since they did nothing at midnight.
+- **Somebody suspended is left out**, as somebody who left is: an item given by nobody to somebody who cannot sign in would lie unseen.
+  A person may still give one to them. The list of repeats says it before (`left`), and the trail of the item afterwards.
+- **The trail** has `work_item.created` with no actor, and `repeat`, `day` and, where something was left out, `left`: the kinds of it.
+
 **Rejected.**
 
 - **Naming a template.** Deleting or changing one would silently change work that comes back, and a member's repeat would hang on what
@@ -59,6 +79,9 @@ not the day the last one was finished; and the table is made in this release.
   the calendar, and one that is forgotten would stop all after it. It can be one more shape of the rule.
 - **A next day worked out from the last one made.** 31 January, 28 February, then 28 March: the rhythm would lose its day at the first
   short month.
+- **A scheduled job in place of a worker.** It would run in another process, a server that runs one alone would have none, and a day would
+  begin when the job does.
+- **Making what is due when somebody opens the project.** No worker at all, and nobody told of a morning's work until somebody looked.
 - **Pausing a repeat that could not be made.** One full column on a Monday at midnight would end a team's weekly report until somebody
   notices. The refusal is kept (`refused_at`, `refusal`) and it is tried again.
 - **A mark on the item instead of a row for each day.** An item deleted for good would take the mark with it, and the day would be made

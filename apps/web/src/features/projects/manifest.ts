@@ -350,6 +350,40 @@ export const projects = defineModule({
       titled: 'projects.ideas.notice.shippedTitled',
       path: ideaPath,
     },
+    // D-521: an item that repeats was made on its day, by nobody, and is the person's.
+    work_item_repeated: {
+      unsigned: true,
+      words: 'projects.items.notice.repeated',
+      titled: 'projects.items.notice.repeatedTitled',
+      path: itemPath,
+    },
+    // D-521: or it could not be made, said to whoever set it: why, where they can do something about it.
+    item_repeat_refused: {
+      unsigned: true,
+      words: 'projects.items.notice.repeatRefused',
+      titled: 'projects.items.notice.repeatRefusedTitled',
+      path: projectPath,
+      byParam: {
+        param: 'reason',
+        values: {
+          PROJECT_ITEMS_LIMIT: {
+            unsigned: true,
+            words: 'projects.items.notice.repeatProjectFull',
+            titled: 'projects.items.notice.repeatProjectFullTitled',
+          },
+          WORK_ITEMS_LIMIT: {
+            unsigned: true,
+            words: 'projects.items.notice.repeatWorkspaceFull',
+            titled: 'projects.items.notice.repeatWorkspaceFullTitled',
+          },
+          WIP_LIMIT_REACHED: {
+            unsigned: true,
+            words: 'projects.items.notice.repeatStatusFull',
+            titled: 'projects.items.notice.repeatStatusFullTitled',
+          },
+        },
+      },
+    },
   },
   // D-450 §11.5, D-460: a chat message becomes an idea in two taps; the item, its lookup and its toast are a chunk of their own.
   messageAction: {

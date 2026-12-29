@@ -162,9 +162,7 @@ export interface ModuleChunk {
  * who did it; the sentence that also names the subject, said when the notice carries its title (`params.title`); and the place
  * in the workspace the subject opens at (a route of the module with its query, without the slash), by the subject's id.
  */
-export interface ModuleNotice {
-  readonly words: NamedKey;
-  readonly titled?: TitledKey;
+export type ModuleNotice = NoticeSentences & {
   readonly path: (subjectId: string) => string;
   /** Written only to those who run the workspace, so nobody else is offered a place for it (D-479). */
   readonly for?: 'admins';
@@ -178,11 +176,11 @@ export interface ModuleNotice {
     readonly param: string;
     readonly values: Readonly<Record<string, NoticeSentences>>;
   };
-}
+};
 
 /**
  * What a notice says: words that take who did it, or, `unsigned`, words that name nobody, drawn with no face beside them (a
- * reminder of the reader's own act, D-450 §14).
+ * reminder of the reader's own act, D-450 §14; an item that repeats, D-521).
  */
 export type NoticeSentences =
   | { readonly words: NamedKey; readonly titled?: TitledKey; readonly unsigned?: never }

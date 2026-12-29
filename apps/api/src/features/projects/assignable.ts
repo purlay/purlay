@@ -20,12 +20,19 @@ export const isAssignable = async (
   userId: string,
 ): Promise<boolean> => (await assignableAmong(transaction, workspaceId, [userId])).has(userId);
 
+/**
+ * Whether somebody who is suspended counts. A person who gives an item sees whom they choose, and may choose one who will be back; what
+ * nobody looks at as it is made, as an item that repeats is, gives nothing to somebody who cannot sign in (D-521).
+ */
+type Suspended = 'suspended too' | 'not suspended';
+
 /** Those of these people who may be given an item now, their memberships held for key share or only read. */
 const whoMayBeGiven = async (
   executor: ProjectsDb,
   workspaceId: string,
   userIds: readonly string[],
   held: boolean,
+  suspended: Suspended,
 ): Promise<ReadonlySet<string>> => {
   const members = executor
     .selectFrom('workspace_members')
@@ -35,6 +42,7 @@ const whoMayBeGiven = async (
     .where('workspace_members.user_id', 'in', userIds)
     .where('users.deleted_at', 'is', null)
     .where(membershipReachesModule(PROJECTS_MODULE))
+    .$if(suspended === 'not suspended', (query) => query.where('users.suspended_at', 'is', null))
     .orderBy('workspace_members.user_id');
   const rows = await (held ? members.forKeyShare() : members).execute();
   return new Set(rows.map((member) => member.user_id));
@@ -50,6 +58,7 @@ export const assignableAmong = async (
   transaction: ProjectsTx,
   workspaceId: string,
   userIds: readonly string[],
+  suspended: Suspended = 'suspended too',
 ): Promise<ReadonlySet<string>> => {
   if (userIds.length === 0) return new Set();
   await transaction
@@ -70,7 +79,7 @@ export const assignableAmong = async (
     .where('users.id', 'in', userIds)
     .orderBy('users.id')
     .execute();
-  return await whoMayBeGiven(transaction, workspaceId, userIds, true);
+  return await whoMayBeGiven(transaction, workspaceId, userIds, true, suspended);
 };
 
 /**
@@ -81,8 +90,11 @@ export const assignableNow = async (
   executor: ProjectsDb,
   workspaceId: string,
   userIds: readonly string[],
+  suspended: Suspended = 'suspended too',
 ): Promise<ReadonlySet<string>> =>
-  userIds.length === 0 ? new Set() : await whoMayBeGiven(executor, workspaceId, userIds, false);
+  userIds.length === 0
+    ? new Set()
+    : await whoMayBeGiven(executor, workspaceId, userIds, false, suspended);
 
 /** Refuses an assignee who is not among those who may be given an item (`assignableAmong`); nobody is anyone's to give. */
 export const requireAssigneeAmong = (

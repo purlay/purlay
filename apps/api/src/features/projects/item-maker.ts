@@ -16,7 +16,7 @@ import type { ItemWriter } from './item-changes';
 import { requireWriter, type ItemRow } from './item-row';
 import { assignedNotice } from './item-trail';
 import { gathered } from './many/notices';
-import type { ProjectsTx } from './schema';
+import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** An item that was made for somebody: what a notice says of it, and whom. */
 export type GivenItem = Pick<ItemRow, 'id' | 'title'> & { readonly assigneeId: string };
@@ -80,6 +80,29 @@ export const absentOwner = ({ ownerId, userId }: ItemMaker): string | null =>
   ownerId === userId ? null : ownerId;
 
 /**
+ * Of these people, the full members whose account is neither suspended nor erased: who may act here in their own name, and see every
+ * project.
+ */
+export const fullMemberAmong = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  if (userIds.length === 0) return new Set();
+  const members = await executor
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select('workspace_members.user_id')
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.user_id', 'in', userIds)
+    .where('workspace_members.access_kind', '=', 'member')
+    .where('users.deleted_at', 'is', null)
+    .where('users.suspended_at', 'is', null)
+    .execute();
+  return new Set(members.map((member) => member.user_id));
+};
+
+/**
  * Whose the items are: who is at work, or the absent owner while they may still act here, a full member whose account is neither
  * suspended nor erased; else nobody. Asked once the make holds them, so a removal is before this or after the make.
  */
@@ -89,15 +112,7 @@ export const ownerOf = async (
 ): Promise<string | null> => {
   const absent = absentOwner(maker);
   if (absent === null) return maker.ownerId;
-  const member = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
-    .where('workspace_members.workspace_id', '=', maker.workspaceId)
-    .where('workspace_members.user_id', '=', absent)
-    .where('workspace_members.access_kind', '=', 'member')
-    .where('users.deleted_at', 'is', null)
-    .where('users.suspended_at', 'is', null)
-    .executeTakeFirst();
-  return member?.user_id ?? null;
+  return (await fullMemberAmong(transaction, maker.workspaceId, [absent])).has(absent)
+    ? absent
+    : null;
 };

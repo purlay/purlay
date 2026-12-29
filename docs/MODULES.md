@@ -1262,6 +1262,12 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   decided or its decision changes, the decider never; `idea_returned`, to its author when it comes back from Sonra, by "reconsider
   now" (the actor never) or on its day by the `return:later` worker (said by the one who gave the Sonra, a reminder even when that is the author); and
   `idea_shipped`, to its author, voters and followers the first time its work ships (said by the one who made the work, never told).
+  Two are of what repeats (D-521), written by `make:repeats` with no actor: `work_item_repeated`, `pushed` and `needsYou`, to whom an item that was
+  made again is given; and `item_repeat_refused`, an inbox line with its reason, to whoever set a repeat that cannot be made, or to the
+  project's lead, once.
+- **Items that repeat (D-521).** `make:repeats` looks every minute, in every workspace that has projects, for repeats whose day has begun there,
+  and makes each in a transaction of its own (`item-repeat-due.ts`, `item-repeat-make.ts`); two servers may both run it, for a day is made
+  once by the key of `project_item_repeat_runs`. `DEPLOY.md` says how to look at those that are late.
 - **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
   workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`

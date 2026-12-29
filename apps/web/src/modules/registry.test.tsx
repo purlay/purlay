@@ -353,7 +353,9 @@ describe('every module’s notices (D-286)', () => {
         // Its subject is named, but for a report's, whose list is one page of Settings (D-479).
         if (kind !== 'content_reported')
           expect(place, kind).toContain('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
-        expect(en[notice.words], kind).toContain('{name}');
+        // What nobody did names nobody (D-521).
+        if (notice.unsigned === true) expect(en[notice.words], kind).not.toContain('{name}');
+        else expect(en[notice.words], kind).toContain('{name}');
         if (notice.titled !== undefined) {
           expect(en[notice.titled], kind).toContain('{title}');
           expect(tr[notice.titled], kind).toContain('{title}');
@@ -381,6 +383,8 @@ describe('every module’s notices (D-286)', () => {
       'idea_decided',
       'idea_returned',
       'idea_shipped',
+      'work_item_repeated',
+      'item_repeat_refused',
     ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
   });

@@ -1014,7 +1014,8 @@ export const AUDIT_ACTIONS = [
    * `toProject`, `fromParent`, `toParent`: ids, empty for none), given another priority (`from`, `to`: priorities, design
    * §6.26), deleted, which puts it in the trash (`children`, `links`: how many went with it), put back from there
    * (`children`; `movedToTop`; `linksDropped`), or deleted for good, by nobody when its thirty days had passed (D-508): by id,
-   * never by its words (D-364).
+   * never by its words (D-364). One that a repeat made (D-521) has no actor, and says so: `repeat` its id, `day` the day it was
+   * made for, and `left` the kinds of what it named that were gone.
    */
   'work_item.created',
   'work_item.status_changed',

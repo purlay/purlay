@@ -86,7 +86,9 @@
  * A project's items that repeat (`item-repeat-changes.ts`, D-521) are changed and deleted as its templates are: the project's row for
  * no key update, at level 2, then the repeat's. Setting one takes the workspace's row first (level 0), under which the limit of the
  * workspace and the item's belonging to no other repeat are read, and holds the item for key share (level 3), since the day written
- * for it names it by a key; reading one from another item holds that item so too. The item it is made under is named by no key.
+ * for it names it by a key; reading one from another item holds that item so too. The item it is made under is named by no key. The worker that
+ * makes one on its day (`item-repeat-make.ts`) takes the workspace's row, everybody the repeat names and the project for no key update,
+ * then the repeat's row, then the item it goes under for key share (level 3), and makes its items as any make does.
  *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the

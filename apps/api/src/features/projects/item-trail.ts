@@ -4,7 +4,7 @@
  * never an item's words; a notice carries its title.
  */
 import type { Static } from '@sinclair/typebox';
-import type { PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
+import type { ItemTemplateLeft, PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
 import { targetsRecordedAt, type AuditEntry } from '../../modules/audit/audit';
 import type { ModuleNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
@@ -54,6 +54,20 @@ export const madeByUse = async (
   const making = audit(context, 'work_item.created', first.id, trailOfUse(templateId, first.id));
   return await targetsRecordedAt(transaction, first.created_at, making);
 };
+
+/**
+ * What the trail says of an item a repeat made: which repeat, the day it was made for, and the kinds of what it named that were gone, so that an
+ * item given to nobody says why (D-521).
+ */
+export const trailOfRepeat = (
+  repeatId: string,
+  day: string,
+  left: readonly ItemTemplateLeft[],
+): Readonly<Record<string, string>> => ({
+  repeat: repeatId,
+  day,
+  ...(left.length === 0 ? {} : { left: left.map(({ kind }) => kind).join(',') }),
+});
 
 type Placed = Place & Pick<ItemRow, 'id'>;
 
@@ -130,6 +144,24 @@ export const assignedNotice = (
   recipientId,
   subject: { type: 'work_item', id: item.id },
   params: { title: item.title },
+});
+
+/** The notice to whom an item that repeats gives the one it made today: nobody gave it to them now, their own repeat's too (D-521). */
+export const repeatedNotice = (
+  item: Pick<ItemRow, 'id' | 'title'> & { readonly assigneeId: string },
+): ModuleNotice => ({ ...assignedNotice(item, item.assigneeId), kind: 'work_item_repeated' });
+
+/** The notice that an item that repeats could not be made, and why, of the project it belongs to; it has no title where it cannot be read. */
+export const repeatRefusedNotice = (
+  projectId: string,
+  title: string | undefined,
+  reason: string,
+  recipientId: string,
+): ModuleNotice => ({
+  kind: 'item_repeat_refused',
+  recipientId,
+  subject: { type: 'project', id: projectId },
+  params: { reason, ...(title === undefined ? {} : { title }) },
 });
 
 /** The notice of an item finished or reopened: a client says which of the two it was, not both. */

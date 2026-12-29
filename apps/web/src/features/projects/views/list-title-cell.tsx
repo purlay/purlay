@@ -259,6 +259,9 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
         // Important, over the inline margins: what is drawn at rest takes its own room.
         'touch-only:pointer-events-auto touch-only:ms-0! touch-only:me-0! touch-only:pl-0 touch-only:opacity-100',
         editing !== null && 'hidden',
+        // Over "Not changed" they would cover it as the pointer comes for its reason. A chosen row has them on the bar and in its
+        // menu; where the menu's button is always drawn, in a room of its own, it stays.
+        refusalOf(row.noted) !== undefined && 'hidden touch-only:flex',
       )}
       style={quickTakesNoRoom(addsUnder)}
     >
@@ -419,7 +422,7 @@ export const titleCell = (cell: RowCell): React.JSX.Element => {
         {ctx.columns === null ? phoneLine(cell) : null}
       </span>
       {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. A mark
-      alone leaves them theirs: it stands for as long as the bar says the item was left out. */}
+      alone stands for as long as the bar says the item was left out: a finger's menu button stays beside it. */}
       {opened || (noted?.refused === true && refusalOf(noted)?.said !== true)
         ? null
         : quickActions(cell)}

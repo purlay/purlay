@@ -597,7 +597,7 @@
 /* A button that waits while a change runs (the bar for chosen rows): forced colours paint every button alike, so it reads as off. */
 @utility waits-forced {
   @media (forced-colors: active) {
-    [data-waits] & {
+    [data-waits] &[aria-disabled='true'] {
       border-color: GrayText;
       color: GrayText;
     }

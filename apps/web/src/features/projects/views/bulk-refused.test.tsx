@@ -104,8 +104,7 @@ describe('items a change of many left out for want of a right', () => {
     expect(mark.textContent).toStartWith('Not changed');
     const row = must(mark.closest<HTMLElement>('[data-item-id]'));
     expect(row.getAttribute('data-item-id')).toBe(ZEMIN);
-    // The row's quick actions are there beside it.
-    expect(within(row).getByRole('group', { name: 'Quick actions' })).toBeDefined();
+
     act(() => {
       row.focus();
     });

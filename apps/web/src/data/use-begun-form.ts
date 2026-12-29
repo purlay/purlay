@@ -99,7 +99,19 @@ export interface BegunSave<Fields> extends BegunChanges<Fields> {
    * what was written since the press stays, here and for the next opening.
    */
   readonly saved: (names: readonly FieldOf<Fields>[], saved: Fields) => void;
+  /** The server took a part of it and refused the rest: the words stay, and what is `saved` now is no news to the person. */
+  readonly partly: (saved: Fields) => void;
 }
+
+const knowing = <Fields>(written: Changed<Fields>, saved: Fields): Changed<Fields> =>
+  Object.fromEntries(
+    namesOf<Fields>(written).flatMap((name) => {
+      const field = written[name];
+      return field === undefined
+        ? []
+        : [[name, { ...field, known: [...field.known, saved[name]] }] as const];
+    }),
+  ) as unknown as Changed<Fields>;
 
 /**
  * What is left of `written` once a save made from `pressed` was taken. Told by what the person had written at the press and never
@@ -201,6 +213,10 @@ export const useBegunForm = <Fields extends object>(
             if (namesOf<Fields>(next).length === 0) setBack(false);
             // The page's own copy: a form opened again since may have written on.
             keep(afterSave(form, form.words.read(userId, about) ?? {}, save, names, saved));
+          },
+          partly: (saved): void => {
+            show(knowing(latest.current, saved));
+            keep(knowing(form.words.read(userId, about) ?? {}, saved));
           },
         };
       };

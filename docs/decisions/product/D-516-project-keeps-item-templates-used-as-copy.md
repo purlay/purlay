@@ -25,8 +25,9 @@ requests of their own, each held to this.
   what it is and who may make it.
 - **People are ids too.** Only somebody who is a member when it is read or used is shown or assigned. An erasure leaves the ids in the
   definition, as it leaves those in a saved view's filter (D-377): they name the anonymised account alone (D-256), and no JSON is
-  rewritten under the erasure's locks. Whatever writes one of them into an item goes through the workspace's gate, as every write of
-  a person's id does.
+  rewritten under the erasure's locks. Somebody who has left and is named only in a definition is a bare id in the workspace's
+  export too, with no name beside it, as in a saved view. Whatever writes one of them into an item goes through the workspace's
+  gate, as every write of a person's id does.
 - **One JSON document in one table**, `project_item_templates` (`projects/0035`), versioned (`v: 1`), held to the contract on every
   write and to 56 KiB of compact JSON (`ITEM_TEMPLATE_DEFINITION_MAX_BYTES`). The API takes no JSON body over 64 KiB, so what is
   stored can always be sent back. Four or five descriptions at their longest fill it; saving is then refused with the reason. The

@@ -28,7 +28,12 @@ import {
 import { Icon } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
 import { accountChanged, isApiError } from '../../../data/errors';
-import { codeOf, useDescribeFailure, type FailureCode } from '../../../data/failure';
+import {
+  codeOf,
+  isProjectPartRefusal,
+  useDescribeFailure,
+  type FailureCode,
+} from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Formatters } from '../../../i18n/format';
 import type { Translate } from '../../../i18n/types';
@@ -195,6 +200,7 @@ const uploadRefusal = (
   t: Translate,
   format: Formatters,
 ): { readonly text: string; readonly retry: boolean } => {
+  if (isProjectPartRefusal(reason)) return { text: t('upload.failed'), retry: true };
   switch (reason) {
     case 'PAYLOAD_TOO_LARGE':
       return {
@@ -360,17 +366,9 @@ const uploadRefusal = (
     case 'SAVED_VIEW_NAME_TAKEN':
     case 'SAVED_VIEW_CHANGED':
     case 'LABEL_NOT_FOUND':
-    case 'LABELS_LIMIT':
-    case 'LABEL_NAME_TAKEN':
-    case 'LABELS_CHANGED':
     case 'FIELD_NOT_FOUND':
     case 'FIELD_OPTION_NOT_FOUND':
-    case 'FIELDS_LIMIT':
-    case 'FIELD_OPTIONS_LIMIT':
-    case 'FIELD_NAME_TAKEN':
-    case 'FIELD_OPTION_NAME_TAKEN':
-    case 'FIELDS_CHANGED':
-    case 'FIELD_OPTIONS_CHANGED':
+    case 'ITEM_TEMPLATE_NOT_FOUND':
     case 'IDEA_NOT_FOUND':
     case 'IDEA_ID_REUSED':
     case 'IDEA_DECIDERS_ONLY':

@@ -5,7 +5,7 @@
  */
 import {
   FIELDS_PER_PROJECT_MAX,
-  ITEM_TEMPLATE_DEFINITION_MAX_BYTES,
+  ITEM_TEMPLATE_TOO_LARGE_MESSAGE,
   ItemTemplateDefinition,
   WORK_ITEM_DEPTH_MAX,
   fitsInCharacters,
@@ -28,7 +28,7 @@ const FAULT_WORDS: Readonly<Record<ItemTemplateDefinitionFault, string>> = {
   'too-deep': `Items nest at most ${String(WORK_ITEM_DEPTH_MAX)} levels deep.`,
   'start-after-due': 'An item starts on or before the day it is due.',
   'too-many-values': `An item holds values in at most ${String(FIELDS_PER_PROJECT_MAX)} fields.`,
-  'too-large': `At most ${String(ITEM_TEMPLATE_DEFINITION_MAX_BYTES)} bytes are kept: the descriptions are too long together.`,
+  'too-large': ITEM_TEMPLATE_TOO_LARGE_MESSAGE,
 };
 
 /** What a request gives to be kept: a definition, or an item to read one from. */

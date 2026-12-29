@@ -7,6 +7,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
 import { useItemTemplateList, useReadItemTemplate } from './item-templates-query';
+import { tooLongToKeep } from './template-words';
 
 /** What became of a change: the template as it was saved, or why it was not. */
 export type ChangeAnswer =
@@ -125,7 +126,9 @@ export const useTemplateChanges = (projectId: string): TemplateChanges => {
         }
         return {
           kind: 'failed',
-          words: `${t('projects.itemTemplates.notChanged')} ${describe(failure)}`,
+          words: tooLongToKeep(failure)
+            ? t('projects.itemTemplates.tooLong')
+            : `${t('projects.itemTemplates.notChanged')} ${describe(failure)}`,
         };
       }
     },

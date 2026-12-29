@@ -91,6 +91,8 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.tooManyUnder':
     'A template holds at most {max} sub-items, and this item has {count}.',
   'projects.itemTemplates.startsOn': 'The template starts this on {day}. Choose that day or later.',
+  'projects.itemTemplates.tooLong':
+    'This item’s descriptions are too long to keep together. Shorten one and try again.',
   'projects.itemTemplates.choose': 'Use a template',
   'projects.itemTemplates.chosen': 'Template: {name}',
   'projects.itemTemplates.filled': 'The fields are filled from “{name}”.',

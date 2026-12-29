@@ -1,4 +1,6 @@
 /** What a template brings besides the window's own fields, and what was left out of it, each in one sentence (D-516). */
+import { ITEM_TEMPLATE_TOO_LARGE_MESSAGE } from '@purlay/types';
+import { isApiError } from '../../../data/errors';
 import {
   addDays,
   type ItemTemplate,
@@ -96,3 +98,7 @@ export const leftWords = (
           left.map(({ kind, count }) => t(LEFT_WORD[kind], { count })),
         ),
       });
+
+/** Whether a write was refused because the descriptions of the item it reads are too long to keep together. */
+export const tooLongToKeep = (failure: unknown): boolean =>
+  isApiError(failure) && failure.fields['fromItemId'] === ITEM_TEMPLATE_TOO_LARGE_MESSAGE;

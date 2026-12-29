@@ -1,5 +1,6 @@
 /** The project's Templates window (D-516): used by every member, and for who may, ordered, changed, replaced and deleted. */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
+import { ITEM_TEMPLATE_TOO_LARGE_MESSAGE } from '@purlay/types';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { ITEM_TEMPLATES_PER_PROJECT_MAX, type ItemTemplate } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -485,6 +486,30 @@ describe('what is said of it', () => {
     expect(goes?.textContent).toContain('Dates: 1 to 5 days after the day it is used');
     expect(comes?.textContent).toContain('Assignee: Dogancan');
     expect(comes?.textContent).toContain('Dates: 0 to 3 days after the day it is used');
+    await leave(world);
+  });
+});
+
+describe('a replacement too long to keep', () => {
+  test('is said as that', async () => {
+    const server = itemTemplatesServer(ALL, (call) =>
+      call === 'updateItemTemplate'
+        ? new ApiError(400, 'VALIDATION_FAILED', 'no', {
+            fromItemId: ITEM_TEMPLATE_TOO_LARGE_MESSAGE,
+          })
+        : null,
+    );
+    const { world } = await opened(server);
+    await act(world, 'Sürüm', 'Replace with an item…');
+    await person().click(await world.view.findByRole('option', { name: /Tadilat firması/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Replace “Sürüm”?' });
+    await person().click(within(dialog).getByRole('button', { name: 'Replace template' }));
+    await settle();
+    expect(
+      within(dialog).getByText(
+        'This item’s descriptions are too long to keep together. Shorten one and try again.',
+      ),
+    ).toBeDefined();
     await leave(world);
   });
 });

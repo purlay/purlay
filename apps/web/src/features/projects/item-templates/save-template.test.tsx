@@ -1,5 +1,6 @@
 /** An item saved as a template from its menu (D-516): for who may, with a name and what is kept, and once however often it is sent. */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { ITEM_TEMPLATE_TOO_LARGE_MESSAGE } from '@purlay/types';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
@@ -174,6 +175,29 @@ describe('Save as a template', () => {
     await waitFor(() => {
       expect(rowOf(world, 'Tadilat firması seçimi').contains(document.activeElement)).toBe(true);
     });
+    await leave(world);
+  });
+});
+
+describe('A description too long to keep', () => {
+  test('is said as that, not under the name', async () => {
+    const server = itemTemplatesServer([], (call) =>
+      call === 'createItemTemplate'
+        ? new ApiError(400, 'VALIDATION_FAILED', 'no', {
+            fromItemId: ITEM_TEMPLATE_TOO_LARGE_MESSAGE,
+          })
+        : null,
+    );
+    const world = await open({ over: server.api });
+    const dialog = await windowOf(world, 'Tadilat firması seçimi');
+    await save(dialog);
+    expect(
+      within(dialog).getByText(
+        'This item’s descriptions are too long to keep together. Shorten one and try again.',
+      ),
+    ).toBeDefined();
+    expect(nameIn(dialog).getAttribute('aria-invalid')).toBeNull();
+    expect(nameIn(dialog).getAttribute('aria-describedby')).toBeNull();
     await leave(world);
   });
 });

@@ -340,7 +340,7 @@ const PolicyEditor = ({
               {t('security.policy.preview')}
             </Button>
             <Button
-              disabled={task.busy}
+              waiting={task.busy}
               onClick={() => {
                 void refresh();
                 void providers.refetch();

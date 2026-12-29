@@ -252,6 +252,7 @@ const GuestAccessForm = ({
           type="submit"
           variant="primary"
           busy={busy}
+          waiting={blocked}
           disabled={blocked || stale || (!changedChannels && expiry === 'keep')}
         >
           {t('guests.save')}
@@ -329,6 +330,7 @@ const GuestRow = ({
       if (alive.current) setBusy(false);
     }
   };
+  const opener = { waiting: directory.list.isFetching, disabled: blocked || editing !== null };
   const expired =
     guest.access.expiresAt !== null && new Date(guest.access.expiresAt) <= systemClock.now();
   return (
@@ -374,7 +376,7 @@ const GuestRow = ({
             aria-label={t('guests.manageFor', { name: guest.user.displayName })}
             aria-expanded={editing?.kind === 'scope'}
             aria-controls={id}
-            disabled={blocked || editing !== null}
+            {...opener}
             onClick={() => {
               restore.current = trigger.current;
               setProblem(null);
@@ -386,7 +388,7 @@ const GuestRow = ({
           <Button
             ref={converting}
             aria-label={t('guests.convertFor', { name: guest.user.displayName })}
-            disabled={blocked || editing !== null}
+            {...opener}
             onClick={() => {
               restore.current = converting.current;
               setAcknowledged(false);
@@ -400,7 +402,7 @@ const GuestRow = ({
             ref={removing}
             variant="dangerQuiet"
             aria-label={t('guests.removeFor', { name: guest.user.displayName })}
-            disabled={blocked || editing !== null}
+            {...opener}
             onClick={() => {
               restore.current = removing.current;
               setProblem(null);
@@ -462,6 +464,7 @@ const GuestRow = ({
               <Button
                 variant="primary"
                 busy={busy}
+                waiting={directory.list.isFetching}
                 disabled={blocked || !acknowledged}
                 onClick={() => {
                   if (acknowledged) void run('convert');
@@ -490,6 +493,7 @@ const GuestRow = ({
             <Button
               variant="danger"
               busy={busy}
+              waiting={directory.list.isFetching}
               disabled={blocked}
               onClick={() => {
                 void run(null);
@@ -601,7 +605,7 @@ export const GuestAdministration = (): React.JSX.Element => {
           <div className="flex justify-end px-6 py-4 max-narrow:px-4">
             <Button
               busy={list.isFetchingNextPage}
-              disabled={list.isFetching}
+              waiting={list.isFetching}
               onClick={() => {
                 void list.fetchNextPage();
               }}

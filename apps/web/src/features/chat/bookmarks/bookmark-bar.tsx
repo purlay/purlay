@@ -303,9 +303,10 @@ export const BookmarkBar = ({
           <button
             type="button"
             className="underline"
-            disabled={query.isFetching}
+            aria-disabled={query.isFetching || undefined}
+            data-waiting={query.isFetching ? '' : undefined}
             onClick={() => {
-              void query.refetch();
+              if (!query.isFetching) void query.refetch();
             }}
           >
             {t('common.retry')}

@@ -288,7 +288,7 @@ describe('the screen', () => {
     });
     const button = view.getByRole('button', { name: 'Mark read' });
     await person().click(button);
-    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     await person().click(button);
     expect(attempts).toBe(1);
     receipt.resolve({ lastReadMessageId: messageIdAt(2), unreadCount: 0, unreadMentionCount: 0 });

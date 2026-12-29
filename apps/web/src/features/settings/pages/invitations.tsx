@@ -122,7 +122,7 @@ export const InvitationsPage = (): React.JSX.Element => {
             <Button
               variant="ghost"
               busy={list.isFetchingNextPage}
-              disabled={list.isRefetching}
+              waiting={list.isRefetching}
               onClick={() => {
                 void list.fetchNextPage();
               }}

@@ -304,8 +304,8 @@ describe('restricted guest administration', () => {
       save.click();
     });
     expect(requests).toEqual([{ channelIds: [] }]);
-    expect((view.getByRole('button', { name: 'Save access' }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(view.getByRole('button', { name: 'Save access' }).getAttribute('aria-disabled')).toBe(
+      'true',
     );
     expect((view.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
     await person().click(box);

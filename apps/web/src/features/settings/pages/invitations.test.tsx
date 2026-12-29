@@ -387,14 +387,14 @@ describe('invitation management regressions', () => {
     expect(first).toBeDefined();
     if (first === undefined) return;
     await person().click(first);
-    expect(first.disabled).toBe(true);
+    expect(first.getAttribute('aria-disabled')).toBe('true');
     expect(first.getAttribute('aria-busy')).toBe('true');
-    expect(second?.disabled).toBe(false);
+    expect(second?.getAttribute('aria-disabled')).toBeNull();
     await person().click(first);
     expect(calls).toBe(1);
     fail?.(new ApiError(0, 'NETWORK', 'down'));
     await settle();
-    expect(first.disabled).toBe(false);
+    expect(first.getAttribute('aria-disabled')).toBeNull();
     expect(view.getByText(/Could not revoke the link/)).toBeDefined();
   });
 

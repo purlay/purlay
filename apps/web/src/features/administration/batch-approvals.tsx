@@ -133,7 +133,7 @@ export const BatchApprovals = ({
             <div role="alert" className="flex flex-wrap items-center gap-3">
               <p className="text-body text-danger-text">{t('admin.bulk.uncertain')}</p>
               <Button
-                disabled={busy}
+                waiting={busy}
                 onClick={() => {
                   void refresh();
                 }}

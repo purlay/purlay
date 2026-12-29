@@ -85,11 +85,12 @@ export const Pagination = ({
   if (!pages.hasPrevious && nextCursor === null) return null;
   return (
     <div className="flex flex-wrap justify-end gap-2">
-      <Button disabled={!pages.hasPrevious || busy} onClick={pages.previous}>
+      <Button waiting={busy} disabled={!pages.hasPrevious} onClick={pages.previous}>
         {t('admin.previous')}
       </Button>
       <Button
-        disabled={nextCursor === null || busy}
+        waiting={busy}
+        disabled={nextCursor === null}
         onClick={() => {
           if (nextCursor !== null) pages.next(nextCursor);
         }}

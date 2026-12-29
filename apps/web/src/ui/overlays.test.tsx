@@ -679,7 +679,7 @@ describe('a tooltip the keyboard opened', () => {
   });
 
   test('over a control on the page keeps its Escape, and nothing hears a second one', async () => {
-    const heard = mock((_key: string) => undefined);
+    const heard = mock<(key: string) => void>(() => undefined);
     const { getByRole, queryByRole } = await renderApp(
       <Tooltip content="More">
         <button type="button">m</button>

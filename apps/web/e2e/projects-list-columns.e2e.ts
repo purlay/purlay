@@ -308,7 +308,10 @@ test.describe('the List’s columns (D-433)', () => {
     const { path, name } = await aProject({ signIn, api, tenant });
     await page.goto(path);
     await projectReady(page, name);
-    await page.getByRole('main').getByRole('button', { name: /^Fields/ }).focus();
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /^Fields/ })
+      .focus();
     await page.keyboard.press('Enter');
     const density = fieldsOf(page).getByRole('group', { name: 'Row density' });
     // The keys, not `focus()`: the tip is for the keyboard's focus (#1874).

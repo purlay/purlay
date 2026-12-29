@@ -76,3 +76,57 @@ test.describe('the inbox’s Updates', () => {
     await expect(inbox()).toContainText('1');
   });
 });
+
+/** Whether the words are painted where they lie: clipped words have a box too, but something else is under its middle. */
+const drawn = (words: string): boolean => {
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+    const at = node.textContent?.indexOf(words) ?? -1;
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + words.length);
+    const box = range.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit !== null && hit === node.parentElement;
+  }
+  return false;
+};
+
+test.describe('a notice about many items with a long title', () => {
+  test('keeps how many more there are in sight, on a phone and at a desk (#2749) @look', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await page.route('**/api/**/inbox*', (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000000001',
+              module: 'projects',
+              kind: 'work_item_assigned',
+              actorId: null,
+              subject: { type: 'work_item', id: '00000000-0000-4000-8000-000000000101' },
+              params: {
+                title: 'The lease and the deposit of the İzmir Alsancak branch, '.repeat(3),
+                others: 39,
+              },
+              readAt: null,
+              createdAt: '2026-12-20T09:00:00.000Z',
+            },
+          ],
+          nextCursor: null,
+          unreadCount: 1,
+        },
+      }),
+    );
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/updates`);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.evaluate(drawn, 'and 39 more items')).toBe(true);
+    }
+  });
+});

@@ -281,7 +281,7 @@ const ToastActions = ({
 /** An item's key as words name it: the project's letters, a hyphen, the number. */
 const ITEM_KEY = /(\p{Lu}[\p{Lu}\p{N}]*-\p{N}+)/u;
 
-/** The words with each item's key kept on one line: a line may break at a hyphen, and "IAS-" says nothing (#2749). */
+/** The line of what was left out, each item's key kept whole: a line may break at a hyphen, and "IAS-" says nothing (#2749). */
 const keysWhole = (words: string): readonly React.ReactNode[] =>
   // Split by a captured pattern, every second part is a key.
   words.split(ITEM_KEY).map((part, at) =>
@@ -318,7 +318,7 @@ const ToastWords = ({
       {toast.title === undefined ? null : (
         <strong className="block truncate font-semibold">{toast.title}</strong>
       )}
-      {keysWhole(toast.message)}
+      {toast.message}
       {toast.detail === undefined ? null : (
         <span className="block text-toast-ink-muted">{keysWhole(toast.detail)}</span>
       )}

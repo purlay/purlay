@@ -297,4 +297,28 @@ test.describe('the List’s columns (D-433)', () => {
     await expect(main.getByRole('columnheader')).toHaveCount(0);
     await expect(main.getByRole('button', { name: /^Fields/ })).toBeHidden();
   });
+
+  test('one Escape closes Fields also with the tip of its focused control open', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1180, height: 800 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    await page.getByRole('main').getByRole('button', { name: /^Fields/ }).focus();
+    await page.keyboard.press('Enter');
+    const density = fieldsOf(page).getByRole('group', { name: 'Row density' });
+    // The keys, not `focus()`: the tip is for the keyboard's focus (#1874).
+    for (let step = 0; step < 40; step++) {
+      if (await density.evaluate((each) => each.contains(document.activeElement))) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(fieldsOf(page)).toHaveCount(0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
 });

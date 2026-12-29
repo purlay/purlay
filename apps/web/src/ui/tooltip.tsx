@@ -12,6 +12,7 @@
  */
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { cn } from './cn';
 import { Kbd } from './kbd';
 
@@ -60,6 +61,15 @@ const quietFocus = (trigger: HTMLElement): boolean =>
 const mayOpen = (trigger: HTMLElement | null): boolean =>
   trigger !== null && !opensAMenu(trigger) && !behindADialog(trigger) && !quietFocus(trigger);
 
+/**
+ * A tip the keyboard opened, over a control in a popover or menu, is not asked to close by itself: the Escape meant for that layer is
+ * meant for the tip too (#1874). One the pointer is holding open, one on the page and one in a window keep their own.
+ */
+const passesEscapeOn = (trigger: HTMLElement): boolean =>
+  document.activeElement === trigger &&
+  !trigger.matches(':hover') &&
+  trigger.closest('[data-radix-popper-content-wrapper]') !== null;
+
 interface TooltipProps {
   readonly content: string;
   /** The key that does the same thing, if there is one. */
@@ -93,10 +103,27 @@ export const Tooltip = ({
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // Taken off the page at once, leaving nothing to fade: while it fades it is still the newest layer, and takes the key.
+  const [gone, setGone] = useState(false);
+  const passEscapeOn = (): void => {
+    const at = trigger.current;
+    if (at === null || !passesEscapeOn(at)) return;
+    flushSync(() => {
+      setGone(true);
+      setOpen(false);
+    });
+    // Said again once the layer under has become the newest, which it learns in an effect of the tip's leaving.
+    setTimeout(() => {
+      at.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    });
+  };
   return (
     <RadixTooltip.Root
       open={open}
       onOpenChange={(next) => {
+        if (next) setGone(false);
         setOpen(next && mayOpen(trigger.current));
       }}
     >
@@ -111,24 +138,27 @@ export const Tooltip = ({
       >
         {children}
       </RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
-        <RadixTooltip.Content
-          className={cn(
-            look === 'slip' ? slipClasses : contentClasses,
-            layer === 'dialog' && 'z-toast',
-          )}
-          side={side}
-          sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4}
-          collisionPadding={8}
-        >
-          {content}
-          {shortcut === undefined ? null : look === 'slip' ? (
-            <span className="text-toast-ink-muted">{shortcut}</span>
-          ) : (
-            <Kbd>{shortcut}</Kbd>
-          )}
-        </RadixTooltip.Content>
-      </RadixTooltip.Portal>
+      {gone ? null : (
+        <RadixTooltip.Portal>
+          <RadixTooltip.Content
+            className={cn(
+              look === 'slip' ? slipClasses : contentClasses,
+              layer === 'dialog' && 'z-toast',
+            )}
+            side={side}
+            sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4}
+            collisionPadding={8}
+            onEscapeKeyDown={passEscapeOn}
+          >
+            {content}
+            {shortcut === undefined ? null : look === 'slip' ? (
+              <span className="text-toast-ink-muted">{shortcut}</span>
+            ) : (
+              <Kbd>{shortcut}</Kbd>
+            )}
+          </RadixTooltip.Content>
+        </RadixTooltip.Portal>
+      )}
     </RadixTooltip.Root>
   );
 };

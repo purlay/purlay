@@ -5,6 +5,7 @@
  * test's container, so the accessibility audit runs on `baseElement`.
  */
 import { installDom } from '../testing/dom';
+import * as Popover from '@radix-ui/react-popover';
 import { describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -644,6 +645,61 @@ describe('what a scrolling menu has out of sight', () => {
     expect(scrollEdges({ scrollTop: 63.4, clientHeight: 305, scrollHeight: 369 }).below).toBe(
       false,
     );
+  });
+});
+
+/** A popover with one control that has a tip, open, the keyboard on that control. */
+const TipInPopover = (): React.JSX.Element => (
+  <Popover.Root defaultOpen>
+    <Popover.Trigger>Options</Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content aria-label="Sort">
+        <Tooltip content="Ascending">
+          <button type="button">a</button>
+        </Tooltip>
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>
+);
+
+describe('a tooltip the keyboard opened', () => {
+  test('over a control in a popover takes no Escape of its own: one closes the tip and the popover (#1874)', async () => {
+    const { getByRole, queryByRole } = await renderApp(<TipInPopover />);
+    act(() => {
+      getByRole('button', { name: 'a' }).focus();
+    });
+    await waitFor(() => {
+      expect(queryByRole('tooltip')).not.toBeNull();
+    });
+    await person().keyboard('{Escape}');
+    await waitFor(() => {
+      expect(queryByRole('dialog')).toBeNull();
+    });
+    expect(queryByRole('tooltip')).toBeNull();
+  });
+
+  test('over a control on the page keeps its Escape, and nothing hears a second one', async () => {
+    const heard = mock((_key: string) => undefined);
+    const { getByRole, queryByRole } = await renderApp(
+      <Tooltip content="More">
+        <button type="button">m</button>
+      </Tooltip>,
+    );
+    act(() => {
+      getByRole('button', { name: 'm' }).focus();
+    });
+    await waitFor(() => {
+      expect(queryByRole('tooltip')).not.toBeNull();
+    });
+    const hear = (event: KeyboardEvent): void => {
+      heard(event.key);
+    };
+    window.addEventListener('keydown', hear);
+    await person().keyboard('{Escape}');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    window.removeEventListener('keydown', hear);
+    expect(queryByRole('tooltip')).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });
 

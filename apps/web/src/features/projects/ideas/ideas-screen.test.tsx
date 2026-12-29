@@ -585,7 +585,7 @@ describe('Fikirler, when the server answers otherwise', () => {
           await decideNo();
           fireEvent.click(within(document.body).getByRole('button', { name: 'Undo' }));
         },
-        'The decision was not undone: signing in is needed',
+        'The decision was not undone',
       ],
       [
         'a score',

@@ -94,6 +94,18 @@ test.describe('Edit project', () => {
       const again = await openForm(page);
       await expect(again).toHaveValue(`${made.detail.name} — Iğdır`);
       await expect(dialogOf(page).getByText(BACK)).toBeVisible();
+      // Its exit ended, the menu gives the focus to its button and the dialog takes it back: the first key still adds to the words.
+      await expect(page.locator('[role="menu"]')).toHaveCount(0);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => {
+              setTimeout(resolve, 0);
+            });
+          }),
+      );
+      await page.keyboard.type('!');
+      await expect(again).toHaveValue(`${made.detail.name} — Iğdır!`);
       await dialogOf(page).getByRole('button', { name: 'Cancel' }).click();
       await expect(await openForm(page)).toHaveValue(made.detail.name);
       await expect(dialogOf(page).getByText(BACK)).toHaveCount(0);

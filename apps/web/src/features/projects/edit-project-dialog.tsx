@@ -28,6 +28,22 @@ import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { useDescribeWorkFailure } from './projects-api';
 
+/**
+ * Keeps the caret of a field as something outside the dialog takes its focus: the menu that opened the dialog gives it to its
+ * button once its exit has ended. Radix brings the focus back at once and selects the field, and the next key would replace it all.
+ */
+const keepCaret = ({
+  currentTarget: field,
+  relatedTarget: next,
+}: React.FocusEvent<HTMLInputElement>): void => {
+  if (next === null || field.closest('[role="dialog"]')?.contains(next) !== false) return;
+  const { selectionStart, selectionEnd } = field;
+  // After Radix, which does it in this same turn.
+  queueMicrotask(() => {
+    if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd);
+  });
+};
+
 const EditProjectDialog = ({
   project,
   onClose,
@@ -113,6 +129,7 @@ const EditProjectDialog = ({
           value={name}
           invalid={nameSaid !== null}
           {...(nameSaid === null ? {} : { 'aria-describedby': nameErrorId })}
+          {...(begun.back ? { onBlur: keepCaret } : {})}
           onChange={(event) => {
             begun.change({ name: event.target.value });
           }}

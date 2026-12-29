@@ -382,7 +382,7 @@ const NewItemDialog = ({
                 event.preventDefault();
                 back.focus();
               }}
-              className="flex max-h-full w-full max-w-dialog flex-col overflow-y-auto rounded-overlay bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-w-none max-phone:rounded-b-none"
+              className="flex max-h-full w-full max-w-dialog flex-col overflow-y-auto rounded-overlay card-edge-forced bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-w-none max-phone:rounded-b-none"
             >
               <form
                 className="flex flex-col gap-4 px-5 pt-4-5 pb-4"

@@ -196,7 +196,7 @@ const HOVER_HOLD_MS = 10_000;
 const stackClasses =
   'pointer-events-none fixed toasts-over-page top-2 bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
 const toastClasses =
-  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover card-edge-forced bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /**
  * The way to put away a toast that waits. 20 square as the action's words are tall; the press it takes is 32, a finger's 44 on

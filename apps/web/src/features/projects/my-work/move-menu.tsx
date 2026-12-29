@@ -268,7 +268,7 @@ export const RowSheet = ({
           <RadixDialog.Content
             ref={sheetAtFoot}
             aria-describedby={undefined}
-            className="relative flex max-h-23/25 w-full flex-col overflow-y-auto rounded-overlay rounded-b-none bg-table-surface px-4 pt-2 pb-6 text-ink shadow-float-edge outline-none animate-work-dialog-in"
+            className="relative flex max-h-23/25 w-full flex-col overflow-y-auto rounded-overlay card-edge-forced rounded-b-none bg-table-surface px-4 pt-2 pb-6 text-ink shadow-float-edge outline-none animate-work-dialog-in"
           >
             <span
               aria-hidden="true"

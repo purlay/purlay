@@ -146,7 +146,7 @@ export const useEditedIdea = (opened: Idea, onSaved: (idea: Idea) => void): Edit
       onSaved(idea);
     },
     why: (failure): string => {
-      if (failure instanceof ChangedMeanwhile) return t('projects.edit.changedMeanwhile');
+      if (failure instanceof ChangedMeanwhile) return t('begun.notSaved');
       const code = isApiError(failure) ? failure.code : null;
       if (code === 'IDEA_DECIDERS_ONLY') return t('projects.ideas.capture.editRefused', { key });
       if (code === 'IDEA_NOT_FOUND') return t('projects.ideas.capture.editGone', { key });

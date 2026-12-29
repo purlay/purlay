@@ -525,6 +525,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [FIRST_LINK_TESTS],
   },
   {
+    id: 'first-password-ends-the-code-of-its-own-session',
+    why: 'the code the person’s own session just made for the native application no longer opens it, though that session stays (D-481)',
+    file: 'apps/api/src/modules/auth/first-password.ts',
+    find: '    await holdForNewPassword(transaction, caller.userId, caller.sessionId);\n',
+    replace: '    await holdForNewPassword(transaction, caller.userId);\n',
+    tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
+  },
+  {
     id: 'first-password-for-an-unproven-address',
     why: 'whoever typed somebody’s address gives it a password (D-481 §2)',
     file: 'apps/api/src/modules/auth/first-password.ts',
@@ -1393,7 +1401,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     file: 'apps/api/src/modules/auth/password-reset.ts',
     find: '    await holdForNewPassword(transaction, owner.id);\n',
     replace: '',
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+    tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },
   {
     id: 'password-reset-locks-the-token-before-the-person',

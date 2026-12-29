@@ -260,6 +260,30 @@ const inTurn = async (
   return await Promise.all(sent);
 };
 
+for (const { way, ready } of WAYS) {
+  test(`integration: ${way} waits for the person’s sessions before it holds the person`, async () => {
+    const scene = await aScene();
+    const { userId, sessionId } = scene.person;
+    const act = await ready(scene);
+    let sent: Promise<Response> | undefined;
+    await cloned.db.transaction().execute(async (erasing) => {
+      await erasing
+        .selectFrom('sessions')
+        .select('id')
+        .where('id', '=', sessionId)
+        .forUpdate()
+        .execute();
+      sent = act();
+      await heldUp(() => 1);
+      // An erasure takes the person next. Held already, the two would wait for each other.
+      const { rows } = await sql`
+        select id from users where id = ${userId} for update nowait`.execute(erasing);
+      expect(rows).toHaveLength(1);
+    });
+    expect((await sent)?.ok).toBe(true);
+  });
+}
+
 for (const { way, keeps, ready } of WAYS) {
   describe(`integration: ${way} at the moment of a sign-in with the password before`, () => {
     test('the sign-in first: its session is ended with the rest', async () => {

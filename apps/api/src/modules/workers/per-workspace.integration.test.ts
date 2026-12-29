@@ -79,6 +79,8 @@ describe('integration: a loop written per workspace', () => {
       ports: composition.portsFor('base', db),
       entitled: composition.entitledFor('base', db),
       seams: noSeams,
+      stopping: () => false,
+      countFailure: () => undefined,
       inWorkspace: (turn, inside) => inWorkspace(noSeams, db, turn, inside),
     });
   };
@@ -133,6 +135,31 @@ describe('integration: a loop written per workspace', () => {
       const visited: string[] = [];
       await tick(sweeping(visited), db, stopping('base'));
       expect(visited).toEqual([]);
+    });
+  });
+
+  test('goes on to the next workspace when one of them throws', async () => {
+    await withRollback(async (db) => {
+      const made = [await aWorkspace(db), await aWorkspace(db), await aWorkspace(db)].sort();
+      const broken = made[1];
+      const visited: string[] = [];
+      const module: BundledModule = {
+        manifest: manifestOf('base', { entitlement: 'grant' }),
+        workers: [
+          {
+            name: 'sweep',
+            intervalMs: 5_000,
+            work: perWorkspaceWorker((turn) => {
+              visited.push(turn.workspaceId);
+              return turn.workspaceId === broken
+                ? Promise.reject(new Error('this one is broken'))
+                : Promise.resolve();
+            }),
+          },
+        ],
+      };
+      await tick(module, db);
+      expect(visited.filter((id) => made.includes(id))).toEqual(made);
     });
   });
 

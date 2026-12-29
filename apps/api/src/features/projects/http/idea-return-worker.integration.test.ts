@@ -16,10 +16,11 @@ import { createApp } from '../../../ingress/http/app';
 import { seamsOfModules } from '../../../module-seams-wiring';
 import { createMetricsRegistry } from '../../../platform/metrics';
 import type { EventBus } from '../../../platform/events';
-import { startWorkers, type RunningWorker } from '../../../modules/workers/module-workers';
+import type { RunningWorker } from '../../../modules/workers/module-workers';
 import { aMovableClock, aRecordingLogger, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { runOnePass } from '../../../testing/worker-pass';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -51,10 +52,9 @@ const returnLater = (): RunningWorker => {
 
 type Clock = ReturnType<typeof aMovableClock>;
 
-/** One pass of the loop, as the build starts it, with the build's seams: its first iteration runs at once. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> => {
-  const failures: unknown[] = [];
-  const workers = startWorkers([returnLater()], {
+/** One whole pass of the loop, as the build starts it, with the build's seams. */
+const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+  await runOnePass(returnLater(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
@@ -70,17 +70,7 @@ const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> 
       outboxPendingMax: 1000,
       deliveriesPerMinuteMax: null,
     }),
-    failures: {
-      inc: (labels): void => {
-        failures.push(labels);
-      },
-    },
-    // The next iteration is the test's to start, not a timer's.
-    later: () => (): void => undefined,
   });
-  await workers.stop();
-  return failures;
-};
 
 interface Place {
   readonly ideas: string;

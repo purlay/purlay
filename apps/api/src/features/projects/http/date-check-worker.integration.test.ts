@@ -11,11 +11,12 @@ import type { ProjectDetail } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import type { EventBus } from '../../../platform/events';
-import { startWorkers, type RunningWorker } from '../../../modules/workers/module-workers';
+import type { RunningWorker } from '../../../modules/workers/module-workers';
 import { aMovableClock, aRecordingLogger, testDependencies } from '../../../testing/doubles';
 import { aGrant } from '../../../testing/facts';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { runOnePass } from '../../../testing/worker-pass';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -82,27 +83,16 @@ const aWorkspaceWithAnItemDue = async (
   return { workspaceId: workspace.id, projectId: project.id, itemId: item.id };
 };
 
-/** One pass of the loop, as the build starts it: its first iteration runs at once, and stopping waits for it. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> => {
-  const failures: unknown[] = [];
-  const workers = startWorkers([dateCheck()], {
+/** One whole pass of the loop, as the build starts it. */
+const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+  await runOnePass(dateCheck(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
     bus,
     portsFor: composition.portsFor,
     entitledFor: composition.entitledFor,
-    failures: {
-      inc: (labels): void => {
-        failures.push(labels);
-      },
-    },
-    // The next iteration is the test's to start, not a timer's.
-    later: () => (): void => undefined,
   });
-  await workers.stop();
-  return failures;
-};
 
 const healthLinesOf = async (
   db: Executor,

@@ -11,11 +11,12 @@ import type { ProjectDetail } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import type { EventBus } from '../../../platform/events';
-import { startWorkers, type RunningWorker } from '../../../modules/workers/module-workers';
+import type { RunningWorker } from '../../../modules/workers/module-workers';
 import { aMovableClock, aRecordingLogger, testDependencies } from '../../../testing/doubles';
 import { aGrant } from '../../../testing/facts';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { runOnePass } from '../../../testing/worker-pass';
 import { GITHUB_OPERATIONS_KEPT_DAYS, GITHUB_OPERATIONS_SWEEP_BATCH } from '../work-item-github';
 
 afterAll(async () => {
@@ -105,27 +106,16 @@ const attemptsIn = async (db: Executor, workspaceId: string): Promise<number> =>
   return Number(row.count);
 };
 
-/** One pass of the loop, as the build starts it: its first iteration runs at once, and stopping waits for it. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> => {
-  const failures: unknown[] = [];
-  const workers = startWorkers([sweep()], {
+/** One whole pass of the loop, as the build starts it. */
+const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+  await runOnePass(sweep(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
     bus,
     portsFor: composition.portsFor,
     entitledFor: composition.entitledFor,
-    failures: {
-      inc: (labels): void => {
-        failures.push(labels);
-      },
-    },
-    // The next iteration is the test's to start, not a timer's.
-    later: () => (): void => undefined,
   });
-  await workers.stop();
-  return failures;
-};
 
 describe('integration: the sweep of the attempts to open a GitHub issue, as the build runs it', () => {
   test('looks every hour', () => {

@@ -2,7 +2,11 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { fixedClock } from '../../platform/clock';
 import type { EventBus } from '../../platform/events';
 import { currentRequest } from '../../platform/logging';
-import { noEntitledWorkspaces, type EntitledWorkspaces } from '../../platform/entitled-workspaces';
+import {
+  noEntitledWorkspaces,
+  type EntitledFor,
+  type EntitledWorkspaces,
+} from '../../platform/entitled-workspaces';
 import { sql } from '@purlay/db';
 import { noSeams, type ModuleSeams } from '../../platform/ports/module-seams';
 import { noPorts, type ModulePorts } from '../../platform/ports/module-ports';
@@ -10,6 +14,8 @@ import { UNAVAILABLE_REF } from '../../platform/ports/record-ref';
 import { aDatabaseThatMustNotBeTouched, aRecordingLogger } from '../../testing/doubles';
 import {
   DEFAULT_WORKER_DEADLINE_MS,
+  FAILED_VISIT_LINES_MAX,
+  perWorkspaceWorker,
   startWorkers,
   workerDeadlinesOf,
   workerProblem,
@@ -69,6 +75,7 @@ const aWorker = (work: WorkerWork, overrides: Partial<RunningWorker> = {}): Runn
 const harness = (
   workers: readonly RunningWorker[],
   suspended?: () => Promise<ReadonlySet<string>>,
+  entitledFor?: EntitledFor,
 ): ReturnType<typeof startWorkers> & {
   readonly timer: ReturnType<typeof aManualTimer>;
   readonly lines: Record<string, unknown>[];
@@ -88,6 +95,7 @@ const harness = (
       },
     },
     ...(suspended === undefined ? {} : { suspended }),
+    ...(entitledFor === undefined ? {} : { entitledFor }),
     later: timer.later,
   });
   return { ...started, timer, lines, failures };
@@ -567,5 +575,138 @@ describe('what a module may declare as a worker', () => {
         { name: 'a', intervalMs: 5_000 },
       ]),
     ).toBe('"m" has two workers called "a"');
+  });
+});
+
+/** The workspaces `ids`, all on one page. */
+const entitledTo =
+  (ids: readonly string[]): EntitledFor =>
+  () => ({
+    ...noEntitledWorkspaces,
+    turns: () => Promise.resolve(ids.map((workspaceId) => ({ workspaceId, modules: null }))),
+  });
+
+const manyIds = (count: number): string[] =>
+  Array.from({ length: count }, (_, at) => `workspace-${String(at).padStart(3, '0')}`);
+
+const WALKER = { module: 'chat', worker: 'deliver:scheduled' };
+
+describe('a worker’s walk of the workspaces', () => {
+  const walking = (
+    ids: readonly string[],
+    visit: (workspaceId: string) => Promise<void>,
+    overrides: Partial<RunningWorker> = {},
+  ): ReturnType<typeof harness> =>
+    harness(
+      [
+        aWorker(
+          perWorkspaceWorker(async ({ workspaceId }) => {
+            await visit(workspaceId);
+          }),
+          overrides,
+        ),
+      ],
+      undefined,
+      entitledTo(ids),
+    );
+  const walked = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) await settle();
+  };
+
+  test('goes past a workspace that throws, and says which and in what worker, with nothing of anybody’s', async () => {
+    const visited: string[] = [];
+    const run = walking(['one', 'two', 'three'], async (id) => {
+      visited.push(id);
+      if (id === 'two') throw new Error('this one is broken');
+      await Promise.resolve();
+    });
+    await walked();
+    expect(visited).toEqual(['one', 'two', 'three']);
+    expect(run.failures).toEqual([WALKER]);
+    expect(run.lines).toHaveLength(1);
+    expect(run.lines[0]).toMatchObject({ level: 'error', ...WALKER, workspaceId: 'two' });
+    expect(Object.keys(run.lines[0] ?? {}).sort()).toEqual(
+      ['err', 'level', 'module', 'msg', 'requestId', 'time', 'worker', 'workspaceId'].sort(),
+    );
+    expect(run.timer.pending()).toBe(1);
+    await run.stop();
+  });
+
+  test('writes a few lines and their number, not one for each, when every workspace fails', async () => {
+    const ids = manyIds(FAILED_VISIT_LINES_MAX + 40);
+    const run = walking(ids, () => Promise.reject(new Error('the database is gone')));
+    await walked();
+    await walked();
+    expect(run.failures).toHaveLength(ids.length);
+    expect(run.lines).toHaveLength(FAILED_VISIT_LINES_MAX + 1);
+    expect(run.lines.at(-1)).toMatchObject({
+      ...WALKER,
+      failedWorkspaces: ids.length,
+      unnamed: 40,
+    });
+    await run.stop();
+  });
+
+  test('ends at the deadline, at once, and what the cancelled visit throws is nobody’s fault', async () => {
+    jest.useFakeTimers();
+    const visited: string[] = [];
+    const run = walking(
+      ['one', 'two'],
+      async (id) => {
+        visited.push(id);
+        const signal = currentRequest()?.signal;
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(new Error('canceling statement due to user request'));
+          });
+        });
+      },
+      { deadlineMs: 20 },
+    );
+    await walked();
+    jest.advanceTimersByTime(20);
+    await walked();
+    expect(visited).toEqual(['one']);
+    expect(run.failures).toEqual([WALKER]);
+    expect(run.lines).toHaveLength(1);
+    expect(run.lines[0]).not.toHaveProperty('workspaceId');
+    await run.stop();
+  });
+
+  test('visits nothing further once the deadline has passed, though the visit in hand ends well', async () => {
+    jest.useFakeTimers();
+    const visited: string[] = [];
+    const first = Promise.withResolvers<undefined>();
+    const run = walking(
+      ['one', 'two'],
+      async (id) => {
+        visited.push(id);
+        await first.promise;
+      },
+      { deadlineMs: 20 },
+    );
+    await walked();
+    jest.advanceTimersByTime(20);
+    await walked();
+    first.resolve(undefined);
+    await walked();
+    expect(visited).toEqual(['one']);
+    expect(run.failures).toEqual([WALKER]);
+    await run.stop();
+  });
+
+  test('starts on no further workspace once the process is stopping', async () => {
+    const visited: string[] = [];
+    const first = Promise.withResolvers<undefined>();
+    const run = walking(['one', 'two'], async (id) => {
+      visited.push(id);
+      await first.promise;
+    });
+    await walked();
+    const stopping = run.stop();
+    first.resolve(undefined);
+    await stopping;
+    expect(visited).toEqual(['one']);
+    expect(run.failures).toEqual([]);
   });
 });

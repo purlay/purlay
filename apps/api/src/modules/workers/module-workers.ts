@@ -8,6 +8,7 @@
  * database as its only handle, so a worker can take no more of the pool than a request of its module, and past the
  * deadline its signal aborts, the lease cancels the statement running and refuses the next. A throw or a missed deadline
  * is logged with the module, counted and left behind: the next iteration comes at its interval, and the process goes on.
+ * In a loop written per workspace a throw is that workspace's alone: it is logged and counted, and the walk goes on.
  */
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
 import type { Executor } from '@purlay/db';
@@ -47,6 +48,12 @@ export const DEFAULT_WORKER_DEADLINE_MS = 60_000;
 const WORKER_INTERVAL_MS_MIN = 1_000;
 const WORKER_INTERVAL_MS_MAX = 3_600_000;
 
+/**
+ * Lines a pass writes about workspaces that failed, one each; the rest are one line with their number. A fault of all of them
+ * (a bug, the database gone) would otherwise write one for each workspace at every interval.
+ */
+export const FAILED_VISIT_LINES_MAX = 5;
+
 /** What the work of a worker is given: the process's own handles and the module's share of the connections. */
 interface WorkerContext {
   /** The module's lease of the pool: the work opens no connection of its own. */
@@ -56,6 +63,12 @@ interface WorkerContext {
   /** Names the module and the worker on every line. */
   readonly log: Logger;
   readonly bus: EventBus;
+  /** Aborts when the iteration's deadline passes; none for a module that declared `none`. */
+  readonly signal?: AbortSignal | undefined;
+  /** Whether the process is stopping its workers: a walk starts on nothing further. */
+  readonly stopping: () => boolean;
+  /** Counts a part of the iteration that failed while the rest goes on, in `purlay_worker_failures_total`. */
+  readonly countFailure: () => void;
   /** The ports of what the module `uses`, reading through `database`: ask them for each workspace the work touches (D-283 §3). */
   readonly ports: ModulePorts;
   /** The module's seams, for the framework's own consumer worker; a module's visit uses `inWorkspace`. */
@@ -84,14 +97,47 @@ export type WorkerWork = (context: WorkerContext) => Promise<void>;
  * The work of a loop that acts for workspaces, written for one: `visit` is called for each workspace the module may act for
  * when the iteration reaches it, with the modules that workspace may use (so `ports.of(turn)` is right for it), and for no other.
  * A module that is a grant may declare no other kind of worker (`unguardedWorkProblem`, D-289).
+ *
+ * A visit that throws is logged with its workspace and counted, and the next workspace is visited: one cannot keep the others
+ * from their turn. Only the iteration's deadline and the process's stop end the walk early, and what a visit throws once the
+ * deadline has passed is the deadline's, not the workspace's.
  */
 export const perWorkspaceWorker = (
   visit: (turn: WorkspaceScope, context: WorkerContext) => Promise<void>,
 ): WorkerWork =>
   markPerWorkspace(async (context) => {
-    await eachEntitled(context.entitled, async (turn) => {
-      await visit(turn, context);
-    });
+    const { entitled, log, signal, stopping, countFailure } = context;
+    let failed = 0;
+    try {
+      await eachEntitled(
+        entitled,
+        async (turn) => {
+          signal?.throwIfAborted();
+          try {
+            await visit(turn, context);
+          } catch (error) {
+            signal?.throwIfAborted();
+            failed += 1;
+            countFailure();
+            if (failed <= FAILED_VISIT_LINES_MAX) {
+              log.error('worker failed for a workspace; going on with the next', {
+                workspaceId: turn.workspaceId,
+                err: error,
+              });
+            }
+          }
+        },
+        stopping,
+      );
+    } finally {
+      // Also when the walk was cut off: the number is all that says how many of them it was.
+      if (failed > FAILED_VISIT_LINES_MAX) {
+        log.error('worker failed for more workspaces than it names', {
+          failedWorkspaces: failed,
+          unnamed: failed - FAILED_VISIT_LINES_MAX,
+        });
+      }
+    }
   });
 
 /** What a module declares: the work, how often it is done and the name its lines and its counter carry. */
@@ -232,6 +278,9 @@ export const startWorkers = (
     const ports = portsFor?.(module, database) ?? noPorts;
     const entitled = entitledFor?.(module, database) ?? noEntitledWorkspaces;
     const seams = seamsFor?.(module) ?? noSeams;
+    const countFailure = (): void => {
+      failures.inc({ module, worker: name });
+    };
     const iteration = async (): Promise<void> => {
       // A stopped module claims nothing and sweeps nothing; its rows wait for it (D-296).
       if ((await suspended?.())?.has(module) === true) return;
@@ -252,6 +301,9 @@ export const startWorkers = (
               clock,
               log,
               bus,
+              signal,
+              stopping: () => stopped,
+              countFailure,
               ...(dependencies.sessionLifetime === undefined
                 ? {}
                 : { sessionLifetime: dependencies.sessionLifetime }),

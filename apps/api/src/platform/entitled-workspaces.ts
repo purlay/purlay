@@ -122,14 +122,22 @@ export const noEntitledWorkspaces: EntitledWorkspaces = {
   turns: () => Promise.resolve([]),
 };
 
-/** Visits each workspace the module may act for, a page at a time; the pages are read as the walk goes, so a grant lost meanwhile is not served. */
+/**
+ * Visits each workspace the module may act for, a page at a time; the pages are read as the walk goes, so a grant lost meanwhile
+ * is not served. Once `halted` says so, no further workspace is visited. A `visit` that throws ends the walk: whoever must go on
+ * catches it in the visit (`perWorkspaceWorker`).
+ */
 export const eachEntitled = async (
   entitled: EntitledWorkspaces,
   visit: (turn: WorkspaceScope) => Promise<void>,
+  halted: () => boolean = () => false,
 ): Promise<void> => {
-  for (let after: string | undefined; ;) {
+  for (let after: string | undefined; !halted();) {
     const page = await entitled.turns(after, ENTITLED_PAGE_SIZE);
-    for (const turn of page) await visit(mintTurn(turn));
+    for (const turn of page) {
+      if (halted()) return;
+      await visit(mintTurn(turn));
+    }
     const last = page.at(-1);
     if (last === undefined || page.length < ENTITLED_PAGE_SIZE) return;
     after = last.workspaceId;

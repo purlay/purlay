@@ -94,11 +94,12 @@ export const writePassword = async (
 
 /**
  * The administrators' links that are open for the person, by the account and by the address: gone. The person's row is
- * held by the caller, as whoever makes or spends one holds it.
+ * held by the caller, as whoever makes or spends one holds it. Somebody with no account yet goes by the address alone, and
+ * has no row: whoever makes or spends a link holds the administrators' lock.
  */
 export const forgetAdministratorLinks = async (
   transaction: Transaction,
-  person: { readonly id: string; readonly email: string },
+  person: { readonly id: string | null; readonly email: string },
 ): Promise<void> => {
   await sql`delete from verifications
     where identifier like ${`${ADMINISTRATOR_LINK_PREFIX}%`}

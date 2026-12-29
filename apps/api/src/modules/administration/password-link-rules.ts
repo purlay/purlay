@@ -1,25 +1,41 @@
 /**
- * An administrator's link to choose a password (D-503): what is kept of one, for whom it may be made, and whether it
- * still opens. One rule for the making, the list, the page that shows it and the use, so none can say another thing.
+ * An administrator's link to choose a password (D-503): what is kept of one, for whom it may be made, an account there is or
+ * a person who has none yet, and whether it still opens. One rule for the making, the list, the page that shows it and the use, so none can say another thing.
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import type { Executor } from '@purlay/db';
-import type { PasswordLinkRefusedDetails } from '@purlay/types';
+import { SignInLocale, type PasswordLinkRefusedDetails } from '@purlay/types';
 import { tokenDigest } from '../../platform/tokens';
 import { madeByGitHub, madeByGoogle } from '../auth/magic-link';
-import { readServerPreferences } from './admission';
+import { emailDomainAllowed, readServerPreferences } from './admission';
 
-/** The row's `value`, as JSON. The token is nowhere in it: the row's `identifier` holds its digest. */
-export const KeptLink = Type.Object({
-  userId: Type.String(),
-  /** The account's address when the link was made: another one now, and the link is not for it any more. */
+const EveryLink = {
+  /** The address when the link was made: an account that has another one now is not the link's any more. */
   email: Type.String(),
   /** The administrator who made it, and who must still be one when it is used. */
   issuedBy: Type.String(),
   /** Whether it was mailed to the address, which proves it, or handed to the administrator to pass on. */
   delivery: Type.Union([Type.Literal('mailed'), Type.Literal('copied')]),
+};
+
+/** Kept for an account there is. */
+const AccountLink = Type.Object({ ...EveryLink, userId: Type.String() });
+type AccountLink = Static<typeof AccountLink>;
+
+/** Kept for a person who has no account: it is made when the link is used. */
+const PersonLink = Type.Object({
+  ...EveryLink,
+  userId: Type.Null(),
+  /** What the administrator calls them, if they said. */
+  name: Type.Union([Type.String(), Type.Null()]),
+  /** The language the administrator chose for the letters: nobody has said theirs yet. */
+  locale: SignInLocale,
 });
+type PersonLink = Static<typeof PersonLink>;
+
+/** The row's `value`, as JSON. The token is nowhere in it: the row's `identifier` holds its digest. */
+export const KeptLink = Type.Union([AccountLink, PersonLink]);
 export type KeptLink = Static<typeof KeptLink>;
 
 /** The counters of links made: by an administrator, and for an address. An erasure deletes both of the person's. */
@@ -112,8 +128,8 @@ export const linkAccounts = async (
 export interface LinkServer {
   /** Whether a password signs in (D-239). */
   readonly passwordsOn: boolean;
-  /** Whether only the addresses of some domains are let in. */
-  readonly limitsDomains: boolean;
+  /** The only domains whose addresses are let in; none, and all are. */
+  readonly allowedEmailDomains: readonly string[];
 }
 
 export const linkServer = async (
@@ -121,8 +137,10 @@ export const linkServer = async (
   passwordsOn: boolean,
 ): Promise<LinkServer> => ({
   passwordsOn,
-  limitsDomains: (await readServerPreferences(executor)).allowedEmailDomains.length > 0,
+  allowedEmailDomains: (await readServerPreferences(executor)).allowedEmailDomains,
 });
+
+const limitsDomains = (server: LinkServer): boolean => server.allowedEmailDomains.length > 0;
 
 /** Why no such link may be made for the account, or used for it; `undefined` where it may. */
 export const refusalOf = (
@@ -136,8 +154,34 @@ export const refusalOf = (
   if (!account.approved) return 'not-approved';
   if (!account.hasPassword && account.signsInElsewhere) return 'other-sign-in';
   // Only a letter proves an address, and a copied link goes by none.
-  if (delivery === 'copied' && (server.limitsDomains || account.awaitsProof)) return 'needs-mail';
+  if (delivery === 'copied' && (limitsDomains(server) || account.awaitsProof)) return 'needs-mail';
   return undefined;
+};
+
+/** The same for a person who has no account, whom the server knows by the address alone. */
+export const refusalOfPerson = (
+  email: string,
+  server: LinkServer,
+  delivery: KeptLink['delivery'],
+): PasswordLinkRefusedDetails['reason'] | undefined => {
+  if (!server.passwordsOn) return 'passwords-off';
+  if (!emailDomainAllowed(email, server.allowedEmailDomains)) return 'domain-not-allowed';
+  if (delivery === 'copied' && limitsDomains(server)) return 'needs-mail';
+  return undefined;
+};
+
+/** Those of the addresses, each one mailbox as it is stored, that an account has. */
+export const addressesTaken = async (
+  executor: Executor,
+  emails: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  if (emails.length === 0) return new Set();
+  const taken = await executor
+    .selectFrom('users')
+    .select('email')
+    .where('email', 'in', emails)
+    .execute();
+  return new Set(taken.map(({ email }) => email));
 };
 
 /** A link's row in `verifications`. */
@@ -147,20 +191,43 @@ export interface LinkRow {
   readonly expires_at: Date;
 }
 
-export interface OpenLink {
+/** Whom a link is for: the account as it is now, or the person whose account its use makes. */
+type LinkHolder =
+  | { readonly kept: AccountLink; readonly account: LinkAccount }
+  | { readonly kept: PersonLink; readonly account: undefined };
+
+export type OpenLink = LinkHolder & {
   readonly id: string;
   readonly expiresAt: Date;
-  readonly kept: KeptLink;
-  readonly account: LinkAccount;
   readonly madeBy: { readonly id: string; readonly displayName: string };
-}
+};
 
 export const keptIn = (value: string): KeptLink | undefined => {
   const kept: unknown = JSON.parse(value);
   return Value.Check(KeptLink, kept) ? kept : undefined;
 };
 
-/** Those of `rows` that still open, in their order: made by somebody who is an administrator now, for an account as it is now. */
+/**
+ * Whom the link is for, if it may still be used for them. An address that got an account since the link was made, by whichever
+ * way, is that account's: the link neither makes a second nor touches it.
+ */
+const holderOf = (
+  kept: KeptLink,
+  server: LinkServer,
+  accounts: ReadonlyMap<string, LinkAccount>,
+  taken: ReadonlySet<string>,
+): LinkHolder | undefined => {
+  if (kept.userId === null)
+    return taken.has(kept.email) || refusalOfPerson(kept.email, server, kept.delivery) !== undefined
+      ? undefined
+      : { kept, account: undefined };
+  const account = accounts.get(kept.userId);
+  if (account?.email !== kept.email) return undefined;
+  if (refusalOf(account, server, kept.delivery) !== undefined) return undefined;
+  return { kept, account };
+};
+
+/** Those of `rows` that still open, in their order: made by somebody who is an administrator now, for whom they may be used now. */
 export const openAmong = async (
   executor: Executor,
   passwordsOn: boolean,
@@ -174,7 +241,11 @@ export const openAmong = async (
   const server = await linkServer(executor, passwordsOn);
   const accounts = await linkAccounts(
     executor,
-    links.map(({ kept }) => kept.userId),
+    links.flatMap(({ kept }) => (kept.userId === null ? [] : [kept.userId])),
+  );
+  const taken = await addressesTaken(
+    executor,
+    links.flatMap(({ kept }) => (kept.userId === null ? [kept.email] : [])),
   );
   const makers = await executor
     .selectFrom('users')
@@ -189,16 +260,14 @@ export const openAmong = async (
     .where('suspended_at', 'is', null)
     .execute();
   return links.flatMap(({ row, kept }) => {
-    const account = accounts.get(kept.userId);
     const maker = makers.find((each) => each.id === kept.issuedBy);
-    if (account === undefined || maker === undefined || account.email !== kept.email) return [];
-    if (refusalOf(account, server, kept.delivery) !== undefined) return [];
+    const holder = holderOf(kept, server, accounts, taken);
+    if (maker === undefined || holder === undefined) return [];
     return [
       {
+        ...holder,
         id: row.id,
         expiresAt: row.expires_at,
-        kept,
-        account,
         madeBy: { id: maker.id, displayName: maker.display_name },
       },
     ];

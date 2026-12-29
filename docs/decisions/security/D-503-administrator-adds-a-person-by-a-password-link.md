@@ -14,15 +14,19 @@ no way to get an account at all.
    answered once, for the administrator to pass on. Never both, and the client cannot ask for one of them. A mailed link proves
    the address and sets `email_verified`; a copied one proves nothing and leaves it.
 3. **A new person's account is made when the link is used**, not before: a mistyped address leaves nothing behind and holds nothing.
-   It is made by the library's own adapter in our transaction, outside a request of the library, as the setup makes its administrator, so the
-   user hook gives the username and reads through that same transaction. `admission_state` is set to `approved` after it: an
-   administrator chose the person. The server's list of allowed domains still holds. The person is in no workspace and is invited as
-   anybody is, since a server administrator has no say in one (D-278).
+   It is made by the library's own adapter in our transaction, outside a request of the library, as the setup makes its administrator
+   (`auth/password-account.ts` for both), so the user hook gives the username. The hook reads through that same transaction, here and in
+   every sign-up of the library, so one connection is enough. `admission_state` is set to `approved` after it: an administrator chose
+   the person. The server's list of allowed domains still holds, and an invite-only server asks for no invitation, since the link is one.
+   The person says their name with the password, or has the one the administrator gave, or else their username. They are in no
+   workspace and are invited as anybody is, since a server administrator has no say in one (D-278). **An address that got an account
+   meanwhile**, by a sign-up, a provider or a directory, is that account's: the link opens no more and changes nothing of it.
 4. **Who it is refused for**, `409 PASSWORD_LINK_REFUSED` with the reason. Always: a server administrator, oneself included, who has the
    mailed reset and the server's command; an account suspended or not approved; a server whose password sign-in is off. **An account
    without a password** also where GitHub, Google, single sign-on or a company's directory made it or signs it in: D-138 §2,
    D-200 §6 and D-251 stand. An account that has one only gets it replaced. **Without mail** also a server that admits only some
-   domains, and an account held until its address is proved, since nothing could prove it. An address that has an account is
+   domains, and an account held until its address is proved, since nothing could prove it. A new person is refused for passwords off,
+   for the missing mail, and for a domain that is not on the list (`domain-not-allowed`). An address that has an account is
    `409 EMAIL_TAKEN`, which tells an administrator nothing the console's search does not.
 5. **The token** is 32 random bytes in the fragment of `APP_URL/sign-in/password`, kept as its SHA-256 digest in `verifications` under
    `purlay-password-link:`, and opens for 24 hours (`PASSWORD_LINK_TTL_HOURS`): it may be passed on by hand and opened the next day. One
@@ -30,12 +34,15 @@ no way to get an account at all.
    spends nothing. The hourly sweep removes expired ones. An erasure deletes them by the account and by the address.
 6. **It stops opening** when, at its use, the administrator who made it no longer is an active one; the account is erased or its address is
    another; or the rule of 4 would refuse it now: the account is suspended or made an administrator, or, having no password, linked to
-   single sign-on; password sign-in is off; or, for a copied link, the server has come to admit only some domains. All of these are one
+   single sign-on; password sign-in is off; or, for a copied link, the server has come to admit only some domains, and for a new
+   person's of either kind a list without theirs; or a new person's address has an account. All of these are one
    answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`. The console lists only links that still open, by the same rule. A suspension
    deletes the link, so lifting it opens none.
 7. **Use, in one transaction**, in the order of `auth/person-locks.ts`: the administrators' lock, under which the maker is read again;
-   the account's sessions; the person; then the token, by the delete that returns it. The administrators' lock also puts two makers of a link
-   for one address in turn. The password is held to the policy and hashed before any of it. For an account there is, every session
+   the account's sessions; the person; then the token, which is read again under the lock and deleted. The administrators' lock also puts
+   two makers of a link for one address in turn, and two uses. For a new person only the database's own key on the address stands
+   between the use and a sign-up of another kind, which takes no such lock: whoever is second there waits for the first and finds the
+   account. The password is held to the policy and hashed before any of it. For an account there is, every session
    ends and its open pages are told, native codes not yet traded go, and with them every open reset and link of the account and every
    sign-in that waits for its code. **Two-step verification stays as it was**, and using a link signs nobody in.
 8. **A reset and a link do not replace each other when they are made**, so a stranger who asks for a reset cannot cancel an
@@ -48,8 +55,10 @@ no way to get an account at all.
     all of them. Preview and use count per client with a reset's, sixty in fifteen minutes.
 11. **The trail** has seven actions: `server.person_link_mailed` and `server.person_link_copied`, `server.password_link_mailed` and
     `server.password_link_copied`, `server.password_link_withdrawn`, `server.person_added` with the administrator who made the link as
-    actor, and `account.password_set_by_link` with the person as actor and target. None carries an address, a token or a link.
-12. **The person is told.** Where there is mail, by a letter, as after a reset. Everywhere, by a notice in the application while
+    actor and the new account as target, and `account.password_set_by_link` with the person as actor and target. A new person's link has
+    no target until it is used, and none carries an address, a token or a link.
+12. **The person is told.** Where there is mail and the address is proved, by a letter, as after a reset; a new person's says that the
+    account was made. Everywhere, by a notice in the application while
     `users.password_link_used_at` is later than `users.password_link_seen_at` (migration 0142): dismissing it writes the second. Who made
     the link, and when it was used, are read from the trail, so nothing is kept twice.
 13. **A server without mail or a provider can be set up**: with passwords on and no list of domains, password sign-in counts as the way in
@@ -62,7 +71,8 @@ person added by a copied link could join no workspace. D-363 §2 stands for the 
 and §4: a first password may come from an administrator's link too, also where no mail can be sent.
 
 **What it does not prevent.** On a server without mail, an administrator can copy a link to somebody's account and turn its second step off
-(D-504), and so enter it. Whoever hands a link over could always have used it first. It is made visible rather than impossible: both acts
+(D-504), and so enter it. Whoever hands a link over could always have used it first, a new person's too: that account is then theirs, its
+address stays unproved, and the trail names who made the link. It is made visible rather than impossible: both acts
 ask for a recent sign-in and leave a row on the trail, the person is signed out everywhere with a password that no longer works, and
 the notice tells them what happened.
 

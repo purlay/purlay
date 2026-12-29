@@ -60,6 +60,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/server/users/:userId/revoke-sessions',
   '/api/server/users/:userId/two-factor/off',
   '/api/server/users/:userId/password-link',
+  '/api/server/people',
   '/api/server/password-links',
   '/api/server/password-links/:linkId',
   '/api/server/workspaces',

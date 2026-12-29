@@ -22,5 +22,8 @@ test('accounts are made outside the library’s own requests in three places', a
     'modules/auth/password-account.ts',
     'modules/workspaces/directory/native-auth.ts',
   ]);
-  expect(await filesWith(/await makePasswordAccount\(/)).toEqual(['modules/setup/admin.ts']);
+  expect(await filesWith(/await makePasswordAccount\(/)).toEqual([
+    'modules/administration/password-link-use.ts',
+    'modules/setup/admin.ts',
+  ]);
 });

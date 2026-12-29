@@ -269,10 +269,20 @@ const mailedToken = async (asking: () => Promise<Response>): Promise<string> => 
 };
 
 /** The token of a link an administrator has the server mail to the person. */
-const administratorsLink = async (userId: string, cookie: string): Promise<string> => {
+const administratorsLink = async (userId: string, cookie: string): Promise<string> =>
+  await linkMailedBy(
+    async () => await post(`/api/server/users/${userId}/password-link`, { locale: 'en' }, cookie),
+  );
+
+/** Somebody who has no account, as an administrator adds them. */
+const aNewPerson = (): { readonly email: string; readonly locale: 'en' } => ({
+  email: `new-${crypto.randomUUID()}@example.test`,
+  locale: 'en',
+});
+
+const linkMailedBy = async (asking: () => Promise<Response>): Promise<string> => {
   const posted = mail.posted.length;
-  const made = await post(`/api/server/users/${userId}/password-link`, { locale: 'en' }, cookie);
-  expect(made.status).toBe(201);
+  expect((await asking()).status).toBe(201);
   const token = /#([0-9a-f]{64})/.exec(mail.posted[posted]?.text ?? '')?.[1];
   if (token === undefined) throw new Error('no letter came');
   return token;
@@ -757,7 +767,7 @@ const WRITERS: readonly Writer[] = [
   {
     name: 'an administrator’s link to choose a password made',
     writes: [
-      'administration/password-links.ts#makePasswordLink',
+      'administration/password-links.ts#keepLink',
       'auth/chosen-password.ts#forgetAdministratorLinks',
     ],
     ready: async ({ userId }) => {
@@ -784,12 +794,32 @@ const WRITERS: readonly Writer[] = [
   {
     name: 'an administrator’s link to choose a password used',
     writes: [
-      'administration/password-link-use.ts#consumePasswordLink',
+      'administration/password-link-use.ts#setPassword',
       'auth/authentication-evidence.ts#forgetWaitingSteps',
     ],
     ready: async ({ userId }) => {
       const { cookie } = await aServerAdministrator();
       const token = await administratorsLink(userId, cookie);
+      return () => answered(post('/auth/password-link/consume', { token, password: ANOTHER }));
+    },
+  },
+  {
+    name: 'a person added by the administrator',
+    account: { administers: true },
+    ready: async ({ other }) => {
+      await aServerAdministrator();
+      return () => answered(post('/api/server/people', aNewPerson(), other.cookie));
+    },
+  },
+  {
+    name: 'the account made by a link of the administrator’s',
+    writes: ['administration/password-link-use.ts#makeAccount'],
+    account: { administers: true },
+    ready: async ({ other }) => {
+      await aServerAdministrator();
+      const token = await linkMailedBy(
+        async () => await post('/api/server/people', aNewPerson(), other.cookie),
+      );
       return () => answered(post('/auth/password-link/consume', { token, password: ANOTHER }));
     },
   },

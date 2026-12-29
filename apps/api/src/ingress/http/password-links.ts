@@ -1,5 +1,5 @@
 /**
- * An administrator's link to choose a password over HTTP (D-503): the console's three acts, guarded as every route of the
+ * An administrator's link to choose a password over HTTP (D-503): the console's four acts, guarded as every route of the
  * server's administrator is, and the two of the page the link opens, which anybody with the link may ask.
  */
 import {
@@ -7,6 +7,7 @@ import {
   PasswordLinkToken,
   ServerPasswordLinkRequest,
   ServerPasswordLinksQuery,
+  ServerPersonRequest,
   Uuid,
   type PasswordLinkMade,
   type PasswordLinkPreview,
@@ -20,6 +21,7 @@ import {
 import {
   listPasswordLinks,
   makePasswordLink,
+  makePersonLink,
   withdrawPasswordLink,
 } from '../../modules/administration/password-links';
 import { requireServerAdmin } from '../../modules/setup/setup';
@@ -27,7 +29,7 @@ import type { Config } from '../../platform/config';
 import { publication, publishAfterCommit, publishSessionsEnded } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
 import type { AccountDependencies } from './accounts';
-import { queryOf, validated } from './validate';
+import { IN_CHARACTERS, queryOf, validated } from './validate';
 
 export interface PasswordLinkRouteDependencies extends AccountDependencies {
   readonly config: Pick<Config, 'APP_URL'>;
@@ -37,6 +39,7 @@ const linksOf = (deps: PasswordLinkRouteDependencies): PasswordLinkUseDependenci
   database: deps.database,
   clock: deps.clock,
   log: deps.log,
+  auth: deps.auth,
   appUrl: deps.config.APP_URL,
   passwordsOn: deps.auth.signInPolicy.passwordSignIn,
   outbox: deps.auth.passwordReset?.outbox,
@@ -61,6 +64,20 @@ export const makeAccountPasswordLink = async (
     admin,
     id,
     validated(ServerPasswordLinkRequest, body),
+  );
+};
+
+/** `POST /api/server/people` */
+export const addPerson = async (
+  deps: PasswordLinkRouteDependencies,
+  request: Request,
+  body: unknown,
+): Promise<PasswordLinkMade> => {
+  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
+  return await makePersonLink(
+    linksOf(deps),
+    admin,
+    validated(ServerPersonRequest, body, IN_CHARACTERS),
   );
 };
 
@@ -104,5 +121,9 @@ export const consumeLink = async (
   body: unknown,
   client: string,
 ): Promise<void> => {
-  await consumePasswordLink(linksOf(deps), validated(PasswordLinkConsume, body), client);
+  await consumePasswordLink(
+    linksOf(deps),
+    validated(PasswordLinkConsume, body, IN_CHARACTERS),
+    client,
+  );
 };

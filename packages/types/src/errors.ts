@@ -464,6 +464,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('PASSWORD_NOT_OFFERED'),
   /** A link to choose a password a server administrator may not make; `details.reason` says why (D-503). */
   Type.Literal('PASSWORD_LINK_REFUSED'),
+  /** The address a server administrator adds a person by has an account already; told to nobody else (D-503). */
+  Type.Literal('EMAIL_TAKEN'),
   /** The provider is not linked to the caller's account, or is not any more (D-507). */
   Type.Literal('IDENTITY_NOT_LINKED'),
   /** Removing the provider would leave the account with nothing that signs in to it (D-507); nothing was changed. */
@@ -704,6 +706,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   PASSWORD_REJECTED: 400,
   PASSWORD_NOT_OFFERED: 409,
   PASSWORD_LINK_REFUSED: 409,
+  EMAIL_TAKEN: 409,
   IDENTITY_NOT_LINKED: 404,
   LAST_WAY_IN: 409,
   DATABASE_UNAVAILABLE: 503,
@@ -836,7 +839,8 @@ export type PasswordNotOfferedDetails = Static<typeof PasswordNotOfferedDetails>
  * `passwords-off` — password sign-in is off on this server. For an account: `administrator` — it runs the server, the
  * caller's own included; `suspended`; `not-approved`; `other-sign-in` — it has no password, and GitHub, Google, single
  * sign-on or a company's directory made it or signs it in; `needs-mail` — the server admits only some domains, or holds
- * the account until its address is proved, and a server that cannot send mail cannot prove one.
+ * the account until its address is proved, and a server that cannot send mail cannot prove one. For a person with no
+ * account yet: `passwords-off`, `needs-mail`, and `domain-not-allowed` — the server does not admit the address's domain.
  */
 export const PasswordLinkRefusedDetails = Type.Object({
   reason: Type.Union([
@@ -846,6 +850,7 @@ export const PasswordLinkRefusedDetails = Type.Object({
     Type.Literal('not-approved'),
     Type.Literal('other-sign-in'),
     Type.Literal('needs-mail'),
+    Type.Literal('domain-not-allowed'),
   ]),
 });
 export type PasswordLinkRefusedDetails = Static<typeof PasswordLinkRefusedDetails>;

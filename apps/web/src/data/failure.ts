@@ -362,8 +362,9 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'GITHUB_REQUEST_CONFLICT':
     case 'INCIDENT_ID_CONFLICT':
     case 'ACCOUNT_EMAIL_CONFLICT':
-    // The console says it in words of its own, beside the account (D-503).
+    // The console says these in words of its own, beside the account or the address typed (D-503).
     case 'PASSWORD_LINK_REFUSED':
+    case 'EMAIL_TAKEN':
     // A lost race on the GitHub id's index, said by the callback as `failed` (D-179).
     case 'GITHUB_ACCOUNT_TAKEN':
       return 'failure.refused';

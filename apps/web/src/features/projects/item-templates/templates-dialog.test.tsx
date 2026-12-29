@@ -394,8 +394,8 @@ describe('one asked for after another', () => {
   test('to be changed: an earlier answer that comes late does not take the window', async () => {
     const { server, over, answerFirst } = firstReadHeld();
     const { world, dialog } = await opened(server, { over });
-    await act(world, 'Sürüm', 'Edit…');
-    await act(world, 'Hata kaydı', 'Edit…');
+    await act(world, 'Sürüm', 'Edit');
+    await act(world, 'Hata kaydı', 'Edit');
     const name = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Template name' });
     name.focus();
     await answerFirst();
@@ -425,7 +425,7 @@ describe('one asked for after another', () => {
   test('the window left for another view, its answer says nothing there', async () => {
     const { server, over, answerFirst } = firstReadHeld(new ApiError(500, 'INTERNAL', 'no'));
     const { world, dialog } = await opened(server, { over });
-    await act(world, 'Sürüm', 'Edit…');
+    await act(world, 'Sürüm', 'Edit');
     await person().click(within(dialog).getByRole('button', { name: 'Use “Hata kaydı”' }));
     await world.view.findByRole('dialog', { name: 'New item' });
     await answerFirst();
@@ -442,7 +442,7 @@ describe('what is said of it', () => {
         call === 'itemTemplate' ? new ApiError(500, 'INTERNAL', 'no') : null,
       ),
     );
-    await act(world, 'Sürüm', 'Edit…');
+    await act(world, 'Sürüm', 'Edit');
     expect(world.view.getByText(/^The template couldn’t be opened\./)).toBeDefined();
     await leave(world);
   });

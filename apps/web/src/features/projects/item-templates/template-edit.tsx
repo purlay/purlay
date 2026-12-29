@@ -8,7 +8,7 @@ import type { ItemTemplate, ItemTemplateSummary, ProjectDetail } from '@purlay/t
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { ActionButton, saveLabels } from '../parts/action-button';
-import { useActionCycle } from '../parts/action-cycle';
+import { useActionCycle, type ActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
 import { WorkDialogParts } from '../parts/work-dialog';
 import { FieldError, WorkInput, fieldLabelClasses, intoSight } from '../parts/work-field';
@@ -22,6 +22,43 @@ import type { TemplateChanges } from './use-template-changes';
 const partClasses =
   'm-0 mt-6 mb-3 border-t-hairline border-table-divider pt-4 text-control font-semibold text-ink';
 const quietClasses = 'm-0 mt-4 text-control text-ink-secondary';
+
+/** Cancel and Save, one group: where the foot is too narrow for them and All templates, the two keep together. */
+const EditFoot = ({
+  form,
+  cycle,
+  savesOverTheirs,
+  onCancel,
+}: {
+  readonly form: string;
+  readonly cycle: ActionCycle;
+  readonly savesOverTheirs: boolean;
+  readonly onCancel: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <span className="flex gap-2">
+      {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
+      <WorkButton height="primary" phone="touch" onClick={onCancel}>
+        {t('common.cancel')}
+      </WorkButton>
+      <ActionButton
+        type="submit"
+        form={form}
+        height="primary"
+        phone="touch"
+        cycle={cycle}
+        labels={
+          savesOverTheirs
+            ? { ...saveLabels(t), retry: t('projects.itemTemplates.save') }
+            : saveLabels(t)
+        }
+      >
+        {t('projects.itemTemplates.save')}
+      </ActionButton>
+    </span>
+  );
+};
 
 export const TemplateEdit = ({
   project,
@@ -82,34 +119,15 @@ export const TemplateEdit = ({
       }
       footer={
         edited.gone ? null : (
-          // One group: where the foot is too narrow for all three, the two keep together.
-          <span className="flex gap-2">
-            {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
-            <WorkButton
-              height="primary"
-              phone="touch"
-              onClick={() => {
-                begun.done();
-                onBack();
-              }}
-            >
-              {t('common.cancel')}
-            </WorkButton>
-            <ActionButton
-              type="submit"
-              form={`${ids}-form`}
-              height="primary"
-              phone="touch"
-              cycle={cycle}
-              labels={
-                edited.savesOverTheirs
-                  ? { ...saveLabels(t), retry: t('projects.itemTemplates.save') }
-                  : saveLabels(t)
-              }
-            >
-              {t('projects.itemTemplates.save')}
-            </ActionButton>
-          </span>
+          <EditFoot
+            form={`${ids}-form`}
+            cycle={cycle}
+            savesOverTheirs={edited.savesOverTheirs}
+            onCancel={() => {
+              begun.done();
+              onBack();
+            }}
+          />
         )
       }
     >

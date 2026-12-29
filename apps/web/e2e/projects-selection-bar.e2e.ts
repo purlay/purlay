@@ -9,7 +9,14 @@ import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/
 import type { ChangeWorkItemsRequest } from '@purlay/types';
 import { expectFocused } from './arrows';
 import { expect, test } from './fixtures';
-import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
+import {
+  addItem,
+  copiesOf,
+  itemRow,
+  makeProject,
+  projectReady,
+  snapshotOf,
+} from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
 
 const HEIGHT = 900;
@@ -344,6 +351,129 @@ test.describe('the bar for chosen rows fits its list', () => {
       await fingerFitsAt(page, bar);
     });
   });
+});
+
+/** The bar's box, its list's left and the panel's: where the bar stands beside the open panel. */
+const besidePanel = (
+  page: Page,
+  bar: Locator,
+): Promise<{ readonly over: number; readonly offMiddle: number }> =>
+  bar.evaluate((element: HTMLElement) => {
+    const box = element.getBoundingClientRect();
+    const list = element.offsetParent;
+    const panel = document.querySelector('[data-item-panel]')?.getBoundingClientRect();
+    if (list === null || panel === undefined) return { over: 1, offMiddle: 1 };
+    const left = list.getBoundingClientRect().left + list.clientLeft;
+    return {
+      over: Math.max(0, box.right - panel.left, left - box.left),
+      // Half a pixel is the browser's rounding.
+      offMiddle: Math.floor(Math.abs(box.left + box.width / 2 - (left + panel.left) / 2)),
+    };
+  });
+
+test.describe('the bar beside the open item panel', () => {
+  for (const width of [1440, 1024])
+    test(`stands in what the panel leaves of the list, and never comes under the mouse that opened it (${String(width)})`, async ({
+      browser,
+      page: signedIn,
+      signIn,
+      api,
+      tenant,
+      world,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const name = uniqueName('Panelin yanı');
+      const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+        templateId: 'blank',
+      });
+      const model = await addItem(owner, tenant.workspaceId, made.detail.id, 'Koli 1');
+      copiesOf(world.database, model, 39, 'Koli ', 2);
+      await signIn();
+      const screen = { viewport: { width, height: HEIGHT }, locale: ENGLISH.locale };
+      await onScreen(browser, signedIn, screen, async (page) => {
+        await page.goto(made.path);
+        await projectReady(page, name);
+        await page.locator('[data-item-row]').first().focus();
+        await page.keyboard.press('Space');
+        const bar = barOf(page, ENGLISH);
+        await expect(bar).toBeVisible();
+
+        // The lowest row whose title the bar leaves to be pressed: beside it where the list has the room, else over it.
+        const at = await bar.evaluate((element: HTMLElement) => {
+          const points = [...document.querySelectorAll('[data-item-row] [title]')].map((title) => {
+            const box = title.getBoundingClientRect();
+            return { title, x: box.left + 6, y: box.top + box.height / 2 };
+          });
+          const pressed = points.findLast(({ title, x, y }) =>
+            title.contains(document.elementFromPoint(x, y)),
+          );
+          const { top, bottom } = element.getBoundingClientRect();
+          return pressed === undefined
+            ? null
+            : { x: pressed.x, y: pressed.y, isBeside: top < pressed.y && pressed.y < bottom };
+        });
+        if (at === null) throw new Error('no row to press');
+        expect(at.isBeside).toBe(width === 1440);
+        await page.mouse.click(at.x, at.y);
+        await expect(page.locator('[data-item-panel]')).toBeVisible();
+        const isOnBar = (): Promise<boolean> =>
+          bar.evaluate(
+            (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+            at,
+          );
+        await drawnAt(page, width);
+        expect(await isOnBar()).toBe(false);
+
+        await page.mouse.move(at.x, 200);
+        await expect
+          .poll(() => besidePanel(page, bar), { message: 'beside the panel' })
+          .toEqual({ over: 0, offMiddle: 0 });
+        expect(await unreachable(page, ENGLISH, ENGLISH.actions)).toEqual([]);
+        await expect(page.locator('[data-item-panel]')).toBeVisible();
+      });
+    });
+});
+
+test('on a phone every action is on the sheet or in its “⋯”, each with 44 for a finger', async ({
+  browser,
+  page: signedIn,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  const made = await threeItems(api('dogancan'), tenant);
+  await signIn();
+  for (const words of [ENGLISH, TURKISH]) {
+    const screen = {
+      viewport: { width: 1024, height: HEIGHT },
+      hasTouch: true,
+      locale: words.locale,
+    };
+    await onScreen(browser, signedIn, screen, async (page) => {
+      await page.goto(made.path);
+      await projectReady(page, made.name);
+      await itemRow(page, TITLES[0]).getByRole('checkbox').click();
+      const bar = barOf(page, words);
+      const more = bar.getByRole('button', { name: words.more, exact: true });
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await drawnAt(page, width);
+        await expect(more).toBeVisible();
+        expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
+        expect(await unreachable(page, words, words.actions), `at ${String(width)}`).toEqual([]);
+        // Closed by Escape, "⋯" has the focus and says its name over the button above it.
+        await more.blur();
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+        ).toBe(0);
+      }
+    });
+  }
 });
 
 test.describe('what the bar keeps in “⋯” at 900', () => {

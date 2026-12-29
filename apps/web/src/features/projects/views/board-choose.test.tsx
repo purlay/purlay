@@ -348,7 +348,26 @@ describe('the bar over chosen cards', () => {
     await leave(world);
   });
 
-  test('refused in part, the bar goes and the focus is on a card still there, not on one that went with its parent', async () => {
+  test('with its column emptied by a delete the focus is on the Board’s first card, not beside one that went with its parent', async () => {
+    // Işık goes with Kasa and leaves nothing in progress: the card nearest to it would be Tabela.
+    const world = await board({
+      items: ITEMS.map((each) =>
+        each.id === id(6) ? { ...each, parentId: id(5), depth: 3 } : each,
+      ),
+    });
+    await click(world, 'Kasa kurulumu', { metaKey: true });
+    await click(world, 'Stok sayımı', { metaKey: true });
+    const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+    await person().click(within(bar).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(counted(world)).toBeNull();
+    await waitFor(() => {
+      expectFocusOn(cardOf(world, 'Kira sözleşmesi'));
+    });
+    await leave(world);
+  });
+
+  test('a delete refused in part keeps the card left chosen, with Retry, and the focus on the bar', async () => {
     const world = await board({
       items: ITEMS.map((each) =>
         each.id === id(3) ? { ...each, parentId: id(2), depth: 3 } : each,
@@ -365,11 +384,11 @@ describe('the bar over chosen cards', () => {
     const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
     await person().click(within(bar).getByRole('button', { name: 'Delete' }));
     await settle();
-    expect(counted(world)).toBeNull();
+    expect(counted(world)).toBe('1 selected');
+    expect(bar.textContent).toContain('1 could not be deleted');
+    expect(within(bar).getByRole('button', { name: 'Retry' })).toBeDefined();
     expect(world.view.getByText(/IZM-6/, { selector: '[data-work-toasts] *' })).toBeDefined();
-    await waitFor(() => {
-      expectFocusOn(cardOf(world, 'Tabela tasarımı'));
-    });
+    expect(bar.contains(document.activeElement)).toBe(true);
     await leave(world);
   });
 

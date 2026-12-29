@@ -64,8 +64,7 @@ export interface DayPickerProps {
    * ended told once it has closed (a pick is `enter`); the List puts the focus back on the cell, not on `trigger`.
    */
   readonly inCell?: { readonly onEnd: (how: EditEnd) => void };
-  /** While a change it made still runs (the bar's, on the chosen rows): it does not open, its button keeping the focus. */
-  readonly waiting?: boolean;
+
   /** What No date is called where it means something else: a filter's day cleared, beside the filter for no due date. */
   readonly noneWords?: string;
 }
@@ -126,7 +125,7 @@ export const DayPicker = ({
   onClose,
   note,
   inCell,
-  waiting = false,
+
   noneWords,
 }: DayPickerProps): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -293,7 +292,6 @@ export const DayPicker = ({
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
-        if (next && waiting) return;
         if (next) {
           begin();
           followFocus.current = true;

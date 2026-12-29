@@ -100,9 +100,9 @@ import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-hea
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
-import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
+
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
-import { useBulkChange } from './bulk-changes';
+import { useChosenChanges } from './chosen-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
 import { useProjectViewActions } from '../palette-places';
 import { useSortContext } from './sort-context';
@@ -845,8 +845,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const density: SavedViewDensity = view.density ?? DEFAULT_DENSITY;
   const facts = useFacts(work);
   const assignMe = useAssignMe(work, actions, user.id);
-  // The context menu's change of many chosen cards, held here so its Undo outlives the menu (D-417).
-  const bulk = useBulkChange(work, actions);
   const rename = useRename(work, actions);
   const changeDue = useDueChange(work, actions);
   const dueWords = useDueWords();
@@ -991,29 +989,24 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const phone = usePhone(useContext(NarrowPortContext));
   const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
   const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
-  const carryMany = useCarryMany(work, actions);
   const deleteItem = useDeleteItem(work, actions.focusItem);
-  const deleteMany = useBulkDelete(work, actions.focusItem);
   /**
    * The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start. A
    * card under a chosen one goes with it, at any depth.
    */
-  const deleteChosen = (): void => {
+  const focusAfterDelete = (): string | undefined => {
     const parents = new Map((work.allItems ?? work.items).map((item) => [item.id, item.parentId]));
     const goes = (id: string | null): boolean =>
       id !== null && (choice.selected.has(id) || goes(parents.get(id) ?? null));
     const left = drawn.flat().filter((card) => !goes(card.id));
     const first = drawn.flat().find((card) => choice.selected.has(card.id));
-    const next =
-      first === undefined
-        ? undefined
-        : (left.find((card) => laneOf(card) === laneOf(first)) ?? left[0]);
-    void deleteMany(choice.selected).then(() => {
-      const placed = !focusWithBar();
-      choice.clear();
-      if (!placed) placeAfterDelete(next?.id, actions.focusItem);
-    });
+    return first === undefined
+      ? undefined
+      : (left.find((card) => laneOf(card) === laneOf(first)) ?? left[0])?.id;
   };
+  // Held here, so a change asked from the context menu outlives the menu, and its Undo with it (D-417).
+  const chosenChanges = useChosenChanges({ work, actions, choice, focusAfter: focusAfterDelete });
+  const carryMany = useCarryMany(work, chosenChanges.change);
   // The palette offers what a card's menu does: for the card in focus, the cards chosen, or a card named by its key (D-420).
   useProjectViewActions({
     place: 'card',
@@ -1027,7 +1020,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     onDelete: (item) => {
       void deleteItem(item);
     },
-    onDeleteChosen: deleteChosen,
+    changes: chosenChanges,
   });
 
   const cards = useRef(new Map<string, HTMLElement>());
@@ -1894,8 +1887,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             items={contextChosen}
             me={user.id}
             keyOf={(item) => itemKeyOf(work.project.key, item.number)}
-            bulk={bulk}
-            onDelete={deleteChosen}
+            bulk={chosenChanges.change}
+            onDelete={chosenChanges.remove}
             onOpenChange={(open) => {
               if (!open) menu.close(opening);
             }}
@@ -2031,9 +2024,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           work={work}
           actions={actions}
           selected={choice.selected}
+          chosen={chosenChanges}
           sort={view.sort}
           onClear={clearChosen}
-          onDelete={deleteChosen}
+          beside={view.openId !== null}
         />
       ) : null}
     </>

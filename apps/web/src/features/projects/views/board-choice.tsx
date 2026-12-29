@@ -20,11 +20,11 @@ import { movementClass } from '../../../ui/motion';
 import { useRowChoice } from '../parts/row-choice';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { BoardLane } from './board-lanes';
-import { useBulkChange } from './bulk-changes';
+import type { ChangeChosen } from './bulk-changes';
 import { assigneeStep, priorityStep, statusStep } from './bulk-steps';
 import { fieldStep } from './field-move';
 import { knownPeople } from '../projects-api';
-import type { ProjectWork, WorkActions } from './project-views';
+import type { ProjectWork } from './project-views';
 import { useRowHold, type RowHold } from './row-hold';
 import { chooseBoxClasses } from './row-look';
 
@@ -39,6 +39,8 @@ export interface BoardChoice {
   /** One card chosen or let go; with `range`, every card from the anchor to it in its column. */
   readonly choose: (cardId: string, range?: boolean) => void;
   readonly clear: () => void;
+  /** These cards let go, the rest kept: those a change was made to, where it could not be made to all. */
+  readonly letGo: (cardIds: Iterable<string>) => void;
   /** The phone's hold, for the card's pointer handlers. */
   readonly hold: RowHold;
   /** A click on a card: whether it chose (or ended a hold), and so is not the card's opening. */
@@ -74,7 +76,7 @@ export const useBoardChoice = ({
   }, [drawn]);
   const idsOf = (cardId: string): readonly string[] =>
     (columnOf.get(cardId) ?? NO_CARDS).map((card) => card.id);
-  const { chosen, choose, extend, chooseOnly, clear } = useRowChoice(idsOf);
+  const { chosen, choose, extend, chooseOnly, clear, letGo } = useRowChoice(idsOf);
   // Only one who may change items has chosen cards: rights lost while choosing take the marks with the bar.
   const selected = useMemo(
     () =>
@@ -132,7 +134,7 @@ export const useBoardChoice = ({
       ? null
       : drawn.flatMap((column) => column.filter((card) => selected.has(card.id)));
 
-  return { selected, choosing, choose, clear, hold, click, key, carriedWith };
+  return { selected, choosing, choose, clear, letGo, hold, click, key, carriedWith };
 };
 
 /**
@@ -191,10 +193,9 @@ export const CardChooseBox = ({
  */
 export const useCarryMany = (
   work: ProjectWork,
-  actions: WorkActions,
+  bulk: ChangeChosen,
 ): ((cards: readonly SnapshotItem[], to: BoardLane) => void) => {
   const { t, locale } = useI18n();
-  const bulk = useBulkChange(work, actions);
   return (cards, to) => {
     if (to.kind === 'status') {
       const { status } = to;

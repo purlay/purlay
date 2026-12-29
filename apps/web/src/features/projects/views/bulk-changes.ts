@@ -21,6 +21,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { holdsAll } from '../conflict';
 import { withShown } from '../fields/field-values';
 import type { ManyChange, ManyChangeEnd } from '../many-changes';
+import type { Undone } from '../parts/chosen-run';
 import { useWorkToast } from '../parts/work-toast';
 import { readAroundSnapshot, useHeldItems } from '../project-store';
 import { isContainer } from '../project-work';
@@ -30,6 +31,7 @@ import type { BulkBack, BulkStep, Changing } from './bulk-steps';
 import {
   leftOutReason,
   nextRunTag,
+  noneWords,
   useDescribeRunFailure,
   useKeyOf,
   useNotDone,
@@ -39,8 +41,8 @@ import {
 
 /** How a run ended, for a caller that says it with what comes next (`saidWithNext`), in the run's own toast (`tag`). */
 export interface BulkEnd {
-  /** How many were refused, or left when the run stopped. */
-  readonly notChanged: number;
+  /** Those refused, those left when the run stopped, and those nobody knows of. */
+  readonly undone: Undone;
   readonly tag: string;
   /** What was kept, in words; null where nothing was. */
   readonly words: string | null;
@@ -54,6 +56,13 @@ export interface BulkEnd {
    */
   readonly undo: (stays?: readonly LeftOut[]) => Promise<void>;
 }
+
+/** Changes the chosen items given, in their order, each by its own step, and says it once. */
+export type ChangeChosen = (
+  items: readonly SnapshotItem[],
+  step: (item: SnapshotItem) => BulkStep,
+  said: (count: number) => string,
+) => Promise<void>;
 
 /** An item a run sends, with what it is to become. */
 interface Sent {
@@ -220,7 +229,7 @@ const useUndo = (
     const here = whilePersonHere();
     // Somebody may have changed one since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
-    const { end, quiet } = await run(
+    const { end, wasSaid } = await run(
       async (onProgress) => {
         const notBack: LeftOut[] = [...stays];
         const refused: Refused[] = [];
@@ -256,18 +265,17 @@ const useUndo = (
           await held.readAgain('always');
         }
       },
-      { total: kept.length, tag, doing: 'change' },
+      { total: kept.length, tag, doing: 'undo' },
     );
     const { back, notBack, refused, left, unsure, stoppedBy } = end;
     if (here()) noteEach(actions, refused);
     const words = t('projects.bulk.undone', { count: back });
     const notDone = notBack.length + left.length + unsure.length;
-    if (notDone === 0 && sayAll) {
+    if (notDone === 0 && (sayAll || wasSaid)) {
       show({ tag, glyph: 'check', message: words });
       return;
     }
     if (notDone === 0) {
-      quiet();
       // Every row back is to be seen; a screen reader is told.
       actions.say?.(words);
       return;
@@ -281,12 +289,13 @@ const useUndo = (
       message:
         back > 0
           ? words
-          : t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.bulk.noneUndone'),
+          : t(noneWords('undo', { isUnsure: unsure.length > 0, failure: stoppedBy })),
       ...notDoneWords('undo', {
         refused: notBack,
         left: left.map(keyOf),
         unsure: unsure.map(keyOf),
         stopped: describe(stoppedBy),
+        stoppedBy,
       }),
     });
   };
@@ -382,12 +391,13 @@ export const useBulkChange = (
             })
           : {}),
         message:
-          words ?? t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.bulk.noneChanged'),
+          words ?? t(noneWords('change', { isUnsure: unsure.length > 0, failure: end.stoppedBy })),
         ...notDoneWords('change', {
           refused,
           left: left.map(keyOf),
           unsure: unsure.map(keyOf),
           stopped: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
+          stoppedBy: end.stoppedBy,
         }),
         ...(words === null
           ? {}
@@ -400,8 +410,20 @@ export const useBulkChange = (
       });
     };
     if (!saidWithNext || notChanged > 0) say();
+    const isKept = new Set(kept.map(({ item }) => item.id));
+    const isSkipped = new Set(
+      planned.flatMap((each) => (each.step.kind === 'skip' ? [each.item.id] : [])),
+    );
     return {
-      notChanged,
+      undone: {
+        ids:
+          notChanged === 0
+            ? []
+            : planned.flatMap(({ item: { id } }) =>
+                isKept.has(id) || isSkipped.has(id) ? [] : [id],
+              ),
+        unsure: unsure.length > 0,
+      },
       tag,
       words,
       keys: kept.map(({ item }) => keyOf(item)),

@@ -115,7 +115,7 @@ describe('items a change of many left out over open blockers', () => {
     await leave(world);
   });
 
-  test('several: one toast with the reason, a line under each with Finish anyway, and every item still chosen', async () => {
+  test('several: one toast with the reason, a line under each with Finish anyway, and those left still chosen', async () => {
     const world = await chosen([ZEMIN, TABELA]);
     expectOneToast(world);
     expect(
@@ -127,7 +127,7 @@ describe('items a change of many left out over open blockers', () => {
     expect(
       world.view.getByRole('toolbar', { name: 'Selected items' }).querySelector('span')
         ?.textContent,
-    ).toBe('3 selected');
+    ).toBe('2 selected');
     // Said once: the lines are read where they stand.
     expect(world.main().querySelectorAll('[role="alert"]').length).toBe(0);
     const said = [...world.main().querySelectorAll('[role="status"]')].map(

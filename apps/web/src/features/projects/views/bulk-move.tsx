@@ -3,7 +3,7 @@
  * to its own rules when it is moved. A branch moves whole (r3 M7): a sub-item chosen with the item above it goes with it, not on
  * its own; a move's Undo puts each back in its place among its siblings, one after another (r3 M8).
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { SnapshotItem, TreeSort } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { PlacePicker } from '../parts/place-picker';
@@ -17,7 +17,7 @@ import {
   stageType,
   type Place,
 } from '../project-work';
-import type { useBulkChange } from './bulk-changes';
+import type { ChangeChosen } from './bulk-changes';
 import { moveStep, outermostChosen, type BulkStep } from './bulk-steps';
 import { inListOrder } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
@@ -30,7 +30,7 @@ export const BulkMove = ({
   actions,
   selected,
   sort,
-  bulk,
+  change,
   trigger,
   from,
 }: {
@@ -39,13 +39,16 @@ export const BulkMove = ({
   readonly selected: ReadonlySet<string>;
   /** The view's sort, which says how its stages stand: a move of items from several keeps that order. */
   readonly sort: TreeSort;
-  readonly bulk: ReturnType<typeof useBulkChange>;
+  readonly change: ChangeChosen;
   /** Its button on the bar, or what it opens beside from "⋯". */
   readonly trigger: React.ReactElement;
   readonly from?: FromMore | undefined;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const all = work.allItems ?? work.items;
+  // Retry moves what was left from where it stands then.
+  const allNow = useRef(all);
+  allNow.current = all;
   const outLabel =
     stageType(work.project) === undefined
       ? t('projects.panel.parent.none')
@@ -74,21 +77,25 @@ export const BulkMove = ({
       sort,
       isStage,
     );
-    void bulk(
+    void change(
       moved,
       (item): BulkStep => {
         if (item.parentId === parentId) return { kind: 'skip' };
         if (isStage(item)) return { kind: 'refuse', reason: t('projects.bulk.stageStays') };
-        if (parent !== null && !allowedParents(work.project, all, item).includes(parent))
+        const now = allNow.current;
+        if (
+          parent !== null &&
+          !allowedParents(work.project, now, item).some((each) => each.id === parent.id)
+        )
           return {
             kind: 'refuse',
-            reason: branchOf(all, item.id).has(parent.id)
+            reason: branchOf(now, item.id).has(parent.id)
               ? t('projects.bulk.underItself')
               : parent.state === 'done'
                 ? t('projects.bulk.placeDone')
                 : t('projects.bulk.tooDeep'),
           };
-        return moveStep(all, item, parentId);
+        return moveStep(now, item, parentId);
       },
       (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
     ).then(() => {

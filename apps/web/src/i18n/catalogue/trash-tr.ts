@@ -70,6 +70,8 @@ export const trashTr: Words = {
   'projects.trash.alreadyMany': { other: '{count} iş zaten silinmiş' },
   'projects.trash.unsureOf': '{items} için yanıt gelmedi; silinmiş olabilir',
   'projects.trash.restoreUnsureOf': '{items} için yanıt gelmedi; geri getirilmiş olabilir',
+  'projects.trash.unsureFailed': 'Yine de silinmiş olabilir: {items}',
+  'projects.trash.restoreUnsureFailed': 'Yine de geri getirilmiş olabilir: {items}',
   'projects.trash.noneKnown': 'Bağlantı kesildi',
   'projects.trash.noneMoved': 'Hiçbir iş silinmedi',
   'projects.trash.notMoved': 'Silinemeyenler: {items}. {reason}',

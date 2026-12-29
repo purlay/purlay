@@ -16,6 +16,13 @@ import { WorkMenu, WorkMenuSub } from './work-menu';
 const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
 
 /**
+ * A button while a change of the chosen rows runs: faint, a moment after it began, so a quick change does not blink. It comes back
+ * at once.
+ */
+const WAITS =
+  'aria-disabled:cursor-progress aria-disabled:bg-transparent aria-disabled:text-disabled-ink aria-disabled:delay-200';
+
+/**
  * At a desk a finger presses a button of the bar over 44, its look unchanged: the bar is 48 tall round its 32. On a phone the
  * buttons are drawn at it.
  */
@@ -39,9 +46,9 @@ export type BarAction = {
   readonly id: string;
   readonly label: string;
   readonly glyph: WorkGlyphName;
-  /** Never in "⋯": what a person chooses rows for most. */
+  /** The last to go into "⋯": what a person chooses rows for most. */
   readonly keeps?: boolean;
-  /** Drawn on a phone's sheet too, a share of its second line. */
+  /** Drawn on a phone's sheet, a share of its second line; the others are in "⋯" there. */
   readonly onPhone?: boolean;
 } & (
   | {
@@ -108,6 +115,11 @@ export const OnBar = ({
   readonly waiting: boolean;
 }): React.ReactNode => {
   const opens = action.kind !== 'press';
+  const onClick = (event: React.MouseEvent): void => {
+    // Prevented, a picker's button does not open it either.
+    if (waiting) event.preventDefault();
+    else if (action.kind === 'press') action.onPress();
+  };
   const button = (
     <WorkButton
       tier={tierOf(action)}
@@ -115,11 +127,12 @@ export const OnBar = ({
       data-bar-action={action.id}
       aria-disabled={waiting ? true : undefined}
       {...(action.onPhone === true ? { phone: 'touch' as const } : {})}
-      {...(action.kind === 'press' ? { onClick: action.onPress } : {})}
+      onClick={onClick}
       className={cn(
         FINGER_PRESS,
+        WAITS,
         opens && OPEN_PRESSED,
-        action.onPhone === true ? 'max-phone:flex-1' : 'max-phone:hidden',
+        action.onPhone === true && 'max-phone:flex-1',
       )}
     >
       {action.label}
@@ -240,7 +253,7 @@ export const BarMore = ({
             data-bar-more=""
             data-picking={picking?.id}
             aria-disabled={waiting ? true : undefined}
-            className={FINGER_ICON}
+            className={cn(FINGER_ICON, WAITS, 'max-phone:size-touch')}
           />
         }
       >

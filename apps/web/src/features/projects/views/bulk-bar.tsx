@@ -29,14 +29,14 @@ import { assignableMembers } from '../parts/person-picker';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
+import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { isContainer, statusOfKey } from '../project-work';
-import { useBulkChange } from './bulk-changes';
+import type { ChangeChosen } from './bulk-changes';
 import { BulkMove } from './bulk-move';
 import { assigneeStep, priorityStep, statusStep, type BulkStep } from './bulk-steps';
+import type { ChosenChanges } from './chosen-changes';
 import type { ProjectWork, WorkActions } from './project-views';
-
-type Bulk = ReturnType<typeof useBulkChange>;
 
 /** Runs `choose` for a key that names one of a menu's choices, as the menu shows beside each; says whether it did. */
 const chosenByKey =
@@ -51,7 +51,7 @@ const chosenByKey =
 const useStatusAction = (
   work: ProjectWork,
   items: readonly SnapshotItem[],
-  bulk: Bulk,
+  bulk: ChangeChosen,
 ): BarAction => {
   const { t } = useI18n();
   const setStatus = (status: ProjectStatus): void => {
@@ -96,7 +96,7 @@ const useStatusAction = (
 const useAssigneeAction = (
   work: ProjectWork,
   items: readonly SnapshotItem[],
-  bulk: Bulk,
+  bulk: ChangeChosen,
 ): BarAction => {
   const { t } = useI18n();
   const { user } = useSession();
@@ -107,25 +107,40 @@ const useAssigneeAction = (
     glyph: 'user',
     keeps: true,
     onPhone: true,
-    // The people an item may be given to, as every picker lists them: the person first, then by name (r5 Coord 4).
-    entries: assignableMembers(work.members, user.id).map((member) => (
-      <WorkMenuChoice
-        key={member.user.id}
-        checked={items.every((item) => item.assigneeId === member.user.id)}
-        mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
-        onSelect={() => {
-          void bulk(items, assigneeStep(member.user.id), (count) =>
-            t('projects.bulk.assigned', { count, name: member.user.displayName }),
-          );
-        }}
-      >
-        {member.user.displayName}
-      </WorkMenuChoice>
-    )),
+    // As every picker lists them: Nobody, then the people an item may be given to, the person first, then by name (r5 Coord 4).
+    entries: (
+      <>
+        <WorkMenuChoice
+          checked={items.every((item) => item.assigneeId === null)}
+          mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
+          onSelect={() => {
+            void bulk(items, assigneeStep(null), (count) =>
+              t('projects.bulk.unassigned', { count }),
+            );
+          }}
+        >
+          {t('projects.items.nobody')}
+        </WorkMenuChoice>
+        {assignableMembers(work.members, user.id).map((member) => (
+          <WorkMenuChoice
+            key={member.user.id}
+            checked={items.every((item) => item.assigneeId === member.user.id)}
+            mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
+            onSelect={() => {
+              void bulk(items, assigneeStep(member.user.id), (count) =>
+                t('projects.bulk.assigned', { count, name: member.user.displayName }),
+              );
+            }}
+          >
+            {member.user.displayName}
+          </WorkMenuChoice>
+        ))}
+      </>
+    ),
   };
 };
 
-const usePriorityAction = (items: readonly SnapshotItem[], bulk: Bulk): BarAction => {
+const usePriorityAction = (items: readonly SnapshotItem[], bulk: ChangeChosen): BarAction => {
   const { t } = useI18n();
   const setPriority = (priority: WorkItemPriority): void => {
     void bulk(items, priorityStep(priority), (count) =>
@@ -166,7 +181,7 @@ const usePriorityAction = (items: readonly SnapshotItem[], bulk: Bulk): BarActio
   };
 };
 
-const useDueAction = (items: readonly SnapshotItem[], bulk: Bulk): BarAction => {
+const useDueAction = (items: readonly SnapshotItem[], bulk: ChangeChosen): BarAction => {
   const { t, locale } = useI18n();
   const setDue = (day: string | null): void => {
     void bulk(
@@ -201,33 +216,35 @@ export const BulkBar = ({
   work,
   actions,
   selected,
+  chosen: { items, change, remove: removeAll, waiting, failure },
   sort,
   onClear,
-  onDelete,
   above,
+  beside,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly selected: ReadonlySet<string>;
+  /** The chosen items, and what is done to them (`chosen-changes.ts`). */
+  readonly chosen: ChosenChanges;
   /** The view's sort, for the order a move keeps (`BulkMove`). */
   readonly sort: TreeSort;
   readonly onClear: () => void;
-  readonly onDelete: () => void;
   /** Over the List's totals, by their height (`SelectionBar`). */
   readonly above?: number | undefined;
+  /** Whether the item panel is open over the page (`SelectionBar`). */
+  readonly beside: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const items = (work.allItems ?? work.items).filter((item) => selected.has(item.id));
-  const bulk = useBulkChange(work, actions);
   const canDelete = useCanDelete();
   // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
   const mayDelete = items.every(
     (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
   );
-  const status = useStatusAction(work, items, bulk);
-  const assignee = useAssigneeAction(work, items, bulk);
-  const priority = usePriorityAction(items, bulk);
-  const due = useDueAction(items, bulk);
+  const status = useStatusAction(work, items, change);
+  const assignee = useAssigneeAction(work, items, change);
+  const priority = usePriorityAction(items, change);
+  const due = useDueAction(items, change);
   const move: BarAction = {
     kind: 'picker',
     id: 'move',
@@ -239,7 +256,7 @@ export const BulkBar = ({
         actions={actions}
         selected={selected}
         sort={sort}
-        bulk={bulk}
+        change={change}
         trigger={trigger}
         from={from}
       />
@@ -251,14 +268,17 @@ export const BulkBar = ({
     label: t('projects.list.delete'),
     glyph: 'trash',
     danger: true,
-    onPress: onDelete,
+    onPress: removeAll,
   };
   return (
     <SelectionBar
       count={selected.size}
       label={t('projects.list.bulk')}
       onClear={onClear}
+      waiting={waiting}
+      failure={failure}
       above={above}
+      beside={beside}
       actions={[
         status,
         assignee,

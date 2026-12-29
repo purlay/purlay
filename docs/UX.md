@@ -2332,13 +2332,15 @@ none); a column's Add makes an item of its priority; hidden columns are kept by 
 `medium`, `low`, `none`). Then the project's single-select fields: a column
 per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
 option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
-Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
-and what it refused, with one Undo. **Many items go together** (D-511), five hundred in a request: every row is as asked at once, one
+Choosing rows opens the **bulk bar** (status, assignee or Nobody, due date, priority, move, delete), which says what it changed
+and what it refused, with one Undo. A change made to all of them leaves them chosen for the next; one that some were left out of,
+a delete too, lets the changed ones go and keeps those left chosen, with Retry. While it runs the bar's buttons are faint and do nothing. **Many items go together** (D-511), five hundred in a request: every row is as asked at once, one
 that was refused goes back and is named with why, those of one reason together, and past five hundred the toast says how far it is.
 An item somebody else changed meanwhile keeps what they wrote where it is the same field, and is named; so it does in an Undo, which
 puts back the rest. An item refused over open work also keeps its line under the row, or on its card, with the way to the blocker and
 Finish anyway, as after a change of it alone; where it is the only one left out the toast offers the same, before Undo. The row at the
-top of the view stays where it is as such lines come and go above it. The toast alone is announced. A lost connection is said once, naming the items nobody knows of, and leaving the page asks first while a run is out.
+top of the view stays where it is as such lines come and go above it. The toast alone is announced. A lost connection is said once, naming the items nobody knows of, and so is a server that failed,
+in words of its own; leaving the page asks first while a run is out.
 **A delete is not asked about** (D-508): from a row's or a card's menu, the bar, the panel or the
 palette the item goes to the trash at once, and the toast names it, says how many went with it and has Undo, which brings all of
 it back. **The trash** of a project is behind the project's ⋯, that of the items with no project behind the button at its head
@@ -2347,7 +2349,8 @@ it back. **The trash** of a project is behind the project's ⋯, that of the ite
 the person does not have is not drawn, and a line says who has it. A row that leaves gives its focus to the same act of the next row, else the one before,
 else the page's title. An item opened by its link while it is in the trash is said to be there, with Restore or the way to it. At a desk the bar fits its list at every width (D-502): what has no room goes into its ⋯ from the
 end (Delete, Move, Due date; on My work Move to, Due date; Priority only in the narrowest list, for a finger or with a hundred
-rows chosen), Status, Assignee, Mark done and Clear never, and the toasts go under what it opens, their time standing still until it closes. The command palette or the
+rows chosen), Status, Assignee and Mark done last of all, Clear never, and the toasts go under what it opens, their time standing still until it closes.
+With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
@@ -2421,5 +2424,5 @@ with its one action.
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's hides Due date and Move) and the toasts come down from the top while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's has Priority, Due date, Move and Delete in its ⋯) and the toasts come down from the top while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

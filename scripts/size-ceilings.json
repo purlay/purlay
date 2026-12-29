@@ -1024,8 +1024,7 @@
     },
     "apps/web/src/features/projects/parts/day-picker.tsx": {
       "lines": [550],
-      "functions": [390],
-      "complexity": [21]
+      "functions": [390]
     },
     "apps/web/src/features/projects/parts/label-picker.tsx": {
       "functions": [300]

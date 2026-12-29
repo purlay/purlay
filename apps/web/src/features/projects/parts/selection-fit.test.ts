@@ -22,6 +22,8 @@ const shown = (m: SelectionMeasures): unknown => {
   return { folded: [...folded], counted };
 };
 
+const ALL_FOLDED = ['delete', 'move', 'due', 'assignee', 'status'];
+
 describe('how the bar for chosen rows fits its list (#2520)', () => {
   test('to the pixel everything stays on it, and a pixel less folds the last action', () => {
     // 80 + (500 + 16) + 10 + 30 + 12 = 648
@@ -31,9 +33,18 @@ describe('how the bar for chosen rows fits its list (#2520)', () => {
     expect(shown(measures(578))).toEqual({ folded: ['delete'], counted: true });
   });
 
-  test('the rest leave from the end, and what it keeps stays however narrow it is', () => {
+  test('the rest leave from the end, what it keeps last, and then the count: ⋯ and Clear are always there', () => {
     expect(shown(measures(577))).toEqual({ folded: ['delete', 'move'], counted: true });
-    expect(shown(measures(10))).toEqual({ folded: ['delete', 'move', 'due'], counted: true });
+    // The two it keeps, with ⋯: 80 + (200 + 30 + 8) + 40 + 12 = 370
+    expect(shown(measures(370))).toEqual({ folded: ['delete', 'move', 'due'], counted: true });
+    expect(shown(measures(369))).toEqual({
+      folded: ['delete', 'move', 'due', 'assignee'],
+      counted: true,
+    });
+    // ⋯ alone, with the count: 80 + 30 + 40 + 12 = 162
+    expect(shown(measures(162))).toEqual({ folded: ALL_FOLDED, counted: true });
+    expect(shown(measures(161))).toEqual({ folded: ALL_FOLDED, counted: false });
+    expect(shown(measures(10))).toEqual({ folded: ALL_FOLDED, counted: false });
   });
 
   test('with something that could not be changed, the count gives way to it once every action that may leave has', () => {
@@ -48,10 +59,19 @@ describe('how the bar for chosen rows fits its list (#2520)', () => {
     });
   });
 
+  test('what could not be changed is the very last to go, after every action', () => {
+    // ⋯ and what could not be changed: 30 + 200 + 40 + 12 = 282
+    const fits = measures(282, { failure: 200 });
+    expect(shown(fits)).toEqual({ folded: ALL_FOLDED, counted: false });
+    expect(fitSelection(fits).told).toBe(true);
+    expect(fitSelection(measures(281, { failure: 200 })).told).toBe(false);
+  });
+
   test('two fits are the same by what they hold', () => {
-    const fit = { folded: new Set(['move']), counted: true };
-    expect(sameFit(fit, { folded: new Set(['move']), counted: true })).toBe(true);
-    expect(sameFit(fit, { folded: new Set(['due']), counted: true })).toBe(false);
-    expect(sameFit(fit, { folded: new Set(['move']), counted: false })).toBe(false);
+    const fit = { folded: new Set(['move']), counted: true, told: true };
+    expect(sameFit(fit, { ...fit, folded: new Set(['move']) })).toBe(true);
+    expect(sameFit(fit, { ...fit, folded: new Set(['due']) })).toBe(false);
+    expect(sameFit(fit, { ...fit, counted: false })).toBe(false);
+    expect(sameFit(fit, { ...fit, told: false })).toBe(false);
   });
 });

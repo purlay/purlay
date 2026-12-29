@@ -9,7 +9,7 @@ import { itemRowBeside } from './list-moves';
 import { useRowHold, type RowHold } from './row-hold';
 import type { ListLines } from './use-list-lines';
 
-export interface ListChoice extends Pick<RowChoice, 'choose' | 'chooseOnly' | 'clear'> {
+export interface ListChoice extends Pick<RowChoice, 'choose' | 'chooseOnly' | 'clear' | 'letGo'> {
   /** The chosen items, by id, kept only while they are still shown. */
   readonly selected: ReadonlySet<string>;
   /** Whether the List is choosing: some row is chosen, by one who may change items. */
@@ -42,7 +42,7 @@ export const useListChoice = ({
   /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
   const shownItemIds = (): string[] =>
     lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
-  const { chosen, choose, extend, chooseOnly, clear } = useRowChoice(() => shownItemIds());
+  const { chosen, choose, extend, chooseOnly, clear, letGo } = useRowChoice(() => shownItemIds());
   // Read through the tree's map of the shown items, so a change of one item does not set apart five thousand ids again.
   const selected = useMemo(
     () => new Set([...chosen].filter((id) => tree.byId.has(id))),
@@ -61,6 +61,7 @@ export const useListChoice = ({
     choose,
     chooseOnly,
     clear,
+    letGo,
     selected,
     choosing,
     // Walked only while something is chosen: a status change at five thousand rows does not pay for the head's box.

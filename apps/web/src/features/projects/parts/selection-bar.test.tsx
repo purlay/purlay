@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { lengthPx } from '@purlay/tokens';
 import { en } from '../../../i18n/catalogue/en';
 import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
@@ -45,6 +46,16 @@ const layOut = (sheet: boolean): void => {
   });
 };
 
+/** Room for the count, Status, “⋯” and Clear, to the pixel. */
+const ROOM_FOR_STATUS = 16 + 80 + 100 + 30 + 10 + 30;
+
+const pageWidth = (width: number): void => {
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: width,
+  });
+};
+
 const setWindowHeight = (height: number): void => {
   Object.defineProperty(document.documentElement, 'clientHeight', {
     configurable: true,
@@ -66,6 +77,8 @@ afterEach(() => {
 interface Mounted {
   readonly toasts: HTMLElement;
   readonly view: ReturnType<typeof render>;
+  /** Opens or closes the item panel. */
+  readonly panel: (isOpen: boolean) => void;
 }
 
 const STATUS: BarAction = {
@@ -85,7 +98,7 @@ const mount = async (
     readonly actions?: readonly BarAction[];
   } = {},
 ): Promise<Mounted> => {
-  const view = render(
+  const drawn = (beside: boolean): React.JSX.Element => (
     <I18nProvider
       ports={{
         storage: memoryStorage(),
@@ -103,16 +116,21 @@ const mount = async (
             onClear={bar.onClear ?? ((): undefined => undefined)}
             failure={bar.failure ?? null}
             waiting={bar.waiting ?? false}
+            beside={beside}
             actions={bar.actions ?? [STATUS]}
           />
         </div>
       </TooltipProvider>
-    </I18nProvider>,
+    </I18nProvider>
   );
+  const view = render(drawn(false));
   await view.findByRole('toolbar', { name: 'Selected items' });
   const toasts = view.container.querySelector<HTMLElement>('[data-work-toasts]');
   if (toasts === null) throw new Error('no toasts stack');
-  return { toasts, view };
+  const panel = (isOpen: boolean): void => {
+    view.rerender(drawn(isOpen));
+  };
+  return { toasts, view, panel };
 };
 
 describe('the chosen rows’ bar', () => {
@@ -224,6 +242,7 @@ describe('the chosen rows’ bar', () => {
       },
       failure: {
         count: 1,
+        words: 'projects.bulk.failedLeft',
         onRetry: () => {
           retried += 1;
         },
@@ -290,8 +309,11 @@ describe('the bar fits its list (#2520)', () => {
     expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
     room.resize(ROOM_FOR_ALL - 1);
     expect(names(view)).toEqual(['Status', 'Priority', 'More', 'Clear selection']);
-    room.resize(120);
+    room.resize(ROOM_FOR_STATUS);
     expect(names(view)).toEqual(['Status', 'More', 'Clear selection']);
+    // As little as the open item panel leaves of a narrow list.
+    room.resize(ROOM_FOR_STATUS - 1);
+    expect(names(view)).toEqual(['More', 'Clear selection']);
     room.resize(ROOM_FOR_ALL);
     expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
   });
@@ -302,19 +324,23 @@ describe('the bar fits its list (#2520)', () => {
     act(() => {
       view.getByRole('button', { name: 'Delete' }).focus();
     });
-    room.resize(120);
+    room.resize(ROOM_FOR_STATUS);
     expectFocusOn(view.getByRole('button', { name: 'More' }));
     room.resize(ROOM_FOR_ALL);
     expectFocusOn(view.getByRole('button', { name: 'Priority' }));
     act(() => {
       view.getByRole('button', { name: 'Clear selection' }).focus();
     });
-    room.resize(120);
+    room.resize(ROOM_FOR_STATUS);
     expectFocusOn(view.getByRole('button', { name: 'Clear selection' }));
   });
 
   test('what could not be changed takes the count’s place where there is no room for both', async () => {
-    const failure = { count: 1, onRetry: (): void => undefined };
+    const failure = {
+      count: 1,
+      words: 'projects.bulk.failedLeft',
+      onRetry: (): void => undefined,
+    } as const;
     room = barRoom(ROOM_FOR_ALL + 200);
     const { view } = await mount({ actions: threeActions().actions, failure });
     const count = view.getByRole('toolbar').querySelector('span');
@@ -371,7 +397,7 @@ describe('the bar fits its list (#2520)', () => {
       await view.findByRole('menu', { name });
     };
     await open('Priority');
-    room.resize(120);
+    room.resize(ROOM_FOR_STATUS);
     expect(view.queryByRole('menu')).toBeNull();
     expectFocusOn(view.getByRole('button', { name: 'More' }));
     await open('More');
@@ -408,5 +434,53 @@ describe('the bar fits its list (#2520)', () => {
       await person().click(button);
       expect(view.queryByRole('menu')).toBeNull();
     }
+  });
+
+  test('beside the open item panel it stands in the middle of what is left of its list, and back in the list’s without it', async () => {
+    // The page's right end is the panel's, and leaves the list room for the count, Status, “⋯” and Clear.
+    pageWidth(lengthPx['size-item-panel'] + ROOM_FOR_STATUS);
+    room = barRoom(1000);
+    const { view, panel } = await mount({ actions: threeActions().actions });
+    const bar = view.getByRole('toolbar');
+    panel(true);
+    expect(bar.style.left).toBe(`${String(ROOM_FOR_STATUS / 2)}px`);
+    expect(names(view)).toEqual(['Status', 'More', 'Clear selection']);
+    expect(bar.className).toContain('z-sticky');
+    panel(false);
+    expect(bar.style.left).toBe('');
+    expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
+    expect(bar.className).toContain('z-popover');
+  });
+
+  test('where the panel leaves nothing of the list it stays as it was, under the panel', async () => {
+    pageWidth(lengthPx['size-item-panel']);
+    room = barRoom(1000);
+    const { view, panel } = await mount({ actions: threeActions().actions });
+    panel(true);
+    expect(view.getByRole('toolbar').style.left).toBe('');
+    expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
+  });
+
+  test('it does not come under the mouse that opened the panel: it goes beside it once the mouse has moved', async () => {
+    pageWidth(lengthPx['size-item-panel'] + ROOM_FOR_STATUS);
+    room = barRoom(1000);
+    const { view, panel } = await mount({ actions: threeActions().actions });
+    const bar = view.getByRole('toolbar');
+    // With no layout, the strip the bar stands in is the page's first point.
+    fireEvent.pointerDown(document.body, { clientX: 0, clientY: 0, pointerType: 'mouse' });
+    panel(true);
+    expect(bar.style.left).toBe('');
+    fireEvent.pointerMove(document.body, { clientX: 5, clientY: 5, pointerType: 'mouse' });
+    expect(bar.style.left).toBe(`${String(ROOM_FOR_STATUS / 2)}px`);
+  });
+
+  test('while a change runs a press does nothing, and it is drawn as waiting', async () => {
+    room = barRoom(ROOM_FOR_ALL);
+    const { actions, done } = threeActions();
+    const { view } = await mount({ actions, waiting: true });
+    const button = view.getByRole('button', { name: 'Delete' });
+    expect(button.className).toContain('aria-disabled:text-disabled-ink');
+    await person().click(button);
+    expect(done).toEqual([]);
   });
 });

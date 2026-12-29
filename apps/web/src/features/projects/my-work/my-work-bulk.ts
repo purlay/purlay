@@ -25,11 +25,13 @@ import { useWorkspace } from '../../shell/workspace';
 import { shortDay } from '../health-words';
 import { sendChanges } from '../many-changes';
 import { isContainer } from '../project-work';
+import type { Undone } from '../parts/chosen-run';
 import { useProjectsApi } from '../projects-api';
 import { useWorkToast } from '../parts/work-toast';
 import {
   leftOutReason,
   nextRunTag,
+  noneWords,
   useDescribeRunFailure,
   useNotDone,
   useRunOfMany,
@@ -38,10 +40,10 @@ import { SECTION_KEYS, sectionOf, sectionsOf, type SectionKey } from './model';
 import type { MyWorkMoves, MyWorkRead, RowProject } from './my-work-data';
 
 export interface MyWorkBulk {
-  /** Each resolves with the ids that could not be changed: what the bar keeps chosen for Retry. */
-  readonly markDone: (items: readonly WorkItem[]) => Promise<readonly string[]>;
-  readonly setDue: (items: readonly WorkItem[], day: string | null) => Promise<readonly string[]>;
-  readonly move: (items: readonly WorkItem[], to: SectionKey) => Promise<readonly string[]>;
+  /** Each resolves with the items that could not be changed: what the bar keeps chosen for Retry. */
+  readonly markDone: (items: readonly WorkItem[]) => Promise<Undone>;
+  readonly setDue: (items: readonly WorkItem[], day: string | null) => Promise<Undone>;
+  readonly move: (items: readonly WorkItem[], to: SectionKey) => Promise<Undone>;
 }
 
 interface Naming {
@@ -78,7 +80,13 @@ interface NotKept {
   readonly unsure: readonly WorkItem[];
   /** What stopped it, in words. */
   readonly stopped: string;
+  readonly stoppedBy: unknown;
 }
+
+/** Nothing stopped it. */
+const TO_THE_END = { left: [], unsure: [], stopped: '', stoppedBy: null } as const;
+
+const ALL_DONE: Undone = { ids: [], unsure: false };
 
 const itemsOf = ({ refused, left, unsure }: NotKept): readonly WorkItem[] => [
   ...refused.map(({ item }) => item),
@@ -86,19 +94,25 @@ const itemsOf = ({ refused, left, unsure }: NotKept): readonly WorkItem[] => [
   ...unsure,
 ];
 
+const undoneOf = (notKept: NotKept): Undone => ({
+  ids: itemsOf(notKept).map((item) => item.id),
+  unsure: notKept.unsure.length > 0,
+});
+
 /** Sends changes of items together, and sorts them by what became of each. */
 const useSend = (
   naming: React.RefObject<Naming>,
 ): ((
   asked: readonly Asked[],
   tag: string,
+  doing: 'change' | 'undo',
 ) => Promise<
   NotKept & {
     readonly done: readonly { readonly asked: Asked; readonly updatedAt: string }[];
     /** Those that were so already. */
     readonly already: readonly WorkItem[];
     readonly here: boolean;
-    readonly quiet: () => void;
+    readonly wasSaid: boolean;
   }
 >) => {
   const api = useProjectsApi();
@@ -107,9 +121,9 @@ const useSend = (
   const { t } = useI18n();
   const describe = useDescribeRunFailure();
   const run = useRunOfMany();
-  return async (asked, tag) => {
+  return async (asked, tag, doing) => {
     const here = whilePersonHere();
-    const { end: ends, quiet } = await run(
+    const { end: ends, wasSaid } = await run(
       (onProgress) =>
         sendChanges(
           api,
@@ -123,7 +137,7 @@ const useSend = (
           })),
           { here, onProgress },
         ),
-      { total: asked.length, tag, doing: 'change' },
+      { total: asked.length, tag, doing },
     );
     const done: { asked: Asked; updatedAt: string }[] = [];
     const already: WorkItem[] = [];
@@ -155,7 +169,7 @@ const useSend = (
     // read under the same key would hold the bar's next change until it came.
     if (here()) void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
     const stopped = left.length + unsure.length === 0 ? '' : describe(stoppedBy);
-    return { done, already, refused, left, unsure, stopped, here: here(), quiet };
+    return { done, already, refused, left, unsure, stopped, stoppedBy, here: here(), wasSaid };
   };
 };
 
@@ -195,13 +209,13 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
 
   /** The toast's second part, of the items not changed or not put back. */
   const detailOf = useCallback(
-    (doing: 'change' | 'undo', { refused, left, unsure, stopped }: NotKept) => {
+    (doing: 'change' | 'undo', { refused, left, unsure, ...stop }: NotKept) => {
       const { name } = latest.current;
       return notDoneWords(doing, {
         refused: refused.map(({ item, reason }) => ({ key: name(item), reason })),
         left: left.map(name),
         unsure: unsure.map(name),
-        stopped,
+        ...stop,
       });
     },
     [notDoneWords],
@@ -210,19 +224,20 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   /** Puts back what a run kept, each guarded by the time the run left it at; what could not be put back is named. */
   const undoChanges = useCallback(
     async (kept: readonly Kept[], tag: string): Promise<void> => {
-      const end = await sending.current(kept, tag);
+      const end = await sending.current(kept, tag, 'undo');
+      const back = end.done.length + end.already.length;
       if (itemsOf(end).length === 0) {
-        end.quiet();
+        if (end.wasSaid)
+          show({ tag, glyph: 'check', message: t('projects.bulk.undone', { count: back }) });
         return;
       }
-      const back = end.done.length + end.already.length;
       show({
         tag,
         tone: 'error',
         message:
           back > 0
             ? t('projects.bulk.undone', { count: back })
-            : t(end.unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.bulk.noneUndone'),
+            : t(noneWords('undo', { isUnsure: end.unsure.length > 0, failure: end.stoppedBy })),
         ...detailOf('undo', end),
       });
     },
@@ -256,7 +271,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           show({
             tag,
             tone: 'error',
-            message: t(unsure ? 'projects.trash.noneKnown' : 'projects.bulk.noneChanged'),
+            message: t(noneWords('change', { isUnsure: unsure, failure: notKept.stoppedBy })),
             ...detail,
           });
         return;
@@ -301,6 +316,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           return [{ item, guard, request: to.request, state: to.state }];
         }),
         tag,
+        'change',
       );
       const times = new Map(end.done.map(({ asked, updatedAt }) => [asked.item.id, updatedAt]));
       const notKept = new Map(itemsOf(end).map((item) => [item.id, item]));
@@ -332,7 +348,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   );
 
   const markDone = useCallback(
-    async (items: readonly WorkItem[]): Promise<readonly string[]> => {
+    async (items: readonly WorkItem[]): Promise<Undone> => {
       const tag = nextRunTag('bulk');
       // A project not read yet has not said its done status: the item is not finished by a bare state (as its row's Mark done
       // is not offered then).
@@ -372,13 +388,13 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           t('projects.mine.bulk.doneSome', { done, count, failed: left }),
         undo: () => void undoChanges(kept, tag),
       });
-      return itemsOf(notKept).map((item) => item.id);
+      return undoneOf(notKept);
     },
     [changeAll, say, t, undoChanges],
   );
 
   const setDue = useCallback(
-    async (items: readonly WorkItem[], day: string | null): Promise<readonly string[]> => {
+    async (items: readonly WorkItem[], day: string | null): Promise<Undone> => {
       const tag = nextRunTag('bulk');
       const changing = items.filter((item) => item.dueOn !== day);
       // A due date before the item's start is refused by the server: said with its reason, never sent.
@@ -390,7 +406,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       const sent = changing.filter((item) => !startsAfter(item));
       if (sent.length === 0 && refused.length === 0) {
         show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
-        return [];
+        return ALL_DONE;
       }
       const { kept, ...end } = await changeAll(sent, tag, (item) => ({
         request: { dueOn: day },
@@ -411,21 +427,21 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           t('projects.mine.bulk.datedSome', { done, count, failed: left }),
         undo: () => void undoChanges(kept, tag),
       });
-      return itemsOf(notKept).map((item) => item.id);
+      return undoneOf(notKept);
     },
     [changeAll, say, show, t, locale, undoChanges],
   );
 
   const { moveMany } = moves;
   const move = useCallback(
-    async (items: readonly WorkItem[], to: SectionKey): Promise<readonly string[]> => {
+    async (items: readonly WorkItem[], to: SectionKey): Promise<Undone> => {
       const tag = nextRunTag('bulk');
       const before = client.getQueryData<MyWorkRead>(key);
-      if (before === undefined) return [];
+      if (before === undefined) return ALL_DONE;
       const moving = items.filter((item) => sectionOf(before, item.id) !== to);
       if (moving.length === 0) {
         show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
-        return [];
+        return ALL_DONE;
       }
       const { moved, failed } = await moveMany(
         moving.map((item) => ({ itemId: item.id, section: to })),
@@ -438,7 +454,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       say({
         tag,
         done: moved.length,
-        notKept: { refused: failedItems, left: [], unsure: [], stopped: '' },
+        notKept: { ...TO_THE_END, refused: failedItems },
         all: (count) => t('projects.mine.bulk.moved', { count, section: words }),
         some: (done, count, left) =>
           t('projects.mine.bulk.movedSome', { done, count, failed: left, section: words }),
@@ -463,19 +479,17 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
                   ? t('projects.bulk.noneUndone')
                   : t('projects.bulk.undone', { count: putBack.length }),
               ...detailOf('undo', {
+                ...TO_THE_END,
                 refused: before.items.flatMap((item) => {
                   const reason = reasons.get(item.id);
                   return reason === undefined ? [] : [{ item, reason }];
                 }),
-                left: [],
-                unsure: [],
-                stopped: '',
               }),
             });
           });
         },
       });
-      return failed.map((each) => each.itemId);
+      return { ids: failed.map((each) => each.itemId), unsure: false };
     },
     [client, key, moveMany, say, show, t, describe, detailOf],
   );

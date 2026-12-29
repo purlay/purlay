@@ -4,13 +4,14 @@
  * painted at once and put back, said, when the server refuses it. The device's switch is
  * `push/push.test.tsx`'s.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import type { Channel, NotificationLevel, SetDeepWorkRequest } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { storageChanged } from '../../../testing/fakes';
@@ -21,6 +22,8 @@ import { Toaster } from '../../../ui/toast';
 import { ME } from '../../../testing/fixtures';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 /** What `within` answers: the queries, bound to one part of the page. */
 type Scope = BoundFunctions<typeof queries>;

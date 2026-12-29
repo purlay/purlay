@@ -288,3 +288,5 @@ export const cardBodyClasses = 'flex flex-col gap-3 px-6 py-5 max-narrow:px-4';
 export const cardNoteClasses = 'px-6 py-5 text-body text-ink-muted max-narrow:px-4';
 export const cardRowClasses = 'flex items-center gap-3 px-6 py-5 max-narrow:px-4';
 export const cardPlainClasses = 'px-6 py-5 max-narrow:px-4';
+/** The notice of a form's begun words, under the card's first field. */
+export const cardNoticeClasses = 'mx-6 mb-5 max-narrow:mx-4';

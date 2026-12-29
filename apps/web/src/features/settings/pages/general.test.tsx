@@ -3,7 +3,7 @@
  * name changed everywhere in the tab at once, the address said, copied and kept, and a refusal that
  * keeps what was typed.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import type { MeResponse, UserRole } from '@purlay/types';
@@ -11,6 +11,7 @@ import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
+import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { WHEN, WORKSPACE, aSession, aSignedInApi } from '../../../testing/fixtures';
@@ -20,6 +21,8 @@ import { Toaster } from '../../../ui/toast';
 import { ContentPortsContext, type ContentPorts } from '../../content/content-ports';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 /** What `within` answers: the queries, bound to one part of the page. */
 type Scope = BoundFunctions<typeof queries>;
@@ -453,7 +456,7 @@ describe('general', () => {
     view.unmount();
   });
 
-  test('left without saving, nothing is asked; come back to, it starts from the name as it is', async () => {
+  test('left without saving, nothing is asked; come back to, the words are there and the name is as it was', async () => {
     let calls = 0;
     const view = await openPage({
       renameWorkspace: () => {
@@ -467,7 +470,9 @@ describe('general', () => {
     expect(calls).toBe(0);
     await person().click(view.getByRole('link', { name: 'General' }));
     await view.findByRole('heading', { level: 1, name: 'General' });
-    expect(field(view).value).toBe(WORKSPACE.name);
+    expect(calls).toBe(0);
+    expect(field(view).value).toBe(`${WORKSPACE.name} half typed`);
+    expect(main(view).getByText('The draft you closed is back')).toBeDefined();
     view.unmount();
   });
 

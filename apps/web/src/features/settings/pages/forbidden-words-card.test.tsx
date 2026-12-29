@@ -1,11 +1,12 @@
 /** The words a workspace does not allow (D-480), on General: who is shown them, what is sent, and what each answer says. */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import type { ChangeForbiddenWordsRequest, UserRole } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { WORKSPACE, aSession, aSignedInApi } from '../../../testing/fixtures';
@@ -13,6 +14,8 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 type View = Awaited<ReturnType<typeof renderApp>>;
 

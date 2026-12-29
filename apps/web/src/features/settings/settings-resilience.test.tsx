@@ -1,11 +1,12 @@
 /** Regression checks for delayed and failed writes across Settings. */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { QuietHoursSetting } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { keys } from '../../data/keys';
 import { ApiError } from '../../data/errors';
+import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { aSession, aSignedInApi, IDS, someMembers, WHEN } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
@@ -13,6 +14,8 @@ import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 const pending = <T,>(): {
   readonly promise: Promise<T>;
@@ -74,12 +77,14 @@ describe('settings request recovery', () => {
           ? Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'no'))
           : Promise.resolve(quiet),
     });
-    const card = within(view.getByRole('region', { name: 'Quiet hours' }));
-    expect(card.getByRole('alert').textContent).toContain('Quiet hours could not be loaded.');
+    const card = (): HTMLElement => view.getByRole('region', { name: 'Quiet hours' });
+    expect(within(card()).getByRole('alert').textContent).toContain(
+      'Quiet hours could not be loaded.',
+    );
     failed = false;
-    await person().click(card.getByRole('button', { name: 'Retry' }));
+    await person().click(within(card()).getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(card.getByLabelText<HTMLInputElement>('From').value).toBe('19:00');
+    expect(within(card()).getByLabelText<HTMLInputElement>('From').value).toBe('19:00');
   });
 
   test('an incomplete quiet-hours time cannot silently save the previous time', async () => {

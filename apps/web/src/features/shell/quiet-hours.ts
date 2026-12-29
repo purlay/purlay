@@ -14,13 +14,17 @@ import { RealtimePortsContext } from '../../realtime/realtime-provider';
 import { browserSchedule } from '../../lib/schedule';
 import { systemClock } from '../../system-clock';
 
-/** The person's quiet hours as the server keeps them: read once, and set again by whoever saves them. */
-export const useQuietHoursSetting = (): UseQueryResult<QuietHoursSetting> => {
+/**
+ * The person's quiet hours as the server keeps them: read once, and set again by whoever saves them. `anew` reads them again as
+ * its screen opens: another tab may have saved others, and nothing tells of it.
+ */
+export const useQuietHoursSetting = ({ anew = false } = {}): UseQueryResult<QuietHoursSetting> => {
   const api = useApi();
   return useQuery({
     queryKey: keys.quietHours,
     queryFn: async ({ signal }) => await api.quietHours(signal),
     staleTime: Infinity,
+    ...(anew ? { refetchOnMount: 'always' } : {}),
   });
 };
 

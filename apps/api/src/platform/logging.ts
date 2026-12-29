@@ -147,7 +147,12 @@ export interface RequestScope {
    */
   sessionId?: string;
   /** Immutable session origin read by native authentication; company authority itself is rechecked by SQL. */
-  companySession?: { readonly userId: string; readonly workspaceId: string };
+  companySession?: {
+    readonly userId: string;
+    readonly workspaceId: string;
+    /** The directory the session came through, `null` for none; left out where it was not read, and then both are asked. */
+    readonly directoryId?: string | null | undefined;
+  };
   /** Explicit native-session authority for governed content. Missing authority never admits an epoch above zero. */
   workspaceAccess?: (executor: Executor, userId: string, workspaceId: string) => Promise<void>;
   /** Collected only for an explicit foreground hint; HTTP runs these after a successful response. */

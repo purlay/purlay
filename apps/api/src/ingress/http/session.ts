@@ -32,15 +32,14 @@ export const requireSession = async (
   request: Request,
   reach: SessionReach = 'everything',
 ): Promise<RequestSession> => {
-  const { userId, sessionId, companyWorkspaceId } = await requireSessionFromHeaders(
-    auth,
-    request.headers,
-    reach,
-  );
+  const { userId, sessionId, companyWorkspaceId, companyDirectoryId } =
+    await requireSessionFromHeaders(auth, request.headers, reach);
   // What the trail names as who acted, for whatever this request goes on to do (D-116).
   noteSession(
     sessionId,
-    companyWorkspaceId === undefined ? undefined : { userId, workspaceId: companyWorkspaceId },
+    companyWorkspaceId === undefined
+      ? undefined
+      : { userId, workspaceId: companyWorkspaceId, directoryId: companyDirectoryId },
   );
   return { userId, sessionId, ...(companyWorkspaceId === undefined ? {} : { companyWorkspaceId }) };
 };

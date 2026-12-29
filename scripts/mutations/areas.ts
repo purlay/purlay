@@ -101,6 +101,10 @@ export const AREAS = [
   { name: 'api-modules-workers', prefixes: ['apps/api/src/modules/workers/'] },
   { name: 'api-modules-workspaces', prefixes: ['apps/api/src/modules/workspaces/'] },
   { name: 'api-platform', prefixes: ['apps/api/src/platform/'] },
+  {
+    name: 'api-platform-company-session',
+    prefixes: ['apps/api/src/platform/company-session.ts'],
+  },
   { name: 'api-realtime', prefixes: ['apps/api/src/realtime/', 'apps/api/src/system/'] },
   { name: 'api-testing', prefixes: ['apps/api/src/testing/workspace-delivery-'] },
   {

@@ -24,10 +24,11 @@ interface PlanNode {
 
 const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesOf)];
 
-/** Every node that ran of every statement `read` asks, each explained as it was sent, with the same parameters. */
+/** Every node that ran of every statement `read` asks, or of those `held` keeps by their text, each explained as it was sent, with the same parameters. */
 const nodesRunBy = async (
   db: Executor,
   read: (watched: Executor) => Promise<unknown>,
+  held: (text: string) => boolean = () => true,
 ): Promise<PlanNode[]> => {
   const executor = db.getExecutor();
   // A nested expression is transformed as a statement is, so only one whose result came back was sent (`statement-counter.ts`).
@@ -48,7 +49,7 @@ const nodesRunBy = async (
     }),
   );
   const nodes: PlanNode[] = [];
-  for (const statement of statements) {
+  for (const statement of statements.filter(({ sql }) => held(sql))) {
     const { rows } = await db.executeQuery<{ 'QUERY PLAN': readonly { Plan: PlanNode }[] }>({
       ...statement,
       sql: `explain (analyze, format json) ${statement.sql}`,
@@ -72,13 +73,17 @@ export const stepIsBounded = async (
   return step['Node Type'] === 'Limit';
 };
 
-/** The most rows any one node of what `read` asks came to, those it kept and those it threw away, over all its loops. */
+/**
+ * The most rows any one node of what `read` asks came to, those it kept and those it threw away, over all its loops; of the
+ * statements `held` keeps, where the read asks others that are not the test's.
+ */
 export const mostRowsReadByANode = async (
   db: Executor,
   read: (watched: Executor) => Promise<unknown>,
+  held?: (text: string) => boolean,
 ): Promise<number> =>
   Math.max(
-    ...(await nodesRunBy(db, read)).map(
+    ...(await nodesRunBy(db, read, held)).map(
       (node) =>
         (node['Actual Rows'] +
           (node['Rows Removed by Filter'] ?? 0) +

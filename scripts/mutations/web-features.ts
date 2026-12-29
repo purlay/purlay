@@ -189,6 +189,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/administration/workspaces.test.tsx'],
   },
   {
+    id: 'convert-tried-again-as-another',
+    why: 'an idea’s convert whose answer was lost is sent again under a new id and makes the work twice (#2483)',
+    file: 'apps/web/src/features/projects/ideas/convert-dialog.tsx',
+    find: 'convertRequest(begun.id, draft)',
+    replace: 'convertRequest(crypto.randomUUID(), draft)',
+    tests: ['apps/web/src/features/projects/ideas/convert-dialog.test.tsx'],
+  },
+  {
     id: 'copy-field-throws-without-clipboard',
     why: 'on a setup screen served over plain http, pressing Copy throws out of the click handler instead of leaving the button as it was',
     file: 'apps/web/src/features/setup/parts.tsx',
@@ -603,8 +611,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'edit-project-saves-over-somebody-else',
     why: 'what somebody else saved while the form was open is saved over without a word (#2483)',
     file: 'apps/web/src/features/projects/edit-project-form.ts',
-    find: '      if (unsaid.length > 0) throw',
-    replace: '      if (unsaid.length > 9) throw',
+    find: '      if (sending.unsaid.some(asked)) throw',
+    replace: '      if (sending.unsaid.length > 9) throw',
     tests: ['apps/web/src/features/projects/edit-project-dialog.test.tsx'],
   },
   {

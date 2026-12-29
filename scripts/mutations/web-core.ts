@@ -35,6 +35,22 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/modules/registry.test.tsx'],
   },
   {
+    id: 'begun-draft-late-words-lost',
+    why: 'words written while the thing before them was being made are gone from the next opening (#2483)',
+    file: 'apps/web/src/data/use-begun-draft.ts',
+    find: 'if (kept !== undefined) keep(rest(kept));',
+    replace: 'words.drop(userId, about);',
+    tests: ['apps/web/src/data/use-begun-draft.test.tsx'],
+  },
+  {
+    id: 'begun-draft-next-one-under-the-old-id',
+    why: 'words written since the press are sent under the id already made, answered with it, and lost (#2483)',
+    file: 'apps/web/src/data/use-begun-draft.ts',
+    find: '                  id: nextId,',
+    replace: '                  id,',
+    tests: ['apps/web/src/data/use-begun-draft.test.tsx'],
+  },
+  {
     id: 'begun-form-calls-its-own-save-news',
     why: 'a person’s own save, on its way or answered, is said to them as changed meanwhile (#2483)',
     file: 'apps/web/src/data/use-begun-form.ts',

@@ -913,11 +913,10 @@
     "apps/web/src/features/projects/ideas/convert-dialog.tsx": {
       "lines": [1000],
       "functions": [360],
-      "complexity": [57]
+      "complexity": [45]
     },
     "apps/web/src/features/projects/ideas/idea-capture.tsx": {
-      "functions": [280],
-      "complexity": [22]
+      "functions": [220]
     },
     "apps/web/src/features/projects/ideas/idea-decision.tsx": {
       "functions": [310],
@@ -998,7 +997,7 @@
     "apps/web/src/features/projects/new-project-dialog.tsx": {
       "lines": [525],
       "functions": [280],
-      "complexity": [43]
+      "complexity": [36]
     },
     "apps/web/src/features/projects/optimistic-change.ts": {
       "complexity": [30],
@@ -1101,7 +1100,7 @@
       "complexity": [32]
     },
     "apps/web/src/features/projects/views/new-view.tsx": {
-      "functions": [175]
+      "functions": [170]
     },
     "apps/web/src/features/projects/views/stage-cell.tsx": {
       "functions": [175],

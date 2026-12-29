@@ -6,7 +6,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Uuid } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import type { ProjectsTx } from './schema';
+import type { ProjectsDb, ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
 
 export const projectNotFound = (): AppError =>
@@ -39,4 +39,20 @@ export const holdProjectInUse = async (
   if (project === undefined) throw projectNotFound();
   if (project.archived_at !== null) throw projectArchived();
   return project;
+};
+
+/** The project of this workspace, archived or not; another's is as absent as one that is not. */
+export const requireProject = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<void> => {
+  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
+  const project = await executor
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirst();
+  if (project === undefined) throw projectNotFound();
 };

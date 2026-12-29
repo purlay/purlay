@@ -15,20 +15,15 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
-  FIELDS_PER_PROJECT_MAX,
   ITEM_TEMPLATES_PER_PROJECT_MAX,
-  ITEM_TEMPLATE_DEFINITION_MAX_BYTES,
   ITEM_TEMPLATE_NAME_KEY_MAX,
   ItemTemplateDefinition,
   Uuid,
-  WORK_ITEM_DEPTH_MAX,
   fitsInCharacters,
-  itemTemplateDefinitionFault,
   savedViewName,
   savedViewNameKey,
   type CreateItemTemplateRequest,
   type ItemTemplate,
-  type ItemTemplateDefinitionFault,
   type ItemTemplateSummary,
   type ItemTemplates,
   type ReorderItemTemplatesRequest,
@@ -40,12 +35,11 @@ import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
-import { fitTemplate, type FittedDefinition } from './item-template-fit';
-import { groundOf, partsOf } from './item-template-ground';
-import { templateOfItem } from './item-template-source';
-import { descriptionReferences, requireFewReferences } from './references';
+import { fitTemplate } from './item-template-fit';
+import { groundOf } from './item-template-ground';
+import { keptDefinition, type GivenDefinition } from './item-template-keep';
 import type { ProjectsDb, ProjectsTx } from './schema';
-import { holdProjectInUse, projectNotFound } from './settings-hold';
+import { holdProjectInUse, requireProject } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
 
 const templateNotFound = (): AppError =>
@@ -74,17 +68,6 @@ const changedSince = (): AppError =>
     code: 'ITEM_TEMPLATE_CHANGED',
     message: 'Somebody changed these templates since you read them: read them again.',
   });
-
-/** How each fault of a definition (`itemTemplateDefinitionFault`) is said, on what the request gave. */
-const FAULT_WORDS: Readonly<Record<ItemTemplateDefinitionFault, string>> = {
-  'key-repeated': 'Each item of a template has a key of its own.',
-  'parent-unknown': 'Each item after the first is under one named before it.',
-  'first-under-another': 'The first item of a template is under no other.',
-  'too-deep': `A template goes at most ${String(WORK_ITEM_DEPTH_MAX)} levels deep.`,
-  'start-after-due': 'An item starts on or before the day it is due.',
-  'too-many-values': `An item holds values in at most ${String(FIELDS_PER_PROJECT_MAX)} fields.`,
-  'too-large': `A template holds at most ${String(ITEM_TEMPLATE_DEFINITION_MAX_BYTES)} bytes: its descriptions are too long together.`,
-};
 
 const TEMPLATE_COLUMNS = [
   'id',
@@ -127,22 +110,6 @@ const summaryOf = (
 const definitionOf = (row: Pick<TemplateRow, 'definition'>): ItemTemplateDefinition => {
   if (!fitsInCharacters(ItemTemplateDefinition, row.definition)) throw unreadable();
   return row.definition;
-};
-
-/** The project of this workspace, archived or not; another's is as absent as one that is not. */
-const requireProject = async (
-  executor: ProjectsDb,
-  context: WorkspaceContext,
-  projectId: string,
-): Promise<void> => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-  const project = await executor
-    .selectFrom('projects')
-    .select('id')
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
 };
 
 /** The project's templates in its order, their definitions left where they are: at most fifty, two statements. */
@@ -286,45 +253,6 @@ const freeName = async (
   return { name, key };
 };
 
-/** What a request gives a template to hold: a definition, or an item to read one from. */
-type Given = { readonly definition: ItemTemplateDefinition } | { readonly fromItemId: string };
-
-/** What is kept of it: whole by the contract, fitted to the project; refused on the field that gave it. */
-const kept = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  projectId: string,
-  given: Given,
-): Promise<FittedDefinition> => {
-  const parts = await partsOf(transaction, projectId);
-  const field = 'fromItemId' in given ? 'fromItemId' : 'definition';
-  const wanted =
-    'fromItemId' in given
-      ? await templateOfItem(transaction, context, { id: projectId, ...parts }, given.fromItemId)
-      : given.definition;
-  const fault = itemTemplateDefinitionFault(wanted);
-  if (fault !== null) throw invalid(field, FAULT_WORDS[fault]);
-  // As a make's: what one item may not refer to, no template keeps for the next.
-  for (const { body, bodyFormat } of wanted.items)
-    requireFewReferences(descriptionReferences(body, bodyFormat), field);
-  const fitted = fitTemplate(
-    wanted,
-    await groundOf(transaction, context, projectId, wanted, parts),
-  );
-  if (fitted.misfit) throw invalid(field, 'A value is not one its field takes.');
-  if (fitted.untyped)
-    throw invalid(
-      field,
-      wanted.contains
-        ? 'This project has no type that holds other items.'
-        : 'This project has no type for an item that holds none.',
-    );
-  // What no read would take is never written: a request's is the contract's already, an item's is held to the same limits.
-  if (!fitsInCharacters(ItemTemplateDefinition, fitted.definition))
-    throw new Error(`a template of project ${projectId} would not be read back`);
-  return fitted;
-};
-
 /** What the trail says of a template: which, and its name before and after, empty for none; the same name twice is a change of what it holds. */
 const record = async (
   transaction: ProjectsTx,
@@ -404,7 +332,7 @@ export const createItemTemplate = async (
   if (before !== null) return before;
   const { name, key } = await freeName(transaction, projectId, input.name);
   const position = await requireRoom(transaction, projectId);
-  const { definition, left } = await kept(transaction, context, projectId, input);
+  const { definition, left } = await keptDefinition(transaction, context, projectId, input);
   const now = clock.now();
   const row = await transaction
     .insertInto('project_item_templates')
@@ -458,7 +386,7 @@ export const updateItemTemplate = async (
     wantedName === undefined
       ? undefined
       : await freeName(transaction, projectId, wantedName, before.id);
-  const given: Given | undefined =
+  const given: GivenDefinition | undefined =
     wantedDefinition !== undefined
       ? { definition: wantedDefinition }
       : fromItemId !== undefined
@@ -467,7 +395,7 @@ export const updateItemTemplate = async (
   // A rename keeps what it holds, so what cannot be read is refused before anything is written.
   if (given === undefined) definitionOf(before);
   const fitted =
-    given === undefined ? undefined : await kept(transaction, context, projectId, given);
+    given === undefined ? undefined : await keptDefinition(transaction, context, projectId, given);
   /** The template as it stands, and what this save left out of what it was given. */
   const saidWith = async (row: TemplateRow): Promise<ItemTemplate> => {
     const answer = await answerOf(transaction, context, row);

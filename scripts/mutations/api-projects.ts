@@ -867,7 +867,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-item-template-keeps-too-many-references',
     why: 'a template keeps a text no item may have, and every use of it is refused (D-516)',
-    file: 'apps/api/src/features/projects/item-templates.ts',
+    file: 'apps/api/src/features/projects/item-template-keep.ts',
     find: '    requireFewReferences(descriptionReferences(body, bodyFormat), field);\n',
     replace: '    descriptionReferences(body, bodyFormat);\n',
     tests: ['apps/api/src/features/projects/http/item-template-use.integration.test.ts'],
@@ -891,8 +891,8 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-item-template-shown-to-a-guest',
     why: 'a guest reads the templates of a project, with the people and the plans in them (D-516)',
-    file: 'apps/api/src/features/projects/http/item-templates.ts',
-    find: '  requireFullMembership(context, GUEST_REFUSAL);\n',
+    file: 'apps/api/src/features/projects/http/members-only.ts',
+    find: '  requireFullMembership(context, guestRefusal);\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/item-templates.integration.test.ts'],
   },

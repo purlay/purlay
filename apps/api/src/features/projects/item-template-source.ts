@@ -101,7 +101,7 @@ export const templateOfItem = async (
   if (rows.length > ITEM_TEMPLATE_ITEMS_UNDER_MAX + 1)
     throw invalid(
       'fromItemId',
-      `A template keeps at most ${String(ITEM_TEMPLATE_ITEMS_UNDER_MAX)} items under its own: this item has more.`,
+      `At most ${String(ITEM_TEMPLATE_ITEMS_UNDER_MAX)} items under one are kept with it: this item has more.`,
     );
   const ids = rows.map((row) => row.id);
   const labels = await labelsWornBy(transaction, ids);

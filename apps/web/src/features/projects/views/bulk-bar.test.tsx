@@ -462,7 +462,7 @@ describe('the bar, round 3', () => {
     expect(
       world.view.getByText(
         wholeLine(
-          'No answer came for IZM-10, IZM-11, IZM-12, and 22 more, which may have been changed. Check your connection and try again.',
+          'Unknown: IZM-10, IZM-11, IZM-12, and 22 more. Check your connection and try again.',
         ),
       ),
     ).toBeDefined();

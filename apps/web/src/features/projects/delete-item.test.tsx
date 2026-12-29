@@ -212,9 +212,9 @@ describe('a delete that is not answered, or comes too late', () => {
     });
     await deleteChosen(world, ['Raf montajı', 'Tadilat firması seçimi', 'Kira sözleşmesi']);
     expect(await world.view.findByText('1 item moved to the trash')).toBeDefined();
-    const said = world.view.getByText(/may have been deleted/).textContent;
+    const said = world.view.getByText(/Unknown: /).textContent;
     expect(said).toContain('1 item had been deleted already');
-    expect(said).toMatch(/No answer came for IZM-\d+, which may have been deleted/);
+    expect(said).toMatch(/Unknown: IZM-\d+/);
     expect(said).not.toContain('Not deleted');
     // The lost one is asked for once more, and no more than that.
     expect(asked.slice(2)).toEqual([must(asked[2]), must(asked[2])]);
@@ -331,7 +331,7 @@ describe('an Undo whose answer is lost', () => {
     });
     await deleteChosen(world, ['Raf montajı', 'Kira sözleşmesi']);
     await undo(world);
-    expect(await world.view.findByText(/may have been restored/)).toBeDefined();
+    expect(await world.view.findByText(/Unknown: /)).toBeDefined();
     await leave(world);
   });
 });

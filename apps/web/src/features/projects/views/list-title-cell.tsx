@@ -9,6 +9,7 @@ import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../par
 import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
 import { LabelMark } from '../parts/label-chip';
 import { PriorityWord, pillLook } from '../parts/pill';
+import { Tooltip } from '../../../ui/tooltip';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { isOverdue } from '../project-work';
@@ -84,73 +85,97 @@ const keyWords = ({ row: { ctx }, item, itemKey }: RowCell): React.JSX.Element |
   );
 };
 
-/** What stands beside the title: its blocks, its sub-items done, its comments, and a refusal or how much is late below. */
-const marks = ({
-  row: { line, under, noted, opened, blockedCount, firstBlocker, blocksCount },
-  item,
-  t,
-  format,
-}: RowCell): React.JSX.Element => (
-  <>
-    {/* At a desk the lock alone, in the red ink, beside the title (D-458): the word is the screen reader's
-    sentence and the tooltip's; the phone's line under the title keeps it. */}
-    {blockedCount > 0 ? (
-      <BlockedChip itemId={item.id} count={blockedCount} plain short className={phoneOff} />
-    ) : null}
-    {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
-    {blocksCount > 0 && !opened ? (
-      <BlocksChip count={blocksCount} plain short className={phoneOff} />
-    ) : null}
-    {blockedCount > 0 ? (
-      <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
-    ) : null}
-    {blocksCount > 0 ? <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden> : null}
-    {under.length > 0 && (
-      <span
-        title={t('projects.list.subDone')}
-        className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
-      >
-        <WorkGlyph name="sub" size="xs" />
-        {`${format.number(doneAmong(under))}/${format.number(under.length)}`}
-      </span>
-    )}
-    {item.commentCount > 0 && (
-      <span
-        className={cn(
-          'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
-          phoneOff,
-        )}
-      >
-        <WorkGlyph name="comment" size="xs" />
-        <span aria-hidden="true">{format.number(item.commentCount)}</span>
-        <VisuallyHidden>{t('projects.list.comments', { count: item.commentCount })}</VisuallyHidden>
-      </span>
-    )}
-    {/* Another person's change said meanwhile is the note line under the row, never cut here (D-458, #2026). */}
-    {noted?.refused === true && noted.blocked === undefined && noted.conflict === undefined ? (
-      noted.said === true ? (
-        // The run's toast has said why: a mark is enough here, and the title keeps its room.
-        <span className="shrink-0 text-fine-loose text-pill-red-ink" title={noted.words}>
-          <span aria-hidden="true">{t('projects.bulk.notChanged')}</span>
-          <VisuallyHidden>{noted.words}</VisuallyHidden>
-        </span>
-      ) : (
-        <span className="min-w-0 truncate text-fine-loose text-pill-red-ink" title={noted.words}>
-          {noted.words}
-        </span>
-      )
-    ) : (
-      !line.expanded &&
-      line.overdueBelow > 0 && (
-        // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
-        // line of its own, and a windowed row has room for two.
-        <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
-          {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-        </span>
-      )
-    )}
-  </>
+/** A refusal said beside the title: not one with a line of its own under the row, or asked under its cell. */
+const refusalOf = (noted: RowCell['row']['noted']): RowCell['row']['noted'] =>
+  noted?.refused === true && noted.blocked === undefined && noted.conflict === undefined
+    ? noted
+    : undefined;
+
+/**
+ * An item a change of many left out: a mark, as the run's toast has said why, so the title keeps its room. Its reason is its tip,
+ * under the pointer or, a Tab from the row, the keyboard's focus; pressed, it is the row's own click.
+ */
+const notChanged = (words: string, { row: { stop }, t }: RowCell): React.JSX.Element => (
+  <Tooltip look="slip" side="bottom" content={words}>
+    <button
+      type="button"
+      tabIndex={stop}
+      className="-mx-1 shrink-0 cursor-default rounded-check px-1 text-fine-loose text-pill-red-ink"
+    >
+      <span aria-hidden="true">{t('projects.bulk.notChanged')}</span>
+      <VisuallyHidden>{words}</VisuallyHidden>
+    </button>
+  </Tooltip>
 );
+
+/** What stands beside the title: its blocks, its sub-items done, its comments, and a refusal or how much is late below. */
+const marks = (cell: RowCell): React.JSX.Element => {
+  const { row, item, t, format } = cell;
+  const { line, under, opened, blockedCount, firstBlocker, blocksCount } = row;
+  const refusal = refusalOf(row.noted);
+  return (
+    <>
+      {/* At a desk the lock alone, in the red ink, beside the title (D-458): the word is the screen reader's
+    sentence and the tooltip's; the phone's line under the title keeps it. */}
+      {blockedCount > 0 ? (
+        <BlockedChip itemId={item.id} count={blockedCount} plain short className={phoneOff} />
+      ) : null}
+      {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
+      {blocksCount > 0 && !opened ? (
+        <BlocksChip count={blocksCount} plain short className={phoneOff} />
+      ) : null}
+      {blockedCount > 0 ? (
+        <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+      ) : null}
+      {blocksCount > 0 ? <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden> : null}
+      {under.length > 0 && (
+        <span
+          title={t('projects.list.subDone')}
+          className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+        >
+          <WorkGlyph name="sub" size="xs" />
+          {`${format.number(doneAmong(under))}/${format.number(under.length)}`}
+        </span>
+      )}
+      {item.commentCount > 0 && (
+        <span
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+            phoneOff,
+          )}
+        >
+          <WorkGlyph name="comment" size="xs" />
+          <span aria-hidden="true">{format.number(item.commentCount)}</span>
+          <VisuallyHidden>
+            {t('projects.list.comments', { count: item.commentCount })}
+          </VisuallyHidden>
+        </span>
+      )}
+      {/* Another person's change said meanwhile is the note line under the row, never cut here (D-458, #2026). */}
+      {refusal !== undefined ? (
+        refusal.said === true ? (
+          notChanged(refusal.words, cell)
+        ) : (
+          <span
+            className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+            title={refusal.words}
+          >
+            {refusal.words}
+          </span>
+        )
+      ) : (
+        !line.expanded &&
+        line.overdueBelow > 0 && (
+          // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
+          // line of its own, and a windowed row has room for two.
+          <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
+            {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+          </span>
+        )
+      )}
+    </>
+  );
+};
 
 /**
  * A phone's line under the title (D-458): the status, then Blocked's and Blocks' words, the due day, the face, the priority and
@@ -393,8 +418,11 @@ export const titleCell = (cell: RowCell): React.JSX.Element => {
         </span>
         {ctx.columns === null ? phoneLine(cell) : null}
       </span>
-      {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. */}
-      {opened || noted?.refused === true ? null : quickActions(cell)}
+      {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11), and so has its field. A mark
+      alone leaves them theirs: it stands for as long as the bar says the item was left out. */}
+      {opened || (noted?.refused === true && refusalOf(noted)?.said !== true)
+        ? null
+        : quickActions(cell)}
     </div>
   );
 };

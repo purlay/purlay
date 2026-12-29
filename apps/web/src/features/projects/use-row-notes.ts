@@ -10,6 +10,11 @@ export interface RowNotes {
   /** Says a note beside an item, in place of the one it had; `offline` where it says a change was lost to the connection. */
   readonly put: (itemId: string, note: Note, offline?: boolean) => void;
   readonly clear: (itemId: string) => void;
+  /**
+   * Keeps the notes of these items past their time, in place of those kept before, whose notes go: what the bar for chosen items
+   * says it could not change says why beside each for as long as it does.
+   */
+  readonly keep: (itemIds: ReadonlySet<string>) => void;
 }
 
 export const useRowNotes = ({
@@ -27,11 +32,15 @@ export const useRowNotes = ({
   // The notes the List keeps until answered, which go when another view is chosen.
   const listNotes = useRef(new Set<string>());
   const listShown = useRef(false);
+  // The notes that go by themselves, and the items whose notes do not go meanwhile.
+  const passing = useRef(new Set<string>());
+  const kept = useRef<ReadonlySet<string>>(new Set());
 
   /** Forgets what an item's last note was waiting for. */
   const forget = useCallback((itemId: string): void => {
     offlineNotes.current.delete(itemId);
     listNotes.current.delete(itemId);
+    passing.current.delete(itemId);
     const held = timers.current.get(itemId);
     if (held !== undefined) clearTimeout(held);
   }, []);
@@ -68,6 +77,8 @@ export const useRowNotes = ({
         listNotes.current.add(itemId);
         return;
       }
+      passing.current.add(itemId);
+      if (kept.current.has(itemId)) return;
       timers.current.set(
         itemId,
         setTimeout(() => {
@@ -76,6 +87,17 @@ export const useRowNotes = ({
       );
     },
     [forget, clear, say],
+  );
+
+  const keep = useCallback(
+    (itemIds: ReadonlySet<string>): void => {
+      const before = kept.current;
+      kept.current = itemIds;
+      for (const itemId of [...passing.current])
+        if (itemIds.has(itemId)) clearTimeout(timers.current.get(itemId));
+        else if (before.has(itemId)) clear(itemId);
+    },
+    [clear],
   );
 
   useEffect(() => {
@@ -102,5 +124,5 @@ export const useRowNotes = ({
     for (const itemId of [...listNotes.current]) clear(itemId);
   }, [onList, clear]);
 
-  return { notes, put, clear };
+  return { notes, put, clear, keep };
 };

@@ -2259,7 +2259,7 @@ places their own items but changes none, and is told so. **Choosing rows** (a ro
 Ctrl/⌘ A for the focused section's rows shown, Escape to let go; on a phone the row's sheet's Select, then a tap chooses another)
 opens the bar the List has, in the same frame: Mark done, Due date (saying first it changes the date for everyone on the items'
 projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
-due go together, five hundred items in a request (D-511), a move is one bulk placement a hundred items at a time; one toast says
+due go together, five hundred items in a request (D-511), a move is one bulk placement a hundred items at a time; the bar says a change on its way, one toast says
 it with one Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of
 how many, named, and stays chosen with Retry; items whose answer never came are said to be unknown, and stay chosen too. It is
 one view, the List's rows, so it has no tab row: no
@@ -2334,7 +2334,9 @@ per option in its order and tone, **Empty** last; the field is not repeated on t
 option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
 Choosing rows opens the **bulk bar** (status, assignee or Nobody, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. A change made to all of them leaves them chosen for the next; one that some were left out of,
-a delete too, lets the changed ones go and keeps those left chosen, with Retry. While it runs the bar's buttons are faint and do nothing. **Many items go together** (D-511), five hundred in a request: every row is as asked at once, one
+a delete too, lets the changed ones go and keeps those left chosen, with Retry, and each of their rows a **Not changed** whose tip,
+by the pointer or a Tab from the row, is the reason, for as long as the bar says so. While it runs the bar says it (*Changing 6 items…*), a screen reader hears it, and its
+buttons are faint and do nothing; Retry keeps the focus through it, and once nothing is left the bar's first action has it. **Many items go together** (D-511), five hundred in a request: every row is as asked at once, one
 that was refused goes back and is named with why, those of one reason together, and past five hundred the toast says how far it is.
 An item somebody else changed meanwhile keeps what they wrote where it is the same field, and is named; so it does in an Undo, which
 puts back the rest. An item refused over open work also keeps its line under the row, or on its card, with the way to the blocker and
@@ -2424,5 +2426,5 @@ with its one action.
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's has Priority, Due date, Move and Delete in its ⋯) and the toasts come down from the top while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's has Priority, Due date, Move and Delete in its ⋯) and the toasts stand above it while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

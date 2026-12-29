@@ -594,6 +594,15 @@
     }
   }
 }
+/* A button that waits while a change runs (the bar for chosen rows): forced colours paint every button alike, so it reads as off. */
+@utility waits-forced {
+  @media (forced-colors: active) {
+    [data-waits] & {
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
+}
 @utility calendar-pressed-forced {
   @media (forced-colors: active) {
     &[aria-pressed='true'] {

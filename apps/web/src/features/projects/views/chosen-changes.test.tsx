@@ -119,6 +119,48 @@ describe('what a change could not do', () => {
   });
 });
 
+describe('Retry pressed with the keyboard', () => {
+  test.each(['list', 'board'])(
+    'keeps the focus on the bar while it waits, refused again and done (%s)',
+    async (view) => {
+      let refuses = true;
+      let held = answer();
+      held.send();
+      const world = await open({
+        path: `?view=${view}`,
+        items: [10, 11].map((at) => item(at, { title: `Görev ${String(at)}` })),
+        refuse: (itemId) => refuses && itemId === id(11),
+        arrives: () => held.comes,
+      });
+      for (const at of ['10', '11'])
+        await person().click(world.view.getByRole('checkbox', { name: `Select Görev ${at}` }));
+      await choose(world, 'Status', /^In progress/);
+      const retry = within(bar(world)).getByRole('button', { name: 'Retry' });
+
+      held = answer();
+      act(() => {
+        retry.focus();
+      });
+      await person().keyboard('{Enter}');
+      expect(retry.getAttribute('aria-disabled')).toBe('true');
+      expectFocusOn(retry);
+      await person().keyboard('{Enter}');
+      held.send();
+      await settle();
+      expect(world.manyRequests).toEqual([2, 1]);
+      expect(retry.getAttribute('aria-disabled')).toBeNull();
+      expectFocusOn(retry);
+
+      refuses = false;
+      await person().keyboard('{Enter}');
+      await settle();
+      expect(within(bar(world)).queryByRole('button', { name: 'Retry' })).toBeNull();
+      expectFocusOn(within(bar(world)).getByRole('button', { name: 'Status' }));
+      await leave(world);
+    },
+  );
+});
+
 describe('while a change runs', () => {
   test('the bar waits, saying so and keeping the focus, and a second press sends nothing', async () => {
     const { comes, send } = answer();
@@ -146,6 +188,10 @@ describe('while a change runs', () => {
     expectFocusOn(button);
     await person().click(button);
     expect(asked).toBe(1);
+    await waitFor(() => {
+      expect(chosenCount(world)).toBe('Deleting 2 items…');
+      expect(within(bar(world)).getByRole('status').textContent).toBe('Deleting 2 items…');
+    });
     send();
     await waitFor(() => {
       expect(chosenCount(world)).toBeNull();
@@ -197,12 +243,12 @@ describe('while a change runs', () => {
 });
 
 describe('what is said', () => {
-  test('a server that failed is not told as a lost connection, and the items may have been changed', async () => {
+  test('a server that failed is not told as a lost connection, and is told once: the bar and the toast say unknown', async () => {
     const world = await chosenOf(2, { refuse: () => FAILED });
     await choose(world, 'Status', /^In progress/);
     const said = world.view.getByText('The server ran into an error').parentElement?.textContent;
-    expect(said).toContain('May have been changed all the same: IZM-10 and IZM-11');
-    expect(bar(world).textContent).toContain('2 may not have been changed');
+    expect(said).toEndWith('The server ran into an errorUnknown: IZM-10 and IZM-11');
+    expect(bar(world).textContent).toContain('2 unknown');
     await leave(world);
   });
 
@@ -212,8 +258,8 @@ describe('what is said', () => {
     });
     await press(world, 'Delete');
     const said = world.view.getByText('The server ran into an error').parentElement?.textContent;
-    expect(said).toContain('May have been deleted all the same: IZM-10 and IZM-11');
-    expect(bar(world).textContent).toContain('2 may not have been deleted');
+    expect(said).toEndWith('The server ran into an errorUnknown: IZM-10 and IZM-11');
+    expect(bar(world).textContent).toContain('2 unknown');
     await leave(world);
   });
 

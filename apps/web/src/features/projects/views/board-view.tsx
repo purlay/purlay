@@ -100,7 +100,6 @@ import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-hea
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
-
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 import { useChosenChanges } from './chosen-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';

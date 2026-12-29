@@ -295,7 +295,7 @@ const useUndo = (
         left: left.map(keyOf),
         unsure: unsure.map(keyOf),
         stopped: describe(stoppedBy),
-        stoppedBy,
+        ...(back === 0 && { ledBy: stoppedBy }),
       }),
     });
   };
@@ -397,7 +397,7 @@ export const useBulkChange = (
           left: left.map(keyOf),
           unsure: unsure.map(keyOf),
           stopped: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
-          stoppedBy: end.stoppedBy,
+          ...(words === null && { ledBy: end.stoppedBy }),
         }),
         ...(words === null
           ? {}

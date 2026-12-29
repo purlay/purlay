@@ -199,6 +199,7 @@ const draw = async (
     },
     noteRefused: () => undefined,
     dismissNote: () => undefined,
+    keepNotes: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
     focusItem: { current: null },

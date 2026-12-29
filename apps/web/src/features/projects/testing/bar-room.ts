@@ -1,12 +1,14 @@
 /**
  * Room for the bar for chosen rows (`parts/selection-bar.tsx`), which a DOM without layout cannot measure: every action is 100
- * wide, the count 80, an icon 30, the line before Clear 10, what could not be changed 200, with nothing between them; and its
- * list is as wide as a test makes it.
+ * wide, the count 80, its number alone 20, an icon 30, the line before Clear 10, what could not be changed 200, what is said of a
+ * change on its way 140, with nothing between them; and its list is as wide as a test makes it.
  */
 import { act } from '@testing-library/react';
 
 const PART_WIDTH: Readonly<Record<string, number>> = {
   count: 80,
+  number: 20,
+  wait: 140,
   icon: 30,
   line: 10,
   failure: 200,

@@ -325,7 +325,7 @@ describe('a stage closed with its rest moved to the next', () => {
     expect(
       world.view.getByText(
         wholeLine(
-          'No answer came for IZM-20, IZM-21, IZM-23, and 1 more, which may have been changed. Check your connection and try again.',
+          'Unknown: IZM-20, IZM-21, IZM-23, and 1 more. Check your connection and try again.',
         ),
       ),
     ).toBeDefined();
@@ -351,7 +351,7 @@ describe('a stage closed with its rest moved to the next', () => {
     expect(
       world.view.getByText(
         wholeLine(
-          'No answer came for IZM-20, IZM-21, IZM-23, and 1 more, which may have been put back. Check your connection and try again.',
+          'Unknown: IZM-20, IZM-21, IZM-23, and 1 more. Check your connection and try again.',
         ),
       ),
     ).toBeDefined();
@@ -435,9 +435,7 @@ describe('a stage closed with its rest moved to the next', () => {
     lost = true;
     await undo(world);
     expect(
-      world.view.getByText(
-        wholeLine(/^No answer came for IZM-1, which may have been put back\. Remaining: /),
-      ),
+      world.view.getByText(wholeLine(/^Unknown: IZM-1\. Remaining: .*They can go back once/)),
     ).toBeDefined();
     lost = false;
     await person().click(world.view.getByRole('button', { name: 'Retry' }));

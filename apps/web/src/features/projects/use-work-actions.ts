@@ -96,7 +96,7 @@ export const useWorkActions = ({
   readonly newItems: NewItems;
 }): WorkActions => {
   const { fields } = held;
-  const { clear: dismissNote } = notes;
+  const { clear: dismissNote, keep: keepNotes } = notes;
   const { movedBack } = changing;
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
@@ -128,6 +128,7 @@ export const useWorkActions = ({
       },
       finishAnyway,
       dismissNote,
+      keepNotes,
       movedBack,
       ...(addsContainer
         ? {
@@ -145,6 +146,7 @@ export const useWorkActions = ({
       projectId,
       finishAnyway,
       dismissNote,
+      keepNotes,
       movedBack,
       addsContainer,
       openRow,

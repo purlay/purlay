@@ -104,7 +104,6 @@ const useStageUndo = (
             left: [],
             unsure: [],
             stopped: '',
-            stoppedBy: null,
           }),
         });
       return;
@@ -129,7 +128,6 @@ const useStageUndo = (
           left: rest.keys,
           unsure: isUnsure ? [key] : [],
           stopped: t('projects.list.restWaits'),
-          stoppedBy: failure,
         }),
         actionLabel: t('common.retry'),
         onAction: () => void undo(set),

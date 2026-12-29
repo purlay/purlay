@@ -29,7 +29,6 @@ import {
   inOneLine,
   nextRunTag,
   noneWords,
-  unsureWords,
   useDescribeRunFailure,
   useKeyOf,
   useListed,
@@ -150,9 +149,7 @@ const useRestoreMany = (
           : t('projects.trash.restoredMany', { count: back.length }),
       ...inOneLine([
         dropped === 0 ? null : t('projects.trash.linksDropped', { count: dropped }),
-        unsure.length === 0
-          ? null
-          : t(unsureWords(unsureBy(ends)).restore, { items: listed(unsure) }),
+        unsure.length === 0 ? null : t('projects.bulk.unknown', { items: listed(unsure) }),
         ...[...byReason(left)].map(([reason, keys]) =>
           t('projects.trash.notRestored', { items: listed(keys), reason }),
         ),
@@ -243,7 +240,7 @@ export const useBulkDelete = (
         subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
         unsure.length === 0
           ? null
-          : t(unsureWords(unsureBy(ends)).delete, { items: listed(unsure.map(keyOf)) }),
+          : t('projects.bulk.unknown', { items: listed(unsure.map(keyOf)) }),
         already.length === 0 || gone.length === 0
           ? null
           : t('projects.trash.alreadyMany', { count: already.length }),

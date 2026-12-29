@@ -231,6 +231,7 @@ const Harness = ({
     movedBack: () => undefined,
     noteRefused: () => undefined,
     dismissNote: () => undefined,
+    keepNotes: () => undefined,
     focusItem: {
       current: (itemId) => {
         document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();

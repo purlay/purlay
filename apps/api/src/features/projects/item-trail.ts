@@ -151,17 +151,32 @@ export const repeatedNotice = (
   item: Pick<ItemRow, 'id' | 'title'> & { readonly assigneeId: string },
 ): ModuleNotice => ({ ...assignedNotice(item, item.assigneeId), kind: 'work_item_repeated' });
 
-/** The notice that an item that repeats could not be made, and why, of the project it belongs to; it has no title where it cannot be read. */
+/**
+ * The notice that an item that repeats could not be made, and why, of the project it belongs to, with how many others of it the person has
+ * that cannot be made either; it has no title where it cannot be read.
+ */
 export const repeatRefusedNotice = (
-  projectId: string,
-  title: string | undefined,
-  reason: string,
   recipientId: string,
+  {
+    projectId,
+    title,
+    reason,
+    others,
+  }: {
+    readonly projectId: string;
+    readonly title: string | undefined;
+    readonly reason: string;
+    readonly others: number;
+  },
 ): ModuleNotice => ({
   kind: 'item_repeat_refused',
   recipientId,
   subject: { type: 'project', id: projectId },
-  params: { reason, ...(title === undefined ? {} : { title }) },
+  params: {
+    reason,
+    ...(title === undefined ? {} : { title }),
+    ...(others === 0 ? {} : { others }),
+  },
 });
 
 /** The notice of an item finished or reopened: a client says which of the two it was, not both. */

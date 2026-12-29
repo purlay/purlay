@@ -95,6 +95,7 @@ export const fullMemberAmong = async (
     .select('workspace_members.user_id')
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', 'in', userIds)
+    .where('users.id', 'in', userIds)
     .where('workspace_members.access_kind', '=', 'member')
     .where('users.deleted_at', 'is', null)
     .where('users.suspended_at', 'is', null)

@@ -37,15 +37,20 @@ const whoMayBeGiven = async (
   const members = executor
     .selectFrom('workspace_members')
     .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
+    .select(['workspace_members.user_id', 'users.suspended_at'])
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', 'in', userIds)
+    // The same people once more: a table never analysed is then read by its key too, and not whole.
+    .where('users.id', 'in', userIds)
     .where('users.deleted_at', 'is', null)
     .where(membershipReachesModule(PROJECTS_MODULE))
-    .$if(suspended === 'not suspended', (query) => query.where('users.suspended_at', 'is', null))
     .orderBy('workspace_members.user_id');
   const rows = await (held ? members.forKeyShare() : members).execute();
-  return new Set(rows.map((member) => member.user_id));
+  return new Set(
+    rows
+      .filter((member) => suspended === 'suspended too' || member.suspended_at === null)
+      .map((member) => member.user_id),
+  );
 };
 
 /**

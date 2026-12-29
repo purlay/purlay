@@ -25,7 +25,7 @@ const MENTIONED = {
 /** Of an item that repeats, which nobody gave: it names no one (D-521). */
 const REPEATED = {
   en: 'An item that repeats was made, and it is yours',
-  tr: 'Tekrarlanan bir iş yeniden açıldı, sizde',
+  tr: 'Tekrarlanan bir iş günü gelince açıldı, sizde',
 } as const;
 
 /** The kinds a device is told of (`pushed`): an assignment, a mention (D-366, design §6.21) and an item that repeats. */

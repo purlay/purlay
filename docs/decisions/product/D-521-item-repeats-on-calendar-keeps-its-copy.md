@@ -62,7 +62,9 @@ not the day the last one was finished; and the table is made in this release.
   waited too long for what somebody else held, and `ERROR` for what nobody foresaw, which is logged by its ids and counted.
 - **It is said once**, by `item_repeat_refused`, to whoever set it, or to the project's lead once they may not act here; again only
   after it was made or changed. It is a line of the inbox and never pushed, nor counted as something that needs the person: a full
-  project at midnight is nothing to wake anybody for. `BUSY` is said to nobody.
+  project at midnight is nothing to wake anybody for. The inbox keeps one unread notice of a project to a person, so it speaks for all of
+  theirs there that cannot be made: the newest by its title, and how many more (`others`). `BUSY` is said to nobody, and neither
+  takes the place of a reason that was kept before it nor has it said again.
 - **Whom an item is given to is told that it was made again**, by `work_item_repeated` and not `work_item_assigned`: nobody gave it to them,
   so the words name nobody, and the setter is told of their own too, since they did nothing at midnight.
 - **Somebody suspended is left out**, as somebody who left is: an item given by nobody to somebody who cannot sign in would lie unseen.

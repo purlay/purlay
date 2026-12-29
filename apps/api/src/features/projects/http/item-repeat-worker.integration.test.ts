@@ -658,6 +658,40 @@ describe('integration: a repeat that cannot be made', () => {
       ).toBe('ITEM_REPEAT_UNREADABLE');
   });
 
+  test('several of one project refused are one notice, which says how many more there are, each person’s own', async () => {
+    const world = await aWorld(cloned.db);
+    for (const title of ['Bir', 'İki', 'Üç'])
+      await setToRepeat(world, { fromItemId: (await anItem(world, title)).id });
+    await setToRepeat(world, { who: 'mel' });
+    const late = await anItem(world, 'Dört');
+    await fillTheProject(world, 0);
+    await passAt(cloned.db, '2026-09-10T00:01:00.000Z');
+    const reason = 'PROJECT_ITEMS_LIMIT';
+    const told = await toldIn(world);
+    expect(told.map(({ to }) => to).toSorted()).toEqual(['bob', 'mel']);
+    expect(told.find(({ to }) => to === 'bob')).toMatchObject({
+      subject: world.project.id,
+      params: { reason, others: 2 },
+    });
+    expect(told.find(({ to }) => to === 'mel')?.params).toEqual({
+      title: 'Haftalık rapor',
+      reason,
+    });
+
+    // One more, once that was read, is told with those that still cannot be made.
+    await cloned.db.updateTable('inbox_entries').set({ read_at: new Date() }).execute();
+    const { id } = await setToRepeat(world, {
+      fromItemId: late.id,
+      moment: '2026-09-09T13:00:00Z',
+    });
+    await passAt(cloned.db, '2026-09-10T00:02:00.000Z');
+    expect(await repeatNow(cloned.db, id)).toMatchObject({ refusal: reason });
+    expect((await toldIn(world)).at(-1)).toMatchObject({
+      to: 'bob',
+      params: { title: 'Dört', reason, others: 3 },
+    });
+  });
+
   test('its setter gone, the project’s lead is told; with neither, nobody', async () => {
     const world = await aWorld(cloned.db);
     const other = await aWorld(cloned.db);
@@ -731,6 +765,28 @@ describe('integration: a repeat nobody foresaw the trouble of', () => {
     await fillTheProject(world, 0);
     await passAt(cloned.db, '2026-09-10T00:06:00.000Z');
     expect(await toldIn(world)).toMatchObject([{ to: 'bob', kind: 'item_repeat_refused' }]);
+  });
+
+  test('a time limit between two refusals changes neither what is said of it nor to whom it was said', async () => {
+    const world = await aWorld(cloned.db);
+    const repeat = await aBrokenOne(world);
+    await fillTheProject(world, 0);
+    await passAt(cloned.db, '2026-09-10T00:01:00.000Z');
+    await cloned.db.deleteFrom('inbox_entries').execute();
+    await emptyTheProject(world);
+    await spoiling("raise exception using errcode = '57014';", async () => {
+      await passAt(cloned.db, '2026-09-10T00:06:00.000Z');
+    });
+    expect(await repeatNow(cloned.db, repeat.id)).toMatchObject({
+      refusal: 'PROJECT_ITEMS_LIMIT',
+      refusedAt: '2026-09-10T00:06:00.000Z',
+    });
+    await fillTheProject(world, 0);
+    await passAt(cloned.db, '2026-09-10T00:12:00.000Z');
+    expect(await repeatNow(cloned.db, repeat.id)).toMatchObject({
+      refusedAt: '2026-09-10T00:12:00.000Z',
+    });
+    expect(await toldIn(world)).toEqual([]);
   });
 
   test('one the database ended as a deadlock’s victim is written nothing of, and made by the next pass', async () => {

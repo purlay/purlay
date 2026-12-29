@@ -172,11 +172,11 @@ export const focusHome = (active: Element | null): GoHome => {
   const address = window.location.pathname;
   const giveBack = (): boolean => places.some(takes);
   return ({ first, otherwise } = {}) => {
-    // What has taken the focus meanwhile keeps it, the place that was opened among it. Where to go is asked only of one who
-    // may still be sent there: asking can have its own effects.
-    if (!isNowhere() && document.activeElement?.matches(BOX) !== true) return true;
-    const told = first?.() ?? null;
+    // Where to go is asked only of one who may still be sent there: asking can have its own effects.
+    const asks = isNowhere() || document.activeElement?.matches(BOX) === true;
+    const told = asks ? (first?.() ?? null) : null;
     const unheld = (): boolean => isNowhere() || isItsTrapsBox([told, ...places, ...before]);
+    // What has taken the focus meanwhile keeps it, the place that was opened among it.
     if (!unheld()) return true;
     // Told where to go is not yet there: a hidden or inert place ignores the call.
     if (told !== null && takes(told)) return true;

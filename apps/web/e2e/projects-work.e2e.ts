@@ -242,6 +242,56 @@ test.describe('work inside a project', () => {
     expect(taskNow.state).toBe('open');
   });
 
+  test('a stage closed with its rest marked is one toast, whose Undo gives the stage and its items their status back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Kapanan aşama');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stage');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', {
+      parentId: plan.id,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Vida sayımı', {
+      parentId: task.id,
+    });
+    const statesNow = async (): Promise<readonly string[]> =>
+      (await snapshotOf(owner, tenant.workspaceId, made.detail.id))
+        .filter((item) => ['Plan', 'Raf montajı', 'Vida sayımı'].includes(item.title))
+        .map((item) => item.state);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    const changes: string[] = [];
+    page.on('request', (request) => {
+      if (['PATCH', 'POST'].includes(request.method()) && request.url().includes('/work-items/'))
+        changes.push(
+          `${request.method()} ${new URL(request.url()).pathname.split('/').at(-1) ?? ''}`,
+        );
+    });
+    const stage = stageRow(page, 'Plan');
+    await stage.hover();
+    await stage.getByRole('button', { name: 'Close stage' }).click();
+    await page
+      .getByRole('dialog', { name: 'Close “Plan”?' })
+      .getByRole('button', { name: 'Mark the rest “Not needed” and close' })
+      .click();
+    await expect(page.getByText('Closed Plan')).toBeVisible();
+    await expect(page.getByText('Moved 2 items to Not needed')).toBeVisible();
+    expect(await statesNow()).toEqual(['done', 'done', 'done']);
+    // One request for its items, however many, then the stage's own.
+    expect(changes).toEqual(['POST changes', `PATCH ${plan.id}`]);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Put back 2 items')).toBeVisible();
+    expect(await statesNow()).toEqual(['open', 'open', 'open']);
+  });
+
   test('a comment that mentions a member is seen by that member, and opens the item for them', async ({
     page,
     signIn,

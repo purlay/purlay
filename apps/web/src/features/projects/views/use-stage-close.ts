@@ -9,17 +9,13 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
 import { isContainer, stageType } from '../project-work';
 import { useBulkChange, type BulkEnd } from './bulk-changes';
-import { moveStep } from './bulk-steps';
+import { moveStep, statusStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
-import type { ItemChange, ProjectWork, WorkActions } from './project-views';
+import type { ProjectWork, WorkActions } from './project-views';
 import type { StageActions } from './stage-cell';
 import type { ListFolds } from './use-list-folds';
 import type { ListLines } from './use-list-lines';
-
-/** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
-const WRITES_PER_BATCH = 10;
-const BATCH_EVERY_MS = 1_000;
 
 /** Every open item under the stage, at any depth, in the project as it is now (a filter hides none of them). */
 const openUnder = (items: readonly SnapshotItem[], stage: SnapshotItem): SnapshotItem[] => {
@@ -36,25 +32,6 @@ const openUnder = (items: readonly SnapshotItem[], stage: SnapshotItem): Snapsho
     }
   }
   return found;
-};
-
-/**
- * Changes sent ten at a time, a batch a second at most: the server takes ten writes a second from a person after a burst
- * (`WRITE_BUDGET`), and a stage of fifty open items sent at once was refused past the burst, half marked. Whether every one
- * was taken; the first batch with a refusal stops it.
- */
-const pacedChanges = async (
-  items: readonly SnapshotItem[],
-  send: (item: SnapshotItem) => Promise<boolean>,
-): Promise<boolean> => {
-  for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
-    // The next batch's turn, counted from this one's start.
-    const turn = new Promise((resolve) => window.setTimeout(resolve, BATCH_EVERY_MS));
-    const taken = await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send));
-    if (taken.includes(false)) return false;
-    if (at + WRITES_PER_BATCH < items.length) await turn;
-  }
-  return true;
 };
 
 /** An epic's or a milestone's heading says Close epic, not Close stage (G0c PM-10); null for the shipped stage's own words. */
@@ -105,17 +82,17 @@ const useStageChanges = ({
   const restStatus = doneStatuses.length > 1 ? doneStatuses.at(-1) : undefined;
   /**
    * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
-   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed. A close that first moved the
-   * rest on (`moved`) says so in the one toast, whose Undo puts them back once the stage is open again to take them; refused,
-   * the move is said on its own, as it stands.
+   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed. A close that first marked the
+   * rest or moved it on (`rest`) says so in the one toast, whose Undo puts them back once the stage is open again to take them;
+   * refused, what became of the rest is said on its own, as it stands.
    */
-  const setStage = (stage: SnapshotItem, to: 'done' | 'open', moved?: BulkEnd): void => {
+  const setStage = (stage: SnapshotItem, to: 'done' | 'open', rest?: BulkEnd): void => {
     const status = to === 'done' ? doneStatus : reopenStatus;
     const back = to === 'done' ? reopenStatus : doneStatus;
     if (status === undefined) return;
     actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
       if (end !== 'accepted') {
-        moved?.say();
+        rest?.say();
         return;
       }
       show({
@@ -123,8 +100,8 @@ const useStageChanges = ({
         message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
           stage: stage.title,
         }),
-        ...(moved === undefined ? {} : { tag: moved.tag }),
-        ...(moved?.words == null ? {} : { detail: moved.words }),
+        ...(rest === undefined ? {} : { tag: rest.tag }),
+        ...(rest?.words == null ? {} : { detail: rest.words }),
         ...(back === undefined
           ? {}
           : {
@@ -136,7 +113,9 @@ const useStageChanges = ({
                   { statusId: back.id, state: back.category },
                   { status: back.id },
                   (undone) => {
-                    if (undone === 'accepted') void moved?.undo();
+                    // Open again, it takes back what it can: one somebody changed since stays as they put it, and is named.
+                    if (undone === 'accepted' && rest !== undefined && rest.words !== null)
+                      void rest.undo();
                   },
                 );
               },
@@ -144,17 +123,18 @@ const useStageChanges = ({
       });
     });
   };
-  /** A change, as a promise of whether the server took it. */
-  const changed = (
-    item: SnapshotItem,
-    shown: Parameters<ItemChange>[1],
-    request: Parameters<ItemChange>[2],
-  ): Promise<boolean> =>
-    new Promise((resolve) => {
-      actions.change(item, shown, request, (end) => {
-        resolve(end === 'accepted');
-      });
-    });
+  /**
+   * The rest changed together, then the stage closed. One refused is named with the others, which go on past it, and the stage
+   * stays open, as the server would keep it; so it does when the run stops on the way.
+   */
+  const closeAfter = async (
+    stage: SnapshotItem,
+    ...rest: readonly [...Parameters<typeof bulk>]
+  ): Promise<void> => {
+    const [items, step, said] = rest;
+    const end = await bulk(items, step, said, { saidWithNext: true });
+    if (end.notChanged === 0) setStage(stage, 'done', end);
+  };
   const openUnderStage = (stage: SnapshotItem): SnapshotItem[] =>
     openUnder(work.allItems ?? work.items, stage);
   return {
@@ -163,39 +143,23 @@ const useStageChanges = ({
     restStatus,
     openUnderStage,
     setStage,
-    /**
-     * The rest marked with the project's second done status, deepest first (a task cannot be done while a sub-task under it is
-     * open), each level once the one below it is taken; then the stage closes. A refusal stops it, said beside its row.
-     */
+    /** The rest marked with the project's second done status, then the stage closed. */
     markRestAndClose: async (stage): Promise<void> => {
       if (restStatus === undefined) return;
-      const open = openUnderStage(stage);
-      const depths = [...new Set(open.map((item) => item.depth))].toSorted((a, b) => b - a);
-      for (const depth of depths) {
-        const taken = await pacedChanges(
-          open.filter((item) => item.depth === depth),
-          (item) =>
-            changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
-        );
-        if (!taken) return;
-      }
-      setStage(stage, 'done');
+      await closeAfter(stage, openUnderStage(stage), statusStep(restStatus), (count) =>
+        t('projects.bulk.moved', { count, status: restStatus.name }),
+      );
     },
-    /**
-     * Its open items one level under it moved to the next stage in their order, with what is under them; then the stage closes.
-     * One refused is named with the move, the rest go on past it, and the stage stays open, as the server would keep it; so it
-     * does when the move stops on the way.
-     */
+    /** Its open items one level under it moved to the next stage in their order, with what is under them; then it is closed. */
     moveRestAndClose: async (stage, next): Promise<void> => {
       const all = work.allItems ?? work.items;
       const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
-      const moved = await bulk(
+      await closeAfter(
+        stage,
         inManualOrder(open),
         (item) => moveStep(all, item, next.id),
         (count) => t('projects.bulk.movedUnder', { count, place: next.title }),
-        { saidWithNext: true },
       );
-      if (moved.notChanged === 0) setStage(stage, 'done', moved);
     },
   };
 };

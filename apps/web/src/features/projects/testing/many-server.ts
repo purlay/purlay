@@ -13,6 +13,7 @@ import type {
   RestoredWorkItems,
   SnapshotItem,
   UpdateWorkItemRequest,
+  WorkItem,
 } from '@purlay/types';
 import { ApiError, isApiError } from '../../../data/errors';
 
@@ -80,34 +81,28 @@ export interface ManyServer {
   ) => Promise<RestoredWorkItems>;
 }
 
-export const manyServer = ({
-  rowOf,
-  update,
-  remove,
-  restore,
-  keep,
-  onRequest,
-}: {
-  readonly rowOf: (itemId: string) => SnapshotItem | undefined;
+/** What the answers read of an item, on a project's list or a person's own. */
+type Held = Pick<
+  SnapshotItem | WorkItem,
+  'state' | 'statusId' | 'assigneeId' | 'priority' | 'dueOn' | 'startsOn' | 'parentId' | 'updatedAt'
+>;
+
+interface Changes {
+  readonly rowOf: (itemId: string) => Held | undefined;
   readonly update: (
     itemId: string,
     request: UpdateWorkItemRequest,
   ) => Promise<{ readonly updatedAt: string }>;
-  readonly remove: (
-    itemId: string,
-  ) => Promise<{ readonly deletionId: string; readonly subItems: number }>;
-  readonly restore: (deletionId: string) => Promise<{
-    readonly item: { readonly updatedAt: string };
-    readonly restored: number;
-    readonly movedToTop: boolean;
-    readonly linksDropped: number;
-  }>;
   /** Remembers the items as they are; the returned function puts them back so. */
   readonly keep: () => () => void;
   /** Hears each request as it comes, with how many items it asks for. */
   readonly onRequest: (items: number) => void;
-}): ManyServer => ({
-  changeWorkItems: async (_workspaceId, { changes }): Promise<ChangedWorkItems> => {
+}
+
+/** The changes alone, for a world where nothing is deleted. */
+export const manyChangesServer =
+  ({ rowOf, update, keep, onRequest }: Changes): ManyServer['changeWorkItems'] =>
+  async (_workspaceId, { changes }): Promise<ChangedWorkItems> => {
     onRequest(changes.length);
     return {
       results: await eachOf(
@@ -132,7 +127,27 @@ export const manyServer = ({
         keep(),
       ),
     };
-  },
+  };
+
+export const manyServer = ({
+  rowOf,
+  update,
+  remove,
+  restore,
+  keep,
+  onRequest,
+}: Changes & {
+  readonly remove: (
+    itemId: string,
+  ) => Promise<{ readonly deletionId: string; readonly subItems: number }>;
+  readonly restore: (deletionId: string) => Promise<{
+    readonly item: { readonly updatedAt: string };
+    readonly restored: number;
+    readonly movedToTop: boolean;
+    readonly linksDropped: number;
+  }>;
+}): ManyServer => ({
+  changeWorkItems: manyChangesServer({ rowOf, update, keep, onRequest }),
   deleteWorkItems: async (_workspaceId, { itemIds }): Promise<DeletedWorkItems> => {
     onRequest(itemIds.length);
     return {
@@ -169,10 +184,11 @@ export const manyServer = ({
 
 /** Whether the item is as asked already, of the fields the screens change for many; a place among siblings is always a change. */
 const holds = (
-  { statusId, assigneeId, priority, dueOn, startsOn, parentId }: SnapshotItem,
+  { state, statusId, assigneeId, priority, dueOn, startsOn, parentId }: Held,
   { after, status, ...set }: UpdateWorkItemRequest,
 ): boolean => {
   const own: Readonly<Record<string, unknown>> = {
+    state,
     assigneeId,
     priority,
     dueOn,

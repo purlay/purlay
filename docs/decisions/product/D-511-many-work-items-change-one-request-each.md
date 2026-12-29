@@ -65,8 +65,12 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
   if that is lost too the items are said to be unknown, not unchanged. What is refused is said in one toast, and noted beside each item
   as after a change of it alone: finishing over open work is still offered item by item, each by a request of its own with its reason
   (D-378), since a request for many takes no reason. There is no pace of the web's own. A server an update has not
-  reached yet has none of the three routes: the person is told to try again, and nothing falls back to one request an item. My work and
-  the closing of a stage still send one request an item, until each is moved over.
+  reached yet has none of the three routes: the person is told to try again, and nothing falls back to one request an item. My work's
+  Mark done and due date go the same way (`sendChanges`).
+- **A stage closes after its items, by a request of its own.** Its open items are marked or moved in one request; only when every one
+  of them went through is the stage asked to close, so it is never tried over an item that was refused. One toast says the close and
+  how many items were marked or moved. Its Undo opens the stage again and gives the items their former status or place back, and says
+  how many came back: an item somebody changed since stays as they put it and is named, and the stage stays open all the same.
 
 **Rejected.**
 

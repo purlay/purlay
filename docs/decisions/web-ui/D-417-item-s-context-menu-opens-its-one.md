@@ -35,7 +35,7 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
   on the head or on empty space keeps the browser's menu.
 - **A row or a card among several chosen acts on them all**, where the view already chooses them. On the List and the Board
   (D-416's choice, read as it is, not a second one; `views/chosen-menu.tsx`, one menu for both): Assign to me (as the bar assigns,
-  paced, with one Undo), Copy IDs, Copy links (one a line) and Delete (the bar's question). On My work: Mark done (as the bar does
+  with one Undo), Copy IDs, Copy links (one a line) and Delete (the bar's question). On My work: Mark done (as the bar does
   it), Copy IDs and Copy links. Under the bar's own "2 selected". What concerns one item (Open, Change due date, a place, a step, a
   card's statuses) is absent: the bar has them. A right click, or Shift+F10, on a row or card that is not chosen, or chosen alone,
   opens its own item's menu and acts on it alone; the choice stays as it was, so ⌘ or Ctrl-click, Shift-click and Space carry on

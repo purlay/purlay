@@ -951,6 +951,24 @@ describe('a closed stage, and closing one (G0 M1)', () => {
   const closed = ITEMS.map((each) =>
     each.id === id(2) ? { ...each, state: 'done' as const, statusId: DONE } : each,
   );
+  const NOT_NEEDED = id(803);
+  /** The project with a second way to be done: what the rest of a stage can be marked with. */
+  const project: ProjectDetail = {
+    ...PROJECT,
+    statuses: [
+      ...PROJECT.statuses,
+      {
+        id: NOT_NEEDED,
+        name: 'Not needed',
+        position: 3,
+        category: 'done',
+        tone: 'neutral',
+        glyph: 'check',
+        wipLimit: null,
+        wipMode: 'soft',
+      },
+    ],
+  };
 
   test('a closed stage offers Reopen and no way to add to it; Reopen is said with Undo once the server takes it', async () => {
     const world = await open({ items: closed });
@@ -1009,23 +1027,6 @@ describe('a closed stage, and closing one (G0 M1)', () => {
   });
 
   test('where the project has a way to be done without doing, it marks the rest so, deepest first, then closes (G0c)', async () => {
-    const NOT_NEEDED = id(803);
-    const project: ProjectDetail = {
-      ...PROJECT,
-      statuses: [
-        ...PROJECT.statuses,
-        {
-          id: NOT_NEEDED,
-          name: 'Not needed',
-          position: 3,
-          category: 'done',
-          tone: 'neutral',
-          glyph: 'check',
-          wipLimit: null,
-          wipMode: 'soft',
-        },
-      ],
-    };
     const world = await open({ project });
     await person().click(
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
@@ -1040,64 +1041,65 @@ describe('a closed stage, and closing one (G0 M1)', () => {
       [id(4), NOT_NEEDED],
       [id(1), DONE],
     ]);
+    // One press, one sentence, one Undo: the stage opens again, then the items are as they were, from the top down.
+    const closed = must((await world.view.findByText('Closed Plan')).closest('div'));
+    expect(closed.textContent).toContain('Moved 2 items to Not needed');
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated.slice(3).map((each) => [each.itemId, each.request.status])).toEqual([
+      [id(1), TODO],
+      [id(4), DOING],
+      [id(5), TODO],
+    ]);
+    expect(world.view.getByText('Put back 2 items')).toBeDefined();
     await leave(world);
   });
 
-  test('a stage of many open items is marked ten at a time, never past the server’s write budget (G0c)', async () => {
-    const NOT_NEEDED = id(803);
-    const project: ProjectDetail = {
-      ...PROJECT,
-      statuses: [
-        ...PROJECT.statuses,
-        {
-          id: NOT_NEEDED,
-          name: 'Not needed',
-          position: 3,
-          category: 'done',
-          tone: 'neutral',
-          glyph: 'check',
-          wipLimit: null,
-          wipMode: 'soft',
-        },
-      ],
-    };
+  test('Undo of a close opens the stage again and leaves an item somebody has changed since as they put it, by name', async () => {
+    const world = await open({ project });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(
+      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    );
+    await settle();
+    await world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === id(5)
+          ? { ...each, statusId: DONE, updatedAt: '2026-12-01T08:00:00.000Z' }
+          : each,
+      ),
+    );
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    // The stage and the item nobody touched are back; the other is not even asked for.
+    expect(world.updated.slice(3).map((each) => [each.itemId, each.request.status])).toEqual([
+      [id(1), TODO],
+      [id(4), DOING],
+    ]);
+    expect(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    ).toBeDefined();
+    const said = must((await world.view.findByText('Put back 1 item')).closest('div'));
+    expect(said.textContent).toContain('Not put back: IZM-5 (somebody changed it meanwhile)');
+    await leave(world);
+  });
+
+  test('a stage of many open items is marked in one request, then closed (D-511)', async () => {
     const many = Array.from({ length: 25 }, (_, at) =>
       item(100 + at, { parentId: id(2), depth: 2, title: `İş ${String(at + 1)}` }),
     );
-    // When each write reached the server, on the page's clock: the server records each change before it decides on it.
-    const sentAt: number[] = [];
-    const world = await open({
-      project,
-      items: [...ITEMS, ...many],
-      refuse: () => {
-        sentAt.push(Date.now());
-        return false;
-      },
-    });
+    const world = await open({ project, items: [...ITEMS, ...many] });
     await person().click(
       within(stageOf(world, 'Hazırlık')).getByRole('button', { name: 'Close stage' }),
     );
     const dialog = within(await world.view.findByRole('dialog'));
-    // The batches' pace on a clock of the test's own, from the press on: on the real one, a slow run's batches outlasted a
-    // fixed sleep, and the stage was not yet closed when the test looked (#1824).
-    jest.useFakeTimers();
-    try {
-      fireEvent.click(dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }));
-      await onTheClock(0);
-      expect(world.updated).toHaveLength(10);
-      // Three seconds of the page's time, a tenth at a time: two more batches, each a second after the one before.
-      for (let tenth = 0; tenth < 30; tenth += 1) await onTheClock(100);
-    } finally {
-      act(() => {
-        jest.runOnlyPendingTimers();
-      });
-      jest.useRealTimers();
-    }
-    // Never more than ten writes in any second: the server's write budget (`WRITE_BUDGET`).
-    const inTheSecondFrom = (at: number): number =>
-      sentAt.filter((other) => other >= at && other < at + 1_000).length;
-    expect(Math.max(...sentAt.map(inTheSecondFrom))).toBe(10);
-    // 26 open items (Raf montajı and the 25), then the stage.
+    fireEvent.click(dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }));
+    await settle();
+    // 26 open items (Raf montajı and the 25), then the stage by its own route.
+    expect(world.manyRequests).toEqual([26]);
     expect(world.updated.map((each) => each.request.status)).toEqual([
       ...Array.from({ length: 26 }, () => NOT_NEEDED),
       DONE,
@@ -1119,23 +1121,29 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     await leave(world);
   });
 
-  test('a stage whose rest the server will not mark stays open: nothing above the refused item is asked for', async () => {
-    const project: ProjectDetail = {
-      ...PROJECT,
-      statuses: [
-        ...PROJECT.statuses,
-        {
-          id: id(803),
-          name: 'Not needed',
-          position: 3,
-          category: 'done',
-          tone: 'neutral',
-          glyph: 'check',
-          wipLimit: null,
-          wipMode: 'soft',
-        },
-      ],
-    };
+  test('a stage refused once its rest is marked says what became of the rest, whose Undo puts it back and asks nothing of the stage', async () => {
+    const world = await open({ project, refuse: (itemId) => itemId === id(1) });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(
+      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    );
+    await settle();
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(5), id(4), id(1)]);
+    expect(world.view.queryByText('Closed Plan')).toBeNull();
+    expect(world.view.getByText('Moved 2 items to Not needed')).toBeDefined();
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated.slice(3).map((each) => [each.itemId, each.request.status])).toEqual([
+      [id(4), DOING],
+      [id(5), TODO],
+    ]);
+    await leave(world);
+  });
+
+  test('a stage whose rest the server will not mark stays open: its close is not asked for', async () => {
     const world = await open({ project, refuse: () => true });
     await person().click(
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
@@ -1145,9 +1153,10 @@ describe('a closed stage, and closing one (G0 M1)', () => {
       dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
     );
     await settle();
-    // The deepest alone: neither its parent's change nor the stage's own is sent.
-    expect(world.updated.map((each) => each.itemId)).toEqual([id(5)]);
+    // Its two items were asked for, each judged on its own; the stage was not.
+    expect(world.updated.map((each) => each.itemId)).toEqual([id(5), id(4)]);
     expect(world.view.queryByText('Closed Plan')).toBeNull();
+    expect(world.view.getByText('Nothing was changed')).toBeDefined();
     await leave(world);
   });
 

@@ -806,7 +806,7 @@ carries nothing of the notice, and a client with the inbox open reads it again.
 
 A committed write of a project's fields or options tells everyone of the workspace who reaches projects
 `PROJECT_CHANGED { workspaceId, projectId, what }` on their own topic (D-514), a guest let into projects included; a refused write
-and a make sent again tell nobody, and a workspace with a sign-in policy or a company sign-in is not told yet. It carries nothing of the change but `what`: `values` where items' values changed (a field or
+and a make sent again tell nobody, and a workspace that has or had a sign-in policy, or has a company sign-in, is not told yet. It carries nothing of the change but `what`: `values` where items' values changed (a field or
 an option deleted), and a client reads the items again; `fields` otherwise, and it reads the definitions alone
 (`GET …/projects/:projectId/fields`). Either way it reads the project again, where it holds it.
 

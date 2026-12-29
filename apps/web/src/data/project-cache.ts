@@ -3,7 +3,7 @@
  * definitions alone otherwise. Neither is taken while the person's own save of the items is under way: a read begun before
  * the answer carries them as they were and would land over it. It is owed, and made once, when the last save ends.
  */
-import { CancelledError, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { CancelledError, hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { ProjectFields, ProjectField } from '@purlay/types';
 import { readAgain } from './cache';
 import { isApiError, isTransient } from './errors';
@@ -95,10 +95,22 @@ const waitAfter = (failures: number, error: unknown, random: () => number): numb
   return Math.max(asked, grown) + Math.floor(random() * grown);
 };
 
-const waitingToAsk = (client: QueryClient, queryKey: QueryKey): boolean => {
-  const state = client.getQueryState(queryKey);
-  return state !== undefined && state.fetchStatus !== 'idle' && state.fetchFailureCount > 0;
+/**
+ * The reads of definitions between a failure and the asking again, by their key: nothing of theirs is on its way, so the
+ * asking to come is after whatever is heard now. One being asked again is not among them.
+ */
+const waitingOut = new WeakMap<QueryClient, Set<string>>();
+
+const waitingOutOf = (client: QueryClient): Set<string> => {
+  const held = waitingOut.get(client) ?? new Set<string>();
+  waitingOut.set(client, held);
+  return held;
 };
+
+/** Not one that was let go while it waited: its key is still held, but nothing is to be asked. */
+const waitingToAsk = (client: QueryClient, queryKey: QueryKey): boolean =>
+  waitingOutOf(client).has(hashKey(queryKey)) &&
+  client.getQueryState(queryKey)?.fetchStatus !== 'idle';
 
 /**
  * The project's fields read again and put into the held snapshot, its items left as they are. The one asked last answers: an
@@ -134,12 +146,16 @@ const readFieldsAgain = (client: QueryClient, workspaceId: string, projectId: st
     .query({
       queryKey,
       queryFn: ({ signal }) => {
+        waitingOutOf(client).delete(hashKey(queryKey));
         askedOver = writes();
         return source.read(workspaceId, projectId, signal);
       },
       staleTime: 0,
       retry: (_failures, error) => mayAnswerLater(error),
-      retryDelay: (failures, error) => waitAfter(failures, error, source.random),
+      retryDelay: (failures, error) => {
+        waitingOutOf(client).add(hashKey(queryKey));
+        return waitAfter(failures, error, source.random);
+      },
     })
     .then(
       (answer) => {

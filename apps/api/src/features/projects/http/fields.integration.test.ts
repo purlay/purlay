@@ -656,7 +656,16 @@ describe('integration: a project’s fields (D-457)', () => {
   test('the fields are read alone as the snapshot carries them, and refused as the snapshot is: a guest let in, a guest not, an ended access, another workspace', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      await made(world, { name: 'Aşama', kind: 'select', options: [] });
+      // Two selects with their options, so each option is read under its own field.
+      for (const name of ['Aşama', 'İkinci'])
+        await made(world, {
+          name,
+          kind: 'select',
+          options: [
+            { id: anId(), name: `${name} ilk` },
+            { id: anId(), name: `${name} son` },
+          ],
+        });
       const both = async (
         who: SignedInUser,
         workspace = world.workspace,

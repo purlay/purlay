@@ -110,11 +110,24 @@ const FRAME_DELIVERY_MS = 3_000;
  * so it takes neither that request's share nor its time: it has a share of its own, inside what the modules hold together,
  * as many connections at once as the core keeps, and first in line for the next one freed (D-266).
  */
-export const asFrameDelivery = <Result>(
-  work: () => Result,
+export const asFrameDelivery = async <Result>(
+  work: () => Promise<Result>,
   signal: AbortSignal = AbortSignal.timeout(FRAME_DELIVERY_MS),
-): Result =>
-  withinRequest({ requestId: 'live:delivery', startedAt: 0, module: FRAME_DELIVERY, signal }, work);
+): Promise<Result> => {
+  signal.throwIfAborted();
+  // By the clock whatever the connection does: a cancellation reaches the database, and a silent connection brings nothing back.
+  const overran = new Promise<never>((_resolve, reject) => {
+    signal.addEventListener(
+      'abort',
+      () => {
+        reject(signal.reason as Error);
+      },
+      { once: true },
+    );
+  });
+  const scope = { requestId: 'live:delivery', startedAt: 0, module: FRAME_DELIVERY, signal };
+  return await Promise.race([withinRequest(scope, work), overran]);
+};
 
 const frameDeliveryShare = (poolMax: number): Share => {
   const limits = {
@@ -185,14 +198,19 @@ export const moduleConnections = (
       });
     }
     let released = false;
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      drop(request, mine, share, true);
+    };
+    // A delivery past its time gives its slot up at once: a silent connection never hands itself back, and two would take
+    // the whole share.
+    if (share.module === FRAME_DELIVERY)
+      request.signal?.addEventListener('abort', release, { once: true });
     return {
       statementTimeoutMs: share.limits.statementTimeoutMs,
       ...(request.signal === undefined ? {} : { signal: request.signal }),
-      release: (): void => {
-        if (released) return;
-        released = true;
-        drop(request, mine, share, true);
-      },
+      release,
     };
   };
 };

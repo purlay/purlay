@@ -5067,7 +5067,10 @@ describe('a project changed on another screen (D-514)', () => {
       w.timers.advance(100);
     for (const key of HERE) expect(stale(w, key)).toBe(false);
     w.open();
-    w.timers.advance(PROJECT_SPREAD_MS / 2);
+    // A server that cut many sockets at once is not asked by all their screens at once.
+    w.timers.advance(PROJECT_SPREAD_MS / 2 - 1);
+    expect(stale(w, keys.projectSnapshot(IDS.browse, PROJECT))).toBe(false);
+    w.timers.advance(1);
     for (const key of HERE) expect(stale(w, key)).toBe(true);
   });
 

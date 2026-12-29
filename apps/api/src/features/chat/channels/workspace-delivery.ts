@@ -23,7 +23,7 @@ import type { ChatDb } from '../schema';
 
 type Lifetime = Parameters<typeof readonlyWorkspaceAccess>[2];
 /** The module a guest's access has to name for a frame that carries no channel: this gate hands on projects' too (D-514). */
-const moduleOfFrame = (frame: ServerFrame): string =>
+export const moduleOfFrame = (frame: ServerFrame): string =>
   frame.event === 'PROJECT_CHANGED' ? 'projects' : 'chat';
 /** Small final statements keep the measured planner cost below the realtime delivery budget. */
 const FINAL_BATCH_MAX = 8;

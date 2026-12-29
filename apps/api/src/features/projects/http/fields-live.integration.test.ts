@@ -19,8 +19,13 @@ import { messageId, parseServerMessage, type ProjectDetail, type ServerFrame } f
 import { compositionFor, type Composition } from '../../../composition';
 import { createApp, type HttpApplication } from '../../../ingress/http/app';
 import { systemClock } from '../../../platform/clock';
+import { AppError } from '../../../platform/errors';
+import { NO_LOG, projectChangedPublications, publishAfterCommit } from '../../../platform/events';
+import { currentRequest, createLogger, withinRequest } from '../../../platform/logging';
+import { moduleConnections } from '../../../platform/module-budget';
+import { inProcessBackplane } from '../../../realtime/bus';
 import type { Auth } from '../../../modules/auth/better-auth';
-import { testDependencies } from '../../../testing/doubles';
+import { testDependencies, type TestOverrides } from '../../../testing/doubles';
 import { signInCompanyNative } from '../../../testing/company-native-auth';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
@@ -46,6 +51,8 @@ afterAll(async () => {
 const anId = (): string => messageId(systemClock.now());
 
 interface Ear {
+  /** The code the server closes the socket with. */
+  readonly closed: Promise<number>;
   /** Every frame written to the socket since the last call, presence aside, once everything already told has arrived. */
   readonly heard: () => Promise<readonly ServerFrame[]>;
   readonly close: () => void;
@@ -64,6 +71,11 @@ const listenAs = async (port: number, cookie: string): Promise<Ear> => {
     if (parsed.frame.event === 'PONG') answered?.(parsed.frame.refId ?? '');
     // Who is online is heard as sockets open, whatever is written: not what these tests are about.
     else if (parsed.frame.event !== 'PRESENCE') frames.push(parsed.frame);
+  });
+  const closed = new Promise<number>((resolve) => {
+    socket.addEventListener('close', (event) => {
+      resolve(event.code);
+    });
   });
   await new Promise<void>((resolve, reject) => {
     socket.addEventListener('open', () => {
@@ -90,6 +102,7 @@ const listenAs = async (port: number, cookie: string): Promise<Ear> => {
   // Answered once the socket is listening on its topics, so nothing told from here on is missed.
   await ping();
   return {
+    closed,
     heard: async (): Promise<readonly ServerFrame[]> => {
       await ping();
       const seen = frames;
@@ -113,9 +126,10 @@ interface Served {
   readonly call: (method: string, path: string, cookie: string, body?: unknown) => Promise<Answer>;
 }
 
-const served = (composition: Composition, auth?: Auth): Served => {
+const served = (composition: Composition, auth?: Auth, overrides: TestOverrides = {}): Served => {
   const app = createApp(
     testDependencies({
+      ...overrides,
       database: db,
       clock: systemClock,
       composition,
@@ -496,6 +510,126 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     } finally {
       ear.close();
       await server.app.stop(true);
+    }
+  });
+});
+
+/** The pool the shares of this application are made for: projects may hold three of it (D-250). */
+const POOL = 10;
+
+/** An application whose leases are seen: what a delivery asks, and a projects share the test can fill. */
+const aWatchedServer = async (): Promise<
+  Served & {
+    readonly world: World;
+    readonly asked: () => number;
+    readonly breakDelivery: () => void;
+    readonly fillProjects: () => Promise<() => void>;
+    readonly publish: (kinds: readonly Kind[]) => Promise<void>;
+  }
+> => {
+  const lease = moduleConnections(
+    OPEN.bundled.map((module) => module.manifest),
+    POOL,
+  );
+  const backplane = inProcessBackplane();
+  const bus = backplane.node(() => undefined, NO_LOG);
+  let deliveries = 0;
+  let broken = false;
+  const server = served(OPEN, undefined, {
+    backplane,
+    moduleShares: async () => {
+      if (currentRequest()?.requestId === 'live:delivery') {
+        deliveries += 1;
+        if (broken) throw new AppError({ code: 'DATABASE_UNAVAILABLE', message: 'busy' });
+      }
+      return await lease();
+    },
+  });
+  const world = await aWorld(server);
+  const asProjects = <Result>(work: () => Result): Result =>
+    withinRequest(
+      { requestId: `busy:${anId()}`, startedAt: performance.now(), module: 'projects' },
+      work,
+    );
+  return {
+    ...server,
+    world,
+    asked: (): number => deliveries,
+    breakDelivery: (): void => {
+      broken = true;
+    },
+    fillProjects: async (): Promise<() => void> => {
+      const held = await Promise.all([1, 2, 3].map(async () => await asProjects(lease)));
+      return (): void => {
+        for (const each of held) each?.release();
+      };
+    },
+    // As a write of the project publishes it: after its commit, still inside its own request.
+    publish: async (kinds: readonly Kind[]): Promise<void> => {
+      await asProjects(async () => {
+        await publishAfterCommit(createLogger({ level: 'silent' }), [
+          projectChangedPublications(
+            bus,
+            systemClock,
+            kinds.map((kind) => world.people.get(kind)?.userId ?? ''),
+            world.workspace,
+            world.project,
+            'fields',
+          ),
+        ]);
+      });
+    },
+  };
+};
+
+describe('integration: the delivery of that frame stands apart from the request that published it', () => {
+  test('it arrives while the publisher’s share of the database is full', async () => {
+    const server = await aWatchedServer();
+    const ear = await listenAs(server.port, cookieOf(server.world, 'member'));
+    const release = await server.fillProjects();
+    try {
+      await server.publish(['member']);
+      expect((await ear.heard()).map((frame) => frame.event)).toEqual(['PROJECT_CHANGED']);
+    } finally {
+      release();
+      ear.close();
+      await server.app.stop();
+    }
+  });
+
+  test('one statement says who of everyone waiting may have it, and it goes to them alone', async () => {
+    const server = await aWatchedServer();
+    const kinds: readonly Kind[] = ['owner', 'admin', 'lead', 'member', 'guest of projects'];
+    const listeners: readonly Kind[] = [...kinds, ...kinds, ...kinds, 'guest of chat'];
+    const ears: Ear[] = [];
+    for (const kind of listeners)
+      ears.push(await listenAs(server.port, cookieOf(server.world, kind)));
+    try {
+      const before = server.asked();
+      await server.publish([...kinds, 'guest of chat']);
+      const heard = await Promise.all(
+        ears.map(async (ear) => (await ear.heard()).map((frame) => frame.event)),
+      );
+      expect(server.asked() - before).toBe(1);
+      // Refused, as for any frame of a workspace: told that it may not have it, and nothing of the project.
+      expect(heard).toEqual(
+        listeners.map((kind) => [kind === 'guest of chat' ? 'ERROR' : 'PROJECT_CHANGED']),
+      );
+    } finally {
+      for (const ear of ears) ear.close();
+      await server.app.stop();
+    }
+  });
+
+  test('a socket whose access cannot be asked is closed to read again, and is told nothing', async () => {
+    const server = await aWatchedServer();
+    const ear = await listenAs(server.port, cookieOf(server.world, 'member'));
+    server.breakDelivery();
+    try {
+      await server.publish(['member']);
+      expect(await ear.closed).toBe(4408);
+    } finally {
+      await server.app.stop();
     }
   });
 });

@@ -36,6 +36,12 @@ export interface RequestOptions {
   readonly person?: string;
 }
 
+/** The answer to a make: `made` by this request (`201`), or there before it (`200`), by one whose answer was lost. */
+export interface Made<Answer> {
+  readonly answer: Answer;
+  readonly made: boolean;
+}
+
 export interface Http {
   /** The response must satisfy `schema`. */
   readonly request: <S extends TSchema>(
@@ -62,6 +68,12 @@ export interface Http {
     schema: S,
     options?: RequestOptions,
   ) => Promise<Static<S> | null>;
+  /** For a make asked under an id of the client's. */
+  readonly requestMade: <S extends TSchema>(
+    path: string,
+    schema: S,
+    options?: RequestOptions,
+  ) => Promise<Made<Static<S>>>;
   /** For an endpoint whose answer is not read (a sign-out). */
   readonly send: (method: Method, path: string, options?: RequestOptions) => Promise<void>;
   /** A GET whose answer is text, not JSON: a file's words, read to be shown (D-210). */
@@ -266,6 +278,42 @@ const activityHeaders = (
     : { 'x-purlay-active-workspace': workspace };
 };
 
+type Call = (
+  method: Method,
+  path: string,
+  options: RequestOptions,
+) => Promise<{ readonly status: number; readonly text: string }>;
+
+/** The requests whose answer is read as JSON, and what its status says beside it. */
+const answersOf = (call: Call): Pick<Http, 'request' | 'requestMaybe' | 'requestMade'> => ({
+  request: async <S extends TSchema>(
+    method: Method,
+    path: string,
+    schema: S,
+    options: RequestOptions = {},
+  ): Promise<Static<S>> => {
+    const { status, text } = await call(method, path, options);
+    return answerOf(status, text, schema);
+  },
+  requestMaybe: async <S extends TSchema>(
+    method: Method,
+    path: string,
+    schema: S,
+    options: RequestOptions = {},
+  ): Promise<Static<S> | null> => {
+    const { status, text } = await call(method, path, options);
+    return status === 204 ? null : answerOf(status, text, schema);
+  },
+  requestMade: async <S extends TSchema>(
+    path: string,
+    schema: S,
+    options: RequestOptions = {},
+  ): Promise<Made<Static<S>>> => {
+    const { status, text } = await call('POST', path, options);
+    return { answer: answerOf(status, text, schema), made: status === 201 };
+  },
+});
+
 /** A change names whom it is for: whoever the caller says, else the client's own person. A read names nobody. */
 const personHeaders = (
   method: Method,
@@ -398,15 +446,7 @@ export const createHttp = (
   };
 
   return {
-    request: async <S extends TSchema>(
-      method: Method,
-      path: string,
-      schema: S,
-      options: RequestOptions = {},
-    ): Promise<Static<S>> => {
-      const { status, text } = await call(method, path, options);
-      return answerOf(status, text, schema);
-    },
+    ...answersOf(call),
     library: async (path: string, body: unknown): Promise<void> => {
       await libraryCall(path, body);
     },
@@ -417,15 +457,6 @@ export const createHttp = (
     ): Promise<Static<S>> => {
       const { status, text } = await libraryCall(path, body);
       return answerOf(status, text, schema);
-    },
-    requestMaybe: async <S extends TSchema>(
-      method: Method,
-      path: string,
-      schema: S,
-      options: RequestOptions = {},
-    ): Promise<Static<S> | null> => {
-      const { status, text } = await call(method, path, options);
-      return status === 204 ? null : answerOf(status, text, schema);
     },
     send: async (method: Method, path: string, options: RequestOptions = {}): Promise<void> => {
       await call(method, path, options);

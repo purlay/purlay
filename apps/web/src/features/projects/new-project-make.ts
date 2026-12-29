@@ -1,6 +1,6 @@
 /**
  * What Create project does: the project is asked for under the id its draft was begun with, so asked again after a lost answer it is
- * made once (#2830). The answer is then the project the first press made, which the screen says where it is not what was asked now.
+ * made once (#2830). The answer says which: made now, or by an earlier press, whose project is not what was written since.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { STAGED_DELIVERY_STAGE_DUE_DAYS, type ProjectDetail } from '@purlay/types';
@@ -18,7 +18,7 @@ import { useProjectsApi } from './projects-api';
 /** One make's words take the place of the last ones said of it. */
 const MADE_TAG = 'new-project';
 
-/** What of the draft is not in the project answered: an earlier press had made it, and this was written since. */
+/** What of the draft is not in the project an earlier press had made: it was written since. */
 const writtenSince = (
   { name, ownKey }: NewProject,
   project: ProjectDetail,
@@ -58,8 +58,8 @@ export const useMakeProject = (
   const sayEarlier = async (
     project: ProjectDetail,
     making: MakingDraft<NewProject>,
-    since: ReturnType<typeof writtenSince>,
   ): Promise<void> => {
+    const since = writtenSince(making.draft, project);
     making.made({
       next: false,
       as: {
@@ -98,7 +98,7 @@ export const useMakeProject = (
   return async (leadId): Promise<void> => {
     const making = begun.press();
     const { template, name, ownKey, start, due } = making.draft;
-    const project = await api.createProject(workspace.id, {
+    const { answer: project, made } = await api.createProject(workspace.id, {
       id: making.id,
       templateId: template,
       name: name.trim(),
@@ -109,16 +109,9 @@ export const useMakeProject = (
       startsOn: start,
       dueOn: due,
     });
-    const since = writtenSince(making.draft, project);
-    const asAsked =
-      !since.name &&
-      !since.key &&
-      project.leadId === leadId &&
-      project.startsOn === start &&
-      project.dueOn === due;
-    if (asAsked) {
+    if (made) {
       making.made();
       await sayMade(project, making.draft);
-    } else await sayEarlier(project, making, since);
+    } else await sayEarlier(project, making);
   };
 };

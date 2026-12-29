@@ -494,9 +494,11 @@ describe('the projects endpoints', () => {
       return got;
     };
     expect(await run(detail, (api) => api.project(ID, ID))).toEqual(detail);
-    await run(detail, (api) =>
-      api.createProject(ID, { templateId: 'staged-delivery', name: 'Kurulum' }),
-    );
+    expect(
+      await run(detail, (api) =>
+        api.createProject(ID, { templateId: 'staged-delivery', name: 'Kurulum' }),
+      ),
+    ).toEqual({ answer: detail, made: false });
     await run(detail, (api) => api.updateProject(ID, ID, { archived: true }));
     await run(null, (api) => api.deleteProject(ID, ID));
     await run(detail, (api) =>

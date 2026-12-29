@@ -220,6 +220,25 @@ describe('an answer that may have nothing to say', () => {
   });
 });
 
+describe('a make asked under an id of the client’s', () => {
+  test('is made by a 201 and was there before it by a 200, and fails as any other', async () => {
+    const now = http(() => answer(201, { id: 'a' }));
+    expect(await now.client.requestMade('/x', Thing, { body: {} })).toEqual({
+      answer: { id: 'a' },
+      made: true,
+    });
+    const before = http(() => answer(200, { id: 'a' }));
+    expect(await before.client.requestMade('/x', Thing)).toEqual({
+      answer: { id: 'a' },
+      made: false,
+    });
+    const unread = http(() => answer(201, { id: 7 }));
+    expect(await unread.client.requestMade('/x', Thing).catch((e: unknown) => e)).toMatchObject({
+      code: 'MALFORMED',
+    });
+  });
+});
+
 describe('send', () => {
   test('does not read the answer, but still reports a failure', async () => {
     const ok = http(() => new Response(null, { status: 204 }));

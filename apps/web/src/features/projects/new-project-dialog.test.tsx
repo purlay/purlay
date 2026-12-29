@@ -99,7 +99,10 @@ const open = async (
     createProject: (_workspace, input) => {
       asked.push(input);
       if (refusal instanceof Error) return Promise.reject(refusal);
-      return Promise.resolve(refusal).then((made) => ({ ...aProjectDetail(input), ...made }));
+      return Promise.resolve(refusal).then((answer) => ({
+        answer: { ...aProjectDetail(input), ...answer },
+        made: true,
+      }));
     },
     ...over,
   });
@@ -197,9 +200,12 @@ describe('a project sent whose answer has not come (#2830)', () => {
       createProject: (_workspace, input) => {
         asked.push(input);
         const id = input.id ?? '';
-        const project = made.get(id) ?? aProjectDetail(input);
+        const before = made.get(id);
+        const project = before ?? aProjectDetail(input);
         made.set(id, project);
-        return asked.length <= lost ? Promise.reject(LOST) : Promise.resolve(project);
+        return asked.length <= lost
+          ? Promise.reject(LOST)
+          : Promise.resolve({ answer: project, made: before === undefined });
       },
     };
     return { asked, made, over };
@@ -234,7 +240,8 @@ describe('a project sent whose answer has not come (#2830)', () => {
     expect(asked).toHaveLength(3);
     expect(new Set(asked.map(({ id }) => id)).size).toBe(1);
     expect(made.size).toBe(1);
-    expect(again.getByText('Created Iğdır şubesi')).toBeDefined();
+    expect(again.getByText('“Iğdır şubesi” had been made already')).toBeDefined();
+    expect(again.getByText('It is as you first asked.')).toBeDefined();
     again.unmount();
     const next = await opened(over);
     expect(field(next, 'Name').value).toBe('');
@@ -254,7 +261,7 @@ describe('a project sent whose answer has not come (#2830)', () => {
           const before = answer;
           answer = (): void => {
             before();
-            resolve(aProjectDetail(input));
+            resolve({ answer: aProjectDetail(input), made: asked.length === 1 });
           };
         });
       },
@@ -289,6 +296,29 @@ describe('a project sent whose answer has not come (#2830)', () => {
     await create(next);
     expect(asked[2]).toMatchObject({ name: 'Van şubesi' });
     expect(asked[2]?.id).not.toBe(asked[0]?.id);
+    next.unmount();
+  });
+
+  test('made now, it is Created whatever the server made of the name, the days and the lead, and no draft is left', async () => {
+    const view = await opened({
+      createProject: (_workspace, input) =>
+        Promise.resolve({
+          answer: {
+            ...aProjectDetail(input),
+            name: input.name.normalize('NFC').replaceAll(/\s+/g, ' '),
+            leadId: null,
+            dueOn: '2027-05-01',
+          },
+          made: true,
+        }),
+    });
+    write(view, 'Name', 'İstanbul  çöp'.normalize('NFD'));
+    await create(view);
+    expect(view.getByText('Created İstanbul çöp')).toBeDefined();
+    expect(view.queryByText(/had been made already/)).toBeNull();
+    view.unmount();
+    const next = await opened({});
+    expect(field(next, 'Name').value).toBe('');
     next.unmount();
   });
 
@@ -350,7 +380,7 @@ describe('a project sent whose answer has not come (#2830)', () => {
     const its = await opened(holding(asked[0]?.id ?? ''));
     await create(its);
     expect(asked).toHaveLength(2);
-    expect(its.getByText('Created Iğdır şubesi')).toBeDefined();
+    expect(its.getByText('“Iğdır şubesi” had been made already')).toBeDefined();
     its.unmount();
   });
 });

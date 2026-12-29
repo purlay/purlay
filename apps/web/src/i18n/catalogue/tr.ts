@@ -2374,6 +2374,10 @@ export const tr = {
     'Tekrarlanan bir iş gününde açılamadı. Kendiliğinden yeniden denenecek',
   'projects.items.notice.repeatRefusedTitled':
     '“{title}” gününde açılamadı. Kendiliğinden yeniden denenecek',
+  'projects.items.notice.repeatRefusedMore': {
+    one: 'ayrıca {count} iş daha açılamadı',
+    other: 'ayrıca {count} iş daha açılamadı',
+  },
   'projects.items.notice.repeatProjectFull':
     'Tekrarlanan bir iş açılamadı: projesi dolu. Yer açılınca açılacak',
   'projects.items.notice.repeatProjectFullTitled':

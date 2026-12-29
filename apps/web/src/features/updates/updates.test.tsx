@@ -55,13 +55,14 @@ const visit = async (
   api: Partial<Api>,
   path = `/w/acme/c/${IDS.api}`,
   modules?: MeResponse['modules'],
+  locale: 'en' | 'tr' = 'en',
 ): ReturnType<typeof renderApp> => {
   const view = await renderApp(
     <>
       <Outlet />
       <Toaster dismissLabel="Close" />
     </>,
-    { path, api: aSignedInApi({ me: () => Promise.resolve(session(modules)), ...api }) },
+    { path, locale, api: aSignedInApi({ me: () => Promise.resolve(session(modules)), ...api }) },
   );
   await settle();
   return view;
@@ -560,6 +561,72 @@ describe('a notice that says one of two things', () => {
     ).toBeDefined();
     expect(main.textContent).not.toContain('Erased');
   });
+
+  // The reason is the named one's; the others may have been refused for another, so theirs is not said.
+  const REFUSED = [
+    {
+      locale: 'en',
+      heading: 'Updates',
+      full: '“Üç” could not be made: its project is full. It is made once there is room',
+      other: 'An item that repeats could not be made on its day. It is tried again by itself',
+      one: 'and 1 more item could not be made',
+      two: 'and 2 more items could not be made',
+      count: /more items?/,
+    },
+    {
+      locale: 'tr',
+      heading: 'Güncellemeler',
+      full: '“Üç” açılamadı: projesi dolu. Yer açılınca açılacak',
+      other: 'Tekrarlanan bir iş gününde açılamadı. Kendiliğinden yeniden denenecek',
+      one: 'ayrıca 1 iş daha açılamadı',
+      two: 'ayrıca 2 iş daha açılamadı',
+      count: /iş daha/,
+    },
+  ] as const;
+  for (const said of REFUSED)
+    test(`repeats that could not be made say how many more there are, and the reason of the named one alone (${said.locale})`, async () => {
+      const titled = { title: 'Üç', reason: 'PROJECT_ITEMS_LIMIT' };
+      const refused = [
+        titled,
+        { ...titled, others: 0 },
+        { ...titled, others: 1 },
+        { ...titled, others: 2 },
+        { ...titled, others: 'iki' },
+        // Folded from two reasons, the server keeps neither.
+        { others: 2 },
+      ];
+      const view = await visit(
+        {
+          inbox: () =>
+            Promise.resolve(
+              page(
+                refused.map((params, at) =>
+                  entry(at + 1, { kind: 'item_repeat_refused', actorId: null, params }),
+                ),
+              ),
+            ),
+        },
+        '/w/acme/updates',
+        ['projects'],
+        said.locale,
+      );
+      expect(await view.findByRole('heading', { level: 1, name: said.heading })).toBeDefined();
+      const rows = within(view.getByRole('main'))
+        .getAllByRole('listitem')
+        .map((row) => ({
+          sentence: [said.full, said.other].find((words) => row.textContent.includes(words)),
+          count: [said.one, said.two].find((words) => row.textContent.includes(words)),
+          counted: said.count.test(row.textContent),
+        }));
+      expect(rows).toEqual([
+        { sentence: said.full, count: undefined, counted: false },
+        { sentence: said.full, count: undefined, counted: false },
+        { sentence: said.full, count: said.one, counted: true },
+        { sentence: said.full, count: said.two, counted: true },
+        { sentence: said.full, count: undefined, counted: false },
+        { sentence: said.other, count: said.two, counted: true },
+      ]);
+    });
 
   test('in Turkish, the reminder of one’s own Later names nobody either, and a decision is said by its name', async () => {
     const view = await renderApp(

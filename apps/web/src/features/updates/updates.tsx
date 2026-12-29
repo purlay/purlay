@@ -169,7 +169,9 @@ const saidOf = (
   return {
     line: sentence,
     more:
-      typeof others === 'number' && others > 0 ? t('inbox.updates.more', { count: others }) : null,
+      typeof others === 'number' && others > 0
+        ? t(declared?.more ?? 'inbox.updates.more', { count: others })
+        : null,
     unsigned: said?.unsigned === true,
   };
 };

@@ -164,6 +164,11 @@ export interface ModuleChunk {
  */
 export type ModuleNotice = NoticeSentences & {
   readonly path: (subjectId: string) => string;
+  /**
+   * How many more a notice of several is about (`params.others`), where "and 2 more items" beside its sentence would say too much: a
+   * sentence with a reason, which is the named one's alone (D-521).
+   */
+  readonly more?: CountKey;
   /** Written only to those who run the workspace, so nobody else is offered a place for it (D-479). */
   readonly for?: 'admins';
   /** The person was named in it: the inbox's Mentions lists it beside the conversations' mentions (G0 M5, D-372). */

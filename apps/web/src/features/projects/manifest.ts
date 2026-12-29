@@ -362,6 +362,7 @@ export const projects = defineModule({
       unsigned: true,
       words: 'projects.items.notice.repeatRefused',
       titled: 'projects.items.notice.repeatRefusedTitled',
+      more: 'projects.items.notice.repeatRefusedMore',
       path: projectPath,
       byParam: {
         param: 'reason',

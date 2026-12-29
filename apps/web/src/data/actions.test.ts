@@ -2,15 +2,20 @@
  * What a person does: each action asks the API and teaches the cache the answer — and
  * only the answer. A failure writes nothing.
  */
-import { memoryStorage } from '../testing/fakes';
+import { memoryStorage, type MemoryStorage } from '../testing/fakes';
 import { describe, expect, test } from 'bun:test';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { Channel, Message, MessagePage } from '@purlay/types';
 import { anApi } from '../testing/fake-api';
+import { ofThePerson, pageIsFor, personLeft } from '../lib/page-person';
 import { createActions } from './actions';
+import { PERSON_KEY, claimFor } from './browser-storage';
 import { ApiError } from './errors';
 import { holdWrite } from './held-writes';
 import { keys } from './keys';
+
+/** Words begun and kept for the page's life, as a form keeps them. */
+const onPage = ofThePerson(new Map<string, string>());
 
 type Pages = InfiniteData<MessagePage, string | undefined>;
 
@@ -406,30 +411,62 @@ describe('erasing one’s own account (D-139 §5)', () => {
 });
 
 describe('signing in by a link (D-138 §4)', () => {
+  /** A page the person `me` names has written on, after a link was spent on it. */
+  const spentOn = async (
+    reached: 'signed-in' | 'second-step',
+  ): Promise<{ client: QueryClient; storage: MemoryStorage; spent: string[] }> => {
+    const { client } = world();
+    client.setQueryData(keys.me, { user, memberships: [] });
+    personLeft();
+    pageIsFor(user.id);
+    onPage.set('words', 'begun');
+    const storage = memoryStorage({
+      [PERSON_KEY]: user.id,
+      'purlay.draft.a': 'theirs',
+      'purlay.theme': 'dark',
+    });
+    const spent: string[] = [];
+    const answered = await createActions(
+      anApi({
+        consumeEmailSignIn: (token) => {
+          spent.push(token);
+          return Promise.resolve(reached);
+        },
+      }),
+      client,
+      storage,
+    ).signInByLink('a'.repeat(64));
+    expect(answered).toBe(reached);
+    return { client, storage, spent };
+  };
+
   // The second step still to come changes nothing here (D-504): the cookie of whoever was here is gone with the link.
   test.each(['signed-in', 'second-step'] as const)(
-    'spends it (%s), then forgets whoever this page held: the cache, and the drafts kept by conversation',
+    'spends it (%s), then forgets what the cache holds of whoever was here',
     async (reached) => {
-      const { client } = world();
-      client.setQueryData(keys.me, { user, memberships: [] });
-      const storage = memoryStorage({ 'purlay.draft.a': 'theirs', 'purlay.theme': 'dark' });
-      const spent: string[] = [];
-      const answered = await createActions(
-        anApi({
-          consumeEmailSignIn: (token) => {
-            spent.push(token);
-            return Promise.resolve(reached);
-          },
-        }),
-        client,
-        storage,
-      ).signInByLink('a'.repeat(64));
-      expect(answered).toBe(reached);
+      const { client, spent } = await spentOn(reached);
       expect(spent).toEqual(['a'.repeat(64)]);
       expect(client.getQueryCache().getAll()).toHaveLength(0);
-      expect(Object.keys(storage.data)).toEqual(['purlay.theme']);
     },
   );
+
+  test('the same person finds what they had begun, in the browser and on the page (#2400)', async () => {
+    const { storage } = await spentOn('signed-in');
+    // What the identity read next does, before any screen is drawn from it.
+    claimFor(storage, user.id);
+    pageIsFor(user.id);
+    expect(storage.data['purlay.draft.a']).toBe('theirs');
+    expect(onPage.get('words')).toBe('begun');
+  });
+
+  test('another person finds none of it', async () => {
+    const { storage } = await spentOn('signed-in');
+    claimFor(storage, 'somebody-else');
+    pageIsFor('somebody-else');
+    expect(storage.data['purlay.draft.a']).toBeUndefined();
+    expect(storage.data['purlay.theme']).toBe('dark');
+    expect(onPage.size).toBe(0);
+  });
 
   test('a refused link forgets nothing', async () => {
     const { client } = world();

@@ -2379,6 +2379,11 @@ export const en = {
     'An item that repeats could not be made on its day. It is tried again by itself',
   'projects.items.notice.repeatRefusedTitled':
     '“{title}” could not be made on its day. It is tried again by itself',
+  // Beside a sentence with the reason of the one it names: the others may have been refused for another.
+  'projects.items.notice.repeatRefusedMore': {
+    one: 'and {count} more item could not be made',
+    other: 'and {count} more items could not be made',
+  },
   'projects.items.notice.repeatProjectFull':
     'An item that repeats could not be made: its project is full. It is made once there is room',
   'projects.items.notice.repeatProjectFullTitled':

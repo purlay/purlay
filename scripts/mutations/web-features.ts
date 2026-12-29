@@ -894,6 +894,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
       'the ids are sent in chunks of the page limit, and no ids is no chunks, so nothing is asked either way; the guard only spares a paint and a cancel, and opening a row leaves the view, whose fetch is cancelled with it',
   },
   {
+    id: 'inbox-updates-count-claims-the-reason',
+    why: 'what was refused for another reason is said to share the reason of the one named (D-521)',
+    file: 'apps/web/src/features/updates/updates.tsx',
+    find: "declared?.more ?? 'inbox.updates.more'",
+    replace: "'inbox.updates.more'",
+    tests: ['apps/web/src/features/updates/updates.test.tsx'],
+  },
+  {
+    id: 'inbox-updates-count-dropped',
+    why: 'three repeats that cannot be made are said as one, and nobody learns of the other two (D-521)',
+    file: 'apps/web/src/features/updates/updates.tsx',
+    find: "typeof others === 'number' && others > 0",
+    replace: "typeof others === 'number' && others < 0",
+    tests: ['apps/web/src/features/updates/updates.test.tsx'],
+  },
+  {
     id: 'inbox-updates-offered-where-no-module-writes',
     why: 'a server whose modules write no notices still offers an Updates section, which is always empty (D-286)',
     file: 'apps/web/src/features/chat/inbox/categories.ts',

@@ -119,15 +119,20 @@ const Opener = ({ project }: { readonly project: ProjectDetail }): React.JSX.Ele
 const draw = async ({
   project = PROJECT,
   role = 'owner',
-  updateProject = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
-  putProjectTypes = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
-  putProjectStatuses = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
+  updateProject,
+  putProjectTypes,
+  putProjectStatuses,
+  readProject,
+  saved = { now: project },
 }: {
   readonly project?: ProjectDetail;
   readonly role?: 'owner' | 'member';
   readonly updateProject?: () => Promise<ProjectDetail>;
   readonly putProjectTypes?: () => Promise<ProjectDetail>;
   readonly putProjectStatuses?: () => Promise<ProjectDetail>;
+  readonly readProject?: () => Promise<ProjectDetail>;
+  /** The project as the server holds it: a test saves in it what somebody else saved. */
+  readonly saved?: { now: ProjectDetail };
 } = {}): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   asked: Asked;
@@ -149,17 +154,42 @@ const draw = async ({
     {
       api: aSignedInApi({
         me: () => Promise.resolve(me),
+        project: () => readProject?.() ?? Promise.resolve(saved.now),
         updateProject: (_workspace, _project, input) => {
           asked.project.push(input);
-          return updateProject();
+          if (updateProject !== undefined) return updateProject();
+          saved.now = { ...saved.now, ...input };
+          return Promise.resolve(saved.now);
         },
         putProjectTypes: (_workspace, _project, input) => {
           asked.types.push(input);
-          return putProjectTypes();
+          if (putProjectTypes !== undefined) return putProjectTypes();
+          saved.now = {
+            ...saved.now,
+            types: input.types.map((type, position) => ({
+              ...type,
+              id: type.id ?? id(950 + position),
+              position,
+            })),
+          };
+          return Promise.resolve(saved.now);
         },
         putProjectStatuses: (_workspace, _project, input) => {
           asked.statuses.push(input);
-          return putProjectStatuses();
+          if (putProjectStatuses !== undefined) return putProjectStatuses();
+          saved.now = {
+            ...saved.now,
+            statuses: input.statuses.map((status, position) => ({
+              tone: 'neutral',
+              glyph: 'dashed',
+              wipLimit: null,
+              wipMode: 'soft',
+              ...status,
+              id: status.id ?? id(850 + position),
+              position,
+            })),
+          };
+          return Promise.resolve(saved.now);
         },
       }),
     },
@@ -484,6 +514,12 @@ describe('its types and statuses', () => {
       },
     ]);
     expect(statuses.getByText(/^The list was not saved\./)).toBeDefined();
+    // Lost on its way, it stays as the person has it: only a list whose entry is in use is put back.
+    expect(
+      statuses
+        .getAllByRole<HTMLInputElement>('textbox', { name: 'Statuses' })
+        .map((each) => each.value),
+    ).toEqual(['Bitti', 'Yapılacak', 'New status']);
   });
 
   test('Save also saves a list changed and not yet saved on its own, so nothing typed is lost; a refused list keeps the dialog open', async () => {
@@ -515,5 +551,156 @@ describe('its types and statuses', () => {
     expect(asked.project).toHaveLength(0);
     expect(view.getByRole('dialog', { name: 'Edit project' })).toBeDefined();
     expect(within(dialog).getByText(/^The list was not saved\./)).toBeDefined();
+  });
+});
+
+describe('what somebody else saved while it was open (#2483)', () => {
+  const NOT_YET = 'Not saved yet: it changed meanwhile. Look it over, then save again.';
+  const save = async (dialog: HTMLElement): Promise<void> => {
+    await person().click(within(dialog).getByRole('button', { name: /^(Save|Try again)$/ }));
+    await settle();
+  };
+  const typesIn = (dialog: HTMLElement): readonly string[] =>
+    within(dialog.querySelector('section') ?? dialog)
+      .getAllByRole<HTMLInputElement>('textbox', { name: 'Types' })
+      .map((each) => each.value);
+  const THEIR_TYPE = {
+    id: id(903),
+    name: 'Belge',
+    position: 1,
+    glyph: 'document',
+    contains: false,
+  } as const;
+
+  test('is read as the form opens: shown in what the person left alone', async () => {
+    const saved = { now: { ...PROJECT, description: 'Başkasının yazdığı' } };
+    const { dialog } = await draw({ saved });
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>('Description').value).toBe(
+      'Başkasının yazdığı',
+    );
+  });
+
+  test('is said before anything is sent, and a second Save sends the person’s', async () => {
+    const saved = { now: PROJECT };
+    const { asked, dialog } = await draw({ saved });
+    await person().type(within(dialog).getByLabelText('Description'), ', kira');
+    saved.now = { ...PROJECT, description: 'Başkasının yazdığı', dueOn: '2027-02-01' };
+    await save(dialog);
+    expect(asked.project).toEqual([]);
+    expect(
+      within(dialog).getByText('Changed meanwhile: Description. Saving puts yours in its place.'),
+    ).toBeDefined();
+    expect(within(dialog).getByRole('alert').textContent).toBe(NOT_YET);
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>('Description').value).toBe(
+      'Alsancak şubesi, kira',
+    );
+    await save(dialog);
+    expect(asked.project).toEqual([{ description: 'Alsancak şubesi, kira' }]);
+    expect(saved.now.dueOn).toBe('2027-02-01');
+  });
+
+  test('in a field the person left alone stops nothing and is not sent back', async () => {
+    const saved = { now: PROJECT };
+    const { asked, dialog } = await draw({ saved });
+    await person().type(within(dialog).getByLabelText('Name'), ' 2');
+    saved.now = {
+      ...PROJECT,
+      description: 'Başkasının yazdığı',
+      types: [...PROJECT.types, THEIR_TYPE],
+    };
+    await save(dialog);
+    expect(asked.project).toEqual([{ name: 'Yeni şube açılışı 2' }]);
+    expect([asked.types, asked.statuses]).toEqual([[], []]);
+  });
+
+  test.each(['Save', 'Save the list'])(
+    'a list changed by both is said, and %s then lays the person’s change on theirs',
+    async (button) => {
+      const saved = { now: PROJECT };
+      const { asked, dialog } = await draw({ saved });
+      const types = within(dialog.querySelector('section') ?? dialog);
+      const press = async (): Promise<void> => {
+        if (button === 'Save') await save(dialog);
+        else {
+          await person().click(types.getByRole('button', { name: button }));
+          await settle();
+        }
+      };
+      await person().click(types.getByRole('button', { name: 'Add' }));
+      saved.now = { ...PROJECT, types: [...PROJECT.types, THEIR_TYPE] };
+      await press();
+      expect(asked.types).toEqual([]);
+      expect(within(dialog).getByRole('alert').textContent).toBe(NOT_YET);
+      expect(
+        within(dialog).getByText('Changed meanwhile: Types. Saving adds your changes to it.'),
+      ).toBeDefined();
+      expect([...typesIn(dialog)].sort()).toEqual(['Aşama', 'Belge', 'Görev', 'New type']);
+      await press();
+      expect(asked.types).toHaveLength(1);
+      expect(saved.now.types.map((type) => type.name).sort()).toEqual([
+        'Aşama',
+        'Belge',
+        'Görev',
+        'New type',
+      ]);
+      expect(saved.now.types.find((type) => type.name === 'Belge')?.id).toBe(THEIR_TYPE.id);
+    },
+  );
+
+  test('a read that fails is said as a refused save, and nothing is sent', async () => {
+    let read = 0;
+    const { asked, dialog } = await draw({
+      readProject: () => {
+        read += 1;
+        return read === 1
+          ? Promise.resolve(PROJECT)
+          : Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+      },
+    });
+    await person().type(within(dialog).getByLabelText('Name'), ' 2');
+    await save(dialog);
+    expect(asked.project).toEqual([]);
+    expect(within(dialog).getByText(/^The project was not saved\./)).toBeDefined();
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Name').value).toBe(
+      'Yeni şube açılışı 2',
+    );
+  });
+
+  test('one’s own list, saved by itself, is no news, though the items are slow to be read', async () => {
+    const { dialog, view } = await draw();
+    const slow = Promise.withResolvers<undefined>();
+    const { client } = view.world;
+    const invalidate = client.invalidateQueries.bind(client);
+    client.invalidateQueries = async (...asked): Promise<void> => {
+      await invalidate(...asked);
+      await slow.promise;
+    };
+    const types = within(dialog.querySelector('section') ?? dialog);
+    await person().click(types.getByRole('button', { name: 'Add' }));
+    await person().click(types.getByRole('button', { name: 'Save the list' }));
+    await settle();
+    expect(within(dialog).queryByText(/Changed meanwhile/)).toBeNull();
+    expect(typesIn(dialog)).toEqual(['Görev', 'Aşama', 'New type']);
+    slow.resolve(undefined);
+    await settle();
+    expect(within(dialog).queryByText(/Changed meanwhile/)).toBeNull();
+  });
+
+  test('what is typed while a save is on its way stays for the next opening', async () => {
+    const answer = Promise.withResolvers<ProjectDetail>();
+    const { dialog, view } = await draw({ updateProject: () => answer.promise });
+    const name = within(dialog).getByLabelText<HTMLInputElement>('Name');
+    await person().type(name, ' 2');
+    await save(dialog);
+    await person().type(name, '3');
+    answer.resolve({ ...PROJECT, name: 'Yeni şube açılışı 2' });
+    await settle();
+    expect(name.value).toBe('Yeni şube açılışı 23');
+    view.unmount();
+    const again = await draw({ project: { ...PROJECT, name: 'Yeni şube açılışı 2' } });
+    expect(within(again.dialog).getByLabelText<HTMLInputElement>('Name').value).toBe(
+      'Yeni şube açılışı 23',
+    );
+    expect(within(again.dialog).queryByText(/Changed meanwhile/)).toBeNull();
   });
 });

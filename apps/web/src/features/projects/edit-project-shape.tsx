@@ -2,13 +2,14 @@
  * One list of a project's shape in Edit project — its types or its statuses — added to, renamed, reordered by buttons, its rows
  * moving to their new place (FLIP), an entry removed, and saved whole.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { WorkItemState } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Checkbox } from '../../ui/checkbox';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../ui/flip';
 import { useReducedMotion } from '../../ui/reduced-motion';
-import type { ShapeKind, ShapeRefusal, ShapeRow } from './edit-project-form';
+import type { ShapeKind } from './edit-project-form';
+import type { ShapeRow } from './edit-project-merge';
 import { FieldError } from './parts/work-field';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
@@ -19,9 +20,6 @@ const CATEGORY_WORD = {
   open: 'projects.edit.category.open',
   done: 'projects.edit.category.done',
 } as const satisfies Readonly<Record<WorkItemState, string>>;
-
-/** Each list's saves by its kind, for the dialog's own Save. */
-export type ShapeSaves = Map<ShapeKind, () => Promise<boolean>>;
 
 /** A key no row of `list` has: a list brought back may hold rows added before it was closed. */
 const newRowKey = (list: readonly ShapeRow[]): string => {
@@ -158,9 +156,8 @@ export const ShapeList = ({
   changed,
   kind,
   onChange,
-  onPutBack,
+  refusal,
   onSave,
-  saveWith,
 }: {
   readonly title: string;
   /** The list as the person has it. */
@@ -169,19 +166,14 @@ export const ShapeList = ({
   readonly changed: boolean;
   readonly kind: ShapeKind;
   readonly onChange: (rows: readonly ShapeRow[]) => void;
-  /** The list as it is saved, in place of the person's: theirs was saved, or an entry they removed is still in use. */
-  readonly onPutBack: () => void;
-  readonly onSave: (kind: ShapeKind, rows: readonly ShapeRow[]) => Promise<ShapeRefusal | null>;
-  /**
-   * Where the dialog's Save finds this list's own save: a list changed and not saved on its own is saved with the project,
-   * never dropped when the dialog closes (G0 re-check). It answers whether the list was saved, or had nothing to save.
-   */
-  readonly saveWith: React.RefObject<ShapeSaves>;
+  /** Why the list was not saved. */
+  readonly refusal: string | undefined;
+  /** Saves this list alone; the dialog's Save saves it with the project, never dropped as the dialog closes (G0 re-check). */
+  readonly onSave: () => Promise<void>;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
   const elements = useRef(new Map<string, HTMLElement>());
   const first = useRef<Boxes | null>(null);
   useLayoutEffect(() => {
@@ -198,24 +190,14 @@ export const ShapeList = ({
     if (row !== undefined) next.splice(to, 0, row);
     onChange(next);
   };
-  const saveList = async (): Promise<boolean> => {
-    if (!changed) return true;
-    setBusy(true);
-    setRefusal(null);
-    const refused = await onSave(kind, list);
-    setBusy(false);
-    setRefusal(refused === null ? null : refused.reason);
-    // Lost on its way, the list stays as the person has it, to be sent again.
-    if (refused === null || refused.inUse) onPutBack();
-    return refused === null;
-  };
-  useEffect(() => {
-    const saves = saveWith.current;
-    saves.set(kind, saveList);
-    return (): void => {
-      saves.delete(kind);
+  const saveList = (): void => {
+    const rest = (): void => {
+      setBusy(false);
     };
-  });
+    setBusy(true);
+    // Refused, its reason is `refusal`.
+    onSave().then(rest, rest);
+  };
   return (
     <section className="flex flex-col">
       <h3 className="m-0 mb-2 text-control font-semibold text-ink">{title}</h3>
@@ -244,7 +226,7 @@ export const ShapeList = ({
           />
         ))}
       </ul>
-      {refusal !== null && <FieldError>{refusal}</FieldError>}
+      {refusal !== undefined && <FieldError>{refusal}</FieldError>}
       <div className="mt-2 flex justify-between gap-2">
         <WorkButton
           tier="ghost"
@@ -269,9 +251,7 @@ export const ShapeList = ({
             press="grown"
             aria-busy={busy || undefined}
             disabled={busy}
-            onClick={() => {
-              void saveList();
-            }}
+            onClick={saveList}
           >
             {t('projects.edit.saveShape')}
           </WorkButton>

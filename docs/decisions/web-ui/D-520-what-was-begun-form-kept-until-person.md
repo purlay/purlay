@@ -16,21 +16,29 @@ a storage key of its own, and three of them lost words in rare cases.
 3. **Words are let go only when the person asks:** Cancel, Clear, emptying the field, or a save the server took. A save on its way
    or refused still has them.
 4. **Brought back, the form says so** with New idea's line and its Clear (`ui/begun-notice.tsx`). A field whose saved value is another
-   one since is named before a save puts the person's in its place, and is read out.
-5. **A write the browser's storage refuses** keeps the newest words on the page and takes the older record out, so an older text never
+   one since is named before a save puts the person's in its place, and is read out. What the person's own save made of a field is no
+   news to them, on its way or answered.
+5. **A form no frame keeps fresh reads what it edits anew as it opens, and again as Save is pressed, before anything is sent.** A save
+   of a project tells no other page. Where a field the person changed is another one since, that is said, nothing is sent, and the next
+   Save sends theirs. A reading that fails is said as a refused save is. **A list that is saved whole is laid on the one saved now**
+   (`features/projects/edit-project-merge.ts`): what the person added, renamed, moved or removed is theirs, every other row is as it is
+   saved, so a type somebody else added stays.
+6. **A write the browser's storage refuses** keeps the newest words on the page and takes the older record out, so an older text never
    comes back in their place.
-6. **A sign-in link no longer forgets what was begun.** It empties the cache as before; the identity read next forgets the words
+7. **A sign-in link no longer forgets what was begun.** It empties the cache as before; the identity read next forgets the words
    before anybody else's first screen, as after a session that ended by itself. The same person finds theirs.
-7. **An act on an idea refused once by a 401** reads the identity again. While the session holds, the act is said as not saved; only
-   when it is over does the sign-in screen speak for it.
+8. **An act on an idea refused once by a 401** reads the identity again. While the session holds, the act is said as not saved, and an
+   Undo as not done; only when it is over does the sign-in screen speak for it.
 
 The first forms on it are Edit project and a message's edit. The rest follow in two more changes.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never
-touched would undo what somebody else saved meanwhile. A list of fields not to keep: a secret added later would be kept by default.
+touched would undo what somebody else saved meanwhile. A list of fields not to keep: a secret added later would be kept by default. A
+new frame for a saved project: the reading before a save is needed with it too, as a frame can be late or lost.
 
-**Known limits.** Cancel in New idea and New item still keeps the draft, as it did. A message's hint still says that Esc cancels, though
+**Known limits.** Somebody else's save in the moment between the reading and the save itself is not seen: the contract carries no
+version of a project to refuse it by. The words of an edit whose message is deleted meanwhile have no place to come back to. Cancel in New idea and New item still keeps the draft, as it did. A message's hint still says that Esc cancels, though
 the words wait. If another person opens a sign-in link and stops at their second step, words in the browser's storage stay unread there
 until an identity is read. The composer's drafts, an item's description and the weekly review keep ways of their own.
 

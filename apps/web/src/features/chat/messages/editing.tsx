@@ -154,9 +154,8 @@ const useKeptEdit = (
   const { show } = useToast();
   const describe = useDescribeFailure();
   const { start } = useEditing();
-  const userId = useSession().user.id;
   const begun = useBegunForm(EDIT_MESSAGE, {
-    userId,
+    userId: useSession().user.id,
     about: message.id,
     now: { content: message.content },
   });
@@ -170,8 +169,7 @@ const useKeptEdit = (
       edit(message, content).then(
         () => {
           // Kept until it is saved; what the person has begun to write over it since stays theirs.
-          const kept = EDIT_MESSAGE.words.read(userId, message.id);
-          if (kept?.content?.mine === content) EDIT_MESSAGE.words.drop(userId, message.id);
+          begun.saved({ content }, { content });
         },
         (failure: unknown) => {
           show({ message: `${t('message.editFailed')} ${describe(failure)}` });

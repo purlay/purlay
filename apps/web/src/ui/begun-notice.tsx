@@ -11,19 +11,24 @@ import { cn } from './cn';
 export const BegunNotice = ({
   back,
   meanwhile = [],
+  joined = [],
   onClear,
   className,
 }: {
   readonly back: boolean;
-  /** What changed meanwhile, as the form's own labels say it. */
+  /** What changed meanwhile and a save puts the person's in place of, as the form's own labels say it. */
   readonly meanwhile?: readonly string[];
+  /** What changed meanwhile and a save adds the person's change to. */
+  readonly joined?: readonly string[];
   readonly onClear: () => void;
   readonly className?: string;
 }): React.JSX.Element | null => {
   const { t, format } = useI18n();
   const announce = useAnnounce();
-  const changed =
-    meanwhile.length === 0 ? '' : t('begun.meanwhile', { fields: format.list(meanwhile) });
+  const changed = [
+    ...(meanwhile.length === 0 ? [] : [t('begun.meanwhile', { fields: format.list(meanwhile) })]),
+    ...(joined.length === 0 ? [] : [t('begun.joined', { fields: format.list(joined) })]),
+  ].join(' ');
   const words = [back ? t('begun.back') : '', changed].filter((each) => each !== '').join('. ');
   useEffect(() => {
     if (words !== '') announce('polite', words);

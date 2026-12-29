@@ -855,7 +855,7 @@ const AddLink = ({
                       pick(each);
                     }}
                     className={cn(
-                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-3 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch coarse:h-touch',
+                      'reached-forced flex h-control cursor-pointer items-center gap-2 rounded-md px-3 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch coarse:h-touch',
                       each.why !== null && 'cursor-not-allowed text-ink-faint',
                     )}
                   >

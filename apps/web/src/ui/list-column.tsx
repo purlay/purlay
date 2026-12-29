@@ -143,7 +143,7 @@ export const ListFilter = <V extends string>({
             onChange(choice.value);
           }}
           className={cn(
-            'relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:shrink-0 max-narrow:grow max-narrow:px-2',
+            'chosen-forced relative inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-md border-hairline border-transparent px-4 text-label transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:shrink-0 max-narrow:grow max-narrow:px-2',
             value === choice.value
               ? 'text-ink max-narrow:border-border-default max-narrow:bg-surface-100 max-narrow:shadow-card'
               : 'text-ink-muted hover:text-ink',

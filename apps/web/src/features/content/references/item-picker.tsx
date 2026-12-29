@@ -33,6 +33,7 @@ import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { highlighted } from '../../../ui/highlighted';
 import { useRunsIfAny } from '../../session/session';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 import { SuggestionPopover } from '../editing/suggestion-popover';
@@ -229,11 +230,12 @@ const Option = ({
       id={id}
       role="option"
       aria-selected={active}
+      {...highlighted(active)}
       onClick={onChoose}
       onPointerMove={(event) => {
         if (!active && pointerMoved(event)) onHover();
       }}
-      className={cn(ROW, active && 'bg-table-selected')}
+      className={cn(ROW, 'reached-forced', active && 'bg-table-selected')}
     >
       <StatusGlyph shape={shape} size="sm" className="text-ink-muted" />
       <span className="w-16 shrink-0 truncate font-mono text-caption font-medium text-ink-muted">

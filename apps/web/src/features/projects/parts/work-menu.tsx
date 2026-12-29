@@ -77,7 +77,7 @@ const REACHED_DANGER = 'data-[highlighted]:bg-pill-red-bg';
  * A 32px row of the menu, for a picker's options. No outline of its own: an item reached by the keyboard takes the shared one,
  * 2px inside it (`index.css`, focus v5.1), since the hover tint alone barely shows on the card; after a pointer it draws none.
  */
-export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED);
+export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED, 'reached-forced');
 
 /** The field that searches at the top of a picker: as high as a row, a finger's where the pointer is one. */
 export const workMenuSearchClasses =

@@ -6,6 +6,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import { Kbd } from '../../../ui/kbd';
+import { highlighted } from '../../../ui/highlighted';
 import type { ShortcodeEntry } from './emoji-shortcodes';
 import { SuggestionPopover } from '../../content/editing/suggestion-popover';
 import { shortcodeListId, shortcodeOptionId } from './suggestion-lists';
@@ -53,6 +54,7 @@ export const ShortcodeList = ({
           id={shortcodeOptionId(listId, index)}
           role="option"
           aria-selected={index === current}
+          {...highlighted(index === current)}
           onClick={() => {
             onChoose(choice.emoji);
           }}
@@ -60,7 +62,7 @@ export const ShortcodeList = ({
             if (index !== current && pointerMoved(event)) onHover(index);
           }}
           className={cn(
-            'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
+            'reached-forced flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
             index === current && 'bg-accent-subtle',
           )}
         >

@@ -656,7 +656,7 @@ export const MenuTile = ({
     onSelect={onSelect}
     {...(onHighlight === undefined ? {} : { onFocus: onHighlight })}
     className={cn(
-      'flex aspect-square cursor-pointer items-center justify-center rounded-md text-title data-[highlighted]:bg-surface-200 data-[state=checked]:bg-accent-subtle',
+      'chosen-forced flex aspect-square cursor-pointer items-center justify-center rounded-md text-title data-[highlighted]:bg-surface-200 data-[state=checked]:bg-accent-subtle',
       fill ? 'w-full' : 'h-row max-narrow:h-touch',
     )}
   >

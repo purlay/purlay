@@ -424,6 +424,25 @@ describe('the inbox’s Mentions (G0 M5)', () => {
   });
 });
 
+describe('a notice about many items', () => {
+  test('says how many more there are, one and many, and one without a count reads as before', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, { params: { title: 'Kira', others: 39 } }),
+            entry(2, { params: { title: 'Afiş', others: 1 } }),
+            entry(3, { params: { title: 'Davetiye' } }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    expect(within(main).getByText('Alice assigned you “Kira”, and 39 more items')).toBeDefined();
+    expect(within(main).getByText('Alice assigned you “Afiş”, and 1 more item')).toBeDefined();
+    expect(within(main).getByText('Alice assigned you “Davetiye”')).toBeDefined();
+  });
+});
+
 describe('a notice that says one of two things', () => {
   test('a finish and a reopen are each said as what happened; an older server’s, without the state, as either', async () => {
     const view = await visit({

@@ -4305,6 +4305,10 @@ export const tr = {
   'inbox.updates.empty.body':
     'Çalışma alanının diğer bölümlerinin size bildirdikleri burada listelenir.',
   'inbox.updates.unknown': '{name} için bir güncelleme var',
+  'inbox.updates.more': {
+    one: '{sentence}, {count} iş daha',
+    other: '{sentence}, {count} iş daha',
+  },
   'inbox.category.empty.mentions': 'Sizden bahsedilmedi',
   'inbox.mentions.updates': 'Güncellemelerdeki bahsetmeler',
   'inbox.category.empty.direct': 'Doğrudan mesaj yok',

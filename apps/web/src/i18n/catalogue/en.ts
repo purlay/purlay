@@ -4400,6 +4400,10 @@ export const en = {
   'inbox.updates.empty.title': 'No updates',
   'inbox.updates.empty.body': 'What the workspace’s other parts tell you is listed here.',
   'inbox.updates.unknown': '{name} has an update for you',
+  'inbox.updates.more': {
+    one: '{sentence}, and {count} more item',
+    other: '{sentence}, and {count} more items',
+  },
   'inbox.category.empty.mentions': 'No mentions',
   'inbox.mentions.updates': 'Mentions in updates',
   'inbox.category.empty.direct': 'No direct messages',

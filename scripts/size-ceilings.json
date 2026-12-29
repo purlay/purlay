@@ -1304,9 +1304,6 @@
     "apps/web/src/features/sign-in/sign-up-screen.tsx": {
       "complexity": [28]
     },
-    "apps/web/src/features/updates/updates.tsx": {
-      "complexity": [26]
-    },
     "apps/web/src/realtime/connection.ts": {
       "lines": [550],
       "functions": [470],

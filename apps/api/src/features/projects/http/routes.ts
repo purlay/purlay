@@ -62,6 +62,7 @@ import {
   removeField,
   removeFieldOption,
 } from './fields';
+import { itemRepeatRoutes } from './item-repeats';
 import { itemTemplateRoutes } from './item-templates';
 import { patchLabel, postLabel, putLabelOrder, removeLabel } from './labels';
 import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
@@ -690,4 +691,5 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
     .use(snapshotRoutes(context))
     .use(manyItemsRoutes(context))
     .use(trashRoutes(context))
-    .use(itemTemplateRoutes(context));
+    .use(itemTemplateRoutes(context))
+    .use(itemRepeatRoutes(context));

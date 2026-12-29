@@ -8,9 +8,9 @@ import {
   WorkItemQuery,
   type ChangedWorkItem,
   type DeletedWorkItem,
-  type LabelledWorkItem,
   type WorkItem,
   type WorkItemPage,
+  type WorkItemRead,
 } from '@purlay/types';
 import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { atomicallyIn } from '../../../modules/auth/sessions';
@@ -29,6 +29,7 @@ import {
 } from '../work-items';
 import { fieldValuesOf } from '../item-fields';
 import { labelIdsOf } from '../item-labels';
+import { repeatOfItem } from '../item-repeats';
 import { workItemOf, workItemPage } from '../list';
 import { deleteWorkItem } from '../trash';
 import { requireWriter } from '../item-row';
@@ -62,23 +63,27 @@ export const listWorkItems = async (
 };
 
 /**
- * `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now, with the labels it wears (D-439) and the values it
- * holds in its project's fields (D-457).
+ * `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now, with the labels it wears (D-439), the values it
+ * holds in its project's fields (D-457) and the repeat it belongs to (D-521).
  */
 export const getWorkItem = async (
   { auth, database }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
-): Promise<LabelledWorkItem> => {
+): Promise<WorkItemRead> => {
   const { userId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     const item = await workItemOf(transaction, context, itemId);
+    // A guest is not shown what repeats (`item-repeats.ts`).
+    const repeat =
+      context.guest !== undefined ? undefined : await repeatOfItem(transaction, context, item.id);
     return {
       ...item,
       labelIds: [...(await labelIdsOf(transaction, item.id))],
       fieldValues: await fieldValuesOf(transaction, item.id),
+      ...(repeat === undefined ? {} : { repeat }),
     };
   });
 };

@@ -231,6 +231,16 @@ export const ErrorCode = Type.Union([
   Type.Literal('ITEM_TEMPLATE_CHANGED'),
   /** A stored item template a later release wrote, which this one cannot read after a rollback (D-516). */
   Type.Literal('ITEM_TEMPLATE_UNREADABLE'),
+  /** An item that repeats which is not there, or not of this project (D-521). */
+  Type.Literal('ITEM_REPEAT_NOT_FOUND'),
+  /** A project already has `ITEM_REPEATS_PER_PROJECT_MAX` items that repeat, or its workspace `ITEM_REPEATS_PER_WORKSPACE_MAX` (D-521). */
+  Type.Literal('ITEM_REPEATS_LIMIT'),
+  /** An item that repeats is not as the request read it: somebody changed it since (D-521). */
+  Type.Literal('ITEM_REPEAT_CHANGED'),
+  /** What repeats, or how often, a later release wrote, which this one cannot read after a rollback (D-521). */
+  Type.Literal('ITEM_REPEAT_UNREADABLE'),
+  /** The item to repeat belongs to a repeat already: an item belongs to one at the most (D-521). */
+  Type.Literal('ITEM_HAS_REPEAT'),
   /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
   Type.Literal('IDEA_NOT_FOUND'),
   /**
@@ -619,6 +629,11 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   ITEM_TEMPLATE_NAME_TAKEN: 409,
   ITEM_TEMPLATE_CHANGED: 409,
   ITEM_TEMPLATE_UNREADABLE: 409,
+  ITEM_REPEAT_NOT_FOUND: 404,
+  ITEM_REPEATS_LIMIT: 409,
+  ITEM_REPEAT_CHANGED: 409,
+  ITEM_REPEAT_UNREADABLE: 409,
+  ITEM_HAS_REPEAT: 409,
   IDEA_NOT_FOUND: 404,
   WORK_ITEM_ID_REUSED: 409,
   IDEA_ID_REUSED: 409,

@@ -3,7 +3,7 @@
 **Decided (2026-12-29).** A weekly report, a monthly invoice and a backup to check were made again by hand each time (#2278). The
 projects' design left recurring items out of its first release for want of "a scheduler of its own, and the first job beside the daily
 line" (§6.22 of the design, 2026-12-02). That reason is gone: projects runs workers of its own in the API today. This records what a
-repeat is, on which days it falls and how it is kept. Setting one, the worker that makes the items and the screens follow in pull
+repeat is, on which days it falls, how it is kept and who sets it. The worker that makes the items and the screens follow in pull
 requests of their own, each held to this.
 
 The maintainer has not yet said a last word on four points, built as recommended, each kept in one place so that another answer
@@ -35,6 +35,18 @@ not the day the last one was finished; and the table is made in this release.
   while they are a full member whose account is neither suspended nor erased, asked under the locks that hold them there; after
   that it is nobody's, and made all the same. The trail, the project's log, a reference and `updated_by` name nobody, for nobody did
   it at midnight. An item that holds others needs its gate when the repeat is set, not again each time (`item-maker.ts`).
+- **Any full member sets one**, of an item they may make: one that holds others is its gatekeeper's, as making it is. Who set it, the
+  project's lead, and an owner or an admin change, pause and delete it. A guest sees none.
+- **The item it is set on is the first one.** That day is written as made with it, so it is not made twice and the item says that it
+  repeats; an item belongs to one repeat at the most.
+- **The next day is worked out by a person's change, and only when the rhythm changes or a pause ends**: the first day of the rhythm
+  from today on, past any day already made. Another rule is counted from today. Another last day alone keeps the day it has, so one
+  that was missed is still made up for. A paused repeat says no next day.
+- **A person's change clears the last refusal**, so what they mended is tried at once and not an hour later. `updated_at` is moved by
+  people alone, and a change names the one it read: the second of two is told.
+- **Fifty repeats a project and five hundred a workspace**, counted under the workspace's row.
+- **One a later release wrote**, met after a rollback, is in no list and is said by a code of its own (`ITEM_REPEAT_UNREADABLE`); giving
+  it a new rule and definition mends it, and it can be deleted.
 - **It goes** with its project, with the workspace's purge, or when somebody who may deletes it. The items it made stay.
 
 **Rejected.**

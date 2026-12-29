@@ -1332,6 +1332,12 @@ export const tr = {
   'audit.action.project.itemTemplateAdded': '{actor} bir projeye {name} iş şablonunu ekledi',
   'audit.action.project.itemTemplateEdited': '{actor} bir projenin {name} iş şablonunu değiştirdi',
   'audit.action.project.itemTemplateDeleted': '{actor} bir projenin {name} iş şablonunu sildi',
+  'audit.action.project.item_repeats_changed': '{actor} bir projede tekrarlanan bir işi değiştirdi',
+  'audit.action.project.itemRepeatAdded':
+    '{actor} bir projede bir işi tekrarlanacak şekilde ayarladı',
+  'audit.action.project.itemRepeatPaused': '{actor} bir projede tekrarlanan bir işi duraklattı',
+  'audit.action.project.itemRepeatResumed': '{actor} bir projede tekrarlanan bir işi sürdürdü',
+  'audit.action.project.itemRepeatDeleted': '{actor} bir projede bir işin tekrarını kaldırdı',
   'audit.action.project.fieldOptionRenamed':
     '{actor} bir proje alanının seçeneğinin adını {from} yerine {to} yaptı',
   'audit.action.project.fieldOptionAdded': '{actor} bir proje alanına {name} seçeneğini ekledi',
@@ -1375,6 +1381,7 @@ export const tr = {
   'audit.kind.project.labels_changed': 'Projenin etiketleri değişti',
   'audit.kind.project.fields_changed': 'Projenin alanları değişti',
   'audit.kind.project.item_templates_changed': 'Projenin iş şablonları değişti',
+  'audit.kind.project.item_repeats_changed': 'Projede tekrarlanan işler değişti',
   'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.kind.saved_view.created': 'Paylaşılan görünüm oluşturuldu',

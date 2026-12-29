@@ -128,9 +128,17 @@ const marks = ({
     )}
     {/* Another person's change said meanwhile is the note line under the row, never cut here (D-458, #2026). */}
     {noted?.refused === true && noted.blocked === undefined && noted.conflict === undefined ? (
-      <span className="min-w-0 truncate text-fine-loose text-pill-red-ink" title={noted.words}>
-        {noted.words}
-      </span>
+      noted.said === true ? (
+        // The run's toast has said why: a mark is enough here, and the title keeps its room.
+        <span className="shrink-0 text-fine-loose text-pill-red-ink" title={noted.words}>
+          <span aria-hidden="true">{t('projects.bulk.notChanged')}</span>
+          <VisuallyHidden>{noted.words}</VisuallyHidden>
+        </span>
+      ) : (
+        <span className="min-w-0 truncate text-fine-loose text-pill-red-ink" title={noted.words}>
+          {noted.words}
+        </span>
+      )
     ) : (
       !line.expanded &&
       line.overdueBelow > 0 && (

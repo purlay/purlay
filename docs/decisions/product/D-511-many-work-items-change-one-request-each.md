@@ -62,8 +62,8 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
 - **The web shows it before it is answered** (`many-changes.ts`), and never puts it over somebody else's write. Each item is sent with
   the `updatedAt` the person saw. Those refused as changed since are read once and sent once more, where the other person touched other
   fields; where it is the same field, theirs stays and the item is named. A lost answer is asked for by the same request once more, and
-  if that is lost too the items are said to be unknown, not unchanged. What is refused is said in one toast, and noted beside each item
-  as after a change of it alone: finishing over open work is still offered item by item, each by a request of its own with its reason
+  if that is lost too the items are said to be unknown, not unchanged. What is refused is said in one toast, and noted beside each item:
+  in the List by a short mark, Not changed, with the toast's reason in its tooltip. Finishing over open work is still offered item by item, each by a request of its own with its reason
   (D-378), since a request for many takes no reason. There is no pace of the web's own. A server an update has not
   reached yet has none of the three routes: the person is told to try again, and nothing falls back to one request an item. My work's
   Mark done and due date go the same way (`sendChanges`). What a change or a delete could not do stays chosen, on the List, the

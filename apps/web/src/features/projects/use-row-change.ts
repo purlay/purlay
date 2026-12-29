@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { isApiError } from '../../data/errors';
-import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
+import { codeOf, failureKey } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
@@ -19,6 +19,7 @@ import type { ProjectHeld } from './project-source';
 import { NO_ITEMS } from './project-source';
 import { outdateAroundSnapshot, reloadSnapshot } from './project-store';
 import { refusalLines, useUnlinkRights } from './project-work';
+import { useDescribeWorkFailure } from './projects-api';
 import type { RowNotes } from './use-row-notes';
 import {
   blockedRefusalOf,
@@ -236,7 +237,7 @@ export const useRowChange = ({
   const { workspace } = useWorkspace();
   const { user } = useSession();
   const client = useQueryClient();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const unlink = useUnlinkRights();
   return useMemo(
     () =>

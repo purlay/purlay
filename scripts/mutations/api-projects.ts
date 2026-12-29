@@ -277,7 +277,23 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/blocked.ts',
     find: "      .where('blocker.state', '=', 'open'),\n",
     replace: '',
-    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
+  },
+  {
+    id: 'projects-blocked-joins-where-no-item-is-counted',
+    why: 'beside a large import the blocked list reads every item once for every pair of an item and a link, past its deadline (#2837)',
+    file: 'apps/api/src/features/projects/blocked.ts',
+    find: '  return counted ? joined : lookedUp;',
+    replace: '  return counted ? joined : joined;',
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
+  },
+  {
+    id: 'projects-blocked-looked-up-counts-done-blockers',
+    why: 'where the statistics count no item, the Blocked filter keeps an item whose blockers are all done (#2837)',
+    file: 'apps/api/src/features/projects/blocked.ts',
+    find: "        '=',\n        'open',\n",
+    replace: "        'is not',\n        null,\n",
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
   },
   {
     id: 'projects-cap-counts-every-workspace',
@@ -2114,6 +2130,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-repeats.integration.test.ts'],
   },
   {
+    id: 'projects-restore-joins-its-ideas',
+    why: 'beside a large import a restore reads every item once for every pair of an idea and its work, past its deadline (#2837)',
+    file: 'apps/api/src/features/projects/trash-restore.ts',
+    find: "  tables.fn.any(tables.fn<string[]>('array', [ids]));",
+    replace: '  tables.fn.any(ids as never);',
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
+  },
+  {
     id: 'projects-route-outside-its-manifest',
     why: 'a route registered in projects’ folder is at a path its manifest does not list, so it stays mounted with the module off (D-255 §2, D-280)',
     file: 'apps/api/src/features/projects/http/routes.ts',
@@ -2365,7 +2389,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "      .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')\n      .select('work_item_links.id')",
     replace:
       "      .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')\n      .select('work_item_links.id')",
-    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
   },
   {
     id: 'projects-trash-counted-by-a-project',
@@ -2441,6 +2465,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')",
     replace: "    .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')",
     tests: ['apps/api/src/features/projects/open-waits.integration.test.ts'],
+  },
+  {
+    id: 'projects-trash-looked-up-as-blocking',
+    why: 'where the statistics count no item, the lists count an item as blocked by one in the trash (D-508)',
+    file: 'apps/api/src/features/projects/blocked.ts',
+    find: "            .selectFrom(liveItems('blocker'))\n",
+    replace: "            .selectFrom('work_items as blocker')\n",
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
   },
   {
     id: 'projects-trash-named-as-overdue',

@@ -19,7 +19,7 @@ import {
   type User,
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { hasOpenBlocker } from './blocked';
+import { openBlockerTest } from './blocked';
 import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
@@ -453,7 +453,7 @@ const addLateForStage = async (
 
 /**
  * Each project's open tasks with an open blocker (plan G2, design §6.12): counted, and the one due first named with its first open
- * blocker by due day. Two statements whatever the number of projects or of blocked tasks: each project's count and its first
+ * blocker by due day. As many statements whatever the number of projects or of blocked tasks: each project's count and its first
  * blocked task in one row (counted by a window in the database, audit F7), then the blockers of those firsts.
  */
 const addBlocked = async (
@@ -461,6 +461,7 @@ const addBlocked = async (
   context: WorkspaceContext,
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<void> => {
+  const hasOpenBlocker = await openBlockerTest(executor);
   const blocked = executor
     .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')

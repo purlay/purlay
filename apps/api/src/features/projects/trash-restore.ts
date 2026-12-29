@@ -9,6 +9,7 @@
  * It takes its locks in the order of `lock-order.ts`: the workspace's row, the ideas, the project's row, the deletion's items deepest
  * first, their parent, the statuses, the project's log.
  */
+import { expressionBuilder, type Expression } from '@purlay/db';
 import { type RestoredWorkItem } from '@purlay/types';
 import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
@@ -27,13 +28,24 @@ import { everyItem, liveItems } from './live-items';
 import { holdProjects, lockItems, lockWorkspace, type LockedItem } from './lock-order';
 import { depthUnder, moveBranchBelow, requireProjectRoom, requireRoom } from './place';
 import { rankLast } from './rank';
-import type { ProjectsTx } from './schema';
+import type { ProjectsSchema, ProjectsTx } from './schema';
 import { deletedItemOf, mayRestore, restoreForbidden, type DeletedItem } from './trash';
 import { dropClosingLinks } from './trash-links';
 import { requireStatusRoom } from './wip-limit';
 import { projectArchived } from './write-rule';
 
-/** Holds for share the ideas the deletions' items were made from, by id, so that none is decided or converted under the restore. */
+const tables = expressionBuilder<ProjectsSchema>();
+
+/** Any of the ids `ids` asks for, read once into a list: a value and no table, so that nothing is joined to it. */
+const amongThese = (ids: Expression<unknown>): Expression<string> =>
+  tables.fn.any(tables.fn<string[]>('array', [ids]));
+
+/**
+ * Holds for share the ideas the deletions' items were made from, by id, so that none is decided or converted under the restore.
+ *
+ * Step by step in one statement, the items, their ideas and the ideas' rows: joined, and the statistics counting no row of the
+ * three, every item was read once for every pair of an idea and its work, for minutes (#2837).
+ */
 export const holdIdeasOf = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
@@ -43,14 +55,19 @@ export const holdIdeasOf = async (
     .selectFrom('ideas')
     .select('id')
     .where('workspace_id', '=', context.workspaceId)
-    .where('id', 'in', (where) =>
-      where
-        .selectFrom('idea_work_items')
-        .innerJoin(everyItem(), 'work_items.id', 'idea_work_items.work_item_id')
-        .select('idea_work_items.idea_id')
+    .where((where) => {
+      const items = where
+        .selectFrom(everyItem())
+        .select('work_items.id')
         .where('work_items.workspace_id', '=', context.workspaceId)
-        .where('work_items.deletion_id', 'in', deletionIds),
-    )
+        .where('work_items.deletion_id', 'in', deletionIds);
+      const ideas = where
+        .selectFrom('idea_work_items')
+        .select('idea_work_items.idea_id')
+        .where('idea_work_items.workspace_id', '=', context.workspaceId)
+        .where('idea_work_items.work_item_id', '=', amongThese(items));
+      return where('ideas.id', '=', amongThese(ideas));
+    })
     .orderBy('id')
     .forShare()
     .execute();

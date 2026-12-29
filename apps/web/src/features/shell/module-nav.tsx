@@ -60,7 +60,8 @@ interface NavModule {
 const rowClasses =
   'flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-md pr-2 pl-2 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
 /** Where you are reads at a glance (polish v5.2): the navigation's selected fill (D-437), semibold words, the glyph in the accent. */
-const hereClasses = 'bg-nav-selected font-semibold hover:bg-nav-selected [&>svg]:text-accent-text';
+const hereClasses =
+  'chosen-forced bg-nav-selected font-semibold hover:bg-nav-selected [&>svg]:text-accent-text';
 /** What the current row carries for the roving stop and for a screen reader. */
 const HERE = { 'data-rove-current': '', 'aria-current': 'page' } as const;
 /** A quarter turn back, written once: a folded section's chevron (the design's `rotate(-90deg)`). */

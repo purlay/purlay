@@ -19,7 +19,7 @@ export const FollowedRow = (): React.JSX.Element => {
         // Bold in this column means something waits, and this row is there whether or not anything does: at rest it
         // is in a read channel's quiet tone, and in weight only where you are.
         current
-          ? 'relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
+          ? 'chosen-forced relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
           : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
       )}
     >

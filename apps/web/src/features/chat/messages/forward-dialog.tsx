@@ -49,7 +49,7 @@ const Destination = ({
       aria-checked={chosen}
       onClick={onChoose}
       className={cn(
-        'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-body transition-colors duration-hover ease-standard',
+        'chosen-forced flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-body transition-colors duration-hover ease-standard',
         chosen ? 'bg-accent-subtle text-accent-text' : 'text-ink hover:bg-surface-200',
       )}
     >

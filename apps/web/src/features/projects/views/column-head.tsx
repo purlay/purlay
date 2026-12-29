@@ -100,7 +100,7 @@ const WIDTH_READOUT =
   'pointer-events-none absolute top-1/2 z-raised inline-grid h-kbd -translate-y-1/2 place-items-center rounded-check bg-surface-well px-1 text-door text-ink-secondary tabular-nums';
 /** Where a carried head lands: a 2 px line in the focus colour across the head's edge, the system's highlight in forced colours. */
 const DROP_LINE =
-  'pointer-events-none absolute inset-y-0 z-raised w-0-5 rounded-pill bg-focus-ring drop-line-forced';
+  'pointer-events-none absolute inset-y-0 z-raised w-0-5 rounded-pill bg-focus-ring mark-forced';
 /** A carried head is left faint where it was, as a carried List row is. */
 const CARRIED = cssVar('opacity-carried');
 

@@ -11,7 +11,7 @@ export const navRowClasses =
  * bar at the edge (D-361): the blue tone against a hover that is a neutral step, and the weight, tell the two apart.
  */
 export const navRowHereClasses =
-  'bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text';
+  'chosen-forced bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text';
 
 /** Anywhere else: the quiet tone, lifted a step under the pointer. */
 export const navRowAwayClasses = 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink';

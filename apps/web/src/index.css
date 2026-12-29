@@ -559,8 +559,8 @@
     outline-offset: calc(var(--stroke-focus) * -1);
   }
 }
-/* A drop line (a List row's, a Fields row's) is a fill forced colours drop: it is drawn in the system's highlight (D-433). */
-@utility drop-line-forced {
+/* A mark that is a fill alone (a drop line, D-433; a chosen radio's dot) is drawn in the system's highlight, or it is not drawn. */
+@utility mark-forced {
   @media (forced-colors: active) {
     background-color: Highlight;
   }
@@ -603,11 +603,24 @@
     }
   }
 }
-@utility calendar-pressed-forced {
+/*
+ * What is chosen, pressed or where the person is, in forced colours (#2031): a look told by a fill or a colour is dropped there,
+ * so it keeps an inward edge in the highlight. Focus keeps its own ring, drawn double on the chosen one so that both are told.
+ */
+@utility chosen-forced {
   @media (forced-colors: active) {
-    &[aria-pressed='true'] {
+    &:is(
+      [aria-checked='true'],
+      [aria-pressed='true'],
+      [aria-selected='true'],
+      [aria-current]:not([aria-current='false'])
+    ) {
       outline: var(--stroke-focus) solid Highlight;
       outline-offset: calc(var(--stroke-focus) * -1);
+      &:focus-visible {
+        outline-style: double;
+        outline-width: var(--space-1);
+      }
     }
   }
 }

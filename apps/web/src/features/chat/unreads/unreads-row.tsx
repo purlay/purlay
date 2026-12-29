@@ -25,7 +25,7 @@ export const UnreadsRow = (): React.JSX.Element | null => {
       className={cn(
         'flex h-row items-center gap-2 rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch',
         current
-          ? 'relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
+          ? 'chosen-forced relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
           : 'font-semibold text-nav-ink hover:bg-nav-hover',
       )}
     >

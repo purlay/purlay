@@ -114,7 +114,7 @@ const ViewSwitch = ({
       onClick={() => {
         onChange(preview);
       }}
-      className="inline-flex h-6 items-center rounded-md px-2 text-caption text-ink-muted transition-colors duration-hover ease-standard hover:text-ink aria-pressed:bg-surface-200 aria-pressed:text-ink"
+      className="chosen-forced inline-flex h-6 items-center rounded-md px-2 text-caption text-ink-muted transition-colors duration-hover ease-standard hover:text-ink aria-pressed:bg-surface-200 aria-pressed:text-ink"
     >
       {label}
     </button>
@@ -188,7 +188,7 @@ export const CodeBlock = ({
                   setWrapped(!wrapped);
                 }}
                 className={cn(
-                  'inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
+                  'chosen-forced inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
                   wrapped ? 'bg-surface-200 text-ink' : 'text-ink-muted',
                 )}
               >

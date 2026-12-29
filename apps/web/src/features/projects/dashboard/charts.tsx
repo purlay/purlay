@@ -89,6 +89,7 @@ const TrendControl = ({
           key={each}
           type="button"
           aria-pressed={weeks === each}
+          className="chosen-forced"
           aria-label={t('projects.dashboard.trend.weeks', { count: each })}
           onClick={() => {
             onChange(each);

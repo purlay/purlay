@@ -38,7 +38,7 @@ const PlaceRow = ({
         'flex h-row items-center gap-2 rounded-row px-2 text-meta transition-colors duration-hover ease-standard max-narrow:h-touch',
         // In a read channel's quiet tone at rest, in weight only where you are, as All unreads.
         current
-          ? 'relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
+          ? 'chosen-forced relative bg-nav-selected font-semibold text-nav-ink [&>svg]:text-accent-text'
           : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
       )}
     >

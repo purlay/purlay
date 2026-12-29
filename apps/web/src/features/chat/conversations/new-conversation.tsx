@@ -177,7 +177,7 @@ export const NewConversationDialog = ({
                 }}
                 // The ring is drawn inward: the scrolling list clips what overflows it, as a list card does.
                 className={cn(
-                  'group/person flex w-full items-center gap-3 px-3 py-2 text-left transition-colors duration-hover ease-standard focus-visible:-outline-offset-focus disabled:cursor-not-allowed',
+                  'chosen-forced group/person flex w-full items-center gap-3 px-3 py-2 text-left transition-colors duration-hover ease-standard focus-visible:-outline-offset-focus disabled:cursor-not-allowed',
                   chosen ? 'bg-accent-subtle' : 'enabled:hover:bg-surface-050',
                 )}
               >

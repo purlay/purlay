@@ -221,7 +221,7 @@ const Diff = ({
                 setView(each);
               }}
               className={cn(
-                'inline-flex h-6 items-center rounded-md px-2 transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
+                'chosen-forced inline-flex h-6 items-center rounded-md px-2 transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
                 view === each && 'bg-surface-200 text-ink',
               )}
             >

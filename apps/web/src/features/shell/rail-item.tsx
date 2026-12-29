@@ -44,7 +44,7 @@ export const RailMark = ({
 /** The classes of a rail place (40px square, radius 10), at rest or as the current page. */
 export const railItemClasses = (current: boolean): string =>
   cn(
-    'relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:w-touch',
+    'chosen-forced relative inline-grid size-rail-item shrink-0 place-items-center rounded-row transition-colors duration-hover ease-standard max-narrow:h-touch max-narrow:w-touch',
     current
       ? 'bg-nav-selected text-accent-text'
       : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
@@ -56,7 +56,7 @@ export const railItemClasses = (current: boolean): string =>
  */
 export const railDoorClasses = (current: boolean): string =>
   cn(
-    'relative flex w-door flex-col items-center gap-0-75 rounded-row pt-1 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
+    'chosen-forced relative flex w-door flex-col items-center gap-0-75 rounded-row pt-1 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
     current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 

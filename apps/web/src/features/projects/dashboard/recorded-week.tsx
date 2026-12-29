@@ -499,6 +499,7 @@ export const ChangesSheet = ({
       key={group ?? 'all'}
       type="button"
       data-d="dchip"
+      className="chosen-forced"
       aria-pressed={kind === group}
       onClick={() => {
         setKind(group);

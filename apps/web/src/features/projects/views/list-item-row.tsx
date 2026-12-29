@@ -126,7 +126,7 @@ export const ItemRow = ({
         attributes.className,
         // A held finger chooses the row on a phone: it selects no words on the way. A row is carried from its grip alone, which
         // says so under the pointer (D-448).
-        'group cursor-default focus-visible:-outline-offset-focus max-phone:select-none',
+        'chosen-forced group cursor-default focus-visible:-outline-offset-focus max-phone:select-none',
       )}
       {...placed}
     >

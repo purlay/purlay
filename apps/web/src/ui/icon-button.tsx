@@ -16,7 +16,7 @@ import { Tooltip } from './tooltip';
 
 // A disabled one does not answer the pointer: no tint under it, whatever its size's hover is.
 const iconButtonClasses =
-  'inline-flex shrink-0 items-center justify-center transition-colors duration-hover ease-standard disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-muted';
+  'chosen-forced inline-flex shrink-0 items-center justify-center transition-colors duration-hover ease-standard disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-muted';
 
 /**
  * Sizes. A control sits in a row with other controls and is as tall as they are; a rail

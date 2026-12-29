@@ -1720,6 +1720,7 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
 - **Contrast:** WCAG AA minimum, including code syntax tokens, which are the usual casualty.
 - **Forced colours** (a Windows contrast theme) drop fills: what a fill alone tells keeps an edge or a mark in a system colour
   there, the row the keys stand on in a list among it (D-518).
+- **Landmarks:** what the page shows is inside one; an open menu is not the page's and is in none (D-519).
 - **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; recorded in D-366;
   the durations and curves are the tokens `duration-feedback`, `duration-opening`, `duration-panel`, `duration-layout`,
   `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and

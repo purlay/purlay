@@ -202,7 +202,7 @@ interface Fixtures {
   /**
    * Fails with every violation, named, if axe finds any on the page as it is now — the scope’s page, when one is given. `also`
    * names rules of axe's best practices to run beside WCAG's on this audit (`region`: everything the page draws inside a
-   * landmark), for a screen that has met them.
+   * landmark, not asked with a menu open, D-519), for a screen that has met them.
    */
   readonly expectNoAxe: (scope?: Locator, also?: readonly string[]) => Promise<void>;
   /** The workspace as the API clients see it. */

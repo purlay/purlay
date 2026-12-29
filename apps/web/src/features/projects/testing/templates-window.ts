@@ -28,7 +28,7 @@ export const actOnTemplate = async (world: World, name: string, action: string):
   await settle();
 };
 export const editTemplate = async (world: World, name: string): Promise<HTMLElement> => {
-  await actOnTemplate(world, name, 'Edit…');
+  await actOnTemplate(world, name, 'Edit');
   return await world.view.findByRole('dialog', { name: 'Edit template' });
 };
 export const saveTemplate = async (dialog: HTMLElement): Promise<void> => {

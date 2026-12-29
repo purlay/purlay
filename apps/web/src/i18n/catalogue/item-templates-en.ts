@@ -23,7 +23,7 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.failed': 'The templates couldn’t be read',
   'projects.itemTemplates.loading': 'Reading the templates',
   'projects.itemTemplates.rowMenu': 'Actions for “{name}”',
-  'projects.itemTemplates.edit': 'Edit…',
+  'projects.itemTemplates.edit': 'Edit',
   'projects.itemTemplates.replace': 'Replace with an item…',
   'projects.itemTemplates.replacePick': 'Item to replace “{name}” with',
   'projects.itemTemplates.replaceTitle': 'Replace “{name}”?',
@@ -35,7 +35,7 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.changedShown':
     'Somebody else changed this template meanwhile. What goes is shown above as it is now.',
   'projects.itemTemplates.replaceGone': 'This template was deleted meanwhile.',
-  'projects.itemTemplates.delete': 'Delete…',
+  'projects.itemTemplates.delete': 'Delete',
   'projects.itemTemplates.deleteTitle': 'Delete this template?',
   'projects.itemTemplates.deleteBody':
     '“{name}” is deleted for everyone in the project. Items already made from it stay as they are.',

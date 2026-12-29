@@ -32,7 +32,7 @@ export const itemTemplatesTr: Words = {
   'projects.itemTemplates.failed': 'Şablonlar okunamadı',
   'projects.itemTemplates.loading': 'Şablonlar okunuyor',
   'projects.itemTemplates.rowMenu': '“{name}” işlemleri',
-  'projects.itemTemplates.edit': 'Düzenle…',
+  'projects.itemTemplates.edit': 'Düzenle',
   'projects.itemTemplates.replace': 'Bir işle değiştir…',
   'projects.itemTemplates.replacePick': '“{name}” yerine geçecek iş',
   'projects.itemTemplates.replaceTitle': '“{name}” değiştirilsin mi?',
@@ -44,7 +44,7 @@ export const itemTemplatesTr: Words = {
   'projects.itemTemplates.changedShown':
     'Bu şablonu bu sırada başka biri değiştirdi. Gidecek olan yukarıda yenilendi.',
   'projects.itemTemplates.replaceGone': 'Bu şablon bu sırada silindi.',
-  'projects.itemTemplates.delete': 'Sil…',
+  'projects.itemTemplates.delete': 'Sil',
   'projects.itemTemplates.deleteTitle': 'Bu şablon silinsin mi?',
   'projects.itemTemplates.deleteBody':
     '“{name}” projedeki herkes için silinir. Ondan oluşturulmuş işler olduğu gibi kalır.',

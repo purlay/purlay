@@ -30,8 +30,8 @@ const MENU_CARD =
   'work-type work-surface min-w-menu rounded-popover card-edge-forced bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 /**
- * The page's layer for a menu or a picker, which the toasts go under while it is open: they stand where a row's menu opens
- * (#2749), and their clocks, unlike under `OVER_TOASTS`, run on.
+ * The page's layer for a menu or a picker, which the toasts go under while it is open, their clocks still (`over-toasts.ts`):
+ * they stand where a row's menu opens (#2749).
  */
 const PAGE_LAYER = 'covers-toasts';
 

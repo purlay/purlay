@@ -17,7 +17,6 @@ import {
   firstLine,
   groupsOf,
   ideasSearch,
-  isEmptyDraft,
   isReturned,
   neighbourOf,
   onTab,
@@ -329,13 +328,6 @@ describe('capture', () => {
     );
     expect(sent?.detail).toEqual({ kind: 'idea' });
   });
-
-  test('a draft is empty until something is typed or chosen', () => {
-    expect(isEmptyDraft(EMPTY_DRAFT)).toBe(true);
-    expect(isEmptyDraft({ ...EMPTY_DRAFT, kind: 'bug' })).toBe(true);
-    expect(isEmptyDraft({ ...EMPTY_DRAFT, severity: 'low' })).toBe(false);
-    expect(isEmptyDraft({ ...EMPTY_DRAFT, title: 'x' })).toBe(false);
-  });
 });
 
 describe('an idea edited in the capture dialog (Düzenle)', () => {
@@ -377,18 +369,24 @@ describe('an idea edited in the capture dialog (Düzenle)', () => {
         actual: 'Okunmaz',
       },
     });
-    expect(updateRequest({ ...captureDraftOf(bug), title: '  Yeni  ' }, bug)).toEqual({
-      title: 'Yeni',
-      note: null,
-      detail: { kind: 'bug', expected: 'Okunur', actual: 'Okunmaz' },
+    const draft = captureDraftOf(bug);
+    expect(updateRequest({ ...draft, environment: 'Safari' }, bug, ['environment'])).toEqual({
+      detail: { kind: 'bug', environment: 'Safari', expected: 'Okunur', actual: 'Okunmaz' },
     });
-    expect(updateRequest({ ...captureDraftOf(bug), kind: 'idea' }, bug)?.detail).toEqual({
-      kind: 'idea',
+    expect(updateRequest({ ...draft, kind: 'idea' }, bug, ['kind'])).toEqual({
+      detail: { kind: 'idea' },
     });
+  });
+
+  test('holds only what the person changed, a note emptied as none', () => {
+    const idea = anIdea({ note: 'Eski' });
+    const draft = { ...captureDraftOf(idea), title: '  Yeni  ', note: ' ' };
+    expect(updateRequest(draft, idea, ['title'])).toEqual({ title: 'Yeni' });
+    expect(updateRequest(draft, idea, ['note'])).toEqual({ note: null });
   });
 
   test('is not sent while a field cannot be saved', () => {
     const idea = anIdea();
-    expect(updateRequest({ ...captureDraftOf(idea), title: '  ' }, idea)).toBeNull();
+    expect(updateRequest({ ...captureDraftOf(idea), title: '  ' }, idea, ['title'])).toBeNull();
   });
 });

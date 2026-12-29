@@ -290,6 +290,70 @@ describe('writing an idea down', () => {
     await leave({ view });
   });
 
+  test('what is written while it saves is the next idea’s, under an id of its own', async () => {
+    const asked: CaptureIdeaRequest[] = [];
+    let answer: () => void = () => undefined;
+    const { view } = await openIdeas(
+      [anIdea()],
+      {
+        captureIdea: (_workspace, request) => {
+          asked.push(request);
+          return new Promise((resolve) => {
+            answer = (): void => {
+              resolve(anIdea({ id: request.id, number: 900, title: request.title }));
+            };
+          });
+        },
+      },
+      '?new=idea',
+    );
+    const dialog = dialogOf(view, 'New idea');
+    write(titleOf(dialog), 'Birinci');
+    await enter(titleOf(dialog), { metaKey: true });
+    write(within(dialog).getByLabelText('Note'), 'İkincinin notu');
+    answer();
+    await settle();
+    expect(titleOf(dialog).value).toBe('');
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>('Note').value).toBe('İkincinin notu');
+    write(titleOf(dialog), 'İkinci');
+    await enter(titleOf(dialog));
+    expect(asked.map(({ title, note }) => [title, note])).toEqual([
+      ['Birinci', undefined],
+      ['İkinci', 'İkincinin notu'],
+    ]);
+    expect(must(asked[1]).id).not.toBe(must(asked[0]).id);
+    await leave({ view });
+  });
+
+  test('closed while it saves and opened again, the new dialog stays open and holds nothing of what was saved', async () => {
+    let answer: () => void = () => undefined;
+    const { view } = await openIdeas(
+      [anIdea()],
+      {
+        captureIdea: (_workspace, request) =>
+          new Promise((resolve) => {
+            answer = (): void => {
+              resolve(anIdea({ id: request.id, number: 900, title: request.title }));
+            };
+          }),
+      },
+      '?new=idea',
+    );
+    const dialog = dialogOf(view, 'New idea');
+    write(titleOf(dialog), 'Birinci');
+    await enter(titleOf(dialog));
+    fireEvent.keyDown(titleOf(dialog), { key: 'Escape' });
+    await settle();
+    await press('c');
+    write(within(dialogOf(view, 'New idea')).getByLabelText('Note'), 'Sonradan');
+    answer();
+    await settle();
+    const again = dialogOf(view, 'New idea');
+    expect(titleOf(again).value).toBe('');
+    expect(within(again).getByLabelText<HTMLTextAreaElement>('Note').value).toBe('Sonradan');
+    await leave({ view });
+  });
+
   test('on a phone it is the same dialog, and what it saves says it came from a phone', async () => {
     await onPhone(async () => {
       const { view, sent } = await openIdeas([anIdea()], {}, '?new=idea');

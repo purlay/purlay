@@ -92,6 +92,8 @@ const changesOver = <Fields extends object>(
 
 /** A save on its way: made from what the form held as it was pressed. */
 export interface BegunSave<Fields> extends BegunChanges<Fields> {
+  /** Those changed meanwhile that the form did not say yet as Save was pressed: nothing is sent before it has. */
+  readonly unsaid: readonly FieldOf<Fields>[];
   /**
    * The server took it, for the fields `names`, as `saved`. What it was made from is ended, whatever shape was sent in the end;
    * what was written since the press stays, here and for the next opening.
@@ -191,6 +193,8 @@ export const useBegunForm = <Fields extends object>(
         const save = { pressed, sent: sending.changes };
         return {
           ...sending,
+          // What it already said is known: this press is the answer to it.
+          unsaid: sending.meanwhile.filter((name) => !same(fresh[name], now[name])),
           saved: (names, saved): void => {
             const next = afterSave(form, latest.current, save, names, saved);
             show(next);

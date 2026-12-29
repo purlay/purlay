@@ -12,7 +12,8 @@ import { useToast } from '../../../ui/toast';
 import { useWorkspace } from '../../shell/workspace';
 import { projects } from '../manifest';
 import { ACTION_TOAST_MS } from '../parts/work-toast';
-import { IdeaCapture, type SavedNotice } from './idea-capture';
+import { IdeaCapture } from './idea-capture';
+import type { SavedNotice } from './idea-form';
 
 const NewIdeaAnywhere: PhoneCreateDialog = ({ onClose, returnFocus }) => {
   const { match, navigate } = useRoute();

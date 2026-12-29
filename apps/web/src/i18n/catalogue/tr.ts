@@ -5668,9 +5668,21 @@ export const tr = {
     'Çalışma alanı oluşturma politikası değiştirildi',
   'admin.audit.action.server.admin_password_reset': 'Yönetici parolası sıfırlandı',
   'admin.audit.action.server.password_reset_by_mail': 'Parola e-posta bağlantısıyla sıfırlandı',
+  'admin.audit.action.server.person_link_mailed':
+    'Yeni kişiye katılma bağlantısı e-postayla gönderildi',
+  'admin.audit.action.server.person_link_copied':
+    'Yeni kişi için elden iletilecek katılma bağlantısı oluşturuldu',
+  'admin.audit.action.server.password_link_mailed':
+    'Hesaba parola bağlantısı e-postayla gönderildi',
+  'admin.audit.action.server.password_link_copied':
+    'Hesap için elden iletilecek parola bağlantısı oluşturuldu',
+  'admin.audit.action.server.password_link_withdrawn': 'Parola bağlantısı geri çekildi',
+  'admin.audit.action.server.person_added': 'Sunucuya kişi eklendi',
   'admin.audit.action.server.account_suspended': 'Hesap askıya alındı',
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
   'admin.audit.action.account.password_set': 'Kişi ilk parolasını belirledi',
+  'admin.audit.action.account.password_set_by_link':
+    'Kişi, yönetici bağlantısıyla parolasını belirledi',
   'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
   'admin.audit.action.account.identity_removed': 'Kişi bir giriş yolunu kaldırdı',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',

@@ -18,7 +18,7 @@ import { fixedClock } from '../../../platform/clock';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { AppError } from '../../../platform/errors';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { analyzed } from '../../../testing/planner-statistics';
@@ -101,11 +101,7 @@ describe('integration: a project of 5 000 items', () => {
     );
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(
-          transaction,
-          world.ownerId,
-          world.workspaceId,
-        );
+        const context = await memberAtWork(transaction, world.ownerId, world.workspaceId);
         await createWorkItem(
           transaction,
           fixedClock(NOW),
@@ -134,11 +130,7 @@ describe('integration: a project of 5 000 items', () => {
       await sql`set local statement_timeout = ${sql.lit(PROJECTS_STATEMENT_TIMEOUT_MS)}`.execute(
         transaction,
       );
-      const context = await requireWorkspaceMembership(
-        transaction,
-        world.ownerId,
-        world.workspaceId,
-      );
+      const context = await memberAtWork(transaction, world.ownerId, world.workspaceId);
       await deleteProject(transaction, fixedClock(NOW), context, noPermissions, world.projectId);
     });
     const took = performance.now() - started;

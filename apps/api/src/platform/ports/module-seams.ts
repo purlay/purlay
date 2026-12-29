@@ -10,7 +10,7 @@
  * `inWorkspace` does it for a worker, the delivery for a consumer.
  */
 import type { Static } from '@sinclair/typebox';
-import type { Executor, Transaction } from '@purlay/db';
+import { workspaceGate, type Executor, type Transaction } from '@purlay/db';
 import type { FactDeclaration } from '@purlay/types';
 import { publishFact } from '../outbox';
 import { atomicallyOn } from '../transactions';
@@ -92,8 +92,8 @@ export const noSeams: ModuleSeams = {
 };
 
 /**
- * Runs `work` in one transaction of `database` for the workspace of `turn`, with the module's seam over it, and announces the
- * notices it wrote once that transaction has committed (and not at all if it did not).
+ * Runs `work` in one transaction of `database` for the workspace of `turn`, behind its gate as everybody at work there
+ * (`workspace-gate.ts` of the database package), with the module's seam over it, and announces the notices it wrote once that transaction has committed (and not at all if it did not).
  */
 export const inWorkspace = async <T>(
   seams: ModuleSeams,
@@ -104,6 +104,7 @@ export const inWorkspace = async <T>(
   let told: readonly WrittenNotice[] = [];
   const result = await atomicallyOn(database)(async (transaction) => {
     const bound = seams.bind(transaction, turn);
+    await workspaceGate(turn.workspaceId, 'with others').execute(transaction);
     const done = await work(transaction, bound.seam);
     told = bound.written();
     return done;

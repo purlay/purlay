@@ -85,8 +85,6 @@
         "/api/workspaces/:workspaceId/project-overview",
         "/api/workspaces/:workspaceId/projects",
         "/api/workspaces/:workspaceId/projects/**",
-        "/api/workspaces/:workspaceId/trash",
-        "/api/workspaces/:workspaceId/trash/**",
         "/api/workspaces/:workspaceId/work-item-comments/**",
         "/api/workspaces/:workspaceId/work-item-links/**",
         "/api/workspaces/:workspaceId/work-item-reference-candidates",
@@ -104,9 +102,7 @@
         "projects.item-status-changed"
       ],
       "entitlement": "grant",
-      "retention": [
-        "purge:trash"
-      ]
+      "retention": []
     }
   ],
   "facts": [

@@ -8,8 +8,9 @@ import { sql, type ClonedDatabase, type Transaction } from '@purlay/db';
 import { AppError } from '../platform/errors';
 import { withoutRequest } from '../platform/logging';
 import type { NotificationSink } from '../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../platform/tenancy';
+import type { WorkspaceContext } from '../platform/tenancy';
 import { atomicallyOn } from '../platform/transactions';
+import { memberAtWork } from './at-work';
 import { person, type World } from './trash-world';
 
 /** For a race in which nobody is assigned and nothing is finished, so nobody is told. */
@@ -40,7 +41,7 @@ export const racingWriter =
       async () =>
         await atomicallyOn(cloned.db)(async (transaction) => {
           const { userId } = person(world, 'oz');
-          const context = await requireWorkspaceMembership(transaction, userId, world.workspaceId);
+          const context = await memberAtWork(transaction, userId, world.workspaceId);
           const answer = await write(transaction, context);
           await hold?.();
           return answer;

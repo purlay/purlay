@@ -1489,6 +1489,7 @@ const NAMING: readonly { readonly name: string; readonly needs?: string; readonl
   ];
 
 const ERASURE = 'the erasure of their account';
+const DELETION = 'the deletion of the workspace';
 
 /** What ends somebody's place among the others, and what it answers. */
 const ENDINGS: Readonly<
@@ -1504,7 +1505,7 @@ const ENDINGS: Readonly<
         ),
     answers: 204,
   },
-  'the deletion of the workspace': {
+  [DELETION]: {
     ending:
       ({ workspace, owner }) =>
       () =>
@@ -1538,7 +1539,7 @@ const namedOrders = Object.entries(ENDINGS).flatMap(([ending, { ending: end, ans
 );
 
 /** What in projects still names them. */
-const workNaming = async ({ userId }: TestUser): Promise<unknown> => {
+const workNaming = async ({ userId }: TestUser): Promise<readonly unknown[]> => {
   const { rows } = await sql`
     select 'item' as kind from work_items where assignee_id = ${userId}
     union all select 'project' from projects where lead_id = ${userId}`.execute(db);
@@ -1560,6 +1561,7 @@ describe('integration: what names or reaches somebody, beside the end of their p
         async ({ ending, end, answers, hold, actFirst }) => {
           const named = await aNamedPerson();
           const [method, path, body] = await act(named);
+          const before = await workNaming(named.person);
           const write: Act = () => answered(send(method, path, body, named.owner.other.cookie));
           const both = await inOrder(
             async (holding) => await hold(holding, named),
@@ -1571,6 +1573,12 @@ describe('integration: what names or reaches somebody, beside the end of their p
           // A removal's work is taken off them later, by the worker that is told of it.
           if (needs === 'projects' && ending === ERASURE)
             expect(await workNaming(named.person)).toEqual([]);
+          // What waited for the end of a place reads who is there again: nothing new is given to them, and in a workspace that
+          // is gone nothing is done.
+          if (needs === 'projects' && !actFirst) {
+            expect((await workNaming(named.person)).length).toBeLessThanOrEqual(before.length);
+            if (ending === DELETION) expect(written).toBe(404);
+          }
         },
       );
     });

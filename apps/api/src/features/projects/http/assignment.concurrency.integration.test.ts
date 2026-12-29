@@ -17,7 +17,7 @@ import { NO_LOG } from '../../../platform/events';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { serverMetrics } from '../../../platform/metrics';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { notificationSink } from '../../../modules/inbox/sink';
 import { NOW } from '../../../testing/doubles';
@@ -83,7 +83,7 @@ describe('integration: an assignment and its notice, together', () => {
   test('a transaction that fails after the notice leaves neither the assignment nor the notice', async () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+      const context = await memberAtWork(transaction, ada, workspaceId);
       return (
         await createWorkItem(
           transaction,
@@ -98,7 +98,7 @@ describe('integration: an assignment and its notice, together', () => {
     let failed: unknown;
     try {
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+        const context = await memberAtWork(transaction, ada, workspaceId);
         const { told } = await updateWorkItem(
           transaction,
           fixedClock(NOW),
@@ -129,7 +129,7 @@ describe('integration: an assignment and its notice, together', () => {
   test('a notice that cannot be written takes the assignment with it', async () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+      const context = await memberAtWork(transaction, ada, workspaceId);
       return (
         await createWorkItem(
           transaction,
@@ -149,7 +149,7 @@ describe('integration: an assignment and its notice, together', () => {
       announce: () => Promise.resolve(),
     };
     const outcome = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+      const context = await memberAtWork(transaction, ada, workspaceId);
       return await updateWorkItem(
         transaction,
         fixedClock(NOW),
@@ -173,7 +173,7 @@ describe('integration: an assignment and its notice, together', () => {
   test('a commit leaves both; two assignments of one item to one person at once leave one unread notice', async () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+      const context = await memberAtWork(transaction, ada, workspaceId);
       return (
         await createWorkItem(
           transaction,
@@ -187,7 +187,7 @@ describe('integration: an assignment and its notice, together', () => {
     });
     const assign = async (): Promise<void> => {
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
+        const context = await memberAtWork(transaction, ada, workspaceId);
         await updateWorkItem(
           transaction,
           fixedClock(NOW),

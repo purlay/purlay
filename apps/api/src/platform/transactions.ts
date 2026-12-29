@@ -10,7 +10,13 @@
  * can be handed: forgetting the boundary is a compile error, not a comment
  * asking a reviewer to notice (#232, D-77).
  */
-import { isTransaction, joinTransaction, type Executor, type Transaction } from '@purlay/db';
+import {
+  isTransaction,
+  joinTransaction,
+  openTransaction,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
 
 export type Atomically = <T>(body: (transaction: Transaction) => Promise<T>) => Promise<T>;
 
@@ -28,7 +34,7 @@ export const atomicallyOn =
   async (body) =>
     isTransaction(executor)
       ? await joinTransaction(executor, body)
-      : await executor.transaction().execute(body);
+      : await openTransaction(executor, body);
 
 /**
  * Runs the body in one read-only snapshot (`REPEATABLE READ READ ONLY`): every statement sees the

@@ -17,6 +17,7 @@ import {
   workspaceNotFound,
   type WorkspaceContext,
 } from '../../../platform/tenancy';
+import { holdWorkspacesAlone } from '../../auth/person-locks';
 import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
@@ -163,6 +164,8 @@ export const lockWorkspaceProvisioningActor = async (
   dependencies: Pick<WorkspaceProvisioningDependencies, 'clock' | 'lifetime'>,
   actor: WorkspaceProvisioningActor,
   reach: 'administrator' | WorkspaceAccessAction,
+  /** Whether the act may end somebody's place: then nobody else is at work in the workspace meanwhile (`auth/person-locks.ts`). */
+  { endsAPlace }: { readonly endsAPlace: boolean },
 ): Promise<LockedWorkspaceProvisioningActor> => {
   assertMinted(actor.context);
   const session = await transaction
@@ -175,6 +178,7 @@ export const lockWorkspaceProvisioningActor = async (
     .executeTakeFirst();
   requireProvisioningSessionLive(dependencies, session);
   if (session === undefined) throw workspaceNotFound();
+  if (endsAPlace) await holdWorkspacesAlone(transaction, [actor.context.workspaceId]);
   const workspace = await transaction
     .selectFrom('workspaces')
     .select('id')

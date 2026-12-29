@@ -32,6 +32,7 @@ import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn, snapshotOn } from '../../../platform/transactions';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
@@ -1739,7 +1740,6 @@ describe('integration: a project made from a template with fields (D-457 point 1
   test('starts with them and their options in order, in its maker’s words, holding no value; one statement each, recorded as the project’s making', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const context = await requireWorkspaceMembership(db, world.oz.userId, world.workspace);
       const templateOf = (id: string): ShippedTemplate | undefined =>
         [WITH_FIELDS, WITHOUT_FIELDS].find((template) => template.id === id);
       const make = async (
@@ -1754,7 +1754,7 @@ describe('integration: a project made from a template with fields (D-457 point 1
                 await createProject(
                   transaction,
                   nextClock(),
-                  context,
+                  await memberAtWork(transaction, world.oz.userId, world.workspace),
                   { templateId, name, leadId: world.lea.userId, locale: 'tr' },
                   templateOf,
                 ),

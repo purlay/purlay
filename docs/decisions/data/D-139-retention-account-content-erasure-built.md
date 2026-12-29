@@ -52,7 +52,16 @@ critique of the first plan found four of its answers wrong; what follows is what
    takes turns with it. *Amended 2026-12-28 (#2691): what is done in a workspace takes the workspace before anybody it names and
    before anything of theirs*, so giving an item, a project or a field to somebody, bringing them into a channel or deciding
    on what they reported is wholly before their erasure, which then takes them off it, or after it, and is refused as for
-   anybody who is no member. The workspace is taken with the session, in one statement. *Rejected:* trying again after the
+   anybody who is no member. The workspace is taken by its *gate*, a transaction's advisory lock of its own
+   (`packages/db/src/workspace-gate.ts`), before its row: everybody at work holds it at once, and what ends the workspace or
+   somebody's place in it (an erasure, a removal, a departure, a change of access by the directory or an administrator, the deletion
+   and the purge) has it alone. After the gate the caller's membership, the workspace and the person named are read again.
+   Who wants it alone waits three seconds at most for all the workspaces together and is then answered `503`, to ask again: who comes
+   meanwhile waits behind them with a connection in hand, so a long wait there would be everybody's.
+   *Why not the row:* measured with three sessions, one at work, one waiting to end the workspace, one that comes after. On the
+   row, held `for key share` or `for share`, the newcomer was let in within 5 ms while the other still waited, and it went on
+   waiting after the first was done; so under steady work an erasure waited 30 s and failed. On an advisory lock the newcomer
+   waited, and the one who waited first had its turn when the first was done. *Rejected:* trying again after the
    database ended one of the two, which hides an order that is wrong and leaves the erasure to chance.
    A GitHub sign-in that read the account before it was
    erased writes nothing back onto the tombstone. *Rejected:* an operator's command — the process has no bus, so the person's open

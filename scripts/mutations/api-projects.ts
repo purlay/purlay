@@ -710,8 +710,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-github-claimed-before-the-workspace',
     why: 'an issue asked for an item holds it and then waits for the workspace, while the erasure of its assignee holds that and waits for the item: one of the two is answered as a fault (D-139)',
     file: 'apps/api/src/features/projects/work-item-github.ts',
-    find: '    await holdWorkspace(transaction, context.workspaceId);\n',
-    replace: '',
+    find: '  await atomicallyInAsCaller(\n    dependencies.database,\n    dependencies.clock,\n    context,\n    async',
+    replace:
+      '  await atomicallyAsCaller(\n    dependencies.database,\n    dependencies.clock,\n    async',
     tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
   },
   {

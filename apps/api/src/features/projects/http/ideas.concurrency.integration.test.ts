@@ -16,7 +16,7 @@ import {
 import { messageId, type CaptureIdeaRequest } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -69,7 +69,7 @@ const aCapture = (id: string, title: string): CaptureIdeaRequest => ({
 /** A capture in a transaction of its own, held a moment before it commits: its number and whether it made the idea. */
 const capture = async (place: Place, input: CaptureIdeaRequest): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, place.userId, place.workspaceId);
+    const context = await memberAtWork(transaction, place.userId, place.workspaceId);
     const { idea, made } = await captureIdea(transaction, clock, context, input);
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
     return `${String(idea.number)} ${made ? 'made' : 'found'}`;
@@ -139,11 +139,7 @@ describe('integration: ideas captured at the same moment', () => {
       [0, 1].map(
         async () =>
           await atomicallyOn(cloned.db)(async (transaction) => {
-            const context = await requireWorkspaceMembership(
-              transaction,
-              place.userId,
-              place.workspaceId,
-            );
+            const context = await memberAtWork(transaction, place.userId, place.workspaceId);
             const { note, made } = await addIdeaNote(transaction, clock, context, ideaId, input);
             await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
             return `${note.id === input.id ? 'same' : 'other'} ${made ? 'made' : 'found'}`;
@@ -169,7 +165,7 @@ describe('integration: ideas captured at the same moment', () => {
     const message = anId();
     const fromMessage = async (userId: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, userId, place.workspaceId);
+        const context = await memberAtWork(transaction, userId, place.workspaceId);
         const { idea, made } = await projectsMessageIdeas.capture({
           database: transaction,
           clock,

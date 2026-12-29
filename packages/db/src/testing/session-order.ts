@@ -1,33 +1,75 @@
 /**
- * Holds every test that writes an audit trail to the order of `apps/api/src/modules/auth/person-locks.ts`. A row of the
- * trail that names a session locks it, so its transaction must have taken that session before, and before it locked or
- * wrote anything else. One that did not waits for an erasure or a password reset that waits for it, and the database ends
- * one of the two, which answers 500.
+ * Holds every test to the order of `apps/api/src/modules/auth/person-locks.ts`, in two rules.
+ *
+ * - **The session first.** A row of the trail that names a session locks it, so its transaction must have taken that session
+ *   before, and before it locked or wrote anything else. One that did not waits for an erasure or a password reset that waits
+ *   for it, and the database ends one of the two, which answers 500.
+ * - **The workspace's gate before its rows.** Every table projects owns is of a workspace, so what a transaction locks or
+ *   writes there, it takes after a workspace's gate (`workspace-gate.ts`), which an erasure and a removal wait for. The tables
+ *   are read from `TABLE_OWNERS`, which a table that is not in it does not compile without and which is held to the database.
+ *   Chat's are not among them: a message takes the workspace's row by its keys and names nobody. The gate is taken before the
+ *   workspace's row, and nobody who holds it with others asks for it alone. Who holds a person's account for update is past
+ *   the gates: an erasure takes those of every workspace that knows the person first, and for some there is none.
  *
  * It reads the statements as the driver is given them: any test that reaches a new handler holds it to this, and nothing
  * of it is in what ships. `watch-session-order.ts` puts it there.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { TABLE_OWNERS } from '../table-owners';
+import { gateHoldOf, type GateHold } from '../workspace-gate';
 
 /** Set while `withRollback` runs: what is prepared and what is tried share one transaction there. */
 export const testsOwnTransaction = new AsyncLocalStorage<true>();
 
-/** What a transaction, or an act inside a test's own, has done so far, as far as the order is concerned. */
-interface Watched {
+const programsTransaction = new AsyncLocalStorage<true>();
+
+/** Runs what opens a transaction as the program does (`openTransaction`), and not as a test that prepares or holds something. */
+export const asTheProgram = async <T>(open: () => Promise<T>): Promise<T> =>
+  await programsTransaction.run(true, open);
+
+/** What is held, which a rollback to a savepoint lets go as far as it was taken after it. */
+interface Locks {
   /** The first lock or write that was not of a session. */
-  other: string | undefined;
+  readonly other: string | undefined;
   /** Each session held by its id, and each person all of whose sessions are, with what was locked before it. */
-  readonly held: Map<unknown, string | undefined>;
-  /** A test's own transaction makes its people and its rows before the request it tries: only that they are held can be asked. */
-  testsOwn: boolean;
+  readonly held: ReadonlyMap<unknown, string | undefined>;
+  /** How each workspace's gate is held, by the workspace's id. */
+  readonly gates: ReadonlyMap<unknown, GateHold>;
+  /** The first lock of a workspace's row. */
+  readonly workspaceRow: string | undefined;
+  /** Whether a person's account is held for update, as whoever ends it holds it. */
+  readonly endsAPerson: boolean;
 }
 
-export const watchTransaction = (): Watched => ({
+/** What a transaction, or an act inside a test's own, has done so far, as far as the order is concerned. */
+interface Watched {
+  locks: Locks;
+  /** What was held at each savepoint, by its name. */
+  readonly savepoints: Map<string, Locks>;
+  /** A test's own transaction makes its people and its rows before the request it tries: only that they are held can be asked. */
+  testsOwn: boolean;
+  /** The program opened it, so the gate is asked for: not what a test prepares or holds, nor one statement by itself. */
+  readonly programs: boolean;
+}
+
+const NOTHING_HELD: Locks = {
   other: undefined,
   held: new Map(),
+  gates: new Map(),
+  workspaceRow: undefined,
+  endsAPerson: false,
+};
+
+export const watchTransaction = (): Watched => ({
+  locks: NOTHING_HELD,
+  savepoints: new Map(),
   testsOwn: testsOwnTransaction.getStore() === true,
+  programs: programsTransaction.getStore() === true,
 });
+
+/** A statement by itself holds nothing while it asks for the next thing. */
+export const watchStatement = (): Watched => ({ ...watchTransaction(), programs: false });
 
 const act = new AsyncLocalStorage<Watched>();
 
@@ -37,7 +79,7 @@ const act = new AsyncLocalStorage<Watched>();
  */
 export const asAnActOfItsOwn = async <T>(body: () => Promise<T>): Promise<T> =>
   act.getStore() === undefined
-    ? await act.run({ ...watchTransaction(), testsOwn: false }, body)
+    ? await act.run({ ...watchTransaction(), testsOwn: false, programs: true }, body)
     : await body();
 
 /** Whom a statement of the transaction is judged with: the act it is part of, where it is one of a test's own. */
@@ -48,16 +90,52 @@ const TRAIL = /^\s*insert into "(?:audit_log|server_audit_log)" \(([^)]*)\)/i;
 const LOCKS = /\bfor (?:no key )?update\b|\bfor (?:key )?share\b/i;
 const WRITES = /^\s*(?:insert|update|delete|merge)\b/i;
 const SESSIONS = /\b(?:from|join)\s+"?sessions"?(?![\w"])/i;
+const WORKSPACE_ROW = /\bfrom\s+"?workspaces"?(?![\w"])/i;
+const SAVEPOINT = /^\s*(rollback to )?savepoint (\w+)/i;
+const PERSON_FOR_UPDATE = /\bfrom\s+"?users"?(?![\w"]).*\bfor update\b/is;
+
+const OF_A_WORKSPACE = Object.entries(TABLE_OWNERS)
+  .filter(([, owner]) => owner === 'projects')
+  .map(([table]) => table)
+  .join('|');
+/** What a writing statement writes, and what a locking one locks: its first table, which is the one it is about. */
+const WRITES_IN_A_WORKSPACE = new RegExp(
+  `^\\s*(?:insert into|update|delete from|merge into)\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`,
+  'i',
+);
+const READS_IN_A_WORKSPACE = new RegExp(`\\bfrom\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`, 'i');
 
 const shown = (statement: string): string => statement.replaceAll(/\s+/g, ' ').trim().slice(0, 120);
 
 /** What is wrong with a row of the trail that names this session and this person, or nothing. */
 const wrongWith = (watched: Watched, session: unknown, actor: unknown): string | undefined => {
-  const holds = [session, actor].filter((key) => watched.held.has(key));
+  const { held } = watched.locks;
+  const holds = [session, actor].filter((key) => held.has(key));
   if (holds.length === 0) return 'the trail names a session its transaction does not hold';
-  const before = holds.map((key) => watched.held.get(key));
+  const before = holds.map((key) => held.get(key));
   if (watched.testsOwn || before.includes(undefined)) return undefined;
   return `the session the trail names was taken after another lock: ${before[0] ?? ''}`;
+};
+
+/** Follows a workspace's gate, and says what is wrong with how it is taken, or nothing. */
+const followGate = (watched: Watched, workspace: unknown, hold: GateHold): string | undefined => {
+  const { gates, workspaceRow } = watched.locks;
+  const held = gates.get(workspace);
+  if (held === undefined && workspaceRow !== undefined && watched.programs)
+    return `a workspace’s gate was taken after its row: ${workspaceRow}`;
+  if (held === 'with others' && hold === 'alone')
+    return 'a workspace’s gate held with others was asked for alone, which two at once would wait for in a circle';
+  watched.locks = { ...watched.locks, gates: new Map([...gates, [workspace, held ?? hold]]) };
+  return undefined;
+};
+
+/** Keeps what is held at a savepoint, and goes back to it as the database does; answers whether the statement was one. */
+const followSavepoint = (watched: Watched, statement: string): boolean => {
+  const [, back, name] = SAVEPOINT.exec(statement) ?? [];
+  if (name === undefined) return false;
+  if (back === undefined) watched.savepoints.set(name, watched.locks);
+  else watched.locks = watched.savepoints.get(name) ?? watched.locks;
+  return true;
 };
 
 /** Follows one statement of the transaction, and says what is wrong with it, or nothing. */
@@ -80,9 +158,29 @@ export const followStatement = (
     }
     return undefined;
   }
+  const gate = gateHoldOf(statement, parameters);
+  if (gate !== undefined) return followGate(watched, parameters[0], gate);
+  if (followSavepoint(watched, statement)) return undefined;
+  const { other, held, gates, workspaceRow, endsAPerson } = watched.locks;
+  const locks = LOCKS.test(statement);
+  const writes = WRITES.test(statement);
   if (/^\s*insert into "sessions"/i.test(statement)) watched.testsOwn = true;
-  else if (SESSIONS.test(statement) && LOCKS.test(statement)) {
-    for (const key of parameters) if (!watched.held.has(key)) watched.held.set(key, watched.other);
-  } else if (LOCKS.test(statement) || WRITES.test(statement)) watched.other ??= shown(statement);
+  else if (locks && SESSIONS.test(statement)) {
+    const taken = parameters.filter((key) => !held.has(key)).map((key) => [key, other] as const);
+    watched.locks = { ...watched.locks, held: new Map([...held, ...taken]) };
+  } else if (locks || writes) {
+    const aRowOfItsOwn = locks && WORKSPACE_ROW.test(statement) ? shown(statement) : undefined;
+    const ends = endsAPerson || PERSON_FOR_UPDATE.test(statement);
+    watched.locks = {
+      ...watched.locks,
+      other: other ?? shown(statement),
+      workspaceRow: workspaceRow ?? aRowOfItsOwn,
+      endsAPerson: ends,
+    };
+    const inAWorkspace =
+      WRITES_IN_A_WORKSPACE.test(statement) || (locks && READS_IN_A_WORKSPACE.test(statement));
+    if (inAWorkspace && gates.size === 0 && !ends && watched.programs)
+      return `a workspace’s rows were taken without its gate: ${shown(statement)}`;
+  }
   return undefined;
 };

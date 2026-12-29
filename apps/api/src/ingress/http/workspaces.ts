@@ -52,6 +52,7 @@ import {
 import { changeForbiddenWords, readForbiddenWords } from '../../modules/workspaces/forbidden-words';
 import { setUrgentMessages } from '../../modules/workspaces/urgent-messages';
 import { setWorkspaceTimeZone } from '../../modules/workspaces/time-zone';
+import { holdWorkspacesAlone } from '../../modules/auth/person-locks';
 import { atomicallyAs } from '../../modules/auth/sessions';
 import { setDeepWork } from '../../modules/workspaces/deep-work';
 import {
@@ -379,6 +380,7 @@ export const updateMemberRole = async (
       { clock, lifetime: () => dependencies.auth.sessionLifetime },
       { context, sessionId: caller.sessionId },
       'members.manage_nonowners',
+      { endsAPlace: false },
     );
     return await changeRole(transaction, clock, locked.context, userId, role);
   });
@@ -412,6 +414,7 @@ export const removeWorkspaceMember = async (
         { clock, lifetime: () => dependencies.auth.sessionLifetime },
         { context, sessionId: caller.sessionId },
         'members.manage_nonowners',
+        { endsAPlace: true },
       );
       return await removeMember(
         transaction,
@@ -460,6 +463,7 @@ export const leaveWorkspaceMembership = async (
         { clock, lifetime: () => dependencies.auth.sessionLifetime },
         { context, sessionId: caller.sessionId },
       );
+      await holdWorkspacesAlone(transaction, [workspaceId]);
       return await leaveWorkspace(
         transaction,
         clock,

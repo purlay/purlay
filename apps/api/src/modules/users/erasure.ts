@@ -36,7 +36,7 @@ import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
-import { holdSessionsOf } from '../auth/person-locks';
+import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
 import { firstPasswordKey } from '../auth/first-password';
@@ -163,7 +163,10 @@ const holdWorkspacesAndPerson = async (
 ): Promise<readonly Membership[] | undefined> => {
   await sql`savepoint before_the_workspaces`.execute(executor);
   for (let attempt = 0; attempt < HOLDING_ATTEMPTS_MAX; attempt += 1) {
-    const held = await workspacesThatKnow(executor, userId).forUpdate(['workspaces']).execute();
+    const heldIds = (await workspacesThatKnow(executor, userId).execute()).map(({ id }) => id);
+    await holdWorkspacesAlone(executor, heldIds);
+    // Then their rows: whoever joins or changes a role holds the row, and need not have gone through the gate.
+    await workspacesThatKnow(executor, userId).forUpdate(['workspaces']).execute();
     const person = await executor
       .selectFrom('users')
       .select('id')
@@ -173,8 +176,7 @@ const holdWorkspacesAndPerson = async (
       .executeTakeFirst();
     if (person === undefined) return undefined;
     const known = await workspacesThatKnow(executor, userId).execute();
-    const heldIds = new Set(held.map((workspace) => workspace.id));
-    if (known.every((workspace) => heldIds.has(workspace.id)))
+    if (known.every((workspace) => heldIds.includes(workspace.id)))
       return await executor
         .selectFrom('workspace_members')
         .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')

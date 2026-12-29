@@ -3,12 +3,12 @@
  * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500). Restated
  * for three levels (D-366, design §6.11):
  *
- * 0. the workspace's row, before anybody a write names and anything it writes (`modules/auth/person-locks.ts` 4): every write
- *    holds it for key share from its first statement (`atomicallyIn`), and what is done with no session takes it the same way
- *    (`holdWorkspace`: the departure sweep, the purge of the trash, an item's GitHub issue); a make, a move, a project's delete,
- *    a parent change and a project's new key then lock it for no key update (`lockWorkspace`), which waits for no key share. An
- *    erasure, a member's removal and the workspace's deletion hold it for update, so each is before such a write or after it,
- *    and never meets it over the person, an item of theirs or a project they lead;
+ * 0. the workspace, before anybody a write names and anything it writes (`modules/auth/person-locks.ts` 4): first its gate, which
+ *    every write goes through with the others at work there (`atomicallyIn`; with no session `holdWorkspace`: the departure
+ *    sweep, the purge of the trash, an item's GitHub issue, an idea shipped); then, for a make, a move, a project's delete,
+ *    a parent change and a project's new key, its row for no key update (`lockWorkspace`). An erasure, a member's removal and
+ *    the workspace's deletion have the gate alone, so each is before such a write or after it, and never meets it over the
+ *    person, an item of theirs or a project they lead;
  * 1. a person's assignment lock and their row (`isAssignable`), for whoever a write gives an item or a project to;
  * 2. projects, by id (a project's delete and change take their own; a make and a move into a project take it to number the
  *    item, design §6.26; the departure sweep and the erasure hook take those the person led);

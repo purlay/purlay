@@ -20,7 +20,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -84,7 +85,7 @@ const aSetting = async (): Promise<Setting> => {
     .values({ workspace_id: workspace.id, user_id: owner.userId, role: 'owner' })
     .execute();
   return await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, workspace.id);
+    const context = await memberAtWork(transaction, owner.userId, workspace.id);
     const made = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Kapılar',
@@ -116,11 +117,7 @@ const aStageWithADoneItem = async (
   setting: Setting,
 ): Promise<{ readonly stageId: string; readonly itemId: string }> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      setting.ownerId,
-      setting.workspaceId,
-    );
+    const context = await memberAtWork(transaction, setting.ownerId, setting.workspaceId);
     const stage = await createWorkItem(
       transaction,
       clock,
@@ -150,11 +147,7 @@ const aTaskWithADoneSubItem = async (
   setting: Setting,
 ): Promise<{ readonly taskId: string; readonly subId: string }> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      setting.ownerId,
-      setting.workspaceId,
-    );
+    const context = await memberAtWork(transaction, setting.ownerId, setting.workspaceId);
     const stage = await createWorkItem(
       transaction,
       clock,
@@ -194,11 +187,7 @@ const side = async (
   write: (transaction: Transaction, context: WorkspaceContext) => Promise<unknown>,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      setting.ownerId,
-      setting.workspaceId,
-    );
+    const context = await memberAtWork(transaction, setting.ownerId, setting.workspaceId);
     await write(transaction, context);
     await hold();
     return done;

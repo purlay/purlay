@@ -14,7 +14,8 @@ import { PERSONAL_VIEWS_PER_PERSON_MAX, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -75,7 +76,7 @@ const together = async (
   done: string,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, place.userId, place.workspaceId);
+    const context = await memberAtWork(transaction, place.userId, place.workspaceId);
     await write(transaction, context);
     await new Promise((resolve) => setTimeout(resolve, 150));
     return done;
@@ -141,11 +142,7 @@ describe('integration: saved views written together (D-377)', () => {
   test('two saves against one reading: the first is saved, the second refused SAVED_VIEW_CHANGED', async () => {
     const place = await aPlace('svsave');
     const view = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(
-        transaction,
-        place.userId,
-        place.workspaceId,
-      );
+      const context = await memberAtWork(transaction, place.userId, place.workspaceId);
       return (
         await createSavedView(transaction, fixedClock(NOW), context, place.projectId, {
           id: anId(),

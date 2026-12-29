@@ -359,6 +359,22 @@ export const joinedThrough = (transaction: Transaction, joining: Joining): void 
   joinings.set(transaction, joining);
 };
 
+let opening: Joining | undefined;
+
+/** Whoever watches the program's transactions runs each as it opens: the tests' watch, which tells them from a test's own. */
+export const openedThrough = (joining: Joining): void => {
+  opening = joining;
+};
+
+/** Runs the body in a transaction of its own, which commits when the body returns. */
+export const openTransaction = async <T>(
+  database: Executor,
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> => {
+  const open = async (): Promise<T> => await database.transaction().execute(body);
+  return opening === undefined ? await open() : await opening(open);
+};
+
 /** Runs the body in the caller's transaction. */
 export const joinTransaction = async <T>(
   transaction: Transaction,

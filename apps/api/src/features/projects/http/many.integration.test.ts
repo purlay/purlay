@@ -393,7 +393,7 @@ const everyKind = async (world: World, times: number): Promise<readonly ItemChan
 
 describe('integration: the statements of a request of many', () => {
   /** What a request of every kind of change takes, of one of each or of many; lower it when it falls. */
-  const STATEMENTS_MAX = 77;
+  const STATEMENTS_MAX = 79;
 
   const counted = async (
     db: Executor,

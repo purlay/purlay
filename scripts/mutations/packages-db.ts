@@ -936,6 +936,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/testing/watch-session-order.test.ts'],
   },
   {
+    id: 'session-order-lets-a-write-past-the-gate',
+    why: 'a write of projects that forgets the workspace’s gate passes every test, and meets an erasure over the person it names (D-139)',
+    file: 'packages/db/src/testing/session-order.ts',
+    find: '    if (inAWorkspace && gates.size === 0',
+    replace: '    if (inAWorkspace && gates.size < 0',
+    tests: ['packages/db/src/testing/session-order.test.ts'],
+  },
+  {
     id: 'set-adds-a-column-to-a-core-table',
     why: 'a module’s set adds a column to a table of the core, which then differs between a database where the module is on and one where it is off (D-250)',
     file: 'packages/db/migrations/projects/0001_projects.sql',

@@ -21,7 +21,7 @@ import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { AppError } from '../../../platform/errors';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -73,7 +73,7 @@ describe('integration: making work items at the cap, together', () => {
 
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        const context = await memberAtWork(transaction, user.userId, workspace.id);
         await createWorkItem(
           transaction,
           fixedClock(NOW),
@@ -119,7 +119,7 @@ describe('integration: making work items at the cap, together', () => {
       .execute();
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        const context = await memberAtWork(transaction, user.userId, workspace.id);
         await createWorkItem(
           transaction,
           fixedClock(NOW),
@@ -157,7 +157,7 @@ describe('integration: making work items at the cap, together', () => {
       .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
       .execute();
     const { project, loose } = await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+      const context = await memberAtWork(transaction, user.userId, workspace.id);
       const made = await createProject(transaction, fixedClock(NOW), context, {
         templateId: 'simple-list',
         name: 'Almost full',
@@ -193,7 +193,7 @@ describe('integration: making work items at the cap, together', () => {
 
     const move = async (itemId: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        const context = await memberAtWork(transaction, user.userId, workspace.id);
         await updateWorkItem(
           transaction,
           fixedClock(NOW),
@@ -235,7 +235,7 @@ describe('integration: making work items at the cap, together', () => {
       from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX - 1}) as n`.execute(cloned.db);
     const make = async (name: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
-        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        const context = await memberAtWork(transaction, user.userId, workspace.id);
         await createProject(transaction, fixedClock(NOW), context, {
           templateId: 'simple-list',
           name,

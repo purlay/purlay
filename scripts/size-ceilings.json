@@ -379,7 +379,7 @@
       "bounds": [1]
     },
     "apps/api/src/modules/workspaces/directory/native-auth.ts": {
-      "functions": [390],
+      "functions": [380],
       "complexity": [27]
     },
     "apps/api/src/modules/workspaces/directory/native-transaction.ts": {

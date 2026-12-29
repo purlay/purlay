@@ -1,8 +1,25 @@
 /** The order itself, on the statements as the driver is given them. */
 import { describe, expect, test } from 'bun:test';
-import { followStatement, watchTransaction } from './session-order';
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+} from 'kysely';
+import { workspaceGate, type GateHold } from '../workspace-gate';
+import { asTheProgram, followStatement, watchStatement, watchTransaction } from './session-order';
 
 type Statement = readonly unknown[];
+
+const compiler = new Kysely<unknown>({
+  dialect: {
+    createAdapter: (): PostgresAdapter => new PostgresAdapter(),
+    createDriver: (): DummyDriver => new DummyDriver(),
+    createIntrospector: (db): PostgresIntrospector => new PostgresIntrospector(db),
+    createQueryCompiler: (): PostgresQueryCompiler => new PostgresQueryCompiler(),
+  },
+});
 
 const HOLD = [
   'select * from "sessions" where "sessions"."id" = $1 for share of "sessions"',
@@ -14,10 +31,19 @@ const HOLD_ALL = [
 ];
 const READ = ['select "id" from "sessions" where "id" = $1', ['s1']];
 const WORKSPACE = ['select "id" from "workspaces" where "id" = $1 for update', ['w']];
+const PERSON = ['select "id" from "users" where "id" = $1 for update', ['ada']];
+const PERSON_SHARED = ['select "id" from "users" where "id" = $1 for key share', ['ada']];
 const EVIDENCE = [
   'select "id" from "session_authentication_evidence" where "session_id" = $1 for share',
   ['s1'],
 ];
+const ITEM = ['update "work_items" set "title" = $1', ['x']] as const;
+const LINK = ['insert into "work_item_github_links" ("number") values ($1)', [1]] as const;
+/** The gate as it is asked for in truth, compiled as the driver is given it. */
+const gate = (hold: GateHold, workspace = 'w'): Statement => {
+  const { sql, parameters } = workspaceGate(workspace, hold).compile(compiler);
+  return [sql, parameters];
+};
 const WRITE = ['update "channels" set "name" = $1', ['x']];
 const trail = (session: string | null, table = 'audit_log'): Statement => [
   `insert into "${table}" ("id", "actor_user_id", "session_id") values ($1, $2, $3)`,
@@ -25,7 +51,7 @@ const trail = (session: string | null, table = 'audit_log'): Statement => [
 ];
 
 const judged = (...statements: readonly Statement[]): string | undefined => {
-  const watched = watchTransaction();
+  const watched = { ...watchTransaction(), programs: true };
   let wrong: string | undefined;
   for (const [text, values] of statements)
     wrong ??= followStatement(watched, text as string, values as readonly unknown[]);
@@ -68,6 +94,53 @@ describe('the trail and the session it names', () => {
     ['something is written before it', [WRITE, HOLD, trail('s1')]],
   ] as const)('%s: refused', (_how, statements) => {
     expect(judged(...statements)).toContain('after another lock');
+  });
+
+  test.each([
+    ['behind its gate, with others', [gate('with others'), ITEM, LINK]],
+    ['behind its gate, alone', [gate('alone'), WORKSPACE, ITEM]],
+    ['of what is not projects’', [WRITE]],
+    ['only read', [['select "id" from "work_items" where "id" = $1', ['i']]]],
+    ['the gate of a second workspace', [gate('with others'), gate('alone', 'v')]],
+    ['the gate held again as it is', [gate('alone'), gate('with others')]],
+    ['by whoever ends an account that is in no workspace', [PERSON, ITEM]],
+  ] as const)('a workspace’s rows %s: right', (_how, statements) => {
+    expect(judged(...statements)).toBeUndefined();
+  });
+
+  test.each([
+    ['written', [ITEM]],
+    ['made', [LINK]],
+    ['locked', [['select "id" from "work_items" where "id" = $1 for update', ['i']]]],
+    ['written under the workspace’s row alone', [WORKSPACE, ITEM]],
+    ['written with somebody’s account held as others may', [PERSON_SHARED, ITEM]],
+  ] as const)('a workspace’s rows %s without its gate: refused', (_how, statements) => {
+    expect(judged(...statements)).toContain('without its gate');
+  });
+
+  test('is asked of what the program opens: not of a test’s own transaction, nor of one statement by itself', async () => {
+    expect(followStatement(watchTransaction(), ITEM[0], ITEM[1])).toBeUndefined();
+    await asTheProgram(async () => {
+      await Promise.resolve();
+      expect(followStatement(watchTransaction(), ITEM[0], ITEM[1])).toContain('without its gate');
+      expect(followStatement(watchStatement(), ITEM[0], ITEM[1])).toBeUndefined();
+    });
+  });
+
+  test('the gate is taken before the workspace’s row, and never alone after with others', () => {
+    expect(judged(WORKSPACE, gate('alone'))).toContain('after its row');
+    expect(judged(gate('with others'), gate('alone'))).toContain('in a circle');
+  });
+
+  test('what was taken after a savepoint is let go by the way back to it, and what was before is not', () => {
+    const [mark, back] = [
+      ['savepoint here', []],
+      ['rollback to savepoint here', []],
+    ];
+    expect(judged(mark, gate('alone'), WORKSPACE, back, gate('alone'))).toBeUndefined();
+    expect(judged(mark, gate('alone'), back, ITEM)).toContain('without its gate');
+    expect(judged(gate('with others'), mark, back, ITEM)).toBeUndefined();
+    expect(judged(HOLD, mark, WRITE, back, trail('s1'))).toBeUndefined();
   });
 
   test('each row of a statement is looked at', () => {

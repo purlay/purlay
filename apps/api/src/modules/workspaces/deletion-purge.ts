@@ -12,6 +12,9 @@
  * - **Safe to run again**, after a crash or beside another run: every step deletes what is still there,
  *   and the last — memberships, the purged mark and the server's line — is one transaction that only the
  *   first run to reach it does anything in. A claimed workspace not yet purged is taken up by the next run.
+ * - **Alone at the workspace's gate** (`auth/person-locks.ts`), batch by batch: only the erasure of somebody who was in it, or
+ *   work that began before its deletion, can still be there. One that finds the gate busy fails the workspace's run and leaves
+ *   it claimed and not purged, which is what the next run takes up.
  * - **Files leave the store after their rows**: each batch queues their keys in its own transaction and
  *   drains them after the commit; a key the store refuses waits for `sweep:deletions` (D-141), and fails
  *   this run so it is said.
@@ -27,6 +30,7 @@ import type { ObjectStore } from '../../platform/storage';
 import { atomicallyOn } from '../../platform/transactions';
 import { drainObjectDeletions, enqueueObjectDeletions } from '../attachments/deletions';
 import { recordServerAudit } from '../audit/server-audit';
+import { holdWorkspacesAlone } from '../auth/person-locks';
 import type { JobDependencies } from '../jobs/jobs';
 import { retirePushIntents } from '../push/retire';
 import { purgeWorkspaceDirectoryState } from './directory/erasure';
@@ -221,9 +225,10 @@ export const purgeWorkspaceContent = async (
   ];
   for (const step of steps) {
     for (;;) {
-      const batch = await atomicallyOn(database)(
-        async (transaction) => await step.batch(transaction, workspaceId),
-      );
+      const batch = await atomicallyOn(database)(async (transaction) => {
+        await holdWorkspacesAlone(transaction, [workspaceId]);
+        return await step.batch(transaction, workspaceId);
+      });
       if (step.messages) done.messages += batch.rows;
       done.files += batch.files;
       done.leftBehind += await drainObjectDeletions(
@@ -234,6 +239,7 @@ export const purgeWorkspaceContent = async (
     }
   }
   await atomicallyOn(database)(async (transaction) => {
+    await holdWorkspacesAlone(transaction, [workspaceId]);
     const marked = await transaction
       .updateTable('workspaces')
       .set({ purged_at: clock.now(), storage_used_bytes: '0' })

@@ -3,7 +3,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql, type Kysely, type QueryExecutorProvider } from 'kysely';
-import pg from 'pg';
 import manifest from '../../../package.json' with { type: 'json' };
 import {
   ModulesSettingError,
@@ -11,7 +10,13 @@ import {
   parseModulesSetting,
   unmetRequirements,
 } from './modules-setting';
-import { DEADLOCK_RETRY, retryOnDeadlock, type Retry, type RetryPolicy } from './retry';
+import {
+  DEADLOCK_RETRY,
+  isLockTimeout,
+  retryOnDeadlock,
+  type Retry,
+  type RetryPolicy,
+} from './retry';
 import { executableText, splitStatements } from './statements';
 
 export const MIGRATIONS_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
@@ -60,8 +65,6 @@ const LOCK_POLL_MAX_MILLISECONDS = 500;
  * not cut short. The same ten seconds the files that leave their transaction set for themselves.
  */
 const LOCK_TIMEOUT_MILLISECONDS = 10_000;
-/** SQLSTATE `lock_not_available`: what `lock_timeout` ends a statement with. */
-const LOCK_NOT_AVAILABLE = '55P03';
 
 const TABLE = 'kysely_migration';
 const OPT_OUT = /^--\s*purlay:\s*no-transaction\s*$/;
@@ -373,9 +376,6 @@ const verify = (
   });
   return adopt;
 };
-
-const isLockTimeout = (error: unknown): boolean =>
-  error instanceof pg.DatabaseError && error.code === LOCK_NOT_AVAILABLE;
 
 const apply = async <T>(
   conn: Kysely<T>,

@@ -1755,11 +1755,36 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
+    id: 'workspace-held-alone-without-end',
+    why: 'an erasure waits for those at work for as long as they like, and everybody who comes after waits behind it with a connection in hand (D-139)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: "      await sql`select set_config('lock_timeout', ${String(left)}, true)`.execute(transaction);\n",
+    replace:
+      "      await sql`select set_config('lock_timeout', ${String(left * 1_000)}, true)`.execute(transaction);\n",
+    tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
+  },
+  {
+    id: 'workspace-limit-left-behind',
+    why: 'the limit of the gate goes on for every lock after it, and an erasure is refused where it would only have waited its turn (D-139)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: '${before.before}, true)',
+    replace: "${'3s'}, true)",
+    tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
+  },
+  {
+    id: 'workspace-member-not-asked-about-again',
+    why: 'a write that waited for its author’s removal, or for the end of the workspace, is done all the same (D-139)',
+    file: SESSIONS,
+    find: '    await requireStillAtWork(transaction, member);\n',
+    replace: '',
+    tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
+  },
+  {
     id: 'workspace-not-held-by-what-is-done-in-it',
     why: 'an item given to somebody whose account is being erased holds the person and then waits for the workspace the erasure holds: one of the two is answered as a fault (D-139)',
     file: SESSIONS,
-    find: "        .forKeyShare(['workspaces']),\n",
-    replace: ',\n',
+    find: '    await holdWorkspace(transaction, member.workspaceId);\n',
+    replace: '',
     tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
   },
   {

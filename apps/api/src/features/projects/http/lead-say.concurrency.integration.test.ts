@@ -21,7 +21,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -97,7 +98,7 @@ const aSetting = async (): Promise<Setting> => {
     ])
     .execute();
   return await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, workspace.id);
+    const context = await memberAtWork(transaction, owner.userId, workspace.id);
     const here = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Burası',
@@ -138,7 +139,7 @@ const asUser = async (
   write: (transaction: Transaction, context: WorkspaceContext) => Promise<unknown>,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, userId, setting.workspaceId);
+    const context = await memberAtWork(transaction, userId, setting.workspaceId);
     await write(transaction, context);
     return done;
   }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
@@ -150,11 +151,7 @@ const anItem = async (
   more: { readonly typeId?: string } = {},
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      setting.ownerId,
-      setting.workspaceId,
-    );
+    const context = await memberAtWork(transaction, setting.ownerId, setting.workspaceId);
     return (
       await createWorkItem(
         transaction,
@@ -227,11 +224,7 @@ describe('integration: a lead’s say read while the lead changes (audit finding
     const blocker = await anItem(setting, setting.there);
     const blocked = await anItem(setting, setting.here);
     await atomicallyOn(cloned.db)(async (transaction) => {
-      const context = await requireWorkspaceMembership(
-        transaction,
-        setting.ownerId,
-        setting.workspaceId,
-      );
+      const context = await memberAtWork(transaction, setting.ownerId, setting.workspaceId);
       await createLink(transaction, clock, context, blocker, { kind: 'blocks', otherId: blocked });
     });
     const finish = change(blocked, { state: 'done', override: { reason: 'Gerekmiyor' } });

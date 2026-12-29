@@ -35,6 +35,7 @@ import {
 import { compose } from '../../../composition';
 import { createApp, type HttpApplication } from '../../../ingress/http/app';
 import { projectsModule } from '../module';
+import { holdWorkspacesAlone } from '../../../modules/auth/person-locks';
 import { keepAuthorization } from '../../../modules/github/app';
 import { fixedClock } from '../../../platform/clock';
 import { DEVELOPMENT_ENCRYPTION_KEY } from '../../../platform/config';
@@ -718,6 +719,7 @@ describe('integration: a decider opens the item’s issue', () => {
     const opening = open(world, item.id, request());
     await reached.promise;
     await clone.db.transaction().execute(async (holding) => {
+      await holdWorkspacesAlone(holding, [world.workspaceId]);
       await holding
         .selectFrom('workspaces')
         .select('id')

@@ -19,7 +19,7 @@ import { messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -66,7 +66,6 @@ describe('integration: a reference beside a delete of its branch', () => {
         { id: child, workspace_id: workspaceId, title: 'Child', body: '' },
       ])
       .execute();
-    const context = await requireWorkspaceMembership(db, userId, workspaceId);
     // The delete's first step, held open: the child for update, as a branch delete takes it before its parent.
     let release: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => {
@@ -76,7 +75,7 @@ describe('integration: a reference beside a delete of its branch', () => {
     const isHeld = new Promise<void>((resolve) => {
       held = resolve;
     });
-    const deleting = atomicallyOn(db)(async (transaction) => {
+    const deleting = db.transaction().execute(async (transaction) => {
       await sql`select id from work_items where id = ${child} for update`.execute(transaction);
       held();
       await holding;
@@ -89,7 +88,7 @@ describe('integration: a reference beside a delete of its branch', () => {
         await createComment(
           transaction,
           fixedClock(NOW),
-          context,
+          await memberAtWork(transaction, userId, workspaceId),
           parent,
           `see ${itemReferenceMarkdown(child, 'K-2')}`,
           noInbox,

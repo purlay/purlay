@@ -12,6 +12,7 @@ import {
   type WorkItem,
   type WorkItemPage,
 } from '@purlay/types';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { atomicallyIn } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
@@ -166,6 +167,7 @@ export const withRoomToPlace = async <Write>(
         });
       for (const siblings of error.sets)
         await atomicallyOn(database)(async (transaction) => {
+          await holdWorkspace(transaction, context.workspaceId);
           await renumberSiblings(transaction, context, siblings);
         });
     }

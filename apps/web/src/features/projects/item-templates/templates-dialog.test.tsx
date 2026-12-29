@@ -212,7 +212,7 @@ describe('the Templates window', () => {
   test('the way back from one goes to its row, and the picker’s keys do not move the row under it', async () => {
     const server = itemTemplatesServer(ALL);
     const { world, dialog } = await opened(server);
-    await act(world, 'Hata kaydı', 'Edit…');
+    await act(world, 'Hata kaydı', 'Edit');
     await person().click(world.view.getByRole('button', { name: 'All templates' }));
     expectFocusOn(world.view.getByRole('button', { name: 'Actions for “Hata kaydı”' }));
 
@@ -244,7 +244,7 @@ describe('the Templates window', () => {
   test('deleting asks first; one somebody deleted already is gone as asked', async () => {
     const server = itemTemplatesServer(ALL);
     const { world, dialog } = await opened(server);
-    await act(world, 'Hata kaydı', 'Delete…');
+    await act(world, 'Hata kaydı', 'Delete');
     const question = await world.view.findByRole('dialog', { name: 'Delete this template?' });
     expect(server.now()).toHaveLength(3);
     server.elsewhere((templates) => templates.filter((each) => each.id !== BUG.id));
@@ -253,7 +253,7 @@ describe('the Templates window', () => {
     expect(names(dialog)).toEqual(['Sürüm', 'Çeyrek']);
     expect(world.view.getByText('“Hata kaydı” deleted')).toBeDefined();
     expect(dialog.contains(document.activeElement)).toBe(true);
-    await act(world, 'Çeyrek', 'Delete…');
+    await act(world, 'Çeyrek', 'Delete');
     const next = await world.view.findByRole('dialog', { name: 'Delete this template?' });
     await person().click(within(next).getByRole('button', { name: 'Delete template' }));
     await settle();
@@ -267,7 +267,7 @@ describe('the Templates window', () => {
       call === 'deleteItemTemplate' ? new ApiError(500, 'INTERNAL', 'no') : null,
     );
     const { world, dialog } = await opened(server);
-    await act(world, 'Hata kaydı', 'Delete…');
+    await act(world, 'Hata kaydı', 'Delete');
     const question = await world.view.findByRole('dialog', { name: 'Delete this template?' });
     await person().click(within(question).getByRole('button', { name: 'Delete template' }));
     await settle();

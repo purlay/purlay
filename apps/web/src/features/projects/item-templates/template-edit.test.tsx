@@ -617,7 +617,7 @@ describe('what is written and not saved', () => {
     await person().click(within(dialog).getByRole('button', { name: 'All templates' }));
     expect(EDIT_TEMPLATE.words.read(IDS.me, RELEASE.id)).toBeDefined();
     server.elsewhere(() => [BUG]);
-    await actOn(world, 'Sürüm', 'Edit…');
+    await actOn(world, 'Sürüm', 'Edit');
     expect(world.view.queryByRole('dialog', { name: 'Edit template' })).toBeNull();
     expect(world.view.getByText('This template was deleted.')).toBeDefined();
     expect(names(world.view.getByRole('dialog', { name: 'Item templates' }))).toEqual([

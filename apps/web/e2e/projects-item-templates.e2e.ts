@@ -285,7 +285,7 @@ test.describe('item templates', () => {
     await expect.poll(async () => (await templatesNow(owner, tenant, kept))[0]?.itemsUnder).toBe(0);
 
     await dialog.getByRole('button', { name: 'Actions for “Hata kaydı”' }).click();
-    await page.getByRole('menuitem', { name: 'Delete…' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
     const asked = page.getByRole('dialog', { name: 'Delete this template?' });
     await asked.getByRole('button', { name: 'Delete template' }).click();
     await expect(rows).toHaveCount(2);
@@ -318,7 +318,7 @@ test.describe('item templates', () => {
     await projectReady(page, name);
     const dialog = await templatesOf(page);
     await dialog.getByRole('button', { name: 'Actions for “Sürüm”' }).click();
-    await page.getByRole('menuitem', { name: 'Edit…' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     const editing = page.getByRole('dialog', { name: 'Edit template' });
     const nameField = editing.getByRole('textbox', { name: 'Template name' });
     await expect(nameField).toHaveValue('Sürüm');
@@ -331,7 +331,7 @@ test.describe('item templates', () => {
     await projectReady(page, name);
     const again = await templatesOf(page);
     await again.getByRole('button', { name: 'Actions for “Sürüm”' }).click();
-    await page.getByRole('menuitem', { name: 'Edit…' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     await expect(editing.getByText('The draft you closed is back')).toBeVisible();
     await expect(nameField).toHaveValue('Benim adım');
     await owner.patch(templateAt(tenant, kept, sürüm.id), {
@@ -394,7 +394,7 @@ test.describe('item templates', () => {
 
     await templatesOf(page);
     await page.getByRole('button', { name: 'Actions for “Sürüm”' }).click();
-    await page.getByRole('menuitem', { name: 'Edit…' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     const editing = page.getByRole('dialog', { name: 'Edit template' });
     await staysUnderThePointer(editing, 1440);
     await page.keyboard.press('Escape');

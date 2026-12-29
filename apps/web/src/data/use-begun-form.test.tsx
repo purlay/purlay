@@ -129,10 +129,6 @@ describe('what somebody else saved meanwhile', () => {
     expect(again.at().values).toEqual({ ...SAVED, name: 'Depo 3', note: 'Başkası' });
     expect(again.at().meanwhile).toEqual(['name']);
     expect(again.at().changes).toEqual({ name: 'Depo 3' });
-    act(() => {
-      again.at().done();
-    });
-    expect(again.at().meanwhile).toEqual([]);
   });
 
   test('is named while the form is open too, and is nothing where it is what the person wrote', () => {
@@ -152,5 +148,35 @@ describe('what somebody else saved meanwhile', () => {
     expect(again.at().back).toBe(false);
     again.nowIs(SAVED);
     expect(again.at().values.name).toBe('Depo 2');
+  });
+
+  test('is not one’s own save on its way, nor once it is answered, nor on opening again', () => {
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    first.close();
+    // Painted before its answer, and written over again.
+    const again = open({ ...SAVED, name: 'Depo 2' });
+    change(again, { name: 'Depo 23' });
+    expect(again.at().meanwhile).toEqual([]);
+    // Refused, what is saved is the first again: no news either.
+    again.nowIs(SAVED);
+    expect([again.at().meanwhile, again.at().values.name]).toEqual([[], 'Depo 23']);
+    again.nowIs({ ...SAVED, name: 'Depo 2' });
+    again.close();
+    expect(open({ ...SAVED, name: 'Depo 2' }).at().meanwhile).toEqual([]);
+    expect(open({ ...SAVED, name: 'Ambar' }).at().meanwhile).toEqual(['name']);
+  });
+
+  test('a letter typed and taken back over a save on its way keeps the words if it is refused', () => {
+    const first = open();
+    change(first, { name: 'Depo 2' });
+    first.close();
+    const again = open({ ...SAVED, name: 'Depo 2' });
+    change(again, { name: 'Depo 2x' });
+    change(again, { name: 'Depo 2' });
+    again.nowIs(SAVED);
+    expect(again.at().changes).toEqual({ name: 'Depo 2' });
+    again.close();
+    expect(open().at().values.name).toBe('Depo 2');
   });
 });

@@ -4,9 +4,10 @@
  * loaded again, finds none of it.
  */
 import type { Locator, Page } from '@playwright/test';
+import type { ProjectDetail } from '@purlay/types';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 import { makeProject } from './projects-world';
-import { rowWith, shellReady, uniqueName } from './support';
+import { isNarrow, openNav, rowWith, shellReady, uniqueName } from './support';
 
 const BACK = 'The draft you closed is back';
 const WAYS = ['a toast', 'a press outside', 'Escape', 'Back'] as const;
@@ -20,8 +21,22 @@ const subscribed = (page: Page): Promise<void> =>
     });
   });
 
-const sidebar = (page: Page, name: string): Locator =>
-  page.getByRole('link', { name: new RegExp(name) }).first();
+/** A narrow window's navigation gone, and the focus it gives back as it goes given. */
+const navigationClosed = async (page: Page): Promise<void> => {
+  if (!isNarrow(page)) return;
+  await expect(page.getByRole('dialog', { name: 'Workspace' })).toHaveCount(0);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+};
+
+/** Goes by the sidebar's link, which a narrow window keeps behind its toggle. */
+const goBySidebar = async (page: Page, name: string): Promise<void> => {
+  const nav = await openNav(page);
+  await nav
+    .getByRole('link', { name: new RegExp(name) })
+    .first()
+    .click();
+  await navigationClosed(page);
+};
 
 /** Presses Open on the toast of a message `writer` sends now. */
 const byToast = async (page: Page, writer: Newcomer, dmId: string): Promise<void> => {
@@ -45,11 +60,14 @@ const becomes = async (
   // Told again until it is heard: the page's socket may be between two connections.
   await expect(async () => {
     await workspace.owner.api.patch(`/api/workspaces/${workspace.id}`, { name: uniqueName('Ağ') });
+    await openNav(page);
     await expect(page.getByRole('button', { name: /^Account:/ })).toHaveAccessibleName(
       new RegExp(person.username, 'i'),
       { timeout: 2_000 },
     );
   }).toPass({ timeout: 20_000 });
+  if (isNarrow(page)) await page.keyboard.press('Escape');
+  await navigationClosed(page);
 };
 
 test.describe('Edit project', () => {
@@ -77,7 +95,7 @@ test.describe('Edit project', () => {
       await page.goto(`/w/${workspace.slug}/projects`);
       await shellReady(page);
       await listening;
-      await sidebar(page, made.detail.name).click();
+      await goBySidebar(page, made.detail.name);
       await expect(page).toHaveURL(new RegExp(made.detail.id));
 
       const name = await openForm(page);
@@ -110,6 +128,59 @@ test.describe('Edit project', () => {
       await expect(await openForm(page)).toHaveValue(made.detail.name);
       await expect(dialogOf(page).getByText(BACK)).toHaveCount(0);
     });
+
+  test('says what somebody else saved while it was open before it sends, and keeps their type', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(60_000);
+    const viewer = await newcomer('begun-viewer');
+    const workspace = await workspaceFor(viewer);
+    const made = await makeProject(viewer.api, workspace, uniqueName('Şube'));
+    const at = `/api/workspaces/${workspace.id}/projects/${made.detail.id}`;
+    const read = (): Promise<ProjectDetail> => viewer.api.get<ProjectDetail>(at);
+    /** The project's types with `added` after them, saved from elsewhere, which tells this page nothing. */
+    const addTypes = async (added: readonly string[]): Promise<void> => {
+      const { types } = await read();
+      await viewer.api.put(`${at}/types`, {
+        types: [
+          ...types.map(({ id, name, glyph, contains }) => ({ id, name, glyph, contains })),
+          ...added.map((name) => ({ name, glyph: 'task', contains: false })),
+        ],
+      });
+    };
+    // As many as a project takes, with one of each person’s to come: what stands above them is out of sight where Save is.
+    await addTypes(Array.from({ length: 7 }, (_, at) => `Tür ${String(at + 1)}`));
+    const page = await viewer.page();
+    await page.goto(made.path);
+    await shellReady(page);
+    await openForm(page);
+    const dialog = dialogOf(page);
+    await dialog.getByRole('textbox', { name: 'Description' }).fill('Benim açıklamam');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).first().click();
+
+    const { types } = await read();
+    await viewer.api.patch(at, { description: 'Başkasının açıklaması' });
+    await addTypes(['Başkasının türü']);
+
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(
+      dialog.getByText('Not saved yet: it changed meanwhile. Look it over, then save again.'),
+    ).toBeInViewport();
+    await expect(
+      dialog.getByText(
+        'Changed meanwhile: Description. Saving puts yours in its place. Changed meanwhile: Types. Saving adds your changes to it.',
+      ),
+    ).toBeVisible();
+    expect((await read()).description).toBe('Başkasının açıklaması');
+
+    await dialog.getByRole('button', { name: /^(Save|Try again)$/ }).click();
+    await expect(dialog).toHaveCount(0);
+    const saved = await read();
+    expect(saved.description).toBe('Benim açıklamam');
+    expect(saved.types.map((type) => type.name).sort()).toEqual(
+      [...types.map((type) => type.name), 'Başkasının türü', 'New type'].sort(),
+    );
+  });
 
   test('left by one person holds nothing of it for the next one on the page', async ({
     newcomer,
@@ -166,13 +237,13 @@ test.describe('a message’s edit', () => {
       await page.goto(`/w/${workspace.slug}/c/${another.id}`);
       await shellReady(page);
       await listening;
-      await sidebar(page, here).click();
+      await goBySidebar(page, here);
 
       await openEditor(page, 'toplantı öğlen');
       await page.keyboard.type(' ikide');
       if (way === 'a toast') await byToast(page, writer, dm.id);
       // The editor stands in the page: what is outside it is another place.
-      else if (way === 'a press outside') await sidebar(page, elsewhere).click();
+      else if (way === 'a press outside') await goBySidebar(page, elsewhere);
       else if (way === 'Escape') await page.keyboard.press('Escape');
       else await page.goBack();
       await expect(editor(page)).toHaveCount(0);

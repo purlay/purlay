@@ -583,6 +583,39 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/description-writer.test.ts'],
   },
   {
+    id: 'edit-over-a-sent-edit-lost',
+    why: 'an edit’s answer lets go of what the person has begun to write over it since (#2483)',
+    file: 'apps/web/src/features/chat/messages/editing.tsx',
+    find: '          begun.saved({ content }, { content });',
+    replace: '          begun.done();',
+    tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
+  },
+  {
+    id: 'edit-project-lost-list-put-back',
+    why: 'a list lost on its way is put back as one whose entry is in use, and the person’s is gone (#2483)',
+    file: 'apps/web/src/features/projects/edit-project-form.ts',
+    find: '        if (!inUse) throw failed(kind, failure);\n',
+    replace:
+      '        if (!inUse) {\n          begun.clear([kind]);\n          throw failed(kind, failure);\n        }\n',
+    tests: ['apps/web/src/features/projects/edit-project-dialog.test.tsx'],
+  },
+  {
+    id: 'edit-project-saves-over-somebody-else',
+    why: 'what somebody else saved while the form was open is saved over without a word (#2483)',
+    file: 'apps/web/src/features/projects/edit-project-form.ts',
+    find: '      if (unsaid.length > 0) throw',
+    replace: '      if (unsaid.length > 9) throw',
+    tests: ['apps/web/src/features/projects/edit-project-dialog.test.tsx'],
+  },
+  {
+    id: 'edit-refused-says-it-was-closed',
+    why: 'an edit opened again by a refused save says that a closed draft is back, which it is not (#2483)',
+    file: 'apps/web/src/features/chat/messages/editing.tsx',
+    find: 'back={begun.back && !refused}',
+    replace: 'back={begun.back}',
+    tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
+  },
+  {
     id: 'editing-redraws-every-row',
     why: 'a row reads the whole editing fact, not whether it is the one edited, so starting or stopping an edit draws all fifty rows of the page',
     file: 'apps/web/src/features/chat/messages/editing.tsx',
@@ -630,8 +663,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     why: 'an edit the server refused throws away what the person wrote',
     file: 'apps/web/src/features/chat/messages/editing.tsx',
     find: '          start(message.id, true);',
-    replace:
-      '          EDIT_MESSAGE.words.drop(userId, message.id);\n          start(message.id, true);',
+    replace: '          begun.done();\n          start(message.id, true);',
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {

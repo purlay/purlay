@@ -687,6 +687,107 @@ describe('editing', () => {
       after.unmountAll();
     });
 
+    test('written over again before its answer, is no news, and the newer words outlive the save', async () => {
+      const answer = Promise.withResolvers<Message>();
+      const view = await begin({ api: { editMessage: () => answer.promise } });
+      await person().keyboard(' sharp{Enter}');
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      await person().keyboard('!');
+      expect(view.queryByText(/Changed meanwhile/)).toBeNull();
+      const saved = { ...mine, content: 'teh deploy is at noon sharp' };
+      answer.resolve(saved);
+      await settle();
+      expect(view.queryByText(/Changed meanwhile/)).toBeNull();
+      expect(boxOf(view).value).toBe('teh deploy is at noon sharp!');
+      view.unmountAll();
+      const after = await begin({ messages: page([saved]) });
+      expect(boxOf(after).value).toBe('teh deploy is at noon sharp!');
+      expect(after.getByText('The draft you closed is back')).toBeDefined();
+      after.unmountAll();
+    });
+
+    test('opened again by a refused save, says only why: it was never closed', async () => {
+      const view = await begin({
+        api: { editMessage: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')) },
+      });
+      await person().keyboard(' sharp{Enter}');
+      await settle();
+      expect(boxOf(view).value).toBe('teh deploy is at noon sharp');
+      expect(view.queryByText('The draft you closed is back')).toBeNull();
+      view.unmountAll();
+    });
+
+    test('a letter typed and taken back before the save is refused leaves the refused words', async () => {
+      const answer = Promise.withResolvers<Message>();
+      const view = await begin({ api: { editMessage: () => answer.promise } });
+      await person().keyboard(' sharp{Enter}');
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      await person().keyboard('x{Backspace}');
+      answer.reject(new ApiError(500, 'INTERNAL', 'no'));
+      await settle();
+      expect(boxOf(view).value).toBe('teh deploy is at noon sharp');
+      view.unmountAll();
+    });
+
+    /** What another of the person's tabs did to the message, as the server tells this one. */
+    const revised = async (
+      view: ChannelView,
+      change: { readonly content: string; readonly deletedAt: string | null },
+    ): Promise<void> => {
+      act(() => {
+        view.world.sockets.deliver({
+          event: 'MESSAGE_REVISED',
+          data: {
+            channelId: mine.channelId,
+            messageId: mine.id,
+            parentId: null,
+            editedAt: '2026-09-09T09:00:00.000Z',
+            mentions: [],
+            ...change,
+          },
+          version: 2,
+          ts: 1,
+        });
+      });
+      await settle();
+    };
+
+    test('saved from another tab while it is written here, is said, and the words stay', async () => {
+      const view = await begin();
+      await person().keyboard(' sharp');
+      await revised(view, { content: 'the other tab', deletedAt: null });
+      expect(
+        view.getByText('Changed meanwhile: the message. Saving puts yours in its place.'),
+      ).toBeDefined();
+      expect(boxOf(view).value).toBe('teh deploy is at noon sharp');
+      view.unmountAll();
+    });
+
+    test('a save refused after the message was deleted says so, and nothing is opened', async () => {
+      const answer = Promise.withResolvers<Message>();
+      const view = await begin({ api: { editMessage: () => answer.promise } });
+      await person().keyboard(' sharp{Enter}');
+      await revised(view, { content: '', deletedAt: '2026-09-09T09:00:00.000Z' });
+      answer.reject(new ApiError(404, 'MESSAGE_NOT_FOUND', 'gone'));
+      await settle();
+      expect(view.getByText(/^Your edit was not saved/)).toBeDefined();
+      expect(view.queryByRole('textbox', { name: 'Edit your message' })).toBeNull();
+      view.unmountAll();
+    });
+
+    test('very long words come back whole', async () => {
+      const long = `${'ğ'.repeat(6000)}\n${'uzun '.repeat(1000)}`;
+      const first = await begin();
+      fireEvent.change(boxOf(first), { target: { value: long } });
+      await person().keyboard('{Escape}');
+      first.unmountAll();
+      const view = await begin();
+      expect(boxOf(view).value === long).toBe(true);
+      view.unmountAll();
+    });
+
     test('refused, its words stay in an editor opened again before the answer', async () => {
       const answer = Promise.withResolvers<Message>();
       const view = await begin({ api: { editMessage: () => answer.promise } });

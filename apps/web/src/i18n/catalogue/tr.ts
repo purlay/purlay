@@ -650,6 +650,7 @@ export const tr = {
   'begun.back': 'Kapattığınız taslak geri geldi',
   'begun.clear': 'Temizle',
   'begun.meanwhile': 'Bu arada değişti: {fields}. Kaydederseniz sizinki geçerli olur.',
+  'begun.joined': 'Bu arada değişti: {fields}. Kaydederseniz değişiklikleriniz ona eklenir.',
   'common.copy': 'Kopyala',
   'common.copied': 'Kopyalandı',
   'common.retry': 'Yeniden dene',
@@ -3529,6 +3530,8 @@ export const tr = {
   'projects.edit.description': 'Açıklama',
   'projects.edit.save': 'Kaydet',
   'projects.edit.failed': 'Proje kaydedilmedi.',
+  'projects.edit.changedMeanwhile':
+    'Henüz kaydedilmedi: bu arada değişti. Göz atın, sonra yeniden kaydedin.',
   'projects.edit.leadOnly':
     'Proje sorumlusunu yalnızca proje sorumlusu ya da bir yönetici değiştirebilir.',
   'projects.edit.types': 'Türler',

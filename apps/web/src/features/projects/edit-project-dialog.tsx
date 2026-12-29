@@ -7,17 +7,16 @@
  *
  * A chunk of its own, asked for when Edit is chosen.
  */
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { ProjectDetail } from '@purlay/types';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
 import { useSession } from '../session/session';
-import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useEditedProject } from './edit-project-form';
-import { ShapeList, type ShapeSaves } from './edit-project-shape';
+import { ShapeList } from './edit-project-shape';
 import { LeadPicker, nameReason } from './new-project-dialog';
 import { DayField } from './parts/day-field';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
@@ -26,7 +25,6 @@ import { ActionButton, saveLabels } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
-import { useDescribeWorkFailure } from './projects-api';
 
 /**
  * Keeps the caret of a field as something outside the dialog takes its focus: the menu that opened the dialog gives it to its
@@ -44,6 +42,11 @@ const keepCaret = ({
   });
 };
 
+/** Save stands under lists that may be longer than the window: why it did not save comes into sight, and is not pressed past. */
+const intoSight = (reason: HTMLElement | null): void => {
+  reason?.scrollIntoView({ block: 'center' });
+};
+
 const EditProjectDialog = ({
   project,
   onClose,
@@ -54,8 +57,6 @@ const EditProjectDialog = ({
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
-  const role = useWorkspaceRole();
-  const describe = useDescribeWorkFailure();
   const members = useMembers(workspace.id).data ?? [];
   const leadId = useId();
   const descriptionId = useId();
@@ -63,32 +64,14 @@ const EditProjectDialog = ({
   const nameErrorId = useId();
   const startId = useId();
   const dueId = useId();
-  const { begun, meanwhile, saveFields, saveShape } = useEditedProject(project);
+  const { saved, mayLead, begun, meanwhile, refusals, save } = useEditedProject(project);
   const { name, description, leadId: lead, startsOn: start, dueOn: due } = begun.values;
   const nameField = useRef<HTMLInputElement>(null);
   const cycle = useActionCycle();
-  const [refused, setRefused] = useState<string | null>(null);
-  const mayLead = role === 'owner' || role === 'admin' || project.leadId === user.id;
   const nameSaid = nameReason(t, name, true);
   const leadName =
-    members.find((member) => member.user.id === project.leadId)?.user.displayName ??
+    members.find((member) => member.user.id === saved.leadId)?.user.displayName ??
     t('projects.overview.lead.none');
-
-  const listSaves = useRef<ShapeSaves>(new Map());
-  /** Saves the lists and the project; settles once the server has answered, for Save to show. Each refusal is said where it was. */
-  const save = async (): Promise<void> => {
-    setRefused(null);
-    // A list changed and not saved on its own is saved first; one refused keeps the dialog open with its reason.
-    for (const saveList of [...listSaves.current.values()]) {
-      if (!(await saveList())) throw new Error('a list was refused');
-    }
-    try {
-      await saveFields(mayLead);
-    } catch (failure) {
-      setRefused(`${t('projects.edit.failed')} ${describe(failure)}`);
-      throw failure;
-    }
-  };
 
   return (
     <WorkDialog
@@ -137,7 +120,8 @@ const EditProjectDialog = ({
         {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
         <BegunNotice
           back={begun.back}
-          meanwhile={meanwhile}
+          meanwhile={meanwhile.fields}
+          joined={meanwhile.lists}
           className="mt-3"
           onClear={() => {
             begun.clear();
@@ -219,7 +203,11 @@ const EditProjectDialog = ({
             />
           </div>
         </div>
-        {refused !== null && <FieldError>{refused}</FieldError>}
+        {refusals.fields !== undefined && (
+          <div ref={intoSight}>
+            <FieldError>{refusals.fields}</FieldError>
+          </div>
+        )}
         <div className="mt-7 grid grid-cols-2 gap-6 max-phone:grid-cols-1">
           {(['types', 'statuses'] as const).map((kind) => (
             <ShapeList
@@ -231,11 +219,8 @@ const EditProjectDialog = ({
               onChange={(rows) => {
                 begun.change({ [kind]: rows });
               }}
-              onPutBack={() => {
-                begun.clear([kind]);
-              }}
-              onSave={saveShape}
-              saveWith={listSaves}
+              refusal={refusals[kind]}
+              onSave={() => save(kind)}
             />
           ))}
         </div>

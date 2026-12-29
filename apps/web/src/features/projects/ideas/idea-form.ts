@@ -125,7 +125,7 @@ export const useEditedIdea = (opened: Idea, onSaved: (idea: Idea) => void): Edit
     ),
     changed: Object.keys(begun.changes).length > 0,
     change: begun.change,
-    clear: () => {
+    clear: (): void => {
       begun.clear();
     },
     done: begun.done,
@@ -145,7 +145,7 @@ export const useEditedIdea = (opened: Idea, onSaved: (idea: Idea) => void): Edit
       sending.saved(FIELDS, captureDraftOf(idea));
       onSaved(idea);
     },
-    why: (failure) => {
+    why: (failure): string => {
       if (failure instanceof ChangedMeanwhile) return t('projects.edit.changedMeanwhile');
       const code = isApiError(failure) ? failure.code : null;
       if (code === 'IDEA_DECIDERS_ONLY') return t('projects.ideas.capture.editRefused', { key });

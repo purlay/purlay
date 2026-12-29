@@ -1,6 +1,6 @@
 /**
  * What was typed into a form and not sent (#2483), in a real browser: left by a toast's Open, a press outside, Escape or Back,
- * Edit project and a message's edit open again with the words, and say so. Another person on the same page, which is never
+ * Edit project, a message's edit and the forms that make something open again with the words, and say so. Another person on the same page, which is never
  * loaded again, finds none of it.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -247,6 +247,66 @@ test.describe('Edit project', () => {
     await becomes(page, second, { id: workspace.id, owner: first });
     await expect(await openForm(page)).toHaveValue(made.detail.name);
     await expect(dialogOf(page).getByText(BACK)).toHaveCount(0);
+  });
+});
+
+test.describe('what is being made in a project', () => {
+  const back = (dialog: Locator): Locator => dialog.getByText(BACK);
+
+  test('New project left by Back is there again on Forward, and gone once it is made', async ({
+    newcomer,
+  }) => {
+    const viewer = await newcomer('begun-maker');
+    const workspace = await workspaceFor(viewer);
+    const page = await viewer.page();
+    await page.goto(`/w/${workspace.slug}/projects`);
+    await shellReady(page);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    const open = async (): Promise<Locator> => {
+      await page.getByRole('main').getByRole('link', { name: 'New project' }).first().click();
+      await expect(dialog).toBeVisible();
+      return dialog.getByRole('textbox', { name: 'Name', exact: true });
+    };
+    const name = uniqueName('Iğdır şubesi');
+    await (await open()).fill(name);
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await page.goForward();
+    await expect(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name);
+    await expect(back(dialog)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(await open()).toHaveValue('');
+    await expect(back(dialog)).toHaveCount(0);
+  });
+
+  test('a view left by Escape is there again with its name, seen by the person alone', async ({
+    newcomer,
+  }) => {
+    const viewer = await newcomer('begun-view');
+    const made = await makeProject(viewer.api, await workspaceFor(viewer), uniqueName('Şube'));
+    const page = await viewer.page();
+    test.skip(isNarrow(page), 'the view bar’s form is a desk’s');
+    await page.goto(made.path);
+    await shellReady(page);
+    const form = page.getByRole('dialog', { name: 'New view' });
+    const open = async (): Promise<Locator> => {
+      await page.getByRole('main').getByRole('button', { name: 'Add view' }).click();
+      await page.getByRole('menuitem', { name: 'New view…' }).click();
+      await expect(form).toBeVisible();
+      return form.getByRole('textbox', { name: /^Name/ });
+    };
+    await (await open()).fill('Geciken işler');
+    await form.getByRole('radio', { name: /Everyone in this project/ }).click();
+    await page.keyboard.press('Escape');
+    await expect(form).toHaveCount(0);
+    const again = await open();
+    await expect(again).toHaveValue('Geciken işler');
+    await expect(back(form)).toBeVisible();
+    await expect(form.getByRole('radio', { name: /Only me/ })).toBeChecked();
+    await expect(again).toBeFocused();
+    await page.keyboard.type('!');
+    await expect(again).toHaveValue('Geciken işler!');
   });
 });
 

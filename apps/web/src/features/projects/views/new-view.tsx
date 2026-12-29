@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { SAVED_VIEW_NAME_MAX, type SavedViewVisibility } from '@purlay/types';
+import { SAVED_VIEW_NAME_MAX, savedViewName, type SavedViewVisibility } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
 import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -22,11 +22,18 @@ import type { AddMode } from './view-bar';
 import type { StandardView } from './project-views';
 
 export interface NewViewAsk {
+  /** The one id it is asked for under until it is answered, from a form opened again too: asked twice, it is made once. */
+  readonly id: string;
   readonly name: string;
   readonly kind: ShippedViewKind;
   readonly visibility: SavedViewVisibility;
   readonly fromCurrent: boolean;
 }
+
+/** Its name refused, in words; or made, under the name it has: another than asked where an earlier press had made it. */
+export type NewViewAnswer =
+  | { readonly kind: 'refused'; readonly why: string }
+  | { readonly kind: 'made'; readonly name: string };
 
 interface NewViewProps {
   readonly projectId: string;
@@ -37,17 +44,22 @@ interface NewViewProps {
   readonly modified: boolean;
   /** Whether the person leads the project: the Everyone choice then says they alone change it. */
   readonly leads: boolean;
-  /** Why a name is refused for that visibility, in words, or null. */
-  readonly problem: (name: string, visibility: SavedViewVisibility) => string | null;
-  /** Makes the view; answers the refusal of its name to say in the form, or null once made; any other failure throws. */
-  readonly onCreate: (ask: NewViewAsk) => Promise<string | null>;
+  /** Why a name is refused for that visibility, in words, or null. The view of the `id`, made by a press unanswered, is no other's. */
+  readonly problem: (ask: Pick<NewViewAsk, 'id' | 'name' | 'visibility'>) => string | null;
+  /** Makes the view; any failure but a refusal of its name throws. */
+  readonly onCreate: (ask: NewViewAsk) => Promise<NewViewAnswer>;
   readonly onClose: () => void;
 }
 
 /** A view begun and not made, by project. Who sees it is chosen anew each time: nobody is shown a view by a choice left lying. */
-const NEW_VIEW = begunDraft<Pick<NewViewAsk, 'name' | 'kind'>>({
-  keeps: ['name', 'kind'],
-  choices: ['kind'],
+const NEW_VIEW = begunDraft<
+  Pick<NewViewAsk, 'name' | 'kind'> & {
+    /** Whether everyone was chosen to see it: said when it comes back, never chosen for them. */
+    readonly sharedChosen: boolean;
+  }
+>({
+  keeps: ['name', 'kind', 'sharedChosen'],
+  choices: ['kind', 'sharedChosen'],
 });
 
 const choiceClasses = (chosen: boolean): string =>
@@ -135,16 +147,17 @@ export const NewView = ({
   const begun = useBegunDraft(NEW_VIEW, {
     userId: useSession().user.id,
     about: projectId,
-    empty: { name: '', kind: onScreen },
+    empty: { name: '', kind: onScreen, sharedChosen: false },
   });
-  const { name, kind } = begun.draft;
+  const { name, kind, sharedChosen } = begun.draft;
   const field = useRef<HTMLInputElement>(null);
   // A name brought back is written on, never replaced by the first key.
   useEffect(() => {
     const end = field.current?.value.length ?? 0;
     field.current?.setSelectionRange(end, end);
   }, []);
-  const [visibility, setVisibility] = useState<SavedViewVisibility>('personal');
+  const [who, setWho] = useState<SavedViewVisibility | null>(null);
+  const visibility = who ?? 'personal';
   const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');
   const [refusal, setRefusal] = useState<string | null>(null);
   const cycle = useActionCycle();
@@ -152,17 +165,17 @@ export const NewView = ({
   /** Asks for the view; settles once answered, for Create view to show. A refusal is said under the name. */
   const create = async (): Promise<void> => {
     const making = begun.press();
-    const refused = await onCreate({ name: name.trim(), kind, visibility, fromCurrent });
-    if (refused === null) {
-      making.made();
-      return;
+    const asked = savedViewName(name);
+    const answer = await onCreate({ id: making.id, name: asked, kind, visibility, fromCurrent });
+    if (answer.kind === 'refused') {
+      setRefusal(answer.why);
+      throw new Error(answer.why);
     }
-    setRefusal(refused);
-    throw new Error(refused);
+    making.made(answer.name === asked ? undefined : { next: false, as: { name: answer.name } });
   };
 
   const submit = (): void => {
-    const why = problem(name, visibility);
+    const why = problem({ id: begun.id, name, visibility });
     if (why !== null) {
       setRefusal(why);
       return;
@@ -221,6 +234,7 @@ export const NewView = ({
           {refusal === null ? null : <FieldError id={ids.why}>{refusal}</FieldError>}
           <BegunNotice
             back={begun.back}
+            again={sharedChosen && who === null ? [t('projects.views.who')] : []}
             className="mt-3"
             onClear={() => {
               begun.clear();
@@ -254,7 +268,8 @@ export const NewView = ({
             visibility={visibility}
             leads={leads}
             onChoose={(each) => {
-              setVisibility(each);
+              setWho(each);
+              begun.change({ sharedChosen: each === 'shared' });
               setRefusal(null);
             }}
           />

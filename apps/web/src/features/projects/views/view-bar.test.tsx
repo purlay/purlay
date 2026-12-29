@@ -663,6 +663,36 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a view an earlier press had made is said to be the one that was made, and who sees it (#2483)', async () => {
+    const ids: string[] = [];
+    const world = await open({
+      over: {
+        // Read again after the lost answer, the bar holds it: its own name is not taken by another.
+        projectViews: () =>
+          Promise.resolve(
+            answer(ids[0] === undefined ? [] : [view(9, { id: ids[0], name: 'Yeni ad' })]),
+          ),
+        createSavedView: (_w, _p, input) => {
+          ids.push(input.id);
+          return ids.length === 1
+            ? Promise.reject(new Error('lost'))
+            : Promise.resolve(view(9, { ...input, name: 'İlk ad', visibility: 'shared' }));
+        },
+      },
+    });
+    await openNewViewForm(world);
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Yeni ad');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    expect(new Set(ids).size).toBe(1);
+    expect(world.view.getByText('“İlk ad” had been made already')).toBeDefined();
+    expect(world.view.getByText(/Everyone in this project sees it\./)).toBeDefined();
+    await leave(world);
+  });
+
   test('a view the server fails to make is not said made: the form stays, its button offers Try again', async () => {
     const world = await open({
       over: { createSavedView: () => Promise.reject(new Error('down')) },

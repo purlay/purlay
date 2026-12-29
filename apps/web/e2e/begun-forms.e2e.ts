@@ -280,6 +280,40 @@ test.describe('what is being made in a project', () => {
     await expect(back(dialog)).toHaveCount(0);
   });
 
+  test('a project made though its answer was lost is found by the next Create, not made twice', async ({
+    newcomer,
+  }) => {
+    const viewer = await newcomer('begun-lost');
+    const workspace = await workspaceFor(viewer);
+    const page = await viewer.page();
+    const projects = `/api/workspaces/${workspace.id}/projects`;
+    // The server makes it; the connection goes before the answer is there.
+    await page.route(
+      (url) => url.pathname === projects,
+      async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback();
+          return;
+        }
+        await route.fetch();
+        await route.abort('connectionreset');
+      },
+    );
+    await page.goto(`/w/${workspace.slug}/projects`);
+    await shellReady(page);
+    await page.getByRole('main').getByRole('link', { name: 'New project' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    const name = uniqueName('Iğdır şubesi');
+    await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    await expect(dialog.getByText(/The project was not made/)).toBeVisible();
+    await dialog.getByRole('button', { name: /Create project|Try again/ }).click();
+    await expect(page.getByText(`“${name}” had been made already`)).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    const { data } = await viewer.api.get<{ data: readonly { name: string }[] }>(projects);
+    expect(data.filter((each) => each.name === name)).toHaveLength(1);
+  });
+
   test('a view left by Escape is there again with its name, seen by the person alone', async ({
     newcomer,
   }) => {
@@ -302,7 +336,7 @@ test.describe('what is being made in a project', () => {
     await expect(form).toHaveCount(0);
     const again = await open();
     await expect(again).toHaveValue('Geciken işler');
-    await expect(back(form)).toBeVisible();
+    await expect(back(form)).toHaveText(/Choose again: Who sees it/);
     await expect(form.getByRole('radio', { name: /Only me/ })).toBeChecked();
     await expect(again).toBeFocused();
     await page.keyboard.type('!');

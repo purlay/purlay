@@ -16,6 +16,7 @@ import {
   isStandardViewName,
   messageId,
   savedViewNameKey,
+  type SavedViewReceived,
   type SavedViewVisibility,
 } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
@@ -30,9 +31,10 @@ import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
 
-import { NewView, type NewViewAsk } from './new-view';
+import { NewView, type NewViewAnswer, type NewViewAsk } from './new-view';
 import { PROJECT_VIEWS, VIEW_PARAM, standardView } from './project-views';
 import { knownFields } from './known-fields';
+import { madeViewWords } from './made-view-words';
 import { knownFilter, filterIn, type KnownValues } from './more-filters';
 import {
   freeName,
@@ -354,16 +356,16 @@ export const useViewBar = ({
   );
 
   const create = useCallback(
-    async (ask: NewViewAsk): Promise<string | null> => {
-      const id = messageId(systemClock.now());
+    async (ask: NewViewAsk): Promise<NewViewAnswer> => {
       const definition = ask.fromCurrent
         ? definitionOf(state, ask.kind === 'list')
         : { v: 1 as const };
       // Over the bound the server would refuse it: the reason is said, nothing is cut to fit (spec §9.1).
-      if (!definitionFits(definition)) return t(tooBigWords(ask.kind));
+      if (!definitionFits(definition)) return { kind: 'refused', why: t(tooBigWords(ask.kind)) };
+      let made: SavedViewReceived;
       try {
-        await writes.create({
-          id,
+        made = await writes.create({
+          id: ask.id,
           name: ask.name,
           kind: ask.kind,
           visibility: ask.visibility,
@@ -371,19 +373,22 @@ export const useViewBar = ({
         });
       } catch (failure) {
         if (codeOf(failure) === 'SAVED_VIEW_NAME_TAKEN')
-          return t(
-            ask.visibility === 'shared'
-              ? 'projects.views.nameTakenShared'
-              : 'projects.views.nameTaken',
-          );
+          return {
+            kind: 'refused',
+            why: t(
+              ask.visibility === 'shared'
+                ? 'projects.views.nameTakenShared'
+                : 'projects.views.nameTaken',
+            ),
+          };
         failed(failure, ask.visibility);
         // Thrown, not answered: the form's button then shows Try again, and Created is never said for a view not made.
         throw failure;
       }
       // Left open for Create view to show Created: its form closes itself after that.
-      show({ glyph: 'check', message: t('projects.views.created', { name: ask.name }) });
-      goTo(id);
-      return null;
+      show({ glyph: 'check', ...madeViewWords(t, ask, made) });
+      goTo(made.id);
+      return { kind: 'made', name: made.name };
     },
     [state, current, writes, t, failed, show, goTo],
   );
@@ -907,7 +912,7 @@ export const useViewBar = ({
               kind={kind}
               modified={modified}
               leads={rights.leads}
-              problem={(name, visibility) => nameProblem(name, visibility, null)}
+              problem={(ask) => nameProblem(ask.name, ask.visibility, ask.id)}
               onCreate={create}
               onClose={() => {
                 setAdding(null);

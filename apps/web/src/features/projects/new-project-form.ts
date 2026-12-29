@@ -12,18 +12,20 @@ import { useToday } from './today';
 
 export type TemplateId = 'staged-delivery' | 'software-team' | 'simple-list' | 'blank';
 
-interface NewProject {
+export interface NewProject {
   readonly template: TemplateId;
   readonly name: string;
   /** The key follows the name until the person writes one of their own. */
   readonly ownKey: string | null;
   readonly start: string | null;
   readonly due: string | null;
+  /** Whether a lead other than the one the form opens with was chosen: said when it comes back, never who. */
+  readonly leadChosen: boolean;
 }
 
 const NEW_PROJECT = begunDraft<NewProject>({
-  keeps: ['template', 'name', 'ownKey', 'start', 'due'],
-  choices: ['template', 'start', 'due'],
+  keeps: ['template', 'name', 'ownKey', 'start', 'due', 'leadChosen'],
+  choices: ['template', 'start', 'due', 'leadChosen'],
 });
 
 /** How far after its start a new project is first due (approved design: a start and a due date some months apart). */
@@ -41,15 +43,18 @@ export const monthsAfter = (day: string, months: number): string => {
     .slice(0, 10);
 };
 
-/** The key a project will have: the person's own, else one made from its name that no other project holds. */
-export const useProjectKey = ({
-  name,
-  ownKey,
-}: Pick<NewProject, 'name' | 'ownKey'>): { readonly key: string; readonly taken: boolean } => {
+/**
+ * The key a project will have: the person's own, else one made from its name that no other project holds. `sentKey` is the one a
+ * make not yet answered was sent with: that project may be what holds it, so it does not stop the press that finds out.
+ */
+export const useProjectKey = (
+  { name, ownKey }: Pick<NewProject, 'name' | 'ownKey'>,
+  sentKey: string | null,
+): { readonly key: string; readonly taken: boolean } => {
   // The keys the workspace's projects hold, archived ones too: the suggestion is the one the server would make (G0 minor 6).
   const takenKeys = useProjectOverview().data?.takenKeys;
   const taken = useMemo(() => new Set(takenKeys ?? []), [takenKeys]);
-  if (ownKey !== null) return { key: ownKey, taken: taken.has(ownKey) };
+  if (ownKey !== null) return { key: ownKey, taken: ownKey !== sentKey && taken.has(ownKey) };
   const suggested = name.trim() === '' ? '' : uniqueProjectKey(projectKeyFrom(name), taken);
   return { key: suggested, taken: false };
 };
@@ -68,6 +73,7 @@ export const useNewProject = (): BegunDraft<NewProject> => {
       // Opened with today and a due date some months on, as the design draws it; both stay the person's to change or clear.
       start: today,
       due: monthsAfter(today, FIRST_DUE_MONTHS),
+      leadChosen: false,
     },
   });
 };

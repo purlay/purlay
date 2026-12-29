@@ -1045,7 +1045,9 @@ you closed is back* and **Clear**, which shows what is saved and puts the focus 
 anew meanwhile, the line names it before a save puts the person's in its place, and a screen reader is told. Where
 that is found only as Save is pressed, nothing is sent, why comes into sight, and the next Save sends theirs. Only what the person
 changed is kept and sent, and a change to a list is laid on the list as it is saved then. A form that makes something opens again the
-same way; who leads a new project and who sees a new view are chosen again each time. So far: Edit project, New project, New view, New
+same way; who leads a new project and who sees a new view are chosen again each time, and the line says so where one had been chosen:
+*Choose again: Lead*. Where an earlier press whose answer was lost had made the thing after all, that is said in place of *Created*, and
+what was written since stays. So far: Edit project, New project, New view, New
 idea, an idea's edit, an idea turned into work, the reason of Finish anyway, and a message's edit (D-520).
 
 Pasting an image uploads immediately and inserts a placeholder; the message can be sent while

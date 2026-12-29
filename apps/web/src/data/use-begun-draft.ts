@@ -82,8 +82,11 @@ const newId = (): string => messageId(systemClock.now());
 export interface MakingDraft<Draft> {
   readonly id: string;
   readonly draft: Draft;
-  /** It is there. The form shows it until it closes, or starts the `next` one where it stays open for that. */
-  readonly made: (after?: { readonly next: boolean }) => void;
+  /**
+   * It is there. The form shows it until it closes, or starts the `next` one where it stays open for that. Where an earlier press
+   * had made it, `as` is what that one held: what differs from it was written since, and is the next one's.
+   */
+  readonly made: (after?: { readonly next: boolean; readonly as?: Partial<Draft> }) => void;
 }
 
 export interface BegunDraft<Draft> {
@@ -168,7 +171,8 @@ export const useBegunDraft = <Draft extends object>(
       return {
         id,
         draft,
-        made: ({ next } = { next: false }): void => {
+        made: ({ next, as = {} } = { next: false }): void => {
+          const taken = { ...pressed, ...as };
           const nextId = newId();
           const rest: Rest<Draft> = (held) =>
             held.id !== id
@@ -178,7 +182,7 @@ export const useBegunDraft = <Draft extends object>(
                   fields: renewed(
                     only<Draft>(
                       held.fields,
-                      (name, value) => choices.includes(name) || !same(value, pressed[name]),
+                      (name, value) => choices.includes(name) || !same(value, taken[name]),
                     ),
                   ),
                 };

@@ -649,6 +649,7 @@ export const tr = {
   'common.close': 'Kapat',
   'common.cancel': 'Vazgeç',
   'begun.back': 'Kapattığınız taslak geri geldi',
+  'begun.again': 'Yeniden seçin: {fields}',
   'begun.clear': 'Temizle',
   'begun.meanwhile': 'Bu arada değişti: {fields}. Kaydederseniz sizinki geçerli olur.',
   'begun.joined': 'Bu arada değişti: {fields}. Kaydederseniz değişiklikleriniz ona eklenir.',
@@ -2507,6 +2508,9 @@ export const tr = {
   'projects.views.nameTaken': 'Bu adda bir görünümünüz var',
   'projects.views.nameTakenShared': 'Bu projede bu adda bir görünüm var',
   'projects.views.created': '“{name}” oluşturuldu',
+  'projects.views.madeEarlier': '“{name}” zaten oluşturulmuştu',
+  'projects.views.madeEarlierMine': 'İlk istediğiniz haliyle duruyor. Yalnız siz görürsünüz.',
+  'projects.views.madeEarlierShared': 'İlk istediğiniz haliyle duruyor. Bu projedeki herkes görür.',
   'projects.views.saved': '“{name}” kaydedildi',
   'projects.views.deleted': '“{name}” silindi',
   'projects.views.copyName': '{name} kopyası',
@@ -3553,6 +3557,11 @@ export const tr = {
   'projects.newProject.create': 'Projeyi oluştur',
   'projects.newProject.failed': 'Proje oluşturulmadı.',
   'projects.newProject.created': '{name} oluşturuldu',
+  'projects.newProject.madeEarlier': '“{name}” zaten oluşturulmuştu',
+  'projects.newProject.madeEarlierKept':
+    'İlk istediğiniz haliyle duruyor. Sonradan değiştirdikleriniz Yeni proje’de saklanıyor.',
+  'projects.newProject.perhapsMade':
+    'Şimdi “{name}” adlı bir proje var ve son denemeniz yanıt almadı. Sizin projeniz mi, bakın; değilse projeyi yeniden oluşturun.',
   'projects.newProject.createdStages': {
     one: '{start} tarihinden son tarihe {count} aşama',
     other: '{start} tarihinden son tarihe {count} aşama',

@@ -12,7 +12,7 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { personLeft } from '../../../lib/page-person';
 import { SessionGate } from '../../session/session';
-import { NewView, type NewViewAsk } from './new-view';
+import { NewView, type NewViewAnswer, type NewViewAsk } from './new-view';
 import { PROJECT_VIEWS } from './project-views';
 import type { AddMode } from './view-bar';
 
@@ -24,9 +24,12 @@ interface Options {
   readonly kind?: ShippedViewKind;
   readonly modified?: boolean;
   readonly leads?: boolean;
-  readonly problem?: (name: string) => string | null;
-  readonly create?: (ask: NewViewAsk) => Promise<string | null>;
+  readonly problem?: (ask: Pick<NewViewAsk, 'name'>) => string | null;
+  readonly create?: (ask: NewViewAsk) => Promise<NewViewAnswer>;
 }
+
+const madeAs = (ask: NewViewAsk): Promise<NewViewAnswer> =>
+  Promise.resolve({ kind: 'made', name: ask.name });
 
 const draw = async ({
   mode = 'add',
@@ -34,7 +37,7 @@ const draw = async ({
   modified = false,
   leads = false,
   problem = (): string | null => null,
-  create = (): Promise<string | null> => Promise.resolve(null),
+  create = madeAs,
 }: Options = {}): Promise<{
   readonly view: Awaited<ReturnType<typeof renderApp>>;
   readonly asked: NewViewAsk[];
@@ -87,7 +90,9 @@ describe('the New view form', () => {
     const name = within(again).getByLabelText<HTMLInputElement>(/^Name/);
     expect(name.value).toBe('Yarım kalan');
     expect([name.selectionStart, name.selectionEnd]).toEqual([11, 11]);
-    expect(within(again).getByText('The draft you closed is back')).toBeDefined();
+    expect(
+      within(again).getByText('The draft you closed is back. Choose again: Who sees it'),
+    ).toBeDefined();
     const checked = (radio: string | RegExp): string | null =>
       within(again).getByRole('radio', { name: radio }).getAttribute('aria-checked');
     expect([checked('Board'), checked(/Only me/)]).toEqual(['true', 'true']);
@@ -119,6 +124,53 @@ describe('the New view form', () => {
     view.unmount();
   });
 
+  /** The form with a name typed and Create view pressed, left by its closing. */
+  const createAndLeave = async (options: Options, name: string): Promise<NewViewAsk[]> => {
+    const { view, asked } = await draw(options);
+    const form = await view.findByRole('dialog', { name: 'New view' });
+    const field = within(form).getByLabelText<HTMLInputElement>(/^Name/);
+    await person().clear(field);
+    await person().type(field, name);
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    view.unmount();
+    return asked;
+  };
+  const nameAgain = async (): Promise<string> => {
+    const { view } = await draw();
+    const form = await view.findByRole('dialog', { name: 'New view' });
+    const { value } = within(form).getByLabelText<HTMLInputElement>(/^Name/);
+    view.unmount();
+    return value;
+  };
+
+  test('is asked for under one id until it is answered, from a form opened again too (#2483)', async () => {
+    const down = { create: (): Promise<NewViewAnswer> => Promise.reject(new Error('down')) };
+    const [first] = await createAndLeave(down, 'Geciken');
+    const [second] = await createAndLeave({}, 'Geciken');
+    expect(second?.id).toBe(first?.id ?? 'none');
+    const [next] = await createAndLeave({}, 'Başka');
+    expect(next?.id).not.toBe(first?.id);
+  });
+
+  test('once made it is no draft; a name refused keeps it (#2483)', async () => {
+    await createAndLeave({}, 'Geciken');
+    expect(await nameAgain()).toBe('');
+    await createAndLeave(
+      { create: () => Promise.resolve({ kind: 'refused', why: 'Taken' }) },
+      'Alınmış',
+    );
+    expect(await nameAgain()).toBe('Alınmış');
+  });
+
+  test('made by an earlier press under another name, the name written since is kept (#2483)', async () => {
+    await createAndLeave(
+      { create: () => Promise.resolve({ kind: 'made', name: 'İlk ad' }) },
+      'Yeni ad',
+    );
+    expect(await nameAgain()).toBe('Yeni ad');
+  });
+
   test('what is chosen is what is asked: the name trimmed, the type, who sees it, and starting from what is on screen', async () => {
     const { view, asked } = await draw();
     const form = await view.findByRole('dialog', { name: 'New view' });
@@ -143,7 +195,7 @@ describe('the New view form', () => {
     await keys.click(fromCurrent);
     await keys.click(within(form).getByRole('button', { name: 'Create view' }));
     await settle();
-    expect(asked).toEqual([
+    expect(asked).toMatchObject([
       { name: 'Kapalı işler', kind: 'board', visibility: 'shared', fromCurrent: true },
     ]);
     view.unmount();
@@ -174,7 +226,7 @@ describe('the New view form', () => {
 
   test('a name refused before asking is said under it, nothing is asked, and typing or choosing who sees it takes the words back', async () => {
     const { view, asked } = await draw({
-      problem: (name) => (name === 'Board' ? 'That name is a standard view’s.' : null),
+      problem: ({ name }) => (name === 'Board' ? 'That name is a standard view’s.' : null),
     });
     const form = await view.findByRole('dialog', { name: 'New view' });
     const keys = person();
@@ -192,7 +244,7 @@ describe('the New view form', () => {
 
   test('a name the server refuses is said under it, and the form stays open to put it right', async () => {
     const { view, asked, closed } = await draw({
-      create: () => Promise.resolve('A view with that name exists.'),
+      create: () => Promise.resolve({ kind: 'refused', why: 'A view with that name exists.' }),
     });
     const form = await view.findByRole('dialog', { name: 'New view' });
     const keys = person();

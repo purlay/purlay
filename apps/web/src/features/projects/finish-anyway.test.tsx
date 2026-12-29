@@ -193,6 +193,42 @@ describe('a finish refused over an open blocker', () => {
     await leave(world);
   });
 
+  test('a reason that was sent is not there for the next finish of the item (#2483)', async () => {
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: {
+        updateWorkItem: (_workspace, _itemId, request) =>
+          request.override === undefined
+            ? Promise.reject(blockedRefusal([blocker], 1, true))
+            : // Taken, and opened again by somebody at once: it can be finished anew.
+              Promise.resolve({
+                ...recordOf(item(6, { title: 'Raf montajı' })),
+                previousUpdatedBy: null,
+              }),
+      },
+    });
+    const ask = async (): Promise<HTMLElement> => {
+      await finishRaf(world);
+      const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+      await person().click(within(line).getByRole('button', { name: 'Finish anyway…' }));
+      return await world.view.findByRole('dialog', { name: /anyway\?$/ });
+    };
+    const reasonIn = (dialog: HTMLElement): HTMLTextAreaElement =>
+      within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: /Why it can finish now/ });
+    const first = await ask();
+    fireEvent.change(reasonIn(first), { target: { value: 'Sözlü onay var' } });
+    await person().click(within(first).getByRole('button', { name: 'Finish anyway' }));
+    await waitFor(
+      () => {
+        expect(first.isConnected).toBe(false);
+      },
+      { timeout: 4000 },
+    );
+    await settle();
+    expect(reasonIn(await ask()).value).toBe('');
+    await leave(world);
+  });
+
   test('names three blockers and counts the rest, and a finish the server then refuses to this person says who may, keeping the reason', async () => {
     const more = [4, 7, 8, 9].map((n) => ({ ...blocker, id: id(n), key: `IZM-${String(n)}` }));
     const world = await open({

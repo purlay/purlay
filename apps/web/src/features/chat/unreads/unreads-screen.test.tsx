@@ -296,6 +296,50 @@ describe('the screen', () => {
     expect(view.getByText('All caught up')).toBeDefined();
   });
 
+  /** Cards waiting, one a channel; Mark read on the one named leaves `left` of its messages unread. */
+  const marked = async (
+    names: readonly string[],
+    name: string,
+    left = 0,
+  ): ReturnType<typeof visit> => {
+    const view = await visit(
+      names.map((each, index) =>
+        aChannel(messageIdAt(100 + index), each, { state: state(messageIdAt(1), 1) }),
+      ),
+      {
+        unreads: () => Promise.resolve(catchUp({ data: [aMessage(2)], nextCursor: null })),
+        markRead: (_channel, id) =>
+          Promise.resolve({ lastReadMessageId: id, unreadCount: left, unreadMentionCount: 0 }),
+      },
+    );
+    const card = within(view.getByRole('region', { name }));
+    card.getByRole('button', { name: 'Mark read' }).focus();
+    await person().keyboard('{Enter}');
+    await settle();
+    return view;
+  };
+  const nameOf = (view: Awaited<ReturnType<typeof visit>>, name: string): HTMLElement =>
+    within(view.getByRole('region', { name })).getByRole('link', { name });
+
+  test('Mark read hands the focus to the next card’s name, and from the last to the one before (#2715)', async () => {
+    const middle = await marked(['ambar', 'depo', 'sevk'], 'depo');
+    expect(document.activeElement === nameOf(middle, 'sevk')).toBe(true);
+    middle.unmount();
+    const last = await marked(['ambar', 'depo', 'sevk'], 'sevk');
+    expect(document.activeElement === nameOf(last, 'depo')).toBe(true);
+  });
+
+  test('Mark read on the only card leaves the focus on the page’s name (#2715)', async () => {
+    const view = await marked(['depo'], 'depo');
+    expect(view.getByText('All caught up')).toBeDefined();
+    expect(document.activeElement === view.getByRole('heading', { level: 1 })).toBe(true);
+  });
+
+  test('with messages left in the card, the focus stays on its Mark read (#2715)', async () => {
+    const view = await marked(['depo'], 'depo', 1);
+    expect(document.activeElement === view.getByRole('button', { name: 'Mark read' })).toBe(true);
+  });
+
   test('a message and its replies link directly to their own source in the named channel section', async () => {
     const view = await visit([aChannel(IDS.api, 'api', { state: state(messageIdAt(1), 1) })], {
       unreads: () =>

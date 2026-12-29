@@ -7,7 +7,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { CountKey } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { FINGER_PRESS, WAITS } from './selection-actions';
+import type { SelectionFit } from './selection-fit';
 import { WorkButton, workButtonClasses } from './work-button';
 
 /** What the last change left undone: how many, and the same change again for them. */
@@ -27,9 +29,9 @@ export interface BarWait {
 /** How long a change runs before the bar says so, in words and in how its actions look, so a quick one does not blink. */
 const SAID_AFTER_MS = 200;
 
-export const COUNT = 'mr-2 text-control font-semibold tabular-nums max-phone:mr-0 max-phone:flex-1';
+const COUNT = 'mr-2 text-control font-semibold tabular-nums max-phone:mr-0 max-phone:flex-1';
 /** A number that stands for the words, its start nearer the bar's edge than theirs. */
-export const NUMBER = '-ml-1 text-control font-semibold tabular-nums';
+const NUMBER = '-ml-1 text-control font-semibold tabular-nums';
 const FAILURE = 'ml-2 flex items-center gap-2 text-control max-phone:ml-0 max-phone:flex-1';
 
 /** Whether a wait has lasted long enough to be said. */
@@ -104,6 +106,37 @@ export const useFocusAfterRetry = (
   });
   return retry;
 };
+
+/**
+ * How many are chosen, or a change on its way; in the least room a number alone. On a phone, and where the list has no room for
+ * both, what could not be changed takes the count's place: what stays chosen is exactly that.
+ */
+export const Counted = ({
+  said: { counted, failed, number },
+  fit,
+  wait,
+}: {
+  readonly said: Said;
+  readonly fit: SelectionFit;
+  /** What is said of a change on its way, where there is room for it. */
+  readonly wait: string | null;
+}): React.JSX.Element => (
+  <>
+    <span
+      aria-hidden="true"
+      className={cn(COUNT, failed !== null && 'max-phone:hidden', !fit.counted && 'hidden')}
+    >
+      {failed === null && wait !== null ? wait : counted}
+    </span>
+    {fit.tight === 'number' ? (
+      <span aria-hidden="true" className={cn(NUMBER, failed !== null && 'text-pill-red-ink')}>
+        {number}
+      </span>
+    ) : null}
+    {/* The number, or nothing, stands for it: a screen reader still hears it in full. */}
+    {fit.tight === null || failed === null ? null : <VisuallyHidden>{failed}</VisuallyHidden>}
+  </>
+);
 
 /** What could not be changed, with Retry. While a change runs its words are that change's, and Retry waits where it was pressed. */
 export const LeftUndone = ({

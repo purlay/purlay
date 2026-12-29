@@ -189,8 +189,9 @@ const cluster = (): {
         clock,
         timers,
         log,
-        announce: (change): Promise<void> => {
-          told.push(change);
+        windowMs: 0,
+        announce: (changes): Promise<void> => {
+          told.push(...changes);
           return Promise.resolve();
         },
         directory: record.directoryFor(`node-${String(made)}`),

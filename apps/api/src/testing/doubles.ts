@@ -6,6 +6,7 @@
  * supplies things that *object* if a route reaches for what it should not.
  */
 import { OUTBOX_DEAD_KEPT_DAYS } from '../platform/outbox-sweep';
+import { PRESENCE_WINDOW_MS } from '../realtime/presence-telling';
 import { leasableStandIn, type DatabasePool, type Executor, type Transaction } from '@purlay/db';
 import { fixedClock, type Clock } from '../platform/clock';
 import {
@@ -326,5 +327,22 @@ export const aManualTimers = (): Timers & {
       for (const [, fire] of due) fire();
     },
     pending: (): number => armed.size,
+  };
+};
+
+/**
+ * Manual timers for a node whose sockets are waited on: a grace and five quiet minutes pass when the test says, and
+ * the short window presence is gathered in ends by itself, so no test has to know there is one.
+ */
+export const aNodesManualTimers = (): ReturnType<typeof aManualTimers> => {
+  const manual = aManualTimers();
+  return {
+    ...manual,
+    set: (callback: () => void, ms: number): unknown =>
+      ms === PRESENCE_WINDOW_MS ? setTimeout(callback, 0) : manual.set(callback, ms),
+    clear: (handle: unknown): void => {
+      if (typeof handle === 'number') manual.clear(handle);
+      else clearTimeout(handle as ReturnType<typeof setTimeout>);
+    },
   };
 };

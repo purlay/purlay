@@ -50,7 +50,7 @@ const listening = (
         topic === userTopic(userId) && frame.event === 'PRESENCE' ? frame.data.changes : [],
       ),
     announce: async (change): Promise<void> => {
-      await announcePresence({ database: db, bus, clock, log }, change);
+      await announcePresence({ database: db, bus, clock, log }, [change]);
     },
   };
 };

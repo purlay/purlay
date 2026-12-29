@@ -41,7 +41,8 @@ import { SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
 import { REPLAY_BYTES_MAX } from '../../features/chat/messages/replay';
 import { createConnection } from 'node:net';
 import {
-  aManualTimers,
+  type aManualTimers,
+  aNodesManualTimers,
   aRecordingLogger,
   aRecordingOutbox,
   testConfig,
@@ -1238,7 +1239,7 @@ describe('integration: two real sockets', () => {
       // client's side is done, the server's cleanup lands later, and how much later
       // depends on the load — so a `before` read from it is a count that can change
       // between two reads. Nothing else connects here, so every number is this test's.
-      const timers = aManualTimers();
+      const timers = aNodesManualTimers();
       const own = createApp(
         testDependencies({
           database: db,
@@ -1295,7 +1296,7 @@ describe('integration: two real sockets', () => {
       readonly own: ReturnType<typeof createApp>;
       readonly timers: ReturnType<typeof aManualTimers>;
     } => {
-      const timers = aManualTimers();
+      const timers = aNodesManualTimers();
       const own = createApp(
         testDependencies({
           database: db,

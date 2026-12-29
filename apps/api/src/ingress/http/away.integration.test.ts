@@ -28,7 +28,12 @@ import {
   type PresenceChange,
 } from '@purlay/types';
 import { createApp } from './app';
-import { aManualTimers, testConfig, testDependencies } from '../../testing/doubles';
+import {
+  type aManualTimers,
+  aNodesManualTimers,
+  testConfig,
+  testDependencies,
+} from '../../testing/doubles';
 import { fixedClock } from '../../platform/clock';
 import { aSignedInUser } from '../../testing/signed-in';
 import { aUniqueSlug } from '../../testing/users';
@@ -55,7 +60,7 @@ const aNode = (): {
   readonly timers: ReturnType<typeof aManualTimers>;
   readonly listening: string;
 } => {
-  const timers = aManualTimers();
+  const timers = aNodesManualTimers();
   const node = createApp(
     testDependencies({ database: db, clock, config: testConfig({ APP_URL: origin }), timers }),
   );

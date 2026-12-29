@@ -21,6 +21,12 @@ option that was gone (#2503).
   as for any frame, and nothing of the project. The frame says `readWithinMs` 5 000, and a client spreads the reads that
   follow over that long instead of two seconds: a read there asks more of the database, and in CI (500 screens, 20 changes)
   one machine of six had 7 % of the reads refused at two seconds, none of twelve at five.
+- **Waiting and age.** One read at a time for a workspace and module. Nobody waits longer than one delivery may take
+  (3 s, `FRAME_DELIVERY_MS`) from when they asked, however many are ahead; who has given up is not asked, and a read that
+  fails refuses those behind it, who reconnect and read again. An answer is read once for up to 100 sessions, so it can be
+  up to 3 s old when the frame leaves: a member removed, a session ended or a policy tightened in that time can still be
+  given one frame, which asking each session alone would have refused. The frame carries no content, and the read it
+  leads to is judged anew. A last look before sending would cost a statement a session, which is what was taken out.
 - **Not live where a company sign-in is in force** (#2796). There the reads that follow are the trouble, with or
   without the delivery: a company session's proof is planned anew in three statements of every request, and 500 screens
   reading within five seconds still had writes refused and `/api/me` seconds late. A screen there learns of a change when it

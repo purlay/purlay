@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
-import { ideaKey, type Idea, type IdeaChange } from '@purlay/types';
+import { ideaKey, type Idea, type IdeaChange, type MeResponse } from '@purlay/types';
 import { claimFor, forgetPersonalData } from '../../../data/browser-storage';
 import { ApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
@@ -405,12 +405,23 @@ describe('Fikirler, when the server answers otherwise', () => {
     /** A Hayır sent, then the person gone to `path` before the server answers. */
     const sentThenAt = async (
       path: string,
+      over: () => boolean = () => false,
     ): Promise<{
       view: Awaited<ReturnType<typeof open>>['view'];
       answer: ReturnType<typeof Promise.withResolvers<IdeaChange>>;
     }> => {
       const answer = Promise.withResolvers<IdeaChange>();
-      const { view } = await open([idea], { decideIdea: () => answer.promise }, `?idea=${idea.id}`);
+      const { view } = await open(
+        [idea],
+        {
+          decideIdea: () => answer.promise,
+          me: () =>
+            over()
+              ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'))
+              : Promise.resolve(meAs('owner')),
+        },
+        `?idea=${idea.id}`,
+      );
       await press('h');
       fireEvent.change(reasonOf(), { target: { value: 'Sohbette zaten var' } });
       fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
@@ -454,7 +465,9 @@ describe('Fikirler, when the server answers otherwise', () => {
     });
 
     test('says nothing of a session that has ended', async () => {
-      const { view, answer } = await sentThenAt('/w/acme/elsewhere');
+      let ended = false;
+      const { view, answer } = await sentThenAt('/w/acme/elsewhere', () => ended);
+      ended = true;
       answer.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'));
       await settle();
       expect(view.queryByText(/^The decision was not saved/)).toBeNull();
@@ -463,9 +476,19 @@ describe('Fikirler, when the server answers otherwise', () => {
   });
 
   describe('a session that ended under a person’s act (#2367)', () => {
-    const over = (): Promise<never> =>
-      Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Over.'));
+    let ended = false;
+    const refusal = (): ApiError => new ApiError(401, 'UNAUTHENTICATED', 'Over.');
+    const over = (): Promise<never> => {
+      ended = true;
+      return Promise.reject(refusal());
+    };
+    /** The identity, refused too once the session is over. */
+    const me = (): Promise<MeResponse> =>
+      ended ? Promise.reject(refusal()) : Promise.resolve(meAs('owner'));
     const idea = anIdea({ title: 'Oturumu düşen', number: 11 });
+    beforeEach(() => {
+      ended = false;
+    });
 
     /** The identity read again is what brings the sign-in screen up, as after every act refused this way. */
     const expectSignInAsked = async (
@@ -474,11 +497,11 @@ describe('Fikirler, when the server answers otherwise', () => {
       said: RegExp,
     ): Promise<Awaited<ReturnType<typeof open>>['view']> => {
       await clearToasts();
-      const { view } = await open([idea], api, `?idea=${idea.id}`);
+      const { view } = await open([idea], { me, ...api }, `?idea=${idea.id}`);
       const asked = spyOn(view.world.client, 'invalidateQueries');
       await act_();
       await settle();
-      expect(asked).toHaveBeenCalledWith({ queryKey: keys.me });
+      expect(asked).toHaveBeenCalledWith({ queryKey: keys.me, refetchType: 'all' });
       expect(view.queryByText(said)).toBeNull();
       return view;
     };
@@ -522,6 +545,111 @@ describe('Fikirler, when the server answers otherwise', () => {
         },
         /^The score was not saved/,
       );
+      view.unmount();
+    });
+  });
+
+  describe('an act refused once by a 401 while the session holds says it was not saved (#2400)', () => {
+    const once = (): Promise<never> =>
+      Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Not this time.'));
+    const idea = anIdea({ title: 'Oturumu süren', number: 12 });
+    const decided = anIdea({
+      title: 'Karar verilmiş',
+      number: 13,
+      state: { status: 'decided', decision: aDecision('later') },
+    });
+    const buttonOf = (words: string): HTMLElement =>
+      must(
+        [...panelOf().querySelectorAll('button')].find((button) =>
+          `${button.textContent} ${button.getAttribute('aria-label') ?? ''}`.includes(words),
+        ),
+      );
+    const decideNo = async (): Promise<void> => {
+      await press('h');
+      fireEvent.change(reasonOf(), { target: { value: 'Kalacak gerekçe' } });
+      fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
+      await settle();
+    };
+
+    const acts: readonly (readonly [
+      name: string,
+      api: Parameters<typeof open>[1],
+      act: () => Promise<void>,
+      said: string,
+    ])[] = [
+      ['a decision', { decideIdea: once }, decideNo, 'The decision was not saved'],
+      [
+        'an Undo',
+        { undoIdea: once },
+        async (): Promise<void> => {
+          await decideNo();
+          fireEvent.click(within(document.body).getByRole('button', { name: 'Undo' }));
+        },
+        'The decision can no longer be undone',
+      ],
+      [
+        'a score',
+        { scoreIdea: once },
+        async (): Promise<void> => {
+          await press('3');
+          await press('4');
+          await press('7');
+        },
+        'The score was not saved',
+      ],
+      [
+        'a vote',
+        { voteIdea: once },
+        (): Promise<void> => {
+          fireEvent.click(buttonOf('0 votes'));
+          return Promise.resolve();
+        },
+        'Your vote was not saved',
+      ],
+      [
+        'a follow',
+        { followIdea: once, unfollowIdea: once },
+        (): Promise<void> => {
+          fireEvent.click(buttonOf('Follow'));
+          return Promise.resolve();
+        },
+        'Following was not changed',
+      ],
+      [
+        'a note',
+        { addIdeaNote: once },
+        (): Promise<void> => {
+          const note = must(
+            panelOf().querySelector<HTMLTextAreaElement>('textarea[placeholder="Add a note"]'),
+          );
+          fireEvent.change(note, { target: { value: 'Kalacak not' } });
+          fireEvent.keyDown(note, { key: 'Enter', metaKey: true });
+          return Promise.resolve();
+        },
+        'The note was not added',
+      ],
+    ];
+    test.each(acts)('%s', async (_, api, act_, said) => {
+      await clearToasts();
+      const { view } = await open([idea], api, `?idea=${idea.id}`);
+      await act_();
+      await settle();
+      expect(await view.findByText(said)).toBeTruthy();
+      // The session holds: nobody is told that it ended.
+      expect(view.queryByText(/Your session ended/)).toBeNull();
+      view.unmount();
+    });
+
+    test('a re-evaluation', async () => {
+      await clearToasts();
+      const { view } = await open(
+        [decided],
+        { reconsiderIdea: once },
+        `?view=decided&idea=${decided.id}`,
+      );
+      fireEvent.click(buttonOf('Reconsider now'));
+      await settle();
+      expect(await view.findByText('The decision was not saved')).toBeTruthy();
       view.unmount();
     });
   });

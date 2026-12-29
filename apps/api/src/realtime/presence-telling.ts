@@ -29,8 +29,14 @@ export interface PresenceTelling {
   readonly tell: (change: PresenceChange) => void;
   /** Tells the window now open without waiting for it to end. */
   readonly flush: () => void;
-  /** Ends the window and every retry: nothing is told afterwards. */
+  /**
+   * The node is going: the window is told now, not dropped, since a departure in it is already out of the shared
+   * record and no other node would tell it. Retries end, and a change that comes later arms no timer: it waits for
+   * `flush`.
+   */
   readonly stop: () => void;
+  /** Whether a change is waiting to be told. */
+  readonly waiting: () => boolean;
   /** How many retries are waiting. */
   readonly retrying: () => number;
 }
@@ -82,7 +88,7 @@ export const presenceTelling = ({
     latest.set(change.userId, change.version);
     gathered.set(change.userId, { change, attempt });
     if (windowMs === 0) flush();
-    else cancelWindow ??= after(timers, windowMs, flush);
+    else if (!stopped) cancelWindow ??= after(timers, windowMs, flush);
   };
   /**
    * Not dropped: a co-member would be wrong about these people until their next change, which may be hours. Tried
@@ -125,10 +131,9 @@ export const presenceTelling = ({
       stopped = true;
       for (const cancel of retries) cancel();
       retries.clear();
-      cancelWindow?.();
-      cancelWindow = undefined;
-      gathered.clear();
+      flush();
     },
+    waiting: (): boolean => gathered.size > 0,
     retrying: (): number => retries.size,
   };
 };

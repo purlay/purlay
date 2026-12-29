@@ -1,21 +1,37 @@
 /**
  * The changes of a short window are told together (D-136): one change a person, the latest; a departure waits no
- * longer than its grace; a window that fails does not take the next with it; a stopping node tells nothing.
+ * longer than its grace; a window that fails does not take the next with it; a stopping node tells what it holds.
  */
 import { describe, expect, test } from 'bun:test';
 import { PRESENCE_GRACE_MS, type PresenceChange } from '@purlay/types';
 import { aRecordingLogger } from '../testing/doubles';
 import type { Timers } from './hub';
-import { onlinePresence } from './online';
+import { onlinePresence, PRESENCE_NODE_TTL_MS, type PresenceDirectory } from './online';
 import { PRESENCE_WINDOW_MS } from './presence-telling';
+
+/** A shared record that answers nothing but what a test gives it. */
+const aRecord = (given: Partial<PresenceDirectory>): PresenceDirectory => ({
+  join: () => Promise.resolve(null),
+  leave: () => Promise.resolve(null),
+  active: () => Promise.resolve(null),
+  retell: () => Promise.resolve(null),
+  among: () => Promise.resolve([]),
+  version: () => Promise.resolve(0),
+  release: () => Promise.resolve(),
+  sweep: () => Promise.resolve([]),
+  ...given,
+});
 
 const aNode = (
   failing: () => boolean = () => false,
+  directory?: PresenceDirectory,
 ): {
   readonly online: ReturnType<typeof onlinePresence>;
   readonly windows: (readonly PresenceChange[])[];
   /** Runs, in order, every timer waiting that was armed for this long. */
   readonly fire: (ms: number) => void;
+  /** How many timers are still armed. */
+  readonly waiting: () => number;
 } => {
   const armed: { ms: number; run: () => void; done: boolean }[] = [];
   const timers: Timers = {
@@ -30,6 +46,7 @@ const aNode = (
     clock: { now: () => new Date(1_000_000) },
     timers,
     log: aRecordingLogger().log,
+    ...(directory === undefined ? {} : { directory }),
     announce: (changes) => {
       if (failing()) return Promise.reject(new Error('no database'));
       windows.push(changes);
@@ -39,6 +56,7 @@ const aNode = (
   return {
     online,
     windows,
+    waiting: (): number => armed.filter((timer) => !timer.done).length,
     fire: (ms): void => {
       for (const timer of armed.filter((t) => t.ms === ms && !t.done)) {
         timer.done = true;
@@ -50,6 +68,7 @@ const aNode = (
 
 const told = (window: readonly PresenceChange[] = []): [string, boolean][] =>
   window.map((change) => [change.userId, change.online]);
+const RENEW_MS = PRESENCE_NODE_TTL_MS / 3;
 const GRACE_LEFT = PRESENCE_GRACE_MS - PRESENCE_WINDOW_MS;
 
 describe('presence told in windows', () => {
@@ -109,13 +128,39 @@ describe('presence told in windows', () => {
     expect(node.windows.map(told)).toEqual([[['bob', true]], [['alice', true]]]);
   });
 
-  test('a stopping node ends the window and tells nothing after', async () => {
+  test('a stopping node tells the departure its window holds, and arms nothing', async () => {
     const node = aNode();
     node.online.arrived('alice');
-    node.online.stop();
     node.fire(PRESENCE_WINDOW_MS);
+    node.online.left('alice');
+    node.fire(GRACE_LEFT);
+    node.online.stop();
     await node.online.settled();
-    expect(node.windows).toEqual([]);
+    expect(node.windows.map(told)).toEqual([[['alice', true]], [['alice', false]]]);
+    expect(node.waiting()).toBe(0);
+  });
+
+  test('a stopping node tells whom it swept from the shared record into its window', async () => {
+    const swept = { userId: 'gone', online: false, away: false, version: 2_000_000 };
+    const node = aNode(() => false, aRecord({ sweep: () => Promise.resolve([swept]) }));
+    node.fire(RENEW_MS);
+    await Bun.sleep(0);
+    node.online.stop();
+    await node.online.settled();
+    expect(node.windows.map(told)).toEqual([[['gone', false]]]);
+    expect(node.waiting()).toBe(0);
+  });
+
+  test('what the shared record answers after a node stopped is told by its drain, with no timer', async () => {
+    const answer = Promise.withResolvers<number | null>();
+    const node = aNode(() => false, aRecord({ join: () => answer.promise }));
+    node.online.arrived('alice');
+    node.online.stop();
+    const drained = node.online.settled();
+    answer.resolve(2_000_000);
+    await drained;
+    expect(node.windows.map(told)).toEqual([[['alice', true]]]);
+    expect(node.waiting()).toBe(0);
   });
 
   test('a drain tells the window still open instead of waiting for it', async () => {

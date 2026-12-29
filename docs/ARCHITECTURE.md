@@ -530,6 +530,11 @@ nothing; an arrival after being offline starts active; offline always wins. Ever
 the person's own `user:` topic, so their own avatar follows what everybody else hears, and, while they are online, says
 `chosen` there alone, so the account menu on each of their devices knows the choice.
 
+Changes are told in windows of half a second (`PRESENCE_WINDOW_MS`), one frame to each listener, one change a person:
+after a restart hundreds arrive together, and telling each by itself costs the square of the people. A departure's
+grace is shortened by the window, so whether somebody is gone is decided half a second before it is said, and a socket
+back in that half second is a new arrival. A node that is stopping tells the window it holds.
+
 ### 6.2. `RateLimiter`
 
 ```typescript

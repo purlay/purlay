@@ -11,7 +11,9 @@
  *   a client that hears an "online" after the "offline" that followed it keeps the offline.
  *
  * **The changes of a short window are told together** (`presence-telling.ts`). A departure has waited its grace
- * already, so the window is taken out of it, not added.
+ * already, so the window is taken out of it, not added: whether somebody is gone is decided a window early, half a
+ * second before they are told so. A socket back in that last half second is a new arrival, told again and no longer
+ * idle.
  *
  * **Away is idleness** (D-257): a person whose page has not spoken for `AWAY_AFTER_MS` is told away, at a
  * new version, and told active again at once on the page's next word (`active`). Here `away` is idleness
@@ -23,7 +25,8 @@
  * while the record cannot be reached.
  *
  * Telling is the caller's (`announce`): reading who shares a workspace and publishing. It is awaited
- * by `settled`, so a drain and a test know when it is done; `stop` cancels every grace not yet run.
+ * by `settled`, so a drain and a test know when it is done; `stop` cancels every grace not yet run and tells the
+ * window it holds.
  *
  * **One node, or several** (D-25, D-201): alone, each node knows only its own sockets. With a
  * `PresenceDirectory` (`redis-presence.ts`) a person is online while any node holds a socket of theirs: the
@@ -462,9 +465,11 @@ export const onlinePresence = ({
     },
 
     settled: async (): Promise<void> => {
-      // A window still open is told now rather than waited for.
-      telling.flush();
-      while (running.size > 0) await Promise.allSettled([...running]);
+      // A window still open is told now rather than waited for, and so is what a turn under way adds to it.
+      while (running.size > 0 || telling.waiting()) {
+        telling.flush();
+        await Promise.allSettled([...running]);
+      }
     },
 
     held: () => ({ online: online.size, leaving: leaving.size + telling.retrying() }),

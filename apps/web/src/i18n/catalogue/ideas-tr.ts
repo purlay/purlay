@@ -163,6 +163,7 @@ export const ideasTr: Words = {
   'projects.ideas.toast.undo': 'Geri al',
   'projects.ideas.toast.undone': 'Karar geri alındı',
   'projects.ideas.toast.undoFailed': 'Karar artık geri alınamıyor',
+  'projects.ideas.toast.undoSignIn': 'Karar geri alınmadı: oturum açmanız gerekiyor',
   'projects.ideas.toast.changedMeanwhile':
     'Bu arada başka biri karar verdi: güncel karar gösteriliyor',
   'projects.ideas.toast.alreadyDecided': 'Önceki kararınız kaydedilmişti: şimdi o gösteriliyor',

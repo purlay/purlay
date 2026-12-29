@@ -157,6 +157,7 @@ export const ideasEn = {
   'projects.ideas.toast.undo': 'Undo',
   'projects.ideas.toast.undone': 'Decision undone',
   'projects.ideas.toast.undoFailed': 'The decision can no longer be undone',
+  'projects.ideas.toast.undoSignIn': 'The decision was not undone: signing in is needed',
   'projects.ideas.toast.changedMeanwhile': 'Someone decided meanwhile: their decision is shown now',
   'projects.ideas.toast.alreadyDecided': 'Your earlier decision was saved: it is shown now',
   'projects.ideas.toast.decidersOnly': 'Only owners and admins decide',

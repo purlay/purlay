@@ -16,6 +16,7 @@ import {
   type User,
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { languageOf } from './language';
 import { liveItems } from './live-items';
@@ -145,20 +146,27 @@ const tallies = async (
     .$narrowType<{ projectId: string }>()
     .execute();
   // A stage's open work at both levels below it (D-366): an item under it, or under one of its items. One grouped read by the
-  // item at the top of each branch, the item's parent when it is one level down, the parent's parent when it is two.
+  // item at the top of each branch, the item's parent when it is one level down, the parent's parent when it is two; counted by
+  // parent first, so the top is looked up once a parent and not once an item.
   const openUnder = await executor
-    .selectFrom(liveItems('item'))
-    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
-    .select((builder) => [
-      builder.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>().as('topId'),
-      builder.fn.countAll<string>().as('count'),
-    ])
-    .where('item.workspace_id', '=', workspaceId)
-    .$if(projectIds !== undefined, (query) =>
-      query.where('item.project_id', 'in', projectIds ?? []),
+    .selectFrom((from) =>
+      from
+        .selectFrom(liveItems('item'))
+        .select((builder) => ['item.parent_id', builder.fn.countAll<string>().as('items')])
+        .where('item.workspace_id', '=', workspaceId)
+        .$if(projectIds !== undefined, (query) =>
+          query.where('item.project_id', 'in', projectIds ?? []),
+        )
+        .where('item.state', '=', 'open')
+        .where('item.parent_id', 'is not', null)
+        .groupBy('item.parent_id')
+        .as('under'),
     )
-    .where('item.state', '=', 'open')
-    .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
+    .select((builder) => [
+      topOfBranch(builder.ref('under.parent_id').$notNull()).as('topId'),
+      builder.fn.sum<string>('under.items').as('count'),
+    ])
+    .groupBy((builder) => topOfBranch(builder.ref('under.parent_id').$notNull()))
     .execute();
   const openUnderTop = new Map(openUnder.map((row) => [row.topId, Number(row.count)]));
   const firstDue = await executor

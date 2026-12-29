@@ -19,3 +19,10 @@ export const analyzed = async (
 ): Promise<void> => {
   for (const table of tables) await sql`analyze ${sql.table(table)}`.execute(executor);
 };
+
+/** How many rows the statistics say `table` holds: what a statement over it is planned on. */
+export const rowsKnownOf = async (executor: Executor, table: keyof Database): Promise<number> => {
+  const { rows } = await sql<{ rows: number }>`
+    select reltuples::int as rows from pg_class where oid = ${table}::regclass`.execute(executor);
+  return rows[0]?.rows ?? Number.NaN;
+};

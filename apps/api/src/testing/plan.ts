@@ -14,6 +14,9 @@ interface PlanNode {
   readonly 'Index Cond'?: string;
   /** Of one loop, averaged over all of them. */
   readonly 'Rows Removed by Filter'?: number;
+  /** Of a join, the pairs it made and threw away, averaged the same way. */
+  readonly 'Rows Removed by Join Filter'?: number;
+  readonly 'Actual Rows': number;
   /** None for a node the plan holds and the statement never came to. */
   readonly 'Actual Loops': number;
   readonly Plans?: readonly PlanNode[];
@@ -68,6 +71,21 @@ export const stepIsBounded = async (
   if (step === undefined || steps.length > 1) throw new Error(`not one step ${name} in the plan`);
   return step['Node Type'] === 'Limit';
 };
+
+/** The most rows any one node of what `read` asks came to, those it kept and those it threw away, over all its loops. */
+export const mostRowsReadByANode = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+): Promise<number> =>
+  Math.max(
+    ...(await nodesRunBy(db, read)).map(
+      (node) =>
+        (node['Actual Rows'] +
+          (node['Rows Removed by Filter'] ?? 0) +
+          (node['Rows Removed by Join Filter'] ?? 0)) *
+        node['Actual Loops'],
+    ),
+  );
 
 /** An index read for a condition: one of several columns can also be read for the others alone, which is another plan. */
 export interface IndexRead {

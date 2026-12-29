@@ -49,7 +49,7 @@ export const useDeleteItem = (
         (failure) => deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
         () => {
           // Only a focus that has nowhere to be: the toast gives it back to where it came from, the row beside (`toast-round.ts`).
-          void focusAfterClosing(focusItem, [item.id]);
+          void focusAfterClosing(focusItem, [item.id], null);
         },
       );
     };

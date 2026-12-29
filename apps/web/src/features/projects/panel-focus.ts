@@ -52,15 +52,16 @@ let lastClose = 0;
  * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
  * stop. One who has gone on is not steered to another row. Called as the panel closes, while it is still drawn: one opened
  * since (Back) keeps the focus it took, and when that one closes too before this has ended, on a page slow to draw a frame, the
- * focus is that close's to place and this one stops.
+ * focus is that close's to place and this one stops. Whoever asks with no panel closing (an Undo) says `null`: only a focus
+ * that fell to the page is then placed, and a panel that is open keeps its own (#2729).
  */
 export const focusAfterClosing = async (
   focusItem: WorkActions['focusItem'],
   candidates: readonly string[],
+  closing: Element | null = document.querySelector('[data-item-panel]'),
 ): Promise<void> => {
   lastClose += 1;
   const thisClose = lastClose;
-  const closing = document.querySelector('[data-item-panel]');
   /** It is this close's to place, and it fell to the page or is still in the panel that is closing: nothing that stays holds it. */
   const focusLost = (): boolean =>
     thisClose === lastClose && (focusFell() || closing?.contains(document.activeElement) === true);

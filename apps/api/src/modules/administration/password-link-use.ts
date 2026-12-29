@@ -17,17 +17,14 @@ import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
-import { forgetWaitingSteps } from '../auth/authentication-evidence';
 import {
   ADMINISTRATOR_LINK_PREFIX,
   countedTry,
-  forgetAdministratorLinks,
   requireAllowedPassword,
   storedUnder,
   writePassword,
 } from '../auth/chosen-password';
-import { endSessionsOf, holdSessionsOf } from '../auth/person-locks';
-import { TOKEN_PREFIX } from '../auth/password-reset';
+import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
 import { serializeServerAdministrators } from './changes';
 import { passwordChosenLetter } from './password-link-letters';
 import { openAmong, type OpenLink } from './password-link-rules';
@@ -89,30 +86,10 @@ export const consumePasswordLink = async (
   const hash = await hashPassword(input.password);
   const { ended, proven } = await atomicallyOn(database)(async (transaction) => {
     await serializeServerAdministrators(transaction);
-    await holdSessionsOf(transaction, holder.id);
-    // A code handed to the native application is a session not made yet.
-    await transaction
-      .deleteFrom('native_authorizations')
-      .where('user_id', '=', holder.id)
-      .execute();
-    await transaction
-      .selectFrom('users')
-      .select('id')
-      .where('id', '=', holder.id)
-      .forUpdate()
-      .execute();
+    await holdForNewPassword(transaction, holder.id);
     // Everything again, now that nothing of it can change.
     const { account, kept } = await opened(transaction, clock, passwordsOn, identifier);
     const now = clock.now();
-    await forgetAdministratorLinks(transaction, account);
-    // A reset that waits, then every sign-in that waits for its code: found by how their identifiers begin, which the
-    // index answers. The mark that a provider was removed from the account stays (`auth/removed-identity.ts`).
-    await transaction
-      .deleteFrom('verifications')
-      .where('identifier', 'like', `${TOKEN_PREFIX}%`)
-      .where('value', '=', account.id)
-      .execute();
-    await forgetWaitingSteps(transaction, account.id);
     await writePassword(transaction, clock, account.id, hash);
     const emailVerified = account.emailVerified || kept.delivery === 'mailed';
     await transaction
@@ -120,7 +97,7 @@ export const consumePasswordLink = async (
       .set({ email_verified: emailVerified, password_link_used_at: now, updated_at: now })
       .where('id', '=', account.id)
       .execute();
-    const sessions = await endSessionsOf(transaction, account.id);
+    const sessions = await endWhatItOpened(transaction, account);
     await recordServerAudit(transaction, clock, {
       actorUserId: account.id,
       action: 'account.password_set_by_link',

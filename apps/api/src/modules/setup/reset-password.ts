@@ -28,7 +28,7 @@ import type { Executor } from '@purlay/db';
 import { normalisedMailbox, passwordProblem, type PasswordProblem } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { recordServerAudit } from '../audit/server-audit';
-import { holdSessionsOf } from '../auth/person-locks';
+import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
 import { atomicallyOn } from '../../platform/transactions';
 
 export type ResetOutcome =
@@ -63,7 +63,7 @@ export const resetAdministratorPassword = async (
     // Read first for whose sessions to hold, which come before the account (`auth/person-locks.ts`), and again held.
     const found = await administrators.executeTakeFirst();
     if (found === undefined) return { ok: false, reason: 'not-an-administrator' };
-    await holdSessionsOf(transaction, found.id);
+    await holdForNewPassword(transaction, found.id);
     const administrator = await administrators
       .where('id', '=', found.id)
       .forUpdate()
@@ -87,11 +87,7 @@ export const resetAdministratorPassword = async (
         }),
       )
       .execute();
-    const ended = await transaction
-      .deleteFrom('sessions')
-      .where('user_id', '=', administrator.id)
-      .returning('id')
-      .execute();
+    const ended = await endWhatItOpened(transaction, { id: administrator.id, email });
     const secondStep = await transaction
       .deleteFrom('two_factors')
       .where('user_id', '=', administrator.id)

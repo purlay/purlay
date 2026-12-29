@@ -90,8 +90,9 @@ const visibilityWrites = (sources: readonly Source[]): Site[] => {
         sites.push({ site: `${path}#${enclosing(text, match.index)}`, table });
       }
     }
-    // The one statement that ends them all (`person-locks.ts`): whoever asks for it is the one who decides.
-    for (const match of text.matchAll(/\bendSessionsOf\((?!\s*executor: )/g))
+    // The one statement that ends them all (`person-locks.ts`), and the rule of a new password over it
+    // (`new-password.ts`): whoever asks for it is the one who decides.
+    for (const match of text.matchAll(/\b(?:endSessionsOf|endWhatItOpened)\((?!\s*executor: )/g))
       sites.push({ site: `${path}#${enclosing(text, match.index)}`, table: 'sessions' });
     for (const match of text.matchAll(/\brevokeSessionsOnPasswordReset:\s*true\b/g)) {
       sites.push({ site: `${path}#${enclosing(text, match.index)}`, table: 'sessions' });
@@ -128,6 +129,15 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   // The statement itself: each caller is a site of its own here.
   'apps/api/src/modules/auth/person-locks.ts#endSessionsOf': {
     none: 'says which it ended to the caller, who tells their sockets (#2600)',
+  },
+  // What the password before opened: each way of choosing another is a site of its own here.
+  'apps/api/src/modules/auth/new-password.ts#endWhatItOpened': {
+    none: 'says which it ended to the caller, who tells their sockets (#2600)',
+  },
+  // The person's own change, once the library has written it: announced after its transaction (D-179 §3).
+  'apps/api/src/modules/auth/new-password.ts#libraryPassword': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
   // Sign out everywhere.
   'apps/api/src/modules/auth/sessions.ts#revokeAllSessions': {

@@ -92,9 +92,8 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     id: 'reset-password-keeps-the-sessions',
     why: 'a session somebody stole survives the password being taken back',
     file: RESET_PASSWORD,
-    find: "      .deleteFrom('sessions')\n      .where('user_id', '=', administrator.id)",
-    replace:
-      "      .deleteFrom('sessions')\n      .where('user_id', '=', '00000000-0000-0000-0000-000000000000')",
+    find: 'await endWhatItOpened(transaction, { id: administrator.id, email })',
+    replace: '[] as string[]',
     tests: [RESET_TESTS],
   },
   {
@@ -109,7 +108,7 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     id: 'reset-password-locks-the-account-first',
     why: 'the operator’s reset holds the account and waits on the sessions an erasure holds (#2600)',
     file: 'apps/api/src/modules/setup/reset-password.ts',
-    find: '    await holdSessionsOf(transaction, found.id);\n',
+    find: '    await holdForNewPassword(transaction, found.id);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },

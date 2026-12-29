@@ -16,6 +16,9 @@ import { counted, type Count } from './counters';
 export const PASSWORD_LINK_TRIES_PER_CLIENT = 60;
 const TRIES_WINDOW_MS = 15 * 60 * 1000;
 
+/** What a password reset is kept under in `verifications`, before the token's digest (D-363). */
+export const RESET_LINK_PREFIX = 'purlay-password-reset:';
+
 /** What an administrator's link is kept under in `verifications`, before the token's digest (D-503). */
 export const ADMINISTRATOR_LINK_PREFIX = 'purlay-password-link:';
 

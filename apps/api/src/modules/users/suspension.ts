@@ -20,6 +20,7 @@ import { Value } from '@sinclair/typebox/value';
 import { SERVER_ACCOUNTS_MAX, Uuid, type ServerAccount } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
+import { forgetAdministratorLinks } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { recordServerAudit } from '../audit/server-audit';
 import { literalPattern } from '../../platform/like-pattern';
@@ -69,17 +70,25 @@ export const serverAccounts = async (
 const lockAccount = async (
   executor: Transaction,
   userId: string,
-): Promise<{ readonly isServerAdmin: boolean; readonly suspended: boolean }> => {
+): Promise<{
+  readonly email: string;
+  readonly isServerAdmin: boolean;
+  readonly suspended: boolean;
+}> => {
   if (!Value.Check(Uuid, userId)) throw accountNotFound();
   const row = await executor
     .selectFrom('users')
-    .select(['is_server_admin', 'suspended_at'])
+    .select(['email', 'is_server_admin', 'suspended_at'])
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
     .forUpdate()
     .executeTakeFirst();
   if (row === undefined) throw accountNotFound();
-  return { isServerAdmin: row.is_server_admin, suspended: row.suspended_at !== null };
+  return {
+    email: row.email,
+    isServerAdmin: row.is_server_admin,
+    suspended: row.suspended_at !== null,
+  };
 };
 
 /** Suspends the account; returns the sessions it ended, for the caller to close their sockets. */
@@ -104,6 +113,8 @@ export const suspendAccount = async (
     .set({ suspended_at: clock.now() })
     .where('id', '=', userId)
     .execute();
+  // An open link to choose a password would open again once the suspension is lifted (D-503).
+  await forgetAdministratorLinks(executor, { id: userId, email: account.email });
   const ended = await revokeAllSessions(executor, userId);
   await recordServerAudit(executor, clock, {
     actorUserId: admin.userId,

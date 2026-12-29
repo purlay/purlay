@@ -10,18 +10,24 @@ import {
   FORBIDDEN_WORDS_MAX,
   type ChangeForbiddenWordsRequest,
 } from '@purlay/types';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { IconButton } from '../../../ui/icon-button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
+import { useSession } from '../../session/session';
 import { SaveOutcome, SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
 import { failureInPlace } from '../../../data/held-read';
+
+const WORDS_TO_ADD = begunDraft<{ readonly typed: string }>({ keeps: ['typed'] });
+const NONE_TYPED = { typed: '' };
 
 /** What was typed, as separate entries: a comma or a new line parts them, since an entry may be of several words. */
 const entriesOf = (typed: string): string[] => [
@@ -42,7 +48,6 @@ export const ForbiddenWordsCard = ({
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ ok: boolean; words: string } | null>(null);
@@ -79,17 +84,6 @@ export const ForbiddenWordsCard = ({
     }
   };
 
-  const add = async (event: React.SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    const entries = entriesOf(typed);
-    if (entries.length === 0) return;
-    if (entries.some((entry) => entry.length > FORBIDDEN_WORD_LENGTH_MAX)) {
-      setProblem(t('settings.forbiddenWords.invalid', { max: FORBIDDEN_WORD_LENGTH_MAX }));
-      return;
-    }
-    if (await change({ add: entries }, () => t('settings.forbiddenWords.added'))) setTyped('');
-  };
-
   const card = (children: React.ReactNode): React.JSX.Element => (
     <SettingsCard
       title={t('settings.forbiddenWords.title')}
@@ -123,35 +117,14 @@ export const ForbiddenWordsCard = ({
   const full = words.length >= FORBIDDEN_WORDS_MAX;
   return card(
     <>
-      <form
-        className="flex items-start gap-3 px-6 py-5 max-narrow:flex-col max-narrow:items-stretch max-narrow:px-4"
-        onSubmit={(event) => {
-          void add(event);
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <TextField
-            label={t('settings.forbiddenWords.add')}
-            hint={t(full ? 'settings.forbiddenWords.full' : 'settings.forbiddenWords.hint', {
-              max: FORBIDDEN_WORDS_MAX,
-            })}
-            value={typed}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            disabled={full}
-            readOnly={busy}
-            {...(problem === null ? {} : { error: problem })}
-            onChange={(event) => {
-              setTyped(event.currentTarget.value);
-              setProblem(null);
-            }}
-          />
-        </div>
-        <Button type="submit" busy={busy} disabled={full || entriesOf(typed).length === 0}>
-          {t('settings.forbiddenWords.submit')}
-        </Button>
-      </form>
+      <WordsToAdd
+        workspaceId={workspaceId}
+        full={full}
+        busy={busy}
+        problem={problem}
+        onProblem={setProblem}
+        onAdd={(entries) => change({ add: entries }, () => t('settings.forbiddenWords.added'))}
+      />
       {words.length === 0 ? (
         <div className={cardRowClasses}>
           <p className="min-w-0 flex-1 text-body text-ink-muted">
@@ -194,5 +167,86 @@ export const ForbiddenWordsCard = ({
         </ul>
       )}
     </>,
+  );
+};
+
+/** The field that takes several words at once; what was typed and not added is there again (D-520). */
+const WordsToAdd = ({
+  workspaceId,
+  full,
+  busy,
+  problem,
+  onProblem,
+  onAdd,
+}: {
+  readonly workspaceId: string;
+  readonly full: boolean;
+  readonly busy: boolean;
+  readonly problem: string | null;
+  readonly onProblem: (problem: string | null) => void;
+  /** Whether they were added. */
+  readonly onAdd: (entries: string[]) => Promise<boolean>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { user } = useSession();
+  const begun = useBegunDraft(WORDS_TO_ADD, {
+    userId: user.id,
+    about: workspaceId,
+    empty: NONE_TYPED,
+  });
+  const { typed } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+
+  const add = async (event: React.SyntheticEvent): Promise<void> => {
+    event.preventDefault();
+    const entries = entriesOf(typed);
+    if (entries.length === 0) return;
+    if (entries.some((entry) => entry.length > FORBIDDEN_WORD_LENGTH_MAX)) {
+      onProblem(t('settings.forbiddenWords.invalid', { max: FORBIDDEN_WORD_LENGTH_MAX }));
+      return;
+    }
+    const adding = begun.press();
+    if (await onAdd(entries)) adding.made({ next: true });
+  };
+
+  return (
+    <form
+      className="flex items-start gap-3 px-6 py-5 max-narrow:flex-col max-narrow:items-stretch max-narrow:px-4"
+      onSubmit={(event) => {
+        void add(event);
+      }}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <TextField
+          ref={field}
+          label={t('settings.forbiddenWords.add')}
+          hint={t(full ? 'settings.forbiddenWords.full' : 'settings.forbiddenWords.hint', {
+            max: FORBIDDEN_WORDS_MAX,
+          })}
+          value={typed}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          disabled={full}
+          readOnly={busy}
+          {...(problem === null ? {} : { error: problem })}
+          onChange={(event) => {
+            begun.change({ typed: event.currentTarget.value });
+            onProblem(null);
+          }}
+        />
+        <BegunNotice
+          back={begun.back}
+          onClear={() => {
+            begun.clear();
+            onProblem(null);
+            field.current?.focus();
+          }}
+        />
+      </div>
+      <Button type="submit" busy={busy} disabled={full || entriesOf(typed).length === 0}>
+        {t('settings.forbiddenWords.submit')}
+      </Button>
+    </form>
   );
 };

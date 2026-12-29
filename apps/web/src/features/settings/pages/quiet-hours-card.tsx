@@ -5,21 +5,35 @@
  *
  * Off, or on with a start, an end and the days it starts on. An end earlier than the start runs past
  * midnight, and the card says so in words. Saved when Save is pressed; what the server refuses is said.
+ *
+ * Hours chosen and not saved are there again (D-520). No frame tells of a change made elsewhere, so the setting is read anew as
+ * the card opens and once more before a save: what differs is said, and nothing is sent until Save is pressed again.
  */
-import { MINUTES_PER_DAY, type QuietHours } from '@purlay/types';
+import { MINUTES_PER_DAY, type QuietHours, type QuietHoursSetting } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
+import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button, buttonStyle } from '../../../ui/button';
 import { Checkbox } from '../../../ui/checkbox';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useQuietHoursSetting } from '../../shell/quiet-hours';
 import { useWorkspace } from '../../shell/workspace';
-import { SaveOutcome, SettingsCard, SettingsRow, cardBodyClasses } from '../page';
+import { useSession } from '../../session/session';
+import {
+  SaveOutcome,
+  SettingsCard,
+  SettingsRow,
+  cardBodyClasses,
+  cardNoticeClasses,
+} from '../page';
+
+const EDIT_QUIET_HOURS = begunForm<Pick<QuietHoursSetting, 'quietHours'>>(['quietHours']);
 
 /** What a new window starts as: weekday evenings, 19:00 to 09:00. */
 const SUGGESTED: QuietHours = { from: 19 * 60, to: 9 * 60, days: [1, 2, 3, 4, 5] };
@@ -39,29 +53,9 @@ const fromClock = (text: string): number | null => {
 };
 
 export const QuietHoursCard = (): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const api = useApi();
-  const client = useQueryClient();
-  const describe = useDescribeFailure();
+  const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const fromId = useId();
-  const toId = useId();
-  const timeProblemId = useId();
-  const setting = useQuietHoursSetting();
-  // What is being edited; until something is, the card shows what the server keeps.
-  const [draft, setDraft] = useState<QuietHours | null | undefined>(undefined);
-  // What is in each time field as typed, until it is a whole time; a field shows the window otherwise.
-  const [typed, setTyped] = useState<{ readonly from?: string; readonly to?: string }>({});
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<{ ok: boolean; words: string } | null>(null);
-
-  const weekdayFormat = useMemo(
-    () => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
-    [locale],
-  );
-  const dayName = (day: number): string =>
-    // 2023-01-01 was a Sunday: its week names each day in the reader's language.
-    weekdayFormat.format(new Date(Date.UTC(2023, 0, 1 + day)));
+  const setting = useQuietHoursSetting({ anew: true });
 
   const readFailure = setting.isError ? (
     <div className="flex flex-wrap items-center gap-3 px-6 py-5 max-narrow:px-4">
@@ -90,11 +84,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
       </SettingsCard>
     );
   }
-  const { timeZone } = setting.data;
-  const shown = draft === undefined ? setting.data.quietHours : draft;
-  const invalidFrom = shown !== null && typed.from !== undefined && fromClock(typed.from) === null;
-  const invalidTo = shown !== null && typed.to !== undefined && fromClock(typed.to) === null;
-  const invalidTime = invalidFrom || invalidTo;
+  const { timeZone, quietHours } = setting.data;
 
   if (timeZone === null) {
     return (
@@ -112,19 +102,75 @@ export const QuietHoursCard = (): React.JSX.Element => {
     );
   }
 
+  return <QuietHoursForm quietHours={quietHours} timeZone={timeZone} readFailure={readFailure} />;
+};
+
+const QuietHoursForm = ({
+  quietHours,
+  timeZone,
+  readFailure,
+}: {
+  readonly quietHours: QuietHours | null;
+  readonly timeZone: string;
+  readonly readFailure: React.ReactNode;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const api = useApi();
+  const client = useQueryClient();
+  const describe = useDescribeFailure();
+  const { user } = useSession();
+  const fromId = useId();
+  const toId = useId();
+  const timeProblemId = useId();
+  const onBox = useRef<HTMLInputElement>(null);
+  const begun = useBegunForm(EDIT_QUIET_HOURS, {
+    userId: user.id,
+    about: user.id,
+    now: { quietHours },
+  });
+  // What is in each time field as typed, until it is a whole time; a field shows the window otherwise.
+  const [typed, setTyped] = useState<{ readonly from?: string; readonly to?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<{ ok: boolean; words: string } | null>(null);
+
+  const weekdayFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
+    [locale],
+  );
+  const dayName = (day: number): string =>
+    // 2023-01-01 was a Sunday: its week names each day in the reader's language.
+    weekdayFormat.format(new Date(Date.UTC(2023, 0, 1 + day)));
+
+  const shown = begun.values.quietHours;
+  const changed = begun.changes.quietHours !== undefined;
+  const invalidFrom = shown !== null && typed.from !== undefined && fromClock(typed.from) === null;
+  const invalidTo = shown !== null && typed.to !== undefined && fromClock(typed.to) === null;
+  const invalidTime = invalidFrom || invalidTo;
+
   const change = (next: QuietHours | null): void => {
-    setDraft(next);
+    begun.change({ quietHours: next });
     setOutcome(null);
   };
 
   const save = async (): Promise<void> => {
-    if (busy || draft === undefined || invalidTime || shown?.days.length === 0) return;
+    if (busy || !changed || invalidTime || shown?.days.length === 0) return;
     setBusy(true);
     setOutcome(null);
+    const against = begun.press();
     try {
+      const fresh = await client.query({
+        queryKey: keys.quietHours,
+        queryFn: async ({ signal }) => await api.quietHours(signal),
+        staleTime: 0,
+      });
+      const sending = against(fresh);
+      if (sending.unsaid.length > 0) {
+        setOutcome({ ok: false, words: t('begun.notSaved') });
+        return;
+      }
       const kept = await api.setQuietHours({ quietHours: shown });
       client.setQueryData(keys.quietHours, kept);
-      setDraft(undefined);
+      sending.saved(['quietHours'], kept);
       setTyped({});
       setOutcome({ ok: true, words: t('quietHours.saved') });
     } catch (failure) {
@@ -144,7 +190,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
           <Button
             variant="primary"
             busy={busy}
-            disabled={draft === undefined || invalidTime || shown?.days.length === 0}
+            disabled={!changed || invalidTime || shown?.days.length === 0}
             onClick={() => {
               void save();
             }}
@@ -161,6 +207,7 @@ export const QuietHoursCard = (): React.JSX.Element => {
         toggle
       >
         <Checkbox
+          ref={onBox}
           aria-label={t('quietHours.on')}
           checked={shown !== null}
           disabled={busy}
@@ -170,6 +217,17 @@ export const QuietHoursCard = (): React.JSX.Element => {
           }}
         />
       </SettingsRow>
+      <BegunNotice
+        className={cardNoticeClasses}
+        back={begun.back}
+        meanwhile={begun.meanwhile.map(() => t('quietHours.title'))}
+        onClear={() => {
+          begun.clear();
+          setTyped({});
+          setOutcome(null);
+          onBox.current?.focus();
+        }}
+      />
       {shown !== null && (
         <>
           <SettingsRow

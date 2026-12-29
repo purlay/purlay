@@ -4,12 +4,13 @@
  * are: a conversation's heading with the other person's local time and status, their profile beside
  * it, and the picker. Through the real screens over an API the test wrote, at the feed's fixed minute.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { Profile, UpdateProfileRequest } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, type ChannelView } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
@@ -30,6 +31,8 @@ import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 4; turn++) {
@@ -256,14 +259,14 @@ describe('your profile, on its page of Settings', () => {
     view.unmount();
   });
 
-  test('left without saving, what was typed is let go', async () => {
+  test('left without saving, what was typed is there again', async () => {
     const view = await openFrame();
     await person().type(textbox(view, 'Status'), 'Out today');
     await person().click(view.getByRole('link', { name: 'Preferences' }));
     await view.findByRole('heading', { level: 1, name: 'Preferences' });
     await person().click(view.getByRole('link', { name: 'Profile' }));
     await view.findByRole('heading', { level: 1, name: 'Profile' });
-    expect(textbox(view, 'Status').value).toBe('');
+    expect(textbox(view, 'Status').value).toBe('Out today');
     view.unmount();
   });
 

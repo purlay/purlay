@@ -8,15 +8,19 @@
  */
 import { DISPLAY_NAME_MAX, type MeResponse } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { families, keys } from '../../../data/keys';
+import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { useSession } from '../../session/session';
-import { SaveOutcome, SettingsTextRow } from '../page';
+import { SaveOutcome, SettingsTextRow, cardNoticeClasses } from '../page';
+
+const EDIT_NAME = begunForm<{ readonly name: string }>(['name']);
 
 export const NameRow = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -24,26 +28,28 @@ export const NameRow = (): React.JSX.Element => {
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const { user } = useSession();
-  const [typed, setTyped] = useState<string | null>(null);
+  const saved = { name: user.displayName };
+  const begun = useBegunForm(EDIT_NAME, { userId: user.id, about: user.id, now: saved });
+  const field = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; words: string } | null>(null);
 
-  const shown = typed ?? user.displayName;
-  const wanted = shown.trim();
-  const changed = typed !== null && wanted !== '' && wanted !== user.displayName;
+  const wanted = begun.values.name.trim();
+  const changed = wanted !== '' && wanted !== user.displayName;
 
   const save = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
     setOutcome(null);
+    const sending = begun.press()(saved);
     try {
       await api.updateProfile({ displayName: wanted });
       client.setQueryData<MeResponse>(keys.me, (me) =>
         me === undefined ? me : { ...me, user: { ...me.user, displayName: wanted } },
       );
-      setTyped(null);
+      sending.saved(['name'], { name: wanted });
       setOutcome({ ok: true, words: t('profile.saved') });
       void client.invalidateQueries({ queryKey: families.members });
     } catch (failure) {
@@ -64,16 +70,27 @@ export const NameRow = (): React.JSX.Element => {
       }}
     >
       <SettingsTextRow
+        ref={field}
         readOnly={busy}
         label={t('profile.nameLabel')}
         hint={t('profile.nameHint')}
-        value={shown}
+        value={begun.values.name}
         maxLength={DISPLAY_NAME_MAX}
         autoComplete="name"
         {...(problem === null ? {} : { error: problem })}
         onChange={(event) => {
-          setTyped(event.target.value);
+          begun.change({ name: event.target.value });
           setOutcome(null);
+        }}
+      />
+      <BegunNotice
+        className={cardNoticeClasses}
+        back={begun.back}
+        meanwhile={begun.meanwhile.map(() => t('profile.nameLabel'))}
+        onClear={() => {
+          begun.clear();
+          setProblem(null);
+          field.current?.focus();
         }}
       />
       <div className="flex items-center justify-end gap-3 px-6 pb-5 max-narrow:px-4">

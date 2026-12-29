@@ -64,6 +64,7 @@ import { GitHubEventCard } from '../../content/github-event';
 import { GitHubCards } from '../../content/github-cards';
 import { WebLinkCards } from '../../content/web-link-cards';
 import { MessageCards } from '../../content/message-cards';
+import { failureInPlace } from '../../../data/held-read';
 
 /** How many new messages a channel shows at once: enough to catch up, few enough to scan. */
 export const UNREADS_PAGE = CATCH_UP_PAGE;
@@ -472,7 +473,7 @@ export const UnreadsScreen = (): React.JSX.Element => {
     <ListPage title={t('unreads.title')}>
       {channels.isPending ? (
         <ListSkeleton label={t('unreads.loading')} />
-      ) : channels.isError ? (
+      ) : failureInPlace(channels) ? (
         <ErrorState
           framed
           title={t('unreads.failed')}

@@ -32,6 +32,7 @@ import { guestExpiryFields, guestExpiryInstant } from './guest-expiry';
 import { MadeLink } from './invitations';
 import { SettingsCard } from './page';
 import { inviteLink } from '../invitations/pending';
+import { failureInPlace } from '../../data/held-read';
 
 const defaultEnd = (): { readonly day: string; readonly time: string } => {
   const end = new Date(systemClock.now());
@@ -162,7 +163,7 @@ const GuestInvitationControls = ({
   return (
     <SettingsCard title={t('guestInvite.title')} description={t('guestInvite.description')}>
       <div className="flex min-w-0 flex-col gap-4 px-6 py-5 max-narrow:px-4">
-        {availability.isError ? (
+        {failureInPlace(availability) ? (
           <div
             role="alert"
             className="flex flex-wrap items-center gap-3 text-label text-danger-text"
@@ -266,7 +267,7 @@ const GuestInvitationControls = ({
                 <p className="text-caption text-ink-muted">
                   {t('guestInvite.chooseChannels', { count: GUEST_CHANNELS_MAX })}
                 </p>
-                {channels.isError ? (
+                {failureInPlace(channels) ? (
                   <div role="alert" className="flex flex-wrap gap-3 text-label text-danger-text">
                     <p>{t('guests.channelsFailed')}</p>
                     <Button

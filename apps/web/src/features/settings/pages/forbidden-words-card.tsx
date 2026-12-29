@@ -21,6 +21,7 @@ import { IconButton } from '../../../ui/icon-button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
 import { SaveOutcome, SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 /** What was typed, as separate entries: a comma or a new line parts them, since an entry may be of several words. */
 const entriesOf = (typed: string): string[] => [
@@ -99,7 +100,7 @@ export const ForbiddenWordsCard = ({
     </SettingsCard>
   );
 
-  if (list.isError)
+  if (failureInPlace(list))
     return card(
       <div className={cardRowClasses}>
         <p className="min-w-0 flex-1 text-body text-ink-muted">{describe(list.error)}</p>

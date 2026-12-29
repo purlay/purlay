@@ -46,6 +46,7 @@ import { OfflineLine } from './offline-line';
 import { SecondStepForm } from './second-step-form';
 import { playSignInMoment } from './sign-in-moment';
 import { useReadIdentity } from './use-identity';
+import { failureInPlace } from '../../data/held-read';
 
 // `<token>`, then `.<invitation>` if one rode along, then `~<challenge>~<state>` if the native application
 // asked (D-191). The pair is written by the server with the contract's patterns and read with the same.
@@ -222,7 +223,7 @@ export const EmailSignInScreen = (): React.JSX.Element => {
         : 'code'
       : link === null || notFound(preview.error) || notFound(failed)
         ? 'gone'
-        : preview.isError
+        : failureInPlace(preview)
           ? 'failed'
           : preview.data === undefined
             ? 'reading'

@@ -12,6 +12,7 @@ import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { SettingsCard, SettingsPage, SettingsRow, cardRowClasses } from '../../settings/page';
 import { useBlocking } from '../profile/block-person';
+import { failureInPlace } from '../../../data/held-read';
 
 export const BlockedPage = (): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -55,7 +56,7 @@ export const BlockedPage = (): React.JSX.Element => {
               );
             })
           )
-        ) : blocks.isError ? (
+        ) : failureInPlace(blocks) ? (
           <div className={cardRowClasses}>
             <p role="alert" className="min-w-0 flex-1 text-body text-ink-muted">
               {describe(blocks.error)}

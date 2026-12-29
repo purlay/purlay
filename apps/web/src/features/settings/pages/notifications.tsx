@@ -43,6 +43,7 @@ import { MissedMailCard } from './missed-mail-card';
 import { QuietHoursCard } from './quiet-hours-card';
 import { AlertDeliveryCard } from './alert-delivery-card';
 import { compareText } from '../../../lib/collation';
+import { failureInPlace } from '../../../data/held-read';
 
 const LEVELS: readonly NotificationLevel[] = ['all', 'mentions', 'none'];
 const INTERRUPTS = [
@@ -215,7 +216,7 @@ const ChannelLevels = (): React.JSX.Element => {
       title={t('settings.notifications.channels')}
       description={t('settings.notifications.channelsHint')}
     >
-      {channels.isError ? (
+      {failureInPlace(channels) ? (
         <div className={cardRowClasses}>
           <p className="min-w-0 flex-1 text-body text-ink-muted">{describe(channels.error)}</p>
           <Button

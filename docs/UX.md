@@ -2399,7 +2399,9 @@ reads are asked for as its route is matched, so a cold load usually draws the pr
 the places the overview's row already says it has (D-447). An error says
 what failed, in the words of whose failure it was (the server's *on our side*, the connection's only when the request did not
 reach the server), with **Retry**: the primary unless the surface already shows one, then the secondary (D-441); a failed
-request names its *Request ID*. Empty is said once with its one action.
+request names its *Request ID*. An error takes the place of content only where nothing is held or the answer refuses the right
+to it: what a later read could not bring, on the network or the server, stays and is read again (D-515). Empty is said once
+with its one action.
 
 **Keyboard.** One Tab stop for each list (the rail, the sidebar, the views bar, the List, the Board's columns); the single keys are
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.

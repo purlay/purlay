@@ -30,6 +30,7 @@ import { joinableChannels } from '../../../lib/channel-lists';
 import { GlyphEmptyState } from '../../../ui/states';
 import { useMayCreateChannel } from './may-create-channel';
 import { SectionError, SectionLoading } from './section-state';
+import { failureInPlace } from '../../../data/held-read';
 
 const NothingToJoin = ({
   channels,
@@ -132,7 +133,7 @@ export const BrowseChannelsDialog = ({
     >
       {channels.isPending ? (
         <SectionLoading flush label={t('browse.loading')} />
-      ) : channels.isError ? (
+      ) : failureInPlace(channels) || channels.data === undefined ? (
         <SectionError
           flush
           title={t('browse.error.title')}

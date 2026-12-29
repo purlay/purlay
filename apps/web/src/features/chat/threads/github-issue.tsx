@@ -34,6 +34,7 @@ import { GitHubLinkDialog } from './github-link';
 import { leave } from '../../sign-in/leave';
 import { useWorkspace } from '../../shell/workspace';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
+import { failureInPlace } from '../../../data/held-read';
 
 /** The first line of the question, cut to what a title may be. */
 const titleOf = (content: string): string =>
@@ -297,7 +298,7 @@ const GitHubIssueDialog = ({
           </div>
           {result.kind === 'failed' && <Note tone="warn">{result.words}</Note>}
         </div>
-      ) : repositories.isError ? (
+      ) : failureInPlace(repositories) ? (
         <div className="flex flex-col gap-3">
           <Note tone="warn">{`${t('githubIssue.repository.failed')} ${describe(repositories.error)}`}</Note>
           <div>

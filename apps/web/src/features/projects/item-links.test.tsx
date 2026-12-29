@@ -83,6 +83,28 @@ const section = async (world: Awaited<ReturnType<typeof open>>): Promise<HTMLEle
 };
 
 describe('Dependencies in the panel', () => {
+  test.each([
+    [503, 'DATABASE_UNAVAILABLE', true],
+    [403, 'FORBIDDEN', false],
+  ] as const)('a later read answered %i %s keeps the links: %p', async (status, code, kept) => {
+    let failing = false;
+    const world = await open({
+      path: `?item=${RAF}`,
+      over: {
+        itemLinks: () =>
+          failing ? Promise.reject(new ApiError(status, code, 'x')) : Promise.resolve(LINKS),
+      },
+    });
+    const region = await section(world);
+    await waitFor(() => {
+      expect(region.textContent).toContain('Tedarikçi onayı');
+    });
+    failing = true;
+    await act(() => world.view.world.client.refetchQueries());
+    await settle();
+    expect(region.textContent.includes('Tedarikçi onayı')).toBe(kept);
+  });
+
   test('lists what blocks it, what it blocks and what it is related to, another project’s item named with its project', async () => {
     const world = await open({
       path: `?item=${RAF}`,

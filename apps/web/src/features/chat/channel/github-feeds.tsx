@@ -29,6 +29,7 @@ import { TextField } from '../../../ui/text-field';
 import { useCopier } from '../../content/content-ports';
 import { Checkbox } from '../../../ui/checkbox';
 import { IntegrationCard } from './integration-card';
+import { failureInPlace } from '../../../data/held-read';
 
 /** `CreateGitHubFeedRequest`'s rule, so the common slip is answered before a round trip. */
 const REPOSITORY = new RegExp(GITHUB_REPOSITORY_PATTERN);
@@ -299,7 +300,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
 
   return (
     <IntegrationCard glyph="github" title={t('feeds.title')} body={t('feeds.body')}>
-      {feeds.isError ? (
+      {failureInPlace(feeds) ? (
         <div className="flex items-center gap-3">
           <p className="text-body text-ink-muted">{describe(feeds.error)}</p>
           <Button

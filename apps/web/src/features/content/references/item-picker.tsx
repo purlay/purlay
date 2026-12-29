@@ -37,6 +37,7 @@ import { useWorkspaceIfAny } from '../../shell/workspace';
 import { SuggestionPopover } from '../editing/suggestion-popover';
 import { lookOf, statusWords } from './reference-look';
 import type { ReferenceTrigger } from './reference-trigger';
+import { failureInPlace } from '../../../data/held-read';
 
 /** How long the picker waits after the last key before it asks. */
 export const PICKER_DEBOUNCE_MS = 120;
@@ -180,7 +181,7 @@ const useCandidates = (
     void answer.refetch();
   };
   if (query === null) return { view: null, retry };
-  if (answer.data !== undefined && !answer.isError)
+  if (answer.data !== undefined && !failureInPlace(answer))
     return {
       view: {
         kind: 'ready',
@@ -190,7 +191,7 @@ const useCandidates = (
       },
       retry,
     };
-  return { view: answer.isError ? { kind: 'error' } : { kind: 'loading' }, retry };
+  return { view: failureInPlace(answer) ? { kind: 'error' } : { kind: 'loading' }, retry };
 };
 
 const ROW =

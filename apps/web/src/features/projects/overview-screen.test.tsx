@@ -12,6 +12,7 @@ import type {
   ProjectOverview,
   WorkItem,
 } from '@purlay/types';
+import { ApiError } from '../../data/errors';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -812,6 +813,44 @@ describe('an item a link opened on the Overview', () => {
     expect(
       within(view.getByRole('main')).queryByRole('region', { name: /Opened item/ }),
     ).toBeNull();
+  });
+
+  /** The item opened and read once, then read again and answered `failure`. */
+  const readAgain = async (failure: ApiError): Promise<HTMLElement> => {
+    let failing = false;
+    const view = await visit(
+      `/w/acme/projects?item=${ITEM}`,
+      serving({
+        workItem: () => (failing ? Promise.reject(failure) : Promise.resolve(anItem(id(3)))),
+      }),
+    );
+    await settle();
+    expect(openedItem(view).textContent).toContain('Depo B sayım listesi');
+    failing = true;
+    await act(() => view.world.client.refetchQueries({ queryKey: ['work-items'] }));
+    await settle();
+    return openedItem(view);
+  };
+
+  test.each([
+    [0, 'NETWORK'],
+    [429, 'RATE_LIMITED'],
+    [503, 'DATABASE_UNAVAILABLE'],
+    [504, 'REQUEST_TIMEOUT'],
+  ] as const)('a later read answered %i %s leaves it where it is', async (status, code) => {
+    const section = await readAgain(new ApiError(status, code, 'x'));
+    expect(section.textContent).toContain('Depo B sayım listesi');
+    expect(within(section).queryByRole('alert')).toBeNull();
+  });
+
+  test.each([
+    [401, 'UNAUTHENTICATED'],
+    [403, 'FORBIDDEN'],
+    [404, 'WORK_ITEM_NOT_FOUND'],
+    [410, 'MALFORMED'],
+  ] as const)('a later read refused with %i %s takes it away', async (status, code) => {
+    const section = await readAgain(new ApiError(status, code, 'x'));
+    expect(section.textContent).not.toContain('Depo B sayım listesi');
   });
 
   test('with no project in use, a project the find opened is still said, above the empty state', async () => {

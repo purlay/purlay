@@ -16,6 +16,7 @@ import { Button } from '../../../ui/button';
 import { Checkbox } from '../../../ui/checkbox';
 import { useToast } from '../../../ui/toast';
 import { SettingsCard, SettingsRow, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 export const MissedMailCard = (): React.JSX.Element | null => {
   const { t } = useI18n();
@@ -30,7 +31,7 @@ export const MissedMailCard = (): React.JSX.Element | null => {
     queryKey: keys.missedMail,
     queryFn: async ({ signal }) => await api.missedMail(signal),
   });
-  if (setting.isError) {
+  if (failureInPlace(setting)) {
     // Not known whether it can be offered: said, with the way to ask again, rather than silently not drawn.
     return (
       <SettingsCard title={t('missedMail.title')} description={t('missedMail.description')}>

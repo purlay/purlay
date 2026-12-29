@@ -19,6 +19,7 @@ import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
 import { useSession } from '../../session/session';
+import { failureInPlace } from '../../../data/held-read';
 
 type Asked = 'adding' | 'added' | { readonly failed: string };
 
@@ -68,7 +69,7 @@ export const AddPeopleDialog = ({
 
   const body = ((): React.ReactNode => {
     if (members.isPending) return <p className="text-body text-ink-muted">{t('people.loading')}</p>;
-    if (members.isError) {
+    if (failureInPlace(members) || members.data === undefined) {
       return (
         <div role="alert" className="flex items-center gap-2 text-body text-danger-text">
           {`${t('people.failed')} ${describe(members.error)}`}

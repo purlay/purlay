@@ -15,6 +15,7 @@ import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { Checkbox } from '../../../ui/checkbox';
 import { useContentPorts } from '../../content/content-ports';
+import { failureInPlace } from '../../../data/held-read';
 
 const events: readonly WebhookEventType[] = [
   'message.created',
@@ -39,7 +40,7 @@ const Attempts = ({
     queryFn: async ({ signal }) => await api.webhookAttempts(channelId, hookId, deliveryId, signal),
   });
   if (query.isPending) return <p role="status">{t('common.loading')}</p>;
-  if (query.isError)
+  if (failureInPlace(query) || query.data === undefined)
     return (
       <div>
         <p role="alert">{describe(query.error)}</p>
@@ -106,7 +107,7 @@ const Deliveries = ({
       <h4 className="text-label font-semibold">{t('outHooks.deliveries')}</h4>
       {query.isPending ? (
         <p role="status">{t('common.loading')}</p>
-      ) : query.isError ? (
+      ) : failureInPlace(query) || query.data === undefined ? (
         <div>
           <p role="alert">{describe(query.error)}</p>
           <Button

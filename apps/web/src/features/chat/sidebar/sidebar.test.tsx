@@ -178,6 +178,27 @@ describe('the channels section', () => {
     expect(links(view, 'Channels')).toEqual(['api', 'deploys', 'incidents']);
   });
 
+  test.each([
+    [503, 'DATABASE_UNAVAILABLE', true],
+    [403, 'FORBIDDEN', false],
+  ] as const)('a later read answered %i %s keeps the rows: %p', async (status, code, kept) => {
+    let failing = false;
+    const view = await open(
+      aSignedInApi({
+        channels: () =>
+          failing
+            ? Promise.reject(new ApiError(status, code, 'x'))
+            : Promise.resolve(someChannels()),
+      }),
+      '/w/acme/questions',
+    );
+    failing = true;
+    await act(() => view.world.client.refetchQueries({ queryKey: keys.channels(IDS.workspace) }));
+    await settle();
+    expect(view.queryAllByText('Couldn’t load channels').length === 0).toBe(kept);
+    expect(view.queryAllByText('deploys').length > 0).toBe(kept);
+  });
+
   test('in no channel at all, the section says what to do next, and offers it', async () => {
     const view = await open(
       aSignedInApi({ channels: () => Promise.resolve([]) }),

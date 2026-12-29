@@ -36,6 +36,7 @@ import { GitHubStep } from './steps/github-step';
 import { InviteStep } from './steps/invite-step';
 import type { StepProps } from './steps/props';
 import { WorkspaceStep } from './steps/workspace-step';
+import { failureInPlace } from '../../data/held-read';
 
 const Stepper = ({
   current,
@@ -217,7 +218,7 @@ export const SetupScreen = ({ client }: { readonly client?: SetupClient }): Reac
   }
   // Not the wizard: a sentence and the way on, in the card every other door's notice stands in (`sign-in/door-card`),
   // not a wizard-wide frame with nothing beside it.
-  if (status.isError) {
+  if (failureInPlace(status) || status.data === undefined) {
     return (
       <DoorNotice
         glyph="failed"

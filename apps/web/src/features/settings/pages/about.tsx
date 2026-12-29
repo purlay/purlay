@@ -22,6 +22,7 @@ import { ReleaseNotesDialog } from '../../about/release-notes-dialog';
 import { useReleaseNotes } from '../../about/release-notes-source';
 import { SettingsCard, SettingsPage, SettingsRow, cardPlainClasses } from '../page';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
+import { failureInPlace } from '../../../data/held-read';
 
 /** Three numbers, as a version is written; anything else cannot be compared. */
 const partsOf = (version: string): readonly number[] | null => {
@@ -93,7 +94,7 @@ export const AboutPage = (): React.JSX.Element => {
   const [reading, setReading] = useState(false);
 
   const versions = ((): React.JSX.Element => {
-    if (release.isError) {
+    if (failureInPlace(release)) {
       return (
         // Inset as the card's rows are, so the failure does not touch the card's edge.
         <div className="px-6 max-narrow:px-4">

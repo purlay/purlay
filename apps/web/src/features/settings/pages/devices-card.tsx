@@ -25,6 +25,7 @@ import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
 import { SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
+import { failureInPlace } from '../../../data/held-read';
 
 export const DevicesCard = (): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -70,7 +71,7 @@ export const DevicesCard = (): React.JSX.Element => {
       title={t('settings.devices.title')}
       description={t('settings.devices.description')}
     >
-      {sessions.isError ? (
+      {failureInPlace(sessions) ? (
         <div className={cardRowClasses}>
           <p className="min-w-0 flex-1 text-body text-ink-muted">
             {t('settings.devices.failed')} {describe(sessions.error)}

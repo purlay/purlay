@@ -31,6 +31,7 @@ export const readAdmittedSessions = async (
   },
 ): Promise<ReadonlySet<string>> => {
   const { workspaceId } = input;
+  // A second safeguard, as is each `userId` compared below: who asks is expected to have left these out.
   const sessions = input.sessions.filter(
     (one) => one.companyWorkspaceId === undefined || one.companyWorkspaceId === workspaceId,
   );

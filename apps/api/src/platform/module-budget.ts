@@ -103,7 +103,7 @@ const FRAME_DELIVERY = 'frame delivery';
  * The longest a delivery waits for a connection, and the longest its statement runs: an answer about access older than this
  * is worth less than the socket closed and read again.
  */
-const FRAME_DELIVERY_MS = 3_000;
+export const FRAME_DELIVERY_MS = 3_000;
 
 /**
  * Makes `work` the delivery of a frame, whoever's request published it. A frame is asked about after its publisher's answer,

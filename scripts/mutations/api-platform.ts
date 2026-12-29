@@ -51,6 +51,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
   },
   {
+    id: 'admission-asked-together-keeps-an-ended-company-session',
+    why: 'a company session that has run out still hears the workspace',
+    file: 'apps/api/src/platform/workspace-admission.ts',
+    find: '            .where(sql<boolean>`sessions.expires_at > statement_timestamp()`)\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
+  },
+  {
     id: 'after-answer-failure-quotes-the-address',
     why: 'a failure after an answer writes the driver’s words, and the address in them, to the log',
     file: 'apps/api/src/platform/after-answer.ts',

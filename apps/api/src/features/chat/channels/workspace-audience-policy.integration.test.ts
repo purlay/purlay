@@ -366,6 +366,13 @@ describe('integration: who may have a project’s frame under a sign-in policy',
     expect(await bothWays({ company: company.companySession }, workspaceId)).toEqual([]);
   });
 
+  test('a company session that has ended is told nothing where no policy asks', async () => {
+    const company = await signInCompanyNative(db);
+    const workspaceId = company.fixture.member.context.workspaceId;
+    await setSession(company.companySession, { expires_at: ago(1_000) });
+    expect(await bothWays({ company: company.companySession }, workspaceId)).toEqual([]);
+  });
+
   test('asks as many statements for forty sessions as for three', async () => {
     const workspaceId = await aWorkspace();
     await enforce(workspaceId);

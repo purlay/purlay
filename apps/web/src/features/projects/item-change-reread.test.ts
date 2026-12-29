@@ -116,7 +116,7 @@ const aScreen = (): Screen => {
     titles,
     reads: (): number => reads,
     told: (): void => {
-      projectChanged(client, WORKSPACE, PROJECT);
+      projectChanged(client, WORKSPACE, PROJECT, 'values');
     },
     /** Every read on its way answers. */
     answerReads: async (): Promise<void> => {

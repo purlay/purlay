@@ -2,9 +2,16 @@
  * What a person's own send does between the keystroke and the acknowledgement, and what
  * every frame means to the cache — against a socket and timers driven by hand.
  */
+import { PROJECT_SPREAD_MS } from './project-reads';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { getEventListeners } from 'node:events';
-import { QueryCache, QueryClient, QueryObserver, type InfiniteData } from '@tanstack/react-query';
+import {
+  QueryCache,
+  QueryClient,
+  QueryObserver,
+  type InfiniteData,
+  focusManager,
+} from '@tanstack/react-query';
 import {
   CLOSE_CODES,
   CHECK_SESSION_AFTER_FAILURES,
@@ -4995,16 +5002,21 @@ describe('a project changed on another screen (D-514)', () => {
     w.client.getQueryState(key)?.isInvalidated;
   const changed = frame({
     event: 'PROJECT_CHANGED',
-    data: { workspaceId: WS, projectId: PROJECT },
+    data: { workspaceId: WS, projectId: PROJECT, what: 'values' },
     ts: T0,
   });
+  /** The frame heard and its wait passed: the world's chance is a half. */
+  const told = (w: World): void => {
+    w.deliver(changed);
+    w.timers.advance(PROJECT_SPREAD_MS / 2);
+  };
 
   test('the project told of is read again, the items and the project itself, and no other', () => {
     const w = world();
     w.engine.start();
     w.open();
     seed(w);
-    w.deliver(changed);
+    told(w);
     for (const key of HERE) expect(stale(w, key)).toBe(true);
     for (const key of BESIDE) expect(stale(w, key)).toBe(false);
   });
@@ -5013,7 +5025,7 @@ describe('a project changed on another screen (D-514)', () => {
     const w = world();
     w.engine.start();
     w.open();
-    w.deliver(changed);
+    told(w);
     for (const key of HERE) expect(w.client.getQueryState(key)).toBeUndefined();
   });
 
@@ -5032,7 +5044,7 @@ describe('a project changed on another screen (D-514)', () => {
     };
     const watched = new QueryObserver(w.client, { queryKey: key, queryFn });
     const stop = watched.subscribe(() => undefined);
-    w.deliver(changed);
+    told(w);
     expect(asked).toBe(1);
     answer('before the change');
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
@@ -5045,6 +5057,7 @@ describe('a project changed on another screen (D-514)', () => {
     seed(w);
     w.engine.start();
     w.open();
+    w.timers.advance(PROJECT_SPREAD_MS / 2);
     for (const key of [...HERE, keys.projectSnapshot(IDS.browse, PROJECT)])
       expect(stale(w, key)).toBe(true);
     seed(w);
@@ -5053,6 +5066,39 @@ describe('a project changed on another screen (D-514)', () => {
       w.timers.advance(100);
     for (const key of HERE) expect(stale(w, key)).toBe(false);
     w.open();
+    w.timers.advance(PROJECT_SPREAD_MS / 2);
     for (const key of HERE) expect(stale(w, key)).toBe(true);
+  });
+
+  test('is read after a wait, once for all that was told meanwhile', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    w.deliver(changed);
+    w.deliver(changed);
+    w.timers.advance(PROJECT_SPREAD_MS / 2 - 1);
+    expect(stale(w, HERE[0])).toBe(false);
+    w.timers.advance(1);
+    expect(stale(w, HERE[0])).toBe(true);
+    w.engine.stop();
+  });
+
+  test('by a tab out of sight when it is seen, and by a stopped engine never', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    focusManager.setFocused(false);
+    told(w);
+    expect(stale(w, HERE[0])).toBe(false);
+    focusManager.setFocused(true);
+    expect(stale(w, HERE[0])).toBe(true);
+    seed(w);
+    w.deliver(changed);
+    w.engine.stop();
+    w.timers.advance(PROJECT_SPREAD_MS);
+    expect(stale(w, HERE[0])).toBe(false);
+    focusManager.setFocused(undefined);
   });
 });

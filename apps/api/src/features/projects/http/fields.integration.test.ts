@@ -653,6 +653,55 @@ describe('integration: a project’s fields (D-457)', () => {
     });
   });
 
+  test('the fields are read alone as the snapshot carries them, and refused as the snapshot is: a guest let in, a guest not, an ended access, another workspace', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await made(world, { name: 'Aşama', kind: 'select', options: [] });
+      const both = async (
+        who: SignedInUser,
+        workspace = world.workspace,
+        project = world.project,
+      ): Promise<{ alone: Answer; whole: Answer }> => ({
+        alone: await world.call('GET', fieldsOf(world, project, workspace), who),
+        whole: await world.call(
+          'GET',
+          `/api/workspaces/${workspace}/projects/${project.id}/items`,
+          who,
+        ),
+      });
+      const refusedAlike = async (
+        answers: Promise<{ alone: Answer; whole: Answer }>,
+        status: number,
+      ): Promise<void> => {
+        const { alone, whole } = await answers;
+        expect(outcome(alone)).toEqual(outcome(whole));
+        expect(alone.status).toBe(status);
+        expect(JSON.stringify(alone.body)).not.toContain('Aşama');
+      };
+      for (const who of [world.mel, world.gul]) {
+        const { alone, whole } = await both(who);
+        expect(alone.status).toBe(200);
+        expect(alone.body).toEqual({
+          projectId: world.project.id,
+          fields: (whole.body as ProjectSnapshot).fields ?? [],
+        });
+      }
+      // Another workspace's person at this workspace, and this project asked for in theirs.
+      await refusedAlike(both(world.stranger), 404);
+      await refusedAlike(both(world.stranger, world.elsewhere.workspace), 404);
+      const guest = db
+        .updateTable('workspace_members')
+        .where('workspace_id', '=', world.workspace)
+        .where('user_id', '=', world.gul.userId);
+      // A guest who is let into no module of projects.
+      await guest.set({ guest_modules: ['chat'] }).execute();
+      await refusedAlike(both(world.gul), 404);
+      // A guest whose access has ended.
+      await guest.set({ guest_modules: ['projects'], guest_expires_at: new Date(1) }).execute();
+      await refusedAlike(both(world.gul), 404);
+    });
+  });
+
   test('who may do what: the project’s lead, an owner or an admin; a member and a guest nothing; another workspace finds nothing', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

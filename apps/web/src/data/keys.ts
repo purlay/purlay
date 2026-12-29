@@ -193,6 +193,9 @@ export const keys = {
   /** One project's items in the compact shape, with its fields (D-366): in the items' family, as the project itself. */
   projectSnapshot: (workspaceId: string, projectId: string) =>
     ['work-items', workspaceId, 'snapshot', projectId] as const,
+  /** A project's fields' definitions alone, read when only they moved (D-514). */
+  projectFields: (workspaceId: string, projectId: string) =>
+    ['work-items', workspaceId, 'fields', projectId] as const,
   /** One project with its types and statuses. */
   project: (workspaceId: string, projectId: string) =>
     ['work-items', workspaceId, 'project', projectId] as const,

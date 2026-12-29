@@ -3,13 +3,14 @@
  * of them shows (D-457 point 7): pure, so each rule is read here on its own.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectField, SnapshotItem } from '@purlay/types';
+import type { ProjectField, ProjectSnapshot, SnapshotItem } from '@purlay/types';
 import {
   compactOf,
   inputOf,
   isValueField,
   placeOfValueField,
   rowValuesOf,
+  underFields,
   valueField,
   valuesChanged,
   valuesMissing,
@@ -115,5 +116,29 @@ describe('what a change of one field shows', () => {
     expect(valuesMissing(held, { '0': 1 })).toEqual([]);
     expect(valuesMissing(held, { '0': 0, '1': null })).toEqual(['0']);
     expect(valuesMissing(held, { '1': 'x' })).toEqual(['1']);
+  });
+});
+
+describe('a snapshot under its fields as they now stand (D-514)', () => {
+  const held = {
+    fields: [STAGE, NOTE],
+    items: [row({ '0': 1, '1': 'bir' }), row()],
+  } as unknown as ProjectSnapshot;
+
+  test('each value follows its field and its option to their new places', () => {
+    const reordered: ProjectField = { ...STAGE, options: [...STAGE.options].reverse() };
+    const next = underFields(held, [NOTE, reordered]);
+    expect(next.items[0]?.values).toEqual({ '0': 'bir', '1': 0 });
+    expect(next.items[1]).toBe(held.items[1]);
+  });
+
+  test('a field renamed or one more made leaves the rows as they are', () => {
+    const next = underFields(held, [{ ...STAGE, name: 'Evre' }, NOTE, TAGS]);
+    expect(next.items).toBe(held.items);
+    expect(next.fields?.[0]?.name).toBe('Evre');
+  });
+
+  test('a value of a field no longer there is left out', () => {
+    expect(underFields(held, [NOTE]).items[0]?.values).toEqual({ '0': 'bir' });
   });
 });

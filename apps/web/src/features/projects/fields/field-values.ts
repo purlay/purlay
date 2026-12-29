@@ -8,6 +8,7 @@ import type {
   FieldValue,
   FieldValueInput,
   ProjectField,
+  ProjectSnapshot,
   SnapshotFieldValue,
   SnapshotItem,
 } from '@purlay/types';
@@ -76,6 +77,48 @@ export const rowValuesOf = (
     else values[placeKey(place)] = compact;
   }
   return { values, unknown };
+};
+
+/** One row's values under `fields`, read from `held`'s places by the ids; the row itself where no value moves. */
+const rowUnder = (
+  row: SnapshotItem,
+  held: readonly ProjectField[],
+  fields: readonly ProjectField[],
+  places: ReadonlyMap<string, number>,
+): SnapshotItem => {
+  if (row.values === undefined) return row;
+  const values: Record<string, SnapshotFieldValue> = {};
+  let same = true;
+  for (const [key, compact] of Object.entries(row.values)) {
+    const old = held[Number(key)];
+    const place = old === undefined ? undefined : places.get(old.id);
+    const field = place === undefined ? undefined : fields[place];
+    const value = old === undefined ? null : inputOf(old, compact);
+    const kept =
+      value === null || value === false || field === undefined ? null : compactOf(field, value);
+    const at = place === undefined ? key : placeKey(place);
+    if (kept !== null) values[at] = kept;
+    same &&= at === key && kept !== null && sameValue(kept, compact);
+  }
+  return same ? row : withRowValues(row, values);
+};
+
+/**
+ * A snapshot under its fields as they now stand (D-514): every value found by its field's and its option's id and kept at
+ * their new places, one of a field or an option no longer there left out. The server has changed no item's value.
+ */
+export const underFields = (
+  snapshot: ProjectSnapshot,
+  fields: readonly ProjectField[],
+): ProjectSnapshot => {
+  const held = snapshot.fields ?? [];
+  const places = new Map(fields.map((field, at) => [field.id, at] as const));
+  const items = snapshot.items.map((row) => rowUnder(row, held, fields, places));
+  return {
+    ...snapshot,
+    fields: [...fields],
+    items: items.every((row, at) => row === snapshot.items[at]) ? snapshot.items : items,
+  };
 };
 
 /** A row holding `values`: none is no `values` at all, as the snapshot sends a row that holds none. */

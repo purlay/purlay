@@ -65,7 +65,7 @@ import {
   readAgain,
   threadUpdated,
 } from '../data/cache';
-import { heldProjectsAgain, projectChanged } from '../data/project-cache';
+import { createProjectReads } from './project-reads';
 import { isClaimedBy, type ClientStorage } from '../data/browser-storage';
 import { codeOf, UNREACHED, type FailureCode } from '../data/failure';
 import { accountChanged, isApiError } from '../data/errors';
@@ -588,6 +588,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     void client.invalidateQueries({ queryKey: families.incident });
   };
 
+  const projects = createProjectReads({ client, schedule, random: options.random });
+
   /**
    * What the person's own topic says, read again: a notification (D-106), what they saved or let go on
    * another device (D-128), a reminder they set or cancelled there, a module's notice in the core's inbox (D-286), a workspace's name, their role or Deep Work (D-124) and a profile (D-131).
@@ -609,7 +611,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     readAgain(client, families.followedThreads);
     readAgain(client, families.unreads);
     readAgain(client, families.channelGroups);
-    heldProjectsAgain(client);
+    projects.oweHeld();
   };
 
   /** Only a current replay may begin a wait; its cancellation also releases this timer. */
@@ -914,7 +916,7 @@ export const createEngine = (options: EngineOptions): Engine => {
         return;
       case 'PROJECT_CHANGED':
         // No state in the frame (D-514): the project is read again where it is held.
-        projectChanged(client, frame.data.workspaceId, frame.data.projectId);
+        projects.owe(frame.data.workspaceId, frame.data.projectId, frame.data.what);
         return;
       case 'WORKSPACE_UPDATED':
         if (frame.data.accessChanged === true) {
@@ -1055,6 +1057,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     stop: (): void => {
       connection?.stop();
+      projects.stop();
       rereadPresence?.();
       rereadPresence = null;
       forgetPresence?.();

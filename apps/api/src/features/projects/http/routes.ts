@@ -73,7 +73,7 @@ import {
 } from './work-item-github';
 import { getItemMentions, getReferenceCandidates, getReferencedItems } from './references';
 import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
-import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
+import { snapshotRoutes } from './snapshot';
 import { manyItemsRoutes } from './many';
 import { trashRoutes } from './trash';
 import {
@@ -259,21 +259,6 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/projects/:projectId',
       async ({ request, params }) =>
         await getProject(context, request, params.workspaceId, params.projectId),
-    )
-    .get(
-      '/api/workspaces/:workspaceId/projects/:projectId/items',
-      async ({ request, params, set }) => {
-        const answer = await getProjectSnapshot(
-          context,
-          request,
-          params.workspaceId,
-          params.projectId,
-        );
-        set.headers.etag = answer.etag;
-        set.headers['cache-control'] = SNAPSHOT_CACHE_CONTROL;
-        set.status = answer.status;
-        return answer.status === 304 ? null : answer.body;
-      },
     )
     .get(
       '/api/workspaces/:workspaceId/projects/:projectId/views',
@@ -702,6 +687,7 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       },
     )
     // Last: what a plugin is typed as says nothing of the routes after it.
+    .use(snapshotRoutes(context))
     .use(manyItemsRoutes(context))
     .use(trashRoutes(context))
     .use(itemTemplateRoutes(context));

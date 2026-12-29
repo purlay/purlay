@@ -250,7 +250,7 @@ What the shape is for, which the types do not say:
   author is `MESSAGE_VERSIONS_UPDATED` on the channel's topic, with the channel and the message, and a
   client with its history open reads it again (D-135). A change of the person's own Deep Work is `DEEP_WORK_UPDATED` on their `user:` topic, so
   their other tabs draw it (#526); a change of a project's fields is `PROJECT_CHANGED` on the `user:` topic of everyone who
-  reaches projects, with nothing of the change, and the client reads the project again (D-514); a change of their saved messages is `SAVED_UPDATED` there too, with
+  reaches projects, with no content, only whether items' values changed, and the client reads again what moved (D-514); a change of their saved messages is `SAVED_UPDATED` there too, with
   nothing but the workspace in it, and the client reads what it shows again (D-128); a notification
   written for them, of any kind, is `NOTIFICATIONS_UPDATED` there, with nothing but the workspace, and
   an open inbox reads it again (D-106); a channel starred or

@@ -10,7 +10,6 @@ import {
   ProjectLabel,
   ProjectOverview,
   ProjectPage,
-  ProjectSnapshot,
   ProjectViewsReceived,
   SavedViewReceived,
   WorkItem,
@@ -51,10 +50,11 @@ import {
 import { Type } from '@sinclair/typebox';
 import type { Http } from '../http';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
+import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
 import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
-export interface ProjectsApi extends TrashApi, ManyItemsApi {
+export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -139,15 +139,6 @@ export interface ProjectsApi extends TrashApi, ManyItemsApi {
     query: DashboardItemsQuery,
     signal?: AbortSignal,
   ) => Promise<DashboardItemPage>;
-  /**
-   * Every item of a project in the compact shape its views draw from (D-366): the browser keeps the answer and asks with its
-   * `ETag`, so a project that did not change answers `304` and the kept one is used.
-   */
-  readonly projectSnapshot: (
-    workspaceId: string,
-    projectId: string,
-    signal?: AbortSignal,
-  ) => Promise<ProjectSnapshot>;
   /**
    * A project's saved views and the defaults (D-377): the project's shared views in its lead's order, then the caller's own, each
    * read on its own by the client (`ProjectViewsReceived`). Asked for beside the snapshot, never inside it, so a failure leaves
@@ -353,6 +344,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
   ...createManyItemsApi(http),
+  ...createSnapshotApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',
@@ -452,13 +444,6 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
         },
         signal,
       ),
-    ),
-  projectSnapshot: (workspaceId, projectId, signal) =>
-    http.request(
-      'GET',
-      `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}/items`,
-      ProjectSnapshot,
-      options({}, signal),
     ),
   projectViews: (workspaceId, projectId, signal) =>
     http.request(

@@ -37,6 +37,7 @@ import {
   type LinkedItem,
   type ProjectField,
   type ProjectLabel,
+  type ProjectFields,
   type ProjectSnapshot,
   type SnapshotFieldValue,
   type SnapshotItem,
@@ -98,6 +99,35 @@ export const holdsValidator = (ifNoneMatch: string | null, validator: string): b
     .map((tag) => tag.trim().replace(/^W\//, ''))
     .some((tag) => tag === '*' || tag === `"${validator}"`) ?? false;
 
+/** The one gate of what the snapshot reads, its fields' definitions among it: the project of this workspace, or `404`. */
+const requireProjectHere = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<void> => {
+  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
+  const project = await transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirst();
+  if (project === undefined) throw projectNotFound();
+};
+
+/**
+ * The fields the snapshot carries, without its items (D-514): what a screen that holds them reads when only the fields
+ * moved.
+ */
+export const projectDefinitions = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<ProjectFields> => {
+  await requireProjectHere(transaction, context, projectId);
+  return { projectId, fields: [...(await fieldsOfProject(transaction, projectId))] };
+};
+
 /**
  * The project's snapshot, read in the one snapshot of the database the caller's transaction holds (`snapshotOn`): the project
  * of this workspace first, archived or not, so a project not here is `404` whatever validator was sent; then the hash of its
@@ -109,14 +139,7 @@ export const projectSnapshot = async (
   projectId: string,
   held: (validator: string) => boolean,
 ): Promise<SnapshotRead> => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-  const project = await transaction
-    .selectFrom('projects')
-    .select('id')
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
+  await requireProjectHere(transaction, context, projectId);
   // Each row's own hash, summed with the count: no row is sorted or turned into text, so the read the `304` waits on stays a
   // few milliseconds at the cap (design §6.23); two different contents meeting on one sum is a chance of one in 2^64. Each hash
   // is seeded by its row's id (`rowHash`): unseeded, two items that trade a rank, a title or an assignee sum alike.

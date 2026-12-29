@@ -25,8 +25,8 @@ import type {
   WorkItem,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
-import { readItemsAgain } from '../../data/project-cache';
-import { rowValuesOf, withRowValues } from './fields/field-values';
+import { keepDefinitions, readItemsAgain } from '../../data/project-cache';
+import { rowValuesOf, underFields, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
@@ -81,6 +81,16 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
     structuralSharing: (held, next) => (isPatched(next) ? next : replaceEqualDeep(held, next)),
   });
   useRefetchOnWindowFocus(snapshot.refetch);
+  const client = useQueryClient();
+  // What a change of the fields alone reads and where it goes (D-514), said by whoever holds the items.
+  useEffect(() => {
+    keepDefinitions(client, {
+      read: (workspaceId, project, signal) => api.projectFields(workspaceId, project, signal),
+      put: (workspaceId, project, fields) => {
+        putInSnapshot(client, workspaceId, project, (held) => underFields(held, fields));
+      },
+    });
+  }, [api, client]);
   // The rows' places are found once the snapshot is read, while the page is idle, not by the first change made in it.
   const items = snapshot.data?.items;
   useEffect(() => {

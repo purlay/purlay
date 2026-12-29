@@ -549,6 +549,9 @@ export const PRESENCE_GRACE_MS = 30_000;
  */
 export const AWAY_AFTER_MS = 300_000;
 
+/** The most changes one `PRESENCE` frame carries; more are told in several. */
+export const PRESENCE_CHANGES_MAX = 1000;
+
 /** One person's presence, at a version that only grows on the node that said it. */
 export const PresenceChange = Type.Object(
   {
@@ -580,7 +583,7 @@ export type PresenceChange = Static<typeof PresenceChange>;
 export const PresenceFrame = Type.Object({
   event: Type.Literal('PRESENCE'),
   data: Type.Object(
-    { changes: Type.Array(PresenceChange, { minItems: 1, maxItems: 1000 }) },
+    { changes: Type.Array(PresenceChange, { minItems: 1, maxItems: PRESENCE_CHANGES_MAX }) },
     { additionalProperties: false },
   ),
   ...envelope,

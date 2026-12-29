@@ -52,6 +52,13 @@ const timersRecorded = (): Timers & {
   };
 };
 
+/** For a test of one change at a time, on a node that gathers none. */
+const oneByOne =
+  (each: (change: PresenceChange) => Promise<void>) =>
+  async (changes: readonly PresenceChange[]): Promise<void> => {
+    for (const change of changes) await each(change);
+  };
+
 const world = (
   announce?: (change: PresenceChange) => Promise<void>,
 ): {
@@ -70,12 +77,15 @@ const world = (
     clock,
     timers,
     log,
-    announce:
+    // Told as each happens: the window has its own tests.
+    windowMs: 0,
+    announce: oneByOne(
       announce ??
-      ((change): Promise<void> => {
-        told.push(change);
-        return Promise.resolve();
-      }),
+        ((change): Promise<void> => {
+          told.push(change);
+          return Promise.resolve();
+        }),
+    ),
   });
   return {
     online,
@@ -425,10 +435,11 @@ describe('who is away on this node: idleness only (D-257)', () => {
       clock: { now: () => new Date(1_000_000) },
       timers,
       log: aRecordingLogger().log,
-      announce: (change) => {
+      windowMs: 0,
+      announce: oneByOne((change) => {
         told.push(change);
         return Promise.resolve();
-      },
+      }),
       awayAfterMs: 1_000,
     });
     online.arrived('alice');

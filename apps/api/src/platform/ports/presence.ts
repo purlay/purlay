@@ -18,8 +18,11 @@ interface PresenceAnnouncerDependencies {
   readonly log: Logger;
 }
 
-/** Tells one change; a rejection is the core's to try again, as many times as `online.ts` allows. */
+/**
+ * Tells the changes of one window, one per person; a rejection is the core's to try again, as many times as
+ * `online.ts` allows.
+ */
 export type PresenceAnnouncer = (
   dependencies: PresenceAnnouncerDependencies,
-  change: PresenceChange,
+  changes: readonly PresenceChange[],
 ) => Promise<void>;

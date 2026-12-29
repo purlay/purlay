@@ -10,6 +10,9 @@
  * - **Every change has a version** that only grows on this node, even across a clock stepped back, so
  *   a client that hears an "online" after the "offline" that followed it keeps the offline.
  *
+ * **The changes of a short window are told together** (`presence-telling.ts`). A departure has waited its grace
+ * already, so the window is taken out of it, not added.
+ *
  * **Away is idleness** (D-257): a person whose page has not spoken for `AWAY_AFTER_MS` is told away, at a
  * new version, and told active again at once on the page's next word (`active`). Here `away` is idleness
  * only; the person's own choice is the announcer's to add. A socket back inside the grace changes nothing,
@@ -35,6 +38,7 @@ import { AWAY_AFTER_MS, PRESENCE_GRACE_MS, type PresenceChange } from '@purlay/t
 import type { Clock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
 import { after, type Timers } from './hub';
+import { presenceTelling, PRESENCE_WINDOW_MS } from './presence-telling';
 
 /**
  * Who is online across nodes: the shared record behind `OnlinePresence`. Every answer is a version that
@@ -108,16 +112,14 @@ export const offlinePresence: OnlinePresence = {
   held: () => ({ online: 0, leaving: 0 }),
 };
 
-/** How many times a change that could not be told is tried again, and the first wait. */
-const PRESENCE_RETRIES = 3;
-const PRESENCE_RETRY_MS = 1_000;
-
 export interface OnlineOptions {
   readonly clock: Clock;
   readonly timers: Timers;
   readonly log: Logger;
-  /** Tells the people who share a workspace with `change.userId`. */
-  readonly announce: (change: PresenceChange) => Promise<void>;
+  /** Tells the people who share a workspace with each of these, one change a person. */
+  readonly announce: (changes: readonly PresenceChange[]) => Promise<void>;
+  /** How long changes are gathered; zero tells each as it happens. */
+  readonly windowMs?: number;
   readonly graceMs?: number;
   /** How long a person's page may be quiet before they are told away. */
   readonly awayAfterMs?: number;
@@ -132,6 +134,7 @@ export const onlinePresence = ({
   announce,
   graceMs = PRESENCE_GRACE_MS,
   awayAfterMs = AWAY_AFTER_MS,
+  windowMs = PRESENCE_WINDOW_MS,
   directory,
 }: OnlineOptions): OnlinePresence => {
   /** Online now, with the version that said so. */
@@ -186,10 +189,6 @@ export const onlinePresence = ({
     directory === undefined
       ? idle.has(userId)
       : clock.now().getTime() - (spoke.get(userId) ?? clock.now().getTime()) >= awayAfterMs;
-  /** The change last made for each person, until it is told: a retry only tells what is still true. */
-  const latest = new Map<string, number>();
-  /** Retries waiting: cancelled when the node stops. */
-  const retries = new Set<() => void>();
   /** One person's directory calls, one after another: a join is never overtaken by the leave after it. */
   const turns = new Map<string, Promise<void>>();
   const inTurn = (userId: string, work: () => Promise<void>): void => {
@@ -206,39 +205,19 @@ export const onlinePresence = ({
     running.add(turn);
   };
 
-  const tell = (change: PresenceChange, attempt = 0): void => {
-    latest.set(change.userId, change.version);
-    const told: Promise<void> = announce(change)
-      .then(() => {
-        if (latest.get(change.userId) === change.version) latest.delete(change.userId);
-      })
-      .catch((error: unknown) => {
-        // Not dropped: a co-member would be wrong about this person until their next change, which
-        // may be hours. Tried again, a few times, while it is still what is true (D-136 §7).
-        const again = attempt < PRESENCE_RETRIES && !stopped;
-        log.error(
-          again ? 'presence could not be told; trying again' : 'presence could not be told',
-          {
-            userId: change.userId,
-            attempt,
-            err: error,
-          },
-        );
-        if (!again) {
-          if (latest.get(change.userId) === change.version) latest.delete(change.userId);
-          return;
-        }
-        const cancel = after(timers, PRESENCE_RETRY_MS * 2 ** attempt, () => {
-          retries.delete(cancel);
-          if (latest.get(change.userId) === change.version) tell(change, attempt + 1);
-        });
-        retries.add(cancel);
-      })
-      .finally(() => {
-        running.delete(told);
+  const telling = presenceTelling({
+    timers,
+    log,
+    announce,
+    windowMs,
+    track: (told): void => {
+      const done: Promise<void> = told.finally(() => {
+        running.delete(done);
       });
-    running.add(told);
-  };
+      running.add(done);
+    },
+  });
+  const { tell } = telling;
 
   /**
    * Keeps this node's claim on everybody it holds alive, so a node that dies stops claiming them. A person
@@ -325,7 +304,7 @@ export const onlinePresence = ({
 
     left: (userId): void => {
       if (stopped || !online.has(userId) || leaving.has(userId)) return;
-      const cancel = after(timers, graceMs, () => {
+      const cancel = after(timers, Math.max(0, graceMs - windowMs), () => {
         leaving.delete(userId);
         online.delete(userId);
         spoke.delete(userId);
@@ -464,8 +443,7 @@ export const onlinePresence = ({
       leaving.clear();
       for (const cancel of idleTimers.values()) cancel();
       idleTimers.clear();
-      for (const cancel of retries) cancel();
-      retries.clear();
+      telling.stop();
       cancelRenewal();
       if (directory !== undefined && online.size > 0) {
         // The claims of a node that is going are given up, so the room is told within a sweep, not a lapse.
@@ -484,9 +462,11 @@ export const onlinePresence = ({
     },
 
     settled: async (): Promise<void> => {
+      // A window still open is told now rather than waited for.
+      telling.flush();
       while (running.size > 0) await Promise.allSettled([...running]);
     },
 
-    held: () => ({ online: online.size, leaving: leaving.size + retries.size }),
+    held: () => ({ online: online.size, leaving: leaving.size + telling.retrying() }),
   };
 };

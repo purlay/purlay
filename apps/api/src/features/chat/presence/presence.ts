@@ -2,7 +2,7 @@
  * Who is told of a person's presence, and what a workspace's presence is (#480, D-136).
  *
  * **Told to the people who share a workspace with them**, each on their own `user:` topic, as a
- * workspace change is (D-124): membership is read as the change is told, so somebody who shares no
+ * workspace change is (D-124), the changes of a short window together in one frame: membership is read as they are told, so somebody who shares no
  * workspace — or was removed a moment ago — hears nothing. What they hear is that the person has
  * Purlay open, never which workspace: a socket is no workspace's (D-136 §1). **And to the person
  * themselves**, on their own topic: it is their own state, so nothing new is told to anybody, and
@@ -21,19 +21,18 @@
  */
 import type { ChatDb } from '../schema';
 import { sql } from '@purlay/db';
-import type { PresenceChange, PresenceSnapshot } from '@purlay/types';
+import { PRESENCE_CHANGES_MAX, type PresenceChange, type PresenceSnapshot } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
 import {
   publication,
-  type Publish,
   publishAfterCommit,
   userTopic,
   type EventBus,
 } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import type { WorkspaceContext } from '../../../platform/tenancy';
-import { channelAudienceQuery } from '../channels/guard';
 import { chatGuestChannels } from '../channels/guest-grants';
+import { presenceAudiences } from './audiences';
 
 /** What a workspace's presence is read from: this node's record (`realtime/online.ts`). */
 export interface OnlineReader {
@@ -41,51 +40,25 @@ export interface OnlineReader {
   readonly version: () => number | Promise<number>;
 }
 
-/** Everybody who shares a workspace with the person, once each, never the person. */
-const coMembers = async (executor: ChatDb, userId: string): Promise<readonly string[]> => {
-  const shared = executor
-    .selectFrom('channel_members as speaker')
-    .innerJoin('channels as shared_channel', 'shared_channel.id', 'speaker.channel_id')
-    .select('speaker.channel_id')
-    .where('speaker.user_id', '=', userId)
-    .where('shared_channel.workspace_id', '=', sql.ref<string>('everyone.workspace_id'))
-    .where(
-      'speaker.user_id',
-      'in',
-      channelAudienceQuery(executor, sql.ref<string>('shared_channel.id')),
-    )
-    .where((eb) =>
-      eb.exists(
-        channelAudienceQuery(executor, sql.ref<string>('shared_channel.id')).where(
-          'users.id',
-          '=',
-          sql.ref<string>('everyone.user_id'),
-        ),
-      ),
-    );
+/** Which of these people chose to appear away; nobody for an account erased meanwhile. */
+const awayChosen = async (
+  executor: ChatDb,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  if (userIds.length === 0) return new Set();
   const rows = await executor
-    .selectFrom('workspace_members as mine')
-    .innerJoin('workspaces', 'workspaces.id', 'mine.workspace_id')
-    .innerJoin('workspace_members as everyone', 'everyone.workspace_id', 'mine.workspace_id')
-    .select('everyone.user_id')
-    .distinct()
-    .where('mine.user_id', '=', userId)
-    .where('everyone.user_id', '<>', userId)
-    .where('workspaces.deleted_at', 'is', null)
-    .where((eb) => eb.or([eb('everyone.access_kind', '=', 'member'), eb.exists(shared)]))
+    .selectFrom('users')
+    .select('id')
+    .where('id', 'in', userIds)
+    .where('away_chosen', '=', true)
     .execute();
-  return rows.map((row) => row.user_id);
+  return new Set(rows.map((row) => row.id));
 };
 
-/** Whether the person chose to appear away; false for nobody (an account erased meanwhile). */
-const awayChosen = async (executor: ChatDb, userId: string): Promise<boolean> =>
-  (
-    await executor
-      .selectFrom('users')
-      .select('away_chosen')
-      .where('id', '=', userId)
-      .executeTakeFirst()
-  )?.away_chosen ?? false;
+const inFrames = <Item>(items: readonly Item[]): readonly Item[][] =>
+  Array.from({ length: Math.ceil(items.length / PRESENCE_CHANGES_MAX) }, (_, at) =>
+    items.slice(at * PRESENCE_CHANGES_MAX, (at + 1) * PRESENCE_CHANGES_MAX),
+  );
 
 export const announcePresence = async (
   {
@@ -99,24 +72,51 @@ export const announcePresence = async (
     readonly clock: Clock;
     readonly log: Logger;
   },
-  change: PresenceChange,
+  changes: readonly PresenceChange[],
 ): Promise<void> => {
-  const members = await coMembers(database, change.userId);
-  const chosen = change.online && (await awayChosen(database, change.userId));
-  const state: PresenceChange = { ...change, away: change.online && (change.away || chosen) };
-  // The person last: their own pages follow their own state, as everybody else's do, and while they
-  // are online they also hear whether the away is their choice, so every device's menu knows it (D-257).
-  const own: PresenceChange = change.online ? { ...state, chosen } : state;
-  const tell = (memberId: string, told: PresenceChange): Publish =>
-    publication('PRESENCE', () =>
-      bus.publish(userTopic(memberId), {
-        event: 'PRESENCE',
-        data: { changes: [told] },
-        ts: clock.now().getTime(),
-      }),
-    );
+  const audiences = await presenceAudiences(
+    database,
+    changes.map((change) => change.userId),
+  );
+  const chose = await awayChosen(
+    database,
+    changes.filter((change) => change.online).map((change) => change.userId),
+  );
+  const states = new Map(
+    changes.map((change): [string, PresenceChange] => [
+      change.userId,
+      { ...change, away: change.online && (change.away || chose.has(change.userId)) },
+    ]),
+  );
+  const statesOf = (userIds: readonly string[]): PresenceChange[] =>
+    userIds.flatMap((userId) => states.get(userId) ?? []);
+  // Where many listeners hear the same list, its states are put together once.
+  const whole = new Map<readonly string[], readonly PresenceChange[]>();
+  const heardBy = (listenerId: string): readonly PresenceChange[] => {
+    const heard = audiences.get(listenerId) ?? [];
+    const own = states.get(listenerId);
+    if (own === undefined) {
+      const told = whole.get(heard) ?? statesOf(heard);
+      whole.set(heard, told);
+      return told;
+    }
+    // The person's own state, on their own topic: every page of theirs draws their own avatar from it, and while
+    // they are online hears whether the away is their choice, so every device's menu knows it (D-257).
+    return [
+      ...statesOf(heard.filter((userId) => userId !== listenerId)),
+      own.online ? { ...own, chosen: chose.has(listenerId) } : own,
+    ];
+  };
+  const ts = clock.now().getTime();
+  const listeners = new Set([...audiences.keys(), ...states.keys()]);
   await publishAfterCommit(log, [
-    [...members.map((memberId) => tell(memberId, state)), tell(change.userId, own)],
+    [...listeners].flatMap((listenerId) =>
+      inFrames(heardBy(listenerId)).map((told) =>
+        publication('PRESENCE', () =>
+          bus.publish(userTopic(listenerId), { event: 'PRESENCE', data: { changes: told }, ts }),
+        ),
+      ),
+    ),
   ]);
 };
 

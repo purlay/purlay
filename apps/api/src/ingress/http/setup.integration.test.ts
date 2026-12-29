@@ -932,6 +932,30 @@ describe('integration: a try that fails saves nothing', () => {
     expect((await call(wizard, 'GET', '/auth/github')).status).toBe(404);
   });
 
+  test('a setup taken up again hours later connects GitHub and mail: its steps ask for no sign-in (D-517)', async () => {
+    const wizard = await aWizard();
+    const cookie = await claimed(wizard);
+    const relay = await aRelay();
+    await passedTo(wizard, cookie, 'policy');
+    wizard.clock.advance(3 * 60 * 60_000);
+    const github = await call(wizard, 'POST', '/setup/github', {
+      cookie,
+      body: { ...GITHUB_STUB_CREDENTIALS, save: true },
+    });
+    expect([github.status, await github.json()]).toEqual([200, { ok: true }]);
+    const mail = await call(wizard, 'POST', '/setup/smtp', {
+      cookie,
+      body: {
+        smtpUrl: smtpOf(relay),
+        from: 'purlay@example.test',
+        allowPlaintext: false,
+        locale: 'en',
+        save: true,
+      },
+    });
+    expect([mail.status, await mail.json()]).toEqual([200, { ok: true }]);
+  });
+
   test('a try that works but is not to be kept saves nothing and passes no step', async () => {
     const wizard = await aWizard();
     const cookie = await claimed(wizard);

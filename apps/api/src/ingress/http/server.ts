@@ -28,6 +28,7 @@ import {
   ServerOidcRequest,
   ServerPolicyRequest,
   ServerSmtpRequest,
+  type ErrorCode,
   type ProbeResult,
   type ServerSettingsAnswer,
 } from '@purlay/types';
@@ -70,6 +71,12 @@ export type ServerDependencies = SetupDependencies & {
   readonly googleIssuer?: string;
 };
 
+/** What the saving transaction refuses the caller with, and not the change: no longer an administrator, or not signed in recently (D-517). */
+const AUTHORITY_REFUSALS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  'ROUTE_NOT_FOUND',
+  'REAUTHENTICATION_REQUIRED',
+]);
+
 /** The guard, then the work, a refusal of the module said as the contract says it. */
 const asAdmin = async <T>(
   dependencies: ServerDependencies,
@@ -90,7 +97,7 @@ const asAdmin = async <T>(
         error instanceof SettingsChangeFailed &&
         error.stage === 'save' &&
         error.cause instanceof AppError &&
-        error.cause.body.code === 'ROUTE_NOT_FOUND'
+        AUTHORITY_REFUSALS.has(error.cause.body.code)
       )
         throw error.cause;
       if (error instanceof ServerChangeRefused) {

@@ -23,6 +23,8 @@ import type { ServerMailTest } from '@purlay/types';
  *   sign-on is connected, and the last of them is not disconnected while it is off — no confirmation lets it go. Both
  *   rules are weighed as the last way in is, inside the swap's transaction, from what that transaction saved:
  *   two administrators at once, one turning passwords off and one disconnecting the provider, cannot both pass.
+ * - **A way in and the mail server ask for a recent sign-in** (D-517): before anything is tried, and again in the
+ *   transaction that saves (`authorized-change.ts`), where letting passwords sign in is asked about too. The App issues are written through signs nobody in, and does not ask.
  * - **Every change is on the trail** (`server_audit_log`), written in the transaction that saves it:
  *   who, which setting, never the value.
  */
@@ -41,11 +43,17 @@ import {
 import { AppError } from '../../platform/errors';
 import { atomicallyOn } from '../../platform/transactions';
 import { lockServerAdministrator } from '../administration/changes';
+import { requireRecentAdministrator } from '../administration/recent-sign-in';
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { composeLetter } from '../../platform/letter';
 import { recordServerAudit, type ServerAuditAction } from '../audit/server-audit';
 import type { SignInLocale } from '../auth/sign-in-letters';
+import {
+  authorizedChange,
+  authorizedPolicyChange,
+  recentlyAuthorizedChange,
+} from './authorized-change';
 import {
   candidateRefusal,
   GITHUB_PROBE_TIMEOUT_MS,
@@ -167,13 +175,6 @@ const afterTheSetup = async (database: Executor): Promise<void> => {
   if ((await setupStatus(database)) === 'open') throw new ServerChangeRefused('setup-unfinished');
 };
 
-const authorizedChange = (change: SettingsChange, admin: ServerAdminSession): SettingsChange => ({
-  ...change,
-  beforeSave: async (transaction): Promise<void> => {
-    await lockServerAdministrator(transaction, admin);
-  },
-});
-
 const audited =
   (
     { clock }: ServerAdminDependencies,
@@ -236,6 +237,12 @@ export const connectGitHub = async (
   candidate: { readonly clientId: string; readonly clientSecret: string },
 ): Promise<ProbeResult> => {
   await afterTheSetup(dependencies.database);
+  await requireRecentAdministrator(
+    dependencies.database,
+    admin,
+    dependencies.clock.now(),
+    'github',
+  );
   const result = await probeGitHub(admin, candidate, {
     ...dependencies.github,
     timeoutMs: GITHUB_PROBE_TIMEOUT_MS,
@@ -244,7 +251,7 @@ export const connectGitHub = async (
   await applySettings(
     dependencies.database,
     { github: candidate },
-    authorizedChange(dependencies.change, admin),
+    recentlyAuthorizedChange(dependencies.change, admin, 'github'),
     audited(dependencies, admin, 'server.github_connected'),
   );
   return result;
@@ -266,12 +273,13 @@ export const connectOidc = async (
   },
 ): Promise<ProbeResult> => {
   await afterTheSetup(dependencies.database);
+  await requireRecentAdministrator(dependencies.database, admin, dependencies.clock.now(), 'oidc');
   const result = await probeOidc(admin, candidate, dependencies.oidc);
   if (!result.ok) return result;
   await applySettings(
     dependencies.database,
     { oidc: candidate },
-    authorizedChange(dependencies.change, admin),
+    recentlyAuthorizedChange(dependencies.change, admin, 'oidc'),
     audited(dependencies, admin, 'server.oidc_connected'),
   );
   return result;
@@ -291,12 +299,18 @@ export const connectGoogle = async (
   candidate: { readonly clientId: string; readonly clientSecret: string },
 ): Promise<ProbeResult> => {
   await afterTheSetup(dependencies.database);
+  await requireRecentAdministrator(
+    dependencies.database,
+    admin,
+    dependencies.clock.now(),
+    'google',
+  );
   const result = await probeGoogle(admin, candidate, dependencies.googleIssuer, dependencies.oidc);
   if (!result.ok) return result;
   await applySettings(
     dependencies.database,
     { google: candidate },
-    authorizedChange(dependencies.change, admin),
+    recentlyAuthorizedChange(dependencies.change, admin, 'google'),
     audited(dependencies, admin, 'server.google_connected'),
   );
   return result;
@@ -314,6 +328,7 @@ export const connectRelay = async (
   await afterTheSetup(dependencies.database);
   const refused = candidateRefusal(candidate);
   if (refused !== undefined) throw refused;
+  await requireRecentAdministrator(dependencies.database, admin, dependencies.clock.now(), 'smtp');
   const { email, locale } = await addressOf(dependencies.database, admin);
   const result = await probeSmtp(admin, candidate, testLetter(email, dependencies.appUrl, locale), {
     transportFactory: dependencies.transportFactory ?? smtpTransport,
@@ -323,7 +338,7 @@ export const connectRelay = async (
   await applySettings(
     dependencies.database,
     { smtp: candidate },
-    authorizedChange(dependencies.change, admin),
+    recentlyAuthorizedChange(dependencies.change, admin, 'smtp'),
     audited(dependencies, admin, 'server.smtp_connected'),
   );
   return result;
@@ -370,6 +385,7 @@ export const disconnect = async (
   confirmLastChannel: boolean,
 ): Promise<void> => {
   await afterTheSetup(dependencies.database);
+  await requireRecentAdministrator(dependencies.database, admin, dependencies.clock.now(), channel);
   // A secret the key could not open is read as unset, but its ciphertext is there: disconnecting it
   // clears it, under the same last-way-in rule, so a card that says *enter it again* can also let it go.
   const connected =
@@ -390,7 +406,7 @@ export const disconnect = async (
         oidc: { oidc: null },
         google: { google: null },
       }[channel],
-      authorizedChange(dependencies.change, admin),
+      recentlyAuthorizedChange(dependencies.change, admin, channel),
       async (transaction) => {
         // What this transaction saved, under the swap's lock: the other way is still there, or not.
         const { settings } = await readSettingsToBoot(transaction, dependencies.change.cipher);
@@ -441,8 +457,8 @@ const policyChanged = (change: ServerPolicyRequest): ServerAuditAction => {
  * One rule of the sign-in policy, saved and served at once: who may make an account, whether a password
  * account must turn on two-step verification, whether a password signs in (D-239), how long a session may go
  * unused and live (D-244). Each on its own trail's action. Password sign-in is turned off only while GitHub, Google
- * or single sign-on is connected, weighed in the swap's transaction from what it saved. A lifetime applies to the
- * sessions already open from their next request: nothing else is written.
+ * or single sign-on is connected, weighed in the swap's transaction from what it saved, and turned on from a recent
+ * sign-in (D-517). A lifetime applies to the sessions already open from their next request: nothing else is written.
  */
 export const changePolicy = async (
   dependencies: ServerAdminDependencies,
@@ -455,7 +471,7 @@ export const changePolicy = async (
     await applySettings(
       dependencies.database,
       change,
-      authorizedChange(dependencies.change, admin),
+      authorizedPolicyChange(dependencies.change, admin, change),
       async (transaction) => {
         if ('passwordSignIn' in change && !change.passwordSignIn) {
           const { settings } = await readSettingsToBoot(transaction, dependencies.change.cipher);

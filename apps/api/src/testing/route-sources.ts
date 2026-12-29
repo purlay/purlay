@@ -31,7 +31,7 @@ export const coreRouteFiles = (): string[] => {
 };
 
 /** Every file a route of the application is registered in. */
-const routeSourceFiles = (): string[] => [
+export const routeSourceFiles = (): string[] => [
   ...coreRouteFiles(),
   ...readdirSync(join(API_SOURCE, 'features'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())

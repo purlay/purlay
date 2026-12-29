@@ -157,6 +157,8 @@ const serverAdmin: unique symbol = Symbol('ServerAdminSession');
  */
 export interface ServerAdminSession {
   readonly userId: string;
+  /** The session that asks: what an act that needs a recent sign-in weighs (D-517). */
+  readonly sessionId: string;
   readonly [serverAdmin]: true;
 }
 
@@ -188,7 +190,11 @@ export const requireServerAdmin = async (
   // asked only of the administrator, so everybody else is still the one answer above.
   if (await auth.owesTwoFactor(owner.userId)) throw twoFactorRequired();
   noteSession(owner.sessionId);
-  const minted: ServerAdminSession = { userId: owner.userId, [serverAdmin]: true };
+  const minted: ServerAdminSession = {
+    userId: owner.userId,
+    sessionId: owner.sessionId,
+    [serverAdmin]: true,
+  };
   return minted;
 };
 

@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { withRollback, type Executor } from '@purlay/db';
-import { MySignIn } from '@purlay/types';
+import { MySignIn, SERVER_CHANGE_SIGN_IN_MINUTES } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
 import { createApp } from './app';
 import { fixedClock } from '../../platform/clock';
@@ -63,6 +63,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });
   });
@@ -122,6 +123,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });
   });
@@ -150,6 +152,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });
   });

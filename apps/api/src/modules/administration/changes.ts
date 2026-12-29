@@ -13,6 +13,7 @@ import {
   type EntitlementCatalogue,
   type EntitlementWrite,
 } from '../entitlements/apply';
+import { requireRecentAdministrator, type ActAskingRecentSignIn } from './recent-sign-in';
 
 /** All authority changes use this lock first, then recheck the actor, before locking a target. */
 export const serializeServerAdministrators = async (tx: Transaction): Promise<void> => {
@@ -55,6 +56,21 @@ export const lockServerAdministrator = async (
     throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
 };
 
+/**
+ * The same for an act that asks for a recent sign-in (D-517): weighed again here, at the saving, and before the account is
+ * held, since it holds the session.
+ */
+export const lockServerAdministratorFor = async (
+  tx: Transaction,
+  admin: ServerAdminSession,
+  clock: Clock,
+  act: ActAskingRecentSignIn,
+): Promise<void> => {
+  await serializeServerAdministrators(tx);
+  await requireRecentAdministrator(tx, admin, clock.now(), act);
+  await lockServerAdministrator(tx, admin);
+};
+
 export const changeServerAdministrator = async (
   tx: Transaction,
   clock: Clock,
@@ -62,7 +78,9 @@ export const changeServerAdministrator = async (
   userId: string,
   granted: boolean,
 ): Promise<void> => {
-  await lockServerAdministrator(tx, admin);
+  // Taking the role back asks nothing: it is what one does when an account is no longer to be trusted.
+  if (granted) await lockServerAdministratorFor(tx, admin, clock, 'grantAdministrator');
+  else await lockServerAdministrator(tx, admin);
   const user = await tx
     .selectFrom('users')
     .select(['id', 'is_server_admin', 'suspended_at', 'email_verified', 'admission_state'])
@@ -146,7 +164,7 @@ export const turnOffServerUserTwoFactor = async (
   admin: ServerAdminSession,
   userId: string,
 ): Promise<boolean> => {
-  await lockServerAdministrator(tx, admin);
+  await lockServerAdministratorFor(tx, admin, clock, 'turnOffTwoFactor');
   if (userId === admin.userId)
     throw new AppError({
       code: 'FORBIDDEN',

@@ -205,6 +205,11 @@ server reads its settings when it starts and when it changes them itself, not wh
 Then sign in with the new password. Where the server requires two-step verification of a password account, the
 administrator is then asked to turn it on — with the reset it is off — before anything else.
 
+**Mending a way in that is broken** (D-517). Changing GitHub, Google, single sign-on or the mail server asks for a sign-in of the last
+fifteen minutes, which an administrator who comes in only through the broken one cannot make. The same command is the way: run
+`docker compose … exec api bun run admin:reset-password <address>`, **restart the server** if it says that password sign-in is on
+again, sign in with the new password and mend it. The command ends that account's sessions, so copy what is typed in an open form first.
+
 **The setup code** (D-179 §4). A server with no user is set up in the browser at `APP_URL/setup`, which
 asks first for a one-time code. The code is in the API's log, never anywhere else — not in the database
 (it keeps a digest), not in a response:

@@ -4,6 +4,8 @@
 
 *Amended by D-507: a person removes GitHub or Google from their account in Settings, unless nothing else signs in to it.*
 
+*Amended by D-517: once the setup is finished, the ways in and the mail server are changed from a recent sign-in.*
+
 *Amended 2026-11-28 by D-363:* a password is also reset by a link mailed to the account's address, by routes of Purlay's own, where a relay exists; the library's `/reset-password` is closed too, and the server's command remains the way back where no mail can be sent.
 
 *Amended 2026-12-23 by D-481:* the setup's administrator is not the only account with a password (§4): a person signed in to an account that has none may choose its first. §3 stands — nobody makes a password account over HTTP, and none is given by mail or by somebody else.

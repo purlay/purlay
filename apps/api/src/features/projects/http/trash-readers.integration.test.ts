@@ -290,8 +290,11 @@ const SHOWS_THE_WORDS = [
   'GET /api/workspaces/:workspaceId/work-items/:itemId/mentions',
 ];
 
-/** What an answer says of the moment it was given at, not of the workspace: when a list was read, and the presence's own count. */
-const OF_THE_MOMENT: readonly string[] = ['asOf', 'version'];
+/**
+ * What an answer says of the moment it was given at, not of the workspace: when a list was read, the presence's own count, and
+ * how long the sign-in stays recent.
+ */
+const OF_THE_MOMENT: readonly string[] = ['asOf', 'version', 'recentSignInSeconds'];
 
 interface Walk {
   /** The reads that showed the marker, and those that named an id outside a reference somebody typed. */

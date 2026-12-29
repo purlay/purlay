@@ -46,6 +46,8 @@ a storage key of its own, and three of them lost words in rare cases.
    server is replaced; it was so for a project's id, and is taken as it is.
 10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
     and who sees a new view are chosen again. The notice names what is to be chosen again, where one had been.
+    The addresses in the invitation forms (Invite people, Settings' Invitations, a guest's invitation) are not kept at all: an
+    address there is who is given a right, and it is somebody else's.
 11. **A save the server took in part** leaves the words, and what it made is no news. A field's edit is several calls: tried again,
     it sends what is left. An option somebody else removed stays gone, as its values went with it.
 

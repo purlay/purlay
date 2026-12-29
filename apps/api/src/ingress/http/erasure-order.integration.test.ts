@@ -824,6 +824,17 @@ const WRITERS: readonly Writer[] = [
     },
   },
   {
+    name: 'an administrator losing the role, and the links they made',
+    writes: ['auth/chosen-password.ts#forgetLinksMadeBy'],
+    account: { administers: true },
+    ready: async ({ userId, other }) => {
+      const { cookie } = await aServerAdministrator();
+      await linkMailedBy(async () => await post('/api/server/people', aNewPerson(), other.cookie));
+      return () =>
+        answered(post(`/api/server/users/${userId}/admin`, { isServerAdmin: false }, cookie));
+    },
+  },
+  {
     name: 'a first password',
     writes: ['auth/first-password.ts#setFirstPassword'],
     account: { password: false },

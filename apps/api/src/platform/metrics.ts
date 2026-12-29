@@ -323,7 +323,7 @@ export const serverMetrics = (
   );
   const workerFailures = registry.counter(
     'purlay_worker_failures_total',
-    'Iterations of a module’s background loops that threw or ran past their deadline, by the module and the worker (both named by a manifest and a slot, never by a caller).',
+    'Iterations of a module’s background loops that threw or ran past their deadline, and workspaces a loop failed for, by the module and the worker (both named by a manifest and a slot, never by a caller).',
     ['module', 'worker'],
   );
   const inboxEntries = registry.counter(

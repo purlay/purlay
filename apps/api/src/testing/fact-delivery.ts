@@ -61,6 +61,8 @@ export const deliverPending = async (
         seams,
         inWorkspace: async (turn, work) => await inWorkspace(seams, database, turn, work),
         entitled: composition.entitledFor(worker.module, database),
+        stopping: () => false,
+        countFailure: () => undefined,
       });
     });
   }

@@ -404,6 +404,38 @@ test.describe('item templates', () => {
     await staysUnderThePointer(page.getByRole('dialog', { name: 'New item' }), 390);
   });
 
+  test('the list of items to choose from stays inside a phone’s screen, however long a title is', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Uzunad');
+    const kept = await aRelease(owner, tenant, name);
+    const long = 'Yeni müşteri kurulumunda yapılacakların hepsi, baştan sona sırasıyla '.repeat(2);
+    await addItem(owner, tenant.workspaceId, kept.made.detail.id, long.trim());
+    await signIn();
+    await page.goto(kept.made.path);
+    await projectReady(page, name);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const dialog = await templatesOf(page);
+      await dialog.getByRole('button', { name: 'New from an item' }).click();
+      const card = page.getByRole('dialog', { name: 'Item to make a template from' });
+      await expect(card.getByRole('option', { name: long.trim() })).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = await card.boundingBox();
+          return box !== null && box.x >= 0 && box.x + box.width <= width;
+        })
+        .toBe(true);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+  });
+
   test('what the keyboard reaches in a long window is never behind its buttons', async ({
     page,
     signIn,

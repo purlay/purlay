@@ -208,7 +208,8 @@ export const PlacePicker = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={choosing.label}
-          className={cn(menuCard, 'flex flex-col')}
+          // No wider than the menu beside it: a long title is cut with its mark, not carried off a phone's screen.
+          className={cn(menuCard, 'flex max-w-tip flex-col')}
           onCloseAutoFocus={(event) => {
             if (held === undefined) return;
             event.preventDefault();

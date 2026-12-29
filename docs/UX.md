@@ -1230,7 +1230,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `E` | Edit (own messages) |
 | `F` | In a message's open More menu, where Projects runs, for a full member, on a public channel's message (never a private channel's or a direct message's): **Fikre dönüştür** (Turn into idea), saved at once; on a message that already became an idea, **Fikri aç: F-n**, and, for the person who turned it on this page, **Fikirlerden çıkar** under it, the toast's Undo with no time to beat (D-450, D-460) |
 | `Cmd/Ctrl+Shift+R` | Resolve / reopen the focused thread — on its root, or anywhere in its panel |
-| `Alt+↑` `Alt+↓` | Previous / next unread channel |
+| `Alt+↑` `Alt+↓` | Previous / next unread channel; not while a window or a panel covers the page, where the key stays the field's |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |
 | `Shift+F10` · `ContextMenu` | On a focused List row, Board card, Timeline row or My work row (at a desk): the item's menu, under it; a right click opens the same menu at the pointer (D-417) |
 | `Backspace` · `Esc` | In the palette's second step (Move to stage…, Move to): back to the item's actions, the query as it was; Esc again closes, and the focus goes back to where ⌘K was pressed (D-420) |

@@ -215,7 +215,7 @@
       "complexity": [22]
     },
     "apps/api/src/features/projects/snapshot.ts": {
-      "functions": [170]
+      "functions": [160]
     },
     "apps/api/src/features/projects/work-item-github.ts": {
       "lines": [625]
@@ -626,8 +626,8 @@
       "functions": [170]
     },
     "apps/web/src/data/endpoints/projects.ts": {
-      "lines": [625],
-      "functions": [330]
+      "lines": [600],
+      "functions": [320]
     },
     "apps/web/src/data/failure.ts": {
       "functions": [250]

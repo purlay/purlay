@@ -1986,10 +1986,10 @@ export const WEB_FEATURES: readonly Mutation[] = [
   },
   {
     id: 'projects-items-save-never-ends',
-    why: 'a description’s save is never counted as ended, so no frame is read on that project again (D-514)',
+    why: 'a save of an item is never counted as ended, so no frame is read on that project again (D-514)',
     file: 'apps/web/src/features/projects/optimistic-change.ts',
-    find: '      return item;\n    }).finally(saved);',
-    replace: '      return item;\n    });',
+    find: '    void answer.then(saved, saved);\n',
+    replace: '',
     tests: ['apps/web/src/features/projects/item-change-reread.test.ts'],
   },
   {

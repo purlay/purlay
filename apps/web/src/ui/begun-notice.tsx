@@ -8,6 +8,10 @@ import { useI18n } from '../i18n/i18n-provider';
 import { useAnnounce } from './announcer';
 import { cn } from './cn';
 
+/** Where a finger presses it, Clear takes a finger's height around its line, and the line keeps its place. */
+const FINGER =
+  'coarse:relative coarse:after:absolute coarse:after:-inset-x-2 coarse:after:top-1/2 coarse:after:h-touch coarse:after:-translate-y-1/2';
+
 export const BegunNotice = ({
   back,
   meanwhile = [],
@@ -44,7 +48,7 @@ export const BegunNotice = ({
       <span className="min-w-0 flex-1">{words}</span>
       <button
         type="button"
-        className="rounded-sm font-medium text-accent-text hover:underline"
+        className={cn('rounded-sm font-medium text-accent-text hover:underline', FINGER)}
         onClick={onClear}
       >
         {t('begun.clear')}

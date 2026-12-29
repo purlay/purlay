@@ -27,6 +27,7 @@ export {
   type Transaction,
 } from './client';
 export { rowWriter } from './row-writer';
+export { rowsCounted } from './rows-counted';
 export { updateRows } from './update-rows';
 export { purgeDeadSessions } from './sessions';
 export { absentTables, columnExists, tableExists } from './table-exists';

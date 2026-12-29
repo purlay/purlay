@@ -142,6 +142,18 @@ const asSaves =
     return answer;
   };
 
+/** How a list's server takes its items' changes and answers them: a project's, or that of the items in none (`no-project.ts`). */
+export interface ItemsServer {
+  /** A change as this list's server takes it, before its guard is put on. */
+  readonly shape?: (change: UnguardedRequest) => UnguardedRequest;
+  /** An answer as this list draws it. */
+  readonly draw?: (item: ChangedWorkItem) => ChangedWorkItem;
+  /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
+  readonly read: (itemId: string) => Promise<AnsweredItem>;
+  /** Every row of the list as the server has it now: read after some of many were refused as stale. */
+  readonly readAll: () => Promise<readonly SnapshotItem[]>;
+}
+
 /**
  * The one way an item's change is shown at once (D-366, design §6.25): the row in the project's snapshot changes before the
  * request leaves, so it moves in the frame of the click; the server's answer replaces it, being the authority; a refusal or a
@@ -160,19 +172,11 @@ export const optimisticChanges = ({
   read,
   readAll,
   onMoveBack,
-}: {
+}: ItemsServer & {
   readonly client: QueryClient;
   readonly workspaceId: string;
   readonly projectId: string;
   readonly api: Pick<ProjectsApi, 'updateWorkItem' | 'changeWorkItems'>;
-  /** A change as this list's server takes it, before its guard is put on. */
-  readonly shape?: (change: UnguardedRequest) => UnguardedRequest;
-  /** An answer as this list draws it. */
-  readonly draw?: (item: ChangedWorkItem) => ChangedWorkItem;
-  /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
-  readonly read: (itemId: string) => Promise<AnsweredItem>;
-  /** Every row of the list as the server has it now: read after some of many were refused as stale. */
-  readonly readAll: () => Promise<readonly SnapshotItem[]>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const flight = changesInFlight();
@@ -348,13 +352,28 @@ const emptyRow = (itemId: string): SnapshotItem => ({
   createdBy: null,
 });
 
+/** The server of a list, made for the workspace and the project the list is of. */
+export type ItemsServerOf = (
+  api: ProjectsApi,
+  workspaceId: string,
+  projectId: string,
+) => ItemsServer;
+
+/** A project's items: its server takes and answers their changes as they are. */
+const projectServer: ItemsServerOf = (api, workspaceId, projectId) => ({
+  read: (itemId) => api.workItem(workspaceId, itemId),
+  readAll: async () => (await api.projectSnapshot(workspaceId, projectId)).items,
+});
+
 /**
- * The project's changes shown at once, sent through the module's client; `onMoveBack` is the screen's, which plays the move
- * back (`ui/motion.ts`'s `move-back`), or nothing under reduced motion.
+ * A list's changes shown at once, sent through the module's client: a project's, or those of the list whose server is given
+ * (`serverOf`, the same function on every draw). `onMoveBack` is the screen's, which plays the move back (`ui/motion.ts`'s
+ * `move-back`), or nothing under reduced motion.
  */
 export const useOptimisticChanges = (
   projectId: string,
   onMoveBack: (itemId: string) => void,
+  serverOf: ItemsServerOf = projectServer,
 ): OptimisticChanges => {
   const api = useProjectsApi();
   const client = useQueryClient();
@@ -369,12 +388,11 @@ export const useOptimisticChanges = (
         workspaceId: workspace.id,
         projectId,
         api,
-        read: (itemId) => api.workItem(workspace.id, itemId),
-        readAll: async () => (await api.projectSnapshot(workspace.id, projectId)).items,
+        ...serverOf(api, workspace.id, projectId),
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);
         },
       }),
-    [api, client, workspace.id, projectId, reduced],
+    [api, client, workspace.id, projectId, serverOf, reduced],
   );
 };

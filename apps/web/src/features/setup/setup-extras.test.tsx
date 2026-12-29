@@ -17,6 +17,7 @@ import { useReducedMotion } from '../../ui/reduced-motion';
 import { CopyField } from './parts';
 import { aClient, aState, openSetup, ORIGIN, settle } from './testing';
 import { SetupScreen } from './setup-screen';
+import { LinkDoor } from '../sign-in/link-door';
 import { VerifyScreen } from './verify-screen';
 
 installDom();
@@ -57,16 +58,21 @@ describe('the address link, asked again', () => {
     window.history.replaceState(null, '', `/setup/verify#${TOKEN}`);
     const posted: string[] = [];
     const view = await renderApp(
-      <VerifyScreen
-        client={aClient({
-          verify: (token) => {
-            posted.push(token);
-            return posted.length === 1
-              ? Promise.reject(new SetupFailure(0, 'NETWORK', 'down'))
-              : Promise.resolve({ verified: true });
-          },
-        })}
-      />,
+      <LinkDoor page="/setup/verify">
+        {(link) => (
+          <VerifyScreen
+            link={link}
+            client={aClient({
+              verify: (token) => {
+                posted.push(token);
+                return posted.length === 1
+                  ? Promise.reject(new SetupFailure(0, 'NETWORK', 'down'))
+                  : Promise.resolve({ verified: true });
+              },
+            })}
+          />
+        )}
+      </LinkDoor>,
       { path: '/setup/verify' },
     );
     await settle();

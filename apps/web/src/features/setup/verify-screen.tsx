@@ -1,26 +1,21 @@
 /**
  * `/setup/verify#<token>` — the administrator's address link (D-179 §4.3, `API.md` §2). Public, and
- * works in any browser, with no claim: the link is the administrator's proof. The token leaves the
- * address bar as the page reads it (as a sign-in link's does) and is posted once; `useQuery` is the
+ * works in any browser, with no claim: the link is the administrator's proof. The token has left
+ * the address by then (`link-door.tsx`) and is posted once; `useQuery` is the
  * once — a second render, or React's double effect in development, asks the same question and is
  * given the same answer, where a second post would find the link spent and say it was refused.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { Button, buttonStyle } from '../../ui/button';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { browserInvitationPorts } from '../invitations/pending';
 import { Notice } from '../../ui/notice';
 import { createSetupClient, isSetupFailure, type SetupClient } from './client';
 import { failureWords } from './errors';
 import { StandaloneCard, StandaloneScreen } from '../shell/standalone';
-
-const FRAGMENT = /^#([0-9a-f]{64})$/;
-
-/** The link's token, or nothing for a fragment that is not one. */
-export const readVerifyLink = (hash: string): string | null => FRAGMENT.exec(hash)?.[1] ?? null;
+import { readFragmentToken, type ArrivedLink } from '../sign-in/link-door';
 
 /** Every answer is a notice, in the notice's card (`sign-in/door-card`): its glyph says which, and no mark above it. */
 const Card = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
@@ -29,23 +24,23 @@ const Card = ({ children }: { readonly children: React.ReactNode }): React.JSX.E
   </StandaloneScreen>
 );
 
-export const VerifyScreen = ({ client }: { readonly client?: SetupClient }): React.JSX.Element => {
+export const VerifyScreen = ({
+  link,
+  client,
+}: {
+  readonly link: ArrivedLink;
+  readonly client?: SetupClient;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const real = useMemo(
     () => client ?? createSetupClient((input, init) => fetch(input, init)),
     [client],
   );
-  const [token] = useState(() => readVerifyLink(window.location.hash));
-  const ports = useMemo(browserInvitationPorts, []);
-
-  // The secret leaves the address bar, the history and any screen being shared.
-  useEffect(() => {
-    if (window.location.hash !== '') ports.replace(href('setupVerify'));
-  }, [ports]);
+  const token = readFragmentToken(link.hash);
 
   const answer = useQuery({
-    // A constant: the token is a secret, and a query key is shown by devtools and kept in the cache.
-    queryKey: ['setup', 'verify'],
+    // Never the token: it is a secret, and a query key is shown by devtools and kept in the cache.
+    queryKey: ['setup', 'verify', link.arrival],
     queryFn: async () => await real.verify(token ?? ''),
     enabled: token !== null,
     retry: false,

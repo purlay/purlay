@@ -127,12 +127,11 @@ const awaited = (screen: React.ReactNode): React.JSX.Element => (
     {screen}
   </Suspense>
 );
-const door = (screen: React.JSX.Element): Drawn => bare(awaited(screen));
-/** The same for a page whose link carries a token: it leaves the address before the chunk is asked for. */
+/** A page whose link carries a token: it leaves the address before the page's chunk is asked for. */
 const linkDoor = (page: string, screen: (link: ArrivedLink) => React.JSX.Element): Drawn =>
   bare(
     <LinkDoor key={page} page={page}>
-      {(link) => awaited(screen(link))}
+      {screen}
     </LinkDoor>,
   );
 const shelled = (slug: string, screen: React.JSX.Element): Drawn => ({ slug, screen });
@@ -146,11 +145,13 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
     case 'signIn':
       return bare(<SignInScreen />);
     case 'signInEmail':
-      return door(<EmailSignInScreen />);
+      return linkDoor(href('signInEmail'), (link) => awaited(<EmailSignInScreen link={link} />));
     case 'signInReset':
-      return linkDoor(href('signInReset'), (link) => <PasswordResetScreen link={link} />);
+      return linkDoor(href('signInReset'), (link) => awaited(<PasswordResetScreen link={link} />));
     case 'signInPassword':
-      return linkDoor(href('signInPassword'), (link) => <PasswordLinkScreen link={link} />);
+      return linkDoor(href('signInPassword'), (link) =>
+        awaited(<PasswordLinkScreen link={link} />),
+      );
     case 'signInNative':
       return bare(
         <SessionGate>
@@ -172,7 +173,7 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
     case 'setup':
       return bare(<LazySetupScreen />);
     case 'setupVerify':
-      return bare(<LazyVerifyScreen />);
+      return linkDoor(href('setupVerify'), (link) => <LazyVerifyScreen link={link} />);
     case 'home':
       return bare(
         <SessionGate>
@@ -204,17 +205,7 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
         </Suspense>,
       );
     case 'mailStop':
-      return bare(
-        <Suspense
-          fallback={
-            <Main>
-              <Loading />
-            </Main>
-          }
-        >
-          <MailStopScreen />
-        </Suspense>,
-      );
+      return linkDoor(href('mailStop'), (link) => awaited(<MailStopScreen link={link} />));
     case 'workspaceAccess':
       return bare(
         <SessionGate>

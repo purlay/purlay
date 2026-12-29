@@ -1,6 +1,6 @@
 /**
- * `/sign-in/email#<token>` — a sign-in link opened (D-138 §4). The token leaves the address as the page
- * reads it, as an invitation's does (D-115); the page shows the address the link was sent to, and only
+ * `/sign-in/email#<token>` — a sign-in link opened (D-138 §4). The token has left the address
+ * by then (`link-door.tsx`), as an invitation's does (D-115); the page shows the address the link was sent to, and only
  * **Sign in** spends it, so a mail scanner that opens the page signs nobody in, and somebody sent a link
  * they did not ask for sees whose it is before using it.
  *
@@ -42,6 +42,7 @@ import {
 } from '../invitations/pending';
 import { browserNativePorts, keepNativeHandoff, nativePlatformIn } from '../native/pending';
 import { DoorCard, DoorNotice } from './door-card';
+import type { ArrivedLink } from './link-door';
 import { OfflineLine } from './offline-line';
 import { SecondStepForm } from './second-step-form';
 import { playSignInMoment } from './sign-in-moment';
@@ -185,7 +186,11 @@ const onFrom = (link: SignInLink, ports: InvitationPorts): string => {
   return href('home');
 };
 
-export const EmailSignInScreen = (): React.JSX.Element => {
+export const EmailSignInScreen = ({
+  link: arrived,
+}: {
+  readonly link: ArrivedLink;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const { signInByLink } = useActions();
@@ -193,7 +198,7 @@ export const EmailSignInScreen = (): React.JSX.Element => {
   const me = useMe();
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
-  const [link] = useState(() => readSignInLink(window.location.hash, window.location.search));
+  const [link] = useState(() => readSignInLink(arrived.hash, arrived.search));
   const [signingIn, setSigningIn] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   // Set once the link is spent on an account that asks for its second step: whose code is asked, and whether that is over.
@@ -201,11 +206,6 @@ export const EmailSignInScreen = (): React.JSX.Element => {
   const ports = useMemo(browserInvitationPorts, []);
   // The button of whichever card is showing; focused when one card replaces another.
   const action = useRef<HTMLButtonElement>(null);
-
-  // The secret leaves the address bar, the history and any screen being shared.
-  useEffect(() => {
-    if (window.location.hash !== '') ports.replace(href('signInEmail'));
-  }, [ports]);
 
   const preview = useQuery({
     queryKey: keys.emailSignIn(link?.token ?? ''),

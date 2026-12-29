@@ -90,23 +90,47 @@ const changesOver = <Fields extends object>(
   return { changes, meanwhile };
 };
 
-/** What is left once `sent` was saved: only what was written since, over what the save made of it. */
+/** A save on its way: made from what the form held as it was pressed. */
+export interface BegunSave<Fields> extends BegunChanges<Fields> {
+  /**
+   * The server took it, for the fields `names`, as `saved`. What it was made from is ended, whatever shape was sent in the end;
+   * what was written since the press stays, here and for the next opening.
+   */
+  readonly saved: (names: readonly FieldOf<Fields>[], saved: Fields) => void;
+}
+
+/**
+ * What is left of `written` once a save made from `pressed` was taken. Told by what the person had written at the press and never
+ * by what was sent: a list is sent with somebody else's rows in it.
+ */
 const afterSave = <Fields extends object>(
   { lists }: BegunForm<Fields>,
   written: Changed<Fields>,
-  sent: Partial<Fields>,
+  { pressed, sent }: { readonly pressed: Changed<Fields>; readonly sent: Partial<Fields> },
+  names: readonly FieldOf<Fields>[],
   saved: Fields,
 ): Changed<Fields> => {
-  const newer = without(written, (name) => name in sent && same(written[name]?.mine, sent[name]));
-  return Object.fromEntries(
-    namesOf<Fields>(newer).map((name) => {
-      const field = newer[name];
-      const was = sent[name];
-      if (field === undefined || was === undefined) return [name, field];
-      const mine = lists[name]?.adopt(field.mine, was, saved[name]) ?? field.mine;
-      return [name, { mine, over: saved[name], known: [...field.known, saved[name]] }];
-    }),
-  ) as Changed<Fields>;
+  const next: Record<string, unknown> = { ...written };
+  for (const name of names) {
+    const field = written[name];
+    const was = pressed[name];
+    if (field === undefined || was === undefined) continue;
+    if (same(field.mine, was.mine)) {
+      next[name] = undefined;
+      continue;
+    }
+    const list = lists[name];
+    const asSaved = (mine: Fields[typeof name]): Fields[typeof name] =>
+      list?.adopt(mine, sent[name] ?? was.mine, saved[name]) ?? mine;
+    const mine = asSaved(field.mine);
+    next[name] = {
+      // Of a list, only what was done to it since the press: the rest is in the saved one.
+      mine: list?.lay(asSaved(was.mine), mine, saved[name]) ?? mine,
+      over: saved[name],
+      known: [...field.known, saved[name]],
+    };
+  }
+  return without(next as Changed<Fields>, (name) => next[name] === undefined);
 };
 
 export interface BegunFields<Fields> extends BegunChanges<Fields> {
@@ -115,12 +139,10 @@ export interface BegunFields<Fields> extends BegunChanges<Fields> {
   readonly change: (patch: Partial<Fields>) => void;
   /** Whether this opening brought words back. */
   readonly back: boolean;
-  /** The person's changes against a project, a message, read anew: before a save sends them. */
-  readonly against: (fresh: Fields) => BegunChanges<Fields>;
+  /** Save was pressed: from here on it is about what the form holds now, laid on what is saved as it is read anew. */
+  readonly press: () => (fresh: Fields) => BegunSave<Fields>;
   /** Lets `names` go, or everything: what is saved now is shown in their place. */
   readonly clear: (names?: readonly FieldOf<Fields>[]) => void;
-  /** `sent` was saved, as `saved`: it is let go, and what was written since stays, here and for the next opening. */
-  readonly saved: (sent: Partial<Fields>, saved: Fields) => void;
   /** Cancelled: nothing of it comes back. The form shows what it shows until it closes. */
   readonly done: () => void;
 }
@@ -162,7 +184,23 @@ export const useBegunForm = <Fields extends object>(
     changes,
     meanwhile,
     back,
-    against: (fresh) => changesOver(form, latest.current, fresh),
+    press: () => {
+      const pressed = latest.current;
+      return (fresh) => {
+        const sending = changesOver(form, pressed, fresh);
+        const save = { pressed, sent: sending.changes };
+        return {
+          ...sending,
+          saved: (names, saved): void => {
+            const next = afterSave(form, latest.current, save, names, saved);
+            show(next);
+            if (namesOf<Fields>(next).length === 0) setBack(false);
+            // The page's own copy: a form opened again since may have written on.
+            keep(afterSave(form, form.words.read(userId, about) ?? {}, save, names, saved));
+          },
+        };
+      };
+    },
     change: (patch): void => {
       const was = latest.current;
       const next: Record<string, unknown> = { ...was };
@@ -193,13 +231,6 @@ export const useBegunForm = <Fields extends object>(
       show(next);
       keep(next);
       if (namesOf<Fields>(next).length === 0) setBack(false);
-    },
-    saved: (sent, saved): void => {
-      const next = afterSave(form, latest.current, sent, saved);
-      show(next);
-      if (namesOf<Fields>(next).length === 0) setBack(false);
-      // The page's own copy: a form opened again since may have written on.
-      keep(afterSave(form, form.words.read(userId, about) ?? {}, sent, saved));
     },
     done: (): void => {
       form.words.drop(userId, about);

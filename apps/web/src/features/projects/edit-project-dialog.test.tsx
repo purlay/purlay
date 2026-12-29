@@ -703,4 +703,99 @@ describe('what somebody else saved while it was open (#2483)', () => {
     );
     expect(within(again.dialog).queryByText(/Changed meanwhile/)).toBeNull();
   });
+
+  const THEIR_STATUS = {
+    id: id(803),
+    name: 'Beklemede',
+    position: 1,
+    category: 'open',
+    tone: 'neutral',
+    glyph: 'dashed',
+    wipLimit: null,
+    wipMode: 'soft',
+  } as const;
+  const bothLists = {
+    ...PROJECT,
+    types: [...PROJECT.types, THEIR_TYPE],
+    statuses: [...PROJECT.statuses, THEIR_STATUS],
+  };
+  const addToBoth = async (dialog: HTMLElement): Promise<void> => {
+    for (const add of within(dialog).getAllByRole('button', { name: 'Add' }))
+      await person().click(add);
+  };
+  const namesOf = (rows: readonly { readonly name: string }[]): readonly string[] =>
+    rows.map((row) => row.name).sort();
+
+  test('saved with theirs, the lists are no draft: opened again, theirs is there and is not sent', async () => {
+    const saved = { now: PROJECT };
+    const { dialog, view } = await draw({ saved });
+    await addToBoth(dialog);
+    saved.now = bothLists;
+    await save(dialog);
+    await save(dialog);
+    view.unmount();
+    const both = saved.now;
+    expect(namesOf(both.types)).toEqual(['Aşama', 'Belge', 'Görev', 'New type']);
+    expect(namesOf(both.statuses)).toEqual(['Beklemede', 'Bitti', 'New status', 'Yapılacak']);
+
+    const again = await draw({ project: both, saved });
+    expect(within(again.dialog).queryByText('The draft you closed is back')).toBeNull();
+    expect(typesIn(again.dialog)).toEqual(both.types.map((type) => type.name));
+    await person().type(within(again.dialog).getByLabelText('Description'), ', kira');
+    await save(again.dialog);
+    expect(again.asked.project).toEqual([{ description: 'Alsancak şubesi, kira' }]);
+    expect([again.asked.types, again.asked.statuses]).toEqual([[], []]);
+  });
+
+  test('what is written in a list while its merged save is on its way is all that is left of it', async () => {
+    const saved = { now: PROJECT };
+    const answer = Promise.withResolvers<ProjectDetail>();
+    const { asked, dialog, view } = await draw({ saved, putProjectTypes: () => answer.promise });
+    const types = within(dialog.querySelector('section') ?? dialog);
+    await person().click(types.getByRole('button', { name: 'Add' }));
+    saved.now = { ...PROJECT, types: [...PROJECT.types, THEIR_TYPE] };
+    await save(dialog);
+    await save(dialog);
+    const added = types
+      .getAllByRole<HTMLInputElement>('textbox', { name: 'Types' })
+      .find((each) => each.value === 'New type');
+    if (added === undefined) throw new Error('no new type');
+    await person().type(added, '!');
+    saved.now = {
+      ...saved.now,
+      types: (asked.types[0]?.types ?? []).map((type, position) => ({
+        ...type,
+        id: type.id ?? id(990),
+        position,
+      })),
+    };
+    answer.resolve(saved.now);
+    await settle();
+    view.unmount();
+
+    const again = await draw({ project: saved.now, saved });
+    expect([...typesIn(again.dialog)].sort()).toEqual(['Aşama', 'Belge', 'Görev', 'New type!']);
+    await save(again.dialog);
+    expect(again.asked.types).toHaveLength(1);
+    expect(saved.now.types.find((type) => type.name === 'New type!')?.id).toBe(id(990));
+    expect(namesOf(saved.now.types)).toEqual(['Aşama', 'Belge', 'Görev', 'New type!']);
+  });
+
+  test('refused, a merged list is there on opening again, theirs in it', async () => {
+    const saved = { now: PROJECT };
+    const { dialog, view } = await draw({
+      saved,
+      putProjectTypes: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')),
+    });
+    await person().click(
+      within(dialog.querySelector('section') ?? dialog).getByRole('button', { name: 'Add' }),
+    );
+    saved.now = { ...PROJECT, types: [...PROJECT.types, THEIR_TYPE] };
+    await save(dialog);
+    await save(dialog);
+    view.unmount();
+    const again = await draw({ project: saved.now, saved });
+    expect(within(again.dialog).getByText(/^The draft you closed is back/)).toBeDefined();
+    expect([...typesIn(again.dialog)].sort()).toEqual(['Aşama', 'Belge', 'Görev', 'New type']);
+  });
 });

@@ -633,7 +633,7 @@
       "depth": [5, 5, 5, 4]
     },
     "apps/web/src/data/http.ts": {
-      "functions": [175],
+      "functions": [160],
       "complexity": [21]
     },
     "apps/web/src/features/administration/batch-approvals.tsx": {

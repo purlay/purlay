@@ -109,12 +109,12 @@ export interface Shape extends Destination {
  * A make holds the project's row for no key update instead, which it numbers its item under (`nextItemNumber`): taken here,
  * before its types, as a change of the shape takes the project before them, and before any item (`lock-order.ts`).
  */
-export const requireShape = async (
+export const shapeOf = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
   numbering = false,
-): Promise<Shape> => {
+): Promise<Shape | undefined> => {
   const found = transaction
     .selectFrom('projects')
     .select(['archived_at', 'lead_id'])
@@ -123,7 +123,7 @@ export const requireShape = async (
   const project = await (
     numbering ? found.forNoKeyUpdate() : found.forKeyShare()
   ).executeTakeFirst();
-  if (project === undefined) throw invalid('projectId', 'Choose a project of this workspace.');
+  if (project === undefined) return undefined;
   const types = await transaction
     .selectFrom('project_types')
     .select(['id', 'position', 'contains'])
@@ -145,6 +145,20 @@ export const requireShape = async (
     archived: project.archived_at !== null,
     leadId: project.lead_id,
   };
+};
+
+export const notAProject = (): AppError =>
+  invalid('projectId', 'Choose a project of this workspace.');
+
+/** The shape of a project a change places its item by (`shapeOf`), refused when it is not of this workspace. */
+const requireShape = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<Shape> => {
+  const shape = await shapeOf(transaction, context, projectId);
+  if (shape === undefined) throw notAProject();
+  return shape;
 };
 
 /**

@@ -249,6 +249,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/contract/bundle.test.ts'],
   },
   {
+    id: 'message-ids-together-lose-their-order',
+    why: 'rows written together at one instant take ids in no order, so what lists them by id shuffles them (D-516)',
+    file: 'packages/types/src/message-id.ts',
+    find: '    bytes[0] = at >> 4;\n',
+    replace: '',
+    tests: ['packages/types/src/message-id.test.ts'],
+  },
+  {
     id: 'module-id-lacks-a-module',
     why: 'the type of a module id does not name projects, which the build carries: a client built from the bundle cannot decode it',
     file: 'packages/types/src/modules.ts',

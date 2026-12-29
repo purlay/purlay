@@ -13,7 +13,9 @@ import {
   cloneIntegrationDatabase,
   sql,
   type ClonedDatabase,
+  type Transaction,
 } from '@purlay/db';
+import type { WorkspaceContext } from '../../../platform/tenancy';
 import { inTurn, racingWriter, type RacingWriter } from '../../../testing/in-turn';
 import {
   aMakeWorld,
@@ -24,7 +26,7 @@ import {
   toMake,
   type MakeWorld,
 } from '../../../testing/make-world';
-import { person } from '../../../testing/trash-world';
+import { person, statusId } from '../../../testing/trash-world';
 import { deleteOption } from '../fields';
 import { deleteLabel } from '../labels';
 import type { ItemToMake } from '../make-items';
@@ -176,4 +178,95 @@ describe('integration: items made together beside another writer', () => {
       // None of the two is made: what was there is there, but for a parent that was deleted.
       expect(await rowsOf(after)).toBe(held === 0 ? 0 : held - 1);
     });
+
+  const deleting = (
+    transaction: Transaction,
+    context: WorkspaceContext,
+    id: string,
+  ): ReturnType<typeof deleteWorkItem> =>
+    deleteWorkItem(transaction, makeClock, context, makePermissions, id, realInbox);
+
+  for (const count of [1, 2])
+    test(`a make of ${String(count)} whose words name an item being deleted: neither ends the other, whichever came first`, async () => {
+      const world = await aMakeWorld(cloned.db);
+      const [one, two] = [toMake(world, 'Anılan'), toMake(world, 'Öteki anılan')];
+      expect(await making(world, [one, two])()).toBe('made');
+      const naming = (target: ItemToMake): readonly ItemToMake[] =>
+        Array.from({ length: count }, () =>
+          toMake(world, 'Anan', {
+            body: `[X](purlay:item/${target.id})`,
+            bodyFormat: 'markdown',
+          }),
+        );
+      // The delete holds the project, as its first step does, and has yet to ask for the item when the make begins.
+      const halfway: RacingWriter = async (hold) =>
+        await racingWriter(cloned, world, async (transaction, context) => {
+          await transaction
+            .selectFrom('projects')
+            .select('id')
+            .where('id', '=', world.project.id)
+            .forNoKeyUpdate()
+            .execute();
+          await hold?.();
+          await deleting(transaction, context, one.id);
+          return 'deleted';
+        })();
+      expect(await inTurn(cloned, halfway, making(world, naming(one)))).toEqual({
+        queued: true,
+        first: 'deleted',
+        second: 'VALIDATION_FAILED',
+      });
+      const wholly = racingWriter(cloned, world, async (transaction, context) => {
+        await deleting(transaction, context, two.id);
+        return 'deleted';
+      });
+      expect(await inTurn(cloned, making(world, naming(two)), wholly)).toEqual({
+        queued: true,
+        first: 'made',
+        second: 'deleted',
+      });
+    });
+
+  test('the hard limits of two statuses are held by id, so a writer that takes them so too waits in no circle', async () => {
+    const world = await aMakeWorld(cloned.db);
+    const [open, done] = [statusId(world.project, 'open'), statusId(world.project, 'done')];
+    const [low, high] = open < done ? [open, done] : [done, open];
+    // Limited last, the lower lies behind the higher in the table: a statement that names no order may take the higher first.
+    for (const id of [high, low])
+      await sql`update project_statuses set wip_limit = 50, wip_mode = 'hard' where id = ${id}`.execute(
+        cloned.db,
+      );
+    // As it reads a table of a page once its statistics are taken, which autovacuum does: whole, not by its key.
+    await sql`analyze project_statuses`.execute(cloned.db);
+    const byId = racingWriter(cloned, world, async (transaction) => {
+      for (const id of [low, high])
+        await sql`select id from project_statuses where id = ${id} for no key update`.execute(
+          transaction,
+        );
+      return 'counted';
+    });
+    const halfway: RacingWriter = async (hold) =>
+      await racingWriter(cloned, world, async (transaction) => {
+        await sql`select id from project_statuses where id = ${low} for no key update`.execute(
+          transaction,
+        );
+        await hold?.();
+        await sql`select id from project_statuses where id = ${high} for no key update`.execute(
+          transaction,
+        );
+        return 'counted';
+      })();
+    const items = [high, low].map((id) => toMake(world, 'Kart', { statusId: id }));
+    expect(await inTurn(cloned, halfway, making(world, items))).toEqual({
+      queued: true,
+      first: 'counted',
+      second: 'made',
+    });
+    const more = [high, low].map((id) => toMake(world, 'Kart', { statusId: id }));
+    expect(await inTurn(cloned, making(world, more), byId)).toEqual({
+      queued: true,
+      first: 'made',
+      second: 'counted',
+    });
+  });
 });

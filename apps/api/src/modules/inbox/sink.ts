@@ -28,7 +28,7 @@
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { sql, type Transaction } from '@purlay/db';
-import { messageId, Uuid } from '@purlay/types';
+import { messageIdAt, Uuid } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { inboxUpdatedPublications, publishAfterCommit, type EventBus } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
@@ -256,8 +256,8 @@ export const notificationSink = (dependencies: {
     const written = await transaction
       .insertInto('inbox_entries')
       .values(
-        told.map((notice) => ({
-          id: messageId(now),
+        told.map((notice, at) => ({
+          id: messageIdAt(now, at),
           workspace_id: who.workspaceId,
           user_id: notice.recipientId,
           module,

@@ -15,6 +15,7 @@ import {
   isMessageIdShape,
   isPlausibleMessageId,
   messageId,
+  messageIdAt,
   messageIdFloor,
   messageIdTime,
 } from './message-id';
@@ -47,6 +48,22 @@ describe('a generated id', () => {
     const earlier = messageId(NOW);
     const later = messageId(new Date(NOW.getTime() + 1));
     expect(earlier < later).toBe(true);
+  });
+});
+
+describe('the ids of rows written together', () => {
+  test('stand in the order given, all of one instant, up to the 4096th', () => {
+    const ids = Array.from({ length: 4096 }, (_, at) => messageIdAt(NOW, at));
+    expect(ids).toEqual(ids.toSorted());
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => isMessageIdShape(id) && messageIdTime(id) === NOW.getTime())).toBe(
+      true,
+    );
+  });
+
+  test('past it they still differ, though their order is lost', () => {
+    expect(messageIdAt(NOW, 4096)).not.toBe(messageIdAt(NOW, 0));
+    expect(isMessageIdShape(messageIdAt(NOW, 4096))).toBe(true);
   });
 });
 

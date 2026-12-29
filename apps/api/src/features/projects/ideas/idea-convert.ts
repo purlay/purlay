@@ -22,6 +22,7 @@ import {
   IDEA_SEVERITY_PRIORITY,
   WORK_ITEM_BODY_MAX,
   ideaKey,
+  messageIdAt,
   type ConvertIdeaRequest,
   type ConvertedIdea,
   type CreateWorkItemRequest,
@@ -38,7 +39,7 @@ import { languageOf } from '../language';
 import { liveItems } from '../live-items';
 import { lockWorkspace } from '../lock-order';
 import type { ProjectsTx } from '../schema';
-import { createWorkItems, idInMake, type ItemToMake } from '../make-items';
+import { createWorkItems, type ItemToMake } from '../make-items';
 import { ideaById } from './idea-read';
 import {
   alreadyConverted,
@@ -305,7 +306,7 @@ const itemsToMake = async (
   const severity = idea.severity as IdeaSeverity | null;
   const now = clock.now();
   const own: ItemToMake = {
-    id: idInMake(now, 0),
+    id: messageIdAt(now, 0),
     input: {
       ...place,
       title: held.title,
@@ -323,7 +324,7 @@ const itemsToMake = async (
   return [
     own,
     ...input.children.map((child, at): ItemToMake => ({
-      id: idInMake(now, at + 1),
+      id: messageIdAt(now, at + 1),
       input: { ...place, title: child.title, parentId: own.id },
     })),
   ];

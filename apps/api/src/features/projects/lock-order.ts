@@ -28,8 +28,10 @@
  * A reference from a description or a comment to another item (`references.ts`, D-391) is taken after the writer's own item,
  * so out of this order, and so it never waits: the items it names are taken for key share with SKIP LOCKED, and one held for update
  * (a delete, a move, or any change of an item: `updateWorkItem` takes its row for update) is answered `409 REFERENCED_ITEM_BUSY`
- * instead of waited on. Its rows (level 4) follow, by the statement that
- * writes them.
+ * instead of waited on. But another writer may wait for an item so held: so the projects and the items a write itself waits for come
+ * before its references, or a delete that holds one of those and asks for an item named here waits in a circle with it. A make takes
+ * its project and its parents first, a change of an item the place it goes to, a comment waits for no item after its own. Its rows
+ * (level 4) follow, by the statement that writes them.
  *
  * The trash (`trash.ts`, D-508) changes nothing of the order. A delete takes the projects of the say for share and its own for no
  * key update, in one pass by id (the workspace's row before them for an item in no project), so that its trash's room is counted by one
@@ -41,9 +43,9 @@
  *
  * A make of items (`make-items.ts`), one or several, holds what makes of them one after another would, a level at a time, each level
  * in one statement, and judges none before the last of them: the workspace's row (level 0); the people they name, by id (level 1);
- * the items their descriptions refer to, for key share and never waited for, as above; their project for no key update, which it
- * numbers them under, with its types and statuses for key share (level 2); the items there that they go under, for key share,
+ * their project for no key update, which it numbers them under, with its types and statuses for key share (level 2); the items there that they go under, for key share,
  * deepest first and by id (level 3; one that goes under another of the same make asks for nothing: that row is the make's own);
+ * the items their descriptions refer to, for key share and never waited for, as above;
  * the labels, the fields and their options, for key share, each by id (level 4); the statuses with a hard limit, by id, last before
  * the rows; then the rows, and the project's log (level 5).
  *

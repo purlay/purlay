@@ -11,7 +11,7 @@
 import { sql, type Executor } from '@purlay/db';
 import {
   PAGE_LIMIT,
-  messageId,
+  messageIdAt,
   messageIdFloor,
   type AuditAction,
   type AuditEntry as AuditEntryShape,
@@ -77,8 +77,8 @@ export const recordAudits = async (
   // The session the request was made with; none for what no request did (D-116).
   const sessionId = currentRequest()?.sessionId ?? null;
   // Application-generated, as a message's: the trail is read newest first by keyset (D-8), and a
-  // window of time is a range of these (`trailPage`).
-  const written = entries.map((entry) => ({ id: messageId(now), entry }));
+  // window of time is a range of these (`trailPage`); those of one call stand in the order given.
+  const written = entries.map((entry, at) => ({ id: messageIdAt(now, at), entry }));
   for (let at = 0; at < written.length; at += AUDIT_ROWS_PER_STATEMENT) {
     await executor
       .insertInto('audit_log')

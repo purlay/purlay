@@ -223,6 +223,28 @@ describe('integration: items made together are what they are made one after anot
     });
   });
 
+  test('the trail and the notices of one make stand in the order of its items', async () => {
+    await withRollback(async (db) => {
+      const world = await aMakeWorld(db);
+      const assigneeId = person(world, 'bob').userId;
+      const items = Array.from({ length: 20 }, () => toMake(world, 'Sırada', { assigneeId }));
+      const [trail, notices] = await undone(world, 'oz', async (transaction, context) => {
+        await makeIn(transaction, context, items);
+        const ids = sql.join(items.map(({ id }) => id));
+        const read = async (table: string, column: string): Promise<readonly string[]> => {
+          const { rows } = await sql<{ of: string }>`
+            select ${sql.ref(column)}::text as of from ${sql.table(table)}
+            where ${sql.ref(column)}::text in (${ids}) order by id`.execute(transaction);
+          return rows.map(({ of }) => of);
+        };
+        return [await read('audit_log', 'target_id'), await read('inbox_entries', 'subject_id')];
+      });
+      const given = items.map(({ id }) => id);
+      expect(notices).toEqual(given);
+      expect([...new Set(trail)]).toEqual(given);
+    });
+  });
+
   test('a later one may name an earlier one in its words, and an earlier one never a later one or itself', async () => {
     await withRollback(async (db) => {
       const world = await aMakeWorld(db);
@@ -377,6 +399,32 @@ describe('integration: what refuses items made together', () => {
       const two = [toMake(world, 'a'), toMake(world, 'b')];
       expect(await refusalOf(world, 'bob', two.slice(1))).toEqual([1]);
       expect(await refusalOf(world, 'bob', two)).toEqual(['PROJECT_ITEMS_LIMIT']);
+    });
+  });
+
+  test('what the first item’s words refuse is said before a project that is gone, or archived', async () => {
+    await withRollback(async (db) => {
+      const world = await aMakeWorld(db);
+      const nobody = toMake(world, 'Yok').id;
+      const elsewhere = { projectId: nobody };
+      expect(await refusalOf(world, 'oz', [toMake(world, 'a', elsewhere)])).toEqual([
+        'VALIDATION_FAILED',
+        'projectId',
+      ]);
+      expect(
+        await refusalOf(world, 'oz', [toMake(world, 'a', { ...elsewhere, ...naming(nobody) })]),
+      ).toEqual(['VALIDATION_FAILED', 'body']);
+      await sql`update projects set archived_at = now() where id = ${world.project.id}`.execute(db);
+      const [plain, wrong] = [toMake(world, 'a'), toMake(world, 'b', naming(nobody))];
+      expect(await refusalOf(world, 'oz', [plain, wrong])).toEqual(['PROJECT_ARCHIVED']);
+      expect(await refusalOf(world, 'oz', [wrong, plain])).toEqual(['VALIDATION_FAILED', 'body']);
+    });
+  });
+
+  test('a guest let into projects makes nothing, whoever calls the service for them', async () => {
+    await withRollback(async (db) => {
+      const world = await aMakeWorld(db);
+      expect(await refusalOf(world, 'gul', [toMake(world, 'a')])).toEqual(['FORBIDDEN']);
     });
   });
 

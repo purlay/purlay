@@ -339,6 +339,8 @@ export const updateWorkItem = async (
       message: 'Somebody changed this item since you read it: read it again.',
     });
   requireDatesInOrder(before, changes);
+  // Its place, and so a new parent, is held before the items its words refer to (`lock-order.ts`).
+  const place = await placeAfter(transaction, context, before, input, branch);
   // A new description's references, each one it did not have an item of this workspace (D-391).
   const source = { workspaceId: context.workspaceId, itemId: before.id, commentId: null };
   const references =
@@ -363,7 +365,6 @@ export const updateWorkItem = async (
       new Set(),
       'override',
     );
-  const place = await placeAfter(transaction, context, before, input, branch);
   // A new parent adds an edge to the wait graph, the parent waiting on the child (design §6.12): refused when the child already waits,
   // through links, on the new parent. The walk a link's write runs, under the workspace's row this
   // change already holds.

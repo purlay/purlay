@@ -1028,9 +1028,6 @@
     "apps/web/src/features/projects/parts/person-picker.tsx": {
       "functions": [210]
     },
-    "apps/web/src/features/projects/parts/place-picker.tsx": {
-      "functions": [170]
-    },
     "apps/web/src/features/projects/parts/work-menu.tsx": {
       "lines": [550]
     },

@@ -228,7 +228,7 @@ describe('New item', () => {
       over: {
         createWorkItem: () =>
           new Promise((_, reject): void => {
-            refuse = () => {
+            refuse = (): void => {
               reject(new ApiError(500, 'INTERNAL', 'no'));
             };
           }),

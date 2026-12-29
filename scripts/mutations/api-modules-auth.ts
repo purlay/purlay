@@ -592,8 +592,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'first-password-past-the-policy',
     why: 'a first password of five letters is taken (D-481 §6, D-179 §4)',
     file: 'apps/api/src/modules/auth/first-password.ts',
-    find: '  if (problem !== undefined) {',
-    replace: '  if (problem !== undefined && password.length > 1_024) {',
+    find: '  requireAllowedPassword(password, { email, name });\n',
+    replace: '',
     tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
   },
   {
@@ -608,8 +608,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'first-password-uncounted',
     why: 'one session makes the server hash without end (D-481 §6)',
     file: 'apps/api/src/modules/auth/first-password.ts',
-    find: '  if (attempt.count > FIRST_PASSWORD_TRIES) {',
-    replace: '  if (attempt.count > FIRST_PASSWORD_TRIES * 1_000) {',
+    find: '  if (attempt.count > FIRST_PASSWORD_TRIES)\n',
+    replace: '  if (attempt.count > FIRST_PASSWORD_TRIES * 1_000)\n',
     tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
   },
   {
@@ -1286,9 +1286,9 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'password-reset-link-kept-in-the-clear',
     why: 'a link is kept under its token itself, so a copy of the database holds every live reset (D-363 §3)',
-    file: 'apps/api/src/modules/auth/password-reset.ts',
-    find: "`${TOKEN_PREFIX}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`",
-    replace: '`${TOKEN_PREFIX}${token}`',
+    file: 'apps/api/src/modules/auth/chosen-password.ts',
+    find: "`${prefix}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`",
+    replace: '`${prefix}${token}`',
     tests: ['apps/api/src/ingress/http/password-reset.integration.test.ts'],
   },
   {
@@ -1328,9 +1328,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'password-reset-policy-not-weighed',
     why: 'a password the policy refuses is written (D-363 §6, D-179 §4)',
     file: 'apps/api/src/modules/auth/password-reset.ts',
-    find: "  if (problem !== undefined) {\n    throw new AppError({\n      code: 'PASSWORD_REJECTED',",
-    replace:
-      "  if (problem !== undefined && false) {\n    throw new AppError({\n      code: 'PASSWORD_REJECTED',",
+    find: '  requireAllowedPassword(input.password, owner);\n',
+    replace: '',
     tests: ['apps/api/src/ingress/http/password-reset.integration.test.ts'],
   },
   {
@@ -1369,8 +1368,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'password-reset-tries-unlimited',
     why: 'showing and spending a link are never counted for the client (D-363 §4)',
-    file: 'apps/api/src/modules/auth/password-reset.ts',
-    find: 'if (attempt.count <= PASSWORD_RESET_TRIES_PER_CLIENT) return;',
+    file: 'apps/api/src/modules/auth/chosen-password.ts',
+    find: 'if (attempt.count <= PASSWORD_LINK_TRIES_PER_CLIENT) return;',
     replace: 'if (attempt.count <= Number.MAX_SAFE_INTEGER) return;',
     tests: ['apps/api/src/ingress/http/password-reset.integration.test.ts'],
   },

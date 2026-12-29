@@ -18,16 +18,13 @@
  */
 import { hashPassword } from 'better-auth/crypto';
 import type { Executor } from '@purlay/db';
-import {
-  FIRST_PASSWORD_SIGN_IN_MINUTES,
-  passwordProblem,
-  type PasswordNotOfferedDetails,
-} from '@purlay/types';
+import { FIRST_PASSWORD_SIGN_IN_MINUTES, type PasswordNotOfferedDetails } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import type { PasswordResets } from './better-auth';
+import { requireAllowedPassword, tooMany, writePassword } from './chosen-password';
 import { counted } from './counters';
 import { madeByGitHub, madeByGoogle } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -162,14 +159,7 @@ export const setFirstPassword = async (
   };
   // Asked before anything is counted or hashed, and again under the locks.
   const { email, name, locale } = await allowed(database, false);
-  const problem = passwordProblem(password, { email, name });
-  if (problem !== undefined) {
-    throw new AppError({
-      code: 'PASSWORD_REJECTED',
-      message: 'Choose another password.',
-      details: { reason: problem },
-    });
-  }
+  requireAllowedPassword(password, { email, name });
   const now = clock.now();
   const attempt = await counted(
     database,
@@ -177,35 +167,15 @@ export const setFirstPassword = async (
     now,
     FIRST_PASSWORD_WINDOW_MS,
   );
-  if (attempt.count > FIRST_PASSWORD_TRIES) {
-    throw new AppError(
-      { code: 'RATE_LIMITED', message: 'Too many tries. Wait a little and try again.' },
-      { retryAfterSeconds: Math.max(1, Math.ceil((attempt.closes - now.getTime()) / 1000)) },
-    );
-  }
+  if (attempt.count > FIRST_PASSWORD_TRIES)
+    throw tooMany(attempt, now, 'Too many tries. Wait a little and try again.');
   const hash = await hashPassword(password);
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions first, all of them in one order, then the person's row: as an erasure and every write of the
     // person's take them, so two of these from two devices wait for each other and never cross.
     await holdSessionsOf(transaction, caller.userId);
     await allowed(transaction, true);
-    // A credential row without a hash is not a password: it is replaced, never left beside the new one.
-    await transaction
-      .deleteFrom('accounts')
-      .where('user_id', '=', caller.userId)
-      .where('provider_id', '=', 'credential')
-      .execute();
-    await transaction
-      .insertInto('accounts')
-      .values({
-        user_id: caller.userId,
-        account_id: caller.userId,
-        provider_id: 'credential',
-        password: hash,
-        created_at: clock.now(),
-        updated_at: clock.now(),
-      })
-      .execute();
+    await writePassword(transaction, clock, caller.userId, hash);
     const others = await transaction
       .deleteFrom('sessions')
       .where('user_id', '=', caller.userId)

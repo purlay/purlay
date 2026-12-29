@@ -2,32 +2,28 @@
  * Making a field, and changing one (D-457): the Projects dialog with the kind it is (fixed once made), its name, and what its
  * kind carries: a number's look (plain, currency, percent; its decimals, with a sample) or a choice's options (name, tone,
  * order). A name the project already holds by the one folding of names (İ, I and ı are one letter), an option emptied or named
- * twice, are said where they are and stop the save; a new option never named is dropped. A lazy chunk of its own (`field-chunks`).
+ * twice, are said where they are and stop the save; a new option never named is dropped. Closed any way but by Cancel or a save,
+ * it opens again as it was left (`field-form.ts`). A lazy chunk of its own (`field-chunks`).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   FIELD_NAME_MAX,
   FIELD_NUMBER_DECIMALS_MAX,
-  FIELD_OPTIONS_MAX,
-  STATUS_TONES,
   isOptionFieldKind,
-  messageId,
   type FieldKind,
   type FieldNumberFormat,
   type NumberStyle,
   type ProjectField,
-  type StatusTone,
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
-import { systemClock } from '../../../system-clock';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { cn } from '../../../ui/cn';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useStillHere } from '../../../ui/still-here';
 import { segmentLook } from '../parts/density-switch';
-import { LabelDot } from '../parts/label-chip';
-import { hueOfTone } from '../parts/pill';
+import { keepCaret } from '../parts/keep-caret';
 import { SegmentTrack } from '../parts/segment-track';
-import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { WorkButton } from '../parts/work-button';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, WorkInput, compactFieldClasses, fieldLabelClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -39,19 +35,10 @@ import {
   currencyName,
   numberAsShown,
 } from './field-currency';
+import { useEditedField, useNewField, type FieldForm, type FieldSaving } from './field-form';
 import { KIND, glyphOfNumber } from './field-kinds';
-import {
-  draftOf,
-  emptyDraft,
-  movedOption,
-  nameProblemOf,
-  optionProblemsOf,
-  placedOption,
-  type DraftOption,
-  type FieldDraft,
-  type NameProblem,
-  type OptionProblem,
-} from './field-rules';
+import { FieldOptions } from './field-options';
+import { nameProblemOf, optionProblemsOf, type NameProblem } from './field-rules';
 
 /** What the dialog is opened for: a new field of a kind, or one that is there. */
 export type FieldDialogTarget =
@@ -66,6 +53,8 @@ export interface SaveRefusal {
 
 export interface FieldDialogProps {
   readonly target: FieldDialogTarget;
+  /** Whose words are kept, and the project a new field is for. */
+  readonly keptFor: { readonly userId: string; readonly projectId: string };
   /**
    * The project's fields as it holds them. A name among the others' by the one folding is refused; the dialog's own field is
    * left out, which after a make whose answer was lost is already there under the id the retry sends.
@@ -73,37 +62,17 @@ export interface FieldDialogProps {
   readonly fields: readonly ProjectField[];
   /** How many items tick each option of the field, by its id: a removal asks first where any does. */
   readonly usage: Readonly<Record<string, number>>;
-  /**
-   * Saves the draft; the refusal the server gave, or `null` once it is saved. The field's id is the same for a repeated save.
-   * `made` are the options this dialog added (kept even once taken out again, for a save that went half way may have made them).
-   */
-  readonly onSave: (
-    draft: FieldDraft,
-    fieldId: string,
-    original: ReadonlySet<string>,
-    made: ReadonlySet<string>,
-  ) => Promise<SaveRefusal | null>;
+  /** Makes the field, or saves its edit; the refusal the server gave, or `null` once it is saved. */
+  readonly onSave: (saving: FieldSaving) => Promise<SaveRefusal | null>;
   readonly onDelete?: () => void;
   readonly onClose: () => void;
   readonly returnFocus: () => void;
 }
 
-const TONE_WORD = {
-  neutral: 'projects.board.tone.neutral',
-  blue: 'projects.board.tone.blue',
-  violet: 'projects.board.tone.violet',
-  green: 'projects.board.tone.green',
-  amber: 'projects.board.tone.amber',
-  red: 'projects.board.tone.red',
-  teal: 'projects.board.tone.teal',
-  pink: 'projects.board.tone.pink',
-} as const satisfies Record<StatusTone, string>;
-
 /** The look buttons as the approved screen orders them: the plain number, then money, then percent. */
 const STYLE_ORDER = ['plain', 'currency', 'percent'] as const satisfies readonly NumberStyle[];
 const SAMPLE = { plain: 412_500.5, currency: 412_500.5, percent: 45 } as const;
 const DECIMAL_CHOICES = Array.from({ length: FIELD_NUMBER_DECIMALS_MAX + 1 }, (_, at) => at);
-const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
 
 const nameWords = (t: Translate, problem: NameProblem): string =>
   problem.kind === 'empty'
@@ -111,175 +80,6 @@ const nameWords = (t: Translate, problem: NameProblem): string =>
     : problem.kind === 'taken'
       ? t('projects.fields.problem.taken', { name: problem.by })
       : t('projects.fields.problem.unfit');
-
-const optionWords = (t: Translate, problem: OptionProblem): string =>
-  problem === 'empty'
-    ? t('projects.fields.option.problem.empty')
-    : problem === 'repeated'
-      ? t('projects.fields.option.problem.repeated')
-      : t('projects.fields.option.problem.unfit');
-
-/** One option's line: its grip, its tone (a menu of the eight), its name, and its removal. */
-const OptionLine = ({
-  option,
-  at,
-  count,
-  problem,
-  usedBy,
-  asking,
-  dropOn,
-  onChange,
-  onRemove,
-  onAsk,
-  onCancelAsk,
-  onMove,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
-}: {
-  readonly option: DraftOption;
-  readonly at: number;
-  readonly count: number;
-  /** What is wrong with its name, said under it; `null` when it is fine (or not yet shown). */
-  readonly problem: string | null;
-  /** How many items tick it: a removal asks first where any does (its values go with it). */
-  readonly usedBy: number;
-  readonly asking: boolean;
-  readonly dropOn: boolean;
-  readonly onChange: (next: DraftOption) => void;
-  readonly onRemove: () => void;
-  readonly onAsk: () => void;
-  readonly onCancelAsk: () => void;
-  readonly onMove: (by: -1 | 1) => void;
-  readonly onDragStart: () => void;
-  readonly onDragEnd: () => void;
-  readonly onDragOver: () => void;
-  readonly onDrop: () => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const errorId = useId();
-  const shown =
-    option.name.trim() === ''
-      ? t('projects.fields.option.nameless', { at: at + 1 })
-      : `“${option.name}”`;
-  if (asking)
-    return (
-      <li className="flex items-center gap-2 rounded-md border-hairline border-table-divider bg-table-head py-1-5 pr-1-5 pl-3">
-        <WorkGlyph name="alert" size="sm" className="shrink-0 text-pill-amber-ink" />
-        <p role="alert" className="m-0 min-w-0 flex-1 text-control text-ink-secondary text-pretty">
-          {t('projects.fields.option.used', { name: option.name, count: usedBy })}
-        </p>
-        <WorkButton tier="ghost" height="small" press="grown" onClick={onCancelAsk}>
-          {t('projects.fields.option.keep')}
-        </WorkButton>
-        <WorkButton tier="quiet" height="small" press="grown" glyph="trash" onClick={onRemove}>
-          {t('projects.fields.option.confirmRemove')}
-        </WorkButton>
-      </li>
-    );
-  return (
-    <li
-      onDragOver={(event) => {
-        event.preventDefault();
-        onDragOver();
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        onDrop();
-      }}
-      className="group/option relative flex flex-col"
-    >
-      {dropOn ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring mark-forced"
-        />
-      ) : null}
-      <span className="flex items-center gap-1">
-        <span
-          aria-hidden="true"
-          // Only the grip drags, so the name beside it can be selected with the mouse; the row is the picture of what is carried.
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', option.id);
-            const row = event.currentTarget.closest('li');
-            if (row !== null) event.dataTransfer.setDragImage(row, 0, 0);
-            onDragStart();
-          }}
-          onDragEnd={onDragEnd}
-          className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary transition-colors duration-hover ease-standard group-hover/option:text-ink-secondary"
-        >
-          <WorkGlyph name="grip" size="sm" />
-        </span>
-        <WorkMenu
-          label={t('projects.fields.option.colourMenu', { name: shown })}
-          trigger={
-            <button
-              type="button"
-              aria-label={t('projects.fields.option.colour', { tone: t(TONE_WORD[option.tone]) })}
-              className="press-icon inline-grid size-control shrink-0 place-items-center rounded-md transition-colors duration-hover ease-standard hover:bg-button-hover aria-expanded:bg-button-press max-phone:size-touch"
-            >
-              <LabelDot hue={hueOfTone(option.tone)} className="size-2-5" />
-            </button>
-          }
-        >
-          {STATUS_TONES.map((tone) => (
-            <WorkMenuChoice
-              key={tone}
-              checked={tone === option.tone}
-              mark={<LabelDot hue={hueOfTone(tone)} className="size-2-5" />}
-              onSelect={() => {
-                onChange({ ...option, tone });
-              }}
-            >
-              {t(TONE_WORD[tone])}
-            </WorkMenuChoice>
-          ))}
-        </WorkMenu>
-        <input
-          value={option.name}
-          maxLength={FIELD_NAME_MAX}
-          data-option-input={option.id}
-          placeholder={t('projects.fields.option.placeholder', { at: at + 1 })}
-          aria-label={t('projects.fields.option.label', { at: at + 1, count })}
-          aria-invalid={problem === null ? undefined : true}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          {...(problem === null ? {} : { 'aria-describedby': errorId })}
-          onChange={(event) => {
-            onChange({ ...option, name: event.target.value });
-          }}
-          onKeyDown={(event) => {
-            if (!event.altKey || !MOVE_KEYS.has(event.key)) return;
-            event.preventDefault();
-            onMove(event.key === 'ArrowUp' ? -1 : 1);
-          }}
-          className={cn(
-            compactFieldClasses,
-            'h-control min-w-0 flex-1 px-2 text-control max-phone:h-touch',
-          )}
-        />
-        <WorkIconButton
-          glyph="close"
-          label={t('projects.fields.option.remove', { name: shown })}
-          onClick={usedBy > 0 ? onAsk : onRemove}
-          className="text-ink-tertiary hover:text-ink max-phone:size-touch"
-        />
-      </span>
-      {problem === null ? null : (
-        <span
-          id={errorId}
-          role="alert"
-          className="mt-1 ml-14 flex items-center gap-1 text-meta text-pill-red-ink"
-        >
-          <WorkGlyph name="alert" size="sm" />
-          {problem}
-        </span>
-      )}
-    </li>
-  );
-};
 
 /** A currency: the four a team most often counts in, then a search over every code the browser names. */
 const CurrencyChoice = ({
@@ -488,49 +288,30 @@ const NumberLook = ({
   );
 };
 
-const FieldDialog = ({
-  target,
+/** The dialog over what `form` holds, whether the field is new or there already. */
+const FieldFormDialog = ({
+  form,
+  editing,
   fields,
   usage,
-  onSave,
   onDelete,
   onClose,
   returnFocus,
-}: FieldDialogProps): React.JSX.Element => {
+}: Omit<FieldDialogProps, 'target' | 'keptFor' | 'onSave'> & {
+  readonly form: FieldForm;
+  readonly editing: boolean;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const nameId = useId();
   const nameErrorId = useId();
-  const optionsRef = useRef<HTMLUListElement>(null);
-  const makeId = (): string => messageId(systemClock.now());
-  const editing = target.mode === 'edit';
-  // The field's id is made once: a save sent again after a lost answer is the same make, which the server answers once.
-  const [fieldId] = useState(() => (target.mode === 'edit' ? target.field.id : makeId()));
-  const [initial] = useState(() =>
-    target.mode === 'edit' ? draftOf(target.field) : emptyDraft(target.kind, makeId),
-  );
-  // The options that were there when it opened: one not among them is new, and is dropped if it is never named.
-  const [original] = useState<ReadonlySet<string>>(
-    () => new Set(target.mode === 'edit' ? initial.options.map((option) => option.id) : []),
-  );
-  const made = useRef(new Set<string>());
-  const otherNames = fields.filter((field) => field.id !== fieldId).map((field) => field.name);
-  const [draft, setDraft] = useState<FieldDraft>(initial);
+  const nameField = useRef<HTMLInputElement>(null);
+  const stillHere = useStillHere();
+  const { draft, original } = form;
+  const otherNames = fields.filter((field) => field.id !== form.id).map((field) => field.name);
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [asking, setAsking] = useState<string | null>(null);
-  const [said, setSaid] = useState('');
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<SaveRefusal | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [dropOn, setDropOn] = useState<string | null>(null);
-  // The option input to give the focus to once a move or a removal is drawn: a moved row loses it in the page.
-  const [focusAfter, setFocusAfter] = useState<string | null>(null);
-  useEffect(() => {
-    if (focusAfter === null) return;
-    setFocusAfter(null);
-    optionsRef.current?.querySelector<HTMLElement>(`[data-option-input="${focusAfter}"]`)?.focus();
-  }, [focusAfter, draft.options]);
-
   const look = KIND[draft.kind];
   const hasOptions = isOptionFieldKind(draft.kind);
   const nameProblem = nameProblemOf(draft.name, otherNames);
@@ -547,28 +328,6 @@ const FieldDialog = ({
         : nameWords(t, nameShown);
   const glyph = draft.kind === 'number' ? glyphOfNumber(draft.number.style) : look.glyph;
 
-  const moveOption = (at: number, by: -1 | 1): void => {
-    const option = draft.options[at];
-    const options = movedOption(draft.options, at, by);
-    if (option === undefined || options === draft.options) return;
-    setDraft({ ...draft, options });
-    setFocusAfter(option.id);
-    setSaid(
-      t('projects.fields.option.moved', {
-        name:
-          option.name.trim() === ''
-            ? t('projects.fields.option.nameless', { at: at + 1 })
-            : `“${option.name}”`,
-        place: at + by + 1,
-      }),
-    );
-  };
-  const removeOption = (at: number): void => {
-    const neighbour = draft.options[at + 1] ?? draft.options[at - 1];
-    setAsking(null);
-    setDraft({ ...draft, options: draft.options.filter((_, place) => place !== at) });
-    if (neighbour !== undefined) setFocusAfter(neighbour.id);
-  };
   const save = async (): Promise<void> => {
     if (saving) return;
     if (nameProblem !== null || optionsWrong) {
@@ -577,7 +336,9 @@ const FieldDialog = ({
     }
     setRefusal(null);
     setSaving(true);
-    const refused = await onSave(draft, fieldId, original, made.current);
+    const refused = await form.save();
+    // Closed while it ran, another dialog may be open by now: that one is not this save's to close.
+    if (!stillHere()) return;
     setSaving(false);
     if (refused === null) {
       onClose();
@@ -604,7 +365,13 @@ const FieldDialog = ({
       }
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton
+            height="primary"
+            onClick={() => {
+              form.done();
+              onClose();
+            }}
+          >
             {t('common.cancel')}
           </WorkButton>
           <WorkButton
@@ -648,6 +415,7 @@ const FieldDialog = ({
           {t('projects.fields.dialog.name')}
         </label>
         <WorkInput
+          ref={nameField}
           id={nameId}
           value={draft.name}
           maxLength={FIELD_NAME_MAX}
@@ -664,119 +432,48 @@ const FieldDialog = ({
             const dialog = event.currentTarget.closest('[role="dialog"]');
             if (event.relatedTarget instanceof Node && dialog?.contains(event.relatedTarget))
               setTouched(true);
+            if (form.back) keepCaret(event);
           }}
           onChange={(event) => {
-            setDraft({ ...draft, name: event.target.value });
+            form.change({ name: event.target.value });
             setRefusal(null);
           }}
         />
         {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
+        <BegunNotice
+          back={form.back}
+          meanwhile={form.meanwhile.fields}
+          joined={form.meanwhile.lists}
+          className="mt-3"
+          onClear={() => {
+            form.clear();
+            setRefusal(null);
+            nameField.current?.focus();
+          }}
+        />
 
         {draft.kind === 'number' ? (
           <NumberLook
             number={draft.number}
             onChange={(number) => {
-              setDraft({ ...draft, number });
+              form.change({ number });
             }}
           />
         ) : null}
 
         {hasOptions ? (
-          <>
-            <span className={cn(fieldLabelClasses, 'flex items-center justify-between')}>
-              {t('projects.fields.options.title')}
-              <span className="text-meta font-normal text-ink-tertiary tabular-nums">
-                {t('projects.fields.options.count', {
-                  used: draft.options.length,
-                  max: FIELD_OPTIONS_MAX,
-                })}
-              </span>
-            </span>
-            <ul
-              ref={optionsRef}
-              className="m-0 flex list-none flex-col gap-1-5 p-0"
-              aria-label={t('projects.fields.options.title')}
-            >
-              {draft.options.map((option, at) => {
-                const problem = optionProblems[at] ?? null;
-                return (
-                  <OptionLine
-                    key={option.id}
-                    option={option}
-                    at={at}
-                    count={draft.options.length}
-                    // A repeated name is said as it is typed; an emptied one once a save is tried.
-                    problem={
-                      problem !== null && (tried || problem !== 'empty')
-                        ? optionWords(t, problem)
-                        : null
-                    }
-                    usedBy={usage[option.id] ?? 0}
-                    asking={asking === option.id}
-                    dropOn={dropOn === option.id}
-                    onMove={(by) => {
-                      moveOption(at, by);
-                    }}
-                    onAsk={() => {
-                      setAsking(option.id);
-                    }}
-                    onCancelAsk={() => {
-                      setAsking(null);
-                    }}
-                    onChange={(next) => {
-                      setDraft({
-                        ...draft,
-                        options: draft.options.map((each) => (each.id === next.id ? next : each)),
-                      });
-                      setRefusal(null);
-                    }}
-                    onRemove={() => {
-                      removeOption(at);
-                    }}
-                    onDragStart={() => {
-                      setDragging(option.id);
-                    }}
-                    onDragEnd={() => {
-                      setDragging(null);
-                      setDropOn(null);
-                    }}
-                    onDragOver={() => {
-                      if (dragging !== null && dragging !== option.id) setDropOn(option.id);
-                    }}
-                    onDrop={() => {
-                      if (dragging !== null)
-                        setDraft({
-                          ...draft,
-                          options: placedOption(draft.options, dragging, option.id),
-                        });
-                      setDragging(null);
-                      setDropOn(null);
-                    }}
-                  />
-                );
-              })}
-            </ul>
-            <WorkButton
-              tier="ghost"
-              glyph="plus"
-              className="mt-2 self-start"
-              disabled={draft.options.length >= FIELD_OPTIONS_MAX}
-              onClick={() => {
-                const tone =
-                  STATUS_TONES[(draft.options.length + 1) % STATUS_TONES.length] ?? 'neutral';
-                const added = { id: makeId(), name: '', tone };
-                made.current.add(added.id);
-                setDraft({ ...draft, options: [...draft.options, added] });
-                setFocusAfter(added.id);
-              }}
-            >
-              {t('projects.fields.options.add')}
-            </WorkButton>
-            <p className="mt-2 mb-0 text-meta text-ink-tertiary">
-              {t('projects.fields.options.hint')}
-            </p>
-            <VisuallyHidden role="status">{said}</VisuallyHidden>
-          </>
+          <FieldOptions
+            options={draft.options}
+            problems={optionProblems}
+            tried={tried}
+            usage={usage}
+            onChange={(options) => {
+              form.change({ options });
+            }}
+            onEdited={() => {
+              setRefusal(null);
+            }}
+          />
         ) : null}
 
         {!editing && draft.kind === 'person' ? (
@@ -792,5 +489,33 @@ const FieldDialog = ({
     </WorkDialog>
   );
 };
+
+const NewFieldDialog = ({
+  kind,
+  keptFor,
+  onSave,
+  ...dialog
+}: Omit<FieldDialogProps, 'target'> & { readonly kind: FieldKind }): React.JSX.Element => (
+  <FieldFormDialog {...dialog} editing={false} form={useNewField(kind, keptFor, onSave)} />
+);
+
+const EditedFieldDialog = ({
+  field,
+  keptFor,
+  onSave,
+  ...dialog
+}: Omit<FieldDialogProps, 'target'> & { readonly field: ProjectField }): React.JSX.Element => {
+  const saved = dialog.fields.find((each) => each.id === field.id) ?? field;
+  return (
+    <FieldFormDialog {...dialog} editing form={useEditedField(saved, keptFor.userId, onSave)} />
+  );
+};
+
+const FieldDialog = ({ target, ...dialog }: FieldDialogProps): React.JSX.Element =>
+  target.mode === 'edit' ? (
+    <EditedFieldDialog {...dialog} field={target.field} />
+  ) : (
+    <NewFieldDialog {...dialog} kind={target.kind} />
+  );
 
 export default FieldDialog;

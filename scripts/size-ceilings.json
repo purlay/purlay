@@ -896,16 +896,12 @@
       "complexity": [21]
     },
     "apps/web/src/features/projects/fields/field-dialog.tsx": {
-      "lines": [750],
-      "functions": [290, 160],
+      "functions": [190],
       "complexity": [27]
     },
     "apps/web/src/features/projects/fields/field-editors.tsx": {
       "lines": [600],
       "functions": [180, 165]
-    },
-    "apps/web/src/features/projects/fields/field-management.tsx": {
-      "functions": [220]
     },
     "apps/web/src/features/projects/health-words.ts": {
       "complexity": [23]

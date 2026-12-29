@@ -15,32 +15,23 @@ import {
   useState,
 } from 'react';
 import {
-  FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
-  savedViewName,
   type FieldKind,
   type ProjectField,
-  type ProjectSnapshot,
   type SnapshotItem,
 } from '@purlay/types';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
-import { projectSnapshotKey, putFieldInSnapshot, reloadSnapshot } from '../project-store';
+import { reloadSnapshot } from '../project-store';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
 import { fieldDialogChunk } from './field-chunks';
-import type { FieldDialogTarget, SaveRefusal } from './field-dialog';
-import {
-  createRequestOf,
-  editStepsOf,
-  optionUsage,
-  placeOfField,
-  valuesInField,
-  type FieldDraft,
-} from './field-rules';
-import { fieldFailureOf, runEditSteps } from './field-save';
+import type { FieldDialogTarget } from './field-dialog';
+import { optionUsage, placeOfField, valuesInField } from './field-rules';
+import { useFieldSave } from './use-field-save';
 
 export interface FieldManagement {
   readonly fields: readonly ProjectField[];
@@ -84,6 +75,7 @@ export const FieldManagementProvider = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
+  const { user } = useSession();
   const api = useProjectsApi();
   const client = useQueryClient();
   const toast = useWorkToast();
@@ -118,87 +110,7 @@ export const FieldManagementProvider = ({
     [toast, t],
   );
 
-  const refusalOf = useCallback(
-    (error: unknown, draft: FieldDraft): SaveRefusal => {
-      switch (fieldFailureOf(error)) {
-        case 'nameTaken':
-          return {
-            onName: true,
-            message: t('projects.fields.problem.taken', { name: savedViewName(draft.name) }),
-          };
-        case 'optionTaken':
-          return { onName: false, message: t('projects.fields.failure.optionTaken') };
-        case 'limit':
-          return {
-            onName: false,
-            message: t('projects.fields.failure.limit', { max: FIELDS_PER_PROJECT_MAX }),
-          };
-        case 'optionsLimit':
-          return {
-            onName: false,
-            message: t('projects.fields.failure.optionsLimit', { max: FIELD_OPTIONS_MAX }),
-          };
-        case 'changed':
-          return { onName: false, message: t('projects.fields.failure.changed') };
-        case 'other':
-          return {
-            onName: false,
-            message: `${t('projects.fields.failure.save')} ${describe(error)}`,
-          };
-      }
-    },
-    [t, describe],
-  );
-
-  const save = useCallback(
-    async (
-      target: FieldDialogTarget,
-      draft: FieldDraft,
-      fieldId: string,
-      original: ReadonlySet<string>,
-      made: ReadonlySet<string>,
-    ): Promise<SaveRefusal | null> => {
-      const name = savedViewName(draft.name);
-      try {
-        if (target.mode === 'create') {
-          const made = await api.createField(
-            workspace.id,
-            projectId,
-            createRequestOf(fieldId, draft, original),
-          );
-          putFieldInSnapshot(client, workspace.id, projectId, made);
-          toast.show({ message: t('projects.fields.done.created', { name }), glyph: 'check' });
-          return null;
-        }
-        // Planned against the field as it stands now, so a save tried again after a refusal sends only what is left.
-        const held = client
-          .getQueryData<ProjectSnapshot>(projectSnapshotKey(workspace.id, projectId))
-          ?.fields?.find((field) => field.id === target.field.id);
-        const steps = editStepsOf(held ?? target.field, draft, original, made);
-        if (steps.length === 0) return null;
-        const outcome = await runEditSteps(
-          api,
-          workspace.id,
-          projectId,
-          held ?? target.field,
-          steps,
-        );
-        if (outcome.reread) await reloadSnapshot(client, workspace.id, projectId);
-        else putFieldInSnapshot(client, workspace.id, projectId, outcome.field);
-        toast.show({ message: t('projects.fields.done.saved', { name }), glyph: 'check' });
-        return null;
-      } catch (failure) {
-        // What was done before the refusal is the project's: read it again, so the screen and a save tried again start from it.
-        await reloadSnapshot(client, workspace.id, projectId);
-        const refusal = refusalOf(failure, draft);
-        // The dialog that asked was closed while the save ran: it is no longer there to say why, so a toast does.
-        if (openDialog.current !== target) toast.show({ message: refusal.message, tone: 'error' });
-        return refusal;
-      }
-    },
-    [api, client, projectId, refusalOf, t, toast, workspace.id],
-  );
-
+  const save = useFieldSave(projectId);
   const remove = useCallback(
     async (field: ProjectField): Promise<void> => {
       try {
@@ -265,7 +177,14 @@ export const FieldManagementProvider = ({
               ? {}
               : optionUsage(items, editingPlace, fields[editingPlace] ?? editing)
           }
-          onSave={(draft, fieldId, original, made) => save(dialog, draft, fieldId, original, made)}
+          keptFor={{ userId: user.id, projectId }}
+          onSave={async (saving) => {
+            const refusal = await save(saving);
+            // The dialog that asked was closed while the save ran: it is no longer there to say why, so a toast does.
+            if (refusal !== null && openDialog.current !== dialog)
+              toast.show({ message: refusal.message, tone: 'error' });
+            return refusal;
+          }}
           onClose={() => {
             setDialog(null);
           }}

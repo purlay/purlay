@@ -84,6 +84,17 @@ const countFields = (
   query.setState({ data: { ...held, fieldCount } });
 };
 
+/** Puts a project's fields, just read alone, into its held snapshot and its count. */
+export const putFieldsInSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  fields: readonly ProjectField[],
+): void => {
+  putInSnapshot(client, workspaceId, projectId, (held) => underFields(held, fields));
+  countFields(client, workspaceId, projectId, fields.length);
+};
+
 /** How this client's held snapshots take their fields' definitions alone (D-514). */
 export const keepSnapshotDefinitions = (
   client: QueryClient,
@@ -94,8 +105,7 @@ export const keepSnapshotDefinitions = (
     random,
     read: (workspaceId, projectId, signal) => api.projectFields(workspaceId, projectId, signal),
     put: (workspaceId, projectId, fields) => {
-      putInSnapshot(client, workspaceId, projectId, (held) => underFields(held, fields));
-      countFields(client, workspaceId, projectId, fields.length);
+      putFieldsInSnapshot(client, workspaceId, projectId, fields);
     },
   });
 };

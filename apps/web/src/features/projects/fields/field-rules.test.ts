@@ -168,26 +168,20 @@ describe('making a field', () => {
 });
 
 describe('editing a field sends only what changed, in an order the server takes', () => {
-  const original = originalOf(stage);
-
   test('an untouched dialog sends nothing', () => {
-    expect(editStepsOf(stage, draftOf(stage), original)).toEqual([]);
+    expect(editStepsOf(stage, draftOf(stage))).toEqual([]);
   });
 
   test('a rename, a recolour and a removal: the removal first, so its name is free again', () => {
     const draft = draftOf(stage);
-    const steps = editStepsOf(
-      stage,
-      {
-        ...draft,
-        name: 'Safha',
-        options: [
-          { ...option(1, 'Teklif'), tone: 'red' },
-          { ...option(3, 'Teslim', 'amber'), name: 'Kapanış' },
-        ],
-      },
-      original,
-    );
+    const steps = editStepsOf(stage, {
+      ...draft,
+      name: 'Safha',
+      options: [
+        { ...option(1, 'Teklif'), tone: 'red' },
+        { ...option(3, 'Teslim', 'amber'), name: 'Kapanış' },
+      ],
+    });
     expect(steps).toEqual([
       { step: 'deleteOption', optionId: idOf(2) },
       { step: 'updateField', change: { name: 'Safha' } },
@@ -199,11 +193,11 @@ describe('editing a field sends only what changed, in an order the server takes'
   test('a new option is created after the others and the order is sent only when it differs', () => {
     const draft = draftOf(stage);
     const added = option(9, 'Yeni', 'violet');
-    expect(editStepsOf(stage, { ...draft, options: [...draft.options, added] }, original)).toEqual([
+    expect(editStepsOf(stage, { ...draft, options: [...draft.options, added] })).toEqual([
       { step: 'createOption', option: { id: idOf(9), name: 'Yeni', tone: 'violet' } },
     ]);
     const first = draft.options[0]!;
-    expect(editStepsOf(stage, { ...draft, options: [added, ...draft.options] }, original)).toEqual([
+    expect(editStepsOf(stage, { ...draft, options: [added, ...draft.options] })).toEqual([
       { step: 'createOption', option: { id: idOf(9), name: 'Yeni', tone: 'violet' } },
       { step: 'reorderOptions', ids: [idOf(9), first.id, idOf(2), idOf(3)] },
     ]);
@@ -211,63 +205,18 @@ describe('editing a field sends only what changed, in an order the server takes'
 
   test('moving an option alone sends the whole order', () => {
     const draft = draftOf(stage);
-    expect(
-      editStepsOf(stage, { ...draft, options: movedOption(draft.options, 2, -1) }, original),
-    ).toEqual([{ step: 'reorderOptions', ids: [idOf(1), idOf(3), idOf(2)] }]);
+    expect(editStepsOf(stage, { ...draft, options: movedOption(draft.options, 2, -1) })).toEqual([
+      { step: 'reorderOptions', ids: [idOf(1), idOf(3), idOf(2)] },
+    ]);
   });
 
   test('an option removed and one made in the same save need no order when the rest stays in place', () => {
     const draft = draftOf(stage);
-    const steps = editStepsOf(
-      stage,
-      { ...draft, options: [option(1, 'Teklif'), option(3, 'Teslim', 'amber'), option(9, 'Yeni')] },
-      original,
-    );
+    const steps = editStepsOf(stage, {
+      ...draft,
+      options: [option(1, 'Teklif'), option(3, 'Teslim', 'amber'), option(9, 'Yeni')],
+    });
     expect(steps.map((each) => each.step)).toEqual(['deleteOption', 'createOption']);
-  });
-
-  test('an option somebody else removed while the dialog was open is not made again under its id', () => {
-    const draft = draftOf(stage);
-    const meanwhile: ProjectField = {
-      ...stage,
-      options: ('options' in stage ? stage.options : []).filter((each) => each.id !== idOf(2)),
-    };
-    // The person still sees it, and renames another option: nothing brings “Sözleşme” back.
-    const renamed = draft.options.map((each) =>
-      each.id === idOf(1) ? { ...each, name: 'Teklif 2' } : each,
-    );
-    expect(editStepsOf(meanwhile, { ...draft, options: renamed }, original)).toEqual([
-      { step: 'updateOption', optionId: idOf(1), change: { name: 'Teklif 2' } },
-    ]);
-  });
-
-  test('an option this dialog made before a save was refused, then took out again, is removed on the next save', () => {
-    const draft = draftOf(stage);
-    const madeBefore: ProjectField = {
-      ...stage,
-      options: [...('options' in stage ? stage.options : []), option(8, 'Yarım')],
-    };
-    const made = new Set([idOf(8)]);
-    expect(editStepsOf(madeBefore, draft, original, made)).toEqual([
-      { step: 'deleteOption', optionId: idOf(8) },
-    ]);
-    // Without that knowledge it is somebody else's, and stays.
-    expect(editStepsOf(madeBefore, draft, original)).toEqual([]);
-  });
-
-  test('an option somebody made while the dialog was open is kept, never removed by this save', () => {
-    const draft = draftOf(stage);
-    const meanwhile: ProjectField = {
-      ...stage,
-      options: [...('options' in stage ? stage.options : []), option(7, 'Sonradan')],
-    };
-    const steps = editStepsOf(
-      meanwhile,
-      { ...draft, options: draft.options.slice(0, 2) },
-      original,
-    );
-    expect(steps).toEqual([{ step: 'deleteOption', optionId: idOf(3) }]);
-    expect(editStepsOf(meanwhile, draft, original)).toEqual([]);
   });
 
   test('a number’s new look is sent and a look it already has is not', () => {
@@ -278,13 +227,9 @@ describe('editing a field sends only what changed, in an order the server takes'
       number: { style: 'currency', currency: 'TRY', decimals: 0 },
     };
     const draft = draftOf(price);
-    expect(editStepsOf(price, draft, new Set())).toEqual([]);
+    expect(editStepsOf(price, draft)).toEqual([]);
     expect(
-      editStepsOf(
-        price,
-        { ...draft, number: { style: 'currency', currency: 'EUR', decimals: 0 } },
-        new Set(),
-      ),
+      editStepsOf(price, { ...draft, number: { style: 'currency', currency: 'EUR', decimals: 0 } }),
     ).toEqual([
       {
         step: 'updateField',

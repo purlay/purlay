@@ -39,35 +39,87 @@ interface Failure {
   readonly message: string;
 }
 
-export const PasswordResetAsk = ({ note }: { readonly note?: string }): React.JSX.Element => {
+const Reading = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <DoorCard>
+      <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3">
+        <Skeleton />
+        <Skeleton />
+      </LoadingStatus>
+    </DoorCard>
+  );
+};
+
+/** The address typed on the card before. What was carried here is used; it is not kept for the next visit. */
+const useCarriedAddress = (): [string, React.Dispatch<React.SetStateAction<string>>] => {
+  useEffect(() => {
+    releaseAddress();
+  }, []);
+  return useState(heldAddress);
+};
+
+/** Focus goes where the person is wanted when one card replaces the other, never as the page opens. */
+const useAskFocus = ({
+  sent,
+  switched,
+  arrived,
+}: {
+  readonly sent: boolean;
+  /** Whether this page has gone from one of its cards to the other. */
+  readonly switched: boolean;
+  /** Whether it is drawn in place of the card of a link. */
+  readonly arrived: boolean;
+}): {
+  readonly field: React.RefObject<HTMLInputElement | null>;
+  readonly leave: React.RefObject<HTMLButtonElement | null>;
+  readonly said: React.RefObject<HTMLParagraphElement | null>;
+} => {
+  const field = useRef<HTMLInputElement>(null);
+  const leave = useRef<HTMLButtonElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!switched) return;
+    if (sent) said.current?.focus();
+    else field.current?.focus();
+  }, [sent, switched]);
+  useEffect(() => {
+    // A server that cannot mail has no field to offer, only the way back.
+    if (arrived) (field.current ?? leave.current)?.focus();
+  }, [arrived]);
+  return { field, leave, said };
+};
+
+export const PasswordResetAsk = ({
+  note,
+  replacesCard = false,
+}: {
+  readonly note?: string;
+  /** It took another card's place on the page, so the focus is its own to take. */
+  readonly replacesCard?: boolean;
+}): React.JSX.Element => {
   const { t, locale } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const methods = useAuthMethods();
   const { navigate } = useRoute();
   const reduced = useReducedMotion();
-  const [email, setEmail] = useState(heldAddress);
+  const [email, setEmail] = useCarriedAddress();
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [remaining, startCountdown] = useCountdown();
-  const field = useRef<HTMLInputElement>(null);
-  const said = useRef<HTMLParagraphElement>(null);
   const [switched, setSwitched] = useState(false);
-
-  // What was carried here is used; it is not kept for the next visit.
-  useEffect(() => {
-    releaseAddress();
-  }, []);
-  // Focus goes where the person is wanted when one card replaces the other, never as the page opens.
-  useEffect(() => {
-    if (!switched) return;
-    if (sentTo === null) field.current?.focus();
-    else said.current?.focus();
-  }, [sentTo, switched]);
+  const reading = methods.data === undefined && !methods.isError;
+  const { field, leave, said } = useAskFocus({
+    sent: sentTo !== null,
+    switched,
+    arrived: replacesCard && !reading,
+  });
 
   const back = (
     <Button
+      ref={leave}
       variant="ghost"
       className="w-full"
       onClick={() => {
@@ -78,16 +130,7 @@ export const PasswordResetAsk = ({ note }: { readonly note?: string }): React.JS
     </Button>
   );
 
-  if (methods.data === undefined && !methods.isError) {
-    return (
-      <DoorCard>
-        <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3">
-          <Skeleton />
-          <Skeleton />
-        </LoadingStatus>
-      </DoorCard>
-    );
-  }
+  if (reading) return <Reading />;
 
   // The server said it has no reset to offer: nothing to ask for, and one sentence on why. Not when the
   // question could not be asked — the server answers the request itself, and a person is never locked out of it.

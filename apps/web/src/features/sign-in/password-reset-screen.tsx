@@ -16,6 +16,11 @@ export const PasswordResetScreen = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const token = readFragmentToken(link.hash);
-  if (token !== null) return <PasswordResetChoose token={token} />;
-  return <PasswordResetAsk {...(link.hash !== '' ? { note: t('signIn.reset.missing') } : {})} />;
+  if (token !== null) return <PasswordResetChoose token={token} onAskAnew={link.forget} />;
+  return (
+    <PasswordResetAsk
+      replacesCard={link.arrival > 0}
+      {...(link.hash !== '' ? { note: t('signIn.reset.missing') } : {})}
+    />
+  );
 };

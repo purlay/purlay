@@ -31,7 +31,14 @@ import { failureInPlace } from '../../data/held-read';
 const gone = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'PASSWORD_RESET_NOT_FOUND';
 
-export const PasswordResetChoose = ({ token }: { readonly token: string }): React.JSX.Element => {
+export const PasswordResetChoose = ({
+  token,
+  onAskAnew,
+}: {
+  readonly token: string;
+  /** Leaves this link for the card that asks for another, at the same address. */
+  readonly onAskAnew: () => void;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
@@ -70,13 +77,7 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
         title={t('signIn.reset.title')}
         body={t('signIn.reset.gone')}
         action={
-          <Button
-            ref={action}
-            variant="primary"
-            onClick={() => {
-              navigate(href('signInReset'), { replace: true });
-            }}
-          >
+          <Button ref={action} variant="primary" onClick={onAskAnew}>
             {t('signIn.reset.goneAsk')}
           </Button>
         }

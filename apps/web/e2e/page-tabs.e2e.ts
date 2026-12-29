@@ -289,7 +289,7 @@ test.describe('a list page’s tabs', () => {
     });
 
   for (const width of [1440, 320])
-    test(`Ideas’ tabs are links: a new tab of the browser for one, the focus kept on one chosen by a key (${String(width)})`, async ({
+    test(`Ideas’ tabs are links: a new tab of the browser for one, the focus kept on one chosen by a key (${String(width)}) @look`, async ({
       page,
       signIn,
       tenant,

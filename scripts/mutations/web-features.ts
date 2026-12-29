@@ -2852,6 +2852,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/shell/update-bar.test.tsx'],
   },
   {
+    id: 'view-tab-taken-back-from-a-person-gone-on',
+    why: 'a person who chose a view and walked on by the keys is put back on its tab when a slow page draws its next frame',
+    file: 'apps/web/src/features/projects/views/tab-focus.ts',
+    find: '(!goneOn() && (stays() || inBar))',
+    replace: '(stays() || inBar || goneOn())',
+    tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
+  },
+  {
+    id: 'view-tab-taken-back-from-another-control',
+    why: 'a person who leaves a view’s rename for another control is put back on the tab',
+    file: 'apps/web/src/features/projects/views/tab-focus.ts',
+    find: '(!goneOn() && (stays() || inBar))',
+    replace: '!goneOn()',
+    tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
+  },
+  {
     id: 'web-chat-pieces-drawn-whatever-runs',
     why: 'the rail, the sidebar and the readers of chat are drawn on a server that runs no chat (D-250)',
     file: 'apps/web/src/features/shell/module-gate.tsx',

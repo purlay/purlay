@@ -127,6 +127,93 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  describe('the frame after a view is chosen comes late', () => {
+    /** Holds every frame asked for until `draw`, as a page slow to paint does. */
+    const holdFrames = (): { readonly draw: () => void; readonly release: () => void } => {
+      const held: FrameRequestCallback[] = [];
+      const restore = stub(window, 'requestAnimationFrame', {
+        value: (callback: FrameRequestCallback): number => held.push(callback),
+      });
+      const draw = (): void => {
+        act(() => {
+          for (const callback of held.splice(0)) callback(performance.now());
+        });
+      };
+      return {
+        draw,
+        release: (): void => {
+          restore();
+          draw();
+        },
+      };
+    };
+    const linkOf = (world: World, name: string): HTMLElement =>
+      within(barOf(world)).getByRole('link', { name });
+
+    test('a person who has gone on by a key keeps the focus where they are', async () => {
+      const world = await open();
+      act(() => {
+        linkOf(world, 'Board').focus();
+      });
+      const frames = holdFrames();
+      await person().keyboard('{Enter}');
+      await person().tab();
+      const reached = must(document.activeElement);
+      expect(barOf(world).contains(reached)).toBe(false);
+      frames.draw();
+      expect(document.activeElement === reached).toBe(true);
+      frames.release();
+      await leave(world);
+    });
+
+    test('a person who has done nothing since has it on the tab, though the browser took it from the pressed link', async () => {
+      const world = await open();
+      const frames = holdFrames();
+      await person().click(linkOf(world, 'Board'));
+      // Safari gives a pressed link no focus.
+      act(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      frames.draw();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Board');
+      frames.release();
+      await leave(world);
+    });
+
+    test('a key that moves nothing meanwhile does not leave the focus on the page’s body', async () => {
+      const world = await open();
+      const frames = holdFrames();
+      await person().click(linkOf(world, 'Board'));
+      act(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      await person().keyboard('{ArrowDown}');
+      frames.draw();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Board');
+      frames.release();
+      await leave(world);
+    });
+
+    test('a rename left for another control leaves the focus there', async () => {
+      const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
+      act(() => {
+        linkOf(world, 'Benim işlerim').focus();
+      });
+      await person().keyboard('{F2}');
+      const field = within(barOf(world)).getByRole('textbox');
+      expect(document.activeElement === field).toBe(true);
+      const frames = holdFrames();
+      const elsewhere = within(world.main()).getByRole('button', { name: 'New item' });
+      act(() => {
+        elsewhere.focus();
+      });
+      frames.draw();
+      expect(document.activeElement === elsewhere).toBe(true);
+      frames.release();
+      await leave(world);
+    });
+  });
+
   test('a key held with Alt, Ctrl, Meta or Shift is the browser’s: the bar neither moves nor keeps it', async () => {
     const world = await open({ over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) } });
     const list = within(barOf(world)).getByRole('link', { name: 'List' });

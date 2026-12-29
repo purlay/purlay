@@ -1515,11 +1515,11 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-templates/new-item-template-kept.test.tsx'],
   },
   {
-    id: 'new-project-asked-again-unlooked',
-    why: 'a project whose answer was lost or is on its way is asked for again without a look, and made twice (#2483)',
+    id: 'new-project-asked-again-as-another',
+    why: 'a project whose answer was lost is asked for again under a new id and made twice (#2830)',
     file: 'apps/web/src/features/projects/new-project-make.ts',
-    find: 'const earlier = await sent.earlier(making);',
-    replace: 'const earlier = null as EarlierProject | null;',
+    find: '      id: making.id,',
+    replace: '      id: crypto.randomUUID(),',
     tests: ['apps/web/src/features/projects/new-project-dialog.test.tsx'],
   },
   {

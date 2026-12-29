@@ -280,21 +280,23 @@ test.describe('what is being made in a project', () => {
     await expect(back(dialog)).toHaveCount(0);
   });
 
-  test('a project made though its answer was lost is found by the next Create, not made twice', async ({
+  test('a project made though its answer was lost is answered by the next Create, not made twice', async ({
     newcomer,
   }) => {
     const viewer = await newcomer('begun-lost');
     const workspace = await workspaceFor(viewer);
     const page = await viewer.page();
     const projects = `/api/workspaces/${workspace.id}/projects`;
-    // The server makes it; the connection goes before the answer is there.
+    // The server makes it; the first time the connection goes before the answer is there.
+    let lost = false;
     await page.route(
       (url) => url.pathname === projects,
       async (route) => {
-        if (route.request().method() !== 'POST') {
+        if (route.request().method() !== 'POST' || lost) {
           await route.fallback();
           return;
         }
+        lost = true;
         await route.fetch();
         await route.abort('connectionreset');
       },
@@ -308,7 +310,7 @@ test.describe('what is being made in a project', () => {
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await expect(dialog.getByText(/The project was not made/)).toBeVisible();
     await dialog.getByRole('button', { name: /Create project|Try again/ }).click();
-    await expect(page.getByText(`“${name}” had been made already`)).toBeVisible();
+    await expect(page.getByText(`Created ${name}`)).toBeVisible();
     await expect(dialog).toHaveCount(0);
     const { data } = await viewer.api.get<{ data: readonly { name: string }[] }>(projects);
     expect(data.filter((each) => each.name === name)).toHaveLength(1);

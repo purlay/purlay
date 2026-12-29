@@ -1,7 +1,6 @@
 /** Why a project was not made, in words, and the field they are said under. */
 import { isApiError } from '../../data/errors';
 import type { Translate } from '../../i18n/types';
-import { PerhapsMade } from './new-project-sent';
 
 const FIELDS = ['name', 'key', 'leadId', 'startsOn', 'dueOn', 'templateId'] as const;
 type FieldName = (typeof FIELDS)[number];
@@ -27,11 +26,6 @@ export const projectRefusal = (
   describe: (failure: unknown) => string,
   failure: unknown,
 ): ProjectRefusal => {
-  if (failure instanceof PerhapsMade)
-    return {
-      field: null,
-      words: t('projects.newProject.perhapsMade', { name: failure.projectName }),
-    };
   const fields = isApiError(failure) && failure.code === 'VALIDATION_FAILED' ? failure.fields : {};
   const field = FIELDS.find((each) => each in fields) ?? null;
   if (field === 'key') return { field, words: keyRefusal(t, fields['key'] ?? '') };

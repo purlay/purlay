@@ -488,6 +488,7 @@ const SCENARIOS: readonly Scenario[] = [
 const NOT_OF_MANY: Readonly<Record<string, string>> = {
   PROJECT_ITEMS_LIMIT: 'a change of many moves nothing into another project',
   WORK_ITEMS_LIMIT: 'a change of many makes no item',
+  WORK_ITEM_ID_REUSED: 'a change of many makes no item, so none under an id a client chose',
   WAIT_GRAPH_TOO_LARGE: 'twenty thousand items deep: held on the walk itself (`many-plan.test.ts`)',
   LINK_NOT_FOUND: 'a link’s own routes',
   LINKS_LIMIT: 'a link’s own routes',

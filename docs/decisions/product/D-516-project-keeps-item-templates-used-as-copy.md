@@ -15,13 +15,18 @@ requests of their own, each held to this.
   levels there are. Of each its title, type, open status, priority, estimate, description with its checklist, labels, field values,
   assignee, start and due. Not its comments, followers, links, GitHub issue or history. A done status is not kept: what is made is
   yet to be done.
+- **Using it** makes the item and what is under it in one transaction, or nothing (`POST …/item-templates/:templateId/items`). What
+  the person chose for the item itself is in the template's place. The client gives the item its id, so a request sent again
+  finds what it made, with no table for it: the workspace's trail says of each item a use made which template and which use it was,
+  and that id under any other item, the same person's own too, is refused. Somebody given several of the items is told once. A template whose item holds others is
+  used by who may make such an item.
 - **A copy, never a link.** Changing or deleting a template changes no item made from it, and an item does not say which one it came
-  from.
+  from; the trail does.
 - **A day is kept as days after the day it is used**, a day in a date field too, and is counted from the start of the item it was
   saved from, or from the day that was made when it has none. A day before that is left out.
 - **Ids, not names.** A status that was renamed is still the one meant. What was deleted since is left out when the template is used,
-  and said: a type becomes the project's first of the same kind (`contains`), a status the first open one, and a label, a value or a
-  reference is dropped. A project with no type of that kind refuses the use, on `typeId`: making an epic a task instead would change
+  and said: a type becomes the project's first of the same kind (`contains`), a status the first open one, and a label or a value is
+  dropped. A reference to an item deleted since stays in the words, drawn as its label as after an edit, and refers to nothing. It counts all the same towards the most a text may refer to, one limit for a make, a save and a use. A project with no type of that kind refuses the use, on `typeId`: making an epic a task instead would change
   what it is and who may make it.
 - **People are ids too.** Only somebody who is a member when it is read or used is shown or assigned. An erasure leaves the ids in the
   definition, as it leaves those in a saved view's filter (D-377): they name the anonymised account alone (D-256), and no JSON is

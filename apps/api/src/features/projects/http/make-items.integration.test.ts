@@ -146,12 +146,18 @@ describe('integration: items made together are what they are made one after anot
     name: string,
     of: (world: MakeWorld) => readonly ItemToMake[],
     writes: Readonly<Record<string, number>>,
+    /** How many notices a make of each leaves, and one of all of them: a person is told once, however many are theirs. */
+    told: { readonly alone: number; readonly together: number } = { alone: 0, together: 0 },
   ): void => {
     test(name, async () => {
       await withRollback(async (db) => {
         const world = await aMakeWorld(db);
-        const { alone, together } = await bothWays(world, of(world));
+        const {
+          alone: { inbox_entries: tellings, ...alone },
+          together: { inbox_entries: telling, ...together },
+        } = await bothWays(world, of(world));
         expect(together).toEqual(alone);
+        expect({ alone: tellings?.length, together: telling?.length }).toEqual(told);
         // What is compared is there.
         for (const [table, rows] of Object.entries(writes))
           expect([table, together[table]?.length]).toEqual([table, rows]);
@@ -159,15 +165,19 @@ describe('integration: items made together are what they are made one after anot
     });
   };
 
-  same('one item', (world) => threeLevels(world, 1), {
-    work_items: 1,
-    work_item_labels: 2,
-    work_item_field_values: 2,
-    work_item_field_choices: 2,
-    work_item_followers: 2,
-    audit_log: 1,
-    inbox_entries: 1,
-  });
+  same(
+    'one item',
+    (world) => threeLevels(world, 1),
+    {
+      work_items: 1,
+      work_item_labels: 2,
+      work_item_field_values: 2,
+      work_item_field_choices: 2,
+      work_item_followers: 2,
+      audit_log: 1,
+    },
+    { alone: 1, together: 1 },
+  );
   same(
     'fifty-one, on three levels, with all an item can be given',
     (world) => threeLevels(world, 51),
@@ -179,9 +189,9 @@ describe('integration: items made together are what they are made one after anot
       work_item_references: 50,
       work_item_followers: 102,
       audit_log: 51,
-      inbox_entries: 51,
       project_events: 1,
     },
+    { alone: 51, together: 2 },
   );
   same(
     'two given to one person, and one to who makes it',
@@ -190,7 +200,8 @@ describe('integration: items made together are what they are made one after anot
       toMake(world, 'İki', { assigneeId: person(world, 'bob').userId }),
       toMake(world, 'Üç', { assigneeId: person(world, 'oz').userId }),
     ],
-    { work_items: 3, work_item_followers: 5, inbox_entries: 2 },
+    { work_items: 3, work_item_followers: 5 },
+    { alone: 2, together: 1 },
   );
   same(
     'two finished as they are made',
@@ -206,7 +217,8 @@ describe('integration: items made together are what they are made one after anot
       inNoProject('Bir', { assigneeId: person(world, 'mel').userId }),
       inNoProject('İki'),
     ],
-    { work_items: 2, work_item_followers: 3, inbox_entries: 1 },
+    { work_items: 2, work_item_followers: 3 },
+    { alone: 1, together: 1 },
   );
 
   test('the project’s log says once what the whole make did, not each step of it', async () => {
@@ -226,8 +238,10 @@ describe('integration: items made together are what they are made one after anot
   test('the trail and the notices of one make stand in the order of its items', async () => {
     await withRollback(async (db) => {
       const world = await aMakeWorld(db);
-      const assigneeId = person(world, 'bob').userId;
-      const items = Array.from({ length: 20 }, () => toMake(world, 'Sırada', { assigneeId }));
+      const people = ['bob', 'mel', 'lena', 'ada', 'gul'].map((name) => person(world, name).userId);
+      const items = [...people, ...people].map((assigneeId) =>
+        toMake(world, 'Sırada', { assigneeId }),
+      );
       const [trail, notices] = await undone(world, 'oz', async (transaction, context) => {
         await makeIn(transaction, context, items);
         const ids = sql.join(items.map(({ id }) => id));
@@ -240,7 +254,8 @@ describe('integration: items made together are what they are made one after anot
         return [await read('audit_log', 'target_id'), await read('inbox_entries', 'subject_id')];
       });
       const given = items.map(({ id }) => id);
-      expect(notices).toEqual(given);
+      // Each person once, of the first that is theirs.
+      expect(notices).toEqual(given.slice(0, people.length));
       expect([...new Set(trail)]).toEqual(given);
     });
   });

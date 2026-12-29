@@ -2,7 +2,7 @@
  * What an item template's definition may name in its project as it stands (D-516): read for `fitTemplate` before every answer and
  * every save, five statements whatever the definition, and one more for the people it names.
  */
-import type { FieldKind, ItemTemplateDefinition } from '@purlay/types';
+import { dayInZone, zoneOfDays, type FieldKind, type ItemTemplateDefinition } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { assignableNow } from './assignable';
 import { peopleNamedInTemplate, type TemplateGround } from './item-template-fit';
@@ -25,6 +25,20 @@ export const groundOf = async (
       peopleNamedInTemplate(definition, parts.fields),
     ),
   };
+};
+
+/** The day a moment is in the workspace's zone, which a template's days are counted by. */
+export const workspaceDay = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  moment: Date,
+): Promise<string> => {
+  const workspace = await executor
+    .selectFrom('workspaces')
+    .select('time_zone')
+    .where('id', '=', context.workspaceId)
+    .executeTakeFirstOrThrow();
+  return dayInZone(zoneOfDays(workspace.time_zone), moment);
 };
 
 type ProjectParts = Omit<TemplateGround, 'people'>;

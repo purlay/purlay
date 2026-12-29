@@ -36,6 +36,7 @@ import {
   toWorkItem,
   type ItemRow,
   type Place,
+  itemIdReused,
 } from './item-row';
 import { assignedNotice, audit } from './item-trail';
 import { lockWorkspace } from './lock-order';
@@ -52,9 +53,11 @@ import {
   addReferences,
   descriptionReferences,
   holdReferable,
+  requireFewReferences,
   requireReferableAmong,
   type Referable,
 } from './references';
+import { gathered } from './many/notices';
 import type { ProjectsTx } from './schema';
 import { cardComesTo, holdHardLimits, type HardLimits } from './wip-limit';
 
@@ -63,6 +66,10 @@ export interface ItemToMake {
   readonly id: string;
   readonly input: CreateWorkItemRequest &
     Pick<UpdateWorkItemRequest, 'estimateMinutes' | 'labelIds' | 'fieldValues'>;
+  /** What the words it is copied from refer to: one of these that is gone stays in its words, and is no reference (D-516). */
+  readonly copied?: ReadonlySet<string>;
+  /** What the trail says of its making besides who and when: ids, never words. */
+  readonly trail?: Readonly<Record<string, string>>;
 }
 
 type ItemsToMake = readonly [ItemToMake, ...ItemToMake[]];
@@ -152,7 +159,8 @@ const holdGround = async (
     worded.map(({ references }) => references.filter((id) => !making.has(id))),
   );
   // What the first item's words refuse is said before what its project does.
-  requireReferableAmong(referable, worded[0]?.references ?? []);
+  const [first] = worded;
+  if (first !== undefined) requireWords(first, referable);
   const places = found === null ? null : requirePlaces(found);
   return {
     referable,
@@ -183,6 +191,25 @@ const holdGround = async (
   };
 };
 
+/**
+ * What the item's words refer to, each of them found: all of it, but what was copied and is gone since. How many they are is asked
+ * of all of them first, as nothing of a text with too many is held, and what is not held would be taken for gone.
+ */
+const requireWords = (
+  { references, copied }: Worded,
+  referable: Referable,
+  made: { readonly has: (id: string) => boolean } = new Set(),
+): readonly string[] => {
+  requireFewReferences(references);
+  const { held, busy } = referable;
+  const asked =
+    copied === undefined
+      ? references
+      : references.filter((id) => !copied.has(id) || held.has(id) || busy.has(id) || made.has(id));
+  requireReferableAmong(referable, asked, made);
+  return asked;
+};
+
 /** Asks of each item, in the order given, what a make of it alone would after those before it were made. */
 const judged = (
   context: WorkspaceContext,
@@ -194,9 +221,9 @@ const judged = (
   const ranks = new Map(ground.lastRanks);
   const coming = new Map<string, number>();
   return items.map((item) => {
-    const { id, input, references } = item;
+    const { id, input } = item;
     // An item may refer to one made before it.
-    requireReferableAmong(ground.referable, references, made);
+    const references = requireWords(item, ground.referable, made);
     const place = placeOfNew(context, permissions, ground.places, made, input);
     const rank =
       place.project_id === null
@@ -211,12 +238,12 @@ const judged = (
     if (ground.places !== null && !holdsOthers(ground.places.shape, place.type_id))
       cardComesTo(ground.limits, coming, place.status_id);
     made.set(id, place);
-    return { ...item, place, rank, writes };
+    return { ...item, references, place, rank, writes };
   });
 };
 
-/** The rows, in one statement, answered in the order given. */
-const insertRows = async (
+/** The rows of these items, in one statement, answered in the order given; refused where an id is another item's already. */
+const insertStatement = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   items: readonly Judged[],
@@ -248,13 +275,32 @@ const insertRows = async (
         estimate_minutes: input.estimateMinutes ?? null,
       })),
     )
+    .onConflict((conflict) => conflict.column('id').doNothing())
     .returning(ITEM_COLUMNS)
     .execute();
+  if (rows.length !== items.length) throw itemIdReused();
   const written = new Map(rows.map((row) => [row.id, row]));
   return items.flatMap(({ id }) => written.get(id) ?? []);
 };
 
-/** Tells each assignee of each item they are given; the maker's own are theirs to know (`NotificationSink`). */
+/**
+ * The rows, in the order given. The first goes by itself: its id may be one the client gave (`item-template-use.ts`), and one that is
+ * another item's is refused before a row goes under it, which its key to a parent of its own project would fail as a fault of ours.
+ */
+const insertRows = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  items: readonly Judged[],
+  firstNumber: number | null,
+  now: Date,
+): Promise<readonly ItemRow[]> => {
+  const first = await insertStatement(transaction, context, items.slice(0, 1), firstNumber, now);
+  if (items.length === 1) return first;
+  const second = firstNumber === null ? null : firstNumber + 1;
+  return [...first, ...(await insertStatement(transaction, context, items.slice(1), second, now))];
+};
+
+/** Tells each assignee once, of the first item they are given and how many more; the maker's own are theirs to know (`NotificationSink`). */
 const tellAssignees = async (
   transaction: ProjectsTx,
   inbox: NotificationSink,
@@ -264,7 +310,9 @@ const tellAssignees = async (
   const notices = rows.flatMap((row) =>
     row.assignee_id === null ? [] : [assignedNotice(row, row.assignee_id)],
   );
-  return notices.length === 0 ? [] : await inbox.notifyMany(transaction, context, notices);
+  return notices.length === 0
+    ? []
+    : await inbox.notifyMany(transaction, context, gathered(notices));
 };
 
 const writeMade = async (
@@ -283,6 +331,7 @@ const writeMade = async (
   const rows = await insertRows(transaction, context, items, firstNumber, now);
   const [first, ...rest] = rows;
   if (first === undefined) throw new Error('a make makes at least one item');
+  const trails = new Map(items.map(({ id, trail }) => [id, trail]));
   const placed = items.map(({ id, input, place, writes }) => ({
     id,
     project_id: place.project_id,
@@ -294,8 +343,9 @@ const writeMade = async (
   await addReferences(transaction, context, items, now);
   await recordAudits(
     transaction,
-    clock,
-    rows.map((row) => audit(context, 'work_item.created', row.id)),
+    // The rows' own instant, so an item's entry is found by when it was made (`madeByUse`).
+    { now: () => now },
+    rows.map((row) => audit(context, 'work_item.created', row.id, trails.get(row.id))),
   );
   // Its maker and its assignee follow it (design §6.16), in the lock order: the new rows are this transaction's own.
   await followAsMade(transaction, context, rows);

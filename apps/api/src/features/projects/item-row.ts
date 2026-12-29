@@ -17,6 +17,13 @@ import { dayOf } from './dates';
 export const itemNotFound = (): AppError =>
   new AppError({ code: 'WORK_ITEM_NOT_FOUND', message: 'Work item not found.' });
 
+/** An id the client gave a new item that is another's: here, in the trash, of another project, person or workspace, never said which. */
+export const itemIdReused = (): AppError =>
+  new AppError({
+    code: 'WORK_ITEM_ID_REUSED',
+    message: 'This id is already another item’s: make the item under a new id.',
+  });
+
 /** An id that is no UUID is no work item, and is not sent to the database to be refused there as a 500. */
 export const requireItemId = (itemId: string): void => {
   if (!Value.Check(Uuid, itemId)) throw itemNotFound();

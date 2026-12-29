@@ -5,10 +5,11 @@
  */
 import type { Static } from '@sinclair/typebox';
 import type { PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
-import type { AuditEntry } from '../../modules/audit/audit';
+import { targetsRecordedAt, type AuditEntry } from '../../modules/audit/audit';
 import type { ModuleNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ItemRow, Place } from './item-row';
+import type { ProjectsTx } from './schema';
 
 /** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
 export const audit = (
@@ -29,6 +30,29 @@ export const audit = (
   targetId: itemId,
   metadata,
 });
+
+/** What the trail says of an item a use of a template made: which template, and the first item of that use. */
+export const trailOfUse = (
+  templateId: string,
+  first: string,
+): Readonly<Record<string, string>> => ({
+  itemTemplate: templateId,
+  first,
+});
+
+/**
+ * The items one use of a template by this person made, by the trail: those whose making says this template and this first item. Read
+ * by the instant they were made, which the ids of their entries are made from, so on the workspace's index however long the trail is.
+ */
+export const madeByUse = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  templateId: string,
+  first: { readonly id: string; readonly created_at: Date },
+): Promise<readonly string[]> => {
+  const making = audit(context, 'work_item.created', first.id, trailOfUse(templateId, first.id));
+  return await targetsRecordedAt(transaction, first.created_at, making);
+};
 
 type Placed = Place & Pick<ItemRow, 'id'>;
 

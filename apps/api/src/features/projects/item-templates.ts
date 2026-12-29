@@ -1,6 +1,6 @@
 /**
  * A project's item templates (D-516): made from an item or a definition, renamed, changed, ordered and deleted. Making items from
- * one is another file's.
+ * one is `item-template-use.ts`'.
  *
  * - **Who.** Making and changing them is the project's lead's, or an owner's or an admin's (`projects.delete-any`), as its fields
  *   are; any member reads them. A guest sees none, and nothing of an archived project changes (`write-rule.ts`, D-371): both are
@@ -43,6 +43,7 @@ import { invalid } from './item-row';
 import { fitTemplate, type FittedDefinition } from './item-template-fit';
 import { groundOf, partsOf } from './item-template-ground';
 import { templateOfItem } from './item-template-source';
+import { descriptionReferences, requireFewReferences } from './references';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import { holdProjectInUse, projectNotFound } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
@@ -199,13 +200,12 @@ const answerOf = async (
   };
 };
 
-export const itemTemplate = async (
+/** A template of the project, not locked; one of another project, or none, is not there. */
+const templateIn = async (
   executor: ProjectsDb,
-  context: WorkspaceContext,
   projectId: string,
   templateId: string,
-): Promise<ItemTemplate> => {
-  await requireProject(executor, context, projectId);
+): Promise<TemplateRow> => {
   if (!Value.Check(Uuid, templateId)) throw templateNotFound();
   const row = await executor
     .selectFrom('project_item_templates')
@@ -214,7 +214,25 @@ export const itemTemplate = async (
     .where('project_id', '=', projectId)
     .executeTakeFirst();
   if (row === undefined) throw templateNotFound();
-  return await answerOf(executor, context, row);
+  return row;
+};
+
+/** What a template of the project holds, as it is stored: its project's as it was, not as it stands. */
+export const storedTemplate = async (
+  executor: ProjectsDb,
+  projectId: string,
+  templateId: string,
+): Promise<ItemTemplateDefinition> =>
+  definitionOf(await templateIn(executor, projectId, templateId));
+
+export const itemTemplate = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  projectId: string,
+  templateId: string,
+): Promise<ItemTemplate> => {
+  await requireProject(executor, context, projectId);
+  return await answerOf(executor, context, await templateIn(executor, projectId, templateId));
 };
 
 /** The project's row held for the whole of a template's write, and the caller its lead or one who holds `projects.delete-any`. */
@@ -286,6 +304,9 @@ const kept = async (
       : given.definition;
   const fault = itemTemplateDefinitionFault(wanted);
   if (fault !== null) throw invalid(field, FAULT_WORDS[fault]);
+  // As a make's: what one item may not refer to, no template keeps for the next.
+  for (const { body, bodyFormat } of wanted.items)
+    requireFewReferences(descriptionReferences(body, bodyFormat), field);
   const fitted = fitTemplate(
     wanted,
     await groundOf(transaction, context, projectId, wanted, parts),

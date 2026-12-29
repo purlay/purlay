@@ -16,6 +16,7 @@ import {
   ItemTitle,
   LABELS_PER_ITEM_MAX,
   WORK_ITEM_DEPTH_MAX,
+  WorkItem,
   WorkItemBodyFormat,
   WorkItemPriority,
 } from './projects';
@@ -31,6 +32,7 @@ export const ITEM_TEMPLATE_DEFINITION_MAX_BYTES = 57_344;
 /** The furthest day a template names, counted from the day it is used: a hundred years, so no date ends past the calendar's. */
 export const ITEM_TEMPLATE_DAYS_MAX = 36_500;
 
+const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 /** A day as a template keeps it: how many days after the day it is used. */
 const DaysAfter = /* @__PURE__ */ Type.Integer({ minimum: 0, maximum: ITEM_TEMPLATE_DAYS_MAX });
 
@@ -237,6 +239,43 @@ export const UpdateItemTemplateRequest = /* @__PURE__ */ FromClient({
   fromItemId: /* @__PURE__ */ Type.Optional(Uuid),
 });
 export type UpdateItemTemplateRequest = Static<typeof UpdateItemTemplateRequest>;
+
+/**
+ * `POST …/item-templates/:templateId/items` — makes the template's items. `id` is the item's own, a UUIDv7 the client made, so a
+ * request sent again finds what it made. The rest is what the person chose for the item itself, each in the template's place:
+ * `null` is none, and what is left out is the template's.
+ */
+export const UseItemTemplateRequest = /* @__PURE__ */ FromClient({
+  id: Uuid,
+  title: /* @__PURE__ */ Type.Optional(ItemTitle),
+  body: /* @__PURE__ */ Type.Optional(ItemBody),
+  /** How the body given with it is written, `plain` when not given; refused without a body. */
+  bodyFormat: /* @__PURE__ */ Type.Optional(WorkItemBodyFormat),
+  priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
+  assigneeId: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  ),
+  typeId: /* @__PURE__ */ Type.Optional(Uuid),
+  statusId: /* @__PURE__ */ Type.Optional(Uuid),
+  parentId: /* @__PURE__ */ Type.Optional(Uuid),
+  startsOn: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  ),
+  dueOn: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  ),
+});
+export type UseItemTemplateRequest = Static<typeof UseItemTemplateRequest>;
+
+/**
+ * What a use of a template made: `201` with the item itself first, or `200` where the same `id` had made it, with those of
+ * them that are still there, as they are now and not as they were made. `left` counts what the template named that is gone; a repeat says none, as it is the first answer's to say.
+ */
+export const MadeFromItemTemplate = /* @__PURE__ */ Type.Object({
+  items: /* @__PURE__ */ Type.Array(WorkItem),
+  left: /* @__PURE__ */ Type.Array(ItemTemplateLeft),
+});
+export type MadeFromItemTemplate = Static<typeof MadeFromItemTemplate>;
 
 /** `PUT …/item-templates/order` — every template of the project, each once, in its new order. */
 export const ReorderItemTemplatesRequest = /* @__PURE__ */ FromClient({

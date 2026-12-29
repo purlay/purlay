@@ -234,6 +234,11 @@ export const ErrorCode = Type.Union([
   /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
   Type.Literal('IDEA_NOT_FOUND'),
   /**
+   * An item made under an id that is already another's: one made by somebody else, in another project or workspace, or in the trash
+   * now; the same answer for each (D-516).
+   */
+  Type.Literal('WORK_ITEM_ID_REUSED'),
+  /**
    * A capture or a note under an id that is already taken by other content, another person's, or another workspace's: the same
    * answer for each, so the id tells nothing of what holds it (D-450).
    */
@@ -613,6 +618,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   ITEM_TEMPLATE_CHANGED: 409,
   ITEM_TEMPLATE_UNREADABLE: 409,
   IDEA_NOT_FOUND: 404,
+  WORK_ITEM_ID_REUSED: 409,
   IDEA_ID_REUSED: 409,
   IDEA_DECIDERS_ONLY: 403,
   IDEA_DECISION_CHANGED: 409,

@@ -10,9 +10,7 @@
 import {
   ITEM_TEMPLATE_DAYS_MAX,
   ITEM_TEMPLATE_ITEMS_UNDER_MAX,
-  dayInZone,
   daysBetween,
-  zoneOfDays,
   type FieldKind,
   type FieldValue,
   type ItemTemplateDefinition,
@@ -22,6 +20,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { valuesHeldBy } from './item-fields';
 import { labelsWornBy } from './item-labels';
+import { workspaceDay } from './item-template-ground';
 import { ITEM_COLUMNS, invalid, itemNotFound, toWorkItem, type ItemRow } from './item-row';
 import { liveItems } from './live-items';
 import type { ProjectsTx } from './schema';
@@ -56,13 +55,7 @@ const firstDayOf = async (
   item: ItemRow,
 ): Promise<string> => {
   const start = dayOf(item.starts_on);
-  if (start !== null) return start;
-  const workspace = await transaction
-    .selectFrom('workspaces')
-    .select('time_zone')
-    .where('id', '=', context.workspaceId)
-    .executeTakeFirstOrThrow();
-  return dayInZone(zoneOfDays(workspace.time_zone), item.created_at);
+  return start ?? (await workspaceDay(transaction, context, item.created_at));
 };
 
 /** A day as days after the first, or none for one before it or past the furthest a template names. */

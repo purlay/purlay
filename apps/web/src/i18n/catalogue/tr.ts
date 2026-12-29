@@ -5420,6 +5420,16 @@ export const tr = {
   'settings.server.refreshError.body':
     'Bilinen son ayarlar gösteriliyor. Sunucudaki güncel değerleri kontrol etmek için yeniden deneyin.',
   'settings.server.reentry': 'Bu gizli değer şu anki anahtarla açılamadı — yeniden girin.',
+  'signInAgain.title': 'Bu değişiklik için yeniden oturum açın',
+  'signInAgain.body':
+    'Son {count} dakika içinde oturum açmış olmanız gerekir. Oturumunuz kapanır; yeniden açtıktan sonra bu sayfaya dönün.',
+  'signInAgain.refused':
+    'Hiçbir şey değişmedi: oturum açmanızın üzerinden {count} dakikadan fazla geçti. Yeniden oturum açın, sonra değişikliği yapın.',
+  'signInAgain.typed':
+    'Yazdıklarınız bu sayfadan ayrılana kadar burada durur. Yeniden oturum açınca silinir; gerekenleri önce kopyalayın.',
+  'signInAgain.address': '<adresiniz>',
+  'signInAgain.stuck':
+    'Oturum açma yönteminiz çalışmıyorsa oturumu henüz kapatmayın. Önce sunucuda bu komutla bir parola belirleyin:',
   'settings.server.setupUnfinished':
     'Bu sunucunun kurulumu henüz bitmedi. Önce onu bitirin; o zamana kadar bu ayarları kurulum adımları değiştirir.',
   'settings.server.status': 'Durum',

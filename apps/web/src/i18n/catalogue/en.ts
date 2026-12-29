@@ -5526,6 +5526,16 @@ export const en = {
     'Showing the last known settings. Retry to check the server’s current values.',
   'settings.server.reentry':
     'This secret could not be opened with the current key — enter it again.',
+  'signInAgain.title': 'Sign in again to make this change',
+  'signInAgain.body':
+    'It asks for a sign-in from the last {count} minutes. Signing in again ends this session; come back to this page after it.',
+  'signInAgain.refused':
+    'Nothing was changed: you signed in more than {count} minutes ago. Sign in again, then make the change.',
+  'signInAgain.typed':
+    'What you typed stays here until you leave this page. Signing in again clears it, so copy what you need first.',
+  'signInAgain.address': '<your address>',
+  'signInAgain.stuck':
+    'If your way of signing in does not work, do not sign out yet. Set a password on the server first, with this command:',
   'settings.server.setupUnfinished':
     'The setup of this server is not finished yet. Finish it first; its steps change these settings until then.',
   'settings.server.status': 'Status',

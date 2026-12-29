@@ -16,6 +16,13 @@ import { FailureNote, Note } from '../setup/parts';
 import { Dialog } from '../../ui/dialog';
 import { SERVER_SETTINGS_KEY, useServerClient } from './server-context';
 import { keys } from '../../data/keys';
+import {
+  isSignInTooOld,
+  SignInAgainButton,
+  SignInAgainFirst,
+  SignInAgainRefusal,
+  useSignInAge,
+} from './sign-in-again';
 
 /** The page's query, read again after a change. */
 export const useRefresh = (): ((saved?: Partial<ServerSettingsView>) => Promise<void>) => {
@@ -56,8 +63,16 @@ export const Reveal = ({ children }: { readonly children: React.ReactNode }): Re
 };
 
 /** A call that failed outright: the wizard's sentence, or the one for a setup still open. */
-export const ChangeFailure = ({ failure }: { readonly failure: unknown }): React.JSX.Element => {
+export const ChangeFailure = ({
+  failure,
+  typed = false,
+}: {
+  readonly failure: unknown;
+  /** Whether it stands in a form that keeps what was typed. */
+  readonly typed?: boolean;
+}): React.JSX.Element => {
   const { t } = useI18n();
+  if (isSignInTooOld(failure)) return <SignInAgainRefusal typed={typed} />;
   if (isSetupFailure(failure) && failure.reason === 'setup-unfinished') {
     return <Note tone="warn">{t('settings.server.setupUnfinished')}</Note>;
   }
@@ -125,6 +140,11 @@ const OpenDisconnectDialog = ({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [forced, setForced] = useState(false);
+  const signInAge = useSignInAge()();
+  // As it was first read: a question does not turn into another one under the person's hand, and waits until it is known.
+  const [openedTo, setOpenedTo] = useState(signInAge);
+  if (openedTo === 'unread' && signInAge !== 'unread') setOpenedTo(signInAge);
+  const signInFirst = openedTo === 'old' || isSignInTooOld(failure);
   // Another way in serves, or this is the last one: the page's own reading, which the server then confirms.
   const otherServes = (['github', 'email', 'oidc', 'google'] as const).some(
     (other) => other !== (channel === 'smtp' ? 'email' : channel) && view.channels[other],
@@ -175,10 +195,12 @@ const OpenDisconnectDialog = ({
           >
             {t('common.cancel')}
           </Button>
-          {!lastProvider && (
+          {!lastProvider && signInFirst && <SignInAgainButton />}
+          {!lastProvider && !signInFirst && (
             <Button
               variant="danger"
               busy={busy}
+              disabled={openedTo === 'unread'}
               onClick={() => {
                 void disconnect();
               }}
@@ -195,6 +217,7 @@ const OpenDisconnectDialog = ({
         ) : (
           last && <Note tone="warn">{t('settings.server.lastWay')}</Note>
         )}
+        {!lastProvider && openedTo === 'old' && <SignInAgainFirst />}
         {failure !== null && <ChangeFailure failure={failure} />}
       </div>
     </Dialog>

@@ -23,6 +23,12 @@ import { Choices } from '../choices';
 import { SaveOutcome, SettingsCard, SettingsRow, SettingsTextRow } from '../page';
 import { useServerClient, type CreatorsChoice } from '../server-context';
 import { ChangeFailure, useRefresh } from '../server-parts';
+import {
+  isSignInTooOld,
+  SignInAgainButton,
+  SignInAgainPanel,
+  useSignInAge,
+} from '../sign-in-again';
 
 type Outcome = { readonly ok: boolean; readonly words: string } | null;
 
@@ -98,7 +104,8 @@ type SignInRule = 'requireTwoFactor' | 'passwordSignIn';
  * whether a password signs in at all. Each applies as it is chosen, on its own. Passwords can be turned off
  * only while GitHub, Google or single sign-on serves, and the server refuses it otherwise — said here in its words, as
  * is a refusal because somebody else changed the page in between. Requiring the second step may hold the
- * administrator back too: the identity is read again, and the session gate says what to do.
+ * administrator back too: the identity is read again, and the session gate says what to do. Letting passwords sign in
+ * opens a way in, so it asks for a recent sign-in (D-517): said as it is chosen, and nothing is sent.
  */
 export const SignInPolicyCard = ({
   view,
@@ -115,13 +122,18 @@ export const SignInPolicyCard = ({
   } | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
+  const signInAge = useSignInAge();
+  const [signInFirst, setSignInFirst] = useState(false);
   const providers = view.channels.github || view.channels.oidc || view.channels.google;
 
   const change = async (rule: SignInRule, on: boolean): Promise<void> => {
     if (pending !== null) return;
-    setPending({ rule, on });
     setFailure(null);
     setOutcome(null);
+    const asksFirst = rule === 'passwordSignIn' && on && signInAge() === 'old';
+    setSignInFirst(asksFirst);
+    if (asksFirst) return;
+    setPending({ rule, on });
     try {
       await client.policy(
         rule === 'requireTwoFactor' ? { requireTwoFactor: on } : { passwordSignIn: on },
@@ -200,9 +212,19 @@ export const SignInPolicyCard = ({
           }}
         />
       </SettingsRow>
-      {failure !== null && (
+      {signInFirst && (
         <div className="px-6 pb-5 max-narrow:px-4">
+          <SignInAgainPanel
+            onCancel={() => {
+              setSignInFirst(false);
+            }}
+          />
+        </div>
+      )}
+      {failure !== null && (
+        <div className="flex flex-col items-start gap-3 px-6 pb-5 max-narrow:px-4">
           <ChangeFailure failure={failure} />
+          {isSignInTooOld(failure) && <SignInAgainButton />}
         </div>
       )}
     </SettingsCard>

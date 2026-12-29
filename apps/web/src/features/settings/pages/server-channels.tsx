@@ -13,10 +13,11 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { REASONS } from '../../setup/errors';
-import { CopyField, Note, ProbeFailure } from '../../setup/parts';
+import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
-import { ChangeFailure, DisconnectDialog, Inset, Reveal, useRefresh } from '../server-parts';
+import { ConnectionForm } from '../connection-form';
+import { DisconnectDialog, Inset, useRefresh } from '../server-parts';
 import { Checkbox } from '../../../ui/checkbox';
 
 /** What became of the last change, in words: shown quiet when it went well. */
@@ -111,79 +112,61 @@ export const GitHubCard = ({
       </SettingsRow>
       {editing ? (
         <Inset>
-          <Reveal>
-            <form
-              className="flex max-w-dialog flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (filled) void save();
+          <ConnectionForm
+            saveLabel={t('settings.server.github.save')}
+            filled={filled}
+            busy={busy}
+            failed={failed}
+            failure={failure}
+            onSave={() => {
+              void save();
+            }}
+            onCancel={
+              lost
+                ? null
+                : (): void => {
+                    setOpen(false);
+                    setClientId(github?.clientId ?? '');
+                    setClientSecret('');
+                    setResult(null);
+                    setFailure(null);
+                  }
+            }
+            onDisconnect={() => {
+              setAsking(true);
+            }}
+          >
+            <TextField
+              readOnly={busy}
+              label={t('setup.github.clientId')}
+              value={clientId}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={GITHUB_CLIENT_ID_MAX}
+              className="font-mono"
+              invalid={field === 'clientId'}
+              onChange={(event) => {
+                setClientId(event.target.value);
+                setResult(null);
               }}
-            >
-              <TextField
-                readOnly={busy}
-                label={t('setup.github.clientId')}
-                value={clientId}
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={GITHUB_CLIENT_ID_MAX}
-                className="font-mono"
-                invalid={field === 'clientId'}
-                onChange={(event) => {
-                  setClientId(event.target.value);
-                  setResult(null);
-                }}
-              />
-              <TextField
-                readOnly={busy}
-                label={t('setup.github.clientSecret')}
-                type="password"
-                value={clientSecret}
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={GITHUB_CLIENT_SECRET_MAX}
-                className="font-mono"
-                hint={t('settings.server.github.hint')}
-                invalid={field === 'clientSecret'}
-                onChange={(event) => {
-                  setClientSecret(event.target.value);
-                  setResult(null);
-                }}
-              />
-              {failed !== null && <ProbeFailure result={failed} />}
-              {failure !== null && <ChangeFailure failure={failure} />}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" variant="primary" busy={busy} disabled={!filled || busy}>
-                  {failed === null ? t('settings.server.github.save') : t('setup.tryAgain')}
-                </Button>
-                {!lost && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setOpen(false);
-                      setClientId(github?.clientId ?? '');
-                      setClientSecret('');
-                      setResult(null);
-                      setFailure(null);
-                    }}
-                  >
-                    {t('common.cancel')}
-                  </Button>
-                )}
-                {lost && (
-                  <Button
-                    variant="dangerQuiet"
-                    disabled={busy}
-                    onClick={() => {
-                      setAsking(true);
-                    }}
-                  >
-                    {t('settings.server.disconnect')}
-                  </Button>
-                )}
-              </div>
-            </form>
-          </Reveal>
+            />
+            <TextField
+              readOnly={busy}
+              label={t('setup.github.clientSecret')}
+              type="password"
+              value={clientSecret}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={GITHUB_CLIENT_SECRET_MAX}
+              className="font-mono"
+              hint={t('settings.server.github.hint')}
+              invalid={field === 'clientSecret'}
+              onChange={(event) => {
+                setClientSecret(event.target.value);
+                setResult(null);
+              }}
+            />
+          </ConnectionForm>
         </Inset>
       ) : (
         <Inset className="flex-row flex-wrap items-center gap-2">
@@ -324,91 +307,73 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
       )}
       {editing ? (
         <Inset>
-          <Reveal>
-            <form
-              className="flex max-w-dialog flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (filled) void save();
+          <ConnectionForm
+            saveLabel={t('settings.server.email.save')}
+            filled={filled}
+            busy={busy}
+            failed={failed}
+            failure={failure}
+            onSave={() => {
+              void save();
+            }}
+            onCancel={
+              lost
+                ? null
+                : (): void => {
+                    setOpen(false);
+                    setSmtpUrl('');
+                    setFrom(smtp?.from ?? '');
+                    setAllowPlaintext(smtp?.allowPlaintext ?? false);
+                    setResult(null);
+                    setFailure(null);
+                  }
+            }
+            onDisconnect={() => {
+              setAsking(true);
+            }}
+          >
+            <SmtpFields
+              readOnly={busy}
+              value={smtpUrl}
+              invalid={field === 'smtpUrl'}
+              onChange={(value) => {
+                setSmtpUrl(value);
+                setResult(null);
               }}
-            >
-              <SmtpFields
-                readOnly={busy}
-                value={smtpUrl}
-                invalid={field === 'smtpUrl'}
-                onChange={(value) => {
-                  setSmtpUrl(value);
-                  setResult(null);
-                }}
-              />
-              <TextField
-                readOnly={busy}
-                label={t('setup.email.from')}
-                hint={t('setup.email.fromHint')}
-                value={from}
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={EMAIL_MAX}
-                invalid={field === 'from'}
+            />
+            <TextField
+              readOnly={busy}
+              label={t('setup.email.from')}
+              hint={t('setup.email.fromHint')}
+              value={from}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={EMAIL_MAX}
+              invalid={field === 'from'}
+              onChange={(event) => {
+                setFrom(event.target.value);
+                setResult(null);
+              }}
+            />
+            <label className="flex items-start gap-3">
+              <Checkbox
+                disabled={busy}
+                checked={allowPlaintext}
                 onChange={(event) => {
-                  setFrom(event.target.value);
-                  setResult(null);
+                  setAllowPlaintext(event.target.checked);
                 }}
               />
-              <label className="flex items-start gap-3">
-                <Checkbox
-                  disabled={busy}
-                  checked={allowPlaintext}
-                  onChange={(event) => {
-                    setAllowPlaintext(event.target.checked);
-                  }}
-                />
-                <span className="flex flex-col">
-                  <span className="text-label text-ink">{t('setup.email.plaintext')}</span>
-                  <span className="text-caption text-ink-muted">
-                    {t('setup.email.plaintextHint')}
-                  </span>
+              <span className="flex flex-col">
+                <span className="text-label text-ink">{t('setup.email.plaintext')}</span>
+                <span className="text-caption text-ink-muted">
+                  {t('setup.email.plaintextHint')}
                 </span>
-              </label>
-              <p className="text-body text-ink">
-                {t('settings.server.email.testNote', { email: view.adminEmail })}
-              </p>
-              {failed !== null && <ProbeFailure result={failed} />}
-              {failure !== null && <ChangeFailure failure={failure} />}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" variant="primary" busy={busy} disabled={!filled || busy}>
-                  {failed === null ? t('settings.server.email.save') : t('setup.tryAgain')}
-                </Button>
-                {!lost && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setOpen(false);
-                      setSmtpUrl('');
-                      setFrom(smtp?.from ?? '');
-                      setAllowPlaintext(smtp?.allowPlaintext ?? false);
-                      setResult(null);
-                      setFailure(null);
-                    }}
-                  >
-                    {t('common.cancel')}
-                  </Button>
-                )}
-                {lost && (
-                  <Button
-                    variant="dangerQuiet"
-                    disabled={busy}
-                    onClick={() => {
-                      setAsking(true);
-                    }}
-                  >
-                    {t('settings.server.disconnect')}
-                  </Button>
-                )}
-              </div>
-            </form>
-          </Reveal>
+              </span>
+            </label>
+            <p className="text-body text-ink">
+              {t('settings.server.email.testNote', { email: view.adminEmail })}
+            </p>
+          </ConnectionForm>
         </Inset>
       ) : (
         <Inset className="flex-row flex-wrap items-center gap-2">

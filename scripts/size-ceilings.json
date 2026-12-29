@@ -650,7 +650,7 @@
       "functions": [180]
     },
     "apps/web/src/features/administration/users.tsx": {
-      "functions": [210]
+      "functions": [185]
     },
     "apps/web/src/features/alerts/background-alerts.tsx": {
       "functions": [190]
@@ -1220,20 +1220,19 @@
       "complexity": [23]
     },
     "apps/web/src/features/settings/pages/server-channels.tsx": {
-      "functions": [230, 210],
-      "complexity": [26, 23]
+      "functions": [210, 190],
+      "complexity": [21]
     },
     "apps/web/src/features/settings/pages/server-github-app.tsx": {
       "functions": [340],
       "complexity": [30]
     },
     "apps/web/src/features/settings/pages/server-google.tsx": {
-      "functions": [210],
-      "complexity": [23]
+      "functions": [195]
     },
     "apps/web/src/features/settings/pages/server-oidc.tsx": {
-      "functions": [260],
-      "complexity": [32]
+      "functions": [240],
+      "complexity": [27]
     },
     "apps/web/src/features/settings/pages/two-factor-card.tsx": {
       "functions": [310]

@@ -4,7 +4,7 @@
  * table has grown.
  */
 import { expect } from 'bun:test';
-import type { Executor } from '@purlay/db';
+import { sql, type Executor } from '@purlay/db';
 
 interface PlanNode {
   readonly 'Node Type': string;
@@ -92,6 +92,11 @@ export const mostRowsReadByANode = async (
         node['Actual Loops'],
     ),
   );
+
+/** Has a statement of `transaction` that runs past `ms` refused, so a test of a plan that went wrong does not wait for its end. */
+export const givesUpAfter = async (transaction: Executor, ms: number): Promise<void> => {
+  await sql`select set_config('statement_timeout', ${String(ms)}, true)`.execute(transaction);
+};
 
 /** The tables what `read` asks reads, by name: those of the nodes that ran. */
 export const tablesReadBy = async (

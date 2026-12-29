@@ -21,7 +21,7 @@ import {
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { blockedOf, hasOpenBlocker } from './blocked';
+import { blockedOf, openBlockerTest } from './blocked';
 import { kindsOf, membersAmong } from './dashboard';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
@@ -138,8 +138,10 @@ export const dashboardItemsOf = async (
     );
   if (query.kind === 'no_due') select = select.where('work_items.due_on', 'is', null);
   // What Blocked work counts (`dashboard.ts`), by the same definition (`blocked.ts`).
-  if (query.kind === 'blocked')
+  if (query.kind === 'blocked') {
+    const hasOpenBlocker = await openBlockerTest(executor);
     select = select.where((eb) => hasOpenBlocker(eb.ref('work_items.id')));
+  }
   if (query.kind === 'due')
     select = select.where((eb) =>
       eb('work_items.due_on', '=', eb.cast<Date>(eb.val(query.due ?? today), 'date')),

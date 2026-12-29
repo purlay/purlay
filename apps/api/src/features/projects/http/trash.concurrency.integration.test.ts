@@ -8,6 +8,7 @@
  *
  * @needs-modules projects
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
@@ -45,6 +46,7 @@ import {
   typeId,
   type World,
 } from '../../../testing/trash-world';
+import { decideIdea } from '../ideas/idea-decisions';
 import { projectsModule } from '../module';
 import { deleteProject } from '../projects';
 import { deleteWorkItem } from '../trash';
@@ -229,6 +231,57 @@ describe('integration: a trash emptied while somebody else takes a whole batch o
 });
 
 describe('integration: a restore against what it goes back into', () => {
+  test('the idea it was made from decided anew meanwhile: its work where the restore was first, its work no more where the decision was', async () => {
+    for (const restoreFirst of [true, false]) {
+      const world = await aWorld(cloned.db);
+      const ideaId = randomUUID();
+      const asked = async (path: string, body: unknown): Promise<unknown> => {
+        const answer = await world.call('oz', 'POST', path, body);
+        expect(answer.status).toBeLessThan(300);
+        return answer.body;
+      };
+      await asked('/ideas', {
+        id: ideaId,
+        title: 'Karar değişen',
+        detail: { kind: 'idea' },
+        source: 'web',
+      });
+      const { eventId } = (await asked(`/ideas/${ideaId}/decision`, {
+        value: 'do',
+        basedOn: null,
+      })) as { eventId: string };
+      const { items } = (await asked(`/ideas/${ideaId}/convert`, {
+        id: randomUUID(),
+        projectId: world.project.id,
+        shape: 'single',
+      })) as { items: readonly [WorkItem] };
+      const deletionId = await deleted(world, items[0]);
+      const restore = restoring(world, deletionId);
+      const decide = writer(world, async (transaction, context) => {
+        await decideIdea(
+          transaction,
+          nextClock(),
+          context,
+          ideaId,
+          { value: 'no', reason: 'Vazgeçildi', basedOn: eventId },
+          noInbox,
+        );
+        return 'decided anew';
+      });
+      const met = restoreFirst ? await inTurn(restore, decide) : await inTurn(decide, restore);
+      const work = await cloned.db
+        .selectFrom('idea_work_items')
+        .select('work_item_id')
+        .where('idea_id', '=', ideaId)
+        .execute();
+      expect({ restoreFirst, ...met, work: work.length }).toEqual(
+        restoreFirst
+          ? { restoreFirst, queued: true, first: 'restored', second: 'decided anew', work: 1 }
+          : { restoreFirst, queued: true, first: 'decided anew', second: 'restored', work: 0 },
+      );
+    }
+  });
+
   test('its parent deleted meanwhile: under it and gone with it, or at the top of the project, and never under an item nobody sees', async () => {
     for (const restoreFirst of [true, false]) {
       const world = await aWorld(cloned.db);

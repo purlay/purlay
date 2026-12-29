@@ -10,7 +10,7 @@ import {
   type WorkItemQuery,
 } from '@purlay/types';
 import { limitOf } from '../../platform/pagination';
-import { blockedOf, hasOpenBlocker } from './blocked';
+import { blockedOf, openBlockerTest } from './blocked';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import {
@@ -134,10 +134,12 @@ export const workItemPage = async (
       ),
     );
   // Blocked: open, with an open blocker (plan G2, design §6.12): any item, a stage too (`blocked.ts`).
-  if (query.blocked === true)
+  if (query.blocked === true) {
+    const hasOpenBlocker = await openBlockerTest(executor);
     statement = statement
       .where('state', '=', 'open')
       .where((where) => hasOpenBlocker(where.ref('work_items.id')));
+  }
   if (query.due_from !== undefined)
     statement = statement.where((where) =>
       where('due_on', '>=', where.cast<Date>(where.val(query.due_from), 'date')),

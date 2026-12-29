@@ -2431,6 +2431,12 @@ export type LinkedIdentity = Static<typeof LinkedIdentity>;
 export const IDENTITY_REMOVAL_SIGN_IN_MINUTES = 15;
 
 /**
+ * How recent a sign-in the server's administrator needs to change how the server sends mail or signs people in, and who
+ * administers it (D-517).
+ */
+export const SERVER_CHANGE_SIGN_IN_MINUTES = 15;
+
+/**
  * `POST /api/me/sign-in/remove`: a provider stops signing in to the caller's own account (D-507). With the password where
  * the account has one, and a code of the second step where that is on; `400 VALIDATION_FAILED` names the one that is
  * missing or wrong.
@@ -2483,6 +2489,12 @@ export const MySignIn = Type.Object({
    * server's administrator asks the second step of every such account — so it cannot be turned off.
    */
   twoFactorRequired: Type.Boolean(),
+  /**
+   * How many seconds this session's sign-in stays within `SERVER_CHANGE_SIGN_IN_MINUTES`, for the acts of the server's
+   * administrator that ask for it (D-517); `0` once it does not. Seconds and not a time, so a device whose clock is wrong
+   * reads it right. Absent on a server older than that: a client then says it only when such an act is refused.
+   */
+  recentSignInSeconds: Type.Optional(Type.Integer({ minimum: 0 })),
 });
 export type MySignIn = Static<typeof MySignIn>;
 

@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
   {
+    id: 'administrator-granted-from-an-older-sign-in',
+    why: 'somebody is made an administrator without the recent sign-in it asks for (D-517)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: "  if (granted) await lockServerAdministratorFor(tx, admin, clock, 'grantAdministrator');\n",
+    replace: '  if (granted) await lockServerAdministrator(tx, admin);\n',
+    tests: ['apps/api/src/ingress/http/server-recent-sign-in.integration.test.ts'],
+  },
+  {
     id: 'administrator-held-before-the-sessions-they-end',
     why: 'an administrator who ends their own sessions holds their account first, and crosses a password reset (#2600)',
     file: 'apps/api/src/modules/administration/changes.ts',

@@ -27,6 +27,7 @@ import {
 import { setFirstPassword } from '../../modules/auth/first-password';
 import { removeIdentity } from '../../modules/auth/remove-identity';
 import { mySignIn } from '../../modules/auth/my-sign-in';
+import { recentSignInSeconds } from '../../modules/auth/recent-sign-in';
 import { eraseAccount, type ErasureServices, type UserErased } from '../../modules/users/erasure';
 import {
   publication,
@@ -43,6 +44,7 @@ import {
   firstLinkHref,
   GOOGLE_CALLBACK,
   OIDC_CALLBACK,
+  SERVER_CHANGE_SIGN_IN_MINUTES,
   SIGN_IN_CALLBACK,
   SIGN_IN_PATH,
   signInFailureHref,
@@ -551,17 +553,26 @@ export const answerAuth = async (
 
 /** `GET /api/me/sign-in` — the ways the caller signs in, their own only (D-176). */
 export const readMySignIn = async (
-  dependencies: Pick<AuthDependencies, 'auth' | 'database'>,
+  { auth, database, clock }: Pick<AuthDependencies, 'auth' | 'database' | 'clock'>,
   request: Request,
 ): Promise<MySignIn> => {
-  const { userId } = await requireIndependentSession(dependencies.auth, request, 'enrolment');
-  return await mySignIn(
-    dependencies.database,
-    userId,
-    dependencies.auth.signInPolicy,
-    dependencies.auth.providers,
-    dependencies.auth.passwordReset,
-  );
+  const caller = await requireIndependentSession(auth, request, 'enrolment');
+  return {
+    ...(await mySignIn(
+      database,
+      caller.userId,
+      auth.signInPolicy,
+      auth.providers,
+      auth.passwordReset,
+    )),
+    // Of the session that asks and not of the account: what the console says before a form is filled (D-517).
+    recentSignInSeconds: await recentSignInSeconds(
+      database,
+      caller,
+      clock.now(),
+      SERVER_CHANGE_SIGN_IN_MINUTES,
+    ),
+  };
 };
 
 /** `POST /api/me/sign-in/remove`: GitHub or Google stops signing in to the caller's own account (D-507). */

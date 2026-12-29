@@ -284,8 +284,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'erasure-from-any-old-session',
     why: 'a forgotten session from last month erases the account (D-139 §5)',
     file: 'apps/api/src/modules/auth/recent-sign-in.ts',
-    find: '    now.getTime() - new Date(session.created_at).getTime() > recent ||\n',
-    replace: '    now.getTime() - new Date(session.created_at).getTime() > recent * 10_000 ||\n',
+    find: '    now.getTime() - issued.getTime() > recent ||\n',
+    replace: '    now.getTime() - issued.getTime() > recent * 10_000 ||\n',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {

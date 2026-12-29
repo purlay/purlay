@@ -2,6 +2,8 @@
 
 *Amended by D-506: the first link of a provider asks for the code too.*
 
+*Amended by D-517: an administrator turns off somebody else’s second step from a recent sign-in.*
+
 **Decided (the maintainer, 2026-12-23).** D-236 gave an account with a password a second step at its password's sign-in. This says
 where else the step is asked, how a person hears that it changed, and who lets back in somebody who lost it.
 

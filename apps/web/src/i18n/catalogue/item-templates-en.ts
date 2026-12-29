@@ -90,6 +90,7 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.notSaved': 'The template wasn’t saved.',
   'projects.itemTemplates.tooManyUnder':
     'A template holds at most {max} sub-items, and this item has {count}.',
+  'projects.itemTemplates.startsOn': 'The template starts this on {day}. Choose that day or later.',
   'projects.itemTemplates.choose': 'Use a template',
   'projects.itemTemplates.chosen': 'Template: {name}',
   'projects.itemTemplates.filled': 'The fields are filled from “{name}”.',

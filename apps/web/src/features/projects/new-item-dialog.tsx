@@ -35,7 +35,7 @@ import { useCreateItem, useNewTitle } from './item-change';
 import { useProjectOverview } from './overview-query';
 import { ActionButton, createLabels } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
-import { DayPicker } from './parts/day-picker';
+import { NewItemDue } from './new-item-due';
 import {
   AssigneeField,
   NO_PROJECT,
@@ -55,7 +55,7 @@ import { TemplateChoice } from './item-templates/template-choice';
 import { TemplateNote } from './item-templates/template-note';
 import { useTemplateFill } from './item-templates/use-template-fill';
 import { useTemplateMake } from './item-templates/use-template-make';
-import type { ItemWindowFields } from './item-templates/template-fill';
+import { startPast, type ItemWindowFields } from './item-templates/template-fill';
 import { madeWords, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
@@ -209,6 +209,8 @@ const NewItemDialog = ({
     filling.reading === null &&
     (projectId === NO_PROJECT || (type !== undefined && snapshot.data !== undefined));
   const bodyTooLong = bodyProblem(body) === 'tooLong';
+  const dueField = useRef<HTMLButtonElement>(null);
+  const startsLater = template !== null && inProject ? startPast(template, dueOn, today) : null;
 
   const statuses = project?.statuses ?? [];
   // What the server gives an item made with no status: the project's first open one.
@@ -392,6 +394,10 @@ const NewItemDialog = ({
       return;
     }
     if (bodyTooLong) return;
+    if (startsLater !== null) {
+      dueField.current?.focus();
+      return;
+    }
     // A second Create while the first is on its way is ignored: it would make the item twice.
     cycle.press(() => make(keepOpen), keepOpen ? undefined : onClose);
   };
@@ -546,26 +552,13 @@ const NewItemDialog = ({
                       onChoose={setAssigneeId}
                     />
                   </Field>
-                  <Field label={t('projects.panel.due')}>
-                    <DayPicker
-                      label={t('projects.panel.due')}
-                      value={dueOn}
-                      today={today}
-                      onChange={setDueOn}
-                      trigger={
-                        <SelectButton
-                          glyph={<WorkGlyph name="calendar" size="sm" />}
-                          aria-label={`${t('projects.panel.due')}: ${dueOn === null ? t('projects.day.none') : shortDay(locale, dueOn)}`}
-                        >
-                          {dueOn === null ? (
-                            <span className="text-ink-tertiary">{t('projects.day.none')}</span>
-                          ) : (
-                            <span className="tabular-nums">{shortDay(locale, dueOn)}</span>
-                          )}
-                        </SelectButton>
-                      }
-                    />
-                  </Field>
+                  <NewItemDue
+                    ref={dueField}
+                    dueOn={dueOn}
+                    today={today}
+                    startsOn={startsLater}
+                    onChange={setDueOn}
+                  />
                   <Field label={t('projects.panel.priority')}>
                     <PriorityPicker priority={priority} onChoose={setPriority} />
                   </Field>

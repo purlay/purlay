@@ -298,3 +298,29 @@ describe('New item from a template', () => {
     await leave(world);
   });
 });
+
+describe('A due day before the template’s start', () => {
+  test('is said under Due with the day, and nothing is sent until it is that day or later', async () => {
+    const later = template(4, 'Gecikmeli', [
+      { title: 'Sonra', startOffsetDays: 20_000, dueOffsetDays: 20_001 },
+    ]);
+    const server = itemTemplatesServer([later]);
+    const world = await open({ over: server.api });
+    const dialog = await windowOf(world);
+    await choose(world, dialog, 'Gecikmeli');
+    expect(within(dialog).queryByText(/The template starts this on/)).toBeNull();
+    await person().click(within(dialog).getByRole('button', { name: /^Due: / }));
+    await person().click(await world.view.findByRole('button', { name: /^Today/ }));
+    await settle();
+    const said = within(dialog).getByText(
+      /^The template starts this on .+\. Choose that day or later\.$/,
+    );
+    const due = within(dialog).getByRole('button', { name: /^Due: / });
+    expect(due.getAttribute('aria-describedby')).toBe(said.id);
+    await person().click(within(dialog).getByRole('button', { name: 'Create' }));
+    await settle();
+    expect(server.used).toHaveLength(0);
+    expectFocusOn(due);
+    await leave(world);
+  });
+});

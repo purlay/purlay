@@ -5,7 +5,11 @@ import { expect } from 'bun:test';
 import { composition } from '../composition';
 import { createApp } from '../ingress/http/app';
 import { seamsOfModules } from '../module-seams-wiring';
-import type { RunningWorker } from '../modules/workers/module-workers';
+import {
+  startWorkers,
+  type RunningWorker,
+  type WorkersDependencies,
+} from '../modules/workers/module-workers';
 import { fixedClock } from '../platform/clock';
 import type { EventBus } from '../platform/events';
 import { withoutRequest } from '../platform/logging';
@@ -106,12 +110,13 @@ export interface Passed {
   readonly topics: readonly string[];
 }
 
-/** One whole pass of the loop as the build starts it, with the build's seams, at a moment. */
-export const passAt = async (
+/** What the build starts the loop with, its seams included, at a moment, and what the loop writes and publishes. */
+const startedWith = (
   db: Executor,
   moment: string,
-  elapsed?: () => number,
-): Promise<Passed> => {
+): Omit<Passed, 'failures'> & {
+  readonly dependencies: Omit<WorkersDependencies, 'failures' | 'later'>;
+} => {
   const { log, lines } = aRecordingLogger();
   const topics: string[] = [];
   const bus: EventBus = {
@@ -124,28 +129,62 @@ export const passAt = async (
     forget: () => undefined,
   };
   const clock = fixedClock(new Date(moment));
+  const seamsFor = seamsOfModules({
+    composition,
+    clock,
+    bus,
+    log,
+    metrics,
+    outboxPendingMax: 1000,
+    deliveriesPerMinuteMax: null,
+  });
+  const { portsFor, entitledFor } = composition;
+  return {
+    lines,
+    topics,
+    dependencies: { database: db, clock, log, bus, portsFor, entitledFor, seamsFor },
+  };
+};
+
+/** One whole pass of the loop as the build starts it, with the build's seams, at a moment. */
+export const passAt = async (
+  db: Executor,
+  moment: string,
+  elapsed?: () => number,
+): Promise<Passed> => {
+  const { dependencies, lines, topics } = startedWith(db, moment);
   const failures = await withoutRequest(
     async () =>
       await runOnePass(makeRepeats(), {
-        database: db,
-        clock,
-        log,
-        bus,
+        ...dependencies,
         ...(elapsed === undefined ? {} : { elapsed }),
-        portsFor: composition.portsFor,
-        entitledFor: composition.entitledFor,
-        seamsFor: seamsOfModules({
-          composition,
-          clock,
-          bus,
-          log,
-          metrics,
-          outboxPendingMax: 1000,
-          deliveriesPerMinuteMax: null,
-        }),
       }),
   );
   return { failures, lines, topics };
+};
+
+/** The loop as a process has it, which goes on until it is told to stop; and what it counted as failed. */
+export const processAt = (
+  db: Executor,
+  moment: string,
+): { readonly stop: () => Promise<void>; readonly failures: readonly unknown[] } => {
+  const failures: unknown[] = [];
+  const workers = withoutRequest(() =>
+    startWorkers([makeRepeats()], {
+      ...startedWith(db, moment).dependencies,
+      failures: {
+        inc: (labels): void => {
+          failures.push(labels);
+        },
+      },
+    }),
+  );
+  return {
+    failures,
+    stop: async (): Promise<void> => {
+      await workers.stop();
+    },
+  };
 };
 
 export interface RepeatNow {

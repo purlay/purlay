@@ -26,6 +26,7 @@ const REFUSED_WAIT_MAX_MS = 60 * MINUTE_MS;
 /** A repeat as it was listed: what tells, under its lock, whether it is still the one to make. */
 export interface DueRepeat {
   readonly id: string;
+  readonly project_id: string;
   readonly updated_at: Date;
   readonly next_on: Date | null;
   readonly refused_at: Date | null;
@@ -74,6 +75,7 @@ export const dueRepeats = async (
     .innerJoin('workspaces', 'workspaces.id', 'repeat.workspace_id')
     .select([
       'repeat.id',
+      'repeat.project_id',
       'repeat.updated_at',
       'repeat.next_on',
       'repeat.refused_at',

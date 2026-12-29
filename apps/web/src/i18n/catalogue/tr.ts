@@ -2368,8 +2368,8 @@ export const tr = {
     'Takip ettiğiniz bir işin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
   'projects.items.notice.unblockedTitled':
     '“{title}” işinin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
-  'projects.items.notice.repeated': 'Tekrarlanan bir iş yeniden açıldı, sizde',
-  'projects.items.notice.repeatedTitled': '“{title}” yeniden açıldı, sizde',
+  'projects.items.notice.repeated': 'Tekrarlanan bir iş günü gelince açıldı, sizde',
+  'projects.items.notice.repeatedTitled': '“{title}” günü gelince açıldı, sizde',
   'projects.items.notice.repeatRefused':
     'Tekrarlanan bir iş gününde açılamadı. Kendiliğinden yeniden denenecek',
   'projects.items.notice.repeatRefusedTitled':

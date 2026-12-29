@@ -25,8 +25,10 @@ import {
   cloneIntegrationDatabase,
   sql,
   type ClonedDatabase,
+  type Transaction,
 } from '@purlay/db';
 import type { ItemRepeat } from '@purlay/types';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { applyEntitlements } from '../../../modules/entitlements/apply';
 import { eraseAccount } from '../../../modules/users/erasure';
 import { requireDeletionMembership } from '../../../platform/tenancy';
@@ -43,12 +45,13 @@ import {
   daysMade,
   madeBy,
   passAt,
+  processAt,
   repeatNow,
   setToRepeat,
   toldIn,
   type MadeRow,
 } from '../../../testing/repeat-world';
-import { aWorld, anItem, person, typeId, type World } from '../../../testing/trash-world';
+import { aWorld, anItem, code, person, typeId, type World } from '../../../testing/trash-world';
 import { deleteItemRepeat, updateItemRepeat } from '../item-repeat-changes';
 import { deleteProject, updateProject } from '../projects';
 import { deleteWorkItem } from '../trash';
@@ -426,6 +429,81 @@ describe('integration: the worker of what repeats beside somebody else', () => {
       expect(await madeBy(cloned.db, id)).toHaveLength(1);
       expect(await repeatNow(cloned.db, id)).toMatchObject({ nextOn: '2026-09-11', refusal: null });
     }
+  });
+
+  test('the item it goes under deleted for good at that moment: it is made at the top', async () => {
+    const { world, repeat, stageId } = await aScene();
+    // The item it was read from goes to the top, and stays.
+    const { id } = await cloned.db
+      .selectFrom('work_items')
+      .select('id')
+      .where('parent_id', '=', stageId)
+      .executeTakeFirstOrThrow();
+    const moved = await world.call('oz', 'PATCH', `/work-items/${id}`, { parentId: null });
+    expect(code(moved)).toEqual([200, undefined]);
+    const purge = writer(async (transaction) => {
+      await holdWorkspace(transaction, world.workspaceId);
+      await transaction.deleteFrom('work_items').where('id', '=', stageId).execute();
+    });
+    expect(await inTurn(cloned, purge, pass)).toEqual({
+      queued: true,
+      first: 'done',
+      second: 'quiet',
+    });
+    expect(await madeBy(cloned.db, repeat.id)).toMatchObject([{ parentId: null }]);
+  });
+
+  test('one another server has just tried and refused is not tried again by the one that waited', async () => {
+    const { world, repeat } = await aScene();
+    const refusedAt = async (moment: string, transaction: Transaction): Promise<void> => {
+      await transaction
+        .updateTable('project_item_repeats')
+        .set({ refused_at: new Date(moment), refusal: 'PROJECT_ITEMS_LIMIT' })
+        .where('id', '=', repeat.id)
+        .execute();
+    };
+    await writer(async (transaction) => {
+      await refusedAt('2026-09-09T23:00:00.000Z', transaction);
+    })();
+    const triesAndRefuses = writer(async (transaction) => {
+      await holdWorkspace(transaction, world.workspaceId);
+      await transaction
+        .selectFrom('projects')
+        .select('id')
+        .where('id', '=', world.project.id)
+        .forNoKeyUpdate()
+        .execute();
+      await refusedAt(DUE, transaction);
+    });
+    expect(await inTurn(cloned, triesAndRefuses, pass)).toEqual({
+      queued: true,
+      first: 'done',
+      second: 'quiet',
+    });
+    expect(await madeBy(cloned.db, repeat.id)).toEqual([]);
+    expect(await repeatNow(cloned.db, repeat.id)).toMatchObject({ refusedAt: DUE });
+  });
+
+  test('a process told to stop in the middle of a visit ends what it is making and begins no other; the next one makes the rest', async () => {
+    const { world, repeat } = await aScene();
+    const repeats = [repeat.id];
+    for (let count = 0; count < 3; count += 1) repeats.push((await setToRepeat(world)).id);
+    const made = async (): Promise<number> => {
+      let count = 0;
+      for (const id of repeats) count += (await madeBy(cloned.db, id)).length;
+      return count;
+    };
+    const { stop, failures } = processAt(cloned.db, DUE);
+    const stopping = await atTheLastStep(async () => {
+      await untilWaiting(1);
+      // Handed over in an object: awaited here it would wait for the lock this holds.
+      return { ended: stop() };
+    });
+    await stopping.ended;
+    expect(failures).toEqual([]);
+    expect(await made()).toBe(1);
+    expect(await pass()).toBe('quiet');
+    expect(await made()).toBe(repeats.length);
   });
 
   test('cut off at its last step it has made nothing and told nobody; the next pass makes all of it', async () => {

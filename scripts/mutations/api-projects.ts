@@ -1780,6 +1780,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-repeat-busy-takes-the-reason',
+    why: 'a moment’s wait for a lock wipes why a repeat was refused, and its setter is told of it again and again (D-521)',
+    file: 'apps/api/src/features/projects/item-repeat-make.ts',
+    find: 'refusal: refusal === BUSY ? (before ?? BUSY) : refusal',
+    replace: 'refusal',
+    tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-repeat-changed-meanwhile-made',
     why: 'what somebody changed a moment before is made as it was (D-521)',
     file: 'apps/api/src/features/projects/item-repeat-make.ts',
@@ -1929,6 +1937,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
   },
   {
+    id: 'projects-repeat-parent-not-held',
+    why: 'the item it goes under is deleted for good as the day is made, and the day is refused as a defect (D-521)',
+    file: 'apps/api/src/features/projects/item-repeat-make.ts',
+    find: 'row.project_id, [read], true)',
+    replace: 'row.project_id, [read])',
+    tests: [
+      'apps/api/src/features/projects/http/item-repeat-worker.concurrency.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-repeat-parent-too-deep',
     why: 'an item is said to be made under one too deep for what is under it (D-521)',
     file: 'apps/api/src/features/projects/item-repeats.ts',
@@ -1946,6 +1964,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
   },
   {
+    id: 'projects-repeat-refused-meanwhile-tried',
+    why: 'what another server has just refused is tried again at once by the one that waited (D-521)',
+    file: 'apps/api/src/features/projects/item-repeat-make.ts',
+    find: ' &&\n  row.refused_at?.getTime() === listed.refused_at?.getTime()',
+    replace: '',
+    tests: [
+      'apps/api/src/features/projects/http/item-repeat-worker.concurrency.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-repeat-refused-said-every-time',
     why: 'somebody whose project is full is told so every hour until it is not (D-521)',
     file: 'apps/api/src/features/projects/item-repeat-make.ts',
@@ -1957,8 +1985,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-repeat-refused-said-to-one-who-left',
     why: 'nobody hears that an item that repeats cannot be made once whoever set it has left (D-521)',
     file: 'apps/api/src/features/projects/item-repeat-make.ts',
-    find: 'responsible.find((id) => here.has(id))',
-    replace: 'here.has(responsible[0] ?? "") ? responsible[0] : undefined',
+    find: '    [setter, leadId].filter((id) => id !== null)',
+    replace: '    [setter].filter((id) => id !== null)',
+    tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-repeat-refused-speaks-for-one',
+    why: 'three repeats of a full project are refused, and their setter hears of one (D-521)',
+    file: 'apps/api/src/features/projects/item-repeat-make.ts',
+    find: 'recipients.filter((id) => id === recipientId).length - 1',
+    replace: '0',
     tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
   },
   {

@@ -88,10 +88,20 @@ const refusalOf = (error: unknown): string => {
 };
 
 /** Whether it is as it was listed: not made, changed, paused, or tried by another process meanwhile. */
-const isAsListed = (row: DueRepeat, listed: DueRepeat): boolean =>
+const isAsListed = (row: Omit<DueRepeat, 'project_id'>, listed: DueRepeat): boolean =>
   row.updated_at.getTime() === listed.updated_at.getTime() &&
   row.next_on?.getTime() === listed.next_on?.getTime() &&
   row.refused_at?.getTime() === listed.refused_at?.getTime();
+
+/** The project's row, held before a repeat's, as every writer of its repeats holds it. */
+const holdProject = async (transaction: ProjectsTx, projectId: string): Promise<void> => {
+  await transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', projectId)
+    .forNoKeyUpdate()
+    .execute();
+};
 
 /** The repeat's row, held, if it is still as it was listed and its project in use. The caller holds its project, or writes nothing else. */
 const holdAsListed = async (transaction: ProjectsTx, listed: DueRepeat): Promise<boolean> => {
@@ -174,11 +184,7 @@ const makeDay = async (
   if (!(await holdAsListed(transaction, listed))) return;
   const rhythm = { rule: read.rule, startsOn: dayIn(row.starts_on), endsOn: dayOf(row.ends_on) };
   const day = dayOnOrBefore(rhythm, today);
-  if (
-    day !== null &&
-    day >= nextOn &&
-    (await claimDay(transaction, workspaceId, row.id, day, now))
-  ) {
+  if (day !== null && (await claimDay(transaction, workspaceId, row.id, day, now))) {
     const parentId = (await parentsNow(transaction, row.project_id, [read], true)).get(row.id);
     const { items } = await createWorkItems(
       transaction,
@@ -206,36 +212,89 @@ const makeDay = async (
     .execute();
 };
 
-/** Keeps why it could not be made, and says so the first time to whoever set it, or to the project's lead once they may not act here. */
+/** Who hears that repeats of a project cannot be made: whoever set each, or the project's lead once they may not act here. */
+const recipientsOf = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  leadId: string | null,
+  setters: readonly (string | null)[],
+): Promise<readonly (string | undefined)[]> => {
+  const people = [...new Set([...setters, leadId])].filter((id) => id !== null);
+  const here = await fullMemberAmong(transaction, workspaceId, people);
+  return setters.map((setter) =>
+    [setter, leadId].filter((id) => id !== null).find((id) => here.has(id)),
+  );
+};
+
+/**
+ * Says that a repeat cannot be made, for the first time. The inbox keeps one unread notice of a project to a person, so it speaks for every
+ * repeat of the project that they are to hear of and that cannot be made now: this one by its title, and how many more.
+ * The project's row is held, so that two processes refusing two of them count both.
+ */
+const sayRefused = async (
+  transaction: ProjectsTx,
+  seam: WorkspaceSeam,
+  { workspaceId }: WorkspaceScope,
+  repeatId: string,
+  projectId: string,
+  refusal: string,
+): Promise<void> => {
+  const refused = await transaction
+    .selectFrom('project_item_repeats as repeat')
+    .innerJoin('projects', 'projects.id', 'repeat.project_id')
+    .select(['repeat.id', 'repeat.created_by', 'projects.lead_id'])
+    .where('repeat.project_id', '=', projectId)
+    .where('repeat.refusal', 'is not', null)
+    .where('repeat.refusal', '<>', BUSY)
+    .execute();
+  const leadId = refused[0]?.lead_id ?? null;
+  const setters = refused.map((row) => row.created_by);
+  const recipients = await recipientsOf(transaction, workspaceId, leadId, setters);
+  const recipientId = recipients[refused.findIndex((row) => row.id === repeatId)];
+  if (recipientId === undefined) return;
+  const { definition } = await transaction
+    .selectFrom('project_item_repeats')
+    .select('definition')
+    .where('id', '=', repeatId)
+    .executeTakeFirstOrThrow();
+  await seam.notify(
+    repeatRefusedNotice(recipientId, {
+      projectId,
+      title: definitionIn({ definition })?.items[0]?.title,
+      reason: refusal,
+      others: recipients.filter((id) => id === recipientId).length - 1,
+    }),
+  );
+};
+
+/**
+ * Keeps why it could not be made, and says so the first time. One that was `BUSY` waits, and goes on saying what it was refused for
+ * before: that somebody held its rows for a moment mends nothing, and is nothing to hear the rest of again.
+ */
 const refuseDay = async (
   transaction: ProjectsTx,
   clock: Clock,
   seam: WorkspaceSeam,
-  { workspaceId }: WorkspaceScope,
+  turn: WorkspaceScope,
   listed: DueRepeat,
   refusal: string,
 ): Promise<void> => {
+  // Its row may be what one that was `BUSY` waited for, and it is said to nobody.
+  if (refusal !== BUSY) await holdProject(transaction, listed.project_id);
   if (!(await holdAsListed(transaction, listed))) return;
-  const before = await transaction
-    .selectFrom('project_item_repeats as repeat')
-    .innerJoin('projects', 'projects.id', 'repeat.project_id')
-    .select(['repeat.definition', 'repeat.created_by', 'repeat.refusal', 'repeat.project_id'])
-    .select('projects.lead_id')
-    .where('repeat.id', '=', listed.id)
+  const { refusal: before } = await transaction
+    .selectFrom('project_item_repeats')
+    .select('refusal')
+    .where('id', '=', listed.id)
     .executeTakeFirstOrThrow();
   await transaction
     .updateTable('project_item_repeats')
-    .set({ refused_at: clock.now(), refusal })
+    .set({ refused_at: clock.now(), refusal: refusal === BUSY ? (before ?? BUSY) : refusal })
     .where('id', '=', listed.id)
     .execute();
-  const wasSaid = before.refusal !== null && before.refusal !== BUSY;
+  const wasSaid = before !== null && before !== BUSY;
   if (refusal === BUSY || wasSaid) return;
-  const responsible = [before.created_by, before.lead_id].filter((id) => id !== null);
-  const here = await fullMemberAmong(transaction, workspaceId, responsible);
-  const recipientId = responsible.find((id) => here.has(id));
-  if (recipientId === undefined) return;
-  const title = definitionIn(before)?.items[0]?.title;
-  await seam.notify(repeatRefusedNotice(before.project_id, title, refusal, recipientId));
+  await sayRefused(transaction, seam, turn, listed.id, listed.project_id, refusal);
 };
 
 type Visit = Pick<

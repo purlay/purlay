@@ -1,9 +1,11 @@
 /** What of an item a template holds (D-516): of one to be kept, read from the project's items as the screen has them, and of a template. */
-import type {
-  ItemTemplateDefinition,
-  ProjectField,
-  ProjectLabel,
-  SnapshotItem,
+import {
+  templateDayOffset,
+  type ItemTemplateDefinition,
+  type ProjectField,
+  type ProjectLabel,
+  type SnapshotItem,
+  type User,
 } from '@purlay/types';
 import type { Translate } from '../../../i18n/types';
 import { timeWords } from '../estimate';
@@ -100,8 +102,90 @@ export const factsOfTemplate = (
   };
 };
 
-/** Each thing it holds, in a few words. */
-export const heldWords = (t: Translate, locale: string, facts: ItemFacts): readonly string[] => {
+/** Who is assigned in what a template holds, and on which days after the day it is used: named where two are set side by side. */
+export interface HeldValues {
+  readonly assignees: readonly string[];
+  readonly days: readonly number[];
+}
+
+/** One name each, in the order they are first met; one nobody here can be named by is left to the bare word. */
+const namesOf = (
+  ids: readonly (string | null | undefined)[],
+  people: readonly Pick<User, 'id' | 'displayName'>[],
+): readonly string[] =>
+  [...new Set(ids)].flatMap((id) => {
+    const person = people.find((each) => each.id === id);
+    return person === undefined ? [] : [person.displayName];
+  });
+
+const daysOf = (days: readonly (number | undefined)[]): readonly number[] =>
+  days.filter((day) => day !== undefined);
+
+/** Of an item and what is under it, as it would be kept: its days counted from its start, or the day it was made. */
+export const valuesOfItem = (
+  item: SnapshotItem,
+  { items }: ProjectItems,
+  madeOn: string,
+  people: readonly Pick<User, 'id' | 'displayName'>[],
+): HeldValues => {
+  const all = [item, ...itemsUnder(items, item.id)];
+  const first = item.startsOn ?? madeOn;
+  return {
+    assignees: namesOf(
+      all.map(({ assigneeId }) => assigneeId),
+      people,
+    ),
+    days: daysOf(
+      all.flatMap(({ startsOn, dueOn }) => [
+        templateDayOffset(first, startsOn),
+        templateDayOffset(first, dueOn),
+      ]),
+    ),
+  };
+};
+
+export const valuesOfTemplate = (
+  definition: ItemTemplateDefinition,
+  people: readonly Pick<User, 'id' | 'displayName'>[],
+): HeldValues => ({
+  assignees: namesOf(
+    definition.items.map(({ assigneeId }) => assigneeId),
+    people,
+  ),
+  days: daysOf(
+    definition.items.flatMap(({ startOffsetDays, dueOffsetDays }) => [
+      startOffsetDays,
+      dueOffsetDays,
+    ]),
+  ),
+});
+
+const datesWords = (t: Translate, days: readonly number[]): readonly string[] => {
+  if (days.length === 0) return [];
+  const first = Math.min(...days);
+  const last = Math.max(...days);
+  if (last === 0) return [t('projects.itemTemplates.days.same')];
+  return [
+    first === last
+      ? t('projects.itemTemplates.days.after', { count: last })
+      : t('projects.itemTemplates.days.range', { first, count: last }),
+  ];
+};
+
+/** Each thing it holds, in a few words; with `values`, the people and the days are named. */
+export const heldWords = (
+  t: Translate,
+  locale: string,
+  facts: ItemFacts,
+  values?: HeldValues,
+): readonly string[] => {
+  const assignee = t('projects.itemTemplates.keeps.assignee');
+  const dates =
+    values === undefined
+      ? facts.dated
+        ? [t('projects.itemTemplates.keeps.dates')]
+        : []
+      : datesWords(t, values.days);
   return [
     listed(locale, [
       t('projects.itemTemplates.keeps.title'),
@@ -111,8 +195,14 @@ export const heldWords = (t: Translate, locale: string, facts: ItemFacts): reado
       ...(facts.prioritised ? [t('projects.itemTemplates.keeps.priority')] : []),
     ]),
     ...(facts.under === 0 ? [] : [t('projects.itemTemplates.under', { count: facts.under })]),
-    ...(facts.assigned ? [t('projects.itemTemplates.keeps.assignee')] : []),
-    ...(facts.dated ? [t('projects.itemTemplates.keeps.dates')] : []),
+    ...(facts.assigned
+      ? [
+          values === undefined || values.assignees.length === 0
+            ? assignee
+            : `${assignee}: ${listed(locale, values.assignees)}`,
+        ]
+      : []),
+    ...dates,
     ...(facts.estimateMinutes === null
       ? []
       : [`${t('projects.panel.estimate')}: ${timeWords(t, facts.estimateMinutes)}`]),

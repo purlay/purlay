@@ -4,7 +4,7 @@ import type { ItemTemplateSummary, ProjectDetail, SnapshotItem } from '@purlay/t
 import { useI18n } from '../../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WorkConfirmDialog } from '../parts/work-dialog';
-import { placesInPlanOrder, useWorkRights } from '../project-work';
+import { useWorkRights, type Place } from '../project-work';
 import { TemplateRow } from './template-row';
 import type { TemplateChanges } from './use-template-changes';
 
@@ -12,6 +12,7 @@ export const TemplatesList = ({
   project,
   templates,
   items,
+  itemPlaces,
   changes,
   reading,
   onUse,
@@ -22,6 +23,8 @@ export const TemplatesList = ({
   readonly templates: readonly ItemTemplateSummary[];
   /** Every item of the project, for one to take a template's place. */
   readonly items: readonly SnapshotItem[];
+  /** The same items in the plan's order, as their pickers list them. */
+  readonly itemPlaces: readonly Place[];
   readonly changes: TemplateChanges;
   /** The one being read before it is opened. */
   readonly reading: string | null;
@@ -36,7 +39,6 @@ export const TemplatesList = ({
   const manages = rights.containers;
   const [asked, setAsked] = useState<ItemTemplateSummary | null>(null);
   const [said, setSaid] = useState('');
-  const itemPlaces = placesInPlanOrder(project, items, items);
   const move = (template: ItemTemplateSummary, by: -1 | 1): void => {
     const from = templates.indexOf(template);
     const rest = templates.filter((each) => each !== template);

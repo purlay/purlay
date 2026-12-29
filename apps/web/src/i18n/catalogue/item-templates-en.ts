@@ -102,7 +102,17 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.brings.labels': { one: '{count} label', other: '{count} labels' },
   'projects.itemTemplates.brings.fields': { one: '{count} field', other: '{count} fields' },
   'projects.itemTemplates.brings.estimate': 'an estimate of {time}',
-  'projects.itemTemplates.brings.start': 'a start date',
+  'projects.itemTemplates.brings.start': 'a start on {day}',
+  'projects.itemTemplates.days.same': 'Dates: the day it is used',
+  'projects.itemTemplates.days.after': {
+    one: 'Dates: {count} day after the day it is used',
+    other: 'Dates: {count} days after the day it is used',
+  },
+  'projects.itemTemplates.days.range': {
+    one: 'Dates: {first} to {count} day after the day it is used',
+    other: 'Dates: {first} to {count} days after the day it is used',
+  },
+  'projects.itemTemplates.openFailed': 'The template couldn’t be opened',
   'projects.itemTemplates.madeEarlier': '{item} had been made already',
   'projects.itemTemplates.madeEarlierKept':
     'It has your earlier words. What you changed since is kept in New item.',

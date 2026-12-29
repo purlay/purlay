@@ -82,19 +82,31 @@ export const TemplateEdit = ({
       }
       footer={
         edited.gone ? null : (
-          <ActionButton
-            type="submit"
-            form={`${ids}-form`}
-            height="primary"
-            cycle={cycle}
-            labels={
-              edited.savesOverTheirs
-                ? { ...saveLabels(t), retry: t('projects.itemTemplates.save') }
-                : saveLabels(t)
-            }
-          >
-            {t('projects.itemTemplates.save')}
-          </ActionButton>
+          <>
+            {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
+            <WorkButton
+              height="primary"
+              onClick={() => {
+                begun.done();
+                onBack();
+              }}
+            >
+              {t('common.cancel')}
+            </WorkButton>
+            <ActionButton
+              type="submit"
+              form={`${ids}-form`}
+              height="primary"
+              cycle={cycle}
+              labels={
+                edited.savesOverTheirs
+                  ? { ...saveLabels(t), retry: t('projects.itemTemplates.save') }
+                  : saveLabels(t)
+              }
+            >
+              {t('projects.itemTemplates.save')}
+            </ActionButton>
+          </>
         )
       }
     >

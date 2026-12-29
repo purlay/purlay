@@ -1,12 +1,14 @@
 /** What a template brings besides the window's own fields, and what was left out of it, each in one sentence (D-516). */
-import type {
-  ItemTemplate,
-  ItemTemplateLeft,
-  ItemTemplateLeftKind,
-  ItemTemplateNode,
+import {
+  addDays,
+  type ItemTemplate,
+  type ItemTemplateLeft,
+  type ItemTemplateLeftKind,
+  type ItemTemplateNode,
 } from '@purlay/types';
-import type { Translate } from '../../../i18n/types';
+import type { Locale, Translate } from '../../../i18n/types';
 import { timeWords } from '../estimate';
+import { shortDay } from '../health-words';
 import { itemItself } from './template-fill';
 
 /** Things in one sentence, as the language joins them. */
@@ -36,15 +38,23 @@ const unshownOf = (t: Translate, node: ItemTemplateNode): readonly string[] => {
 /** Said before it is made: what New item does not show of the template. `null` for nothing more. */
 export const bringsWords = (
   t: Translate,
-  locale: string,
+  locale: Locale,
   { definition }: ItemTemplate,
+  /** The day it is used on, which its start is counted from. */
+  today: string,
 ): string | null => {
   const under = definition.items.length - 1;
   const itself = itemItself(definition);
   const things = [
     ...(under === 0 ? [] : [t('projects.itemTemplates.under', { count: under })]),
     ...unshownOf(t, itself),
-    ...(itself.startOffsetDays === undefined ? [] : [t('projects.itemTemplates.brings.start')]),
+    ...(itself.startOffsetDays === undefined
+      ? []
+      : [
+          t('projects.itemTemplates.brings.start', {
+            day: shortDay(locale, addDays(today, itself.startOffsetDays)),
+          }),
+        ]),
   ];
   return things.length === 0
     ? null

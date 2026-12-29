@@ -710,3 +710,22 @@ describe('somebody else’s change while one is edited', () => {
     await leave(world);
   });
 });
+
+describe('Cancel', () => {
+  test('goes back to the list and lets go of what was written, where All templates keeps it', async () => {
+    const server = itemTemplatesServer(ALL);
+    const { world, dialog } = await opened(server);
+    const first = await editOf(world, 'Sürüm');
+    await write(nameIn(first), 'Yarım');
+    await person().click(within(first).getByRole('button', { name: 'All templates' }));
+    const kept = await editOf(world, 'Sürüm');
+    expect(nameIn(kept).value).toBe('Yarım');
+    await person().click(within(kept).getByRole('button', { name: 'Cancel' }));
+    expect(names(dialog)).toEqual(['Sürüm', 'Hata kaydı', 'Çeyrek']);
+    expectFocusOn(world.view.getByRole('button', { name: 'Actions for “Sürüm”' }));
+    expectWordsGone();
+    expect(nameIn(await editOf(world, 'Sürüm')).value).toBe('Sürüm');
+    expect(server.changed).toHaveLength(0);
+    await leave(world);
+  });
+});

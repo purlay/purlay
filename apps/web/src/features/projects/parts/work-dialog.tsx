@@ -73,7 +73,11 @@ export const WorkDialogParts = ({
       {aside}
     </div>
     <div className="shrink-0 px-6 py-2">
-      <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
+      {/* With nothing to say it stays in the page, unseen: the dialog names it as its description. */}
+      <RadixDialog.Description
+        hidden={description === ''}
+        className="m-0 text-control font-normal text-ink-tertiary"
+      >
         {description}
       </RadixDialog.Description>
       {children}

@@ -5,6 +5,7 @@
 import { useI18n } from '../../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { FieldError } from '../parts/work-field';
+import { useToday } from '../today';
 import { bringsWords } from './template-words';
 import type { TemplateFill } from './use-template-fill';
 
@@ -14,7 +15,8 @@ export const TemplateNote = ({
   readonly filling: TemplateFill;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
-  const brings = template === null ? null : bringsWords(t, locale, template);
+  const today = useToday();
+  const brings = template === null ? null : bringsWords(t, locale, template, today);
   return (
     <>
       <div role="status" className="-mt-4 text-control text-ink-secondary">

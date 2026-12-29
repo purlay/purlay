@@ -31,13 +31,16 @@ no way to get an account at all.
 5. **The token** is 32 random bytes in the fragment of `APP_URL/sign-in/password`, kept as its SHA-256 digest in `verifications` under
    `purlay-password-link:`, and opens for 24 hours (`PASSWORD_LINK_TTL_HOURS`): it may be passed on by hand and opened the next day. One
    is open per address, a new one replaces it, any administrator withdraws it, and it is spent once, by `POST`, after a preview that
-   spends nothing. The hourly sweep removes expired ones. An erasure deletes them by the account and by the address.
+   spends nothing. The hourly sweep removes expired ones. An erasure deletes them by the account and by the address,
+   and those the person made for others.
 6. **It stops opening** when, at its use, the administrator who made it no longer is an active one; the account is erased or its address is
    another; or the rule of 4 would refuse it now: the account is suspended or made an administrator, or, having no password, linked to
    single sign-on; password sign-in is off; or, for a copied link, the server has come to admit only some domains, and for a new
    person's of either kind a list without theirs; or a new person's address has an account. All of these are one
-   answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`. The console lists only links that still open, by the same rule. A suspension
-   deletes the link, so lifting it opens none.
+   answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`. The console lists only links that still open, by the same rule. **What is taken back
+   within the 24 hours opens none again**: a suspension deletes the account's link, the administrator's role given to the account
+   does too, and the role taken from the maker deletes every link they made. Passwords and the list of domains are the server's own
+   settings and delete nothing: a link opens again when they are as they were.
 7. **Use, in one transaction**, in the order of `auth/person-locks.ts`: the administrators' lock, under which the maker is read again;
    the account's sessions; the person; then the token, which is read again under the lock and deleted. The administrators' lock also puts
    two makers of a link for one address in turn, and two uses. For a new person only the database's own key on the address stands

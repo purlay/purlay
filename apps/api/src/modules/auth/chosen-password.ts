@@ -109,3 +109,17 @@ export const forgetAdministratorLinks = async (
     transaction,
   );
 };
+
+/**
+ * The links an administrator made for others, open or not: gone with the role, so that none opens again when the role comes
+ * back. Under the administrators' lock, which whoever makes, withdraws or uses one takes too.
+ */
+export const forgetLinksMadeBy = async (
+  transaction: Transaction,
+  administratorId: string,
+): Promise<void> => {
+  await sql`delete from verifications
+    where identifier like ${`${ADMINISTRATOR_LINK_PREFIX}%`}
+      and case when pg_input_is_valid(value, 'jsonb')
+               then (value::jsonb) ->> 'issuedBy' = ${administratorId} end`.execute(transaction);
+};

@@ -4,6 +4,7 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { currentRequest } from '../../platform/logging';
 import { recordServerAudit } from '../audit/server-audit';
+import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-password';
 import { holdSessionsOf } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { operateQuota } from '../attachments/quota';
@@ -83,7 +84,7 @@ export const changeServerAdministrator = async (
   else await lockServerAdministrator(tx, admin);
   const user = await tx
     .selectFrom('users')
-    .select(['id', 'is_server_admin', 'suspended_at', 'email_verified', 'admission_state'])
+    .select(['id', 'email', 'is_server_admin', 'suspended_at', 'email_verified', 'admission_state'])
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
     .forUpdate()
@@ -121,6 +122,9 @@ export const changeServerAdministrator = async (
     .set({ is_server_admin: granted, updated_at: clock.now() })
     .where('id', '=', userId)
     .execute();
+  // A link to choose a password that is dead for the role alone would open again when the role changes back (D-503).
+  if (granted) await forgetAdministratorLinks(tx, user);
+  else await forgetLinksMadeBy(tx, userId);
   await recordServerAudit(tx, clock, {
     actorUserId: admin.userId,
     action: granted ? 'server.admin_granted' : 'server.admin_revoked',

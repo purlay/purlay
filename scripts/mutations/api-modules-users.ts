@@ -206,6 +206,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/first-password.integration.test.ts'],
   },
   {
+    id: 'erasure-leaves-the-links-made',
+    why: 'the id of an erased administrator stays in the links they made for others (D-503)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: '  await forgetLinksMadeBy(executor, person.id);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-links-role.integration.test.ts'],
+  },
+  {
     id: 'erasure-leaves-the-links-of-an-unowned-workspace',
     why: 'a workspace left with no live owner takes newcomers through its old links, and nobody can ever run it (I-2)',
     file: 'apps/api/src/modules/users/erasure.ts',

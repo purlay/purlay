@@ -171,6 +171,22 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
   },
   {
+    id: 'password-link-survives-its-maker-losing-the-role',
+    why: 'a link opens again when its maker is given the role back within its time (D-503)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: '  else await forgetLinksMadeBy(tx, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-links-role.integration.test.ts'],
+  },
+  {
+    id: 'password-link-survives-the-account-being-given-the-role',
+    why: 'a link for an account that was an administrator meanwhile opens again afterwards (D-503)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: '  if (granted) await forgetAdministratorLinks(tx, user);\n  else await',
+    replace: '  if (!granted) await',
+    tests: ['apps/api/src/ingress/http/password-links-role.integration.test.ts'],
+  },
+  {
     id: 'password-link-unlimited-for-an-address',
     why: 'administrators together fill one mailbox with links (D-503)',
     file: 'apps/api/src/modules/administration/password-links.ts',

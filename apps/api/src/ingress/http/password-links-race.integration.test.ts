@@ -237,7 +237,8 @@ describe('integration: two at once', () => {
       async () => await makeLink(server, maker, person.userId),
     );
     expect(made.status).toBe(404);
-    expect(await linksOf(pool, person.userId)).toHaveLength(1);
+    // Nor is the one they made before still there: it went with the role.
+    expect(await linksOf(pool, person.userId)).toEqual([]);
   });
 
   test('an account suspended while a link is made for it gets none', async () => {

@@ -40,7 +40,7 @@ import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
-import { forgetAdministratorLinks } from '../auth/chosen-password';
+import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-password';
 import { firstPasswordKey } from '../auth/first-password';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
@@ -118,7 +118,8 @@ const forgetActCounters = async (
 /**
  * The rest of the person's one-time rows: a password reset's `value` is the user's id, and so is a second step's
  * challenge, whose proof names them in its JSON. An outside identity that waits for the second step (D-506) goes by its
- * person and by the address its provider vouched for, and an administrator's link to choose a password by both (D-503). With the person's row held: a code and a reset hold it before they
+ * person and by the address its provider vouched for, and an administrator's link to choose a password by both (D-503); one the person
+ * made for somebody else names them too. With the person's row held: a code and a reset hold it before they
  * come to these.
  */
 const forgetOneTimeRows = async (
@@ -132,6 +133,7 @@ const forgetOneTimeRows = async (
     executor,
   );
   await forgetAdministratorLinks(executor, person);
+  await forgetLinksMadeBy(executor, person.id);
 };
 
 interface Membership {

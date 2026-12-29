@@ -10,6 +10,12 @@ import { Checkbox } from '../../ui/checkbox';
 import { SettingsCard } from '../settings/page';
 import { ChangeFailure } from '../settings/server-parts';
 import { useServerClient } from '../settings/server-context';
+import {
+  isSignInTooOld,
+  SignInAgainButton,
+  SignInAgainFirst,
+  useSignInAge,
+} from '../settings/sign-in-again';
 import { useSession } from '../session/session';
 import { keys } from '../../data/keys';
 import { AccountActions, type AccountAction } from './account-actions';
@@ -29,6 +35,16 @@ const CONFIRMATIONS = {
   twoFactorOff: 'admin.confirmTwoFactorOff',
   suspend: 'admin.confirmSuspend',
 } as const satisfies Record<AccountAction, string>;
+
+/** What asks for a recent sign-in (D-517); taking access away does not. */
+const ASKS_RECENT_SIGN_IN: ReadonlySet<AccountAction> = new Set(['grant', 'twoFactorOff']);
+
+interface Question {
+  readonly user: ServerUser;
+  readonly action: AccountAction;
+  /** Whether the sign-in was too old for it when it was asked. */
+  readonly signInFirst: boolean;
+}
 
 export const Users = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -171,6 +187,69 @@ const AccountRow = ({
   );
 };
 
+/** What is asked before an account is changed: what it does, and whether it needs a newer sign-in first. */
+const AccountQuestion = ({
+  asking,
+  own,
+  busy,
+  failure,
+  onClose,
+  onConfirm,
+}: {
+  readonly asking: Question | null;
+  /** Whether it ends the administrator's own sessions. */
+  readonly own: boolean;
+  readonly busy: boolean;
+  readonly failure: unknown;
+  readonly onClose: () => void;
+  readonly onConfirm: (question: Question) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const effect = useSuspensionEffect(asking?.action === 'suspend' ? asking.user : null);
+  return (
+    <Dialog
+      open={asking !== null}
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+      title={t('admin.confirmTitle')}
+      description={
+        asking === null
+          ? ''
+          : own
+            ? t('admin.confirmSessions.own')
+            : t(CONFIRMATIONS[asking.action], { name: asking.user.displayName })
+      }
+      closeLabel={t('common.close')}
+      footer={
+        <>
+          <Button disabled={busy} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          {asking?.signInFirst === true || isSignInTooOld(failure) ? (
+            <SignInAgainButton />
+          ) : (
+            <Button
+              variant="danger"
+              busy={busy}
+              disabled={effect.checking}
+              onClick={() => {
+                if (asking !== null) onConfirm(asking);
+              }}
+            >
+              {t('admin.confirm')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {!busy && effect.said}
+      {asking?.signInFirst === true && <SignInAgainFirst />}
+      {failure !== null && <ChangeFailure failure={failure} />}
+    </Dialog>
+  );
+};
+
 const UserList = ({
   filter,
   onBusy,
@@ -195,8 +274,8 @@ const UserList = ({
     retry: false,
   });
   const [selected, setSelected] = useState<ServerUser | null>(null);
-  const [asking, setAsking] = useState<{ user: ServerUser; action: AccountAction } | null>(null);
-  const effect = useSuspensionEffect(asking?.action === 'suspend' ? asking.user : null);
+  const [asking, setAsking] = useState<Question | null>(null);
+  const signInAge = useSignInAge();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [outcome, setOutcome] = useState(false);
@@ -307,7 +386,11 @@ const UserList = ({
                         setSelected(user);
                       }}
                       onAsk={(action) => {
-                        setAsking({ user, action });
+                        setAsking({
+                          user,
+                          action,
+                          signInFirst: ASKS_RECENT_SIGN_IN.has(action) && signInAge() === 'old',
+                        });
                       }}
                       onRestore={() => {
                         void change(user, 'restore');
@@ -325,51 +408,19 @@ const UserList = ({
           </>
         )}
       </QueryState>
-      <Dialog
-        open={asking !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) {
-            setAsking(null);
-            setFailure(null);
-          }
+      <AccountQuestion
+        asking={asking}
+        own={asking !== null && endsOwn(asking)}
+        busy={busy}
+        failure={failure}
+        onClose={() => {
+          setAsking(null);
+          setFailure(null);
         }}
-        title={t('admin.confirmTitle')}
-        description={
-          asking === null
-            ? ''
-            : endsOwn(asking)
-              ? t('admin.confirmSessions.own')
-              : t(CONFIRMATIONS[asking.action], { name: asking.user.displayName })
-        }
-        closeLabel={t('common.close')}
-        footer={
-          <>
-            <Button
-              disabled={busy}
-              onClick={() => {
-                setAsking(null);
-                setFailure(null);
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              busy={busy}
-              disabled={effect.checking}
-              onClick={() => {
-                if (asking === null) return;
-                void (endsOwn(asking) ? leave() : change(asking.user, asking.action));
-              }}
-            >
-              {t('admin.confirm')}
-            </Button>
-          </>
-        }
-      >
-        {!busy && effect.said}
-        {failure !== null && <ChangeFailure failure={failure} />}
-      </Dialog>
+        onConfirm={({ user, action }) => {
+          void (endsOwn({ user, action }) ? leave() : change(user, action));
+        }}
+      />
       {selected !== null && (
         <UserDetail
           id={selected.id}

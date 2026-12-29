@@ -443,6 +443,14 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/sign-in-card.test.tsx'],
   },
   {
+    id: 'sign-in-again-unsaid-before-typing',
+    why: 'a form that will be refused opens as if it would not, and what is typed in it is lost (D-517)',
+    file: 'apps/web/src/features/settings/sign-in-again.tsx',
+    find: "if (!shown && age === 'recent')",
+    replace: "if (!shown && age !== 'unread')",
+    tests: ['apps/web/src/features/settings/sign-in-again.test.tsx'],
+  },
+  {
     id: 'status-end-not-sent-with-the-line',
     why: 'Profile keeps the line’s old end when only its emoji changes — or drops it — instead of sending the end shown (D-330)',
     file: 'apps/web/src/features/settings/pages/profile.tsx',

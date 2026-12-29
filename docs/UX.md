@@ -1941,6 +1941,16 @@ button reads **Disconnect anyway**; the server is told so outright (`confirmLast
 wrong about it — somebody else changed the settings meanwhile — the server's refusal turns the same dialog
 into that question, and nothing was taken.
 
+**These changes ask for a recent sign-in** (D-517): GitHub, Google, single sign-on and the mail server, connected, changed or
+disconnected, and on the Users page *Grant administrator access* and *Turn off two-step verification*. With a sign-in older than
+fifteen minutes the form opens to *Sign in again to make this change* in place of its fields, with **Sign in again** and **Cancel**,
+and a question has **Sign in again** in place of its button. *Password sign-in* asks when **On** is chosen
+where it is off: the same words and buttons stand under the choice, which stays as it was. It says that this session ends and to come back to the page, and names
+the command that sets a password on the server for whoever cannot sign in, to be run before signing out. When the time runs out while
+somebody types, the refusal stands over the buttons and the form stays as it is: *Nothing was changed…*, that signing in clears what
+was typed, **Sign in again** as the main button, and the saving one unavailable. A server that does not say how old the sign-in is, or
+an answer that did not come, opens the form as it is, and the refusal says the rest.
+
 **A secret the key could not open** (`needsReentry`) says so on its card — *This secret could not be opened
 with the current key — enter it again.* — and the card's form is already open, with **Disconnect** beside it to let the unreadable value go (the
 same question, the same last-way-in rule): entering it tries it and seals it under the current key

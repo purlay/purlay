@@ -18,10 +18,11 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { reasonWords } from '../../setup/errors';
-import { CopyField, Note, ProbeFailure } from '../../setup/parts';
+import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
-import { ChangeFailure, DisconnectDialog, Inset, Reveal, useRefresh } from '../server-parts';
+import { ConnectionForm } from '../connection-form';
+import { DisconnectDialog, Inset, useRefresh } from '../server-parts';
 
 type Outcome = { readonly ok: boolean; readonly words: string } | null;
 
@@ -129,111 +130,92 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
       </SettingsRow>
       {editing ? (
         <Inset>
-          <Reveal>
-            <form
-              className="flex max-w-dialog flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (filled) void save();
+          <ConnectionForm
+            saveLabel={t('settings.server.oidc.save')}
+            filled={filled}
+            busy={busy}
+            failed={failed}
+            channel="oidc"
+            failure={failure}
+            onSave={() => {
+              void save();
+            }}
+            onCancel={
+              lost
+                ? null
+                : (): void => {
+                    setOpen(false);
+                    setIssuer(oidc?.issuer ?? '');
+                    setClientId(oidc?.clientId ?? '');
+                    setClientSecret('');
+                    setName(oidc?.name ?? '');
+                    setResult(null);
+                    setFailure(null);
+                  }
+            }
+            onDisconnect={() => {
+              setAsking(true);
+            }}
+          >
+            <TextField
+              readOnly={busy}
+              label={t('settings.server.oidc.issuerLabel')}
+              hint={t('settings.server.oidc.issuerHint')}
+              value={issuer}
+              type="url"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={OIDC_ISSUER_MAX}
+              className="font-mono"
+              invalid={field === 'issuer'}
+              onChange={(event) => {
+                setIssuer(event.target.value);
+                setResult(null);
               }}
-            >
-              <TextField
-                readOnly={busy}
-                label={t('settings.server.oidc.issuerLabel')}
-                hint={t('settings.server.oidc.issuerHint')}
-                value={issuer}
-                type="url"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={OIDC_ISSUER_MAX}
-                className="font-mono"
-                invalid={field === 'issuer'}
-                onChange={(event) => {
-                  setIssuer(event.target.value);
-                  setResult(null);
-                }}
-              />
-              <TextField
-                readOnly={busy}
-                label={t('settings.server.oidc.clientIdLabel')}
-                value={clientId}
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={OIDC_CLIENT_ID_MAX}
-                className="font-mono"
-                invalid={field === 'clientId'}
-                onChange={(event) => {
-                  setClientId(event.target.value);
-                  setResult(null);
-                }}
-              />
-              <TextField
-                readOnly={busy}
-                label={t('settings.server.oidc.clientSecretLabel')}
-                type="password"
-                value={clientSecret}
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={OIDC_CLIENT_SECRET_MAX}
-                className="font-mono"
-                hint={t('settings.server.oidc.hint')}
-                invalid={field === 'clientSecret'}
-                onChange={(event) => {
-                  setClientSecret(event.target.value);
-                  setResult(null);
-                }}
-              />
-              <TextField
-                readOnly={busy}
-                label={t('settings.server.oidc.nameLabel')}
-                hint={t('settings.server.oidc.nameHint')}
-                value={name}
-                autoComplete="off"
-                maxLength={OIDC_NAME_MAX}
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
-              />
-              <p className="text-caption text-ink-muted">
-                {t('settings.server.oidc.verifiedNote')}
-              </p>
-              {failed !== null && <ProbeFailure result={failed} channel="oidc" />}
-              {failure !== null && <ChangeFailure failure={failure} />}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" variant="primary" busy={busy} disabled={!filled || busy}>
-                  {failed === null ? t('settings.server.oidc.save') : t('setup.tryAgain')}
-                </Button>
-                {!lost && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setOpen(false);
-                      setIssuer(oidc?.issuer ?? '');
-                      setClientId(oidc?.clientId ?? '');
-                      setClientSecret('');
-                      setName(oidc?.name ?? '');
-                      setResult(null);
-                      setFailure(null);
-                    }}
-                  >
-                    {t('common.cancel')}
-                  </Button>
-                )}
-                {lost && (
-                  <Button
-                    variant="dangerQuiet"
-                    disabled={busy}
-                    onClick={() => {
-                      setAsking(true);
-                    }}
-                  >
-                    {t('settings.server.disconnect')}
-                  </Button>
-                )}
-              </div>
-            </form>
-          </Reveal>
+            />
+            <TextField
+              readOnly={busy}
+              label={t('settings.server.oidc.clientIdLabel')}
+              value={clientId}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={OIDC_CLIENT_ID_MAX}
+              className="font-mono"
+              invalid={field === 'clientId'}
+              onChange={(event) => {
+                setClientId(event.target.value);
+                setResult(null);
+              }}
+            />
+            <TextField
+              readOnly={busy}
+              label={t('settings.server.oidc.clientSecretLabel')}
+              type="password"
+              value={clientSecret}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={OIDC_CLIENT_SECRET_MAX}
+              className="font-mono"
+              hint={t('settings.server.oidc.hint')}
+              invalid={field === 'clientSecret'}
+              onChange={(event) => {
+                setClientSecret(event.target.value);
+                setResult(null);
+              }}
+            />
+            <TextField
+              readOnly={busy}
+              label={t('settings.server.oidc.nameLabel')}
+              hint={t('settings.server.oidc.nameHint')}
+              value={name}
+              autoComplete="off"
+              maxLength={OIDC_NAME_MAX}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+            />
+            <p className="text-caption text-ink-muted">{t('settings.server.oidc.verifiedNote')}</p>
+          </ConnectionForm>
         </Inset>
       ) : (
         <Inset className="flex-row flex-wrap items-center gap-2">

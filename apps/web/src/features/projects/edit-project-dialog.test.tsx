@@ -338,6 +338,30 @@ describe('what was typed and not saved (#2483)', () => {
     }
   });
 
+  test('brought back, is not selected when the menu that opened it gives its focus away', async () => {
+    /** What is selected once the closed menu has put the focus on its button and the dialog has taken it back. */
+    const selectedIn = async (view: HTMLElement, dialog: HTMLElement): Promise<string> => {
+      const opener = [...view.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Edit',
+      );
+      act(() => {
+        opener?.focus();
+      });
+      await settle();
+      const name = nameIn(dialog);
+      expectFocusOn(name);
+      return name.value.slice(name.selectionStart ?? 0, name.selectionEnd ?? 0);
+    };
+    const first = await draw();
+    expect(await selectedIn(first.view.container, first.dialog)).toBe(PROJECT.name);
+    await person().type(nameIn(first.dialog), ' 2');
+    first.view.unmount();
+    const { view, dialog } = await draw();
+    expect(await selectedIn(view.container, dialog)).toBe('');
+    await person().keyboard('!');
+    expect(nameIn(dialog).value).toBe('Yeni şube açılışı 2!');
+  });
+
   test('is not there for another person', async () => {
     const first = await draw();
     await person().type(nameIn(first.dialog), ' 2');

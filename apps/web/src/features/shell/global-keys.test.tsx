@@ -72,8 +72,8 @@ describe('Cmd/Ctrl+K', () => {
     const { view } = await mount();
     expect(view.queryByRole('dialog')).toBeNull();
     press({ key: 'k', metaKey: true });
-    await settle();
-    expect(view.getByRole('combobox')).toBeDefined();
+    // Waited for, not counted in turns: the first opening reads the deferred chunk, which takes longer on a loaded machine.
+    expect(await view.findByRole('combobox')).toBeDefined();
     press({ key: 'k', ctrlKey: true });
     await settle();
     expect(view.queryByRole('dialog')).toBeNull();

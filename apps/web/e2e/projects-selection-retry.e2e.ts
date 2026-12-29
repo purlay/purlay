@@ -13,6 +13,7 @@ import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const TITLES = ['Kira sözleşmesi', 'Raf montajı'] as const;
+const LONG_TITLE = 'Şubenin açılışı için bütün tedarikçilerin sözleşmelerini tek tek gözden geçir';
 const CHANGES = '**/work-items/changes';
 
 const barOf = (page: Page): Locator =>
@@ -26,7 +27,7 @@ const refused = (route: Route): Promise<void> => {
       results: changes.map(({ itemId }) => ({
         itemId,
         outcome: 'refused',
-        error: { code: 'WORK_ITEM_CHANGED', message: 'refused' },
+        error: { code: 'FORBIDDEN', message: 'refused' },
       })),
     },
   });
@@ -84,21 +85,22 @@ const retryFromTheKeys = async (
   await page.unroute(CHANGES);
 };
 
-/** A Blank project of the two items. */
-const twoItems = async (
+/** A Blank project of the two items, or of others. */
+const projectOf = async (
   owner: ApiClient,
   tenant: Tenant,
+  titles: readonly string[] = TITLES,
 ): Promise<{ readonly path: string; readonly name: string }> => {
   const name = uniqueName('Yeniden deneme');
   const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
     templateId: 'blank',
   });
-  for (const title of TITLES) await addItem(owner, tenant.workspaceId, made.detail.id, title);
+  for (const title of titles) await addItem(owner, tenant.workspaceId, made.detail.id, title);
   return { path: made.path, name };
 };
 
-const chooseRows = async (page: Page): Promise<void> => {
-  for (const title of TITLES) {
+const chooseRows = async (page: Page, titles: readonly string[] = TITLES): Promise<void> => {
+  for (const title of titles) {
     await itemRow(page, title).hover();
     await itemRow(page, title).getByRole('checkbox').click();
   }
@@ -119,7 +121,7 @@ for (const size of [DESK, PHONE]) {
       api,
       tenant,
     }) => {
-      const made = await twoItems(api('dogancan'), tenant);
+      const made = await projectOf(api('dogancan'), tenant);
       await signIn();
       // Chosen at a desk's width, where a row has its box.
       await page.setViewportSize(DESK);
@@ -164,13 +166,35 @@ for (const size of [DESK, PHONE]) {
   });
 }
 
+test('the reason of an item left out is under the pointer, and nothing covers it, however long its title', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const made = await projectOf(api('dogancan'), tenant, [LONG_TITLE]);
+  await signIn();
+  await page.setViewportSize(DESK);
+  await page.goto(made.path);
+  await projectReady(page, made.name);
+  await page.route(CHANGES, refused);
+  await chooseRows(page, [LONG_TITLE]);
+  await setStatus(page);
+  const row = itemRow(page, LONG_TITLE);
+  const mark = row.getByText('Not changed', { exact: true });
+  await mark.hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await expect(page.getByRole('tooltip')).toContainText('permission');
+  await expect(row.locator('[data-row-ground="quick"]')).toBeHidden();
+});
+
 test('beside the open panel at 1024 a number stands for the words, which head “⋯”, Retry under them', async ({
   page,
   signIn,
   api,
   tenant,
 }) => {
-  const made = await twoItems(api('dogancan'), tenant);
+  const made = await projectOf(api('dogancan'), tenant);
   await signIn();
   await page.setViewportSize(DESK);
   await page.goto(made.path);

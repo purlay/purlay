@@ -4,6 +4,8 @@ import {
   ItemTemplates,
   MadeFromItemTemplate,
   type CreateItemTemplateRequest,
+  type ReorderItemTemplatesRequest,
+  type UpdateItemTemplateRequest,
   type UseItemTemplateRequest,
 } from '@purlay/types';
 import type { Http } from '../http';
@@ -29,6 +31,23 @@ export interface ItemTemplatesApi {
     projectId: string,
     input: CreateItemTemplateRequest,
   ) => Promise<ItemTemplate>;
+  readonly updateItemTemplate: (
+    workspaceId: string,
+    projectId: string,
+    templateId: string,
+    input: UpdateItemTemplateRequest,
+  ) => Promise<ItemTemplate>;
+  readonly deleteItemTemplate: (
+    workspaceId: string,
+    projectId: string,
+    templateId: string,
+  ) => Promise<void>;
+  /** Every template of the project, each once, in its new order. */
+  readonly reorderItemTemplates: (
+    workspaceId: string,
+    projectId: string,
+    input: ReorderItemTemplatesRequest,
+  ) => Promise<ItemTemplates>;
   /** Makes its items; the same item id again answers what it made, as it is now. */
   readonly makeFromItemTemplate: (
     workspaceId: string,
@@ -53,6 +72,22 @@ export const createItemTemplatesApi = (http: Http): ItemTemplatesApi => ({
     ),
   createItemTemplate: (workspaceId, projectId, input) =>
     http.request('POST', listAt(workspaceId, projectId), ItemTemplate, options({ body: input })),
+  updateItemTemplate: (workspaceId, projectId, templateId, input) =>
+    http.request(
+      'PATCH',
+      `${listAt(workspaceId, projectId)}/${at(templateId)}`,
+      ItemTemplate,
+      options({ body: input }),
+    ),
+  deleteItemTemplate: (workspaceId, projectId, templateId) =>
+    http.send('DELETE', `${listAt(workspaceId, projectId)}/${at(templateId)}`, options()),
+  reorderItemTemplates: (workspaceId, projectId, input) =>
+    http.request(
+      'PUT',
+      `${listAt(workspaceId, projectId)}/order`,
+      ItemTemplates,
+      options({ body: input }),
+    ),
   makeFromItemTemplate: (workspaceId, projectId, templateId, input) =>
     http.request(
       'POST',

@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { firstControl } from '../../../ui/dialog';
 import { focusHome, rememberHome, type GoHome } from '../../../ui/focus-home';
-import { SHEET_BUTTONS, sheetAtFoot } from '../../../ui/window-foot';
+import { SHEET_BUTTONS, roomOverFoot, sheetAtFoot } from '../../../ui/window-foot';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
 import type { WorkGlyphName } from './work-glyph';
@@ -19,42 +19,90 @@ import type { WorkGlyphName } from './work-glyph';
 export const workDialogOverlayClasses =
   'work-type work-surface fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0';
 
-interface WorkDialogProps {
-  readonly onClose: () => void;
+interface WorkDialogPartsProps {
   readonly title: string;
   readonly description: string;
-  readonly closeLabel: string;
   readonly children: React.ReactNode;
   /** The buttons, the primary last. */
   readonly footer: React.ReactNode;
   /** A quiet line at the footer's start. */
   readonly note?: React.ReactNode;
-  /** A question before an action, a sentence and two buttons, is narrower than a form. */
-  readonly narrow?: boolean;
-  /** Where focus goes when what opened the dialog has gone from the page, which is no longer there to go back to. */
-  readonly returnFocus?: () => void;
   /** What stands on the title's line before the close button: a dialog of steps says them there. */
   readonly aside?: React.ReactNode;
   /** The title, for a dialog of steps to give it the focus as each step after the first is drawn. */
   readonly titleRef?: React.Ref<HTMLHeadingElement>;
-  /** On a phone the sheet scrolls under its footer, which stays in reach at its foot, as New item's: a body that grows long. */
-  readonly pinnedFooter?: boolean;
+  /** On a phone the sheet scrolls under its footer, which stays in reach at its foot, as New item's: a body that grows long. `always` in any window: a list or a form longer than it. */
+  readonly pinnedFooter?: boolean | 'always';
 }
 
-export const WorkDialog = ({
-  onClose,
+interface WorkDialogFrameProps {
+  readonly onClose: () => void;
+  readonly closeLabel: string;
+  /** A question before an action, a sentence and two buttons, is narrower than a form. */
+  readonly narrow?: boolean;
+  /** Where focus goes when what opened the dialog has gone from the page, which is no longer there to go back to. */
+  readonly returnFocus?: () => void;
+}
+
+/** What stands in the frame: the title's band, the form under it, and the buttons at its foot. */
+export const WorkDialogParts = ({
   title,
   description,
-  closeLabel,
   children,
   footer,
   note,
-  narrow = false,
-  returnFocus,
   aside,
   titleRef,
   pinnedFooter = false,
-}: WorkDialogProps): React.JSX.Element => {
+}: WorkDialogPartsProps): React.JSX.Element => (
+  <>
+    <div
+      className={cn(
+        'flex h-14 shrink-0 items-center px-6 pt-5 pb-1',
+        // The close button stands at the line's end: what is beside the title stops short of it.
+        aside !== undefined && 'gap-4 pr-16',
+      )}
+    >
+      <RadixDialog.Title
+        ref={titleRef}
+        {...(titleRef === undefined ? {} : { tabIndex: -1 })}
+        className="m-0 min-w-0 text-dialog-title text-ink outline-none wrap-anywhere"
+      >
+        {title}
+      </RadixDialog.Title>
+      {aside}
+    </div>
+    <div className="shrink-0 px-6 py-2">
+      <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
+        {description}
+      </RadixDialog.Description>
+      {children}
+    </div>
+    {/* Wraps where its buttons outgrow the width (a phone's sheet): the note keeps the first line, the buttons the next. */}
+    <div
+      {...SHEET_BUTTONS}
+      ref={roomOverFoot}
+      className={cn(
+        'mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5',
+        pinnedFooter === 'always'
+          ? 'sticky bottom-0 bg-table-surface'
+          : pinnedFooter && 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',
+      )}
+    >
+      <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
+      {footer}
+    </div>
+  </>
+);
+
+/** The frame alone, for a window whose content gives way to another in the same place: nothing of it moves, nor its way back. */
+export const WorkDialogFrame = ({
+  onClose,
+  closeLabel,
+  narrow = false,
+  returnFocus,
+  children,
+}: WorkDialogFrameProps & { readonly children: React.ReactNode }): React.JSX.Element => {
   const goHome = useRef<GoHome | null>(null);
   // Before Radix moves the focus in, as in the shared dialog.
   useLayoutEffect(() => {
@@ -110,39 +158,7 @@ export const WorkDialog = ({
                 if (goHome.current?.({ otherwise: returnFocus }) === true) event.preventDefault();
               }}
             >
-              <div
-                className={cn(
-                  'flex h-14 shrink-0 items-center px-6 pt-5 pb-1',
-                  // The close button stands at the line's end: what is beside the title stops short of it.
-                  aside !== undefined && 'gap-4 pr-16',
-                )}
-              >
-                <RadixDialog.Title
-                  ref={titleRef}
-                  {...(titleRef === undefined ? {} : { tabIndex: -1 })}
-                  className="m-0 min-w-0 text-dialog-title text-ink outline-none wrap-anywhere"
-                >
-                  {title}
-                </RadixDialog.Title>
-                {aside}
-              </div>
-              <div className="shrink-0 px-6 py-2">
-                <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
-                  {description}
-                </RadixDialog.Description>
-                {children}
-              </div>
-              {/* Wraps where its buttons outgrow the width (a phone's sheet): the note keeps the first line, the buttons the next. */}
-              <div
-                {...SHEET_BUTTONS}
-                className={cn(
-                  'mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5',
-                  pinnedFooter && 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',
-                )}
-              >
-                <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
-                {footer}
-              </div>
+              {children}
               {/* Last in the tree, first in the corner: the form takes the first focus, not the close button. */}
               <RadixDialog.Close asChild>
                 <WorkIconButton
@@ -159,6 +175,23 @@ export const WorkDialog = ({
   );
 };
 
+export const WorkDialog = ({
+  onClose,
+  closeLabel,
+  narrow = false,
+  returnFocus,
+  ...parts
+}: WorkDialogFrameProps & WorkDialogPartsProps): React.JSX.Element => (
+  <WorkDialogFrame
+    onClose={onClose}
+    closeLabel={closeLabel}
+    narrow={narrow}
+    {...(returnFocus === undefined ? {} : { returnFocus })}
+  >
+    <WorkDialogParts {...parts} />
+  </WorkDialogFrame>
+);
+
 /**
  * A question before an action that cannot be undone, or that the person should mean, in the Projects dialog (G0a audit B2): a
  * title, one sentence, a 36px Cancel with its edge and the action at 36 beside it (a finger's 44 on a phone), red for a delete. Its own, so a confirmation
@@ -170,6 +203,7 @@ export const WorkConfirmDialog = ({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   confirmGlyph,
   tone = 'danger',
   onConfirm,
@@ -181,7 +215,9 @@ export const WorkConfirmDialog = ({
   readonly description: string;
   /** What the action is called: the verb, as the button says it. */
   readonly confirmLabel: string;
-  readonly confirmGlyph: WorkGlyphName;
+  /** What going back is called, where Cancel would not say what is given up. */
+  readonly cancelLabel?: string;
+  readonly confirmGlyph?: WorkGlyphName;
   /** Red for what cannot be undone; the primary for an action that can be taken back (closing a stage). */
   readonly tone?: 'danger' | 'primary';
   /** Runs after the dialog has closed. */
@@ -205,13 +241,13 @@ export const WorkConfirmDialog = ({
       footer={
         <>
           <WorkButton height="primary" phone="touch" onClick={close}>
-            {t('common.cancel')}
+            {cancelLabel ?? t('common.cancel')}
           </WorkButton>
           <WorkButton
             tier={tone}
             height="primary"
             phone="touch"
-            glyph={confirmGlyph}
+            {...(confirmGlyph === undefined ? {} : { glyph: confirmGlyph })}
             onClick={() => {
               close();
               onConfirm();

@@ -3321,6 +3321,7 @@ export const en = {
   'projects.list.emptyBodyRead':
     'Nothing has been added yet. Items show here as the project’s members add them.',
   'projects.place.find': 'Find a place',
+  'projects.place.findItem': 'Find an item',
   'projects.place.none': 'Nothing by that name',
   'projects.place.noneShort': 'none',
   'projects.place.noContainer': 'No {type}',

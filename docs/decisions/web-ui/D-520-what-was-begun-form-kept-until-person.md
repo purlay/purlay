@@ -31,7 +31,7 @@ a storage key of its own, and three of them lost words in rare cases.
 8. **An act on an idea refused once by a 401** reads the identity again. While the session holds, the act is said as not saved, and an
    Undo as not done; only when it is over does the sign-in screen speak for it.
 
-The first forms on it are Edit project and a message's edit. The rest follow in two more changes.
+The first forms on it are Edit project, a message's edit and an item template's (D-516). The rest follow in two more changes.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

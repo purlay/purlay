@@ -1,5 +1,10 @@
 /** What a template brings besides the window's own fields, and what was left out of it, each in one sentence (D-516). */
-import type { ItemTemplate, ItemTemplateLeft, ItemTemplateLeftKind } from '@purlay/types';
+import type {
+  ItemTemplate,
+  ItemTemplateLeft,
+  ItemTemplateLeftKind,
+  ItemTemplateNode,
+} from '@purlay/types';
 import type { Translate } from '../../../i18n/types';
 import { timeWords } from '../estimate';
 import { itemItself } from './template-fill';
@@ -12,17 +17,10 @@ export const listed = (locale: string, things: readonly string[]): string =>
 export const underWords = (t: Translate, itemsUnder: number): string | undefined =>
   itemsUnder === 0 ? undefined : t('projects.itemTemplates.under', { count: itemsUnder });
 
-/** Said before it is made: what New item does not show of the template. `null` for nothing more. */
-export const bringsWords = (
-  t: Translate,
-  locale: string,
-  { definition }: ItemTemplate,
-): string | null => {
-  const node = itemItself(definition);
-  const under = definition.items.length - 1;
+/** What an item of a template has that no field of either form shows. */
+const unshownOf = (t: Translate, node: ItemTemplateNode): readonly string[] => {
   const fields = Object.keys(node.fieldValues).length;
-  const things = [
-    ...(under === 0 ? [] : [t('projects.itemTemplates.under', { count: under })]),
+  return [
     ...(node.labelIds.length === 0
       ? []
       : [t('projects.itemTemplates.brings.labels', { count: node.labelIds.length })]),
@@ -32,11 +30,37 @@ export const bringsWords = (
       : [
           t('projects.itemTemplates.brings.estimate', { time: timeWords(t, node.estimateMinutes) }),
         ]),
-    ...(node.startOffsetDays === undefined ? [] : [t('projects.itemTemplates.brings.start')]),
+  ];
+};
+
+/** Said before it is made: what New item does not show of the template. `null` for nothing more. */
+export const bringsWords = (
+  t: Translate,
+  locale: string,
+  { definition }: ItemTemplate,
+): string | null => {
+  const under = definition.items.length - 1;
+  const itself = itemItself(definition);
+  const things = [
+    ...(under === 0 ? [] : [t('projects.itemTemplates.under', { count: under })]),
+    ...unshownOf(t, itself),
+    ...(itself.startOffsetDays === undefined ? [] : [t('projects.itemTemplates.brings.start')]),
   ];
   return things.length === 0
     ? null
     : t('projects.itemTemplates.brings', { things: listed(locale, things) });
+};
+
+/** Under a template's own form: what else its item has, which the form has no field for. `null` for nothing. */
+export const alsoHeldWords = (
+  t: Translate,
+  locale: string,
+  node: ItemTemplateNode,
+): string | null => {
+  const things = unshownOf(t, node);
+  return things.length === 0
+    ? null
+    : t('projects.itemTemplates.alsoHeld', { things: listed(locale, things) });
 };
 
 const LEFT_WORD = {

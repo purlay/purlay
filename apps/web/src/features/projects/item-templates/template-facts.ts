@@ -1,7 +1,13 @@
-/** What of an item a template would hold (D-516), read from the project's items as the screen has them. */
-import type { ProjectField, ProjectLabel, SnapshotItem } from '@purlay/types';
+/** What of an item a template holds (D-516): of one to be kept, read from the project's items as the screen has them, and of a template. */
+import type {
+  ItemTemplateDefinition,
+  ProjectField,
+  ProjectLabel,
+  SnapshotItem,
+} from '@purlay/types';
 import type { Translate } from '../../../i18n/types';
 import { timeWords } from '../estimate';
+import { itemItself } from './template-fill';
 import { listed } from './template-words';
 
 /** Every item of the project, whatever the view shows, and the labels and fields they may have. */
@@ -64,6 +70,33 @@ export const factsOf = (
     assigned: all.some(({ assigneeId }) => assigneeId !== null),
     dated: all.some(({ startsOn, dueOn }) => startsOn !== null || dueOn !== null),
     estimateMinutes: item.estimateMinutes,
+  };
+};
+
+/** The same of what a template holds now. */
+export const factsOfTemplate = (
+  definition: ItemTemplateDefinition,
+  { labels, fields }: ProjectItems,
+): ItemFacts => {
+  const all = definition.items;
+  const node = itemItself(definition);
+  const worn = new Set(all.flatMap(({ labelIds }) => labelIds));
+  const held = new Set(all.flatMap(({ fieldValues }) => Object.keys(fieldValues)));
+  return {
+    described: node.body.trim() !== '',
+    // It keeps none but an open one; without one, an item starts in the first of them.
+    open: node.statusId !== undefined,
+    prioritised: node.priority !== 'none',
+    under: all.length - 1,
+    finishedUnder: 0,
+    labels: labels.filter(({ id }) => worn.has(id)).map(({ name }) => name),
+    fields: fields.filter(({ id }) => held.has(id)).map(({ name }) => name),
+    assigned: all.some(({ assigneeId }) => assigneeId !== undefined),
+    dated: all.some(
+      ({ startOffsetDays, dueOffsetDays }) =>
+        startOffsetDays !== undefined || dueOffsetDays !== undefined,
+    ),
+    estimateMinutes: node.estimateMinutes ?? null,
   };
 };
 

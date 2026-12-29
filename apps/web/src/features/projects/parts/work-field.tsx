@@ -46,6 +46,11 @@ export const FieldError = ({
   </div>
 );
 
+/** The `ref` of what says why a long form was not saved: it comes into sight, and is not pressed past. */
+export const intoSight = (reason: HTMLElement | null): void => {
+  reason?.scrollIntoView({ block: 'center' });
+};
+
 export const WorkInput = forwardRef<
   HTMLInputElement,
   React.ComponentPropsWithoutRef<'input'> & { readonly invalid?: boolean }

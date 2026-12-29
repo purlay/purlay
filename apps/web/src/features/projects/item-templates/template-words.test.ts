@@ -8,7 +8,7 @@ import { IDS } from '../../../testing/fixtures';
 import { DONE, id, item, recordOf } from '../testing/project-world';
 import { template } from '../testing/item-templates-server';
 import { madeWords } from './made-words';
-import { factsOf, heldWords } from './template-facts';
+import { factsOf, factsOfTemplate, heldWords } from './template-facts';
 import { nameFromTitle, nameReason } from './template-name';
 import { bringsWords, leftWords, underWords } from './template-words';
 
@@ -78,7 +78,7 @@ describe('what was made', () => {
   });
 });
 
-describe('what an item gives a template', () => {
+describe('what an item gives a template, and what a template holds, in the same words', () => {
   const items = [
     item(1, { labelRefs: [0], estimateMinutes: 90 }),
     item(2, { parentId: id(1), depth: 2, state: 'done', statusId: DONE, values: { 0: 'x' } }),
@@ -105,6 +105,27 @@ describe('what an item gives a template', () => {
     expect(words.join('|')).toContain('Acil');
     expect(words.join('|')).toContain('Ortam');
     expect(words.join('|')).not.toContain('Dış');
+  });
+
+  test('a template’s, which names a label the project deleted no more', () => {
+    const facts = factsOfTemplate(RICH.definition, { ...has, labels: [] });
+    expect(facts).toEqual({
+      described: false,
+      open: false,
+      prioritised: false,
+      under: 2,
+      finishedUnder: 0,
+      labels: [],
+      fields: ['Ortam'],
+      assigned: true,
+      dated: true,
+      estimateMinutes: 90,
+    });
+    expect(factsOfTemplate(template(2, 'Hata').definition, has)).toMatchObject({
+      assigned: false,
+      dated: false,
+      estimateMinutes: null,
+    });
   });
 });
 

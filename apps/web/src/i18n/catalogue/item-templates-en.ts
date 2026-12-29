@@ -1,7 +1,70 @@
-/** A project's item templates in English (D-516), spread into `en.ts`: New item's choice, and saving one. */
+/** A project's item templates in English (D-516), spread into `en.ts`: New item's choice, saving one, and the Templates window. */
 export const itemTemplatesEn = {
+  'projects.itemTemplates.title': 'Item templates',
+  'projects.itemTemplates.open': 'Item templates…',
+  'projects.itemTemplates.about':
+    'New items start from these. Changing one changes no item made from it.',
   'projects.itemTemplates.group': 'Templates',
+  'projects.itemTemplates.use': 'Use',
+  'projects.itemTemplates.useNamed': 'Use “{name}”',
   'projects.itemTemplates.under': { one: '{count} sub-item', other: '{count} sub-items' },
+  'projects.itemTemplates.full': 'A project keeps {max} templates. Delete one to add another.',
+  'projects.itemTemplates.fromItem': 'New from an item',
+  'projects.itemTemplates.pickItem': 'Item to make a template from',
+  'projects.itemTemplates.whoChanges': 'The project’s lead and admins change these',
+  'projects.itemTemplates.leadUses': 'Only the lead or an admin can use this one',
+  'projects.itemTemplates.none': 'No templates yet',
+  'projects.itemTemplates.noneManager':
+    'Pick an item that is set up the way you like: its description, labels and sub-items become the start of the next ones.',
+  'projects.itemTemplates.noneYetToKeep':
+    'A template is made from an item. Add an item to the project first, then keep it as a template from here or from its own menu.',
+  'projects.itemTemplates.noneMember':
+    'The project’s lead or an admin makes a template from an item. It then appears here and under New item.',
+  'projects.itemTemplates.failed': 'The templates couldn’t be read',
+  'projects.itemTemplates.loading': 'Reading the templates',
+  'projects.itemTemplates.rowMenu': 'Actions for “{name}”',
+  'projects.itemTemplates.edit': 'Edit…',
+  'projects.itemTemplates.replace': 'Replace with an item…',
+  'projects.itemTemplates.replacePick': 'Item to replace “{name}” with',
+  'projects.itemTemplates.replaceTitle': 'Replace “{name}”?',
+  'projects.itemTemplates.replaceAbout':
+    'The template keeps its name, and all it holds is replaced. Items already made from it stay as they are.',
+  'projects.itemTemplates.goes': 'What goes',
+  'projects.itemTemplates.comes': 'What comes in its place',
+  'projects.itemTemplates.replaceConfirm': 'Replace template',
+  'projects.itemTemplates.changedShown':
+    'Somebody else changed this template meanwhile. What goes is shown above as it is now.',
+  'projects.itemTemplates.replaceGone': 'This template was deleted meanwhile.',
+  'projects.itemTemplates.delete': 'Delete…',
+  'projects.itemTemplates.deleteTitle': 'Delete this template?',
+  'projects.itemTemplates.deleteBody':
+    '“{name}” is deleted for everyone in the project. Items already made from it stay as they are.',
+  'projects.itemTemplates.deleteConfirm': 'Delete template',
+  'projects.itemTemplates.deleted': '“{name}” deleted',
+  'projects.itemTemplates.replaced': '“{name}” now starts from {key}',
+  'projects.itemTemplates.moved': '“{name}” moved to place {place} of {count}',
+  'projects.itemTemplates.notChanged': 'The template wasn’t changed.',
+  'projects.itemTemplates.changedByAnother':
+    'Somebody else changed this template meanwhile, and yours was not saved.',
+  'projects.itemTemplates.changedKept':
+    'Somebody else changed this template meanwhile, and what they changed is shown. What you wrote is still here; save again to keep it.',
+  'projects.itemTemplates.deletedMeanwhile':
+    'Somebody deleted this template meanwhile. What you wrote is still here to copy.',
+  'projects.itemTemplates.deletedAlready': 'This template was deleted.',
+  'projects.itemTemplates.underGone':
+    'This template no longer has the sub-items you renamed: {titles}',
+  'projects.itemTemplates.notDeleted': 'The template wasn’t deleted.',
+  'projects.itemTemplates.notMoved': 'The order wasn’t changed.',
+  'projects.itemTemplates.back': 'All templates',
+  'projects.itemTemplates.editTitle': 'Edit template',
+  'projects.itemTemplates.editAbout': 'Items already made from it stay as they are.',
+  'projects.itemTemplates.itemPart': 'The item it makes',
+  'projects.itemTemplates.alsoHeld': 'Also in this template: {things}',
+  'projects.itemTemplates.dueAfter': 'Due',
+  'projects.itemTemplates.daysAfter': 'days after it is used',
+  'projects.itemTemplates.dueNone': 'No date',
+  'projects.itemTemplates.underPart': 'Sub-items',
+  'projects.itemTemplates.underTitle': 'Title of sub-item {place}',
   'projects.itemTemplates.save': 'Save template',
   'projects.itemTemplates.saveTitle': 'Save as a template',
   'projects.itemTemplates.saveAbout': 'New items in this project can start from it.',
@@ -23,6 +86,7 @@ export const itemTemplatesEn = {
   'projects.itemTemplates.leavesList': 'Comments, files, followers and links to other items',
   'projects.itemTemplates.leavesDone': 'Finished sub-items start open.',
   'projects.itemTemplates.saved': '“{name}” is saved as a template',
+  'projects.itemTemplates.savedOpen': 'Templates',
   'projects.itemTemplates.notSaved': 'The template wasn’t saved.',
   'projects.itemTemplates.tooManyUnder':
     'A template holds at most {max} sub-items, and this item has {count}.',

@@ -48,12 +48,22 @@ export const useReadItemTemplate = (
 export const useItemTemplateList = (
   projectId: string,
 ): {
+  readonly change: (
+    to: (templates: readonly ItemTemplateSummary[]) => readonly ItemTemplateSummary[],
+  ) => void;
   readonly readAgain: () => Promise<void>;
 } => {
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const queryKey = keys.projectItemTemplates(workspace.id, projectId);
   return {
+    change: (to): void => {
+      // A read already on its way would put back what is changed here.
+      void client.cancelQueries({ queryKey });
+      client.setQueryData<ItemTemplates>(queryKey, (was) =>
+        was === undefined ? was : { ...was, templates: [...to(was.templates)] },
+      );
+    },
     readAgain: () => client.invalidateQueries({ queryKey }),
   };
 };

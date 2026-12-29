@@ -3247,6 +3247,7 @@ export const tr = {
   'projects.list.emptyBodyRead':
     'Henüz bir şey eklenmedi. Projenin üyeleri iş ekledikçe burada görünür.',
   'projects.place.find': 'Yer ara',
+  'projects.place.findItem': 'İş ara',
   'projects.place.none': 'Bu adla bir yer yok',
   'projects.place.noneShort': 'yok',
   'projects.place.noContainer': '{type} dışında',

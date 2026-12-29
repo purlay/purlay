@@ -27,7 +27,7 @@ import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
-import { SHEET_BUTTONS, sheetAtFoot } from '../../ui/window-foot';
+import { SHEET_BUTTONS, roomOverFoot, sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { DescriptionEditor } from './description-editor';
@@ -93,7 +93,7 @@ const NewItemDialog = ({
   readonly typeId?: string;
   /** Whom it opens assigned to where no draft says (My work's: the person, so the new item is theirs to plan). */
   readonly assigneeId?: string;
-  /** The template it opens on (New item's menu). */
+  /** The template it opens on (New item's menu, the Templates window). */
   readonly templateId?: string;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -598,6 +598,7 @@ const NewItemDialog = ({
                 {/* On a phone the sheet scrolls under its buttons, which stay in reach at its foot. */}
                 <div
                   {...SHEET_BUTTONS}
+                  ref={roomOverFoot}
                   className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4"
                 >
                   <RadixDialog.Close asChild>

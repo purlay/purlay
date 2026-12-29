@@ -22,7 +22,8 @@ requests of their own, each held to this.
   used by who may make such an item.
 - **On the web** a template is saved from an item's own menu, by who may, in a window that names what this item gives it and what it
   does not. New item starts from one in its menu and in its window (`UX.md` §7, *New item starts from a template*). It is an item of
-  the project like any other from then on, so what was filled is shown before it is made, never after.
+  the project like any other from then on, so what was filled is shown before it is made, never after. The project's own window arranges, edits and
+  deletes them; a change deeper than fields and titles is made by replacing the template with an item.
 - **A copy, never a link.** Changing or deleting a template changes no item made from it, and an item does not say which one it came
   from; the trail does.
 - **A day is kept as days after the day it is used**, a day in a date field too, and is counted from the start of the item it was

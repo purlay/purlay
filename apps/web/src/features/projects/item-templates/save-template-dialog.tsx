@@ -60,11 +60,13 @@ const SaveTemplateDialog = ({
   item,
   has,
   onClose,
+  onOpenTemplates,
 }: {
   readonly projectId: string;
   readonly item: SnapshotItem;
   readonly has: ProjectItems;
   readonly onClose: () => void;
+  readonly onOpenTemplates: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -114,6 +116,8 @@ const SaveTemplateDialog = ({
     show({
       glyph: 'check',
       message: t('projects.itemTemplates.saved', { name: savedViewName(name) }),
+      actionLabel: t('projects.itemTemplates.savedOpen'),
+      onAction: onOpenTemplates,
     });
   };
   const submit = (): void => {

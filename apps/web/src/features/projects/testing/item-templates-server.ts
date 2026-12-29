@@ -4,6 +4,7 @@ import type {
   ItemTemplate,
   ItemTemplateNode,
   ItemTemplateSummary,
+  UpdateItemTemplateRequest,
   UseItemTemplateRequest,
 } from '@purlay/types';
 import type { ItemTemplatesApi } from '../../../data/endpoints/projects-item-templates';
@@ -67,6 +68,8 @@ export interface ItemTemplatesServer {
   ) => void;
   readonly used: { readonly templateId: string; readonly input: UseItemTemplateRequest }[];
   readonly saved: CreateItemTemplateRequest[];
+  readonly changed: UpdateItemTemplateRequest[];
+  readonly orders: (readonly string[])[];
 }
 
 /** `refuse` is asked before anything is done; what it gives is what the request fails with. */
@@ -75,9 +78,12 @@ export const itemTemplatesServer = (
   refuse: (call: keyof ItemTemplatesApi, times: number) => Error | null = () => null,
 ): ItemTemplatesServer => {
   let templates = first;
+  let changes = 0;
   const times = new Map<string, number>();
   const used: { templateId: string; input: UseItemTemplateRequest }[] = [];
   const saved: CreateItemTemplateRequest[] = [];
+  const changed: UpdateItemTemplateRequest[] = [];
+  const orders: (readonly string[])[] = [];
   const asked = (call: keyof ItemTemplatesApi): void => {
     times.set(call, (times.get(call) ?? 0) + 1);
     const failure = refuse(call, times.get(call) ?? 0);
@@ -101,6 +107,8 @@ export const itemTemplatesServer = (
     },
     used,
     saved,
+    changed,
+    orders,
     api: {
       itemTemplates: () =>
         answer(() => {
@@ -119,6 +127,36 @@ export const itemTemplatesServer = (
           const made = template(90 + saved.length, input.name, [{}], { id: input.id });
           templates = [...templates.filter((each) => each.id !== input.id), made];
           return made;
+        }),
+      updateItemTemplate: (_workspace, _project, templateId, input) =>
+        answer(() => {
+          changed.push(input);
+          asked('updateItemTemplate');
+          const was = one(templateId);
+          if (was.updatedAt !== input.expectedUpdatedAt)
+            throw new ApiError(409, 'ITEM_TEMPLATE_CHANGED', 'Changed.');
+          changes += 1;
+          const next: ItemTemplate = {
+            ...was,
+            name: input.name ?? was.name,
+            definition: input.definition ?? was.definition,
+            updatedAt: `2026-12-02T09:00:0${String(changes)}.000Z`,
+          };
+          templates = templates.map((each) => (each.id === templateId ? next : each));
+          return next;
+        }),
+      deleteItemTemplate: (_workspace, _project, templateId) =>
+        answer(() => {
+          asked('deleteItemTemplate');
+          one(templateId);
+          templates = templates.filter((each) => each.id !== templateId);
+        }),
+      reorderItemTemplates: (_workspace, _project, { ids }) =>
+        answer(() => {
+          orders.push(ids);
+          asked('reorderItemTemplates');
+          templates = ids.map(one);
+          return listed();
         }),
       makeFromItemTemplate: (_workspace, _project, templateId, input) =>
         answer(() => {

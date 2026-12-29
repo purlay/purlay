@@ -5,7 +5,7 @@
  * - **Who.** Making, renaming, re-formatting, ordering and deleting a field or an option is the project's lead's, or an owner's or
  *   an admin's (`projects.delete-any`): a field and its options change every item at once. Unlike a label, a member does not
  *   make one (D-457 point 5). A guest reads them and changes nothing, and nothing of an archived project changes (`write-rule.ts`,
- *   D-371): both are refused by the routes before anything here runs.
+ *   D-371): both are refused by the routes before anything here runs, and an archiving a write waited for by `holdProjectInUse`.
  * - **Names.** A field's once a project, an option's once a field, compared by the one folding of a project's names
  *   (`savedViewNameKey`: Turkish İ, I and ı are one letter); the tables' unique keys hold the same folding.
  * - **A kind is fixed** when the field is made: a number's look may change, never its kind (`projects/0031`).
@@ -45,10 +45,8 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
+import { holdProjectInUse } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
-
-const projectNotFound = (): AppError =>
-  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
 
 const fieldNotFound = (): AppError =>
   new AppError({ code: 'FIELD_NOT_FOUND', message: 'Field not found.' });
@@ -94,11 +92,6 @@ interface OptionRow {
   readonly position: number;
 }
 
-interface ProjectHeld {
-  readonly id: string;
-  readonly lead_id: string | null;
-}
-
 /** A kind and a tone the tables' checks hold to the contract's (`projects/0031`). */
 const kindOf = (row: Pick<FieldRow, 'kind'>): FieldKind => row.kind as FieldKind;
 
@@ -137,24 +130,6 @@ export const numberColumns = (
         decimals: format.decimals,
       };
 
-/** The project's row, this workspace's, held for no key update for the whole of a field's write (`lock-order.ts`, level 2). */
-const holdProject = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  projectId: string,
-): Promise<ProjectHeld> => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-  const project = await transaction
-    .selectFrom('projects')
-    .select(['id', 'lead_id'])
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
-  return project;
-};
-
 /** The project held, and the caller its lead or one who holds `projects.delete-any`: every write of a field asks both. */
 const holdProjectToSteer = async (
   transaction: ProjectsTx,
@@ -162,7 +137,7 @@ const holdProjectToSteer = async (
   permissions: PermissionTable,
   projectId: string,
 ): Promise<void> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
     throw forbidden();
 };

@@ -13,6 +13,11 @@ route, after the session and the membership and **before the body is read agains
 - `400 VALIDATION_FAILED` is a body's, for a writer of a project in use: a business refusal is never dressed as a broken
   contract again.
 
+**Asked again under the row (2026-12-29).** The route's look holds nothing, so a change that then waits for the project's row
+behind an archiving would be written to an archived project. A change of the project's settings (its types and statuses, its
+labels, its fields, its saved views, its item templates) reads the mark again once it holds the row, in one function for all
+of them (`settings-hold.ts`), and is refused with the same code and words.
+
 **Why.** The G0 tester found the screen and the server disagreeing: the archived project's screen was read-only, but a title
 change and a comment were accepted (`200`, `201`), and an item made or given there was refused as a `400` on a field. A
 guest with a broken body was shown the contract (`400`) and with a valid one refused (`403`). One rule, in one place

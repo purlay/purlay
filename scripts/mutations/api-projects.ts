@@ -807,14 +807,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     replace: '',
     tests: ['apps/api/src/features/projects/http/item-templates.integration.test.ts'],
   },
-  {
-    id: 'projects-item-template-archive-not-read-again',
-    why: 'a write that waited behind an archiving still changes the templates of the archived project (D-371, D-516)',
-    file: 'apps/api/src/features/projects/item-templates.ts',
-    find: '  if (project.archived_at !== null) throw projectArchived();\n',
-    replace: '',
-    tests: ['apps/api/src/features/projects/http/item-templates.concurrency.integration.test.ts'],
-  },
+
   {
     id: 'projects-item-template-counted-in-units',
     why: 'a template with emoji is taken by one way of counting and refused by another, so it is made and can never be read (D-516)',
@@ -1576,8 +1569,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-saved-view-duplicate-repeat-after-delete',
     why: 'a duplicate repeated after its source was deleted answers 404, though the copy its id made is there (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',
-    find: '  await holdProject(transaction, context, projectId);\n  const before = await madeBefore(transaction, context, projectId, input.id);\n  if (before !== null) return before;\n',
-    replace: '  await holdProject(transaction, context, projectId);\n',
+    find: '  await holdProjectInUse(transaction, context, projectId);\n  const before = await madeBefore(transaction, context, projectId, input.id);\n  if (before !== null) return before;\n',
+    replace: '  await holdProjectInUse(transaction, context, projectId);\n',
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
@@ -1607,10 +1600,9 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-saved-view-limit-uncounted-together',
     why: 'two makes at one below the limit both pass, as the project’s row is no longer held while the part is counted (D-377)',
-    file: 'apps/api/src/features/projects/saved-views.ts',
-    find: "    .select(['id', 'lead_id'])\n    .where('id', '=', projectId)\n    .where('workspace_id', '=', context.workspaceId)\n    .forNoKeyUpdate()\n",
-    replace:
-      "    .select(['id', 'lead_id'])\n    .where('id', '=', projectId)\n    .where('workspace_id', '=', context.workspaceId)\n",
+    file: 'apps/api/src/features/projects/settings-hold.ts',
+    find: "    .where('workspace_id', '=', context.workspaceId)\n    .forNoKeyUpdate()\n",
+    replace: "    .where('workspace_id', '=', context.workspaceId)\n",
     tests: ['apps/api/src/features/projects/http/saved-views.concurrency.integration.test.ts'],
   },
   {
@@ -1662,6 +1654,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '    if (view.created_by !== context.userId)\n',
     replace: '    if (view.created_by === null)\n',
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
+    id: 'projects-settings-written-behind-an-archiving',
+    why: 'a change of a project’s labels, fields, views, types, statuses or templates that waited behind an archiving is written to the archived project (D-371, #2771)',
+    file: 'apps/api/src/features/projects/settings-hold.ts',
+    find: '  if (project.archived_at !== null) throw projectArchived();\n',
+    replace: '',
+    tests: [
+      'apps/api/src/features/projects/http/settings-beside-archiving.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-share-is-the-whole-pool',

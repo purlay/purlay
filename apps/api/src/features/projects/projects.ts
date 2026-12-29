@@ -56,6 +56,7 @@ import {
 } from './shape';
 import { shippedTemplate, type ShippedTemplate } from './shipped-templates';
 import { requireWriter } from './item-row';
+import { holdProjectInUse, projectNotFound } from './settings-hold';
 import { projectArchived } from './write-rule';
 import { requireWorkspaceLinksRoom } from './links';
 import { rowsFromTemplate, wordsIn } from './template-copy';
@@ -64,9 +65,6 @@ import { isAssignable } from './assignable';
 import { languageOf } from './language';
 import { requireRoom as requireItemsRoom } from './place';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
-
-const projectNotFound = (): AppError =>
-  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
 
 /** An id that is no UUID is no project, and is not sent to the database to be refused there as a 500. */
 const requireProjectId = (projectId: string): void => {
@@ -840,12 +838,12 @@ export const replaceProjectTypes = async (
   input: PutProjectTypesRequest,
 ): Promise<ProjectDetail> => {
   requireWriter(context);
-  const project = await lockedProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_types', 'type_id', project.id);
   const current = await typesOf(transaction, project.id);
   const plan = planned(TYPE_RULES, current, input.types.map(trimmedName), used);
   // A save of what is already there is answered with the project as it is: its time of change stays.
-  if (changesNothing(current, plan)) return await detailOf(transaction, project);
+  if (changesNothing(current, plan)) return await projectDetail(transaction, context, project.id);
   const now = clock.now();
   await recordAudit(
     transaction,
@@ -880,7 +878,7 @@ export const replaceProjectStatuses = async (
   input: PutProjectStatusesRequest,
 ): Promise<ProjectDetail> => {
   requireWriter(context);
-  const project = await lockedProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
   const current = await statusesOf(transaction, project.id);
   // A status kept without a look keeps its own; a new one without takes its place's (design §6.26).
@@ -898,7 +896,7 @@ export const replaceProjectStatuses = async (
   });
   const plan = planned(STATUS_RULES, current, wanted, used);
   // A save of what is already there is answered with the project as it is: its time of change stays.
-  if (changesNothing(current, plan)) return await detailOf(transaction, project);
+  if (changesNothing(current, plan)) return await projectDetail(transaction, context, project.id);
   const now = clock.now();
   await recordAudit(
     transaction,

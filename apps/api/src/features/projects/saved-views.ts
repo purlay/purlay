@@ -9,7 +9,7 @@
  *   project's lead, or an owner or an admin (`projects.delete-any`), and made personal by its maker alone; the shared views' order and the project's
  *   default are the lead's or an admin's. Any member makes a view, personal or shared, and sets their own default. A guest
  *   changes nothing, and nothing of an archived project changes (`write-rule.ts`, D-371): both are refused by the routes before
- *   anything here runs.
+ *   anything here runs, and an archiving a write waited for by `holdProjectInUse`.
  * - **Every write holds the project's row** for no key update, as a project's change does (`lock-order.ts`, level 2): the
  *   counts and the names a write compares are read under it, so two writes at a limit or with one name take turns, and nothing
  *   here waits on an item.
@@ -52,10 +52,8 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsDb, ProjectsSchema, ProjectsTx } from './schema';
+import { holdProjectInUse, projectNotFound, type ProjectHeld } from './settings-hold';
 import { PROJECTS_DELETE_ANY } from './trash';
-
-const projectNotFound = (): AppError =>
-  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
 
 const viewNotFound = (): AppError =>
   new AppError({ code: 'SAVED_VIEW_NOT_FOUND', message: 'Saved view not found.' });
@@ -103,12 +101,6 @@ interface ViewRow {
   readonly updated_at: Date;
 }
 
-/** The project a write holds: its lead, who steers its shared views beside an admin. */
-interface ProjectHeld {
-  readonly id: string;
-  readonly lead_id: string | null;
-}
-
 const isBuiltKind = (kind: string | null): kind is ProjectViewKind =>
   kind !== null && (BUILT_PROJECT_VIEW_KINDS as readonly string[]).includes(kind);
 
@@ -144,10 +136,6 @@ const choiceOf = (kind: string | null, viewId: string | null): ViewChoice | null
   return isBuiltKind(kind) ? { kind } : null;
 };
 
-const requireProjectId = (projectId: string): void => {
-  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
-};
-
 /**
  * The project's shared views in the lead's order, the caller's personal views in their own, and the two defaults: three reads,
  * whatever the number of views; a guest's are the shared views and the project's default. A default that names a view the
@@ -158,7 +146,7 @@ export const projectViews = async (
   context: WorkspaceContext,
   projectId: string,
 ): Promise<ProjectViews> => {
-  requireProjectId(projectId);
+  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
   const project = await executor
     .selectFrom('projects')
     .select(['default_kind', 'default_view_id'])
@@ -202,27 +190,6 @@ export const projectViews = async (
       mine: drawable(choiceOf(mine?.default_kind ?? null, mine?.default_view_id ?? null)),
     },
   };
-};
-
-/**
- * The project's row, this workspace's, held for no key update for the whole of a view's write (`lock-order.ts`, level 2): an
- * item's write only reads it through a key, and does not wait.
- */
-const holdProject = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  projectId: string,
-): Promise<ProjectHeld> => {
-  requireProjectId(projectId);
-  const project = await transaction
-    .selectFrom('projects')
-    .select(['id', 'lead_id'])
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-  if (project === undefined) throw projectNotFound();
-  return project;
 };
 
 /** Whether the caller steers the project's shared views: its lead, or whoever holds `projects.delete-any`. */
@@ -461,7 +428,7 @@ export const createSavedView = async (
   projectId: string,
   input: CreateSavedViewRequest,
 ): Promise<MadeView> => {
-  await holdProject(transaction, context, projectId);
+  await holdProjectInUse(transaction, context, projectId);
   return await makeView(transaction, clock, context, projectId, input);
 };
 
@@ -477,7 +444,7 @@ export const duplicateSavedView = async (
   viewId: string,
   input: DuplicateSavedViewRequest,
 ): Promise<MadeView> => {
-  await holdProject(transaction, context, projectId);
+  await holdProjectInUse(transaction, context, projectId);
   const before = await madeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
   const source = written(await visibleView(transaction, context, projectId, viewId));
@@ -502,7 +469,7 @@ export const updateSavedView = async (
 ): Promise<SavedView> => {
   if (input.name === undefined && input.kind === undefined && input.definition === undefined)
     throw invalid('name', 'Give a new name, type or definition.');
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const before = await visibleView(transaction, context, projectId, viewId);
   if (before.visibility === 'shared' && !changesShared(permissions, context, project, before))
     throw forbidden(
@@ -557,7 +524,7 @@ export const shareSavedView = async (
   projectId: string,
   viewId: string,
 ): Promise<ProjectViews> => {
-  await holdProject(transaction, context, projectId);
+  await holdProjectInUse(transaction, context, projectId);
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'personal') {
     const part: Part = { visibility: 'shared' };
@@ -591,7 +558,7 @@ export const unshareSavedView = async (
   projectId: string,
   viewId: string,
 ): Promise<ProjectViews> => {
-  await holdProject(transaction, context, projectId);
+  await holdProjectInUse(transaction, context, projectId);
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'shared') {
     if (view.created_by !== context.userId)
@@ -638,7 +605,7 @@ export const deleteSavedView = async (
   projectId: string,
   viewId: string,
 ): Promise<void> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'shared' && !changesShared(permissions, context, project, view))
     throw forbidden(
@@ -660,7 +627,7 @@ export const reorderSavedViews = async (
   projectId: string,
   input: ReorderSavedViewsRequest,
 ): Promise<ProjectViews> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   if (input.visibility === 'shared' && !steers(permissions, context, project))
     throw forbidden(
       'Only the project’s lead, or an owner or an admin, can change the order of its shared views.',
@@ -720,7 +687,7 @@ export const putViewDefault = async (
   projectId: string,
   input: PutViewDefaultRequest,
 ): Promise<ProjectViews> => {
-  const project = await holdProject(transaction, context, projectId);
+  const project = await holdProjectInUse(transaction, context, projectId);
   if (input.scope === 'project' && !steers(permissions, context, project))
     throw forbidden('Only the project’s lead, or an owner or an admin, can set its default view.');
   const columns = await defaultColumns(transaction, context, projectId, input);

@@ -48,3 +48,9 @@ the whole team. *No snapshot, frames only* — somebody who opened Purlay before
 
 *Amended 2026-11-03 by D-257:* §1's "no idle guess, no away" is withdrawn: away is built, idle for five minutes or
 chosen, as a state and never a duration.
+
+*Amended 2026-12-29 by #2769:* the changes of a short window (`PRESENCE_WINDOW_MS`, half a second) are told together,
+one frame to each listener with what they may hear, the latest change a person; §3's list is used for that. Memberships
+are read once a workspace for a window, never once a pair. A departure has waited its grace already, so the window is
+taken out of the grace and not added to it. §7's tries are counted per change. Told one at a time, hundreds of people
+connecting at once cost the square of their number in frames and statements, and every other live frame waited behind them.

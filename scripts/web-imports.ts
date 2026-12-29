@@ -1,7 +1,8 @@
 /**
  * What the web client's files import, read with the compiler's parser and not with a regular expression, so a path in a
  * comment or a string is not an import. The fence (`web-fences.test.ts`) and the budget (`budget-web.ts`) both ask it;
- * ESLint cannot, because a rule sees one file and the specifier as it was written, not the file it names.
+ * ESLint cannot, because a rule sees one file and the specifier as it was written, not the file it names. The API's projects
+ * module is read with it too, for import cycles (`api-import-cycles.test.ts`).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

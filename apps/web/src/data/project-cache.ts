@@ -3,9 +3,10 @@
  * definitions alone otherwise. Neither is taken while the person's own save of the items is under way: a read begun before
  * the answer carries them as they were and would land over it. It is owed, and made once, when the last save ends.
  */
-import { CancelledError, type QueryClient } from '@tanstack/react-query';
+import { CancelledError, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { ProjectFields, ProjectField } from '@purlay/types';
 import { readAgain } from './cache';
+import { isApiError, isTransient } from './errors';
 import { keys } from './keys';
 
 /** The saves of one project's items under way, and whether a read of them waits for the last to end. */
@@ -72,6 +73,8 @@ export interface FieldDefinitions {
     signal: AbortSignal,
   ) => Promise<ProjectFields>;
   readonly put: (workspaceId: string, projectId: string, fields: readonly ProjectField[]) => void;
+  /** Spreads the askings again of those refused together. */
+  readonly random: () => number;
 }
 
 const definitions = new WeakMap<QueryClient, FieldDefinitions>();
@@ -80,10 +83,31 @@ export const keepDefinitions = (client: QueryClient, source: FieldDefinitions): 
   definitions.set(client, source);
 };
 
+/** The wait before the definitions are asked for again, doubled with each failure, up to the longest. */
+const ASK_AGAIN_MS = 2_000;
+const ASK_AGAIN_LONGEST_MS = 60_000;
+
+/** Whether the same request may be answered later: not a refusal, nor a server without the route. */
+const mayAnswerLater = (error: unknown): boolean =>
+  isTransient(error) || (isApiError(error) && error.status >= 500);
+
+/** Never sooner than the server asked, and up to half as long again, so those refused together do not all ask together. */
+const waitAfter = (failures: number, error: unknown, random: () => number): number => {
+  const grown = Math.min(ASK_AGAIN_MS * 2 ** failures, ASK_AGAIN_LONGEST_MS);
+  const asked = isApiError(error) ? (error.retryAfter ?? 0) * 1_000 : 0;
+  return Math.max(asked, grown) + Math.floor((random() * grown) / 2);
+};
+
+const waitingToAsk = (client: QueryClient, queryKey: QueryKey): boolean => {
+  const state = client.getQueryState(queryKey);
+  return state !== undefined && state.fetchStatus !== 'idle' && state.fetchFailureCount > 0;
+};
+
 /**
  * The project's fields read again and put into the held snapshot, its items left as they are. The one asked last answers: an
- * earlier read still on its way is let go, or its older fields would land over these. Where they cannot be had alone, the
- * items are read.
+ * earlier read still on its way is let go, or its older fields would land over these. An answer asked for before the items
+ * were last written is asked for anew, for the same reason. A failure that may pass is waited out, and only where the
+ * definitions cannot be had alone are the items read.
  */
 const readFieldsAgain = (client: QueryClient, workspaceId: string, projectId: string): void => {
   const source = definitions.get(client);
@@ -104,15 +128,28 @@ const readFieldsAgain = (client: QueryClient, workspaceId: string, projectId: st
     return;
   }
   const queryKey = keys.projectFields(workspaceId, projectId);
+  // One waiting out a failure asks after this change anyway, and asking now would not be waiting.
+  if (waitingToAsk(client, queryKey)) return;
   void client.cancelQueries({ queryKey, exact: true });
+  const writes = (): number | undefined => client.getQueryState(snapshot)?.dataUpdateCount;
+  let askedOver = writes();
   client
     .query({
       queryKey,
-      queryFn: ({ signal }) => source.read(workspaceId, projectId, signal),
+      queryFn: ({ signal }) => {
+        askedOver = writes();
+        return source.read(workspaceId, projectId, signal);
+      },
       staleTime: 0,
+      retry: (_failures, error) => mayAnswerLater(error),
+      retryDelay: (failures, error) => waitAfter(failures, error, source.random),
     })
     .then(
       (answer) => {
+        if (writes() !== askedOver) {
+          readFieldsAgain(client, workspaceId, projectId);
+          return;
+        }
         // A save begun meanwhile holds its row by the fields it was begun with.
         const begun = savingOf(client, workspaceId, projectId);
         if (begun === undefined) source.put(workspaceId, projectId, answer.fields);
@@ -136,6 +173,7 @@ export const dropDefinitionsRead = (
 ): void => {
   const queryKey = keys.projectFields(workspaceId, projectId);
   if (client.isFetching({ queryKey, exact: true }) === 0) return;
+  if (andAsk && waitingToAsk(client, queryKey)) return;
   void client.cancelQueries({ queryKey, exact: true });
   if (andAsk) readFieldsAgain(client, workspaceId, projectId);
 };
@@ -143,15 +181,35 @@ export const dropDefinitionsRead = (
 /** What of a project a change of it moved (`ProjectChangedFrame`). */
 export type ProjectChange = 'fields' | 'values';
 
-/** A project told of as changed: what moved of it is read again where it is held. One not read is left unread. */
+/**
+ * Whether the window coming back reads the held snapshot by itself (`refetchOnWindowFocus: 'always'`). Asked as it comes
+ * back, before that read has begun: one already on its way was asked before, and brings nothing of this.
+ */
+const readOnReturn = (client: QueryClient, queryKey: QueryKey): boolean => {
+  const query = client.getQueryCache().find({ queryKey, exact: true });
+  return (
+    query?.state.fetchStatus === 'idle' &&
+    query.observers.some((observer) => observer.options.refetchOnWindowFocus === 'always')
+  );
+};
+
+/**
+ * A project told of as changed: what moved of it is read again where it is held. One not read is left unread. `onReturn`
+ * says it is read as the window comes back.
+ */
 export const projectChanged = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
   what: ProjectChange,
+  { onReturn = false }: { readonly onReturn?: boolean } = {},
 ): void => {
-  if (what === 'values') readItemsAgain(client, workspaceId, projectId);
-  else readFieldsAgain(client, workspaceId, projectId);
+  const readsItself =
+    onReturn && readOnReturn(client, keys.projectSnapshot(workspaceId, projectId));
+  if (!readsItself) {
+    if (what === 'values') readItemsAgain(client, workspaceId, projectId);
+    else readFieldsAgain(client, workspaceId, projectId);
+  }
   readAgain(client, keys.project(workspaceId, projectId));
 };
 

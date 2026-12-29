@@ -404,6 +404,11 @@ describe('integration: a change of a project’s fields reaches who sees the pro
       };
       await quiet('POST', world.fields, 'lead', 200, made);
       await quiet('POST', options, 'lead', 200, option);
+      // A write that leaves the fields as they were.
+      await quiet('PATCH', `${world.fields}/${made.id}`, 'lead', 200, { name: 'Aşama' });
+      await quiet('PATCH', `${options}/${option.id}`, 'lead', 200, { name: 'Teklif' });
+      await quiet('PUT', `${world.fields}/order`, 'lead', 200, { ids: [made.id] });
+      await quiet('PUT', `${options}/order`, 'lead', 200, { ids: [option.id] });
       await quiet('POST', world.fields, 'guest of projects', 403, { ...made, id: anId() });
       await quiet('POST', world.fields, 'member', 403, { ...made, id: anId(), name: 'Tür' });
       await quiet('POST', world.fields, 'of another workspace', 404, { ...made, id: anId() });

@@ -68,6 +68,21 @@ export const projectSnapshotQuery = (
   queryFn: ({ signal }) => api.projectSnapshot(workspaceId, projectId, signal),
 });
 
+/** How this client's held snapshots take their fields' definitions alone (D-514). */
+export const keepSnapshotDefinitions = (
+  client: QueryClient,
+  api: Pick<ProjectsApi, 'projectFields'>,
+  random: () => number = Math.random,
+): void => {
+  keepDefinitions(client, {
+    random,
+    read: (workspaceId, projectId, signal) => api.projectFields(workspaceId, projectId, signal),
+    put: (workspaceId, projectId, fields) => {
+      putInSnapshot(client, workspaceId, projectId, (held) => underFields(held, fields));
+    },
+  });
+};
+
 /** The project's items, read again whenever the window comes back into focus: a `304` while nothing changed. */
 export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSnapshot> => {
   const api = useProjectsApi();
@@ -84,12 +99,7 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
   const client = useQueryClient();
   // What a change of the fields alone reads and where it goes (D-514), said by whoever holds the items.
   useEffect(() => {
-    keepDefinitions(client, {
-      read: (workspaceId, project, signal) => api.projectFields(workspaceId, project, signal),
-      put: (workspaceId, project, fields) => {
-        putInSnapshot(client, workspaceId, project, (held) => underFields(held, fields));
-      },
-    });
+    keepSnapshotDefinitions(client, api);
   }, [api, client]);
   // The rows' places are found once the snapshot is read, while the page is idle, not by the first change made in it.
   const items = snapshot.data?.items;
@@ -281,12 +291,16 @@ const putInSnapshot = (
   const key = projectSnapshotKey(workspaceId, projectId);
   const onItsWay = client.isFetching({ queryKey: key, exact: true }) > 0;
   void client.cancelQueries({ queryKey: key });
-  client.setQueryData<ProjectSnapshot>(key, (held) => {
-    if (held === undefined) return held;
+  // Put beside the read's own state: what is known of how old the items are, and of their last failure, stays as it was.
+  const query = client.getQueryCache().find<ProjectSnapshot>({ queryKey: key, exact: true });
+  const held = query?.state.data;
+  if (query !== undefined && held !== undefined) {
     const made = put(held);
-    if (made !== held) patched.add(made);
-    return made;
-  });
+    if (made !== held) {
+      patched.add(made);
+      query.setState({ data: made });
+    }
+  }
   if (onItsWay) readItemsAgain(client, workspaceId, projectId);
 };
 
@@ -327,7 +341,8 @@ export const putFieldInSnapshot = (
     const place = fields.findIndex((each) => each.id === field.id);
     const next =
       place < 0 ? [...fields, field] : fields.map((each, at) => (at === place ? field : each));
-    return { ...held, fields: next };
+    // By id: the answer may carry an order somebody else gave the options, which the items' values must follow.
+    return underFields(held, next);
   });
   dropDefinitionsRead(client, workspaceId, projectId, { andAsk: true });
 };

@@ -14,15 +14,19 @@ option that was gone (#2503).
   audience than that, so the frame tells nobody of a project they may not see. Each socket is asked again as the frame is written,
   by the gate every frame of a workspace passes (its sign-in policy, a company sign-in's one workspace, a guest's modules: for
   this frame projects, not chat).
-- **Nothing for nothing:** a write that is refused, and a make sent again with the same id, tell nobody.
+- **Nothing for nothing:** a write that is refused, and one that leaves the fields as they were (a make sent again with the same
+  id, a save of what already stands), tell nobody.
 - **A client reads only what moved.** On `fields`, the definitions alone (`GET …/projects/:projectId/fields`, the
   snapshot's own projection and gate) and puts them into the snapshot it holds, each value found by its field's and option's
   id; on `values`, the items. A read of the items on its way is followed by another instead, a later answer is never put
   under an earlier one, and definitions that cannot be had alone are read with the items. The project itself is read again
   either way, and every project held, items and all, each time the socket opens, as a frame told while it was down is lost.
+- **The definitions say nothing of the items.** Putting them into the held snapshot leaves its age, its stale mark and its
+  last failure as they were, and an answer asked for before the items were last written is asked for anew. A failure that may
+  pass is waited out, never sooner than the server asks, rather than answered with a read of the items.
 - **The person's own write of a field** drops a read of the definitions on its way, asked before it, and asks anew.
 - **Spread.** The read begins after a random wait of up to two seconds, one wait a project, so those told at once do not ask
-  at once; a tab out of sight reads when it is seen.
+  at once; a tab out of sight reads when it is seen, and leaves the items to the read the window's return makes of them.
 - **Not under the person's own save.** A read begun before a save is answered would put the old words back over it, and a save
   cancels the read on its way. So nothing of the items is read or put while one is under way, and it is read once when the
   last one ends.

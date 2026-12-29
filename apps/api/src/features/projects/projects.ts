@@ -334,7 +334,7 @@ export const createProject = async (
   const row = await transaction
     .insertInto('projects')
     .values({
-      id: newId(now),
+      id: input.id ?? newId(now),
       workspace_id: context.workspaceId,
       name,
       key,
@@ -348,8 +348,12 @@ export const createProject = async (
       created_at: now,
       updated_at: now,
     })
+    // An id that is any other project's, here or in another workspace, whose row is not read (`project-make.ts`).
+    .onConflict((conflict) => conflict.column('id').doNothing())
     .returning(PROJECT_COLUMNS)
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  if (row === undefined)
+    throw invalid('id', 'This id names another project: make the project under a new id.');
   const owned = { workspace_id: context.workspaceId, project_id: row.id };
   await transaction
     .insertInto('project_types')

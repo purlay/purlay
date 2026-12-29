@@ -252,8 +252,8 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       async ({ request, params }) => await listProjects(context, request, params.workspaceId),
     )
     .post('/api/workspaces/:workspaceId/projects', async ({ request, params, body, set }) => {
-      const project = await postProject(context, request, params.workspaceId, body);
-      set.status = 201;
+      const { project, made } = await postProject(context, request, params.workspaceId, body);
+      set.status = made ? 201 : 200;
       return project;
     })
     .get(

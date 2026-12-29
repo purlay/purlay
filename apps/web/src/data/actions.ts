@@ -89,14 +89,29 @@ export interface Actions {
   /** Erases the person's own account (D-139 §5), and forgets them here as signing out does. */
   readonly eraseAccount: (confirm: string) => Promise<void>;
   /**
-   * In by a sign-in link (D-138 §4), or as far as the account's second step (D-504): whoever this page held before
-   * is forgotten either way, as on sign-out — the link's answer ended their cookie here.
+   * In by a sign-in link (D-138 §4), or as far as the account's second step (D-504): what the cache held of whoever was here
+   * goes either way, as the link's answer ended their cookie here. What they had begun to write waits for the identity: it is
+   * still there for the same person, and forgotten before another's first screen (#2400).
    */
   readonly signInByLink: (
     token: string,
     invitation?: string,
   ) => Promise<'signed-in' | 'second-step'>;
 }
+
+/** `end` ends the session this page was signed in with; refused, the person and what is kept of them stay. */
+const endingSession = async <Answer>(
+  client: QueryClient,
+  end: () => Promise<Answer>,
+): Promise<Answer> => {
+  // A write held for an Undo goes now, under the person who made it, never under the next one.
+  await settleHeldWrites(client);
+  const answer = await end();
+  // Nothing cached belongs to the next person to sign in on this page.
+  client.clear();
+  advanceAccessRevision(client);
+  return answer;
+};
 
 export const createActions = (
   api: ShellApi,
@@ -105,16 +120,9 @@ export const createActions = (
   // The guess painted before the server answers is replaced by the server's own time.
   clock: Clock = systemClock,
 ): Actions => {
-  /** `end` ends the session this page was signed in with; refused, the person and what is kept of them stay. */
   const leaving = async <Answer>(end: () => Promise<Answer>): Promise<Answer> => {
-    // A write held for an Undo goes now, under the person who made it, never under the next one.
-    await settleHeldWrites(client);
-    const answer = await end();
-    // Nothing cached belongs to the next person to sign in on this page — nor does anything
-    // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so
-    // the next person opening the same conversation would otherwise find it.
-    client.clear();
-    advanceAccessRevision(client);
+    const answer = await endingSession(client, end);
+    // Nor does anything they wrote that the browser or the page kept.
     forgetPersonalData(storage);
     personLeft();
     return answer;
@@ -333,8 +341,9 @@ export const createActions = (
         await api.eraseAccount(confirm);
       });
     },
-    // The person may not be who was signed in on this page a moment ago.
+    // Who it signed in, the identity read next says, and before any screen is drawn from it anybody else's words are forgotten
+    // (`claimFor`, `pageIsFor`), as after a session that ended by itself. The same person finds theirs (#2400).
     signInByLink: async (token, invitation): Promise<'signed-in' | 'second-step'> =>
-      await leaving(async () => await api.consumeEmailSignIn(token, invitation)),
+      await endingSession(client, async () => await api.consumeEmailSignIn(token, invitation)),
   };
 };

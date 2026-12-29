@@ -20,9 +20,12 @@ export interface ArrivedLink {
   readonly search: string;
   /** Which of the links opened on this page it is: one after another is told apart by this, never by its token. */
   readonly arrival: number;
+  /** The page begins again without the link, as if opened without one. */
+  readonly forget: () => void;
 }
+type Arrived = Omit<ArrivedLink, 'forget'>;
 
-const arrivedAs = (arrival: number): ArrivedLink => ({
+const arrivedAs = (arrival: number): Arrived => ({
   hash: window.location.hash,
   search: window.location.search,
   arrival,
@@ -56,5 +59,10 @@ export const LinkDoor = ({ page, children }: LinkDoorProps): React.ReactNode => 
       window.removeEventListener('hashchange', read);
     };
   }, [ports, page]);
-  return clean ? <Fragment key={arrived.arrival}>{children(arrived)}</Fragment> : null;
+  const forget = (): void => {
+    setArrived(({ arrival }) => ({ hash: '', search: '', arrival: arrival + 1 }));
+  };
+  return clean ? (
+    <Fragment key={arrived.arrival}>{children({ ...arrived, forget })}</Fragment>
+  ) : null;
 };

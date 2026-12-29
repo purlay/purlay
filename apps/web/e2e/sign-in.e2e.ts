@@ -78,6 +78,10 @@ test.describe('the sign-in screen', () => {
     await expect(page).toHaveURL(/\/sign-in\/reset$/);
     await expect(page.getByText(/used or has expired/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ask for a new link' })).toBeFocused();
+    // This server sends no mail, so what replaces the card says so, and the focus is on the way back.
+    await page.getByRole('button', { name: 'Ask for a new link' }).click();
+    await expect(page.getByText(/cannot send email/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeFocused();
   });
 
   /**

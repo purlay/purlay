@@ -466,6 +466,8 @@ describe('the page a link opens', () => {
     expectFocusOn(spent.getByRole('button', { name: 'Ask for a new link' }));
     await click(spent, 'Ask for a new link');
     expect(here(spent)).toBe('/sign-in/reset');
+    expectFocusOn(spent.getByRole('textbox', { name: 'Email address' }));
+    expect(spent.queryByText(/has been used or has expired/)).toBeNull();
   });
 
   test('a link that could not be read offers Retry, which asks again', async () => {

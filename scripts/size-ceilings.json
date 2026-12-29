@@ -1272,7 +1272,7 @@
       "complexity": [27]
     },
     "apps/web/src/features/sign-in/password-reset-ask.tsx": {
-      "functions": [200]
+      "functions": [195]
     },
     "apps/web/src/features/sign-in/password-step.tsx": {
       "functions": [300],

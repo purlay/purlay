@@ -229,7 +229,7 @@ describe('integration: exclusive scoped access grants', () => {
         retentionDays: null,
         channelsKeptLonger: 0,
       });
-      const native = await aUserRow(db, 'core-only-uncontrolled-member');
+      const native = await aUserRow(db, 'core-only-uncontrolled');
       await db
         .insertInto('workspace_members')
         .values({ workspace_id: workspaceId, user_id: native.userId, role: 'member' })

@@ -19,6 +19,7 @@ import { useCallback, useMemo } from 'react';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
+import { isPersonHere } from '../../../data/person-here';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { ideaPath } from '../../../router/project-addresses';
 import { useLocationNow, useRoute } from '../../../router/router-provider';
@@ -53,6 +54,10 @@ export interface IdeaActions {
   readonly addNote: (idea: Idea, note: AddIdeaNoteRequest) => Promise<IdeaNote | null>;
 }
 
+/** An act the server refused because it knew of no session: over, or for this request alone. */
+const isRefusedSignIn = (failure: unknown): boolean =>
+  isApiError(failure) && failure.status === 401;
+
 export const useIdeaActions = (): IdeaActions => {
   const api = useIdeasApi();
   const client = useQueryClient();
@@ -68,21 +73,23 @@ export const useIdeaActions = (): IdeaActions => {
   const { slug, name } = workspace;
 
   /**
-   * Whether a refusal is the end of the session. Then nothing is said of what was asked: the identity is read again, as after
-   * every act refused this way, and the sign-in screen takes over and says so.
+   * Whether a refusal is the end of the session. The identity is read again, as after every act refused this way: refused too,
+   * nothing is said of what was asked, and the sign-in screen takes over and says so. While the session holds, the act was
+   * refused this once, and is said as any other that was not saved (#2400).
    */
   const endedSession = useCallback(
-    (failure: unknown): boolean => {
-      if (!isApiError(failure) || failure.status !== 401) return false;
-      describe(failure);
-      return true;
+    async (failure: unknown): Promise<boolean> => {
+      if (!isRefusedSignIn(failure)) return false;
+      // Read also where no screen is showing it: the answer decides what is said.
+      await client.invalidateQueries({ queryKey: keys.me, refetchType: 'all' });
+      return !isPersonHere(client, userId);
     },
-    [describe],
+    [client, userId],
   );
   /** For what the caller says the failure of: the session's end is seen to first. */
   const refused = useCallback(
     (failure: unknown): never => {
-      endedSession(failure);
+      void endedSession(failure);
       throw failure;
     },
     [endedSession],
@@ -131,7 +138,10 @@ export const useIdeaActions = (): IdeaActions => {
             }
           : {}),
         ...said,
-        ...(failure === undefined ? {} : { message: `${said.message}. ${describe(failure)}` }),
+        // Said of a refusal by a 401 only while the session holds: its cause, that the session ended, would not be true.
+        ...(failure === undefined || isRefusedSignIn(failure)
+          ? {}
+          : { message: `${said.message}. ${describe(failure)}` }),
         durationMs: ACTION_TOAST_MS,
       });
     },
@@ -147,8 +157,8 @@ export const useIdeaActions = (): IdeaActions => {
     [client, workspaceId],
   );
   const failed = useCallback(
-    (message: string, failure: unknown): void => {
-      if (endedSession(failure)) return;
+    async (message: string, failure: unknown): Promise<void> => {
+      if (await endedSession(failure)) return;
       toast.show({ message, tone: 'error', ...requestDetail(t, failure) });
     },
     [toast, t, endedSession],
@@ -165,7 +175,7 @@ export const useIdeaActions = (): IdeaActions => {
         announce('polite', t('projects.ideas.toast.undone'));
         onUndone?.(back);
       } catch (failure) {
-        if (!stillHere() || endedSession(failure)) return;
+        if (!stillHere() || (await endedSession(failure)) || !stillHere()) return;
         sayOfDecision(idea, { message: t('projects.ideas.toast.undoFailed'), failure });
         void readAgain();
       }
@@ -207,7 +217,7 @@ export const useIdeaActions = (): IdeaActions => {
           });
           return true;
         } catch (failure) {
-          if (!stillHere() || endedSession(failure)) return false;
+          if (!stillHere() || (await endedSession(failure)) || !stillHere()) return false;
           if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
             // Decided meanwhile: that decision is read and shown, and this one is not sent over it. Whose it is is read too:
             // a person who sent twice is not told of somebody else.
@@ -253,7 +263,7 @@ export const useIdeaActions = (): IdeaActions => {
           });
         } catch (failure) {
           void readAgain();
-          failed(t('projects.ideas.toast.decideFailed'), failure);
+          await failed(t('projects.ideas.toast.decideFailed'), failure);
         }
       },
       score: async (idea, request): Promise<boolean> => {
@@ -274,7 +284,7 @@ export const useIdeaActions = (): IdeaActions => {
           void readListsAgain();
           return true;
         } catch (failure) {
-          failed(t('projects.ideas.toast.scoreFailed'), failure);
+          await failed(t('projects.ideas.toast.scoreFailed'), failure);
           return false;
         }
       },
@@ -291,7 +301,7 @@ export const useIdeaActions = (): IdeaActions => {
           else await api.unvoteIdea(workspaceId, idea.id);
         } catch (failure) {
           putIdea(client, workspaceId, idea);
-          failed(t('projects.ideas.toast.voteFailed'), failure);
+          await failed(t('projects.ideas.toast.voteFailed'), failure);
         }
       },
       follow: async (idea): Promise<void> => {
@@ -302,7 +312,7 @@ export const useIdeaActions = (): IdeaActions => {
           else await api.unfollowIdea(workspaceId, idea.id);
         } catch (failure) {
           putIdea(client, workspaceId, idea);
-          failed(t('projects.ideas.toast.followFailed'), failure);
+          await failed(t('projects.ideas.toast.followFailed'), failure);
         }
       },
       seen: (ideaId): void => {
@@ -319,7 +329,7 @@ export const useIdeaActions = (): IdeaActions => {
           void readAgain();
           return note;
         } catch (failure) {
-          failed(t('projects.ideas.toast.noteFailed'), failure);
+          await failed(t('projects.ideas.toast.noteFailed'), failure);
           return null;
         }
       },

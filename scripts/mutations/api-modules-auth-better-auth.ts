@@ -467,6 +467,22 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
   },
   {
+    id: 'company-proof-asked-by-nobody-else',
+    why: 'the library’s own routes and calls answer a company session whose company no longer vouches for it (#2796)',
+    file: BETTER_AUTH,
+    find: '          !asksAuthorityNext(ctx) &&\n',
+    replace: '          false &&\n',
+    tests: ['apps/api/src/ingress/http/company-proof-reads.integration.test.ts'],
+  },
+  {
+    id: 'company-proof-asked-twice',
+    why: 'every request of a company session plans the same proof twice before it begins (#2796)',
+    file: BETTER_AUTH,
+    find: '          !asksAuthorityNext(ctx) &&\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/company-proof-reads.integration.test.ts'],
+  },
+  {
     id: 'evidence-native-retention-marker-lost',
     why: 'The retained enrollment marker must survive the nested get-session hook so native MFA never replaces the original session.',
     file: 'apps/api/src/modules/auth/better-auth.ts',

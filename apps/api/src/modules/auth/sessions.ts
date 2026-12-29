@@ -160,6 +160,16 @@ export const issueSession = async (
  */
 export const LAST_USED_STALE_AFTER_MS = 60 * 60 * 1000;
 
+/** Not exported: only `sessionFromHeaders` can put it on a call. A request's names are strings, so no request carries it. */
+const authorityAsked: unique symbol = Symbol('sessionAuthority');
+
+/**
+ * Whether a call of the library's is the one `sessionFromHeaders` makes, which asks the session's authority itself as soon as it
+ * is answered: the library's hook then leaves the company's proof to it, for one asked before is only the older of the two. It is
+ * an argument of that one call: one made inside or after it does not have it, and is asked in the hook (#2796).
+ */
+export const asksAuthorityNext = (call: object): boolean => authorityAsked in call;
+
 /** A `users` column the library maps (`deletedAt`, `suspendedAt`); absent reads as never set. */
 const markOf = (user: object, field: 'deletedAt' | 'suspendedAt'): unknown => {
   const value: unknown = (user as Readonly<Record<string, unknown>>)[field];
@@ -213,10 +223,12 @@ export const sessionFromHeaders = async (
     if (nativeHeaders === undefined) return undefined;
     // Read, never written: a refresh here would extend the row while the browser's cookie kept its
     // old lifetime, and put a write on every request. The library's own `/get-session` refreshes.
-    const found = await auth.api.getSession({
+    const call = {
       headers: nativeHeaders,
       query: { disableRefresh: true },
-    });
+      [authorityAsked]: true,
+    } as const;
+    const found = await auth.api.getSession(call);
     if (found === null) return undefined;
     const authority = await auth.sessionAuthority(found.session.id, found.user.id);
     if (authority === undefined) return undefined;

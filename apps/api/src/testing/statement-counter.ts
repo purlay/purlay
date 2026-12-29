@@ -1,4 +1,4 @@
-import type { Executor, Transaction } from '@purlay/db';
+import type { DatabasePool, Executor, Transaction } from '@purlay/db';
 
 /** An executor that counts the statements it is asked to run. */
 interface Counted<Database> {
@@ -24,3 +24,27 @@ export function countStatements(db: Executor): Counted<Executor> {
   });
   return { db: counted, count: () => statements };
 }
+
+/**
+ * The same pool, handing the text of each statement to `answered` once its result is back and before whoever asked goes on: a
+ * test can count one kind of statement, or change what the next one reads.
+ */
+export const watchStatements = (
+  db: DatabasePool,
+  answered: (text: string) => Promise<void> | void,
+): DatabasePool => {
+  const executor = db.getExecutor();
+  const asked = new WeakMap<object, Parameters<typeof executor.compileQuery>[0]>();
+  return db.withPlugin({
+    transformQuery: ({ node, queryId }) => {
+      asked.set(queryId, node);
+      return node;
+    },
+    transformResult: async ({ result, queryId }) => {
+      const node = asked.get(queryId);
+      if (node === undefined) throw new Error('a result came back for a statement never sent');
+      await answered(executor.compileQuery(node, queryId).sql);
+      return result;
+    },
+  });
+};

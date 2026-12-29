@@ -106,7 +106,7 @@ import {
   type SessionLifetime,
 } from './session-lifetime';
 import { callerOf, nobody, type Caller } from './caller';
-import { SESSION_CLOCK, requireSessionFromHeaders } from './sessions';
+import { SESSION_CLOCK, asksAuthorityNext, requireSessionFromHeaders } from './sessions';
 import { libraryPassword, type PasswordRound } from './new-password';
 import { holdLivePerson } from './person-locks';
 import {
@@ -1769,6 +1769,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         // sign-out keep the existing fail-open announcement watch; an observer failure cannot trap a session.
         if (
           ctx.path !== '/sign-out' &&
+          !asksAuthorityNext(ctx) &&
           readCookie(ctx.headers?.get('cookie') ?? null, COMPANY_SESSION_COOKIE) !== undefined
         )
           await companyCallerHeld(ctx.path, await readCaller(), database);

@@ -10,6 +10,8 @@
 
 *Amended 2026-12-23 by D-481:* the setup's administrator is not the only account with a password (§4): a person signed in to an account that has none may choose its first. §3 stands — nobody makes a password account over HTTP, and none is given by mail or by somebody else.
 
+*Amended by D-503:* a server administrator's link is the one exception to §3: whoever opens it chooses the password, of a new account or of one there is. An ordinary invitation may be accepted by an account whose address is not verified (§5).
+
 **Context.** The team goes live in one to two weeks. Today sign-in, sessions, workspaces and invitations
 work and are tested (D-11, D-38, D-115, D-138, D-176), but three things a stranger needs are missing: a
 server cannot be set up without editing `.env`, nobody can make an account from the site, and the first
@@ -578,11 +580,11 @@ nothing merged; its report is the record of every number below).
      never sent into it — the address is sent a word to sign in with GitHub — since whoever holds a
      mailbox the GitHub account no longer uses would otherwise be let in; linking runs one way, from a
      GitHub sign-in to a verified local account.
-   - An account made by email link has its address verified by that link; an invitation accepted by an
-     account with an unverified address is refused until it is verified. The invitation stays a link
-     that whoever holds it can use (D-115); a link carries no address to match, so none is. **"Invitation
-     by verified address" therefore means the *account's* address is verified, never that it matches the
-     invitation's.**
+   - An account made by email link has its address verified by that link. The invitation stays a link
+     that whoever holds it can use (D-115), an account with an unverified address among them; it carries no
+     address to match, so none is. **Only a guest's invitation, which names an address, asks that the account's
+     be verified and the same.** *Amended by D-503: this said that an unverified address is refused until it is
+     verified, which was never built and would keep out a person added where no mail can be sent.*
    - **Invitations by email are the bearer link, sent.** The owner asked for invitations by email, and the
      prototype had address chips and a role chosen per invitee. In this form both are **dropped**: no role
      at invite time (the person joins as `member`, D-115 §3, and is promoted afterwards by D-111's rules)

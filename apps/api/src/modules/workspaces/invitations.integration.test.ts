@@ -295,6 +295,25 @@ describe('integration: joining by a link', () => {
     });
   });
 
+  // The other side, a guest's link that names an address, is `guest-invitations.integration.test.ts`.
+  test('an account whose address is not verified joins by an ordinary link, which names nobody (D-503)', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock();
+      const room = await aRoom(db, ['in-owner18']);
+      const made = await createInvitation(db, clock, await as(db, room, 'in-owner18'));
+      const unverified = await aUserRow(db, 'in-unverified18');
+      const { email_verified: verified } = await db
+        .selectFrom('users')
+        .select('email_verified')
+        .where('id', '=', unverified.userId)
+        .executeTakeFirstOrThrow();
+      expect(verified).toBe(false);
+
+      const { membership } = await acceptInvitation(db, clock, unverified.userId, made.token);
+      expect(membership).toMatchObject({ workspace: { id: room.workspaceId }, role: 'member' });
+    });
+  });
+
   test('joining again is the same answer, written once; an owner opening their own link stays owner', async () => {
     await withRollback(async (db) => {
       const clock = aMovableClock();

@@ -7,6 +7,7 @@ import { act, within } from '@testing-library/react';
 import type { ProjectSnapshot } from '@purlay/types';
 import { ApiError, type ApiErrorCode } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { person } from '../../testing/user';
 import {
   ITEMS,
   PROJECT,
@@ -114,13 +115,14 @@ describe('a project the server refused stays off the screen', () => {
 
   test('a project that could not be read twice in a row says what is shown is old, once', async () => {
     let failing = false;
+    let answered = SNAPSHOT;
     const world = await open({
       over: {
         project: () => Promise.resolve(PROJECT),
         projectSnapshot: () =>
           failing
             ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'x'))
-            : Promise.resolve(SNAPSHOT),
+            : Promise.resolve(answered),
       },
     });
     const readAgain = async (): Promise<number> => {
@@ -136,7 +138,14 @@ describe('a project the server refused stays off the screen', () => {
     expect(await readAgain()).toBe(1);
     expect(world.main().textContent).toContain(TITLE);
     failing = false;
-    expect(await readAgain()).toBe(0);
+    answered = {
+      ...SNAPSHOT,
+      items: ITEMS.map((item) => ({ ...item, title: `${item.title}, renamed` })),
+    };
+    await person().click(within(world.main()).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(within(world.main()).queryAllByRole('button', { name: 'Retry' }).length).toBe(0);
+    expect(world.main().textContent).toContain(`${TITLE}, renamed`);
     await leave(world);
   });
 });
